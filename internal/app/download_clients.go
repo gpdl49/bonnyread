@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
@@ -56,8 +58,10 @@ func readTorrentSettings(ctx context.Context, catalog *ent.Client) (*ent.Torrent
 	return row, err
 }
 
+// hasTorrentCredentials reports a usable client. rTorrent gateways may run
+// without authentication; every other mode needs a secret.
 func hasTorrentCredentials(row *ent.TorrentClient) bool {
-	return row != nil && row.Secret != ""
+	return row != nil && (row.Secret != "" || row.Mode == torrentclient.Mode(rtorrentMode))
 }
 
 func torrentConfigured(ctx context.Context, catalog *ent.Client) (bool, error) {
@@ -76,8 +80,9 @@ func torrentTarget(config qbittorrent.Config) string {
 	if config.Mode == qbittorrent.Qui {
 		identity += "\x00qui\x00" + config.Secret
 	}
-	if config.Mode == transmissionMode {
-		identity += "\x00transmission"
+	switch config.Mode {
+	case transmissionMode, delugeMode, rtorrentMode:
+		identity += "\x00" + string(config.Mode)
 	}
 	target := sha256.Sum256([]byte(identity))
 	return hex.EncodeToString(target[:])
@@ -99,7 +104,7 @@ func (app *App) torrentClient(ctx context.Context) (*torrentConnection, error) {
 		return cached, nil
 	}
 	app.torrent.close()
-	client, err := newTorrentDownloader(config)
+	client, err := newTorrentDownloader(config, app.downloadDir)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +166,7 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 	if input.Username != nil {
 		config.User = *input.Username
 	}
-	client, err := newTorrentDownloader(config)
+	client, err := newTorrentDownloader(config, app.downloadDir)
 	if err == nil && !input.Mode.Valid() {
 		// The public API decides which transports can be saved.
 		err = qbittorrent.ErrConfig
@@ -235,8 +240,13 @@ func (app *App) TestTorrentClient(ctx context.Context) (gen.TorrentClientTest, e
 		return gen.TorrentClientTest{}, problem(http.StatusConflict, "protocol_unsupported", "Configure a torrent client first.")
 	}
 	version, err := connection.client.Version(ctx)
-	if errors.Is(err, transmission.ErrVersion) {
+	switch {
+	case errors.Is(err, transmission.ErrVersion):
 		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "This Transmission version is not supported. Use Transmission 4.0.x (RPC v17).")
+	case errors.Is(err, rtorrent.ErrVersion):
+		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "This rTorrent version is not supported. Use rTorrent "+rtorrent.Version+".")
+	case errors.Is(err, deluge.ErrDisconnected):
+		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "The Deluge Web UI is not connected to a daemon. Connect it in the Web UI's connection manager.")
 	}
 	if err != nil {
 		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "Could not connect to the torrent client. Check the URL and credentials.")

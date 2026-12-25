@@ -125,3 +125,38 @@ func TestStrictEnvelope(t *testing.T) {
 	}
 	assertFailure(t, strings.NewReader(envelope(32)), plainHash, ErrInvalid)
 }
+
+func TestIdentify(t *testing.T) {
+	payload := torrent("d" + fields + "e")
+	got, err := Identify(strings.NewReader(payload))
+	if err != nil || got.Hash != plainHash || got.Private != nil {
+		t.Fatalf("Identify = %+v, %v", got, err)
+	}
+	if _, err := Identify(strings.NewReader("d4:infoi1ee")); err != ErrInvalid {
+		t.Fatalf("invalid metainfo = %v", err)
+	}
+	if _, err := Identify(nil); err != ErrRead {
+		t.Fatalf("nil reader = %v", err)
+	}
+}
+
+func TestMagnetHash(t *testing.T) {
+	for uri, want := range map[string]string{
+		"magnet:?xt=urn:btih:" + plainHash:                                 plainHash,
+		"magnet:?xt=urn:btih:" + strings.ToUpper(plainHash) + "&tr=x":      plainHash,
+		"magnet:?xt=urn:btih:OCAVGFEXCFVXSNCBMSUDSWFYJF4LN6YJ":             plainHash,
+		"magnet:?xt=urn:btih:" + plainHash + "&xt=urn:btih:" + plainHash:   plainHash,
+		"magnet:?xt=urn:btih:" + plainHash + "&xt=urn:btmh:1220aaaa":       plainHash,
+		"magnet:?xt=urn:btih:" + plainHash + "&xt=urn:btih:" + otherHash(): "",
+		"magnet:?xt=urn:btih:xyz":                                          "",
+		"magnet:?dn=movie":                                                 "",
+		"https://example.invalid/?xt=urn:btih:" + plainHash:                "",
+	} {
+		got, ok := MagnetHash(uri)
+		if got != want || ok != (want != "") {
+			t.Errorf("MagnetHash(%q) = %q, %v", uri, got, ok)
+		}
+	}
+}
+
+func otherHash() string { return strings.Repeat("a", 40) }

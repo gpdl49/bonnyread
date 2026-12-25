@@ -131,6 +131,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-208 | Event naming: Go type names vs notifiable ids | CamelCase Go types; dotted lowercase notifiable ids mapped per area |
 | OPN-209 | Signal that reports a search's grabs | Evaluation emits `SearchEvaluated{search_id, grabbed}` |
 | OPN-210 | Transmission transport | Closed 2026-12-22. Keep the native transport for Transmission 4.0.x (RPC v17) only. |
+| OPN-211 | Deluge and rTorrent transports | Native transports for the Deluge 2 Web UI and rTorrent 0.9.8 HTTP XML-RPC instead of `autobrr/go-deluge` and `autobrr/go-rtorrent` |
 
 ## Concepts
 
@@ -977,6 +978,11 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 ## Closed transport decision
 
 **OPN-210** (MUST) **Closed 2026-12-22.** Keep the native Transmission transport in `internal/downloads/transmission` for Transmission 4.0.x (RPC v17) only. It uses the shared outbound HTTP policy, keeps daemon text out of errors and does not retry a write whose outcome is unknown. The real-daemon qualification and synthetic restart test are described in the [README](../../README.md#transmission-qualification).
+- Phase: P1.
+- Source: DLD-027.
+- Used by: 05-downloads.md.
+
+**OPN-211** (MUST) Deluge and rTorrent transports. DLD-027 names `autobrr/go-deluge` and `autobrr/go-rtorrent`. The adapters already in the tree are native: `internal/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC and `internal/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC, both through the shared outbound HTTP policy, without daemon text in errors and without replaying a write whose outcome is unknown. Proposed default: keep the native transports, as OPN-210 did for Transmission. They are qualified against fixture daemons only (`TestTorrentClient*` in `internal/app`); no real-daemon qualification has run. The managed-daemon identity gap that `internal/downloads/deluge/daemon-identity.md` describes also applies to every other Web API client: the target is identified by its URL, as for qBittorrent.
 - Phase: P1.
 - Source: DLD-027.
 - Used by: 05-downloads.md.

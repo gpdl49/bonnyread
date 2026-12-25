@@ -1,0 +1,184 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"path"
+	"path/filepath"
+	"sync"
+
+	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+)
+
+// delugeMode selects the Deluge 2 Web JSON-RPC transport. The URL is the Web
+// UI base URL and the secret is the Web UI password.
+const delugeMode qbittorrent.AuthMode = "deluge"
+
+func newDelugeDownloader(config qbittorrent.Config) (torrentDownloader, error) {
+	if config.Secret == "" || config.User != "" {
+		return nil, deluge.ErrConfig
+	}
+	client, err := deluge.New(config.URL)
+	if err != nil {
+		return nil, err
+	}
+	return &delugeDownloader{client: client, secret: config.Secret}, nil
+}
+
+// delugeDownloader translates the Deluge Web API to the client contract of
+// the torrent lifecycle. Deluge has no categories here: the lifecycle
+// identifies its torrents by info hash and save path (DLD-022, DLD-034).
+type delugeDownloader struct {
+	client  *deluge.Client
+	secret  string
+	mu      sync.Mutex
+	session *deluge.Session
+}
+
+// with runs call in a Web session and signs in again once after the session
+// expires. An add whose outcome is unknown is never replayed.
+func (c *delugeDownloader) with(ctx context.Context, call func(*deluge.Session) error) error {
+	c.mu.Lock()
+	session := c.session
+	c.mu.Unlock()
+	for attempt := 0; ; attempt++ {
+		if session == nil {
+			var err error
+			if session, err = c.client.Login(ctx, c.secret); err != nil {
+				return err
+			}
+			c.mu.Lock()
+			c.session = session
+			c.mu.Unlock()
+		}
+		err := call(session)
+		if attempt > 0 || !errors.Is(err, deluge.ErrAuth) || errors.Is(err, deluge.ErrUnknown) {
+			return err
+		}
+		session = nil
+	}
+}
+
+func (c *delugeDownloader) CloseIdleConnections() { c.client.CloseIdleConnections() }
+
+func (c *delugeDownloader) Version(ctx context.Context) (version string, err error) {
+	err = c.with(ctx, func(s *deluge.Session) error {
+		if err := s.Health(ctx); err != nil {
+			return err
+		}
+		version, err = s.Version(ctx)
+		return err
+	})
+	return version, err
+}
+
+// EnsureCategory checks that the Web UI is connected to its daemon.
+func (c *delugeDownloader) EnsureCategory(ctx context.Context, _ string) error {
+	return c.with(ctx, func(s *deluge.Session) error { return s.Health(ctx) })
+}
+
+func (c *delugeDownloader) Add(ctx context.Context, input qbittorrent.AddRequest) (hash string, err error) {
+	// Deluge receives the POSIX path that this node also uses (DLD-024).
+	dir := filepath.ToSlash(input.SavePath)
+	err = c.with(ctx, func(s *deluge.Session) error {
+		if input.URL != "" {
+			hash, err = s.AddMagnetTo(ctx, input.URL, dir)
+		} else {
+			hash, err = s.AddFileTo(ctx, input.File, dir)
+		}
+		return err
+	})
+	switch {
+	case errors.Is(err, deluge.ErrUnknown):
+		return "", err
+	case errors.Is(err, deluge.ErrDuplicate), errors.Is(err, deluge.ErrConfig):
+		// An existing torrent belongs to someone else (see Transmission).
+		return "", qbittorrent.ErrRejected
+	}
+	return hash, err
+}
+
+func (c *delugeDownloader) List(ctx context.Context, category, hash string) ([]qbittorrent.Torrent, error) {
+	var found []deluge.Status
+	err := c.with(ctx, func(s *deluge.Session) (err error) {
+		found, err = s.Statuses(ctx, hash)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	torrents := make([]qbittorrent.Torrent, 0, len(found))
+	for _, item := range found {
+		torrents = append(torrents, delugeTorrent(item, category))
+	}
+	return torrents, nil
+}
+
+func (c *delugeDownloader) FreeSpace(ctx context.Context) (space qbittorrent.Space, err error) {
+	err = c.with(ctx, func(s *deluge.Session) (err error) {
+		space.DefaultSavePath, space.Available, err = s.FreeSpace(ctx)
+		return err
+	})
+	return space, err
+}
+
+func (c *delugeDownloader) Remove(ctx context.Context, hash string, deleteData bool) error {
+	return c.with(ctx, func(s *deluge.Session) error { return s.Remove(ctx, hash, deleteData) })
+}
+
+func delugeTorrent(item deluge.Status, category string) qbittorrent.Torrent {
+	finished := item.Finished != nil && *item.Finished
+	metadata := item.Private != nil
+	torrent := qbittorrent.Torrent{
+		Hash: item.Hash, Category: category, SavePath: item.SavePath, State: delugeState(item.State, finished, metadata),
+		Progress: item.Progress, Ratio: item.Ratio, SeedingTime: item.SeedingTime,
+		Downloaded: item.Done, Size: item.Wanted, Seeds: item.Seeds, Leechers: item.Peers, Private: item.Private,
+	}
+	if item.Wanted > 0 || metadata {
+		remaining := max(item.Wanted-item.Done, 0)
+		torrent.Remaining = &remaining
+	}
+	// The name is the payload's top-level entry under the save path.
+	if item.Name != "" && item.Name != "." && item.Name != ".." && path.Base(item.Name) == item.Name && path.IsAbs(item.SavePath) {
+		torrent.ContentPath = path.Join(item.SavePath, item.Name)
+	}
+	return torrent
+}
+
+// delugeState maps a Deluge 2 torrent state to the qBittorrent vocabulary of
+// the lifecycle. Deluge reports Error for local errors only; tracker errors
+// leave the state unchanged and are covered by the no-progress clock.
+func delugeState(state string, finished, metadata bool) string {
+	switch state {
+	case "Error":
+		return "error"
+	case "Checking":
+		if finished {
+			return "checkingUP"
+		}
+		return "checkingDL"
+	case "Allocating":
+		return "allocating"
+	case "Moving":
+		return "moving"
+	case "Queued":
+		if finished {
+			return "queuedUP"
+		}
+		return "queuedDL"
+	case "Downloading":
+		if !metadata {
+			return "metaDL"
+		}
+		return "downloading"
+	case "Seeding":
+		return "uploading"
+	case "Paused":
+		if finished {
+			return "stoppedUP"
+		}
+		return "stoppedDL"
+	}
+	return "unknown"
+}

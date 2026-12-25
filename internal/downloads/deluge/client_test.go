@@ -275,3 +275,15 @@ func TestAmbiguousReplies(t *testing.T) {
 		}
 	}
 }
+
+func TestEndpointWithoutPath(t *testing.T) {
+	for _, base := range []string{"http://deluge.invalid:8112", "http://deluge.invalid:8112/", "https://proxy.invalid/deluge/"} {
+		c, err := New(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.endpoint.String(); !strings.HasSuffix(got, "/json") || !strings.HasPrefix(c.endpoint.Path, "/") || strings.Contains(c.endpoint.Path, "//") {
+			t.Errorf("endpoint for %s = %s", base, got)
+		}
+	}
+}

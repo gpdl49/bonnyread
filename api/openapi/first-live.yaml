@@ -6348,9 +6348,12 @@ components:
       description: >-
         How Bonnyread connects to the client. `cookie` and `bearer` use a
         qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy
-        key, and `transmission` uses Transmission RPC v17 (Transmission 4.0.x)
-        with a username and password.
-      enum: [cookie, bearer, qui, transmission]
+        key, `transmission` uses Transmission RPC v17 (Transmission 4.0.x)
+        with a username and password, `deluge` uses the Deluge 2 Web UI
+        JSON-RPC with its password, and `rtorrent` uses an rTorrent 0.9.8
+        HTTP XML-RPC endpoint with optional Basic credentials (HTTPS or a
+        loopback address).
+      enum: [cookie, bearer, qui, transmission, deluge, rtorrent]
     TorrentClient:
       type: object
       additionalProperties: false
@@ -6363,12 +6366,17 @@ components:
     TorrentClientInput:
       type: object
       additionalProperties: false
-      required: [url, mode, secret]
+      required: [url, mode]
       properties:
         url: {type: string, minLength: 1, maxLength: 2048}
         mode: {$ref: '#/components/schemas/TorrentClientMode'}
         username: {type: string, maxLength: 512, writeOnly: true}
-        secret: {type: string, minLength: 1, maxLength: 2048, writeOnly: true}
+        secret:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          writeOnly: true
+          description: Required by every mode except `rtorrent`, where Basic credentials are optional.
         seeding:
           $ref: '#/components/schemas/TorrentSeedingSettings'
           description: Omit to keep the current seeding settings, or the defaults for a new client.
@@ -6400,7 +6408,7 @@ components:
       properties:
         webApiVersion:
           type: string
-          description: The qBittorrent WebAPI version, or the Transmission version in `transmission` mode.
+          description: The qBittorrent WebAPI version, or the daemon version in the `transmission`, `deluge` and `rtorrent` modes.
     MovieMetadataResults:
       type: object
       required: [results]

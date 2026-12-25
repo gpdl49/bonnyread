@@ -100,6 +100,8 @@ const (
 	ModeBearer       Mode = "bearer"
 	ModeQui          Mode = "qui"
 	ModeTransmission Mode = "transmission"
+	ModeDeluge       Mode = "deluge"
+	ModeRtorrent     Mode = "rtorrent"
 )
 
 func (m Mode) String() string {
@@ -109,7 +111,7 @@ func (m Mode) String() string {
 // ModeValidator is a validator for the "mode" field enum values. It is called by the builders before save.
 func ModeValidator(m Mode) error {
 	switch m {
-	case ModeCookie, ModeBearer, ModeQui, ModeTransmission:
+	case ModeCookie, ModeBearer, ModeQui, ModeTransmission, ModeDeluge, ModeRtorrent:
 		return nil
 	default:
 		return fmt.Errorf("torrentclient: invalid enum value for mode field: %q", m)

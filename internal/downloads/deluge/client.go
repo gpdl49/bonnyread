@@ -56,6 +56,12 @@ func New(base string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A base URL without a path still needs an absolute endpoint path, or
+	// the session cookie (Path=/json) would never match it.
+	u.Path = p
+	if u.Path == "" {
+		u.Path = "/"
+	}
 	return &Client{endpoint: u.JoinPath("json"), http: h}, nil
 }
 

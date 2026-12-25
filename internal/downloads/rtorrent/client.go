@@ -19,7 +19,9 @@ import (
 )
 
 const Version = "0.9.8"
-const maxReply = 16 << 10
+
+// maxReply bounds one XML-RPC reply, including a full download_list.
+const maxReply = 1 << 20
 
 var (
 	ErrConfig   = errors.New("invalid rTorrent HTTP gateway settings")
@@ -40,6 +42,20 @@ type Client struct {
 // Connect requires the pinned daemon version and XML-RPC introspection for
 // d.complete. Basic credentials require HTTPS or a loopback IP endpoint.
 func Connect(ctx context.Context, endpoint, username, password string) (*Client, error) {
+	c, err := New(endpoint, username, password)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.negotiate(ctx); err != nil {
+		c.CloseIdleConnections()
+		return nil, err
+	}
+	return c, nil
+}
+
+// New validates the gateway settings without contacting the daemon. Call
+// Negotiate before relying on the version-specific contract.
+func New(endpoint, username, password string) (*Client, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil ||
 		u.RawQuery != "" || u.ForceQuery || strings.Contains(endpoint, "#") || u.RawPath != "" ||
@@ -54,13 +70,12 @@ func Connect(ctx context.Context, endpoint, username, password string) (*Client,
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{endpoint: endpoint, http: h, username: username, password: password}
-	if err := c.negotiate(ctx); err != nil {
-		c.CloseIdleConnections()
-		return nil, err
-	}
-	return c, nil
+	return &Client{endpoint: endpoint, http: h, username: username, password: password}, nil
 }
+
+// Negotiate checks the pinned daemon version and the XML-RPC introspection
+// that Connect requires.
+func (c *Client) Negotiate(ctx context.Context) error { return c.negotiate(ctx) }
 
 // Keep credentials and gateway paths out of formatted diagnostics.
 func (Client) String() string     { return "rTorrent client" }
