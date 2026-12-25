@@ -125,7 +125,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		if err != nil {
 			return err
 		}
-		effect, err = work.planImport(ctx, tx, movie, fixture.AcceptedTitle, effect)
+		effect, err = work.planImport(ctx, tx, viewOf(t, tx.Catalog, movie), fixture.AcceptedTitle, effect)
 		if err != nil {
 			return err
 		}

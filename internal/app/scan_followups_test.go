@@ -130,16 +130,13 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 	if counts := f.scan(libraryscan.ModeFull); counts.Moved != 2 {
 		t.Fatalf("counts = %+v", counts)
 	}
-	got, err := f.core.store.Catalog.Movie.Get(f.ctx, alpha.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := viewOf(t, f.core.store.Catalog, alpha)
 	want := filepath.Join(f.root.Path, "Alpha (2001) Remastered")
 	if got.SlotPath != want {
 		t.Fatalf("alpha slot path = %q, want %q", got.SlotPath, want)
 	}
 	// Beta keeps a file in its folder, so its slot stays.
-	if got, _ := f.core.store.Catalog.Movie.Get(f.ctx, beta.ID); got.SlotPath != beta.SlotPath {
+	if got := viewOf(t, f.core.store.Catalog, beta); got.SlotPath != beta.SlotPath {
 		t.Fatalf("beta slot path moved to %q", got.SlotPath)
 	}
 	var moved []gen.LibraryEvent
@@ -164,7 +161,8 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 	}
 
 	// Fenced: a slot path changed since the scan read it is left alone.
-	if err := f.core.store.Catalog.Movie.UpdateOneID(alpha.ID).SetSlotPath("/elsewhere/Alpha").Exec(f.ctx); err != nil {
+	view := viewOf(t, f.core.store.Catalog, alpha)
+	if err := f.core.store.Catalog.TitleSlot.UpdateOneID(view.TitleSlotID).SetPath("Elsewhere Alpha").Exec(f.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(filepath.Join(f.root.Path, "Alpha (2001) Remastered"), filepath.Join(f.root.Path, "Alpha Again")); err != nil {
@@ -173,7 +171,7 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 	if counts := f.scan(libraryscan.ModeFull); counts.Moved != 1 {
 		t.Fatalf("second move counts = %+v", counts)
 	}
-	if got, _ := f.core.store.Catalog.Movie.Get(f.ctx, alpha.ID); got.SlotPath != "/elsewhere/Alpha" {
+	if got := viewOf(t, f.core.store.Catalog, alpha); got.Folder != "Elsewhere Alpha" {
 		t.Fatalf("fenced slot path overwritten: %q", got.SlotPath)
 	}
 }
@@ -218,7 +216,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ok, err := automaticWanted(f.ctx, f.core.store.Catalog, row)
+		ok, err := automaticWanted(f.ctx, f.core.store.Catalog, viewOf(t, f.core.store.Catalog, row))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -266,7 +264,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	if !wanted() {
 		t.Fatal("a file below the cutoff is not an upgrade candidate")
 	}
-	eval, err := loadMovieEvaluation(f.ctx, f.core.store.Catalog, m, evaluate.Automatic)
+	eval, err := loadMovieEvaluation(f.ctx, f.core.store.Catalog, viewOf(t, f.core.store.Catalog, m), evaluate.Automatic)
 	if err != nil || len(eval.target.Incumbents) != 1 || eval.target.Incumbents[0].Quality.Quality != "Bluray-720p" {
 		t.Fatalf("incumbents = %+v (%v)", eval.target.Incumbents, err)
 	}

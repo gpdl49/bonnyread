@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -135,6 +136,23 @@ func TestProjectMovies(t *testing.T) {
 		if len(file.Edges.Extras) != 1 || file.Edges.Extras[0].Path != "Adopted Movie (2020)/adopted.en.srt" ||
 			file.Edges.Extras[0].Language != "en" || file.Edges.Extras[0].Managed {
 			t.Errorf("adopted extras = %+v", file.Edges.Extras)
+		}
+
+		// The catalog view reads the item, ids and slots, not the legacy row.
+		view, err := MonitoredMovie(ctx, c)
+		if err != nil || view.ID != monitored.ID || view.ItemID != requested.ID || view.Title != "Synthetic Movie" ||
+			view.Year != 2024 || view.MetadataID != "tmdb:7" || view.Slot != "1080p" || !view.Monitored || view.SlotPath != "" ||
+			view.RootID != "movies" || view.Folder != "Synthetic Movie (2024)" || view.ItemSlotID != slot.ID ||
+			strings.Join(view.ExternalIds, ",") != "tmdb:7,imdb:tt0000007" {
+			t.Errorf("monitored view = %+v, %v", view, err)
+		}
+		view, err = MovieByID(ctx, c, adopted.ID)
+		if err != nil || view.Monitored || view.MetadataID != "library:tmdb:8" || view.Slot != "720p" ||
+			view.SlotPath != filepath.Join("/library/adopted", "Adopted Movie (2020)") || view.Folder != "Adopted Movie (2020)" {
+			t.Errorf("adopted view = %+v, %v", view, err)
+		}
+		if _, err := MovieByID(ctx, c, 9999); !ent.IsNotFound(err) {
+			t.Errorf("view of a missing movie: %v", err)
 		}
 
 		// The legacy rows are copied once: later legacy edits do not reach

@@ -49,11 +49,11 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		if err != nil || len(files) == 0 {
 			return err
 		}
-		movies, err := tx.Catalog.Movie.Query().All(ctx)
+		movies, err := store.AllMovies(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
-		movieByID := make(map[int]*ent.Movie, len(movies))
+		movieByID := make(map[int]*store.Movie, len(movies))
 		for _, movie := range movies {
 			movieByID[movie.ID] = movie
 		}
@@ -77,7 +77,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 			entry := renamePlanEntry{MediaFileId: int(file.ID), MovieId: file.MovieID, CurrentPath: filepath.ToSlash(file.Path)}
 			movie := movieByID[file.MovieID]
 			switch {
-			case valueOf(file.Source) == catalogfile.SourceLibraryImport || movie != nil && movie.SlotPath != "":
+			case valueOf(file.Source) == catalogfile.SourceLibraryImport || movie != nil && !movie.Monitored:
 				blockRename(&entry, gen.AdoptedReadOnly)
 			case invalidScheme || movie == nil || library == nil:
 				blockRename(&entry, gen.InvalidScheme)

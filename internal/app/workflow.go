@@ -128,11 +128,11 @@ func (work attempt) complete(ctx context.Context, fn func(*store.Tx) error) erro
 }
 
 func (work attempt) search(ctx context.Context) error {
-	movie, err := work.app.store.Catalog.Movie.Get(ctx, work.job.Args.MovieID)
+	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.MovieID)
 	if err != nil {
 		return err
 	}
-	if movie.SlotPath != "" {
+	if !movie.Monitored {
 		return river.JobCancel(adoptedReadOnly())
 	}
 	indexers, err := work.app.store.Catalog.Indexer.Query().WithState().Order(ent.Asc(indexer.FieldPriority, indexer.FieldID)).All(ctx)
@@ -298,7 +298,7 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		if effect != nil {
-			movie, err := tx.Catalog.Movie.Get(ctx, row.MovieID)
+			movie, err := store.MovieByID(ctx, tx.Catalog, row.MovieID)
 			if err != nil {
 				return err
 			}
@@ -391,8 +391,8 @@ func (app *App) inspectPayload(ctx context.Context, category, id, storage string
 	return placement.Effect{ID: id, Source: payload, Fingerprint: fingerprint}, nil
 }
 
-func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *ent.Movie, releaseTitle string, effect placement.Effect) (placement.Effect, error) {
-	if movie.SlotPath != "" {
+func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *store.Movie, releaseTitle string, effect placement.Effect) (placement.Effect, error) {
+	if !movie.Monitored {
 		return placement.Effect{}, errUnsafeImportName
 	}
 	root, err := defaultMovieRoot(ctx, tx.Catalog)
@@ -424,11 +424,11 @@ func (work attempt) importFile(ctx context.Context) error {
 	if row.Phase != "importing" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	item, err := work.app.store.Catalog.Movie.Get(ctx, row.MovieID)
+	item, err := store.MovieByID(ctx, work.app.store.Catalog, row.MovieID)
 	if err != nil {
 		return err
 	}
-	if item.SlotPath != "" {
+	if !item.Monitored {
 		return river.JobCancel(adoptedReadOnly())
 	}
 	if row.SourcePath == "" || row.LibraryPath == "" || row.Sha256 == "" {
@@ -510,11 +510,11 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adopt
 func (work attempt) reindex(ctx context.Context) error {
 	work.app.rootMu.RLock()
 	defer work.app.rootMu.RUnlock()
-	movie, err := work.app.store.Catalog.Movie.Get(ctx, work.job.Args.MovieID)
+	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.MovieID)
 	if err != nil {
 		return err
 	}
-	if movie.SlotPath != "" {
+	if !movie.Monitored {
 		return river.JobCancel(adoptedReadOnly())
 	}
 	root, err := defaultMovieRoot(ctx, work.app.store.Catalog)
@@ -597,6 +597,6 @@ func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
 	return publishChange(ctx, tx, "items", "item", strconv.Itoa(id), "updated", int64(len(files))+1)
 }
 
-func movieBaseName(movie *ent.Movie) string {
+func movieBaseName(movie *store.Movie) string {
 	return fmt.Sprintf("%s (%d)", movie.Title, movie.Year)
 }

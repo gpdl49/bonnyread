@@ -40,7 +40,7 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 	if got := c.TitleSlot.GetX(ctx, projection.TitleSlotID).QualityProfileID; got != other.ID {
 		t.Fatalf("title slot profile after the slot link changed = %d, want %d", got, other.ID)
 	}
-	eval, err := loadMovieEvaluation(ctx, c, m, evaluate.Interactive)
+	eval, err := loadMovieEvaluation(ctx, c, viewOf(t, c, m), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 		SetItems(items).SetCutoff("WEBDL-1080p").SaveX(ctx)
 	c.TitleSlot.UpdateOneID(projection.TitleSlotID).SetQualityProfileID(third.ID).ExecX(ctx)
 	c.ItemSlot.UpdateOneID(projection.ItemSlotID).SetMonitored(false).ExecX(ctx)
-	if eval, err = loadMovieEvaluation(ctx, c, m, evaluate.Interactive); err != nil {
+	if eval, err = loadMovieEvaluation(ctx, c, viewOf(t, c, m), evaluate.Interactive); err != nil {
 		t.Fatal(err)
 	}
 	if eval.profile == nil || eval.profile.ID != third.ID || eval.target.Monitored {
@@ -92,4 +92,14 @@ func testMovieFiles(t testing.TB, s *store.Store, movieID int) []store.MovieFile
 		t.Fatal(err)
 	}
 	return files
+}
+
+// viewOf loads the catalog view of a legacy movie row.
+func viewOf(t testing.TB, client *ent.Client, row *ent.Movie) *store.Movie {
+	t.Helper()
+	m, err := store.MovieByID(t.Context(), client, row.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }

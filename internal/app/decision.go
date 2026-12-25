@@ -32,7 +32,7 @@ func evaluationGeneration(ctx context.Context, client *ent.Client, topics ...str
 	return int64(ids[0]), nil
 }
 
-func writeReleaseDecisions(ctx context.Context, tx *store.Tx, movie *ent.Movie, source releasedecision.Source, indexerID string, releases []model.Release) error {
+func writeReleaseDecisions(ctx context.Context, tx *store.Tx, movie *store.Movie, source releasedecision.Source, indexerID string, releases []model.Release) error {
 	for _, release := range releases {
 		if err := writeReleaseDecision(ctx, tx, movie, source, indexerID, release, nil); err != nil {
 			return err
@@ -42,7 +42,7 @@ func writeReleaseDecisions(ctx context.Context, tx *store.Tx, movie *ent.Movie, 
 }
 
 // writeReleaseDecision shares a transaction with the inline verdict or grab.
-func writeReleaseDecision(ctx context.Context, tx *store.Tx, movie *ent.Movie, source releasedecision.Source, indexerID string, release model.Release, downloadID *string) error {
+func writeReleaseDecision(ctx context.Context, tx *store.Tx, movie *store.Movie, source releasedecision.Source, indexerID string, release model.Release, downloadID *string) error {
 	if !release.Matched {
 		return nil
 	}
@@ -91,7 +91,7 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 	if err != nil || id <= 0 {
 		return body, problem(http.StatusNotFound, "not_found", "Movie not found")
 	}
-	movie, err := app.store.Catalog.Movie.Get(ctx, id)
+	movie, err := store.MovieByID(ctx, app.store.Catalog, id)
 	if err != nil {
 		return body, notFound(err, "Movie not found")
 	}

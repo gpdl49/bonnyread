@@ -109,7 +109,7 @@ func groupRootFolders(ctx context.Context, client *ent.Client, groups []string) 
 
 // movieRootFolders are the RootFolders a movie belongs to: those holding its
 // files and, for the monitored movie, the default import root it imports to.
-func movieRootFolders(ctx context.Context, client *ent.Client, m *ent.Movie) ([]string, error) {
+func movieRootFolders(ctx context.Context, client *ent.Client, m *store.Movie) ([]string, error) {
 	files, err := store.MovieFilesOf(ctx, client, m.ID)
 	if err != nil {
 		return nil, err
@@ -118,7 +118,7 @@ func movieRootFolders(ctx context.Context, client *ent.Client, m *ent.Movie) ([]
 	for _, file := range files {
 		roots = append(roots, file.RootFolderID)
 	}
-	if m.SlotPath == "" {
+	if m.Monitored {
 		root, err := defaultMovieRoot(ctx, client)
 		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
@@ -131,7 +131,7 @@ func movieRootFolders(ctx context.Context, client *ent.Client, m *ent.Movie) ([]
 	return slices.Compact(roots), nil
 }
 
-func movieTarget(ctx context.Context, client *ent.Client, m *ent.Movie) (httpapi.Target, error) {
+func movieTarget(ctx context.Context, client *ent.Client, m *store.Movie) (httpapi.Target, error) {
 	roots, err := movieRootFolders(ctx, client, m)
 	if err != nil {
 		return httpapi.Target{}, err
@@ -141,7 +141,7 @@ func movieTarget(ctx context.Context, client *ent.Client, m *ent.Movie) (httpapi
 }
 
 // authorizeMovie checks permission on one movie (IAM-060).
-func authorizeMovie(ctx context.Context, client *ent.Client, permission string, m *ent.Movie) error {
+func authorizeMovie(ctx context.Context, client *ent.Client, permission string, m *store.Movie) error {
 	if all, _ := httpapi.ScopeFilter(requestPrincipal(ctx), permission).LibraryGroups(httpapi.KindMovie); all {
 		return nil
 	}
@@ -193,7 +193,13 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 		return nil, false, err
 	}
 	if root != nil && slices.Contains(roots, root.ID) {
-		filters = append(filters, movie.SlotPathIsNil())
+		monitored, err := store.MonitoredMovie(ctx, client)
+		if err != nil && !ent.IsNotFound(err) {
+			return nil, false, err
+		}
+		if monitored != nil {
+			filters = append(filters, movie.IDEQ(monitored.ID))
+		}
 	}
 	return movie.Or(filters...), false, nil
 }
@@ -249,7 +255,7 @@ func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, e
 		if err != nil {
 			return false, nil
 		}
-		m, err := app.store.Catalog.Movie.Get(ctx, id)
+		m, err := store.MovieByID(ctx, app.store.Catalog, id)
 		if ent.IsNotFound(err) {
 			return false, nil
 		}

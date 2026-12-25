@@ -258,7 +258,7 @@ func (app *App) ListGrabDecisions(ctx context.Context, itemID string) (gen.GrabD
 	if err != nil {
 		return body, problem(http.StatusNotFound, "not_found", "Movie not found")
 	}
-	movie, err := app.store.Catalog.Movie.Get(ctx, id)
+	movie, err := store.MovieByID(ctx, app.store.Catalog, id)
 	if err != nil {
 		return body, notFound(err, "Movie not found")
 	}

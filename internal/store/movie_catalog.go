@@ -133,7 +133,11 @@ func projectMovie(ctx context.Context, tx *Tx, movieID int, filesChanged bool, n
 	case ent.IsNotFound(err):
 		ts, err = tx.Catalog.TitleSlot.Create().SetTitleID(owner.ID).SetSlotDefinitionID(slotID).
 			SetRootFolderID(rootID).SetPath(folder).SetQualityProfileID(profileID).Save(ctx)
-	case err == nil && (ts.RootFolderID != rootID || ts.Path != folder || ts.QualityProfileID != profileID):
+	case err == nil && m.SlotPath != "" && ts.QualityProfileID != profileID:
+		// An adopted placement moves only by a fenced rescan follow-up
+		// (IMP-079), never by re-projection.
+		ts, err = ts.Update().SetQualityProfileID(profileID).Save(ctx)
+	case err == nil && m.SlotPath == "" && (ts.RootFolderID != rootID || ts.Path != folder || ts.QualityProfileID != profileID):
 		ts, err = ts.Update().SetRootFolderID(rootID).SetPath(folder).SetQualityProfileID(profileID).Save(ctx)
 	}
 	if err != nil {
@@ -223,8 +227,14 @@ func projectMovieItem(ctx context.Context, tx *Tx, m *ent.Movie) (*ent.Item, err
 		row, err = tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(m.Title).SetCleanTitle(cleanTVTitle(m.Title)).
 			SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(m.RuntimeMinutes).
 			SetSortKey(0).SetCatalogState(item.CatalogStateComplete).Save(ctx)
-	} else if row.Title != m.Title || (m.RuntimeMinutes != nil && (row.RuntimeMin == nil || *row.RuntimeMin != *m.RuntimeMinutes)) {
-		row, err = row.Update().SetTitle(m.Title).SetCleanTitle(cleanTVTitle(m.Title)).SetNillableRuntimeMin(m.RuntimeMinutes).Save(ctx)
+	} else if row.Title != m.Title || row.ReleaseAt == nil || row.ReleaseAt.Year() != m.Year ||
+		(m.RuntimeMinutes != nil && (row.RuntimeMin == nil || *row.RuntimeMin != *m.RuntimeMinutes)) {
+		update := row.Update().SetTitle(m.Title).SetCleanTitle(cleanTVTitle(m.Title)).SetNillableRuntimeMin(m.RuntimeMinutes)
+		if row.ReleaseAt == nil || row.ReleaseAt.Year() != m.Year {
+			// The view reads the year from the item (RDM-005).
+			update.SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear)
+		}
+		row, err = update.Save(ctx)
 	}
 	if err != nil {
 		return nil, err
