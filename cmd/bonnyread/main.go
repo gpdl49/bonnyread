@@ -146,6 +146,14 @@ func run(ctx context.Context, args []string) error {
 		}
 		config.DisableScripts = !allow
 	}
+	config.PluginsAllow = os.Getenv("PLUGINS_ALLOW")
+	if value := os.Getenv("PLUGINS_MAX_MEMORY_MIB"); value != "" {
+		mib, err := strconv.ParseUint(value, 10, 32)
+		if err != nil || mib == 0 || mib > 256 {
+			return errors.New("PLUGINS_MAX_MEMORY_MIB must be 1 to 256")
+		}
+		config.PluginMaxMemoryMiB = uint32(mib)
+	}
 	if err := configureBackups(&config); err != nil {
 		return err
 	}

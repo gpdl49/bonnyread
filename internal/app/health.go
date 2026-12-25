@@ -74,6 +74,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		node.ToolMissingCheck{DB: app.store.State.DB},
 	}
 	checks = append(checks, app.platformChecks(config, listRoots)...)
+	checks = append(checks, app.pluginHealthChecks()...)
 	if app.notifications != nil {
 		checks = append(checks, notify.ScriptCheck{Service: app.notifications})
 	}

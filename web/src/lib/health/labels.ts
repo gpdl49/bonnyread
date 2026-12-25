@@ -25,7 +25,9 @@ export const healthTitles: Record<string, string> = {
   'platform.listener_down': 'Database notification listener is disconnected',
   'platform.sqlite_integrity': 'The database failed its integrity check',
   'platform.check_failed': 'A health check could not run',
-  'metadata.source_degraded': 'A metadata source rejected its credentials'
+  'metadata.source_degraded': 'A metadata source rejected its credentials',
+  'platform.plugin_cache': 'Plug-in compilation cache is not writable',
+  'platform.plugin_disabled': 'A plug-in was disabled after repeated failures'
 };
 
 export const severityLabels: Record<Schema['HealthSeverity'], string> = {

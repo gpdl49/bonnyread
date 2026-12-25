@@ -13,10 +13,18 @@ import (
 	"github.com/gpdl49/bonnyread/sdk/guest"
 )
 
+var (
+	calls      int
+	configured json.RawMessage
+)
+
 func init() {
 	guest.Register(guest.Plugin{
-		Describe:  func() (any, error) { return map[string]int{"abi": guest.ABIVersion}, nil },
-		Configure: func(json.RawMessage) (any, error) { return map[string]bool{"ok": true}, nil },
+		Describe: func() (any, error) { return map[string]int{"abi": guest.ABIVersion}, nil },
+		Configure: func(cfg json.RawMessage) (any, error) {
+			configured = cfg
+			return map[string]bool{"ok": true}, nil
+		},
 	})
 }
 
@@ -85,6 +93,14 @@ func run(r request) (any, error) {
 		return map[string]any{"entries": entries, "data": string(data)}, err
 	case "captcha":
 		return guest.CaptchaSolve("recaptcha", "k", "https://example.org/")
+	case "trap":
+		panic("synthetic trap")
+	case "count":
+		calls++
+		return calls, nil
+	case "sleep":
+		time.Sleep(time.Duration(r.Size) * time.Millisecond)
+		return configured, nil
 	case "big":
 		// Exercises result_take: a response larger than the SDK's buffer.
 		return guest.RegexReplace("^", strings.Repeat("y", r.Size), "")
