@@ -127,7 +127,7 @@ func Compile(source string) (Template, error) {
 			if len(blocks) >= MaxNesting {
 				return Template{}, ErrLimit
 			}
-			expr, err := parseExpression(body[2:])
+			expr, err := parseCondition(body[2:])
 			if err != nil {
 				return Template{}, err
 			}

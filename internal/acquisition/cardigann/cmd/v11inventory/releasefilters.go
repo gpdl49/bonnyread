@@ -1,11 +1,13 @@
 package main
 
 import (
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dlclark/regexp2"
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"gopkg.in/yaml.v3"
 )
@@ -26,6 +28,8 @@ type releaseFilter struct {
 	date        string // "timeago" or "fuzzytime"
 	query       *string
 	str         *stringFilter
+	templated   *templatedReplacement
+	transform   func(string) (string, error) // split and trim
 }
 
 // maxQueryParamBytes bounds a querystring parameter name.
@@ -49,12 +53,19 @@ func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, str
 		}
 		switch name {
 		case "regexp", "re_replace":
-		case "append", "replace":
+		case "append", "prepend", "replace":
 			compiled, kind := compileStringFilter(name, field(filter, "args"))
 			if kind != "" {
 				return nil, kind
 			}
 			filters = append(filters, compiled)
+			continue
+		case "split", "trim":
+			transform, ok := compileTransform(name, field(filter, "args"))
+			if !ok {
+				return nil, "unsupported-filter"
+			}
+			filters = append(filters, releaseFilter{transform: transform})
 			continue
 		case "dateparse", "timeparse":
 			args := field(filter, "args")
@@ -98,8 +109,17 @@ func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, str
 		var compiled releaseFilter
 		var err error
 		if name == "re_replace" {
-			if strings.Contains(args[1].Value, "{{") {
+			// Cardigann renders only the replacement as a template.
+			if strings.Contains(args[0].Value, "{{") {
 				return nil, "unsupported-filter"
+			}
+			if strings.Contains(args[1].Value, "{{") {
+				var kind string
+				if compiled.templated, kind = compileTemplatedReplacement(args[0].Value, args[1].Value); kind != "" {
+					return nil, kind
+				}
+				filters = append(filters, compiled)
+				continue
 			}
 			compiled.replacement, err = dotnetregex.CompileReplacement(args[0].Value, args[1].Value)
 		} else {
@@ -142,6 +162,10 @@ func applyFieldFilters(filters []releaseFilter, value string, values cardigann.S
 		var err error
 		if filter.str != nil {
 			value, err = filter.str.apply(value, values)
+		} else if filter.templated != nil {
+			value, err = filter.templated.apply(value, values, deadline)
+		} else if filter.transform != nil {
+			value, err = filter.transform(value)
 		} else {
 			value, err = filter.apply(value, deadline, now)
 		}
@@ -187,4 +211,98 @@ func (filter releaseFilter) apply(value string, deadline time.Time, now clock) (
 		}
 	}
 	return "", nil
+}
+
+// templatedReplacement is a re_replace whose replacement is a template over
+// the row values. The last compiled form is reused while rows render the same
+// text.
+type templatedReplacement struct {
+	pattern, text string
+	tmpl          cardigann.Template
+	compiled      *dotnetregex.Replacement
+}
+
+func compileTemplatedReplacement(pattern, replacement string) (*templatedReplacement, string) {
+	if _, err := dotnetregex.CompileCaseSensitive(pattern); err != nil {
+		return nil, filterRegexError(err)
+	}
+	tmpl, err := cardigann.Compile(replacement)
+	if err != nil {
+		return nil, "field-" + templateError(err)
+	}
+	return &templatedReplacement{pattern: pattern, tmpl: tmpl}, ""
+}
+
+func (f *templatedReplacement) apply(value string, values cardigann.SearchValues, deadline time.Time) (string, error) {
+	text, err := f.tmpl.Render(values)
+	if err != nil {
+		return "", &filterTemplateError{err}
+	}
+	if len(text) > maxFilterRegexArgBytes {
+		return "", dotnetregex.ErrReplaceLimit
+	}
+	if f.compiled == nil || f.text != text {
+		compiled, err := dotnetregex.CompileReplacement(f.pattern, text)
+		if err != nil {
+			return "", err
+		}
+		f.compiled, f.text = compiled, text
+	}
+	return f.compiled.Replace(value, maxFilterValueBytes, deadline)
+}
+
+// compileTransform compiles split and trim as CardigannBase.ApplyFilters runs
+// them: split takes the first character of its separator and a part index,
+// negative from the end; trim takes the first character of its argument, or
+// white space without one. An index outside the parts and an empty argument
+// throw. Separators outside the Basic Multilingual Plane are rejected,
+// since .NET would take half of a surrogate pair.
+func compileTransform(name string, args *yaml.Node) (func(string) (string, error), bool) {
+	first := func(s string) (string, bool) {
+		r, n := utf8.DecodeRuneInString(s)
+		return s[:n], r <= 0xFFFF
+	}
+	if name == "trim" {
+		if args == nil {
+			return func(v string) (string, error) { return strings.TrimSpace(v), nil }, true
+		}
+		cutset, ok := stringArg(args)
+		if !ok {
+			return nil, false
+		}
+		cut, ok := first(cutset)
+		return func(v string) (string, error) {
+			if cut == "" {
+				return "", errConversionThrows
+			}
+			return strings.Trim(v, cut), nil
+		}, ok
+	}
+	if args == nil || args.Kind != yaml.SequenceNode || len(args.Content) != 2 {
+		return nil, false
+	}
+	separator, ok := stringArg(args.Content[0])
+	if !ok {
+		return nil, false
+	}
+	position, ok := stringArg(args.Content[1])
+	index, err := strconv.ParseInt(position, 10, 32)
+	sep, bmp := first(separator)
+	if !ok || err != nil || !bmp {
+		return nil, false
+	}
+	return func(v string) (string, error) {
+		if sep == "" {
+			return "", errConversionThrows
+		}
+		parts := strings.Split(v, sep)
+		i := int(index)
+		if i < 0 {
+			i += len(parts)
+		}
+		if i < 0 || i >= len(parts) {
+			return "", errConversionThrows
+		}
+		return parts[i], nil
+	}, true
 }

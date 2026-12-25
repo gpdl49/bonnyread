@@ -1,0 +1,255 @@
+{
+  "Tree": "19ec92b18703af94dcb05663cb095e802664ed99",
+  "Definitions": {
+    "godwit.yml": [
+      {
+        "PathIndex": 0,
+        "Values": {},
+        "ResponseURL": "https://godwit.invalid/browse",
+        "Body": "<table id=\"list\">\n<tr><th>Name</th><th>Kind</th><th>By</th><th>Seeds</th></tr>\n<tr><td><b>Godwit Alpha MULTI 1080p</b></td><td><i>tv/2000</i></td><td> **ann** </td><td><a href=\"get/1\">5</a></td></tr>\n<tr><td><b>Godwit Dead</b></td><td><i>tv/2000</i></td><td><span class=\"dead\">x</span></td><td><a href=\"get/2\">1</a></td></tr>\n<tr><td><b>Godwit Beta</b></td><td><i>5000</i></td><td>bo</td><td><a href=\"get/3\">7</a></td></tr>\n</table>",
+        "WantPath": "browse",
+        "WantInputs": {},
+        "WantReleases": [
+          {
+            "Protocol": "torrent",
+            "GUID": "https://godwit.invalid/files/get/1",
+            "Key": "31d24c54ce14572cf553def7c209a72923dcbfa6301460e4856170c3a4243140",
+            "Title": "Godwit Alpha 1080p [by ann]",
+            "Download": "https://godwit.invalid/files/get/1",
+            "Categories": [
+              2000
+            ],
+            "Attributes": {
+              "seeders": "5"
+            }
+          },
+          {
+            "Protocol": "torrent",
+            "GUID": "https://godwit.invalid/files/get/3",
+            "Key": "f3858a094eebb6e5cb0e1f09ea4e9f9e44f7fe6dd3d98716e387a0189003c927",
+            "Title": "Godwit Beta [by bo]",
+            "Download": "https://godwit.invalid/files/get/3",
+            "Categories": [
+              5000
+            ],
+            "Attributes": {
+              "seeders": "7"
+            }
+          }
+        ]
+      },
+      {
+        "PathIndex": 0,
+        "Values": {
+          "Config": {
+            "multilang": "FRENCH"
+          }
+        },
+        "ResponseURL": "https://godwit.invalid/browse",
+        "Body": "<table id=\"list\">\n<tr><th>Name</th><th>Kind</th><th>By</th><th>Seeds</th></tr>\n<tr><td><b>Godwit Alpha MULTI 1080p</b></td><td><i>tv/2000</i></td><td> **ann** </td><td><a href=\"get/1\">5</a></td></tr>\n<tr><td><b>Godwit Dead</b></td><td><i>tv/2000</i></td><td><span class=\"dead\">x</span></td><td><a href=\"get/2\">1</a></td></tr>\n<tr><td><b>Godwit Beta</b></td><td><i>5000</i></td><td>bo</td><td><a href=\"get/3\">7</a></td></tr>\n</table>",
+        "WantPath": "browse",
+        "WantInputs": {},
+        "WantReleases": [
+          {
+            "Protocol": "torrent",
+            "GUID": "https://godwit.invalid/files/get/1",
+            "Key": "31d24c54ce14572cf553def7c209a72923dcbfa6301460e4856170c3a4243140",
+            "Title": "Godwit Alpha FRENCH 1080p [by ann]",
+            "Download": "https://godwit.invalid/files/get/1",
+            "Categories": [
+              2000
+            ],
+            "Attributes": {
+              "seeders": "5"
+            }
+          },
+          {
+            "Protocol": "torrent",
+            "GUID": "https://godwit.invalid/files/get/3",
+            "Key": "f3858a094eebb6e5cb0e1f09ea4e9f9e44f7fe6dd3d98716e387a0189003c927",
+            "Title": "Godwit Beta [by bo]",
+            "Download": "https://godwit.invalid/files/get/3",
+            "Categories": [
+              5000
+            ],
+            "Attributes": {
+              "seeders": "7"
+            }
+          }
+        ]
+      }
+    ],
+    "ruff.yml": [
+      {
+        "PathIndex": 0,
+        "Values": {},
+        "ResponseURL": "https://ruff.invalid/api",
+        "Body": {
+          "data": {
+            "items": [
+              {
+                "note": "sub VOSE",
+                "promo": {
+                  "factor": 0.5
+                },
+                "stats": {
+                  "peers": 1
+                },
+                "files": [
+                  {
+                    "name": "Ruff Alpha"
+                  },
+                  {
+                    "links": [
+                      "/f/1",
+                      "/x"
+                    ]
+                  }
+                ]
+              },
+              {
+                "note": "dub",
+                "promo": {
+                  "factor": 1
+                },
+                "stats": {
+                  "peers": 1
+                },
+                "files": [
+                  {
+                    "name": "Ruff Beta"
+                  },
+                  {
+                    "links": [
+                      "/f/2"
+                    ]
+                  }
+                ]
+              },
+              {
+                "files": [
+                  {
+                    "name": "Ruff Gamma"
+                  },
+                  {
+                    "links": [
+                      "/f/3"
+                    ]
+                  }
+                ],
+                "stats": {
+                  "peers": 1
+                }
+              }
+            ]
+          }
+        },
+        "WantPath": "api",
+        "WantInputs": {},
+        "WantReleases": [
+          {
+            "Protocol": "torrent",
+            "GUID": "https://ruff.invalid/f/1",
+            "Key": "7d70d61857e63d381d7dcbb0ceb4bac80b290fa060ae19af5926f09587ae679e",
+            "Title": "Ruff Alpha sub VOSE",
+            "Download": "https://ruff.invalid/f/1"
+          },
+          {
+            "Protocol": "torrent",
+            "GUID": "https://ruff.invalid/f/2",
+            "Key": "4b4f2ac0381ef8562797a214ca5c9965e742335bada9a35021276fff5586b462",
+            "Title": "Ruff Beta none",
+            "Download": "https://ruff.invalid/f/2"
+          },
+          {
+            "Protocol": "torrent",
+            "GUID": "https://ruff.invalid/f/3",
+            "Key": "fa9ac4246c7e87c06a99dc89e0859b8da4fe9a4466ab3e238771d10ab65d954b",
+            "Title": "Ruff Gamma none",
+            "Download": "https://ruff.invalid/f/3"
+          }
+        ]
+      },
+      {
+        "PathIndex": 0,
+        "Values": {
+          "Config": {
+            "freeonly": "True"
+          }
+        },
+        "ResponseURL": "https://ruff.invalid/api",
+        "Body": {
+          "data": {
+            "items": [
+              {
+                "note": "sub VOSE",
+                "promo": {
+                  "factor": 0.5
+                },
+                "stats": {
+                  "peers": 1
+                },
+                "files": [
+                  {
+                    "name": "Ruff Alpha"
+                  },
+                  {
+                    "links": [
+                      "/f/1",
+                      "/x"
+                    ]
+                  }
+                ]
+              },
+              {
+                "note": "dub",
+                "promo": {
+                  "factor": 1
+                },
+                "stats": {
+                  "peers": 1
+                },
+                "files": [
+                  {
+                    "name": "Ruff Beta"
+                  },
+                  {
+                    "links": [
+                      "/f/2"
+                    ]
+                  }
+                ]
+              },
+              {
+                "files": [
+                  {
+                    "name": "Ruff Gamma"
+                  },
+                  {
+                    "links": [
+                      "/f/3"
+                    ]
+                  }
+                ],
+                "stats": {
+                  "peers": 1
+                }
+              }
+            ]
+          }
+        },
+        "WantPath": "api",
+        "WantInputs": {},
+        "WantReleases": [
+          {
+            "Protocol": "torrent",
+            "GUID": "https://ruff.invalid/f/1",
+            "Key": "7d70d61857e63d381d7dcbb0ceb4bac80b290fa060ae19af5926f09587ae679e",
+            "Title": "Ruff Alpha sub VOSE",
+            "Download": "https://ruff.invalid/f/1"
+          }
+        ]
+      }
+    ]
+  }
+}

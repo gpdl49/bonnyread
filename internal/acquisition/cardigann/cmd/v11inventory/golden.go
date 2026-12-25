@@ -459,14 +459,14 @@ func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.Search
 	if dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF {
 		return nil, "response-json"
 	}
-	selector, ok := compileSelector(rows.selector)
+	selector, ok := rows.jsonSelector(values)
 	if !ok {
 		return nil, "unsupported-rows"
 	}
 	if rows.count != nil && countBelowOne(doc, *rows.count, values, deadline, now) {
 		return jsonRows{}, ""
 	}
-	selected := selectJSON(doc, selector)
+	selected := selectJSON(doc, selector.path)
 	if selected == nil && rows.missingNoResults {
 		return jsonRows{}, ""
 	}
@@ -483,11 +483,17 @@ func parseJSONRows(body json.RawMessage, rows rowsBlock, values cardigann.Search
 		if !ok {
 			return nil, "invalid-row"
 		}
+		keep, kind := matchJSONFilters(element, selector.filters)
+		if kind != "" {
+			return nil, kind
+		}
+		if !keep {
+			continue
+		}
 		if rows.attribute == nil && !rows.multiple {
 			result = append(result, jsonRow{element, element})
 			continue
 		}
-		var kind string
 		if result, kind = appendJSONRows(result, element, rows); kind != "" {
 			return nil, kind
 		}
@@ -565,6 +571,16 @@ func jsonField(node any, f releaseField, values cardigann.SearchValues) (string,
 	present := false
 	if f.path != nil {
 		selected := selectJSON(node, f.path)
+		if selected != nil && f.where != nil {
+			// A failed pseudo-selector leaves the selection unmatched.
+			keep, kind := matchJSONFilters(selected, f.where)
+			if kind != "" {
+				return "", false, kind
+			}
+			if !keep {
+				selected = nil
+			}
+		}
 		if selected == nil {
 			if !f.optional {
 				return "", false, "invalid-field"
@@ -726,6 +742,8 @@ func (r htmlRows) value(row int, f releaseField, values cardigann.SearchValues) 
 type releaseField struct {
 	name string
 	path []string // JSON selector
+	// where holds the pseudo-selectors of a JSON selector.
+	where []jsonFilter
 	// parent marks a JSON selector starting with .., which reads the rows
 	// array element instead of the rows.attribute selection.
 	parent  bool
@@ -812,8 +830,8 @@ func compileField(name string, value *yaml.Node, isHTML bool, remainingFilters i
 			return releaseField{}, 0, kind
 		}
 	} else if selector != nil {
-		var ok bool
-		f.path, f.parent, ok = compileFieldSelector(stringValue(selector))
+		compiled, parent, ok := compileFieldSelector(stringValue(selector))
+		f.path, f.where, f.parent = compiled.path, compiled.filters, parent
 		if !ok {
 			return releaseField{}, 0, "unsupported-field"
 		}
@@ -932,28 +950,11 @@ func onlyKeys(node *yaml.Node, names ...string) bool {
 	return true
 }
 
-func compileSelector(selector string) ([]string, bool) {
-	if selector == "" {
-		return nil, true // Top-level array for rows.
-	}
-	if strings.ContainsAny(selector, "[]():*{} \t\r\n") {
-		return nil, false
-	}
-	path := strings.Split(selector, ".")
-	for _, key := range path {
-		if key == "" {
-			return nil, false
-		}
-	}
-	return path, true
-}
-
 // compileFieldSelector compiles a JSON field selector. Cardigann trims its
 // leading dots, and a selector starting with .. reads the rows array element.
-func compileFieldSelector(selector string) (path []string, parent bool, ok bool) {
-	trimmed := strings.TrimLeft(selector, ".")
-	path, ok = compileSelector(trimmed)
-	return path, strings.HasPrefix(selector, ".."), ok && len(path) > 0
+func compileFieldSelector(selector string) (compiled jsonPredicate, parent bool, ok bool) {
+	compiled, ok = parseJSONSelector(strings.TrimLeft(selector, "."))
+	return compiled, strings.HasPrefix(selector, ".."), ok && len(compiled.path) > 0
 }
 
 func selectJSON(node any, path []string) any {
@@ -961,11 +962,20 @@ func selectJSON(node any, path []string) any {
 	return node
 }
 
-// lookupJSON follows a dotted path through JSON objects. found is false for a
-// missing key or a path through a non-object, where Newtonsoft's SelectToken
-// returns null; a JSON null value is found.
+// lookupJSON follows a dotted path through JSON objects and array indexes.
+// found is false for a missing key or index, or a path through the wrong
+// type, where Newtonsoft's SelectToken returns null; a JSON null value is found.
 func lookupJSON(node any, path []string) (any, bool) {
 	for _, key := range path {
+		if key[0] == '[' {
+			list, ok := node.([]any)
+			i, err := strconv.Atoi(strings.Trim(key, "[]"))
+			if !ok || err != nil || i >= len(list) {
+				return nil, false
+			}
+			node = list[i]
+			continue
+		}
 		object, ok := node.(map[string]any)
 		if !ok {
 			return nil, false

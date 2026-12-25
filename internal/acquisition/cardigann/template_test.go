@@ -168,3 +168,60 @@ func TestExpressionNestingLimit(t *testing.T) {
 		t.Fatalf("nested expression: %v", err)
 	}
 }
+
+// Cardigann's textual function substitution absorbs one parenthesis after a
+// final "(eq .a .b)" argument, so the unbalanced condition renders like the
+// balanced one.
+func TestStrayConditionParenthesis(t *testing.T) {
+	const balanced = `{{ if and (.Keywords) (eq .Config.disablesort .False) }}sorted{{ else }}plain{{ end }}`
+	stray := strings.Replace(balanced, ".False)", ".False))", 1)
+	for _, values := range []SearchValues{
+		{},
+		{Keywords: "x"},
+		{Keywords: "x", Config: map[string]string{"disablesort": "True"}},
+	} {
+		var got []string
+		for _, source := range []string{balanced, stray} {
+			tmpl, err := Compile(source)
+			if err != nil {
+				t.Fatalf("%q: %v", source, err)
+			}
+			out, err := tmpl.Render(values)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, out)
+		}
+		if got[0] != got[1] {
+			t.Errorf("%+v: %q and %q", values, got[0], got[1])
+		}
+	}
+	for _, source := range []string{
+		"{{ if and .Keywords .True) }}{{ end }}",
+		"{{ if eq .Keywords .True) }}{{ end }}",
+		"{{ if and .Keywords (eq .Keywords .True))) }}{{ end }}",
+		"{{ if and .Keywords (eq .Keywords .True) ) }}{{ end }}",
+		`{{ if and .Keywords (eq .Keywords "x")) }}{{ end }}`,
+		"{{ and .Keywords (eq .Keywords .True)) }}",
+	} {
+		if _, err := Compile(source); err == nil {
+			t.Errorf("%q compiled", source)
+		}
+	}
+}
+
+func TestDownloadPathAndQuery(t *testing.T) {
+	tmpl, err := Compile("{{ .DownloadUri.PathAndQuery }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for uri, want := range map[string]string{
+		"https://fixture.invalid":                "/",
+		"https://fixture.invalid/a%20b?id=1&x=2": "/a%20b?id=1&x=2",
+		"https://fixture.invalid/a?#frag":        "/a?",
+	} {
+		if got, err := tmpl.Render(SearchValues{DownloadURI: uri}); err != nil || got != want {
+			t.Errorf("%q: %q, %v; want %q", uri, got, err, want)
+		}
+	}
+}

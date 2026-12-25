@@ -21,36 +21,32 @@ shasum -a 256 "$scratch/compile.json" "$scratch/render.json"
 jq -r '.RejectedYAML[]?, (.Files[] | select(.Render.Failures) | .File as $file | .Render.Failures[] | [$file,.Line,.Column,.Stage,.Kind] | @tsv)' "$scratch/render.json"
 ```
 
-The compile command exits 1 after writing its report for the four rejected YAML documents. The render command exits 1 for those documents and the remaining template syntax error.
+All four report commands exit 0 at the pin. A yaml.v3 compatibility step, described under [Extraction blockers](#extraction-blockers-has-json-selectors-and-filters), decodes the four documents that earlier measurements rejected, so the current denominators include them.
 
-| Measurement | `c8812db` | `d10f737` (#78 lane) | Current |
-| --- | ---: | ---: | ---: |
-| Single YAML documents decoded | 553 / 557 | 553 / 557 | 553 / 557 |
-| Brace candidates compiled | 990 / 5,150 | 5,117 / 5,150 | 5,149 / 5,150 |
-| Rejected brace candidates | 4,160 | 33 | 1 |
-| Search input strings compiled | 1,201 / 2,957 | 2,942 / 2,957 | 2,957 / 2,957 |
-| Decoded files with zero candidate compiler failures | 25 / 553 | 525 / 553 | 552 / 553 |
-| Brace candidates rendered in both synthetic contexts | — | 5,117 / 5,150 | 5,149 / 5,150 |
+| Measurement | `c8812db` | `d10f737` (#78 lane) | `21bb795` | Current |
+| --- | ---: | ---: | ---: | ---: |
+| Single YAML documents decoded | 553 / 557 | 553 / 557 | 553 / 557 | 557 / 557 |
+| Brace candidates compiled | 990 / 5,150 | 5,117 / 5,150 | 5,149 / 5,150 | 5,182 / 5,182 |
+| Rejected brace candidates | 4,160 | 33 | 1 | 0 |
+| Search input strings compiled | 1,201 / 2,957 | 2,942 / 2,957 | 2,957 / 2,957 | 2,978 / 2,978 |
+| Decoded files with zero candidate compiler failures | 25 / 553 | 525 / 553 | 552 / 553 | 557 / 557 |
+| Brace candidates rendered in both synthetic contexts | — | 5,117 / 5,150 | 5,149 / 5,150 | 5,182 / 5,182 |
 
 | Report | SHA-256 |
 | --- | --- |
 | `c8812db` compile | `12848be5abaa3f4976cce4e4ab0f50b33d59a90b5f3efcb228260873f97dea0c` |
 | `d10f737` compile | `2e6c2e803795beb796bb729179abc80b6ba8d1ba434d48ddfc82f0599d0deee6` |
 | `d10f737` render | `36443491c54c2405ee3e5ddb518d9b7f90760526da8640176f79ce66c4eeef96` |
-| Current compile | `ef8feedb14b4d79897eb5fa36447bd2279580121ee5d7a407f40c4d08c439916` |
-| Current render | `f38661f44f31576bcb72ca487aae4c1aa9f2165bdde50258e00cf75dd50f6ed6` |
+| `21bb795` compile | `ef8feedb14b4d79897eb5fa36447bd2279580121ee5d7a407f40c4d08c439916` |
+| `21bb795` render | `f38661f44f31576bcb72ca487aae4c1aa9f2165bdde50258e00cf75dd50f6ed6` |
+| Current compile | `abd8f7f58e9e49e575d4311a2a770af70564ba9ac1aba50d388db1bbf0858333` |
+| Current render | `e94d84014c4ddb09b1febc584f7fc287f47fe2505b2c791a4683212ad5b06fb2` |
 
 A brace candidate is a physical YAML string scalar that contains an opening or closing double brace, including map keys. The scan uses decoded scalar values and skips comments and alias references. The denominator can include metadata. `SearchInputs` counts physical string values, including static literals, directly under `search.inputs` or `search.paths[].inputs`. These compiler measurements overlap.
 
-Render mode executes each compiling candidate with an empty context and a deterministic populated context. It counts execution success in those two scenarios, including skipped branches. Expected outputs are asserted independently in the golden lane. The interpreter supports `re_replace` with literal patterns and substitutions, .NET captures, Unicode block normalization, and case-sensitive matching by default. It caps regex input and output at 32 KiB, allows up to 1,024 match calls per replacement, and gives each template render a shared 250 ms regex budget checked between matches, with the platform's 100 ms per-match timeout in production. `.DownloadUri.AbsoluteUri`, `.AbsolutePath`, and `.Query.<key>` use a caller-supplied absolute HTTP(S) URL. Query lookups use the first decoded value.
+Render mode executes each compiling candidate with an empty context and a deterministic populated context. It counts execution success in those two scenarios, including skipped branches. Expected outputs are asserted independently in the golden lane. The interpreter supports the `re_replace` template function with literal patterns and substitutions, .NET captures, Unicode block normalization, and case-sensitive matching by default. It caps regex input and output at 32 KiB, allows up to 1,024 match calls per replacement, and gives each template render a shared 250 ms regex budget checked between matches, with the platform's 100 ms per-match timeout in production. `.DownloadUri.AbsoluteUri`, `.AbsolutePath`, `.PathAndQuery` and `.Query.<key>` use a caller-supplied absolute HTTP(S) URL. Query lookups use the first decoded value.
 
-| Residual definition | Location | Failure |
-| --- | --- | --- |
-| `1337x.yml` | 188:13 | Template syntax error from an unmatched closing parenthesis |
-| `arabtorrents.yml` | YAML decoder line 180 | Unknown escape character |
-| `btarg.yml` | YAML decoder line 216 | Unknown escape character |
-| `swarmazon-api.yml` | YAML decoder line 82 | Unknown escape character |
-| `tormac.yml` | YAML decoder line 119 | Unknown escape character |
+No definition at the pin is rejected, and every brace candidate compiles. The former residual definitions are handled as follows. One `if` condition in `1337x.yml` (188:13) has a surplus closing parenthesis. Cardigann substitutes functions by text, and an inner `eq` takes the parenthesis that directly follows its last variable, so the interpreter accepts exactly that shape (`and`/`or` whose last argument is `(eq .a .b)`, followed by one more `)`) and renders it like the balanced condition. `arabtorrents.yml`, `btarg.yml`, `swarmazon-api.yml` and `tormac.yml` use the `\/` escape.
 
 ## Offline v11 schema and filter regex validation
 
@@ -67,7 +63,7 @@ jq -r '.YAMLFailures[]?, (.Files[] | select(.Validation.Errors > 0 or .Validatio
 shasum -a 256 "$scratch/validation.json"
 ```
 
-All 553 decoded definitions at the pin passed schema and filter regex validation with zero warnings. All 1,765 standalone filter regexes (296 `regexp`, 1,469 `re_replace`) compiled and completed the synthetic probe. The other four files failed YAML decoding as listed above. The combined schema and render report exits 1 for those four files and the existing `1337x.yml` template compile error. Its SHA-256 is `d8306caf783414736b5f53df5610ed2f3f78ae68f087b22148c51df0f18bc331`.
+All 557 definitions at the pin pass schema and filter regex validation with zero warnings. All 1,833 standalone filter regexes (301 `regexp`, 1,532 `re_replace`) compile and complete the synthetic probe. The combined schema and render report (`-validate -render`) exits 0. Its SHA-256 is `104a9cbedfa53043e2289e9c1fce2272a2ffcbd1d3d91e412bb154a58344ba84`. At `21bb795`, with four documents rejected, it covered 553 definitions and 1,765 regexes with SHA-256 `d8306caf783414736b5f53df5610ed2f3f78ae68f087b22148c51df0f18bc331`.
 
 ## Golden request and Release assertions
 
@@ -84,9 +80,9 @@ A local manifest binds its cases to the verified tree. Each key under `Definitio
 
 The five synthetic cases passed across two project-authored definitions. The Lantern cases exercise nested records and category inputs. The Orchard cases exercise top-level arrays, path selection, merged inputs, January year rollover, ordered field filters, case-sensitive Unicode capture, relative URLs and ordered Releases. The mixed response asserts that the row with a mismatched prefix is omitted and the later row survives. A separate nonempty response asserts that a failed capture can leave zero Releases. Both definitions also have an empty response case. The golden report SHA-256 is `cb6e3bb417649684c7b86128f063b1a71e16989b7981fafb47e332f64c0bbc2a`.
 
-The fixture extractor applies literal `regexp` and `re_replace` filters, and the date, `querystring`, `append` and `replace` filters described below, in YAML order after selecting a scalar or rendering field text. Subsequent fields can read the filtered value through `.Result`. A `regexp` returns group 1 of the first match, or empty text if that group is absent. A `re_replace` uses .NET replacement syntax and preserves the input on a non-match. Filter timeouts drop the row, as do filtered titles or download values that are blank. Invalid filter definitions, unsupported filter types and exhausted work or size limits fail the fixture with fixed codes. The extractor caps filter arguments at 8 KiB, chains at 128 filters across all fields, and filter values at 32 KiB. It checks a two-second response deadline between matches, uses the shared default 100 ms match timeout and inherits the wrapper's 1,024 match-call cap per replacement.
+The fixture extractor applies `regexp` and `re_replace` filters, and the date, `querystring`, `append`, `prepend`, `replace`, `split` and `trim` filters described below, in YAML order after selecting a scalar or rendering field text. Subsequent fields can read the filtered value through `.Result`. A `regexp` returns group 1 of the first match, or empty text if that group is absent. A `re_replace` uses .NET replacement syntax and preserves the input on a non-match. Filter timeouts drop the row, as do filtered titles or download values that are blank. Invalid filter definitions, unsupported filter types and exhausted work or size limits fail the fixture with fixed codes. The extractor caps filter arguments at 8 KiB, chains at 128 filters across all fields, and filter values at 32 KiB. It checks a two-second response deadline between matches, uses the shared default 100 ms match timeout and inherits the wrapper's 1,024 match-call cap per replacement.
 
-The extractor handles dotted object selectors, parent selectors and bounded arrays for JSON responses, the bounded HTML selector subset below, the row and selector modifiers described below, the torrent Release fields and typed conversions described below, and HTTP(S) URL resolution. XML responses, the remaining row modifiers, field-name modifiers, dynamic filter replacements, preprocessing, login and download steps remain open. The capture adapter uses the shared wrapper for pattern validation and normalization and exposes timeouts to the offline extractor. A shared capture API with Cardigann timeout metrics remains needed for the live engine.
+The extractor handles dotted object selectors, parent selectors and bounded arrays for JSON responses, the bounded HTML selector subset below, the row and selector modifiers described below, the torrent Release fields and typed conversions described below, and HTTP(S) URL resolution. XML responses, the remaining row modifiers, field-name modifiers, templated filter patterns, preprocessing, login and download steps remain open. The capture adapter uses the shared wrapper for pattern validation and normalization and exposes timeouts to the offline extractor. A shared capture API with Cardigann timeout metrics remains needed for the live engine.
 
 The pinned upstream measurements above cover schema, compilation and synthetic probes or rendering.
 
@@ -96,7 +92,7 @@ A v11 search path without a `response` block is parsed as HTML, as in Cardigann;
 
 `rows.selector` selects rows in document order. Each field follows Cardigann's HTML selector block. The row itself is used when it matches the field selector, otherwise its first matching descendant, or the row when the field has no selector. `remove` then detaches matching descendants, and the removal persists for later fields of the same row. The value is the `attribute` (ASCII case-insensitive name) or the text content, trimmed of Unicode white space before filters run. A selector or attribute that does not match leaves the field unset, so `.Result.<field>` renders empty. A row without a title or download value is not a Release. HTML fields accept `selector`, `attribute`, `remove`, `text`, `filters` and the `optional`, `default` and `case` modifiers below. Field-name modifiers such as `title|append` fail with `unsupported-field-modifier`.
 
-The selector subset is: type selectors and `*`, `#id`, `.class`, `[attr]` and `[attr=v]`, `~=`, `^=`, `$=` and `*=` with quoted or identifier values; `:first-child`, `:last-child`, `:nth-child(N|odd|even)`, `:not(compound)` and AngleSharp's case-sensitive `:contains("text")`; descendant, `>`, `+` and `~` combinators; and up to 16 comma-separated groups of up to 16 compounds in 1 KiB. Escapes, namespaces, attribute flags, templated selectors, other pseudo-classes and pseudo-elements fail with `unsupported-selector`. Matching charges every compound test and text node to a per-case budget of 4,194,304 steps and fails with `selector-limit` when it runs out. A body that is not one JSON string fails with `response-html`.
+The selector subset is: type selectors and `*`, `#id`, `.class`, `[attr]` and `[attr=v]`, `~=`, `^=`, `$=` and `*=` with quoted or identifier values; `:first-child`, `:last-child`, `:first-of-type`, `:last-of-type`, `:root`; `:nth-child`, `:nth-last-child`, `:nth-of-type` and `:nth-last-of-type` with `N`, `odd` or `even`; `:not(compound)`, `:has(relative selector list)` and AngleSharp's case-sensitive `:contains("text")`; descendant, `>`, `+` and `~` combinators; and up to 16 comma-separated groups of up to 16 compounds in 1 KiB. Escapes, namespaces, attribute flags, templated selectors, other pseudo-classes and pseudo-elements fail with `unsupported-selector`. Matching charges every compound test and text node to a per-case budget of 4,194,304 steps and fails with `selector-limit` when it runs out. A body that is not one JSON string fails with `response-html`.
 
 Run the synthetic HTML lane from Bonnyread's root:
 
@@ -230,7 +226,7 @@ env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v1
   -validate -fixtures "$arrays/cases.json"
 ```
 
-The four synthetic cases passed across two project-authored definitions, with hand-derived normalized Releases. The Sedge cases exercise `attribute` with `multiple`, two rows from one element that share its parent values, `..` and `...` parent selectors, a `.` selector, an element without the attribute skipped under `missingAttributeEqualsNoResults`, an empty array and an empty object that yield no rows, a tag array of strings, `null`, a boolean and an integer joined and then filtered, an optional array that is absent, and an empty response. The Tern cases exercise `attribute` without `multiple`, a parent `count` selector, a case block keyed by a joined integer array, a seeder array reduced by a `regexp`, an empty label array treated as blank, a missing optional array and a zero count before a rows value that is not an array. The report SHA-256 is `0fd2a4f79db46ac199242263c417a267e36bcb9b2bd8efe552d686dedd179a88`. Unit tests cover the join subset and its limits, selector syntax, missing, `null` and mistyped attributes, row expansion limits, HTML rows that still reject `attribute` and `multiple`, and the same cases in recorded mode. JSON scalar strings are still read verbatim: Newtonsoft's date parsing of date-like scalar strings, and its double formatting of non-integer scalar numbers, are not modelled. The `:has` and `:not` JSON row selector filters remain unsupported. No real indexer responses were recorded or fetched for this lane.
+The four synthetic cases passed across two project-authored definitions, with hand-derived normalized Releases. The Sedge cases exercise `attribute` with `multiple`, two rows from one element that share its parent values, `..` and `...` parent selectors, a `.` selector, an element without the attribute skipped under `missingAttributeEqualsNoResults`, an empty array and an empty object that yield no rows, a tag array of strings, `null`, a boolean and an integer joined and then filtered, an optional array that is absent, and an empty response. The Tern cases exercise `attribute` without `multiple`, a parent `count` selector, a case block keyed by a joined integer array, a seeder array reduced by a `regexp`, an empty label array treated as blank, a missing optional array and a zero count before a rows value that is not an array. The report SHA-256 is `0fd2a4f79db46ac199242263c417a267e36bcb9b2bd8efe552d686dedd179a88`. Unit tests cover the join subset and its limits, selector syntax, missing, `null` and mistyped attributes, row expansion limits, HTML rows that still reject `attribute` and `multiple`, and the same cases in recorded mode. JSON scalar strings are still read verbatim: Newtonsoft's date parsing of date-like scalar strings, and its double formatting of non-integer scalar numbers, are not modelled. JSON array indexes and pseudo-selectors are described under [Extraction blockers](#extraction-blockers-has-json-selectors-and-filters). No real indexer responses were recorded or fetched for this lane.
 
 ## Recorded extraction blockers
 
@@ -245,7 +241,7 @@ jq -r '.Blockers.DefinitionsByDetail | to_entries | sort_by(-.value)[] | "\(.val
 
 Each definition's `Blockers` has `Ready` (no static blocker remains), path counts by format, `Count`, and up to 32 blockers in source order. Each blocker has a source line and column, a fixed failure code (`Kind`) and an optional fixed `Detail` label. The labels name a Cardigann filter, a v11 release field, a selector-block key, a field-name modifier, a CSS pseudo-class or selector feature, a JSON selector feature, or an input value type. Names outside these fixed vocabularies read as `other`, so the report never contains definition text. The top-level `Blockers` summary counts definitions that are `Ready` or `Rejected` (YAML decoding failed). It also counts distinct definitions per kind and per `kind:detail` label, and in `SoleKind` and `SoleDetail` the definitions whose blockers all share a single kind or label. Fixing that one kind or label would leave those definitions `Ready`. `Ready` is a necessary condition for a recorded pass, not a sufficient one, because response-dependent failures remain possible. The mode exits 1 only for rejected YAML.
 
-At the pin, 553 definitions decode and none is `Ready`. The four rejected YAML documents are listed above. Definitions blocked per kind, before and after the `querystring` filter below. [Release fields and numeric inputs](#release-fields-and-numeric-inputs) has the later measurement.
+When the mode was added, 553 definitions decoded at the pin and none was `Ready`; the other four were rejected by yaml.v3. Definitions blocked per kind, before and after the `querystring` filter below. [Release fields and numeric inputs](#release-fields-and-numeric-inputs) has the later measurement.
 
 | Kind | Before | After |
 | --- | ---: | ---: |
@@ -468,3 +464,49 @@ The report SHA-256 is `ac2a5c7723a17e3361b8f038ee30bb36f78c3701718eab7335b92540b
 - the same cases in recorded mode
 
 No real indexer responses were recorded or fetched for this lane.
+
+## Extraction blockers: `:has`, JSON selectors and filters
+
+**CSS.** `:has` follows CSS Selectors 4. Each argument starts with an implicit descendant combinator or with `>`, `+` or `~`, and every compound of the argument is matched inside the scope that combinator anchors to the element, so `li:has(ul li)` needs a `ul` inside the `li`. `:has` nests at most four deep, and each candidate is charged to the selector step budget. The `nth` pseudo-classes accept the same `N`, `odd` and `even` arguments as `:nth-child`.
+
+**JSON selectors.** A path segment may carry array indexes, as in `files[0].name`. A missing index, or an index into something other than an array, is a missing value. `:has(x)` and `:not(x)` test whether the path `x` is present below the selection (`null` is present), and `x` may carry pseudo-selectors. `:contains(text)` tests the text of the selection ordinally and takes its argument verbatim, quotes included. Numbers use the invariant culture. Objects, arrays and date-like strings fail with `unsupported-json-contains`. The pseudo-selectors apply to field selectors, where a failed test leaves the value unmatched, and to rows, where they filter the rows array before `attribute` and `multiple`. A templated rows selector is rendered with the configuration variables only, as Cardigann renders it without the query. `-blockers` compiles it with every referenced setting empty and with every one set.
+
+**Filters.** These follow `CardigannBase.ApplyFilters`:
+
+- `re_replace` renders a replacement that contains `{{` as a template over the row's values before compiling it. The pattern is compiled with the definition and is never a template; a templated pattern fails with `unsupported-filter`.
+- `prepend` renders its argument like `append` and puts it before the value.
+- `split` takes the first character of its separator and a part index, negative from the end. `trim` removes the first character of its argument from both ends, or white space without an argument. An empty argument or an index outside the parts throws under the field rules.
+
+**YAML.** Prowlarr loads definitions with YamlDotNet, which accepts `\/` in double-quoted scalars. yaml.v3 rejects it. A document that fails to decode is decoded once more with `\/` marked, and each scalar's decoded style says whether the marker becomes `/` or returns to `\/`. Lines and columns do not move. No other escape is rewritten.
+
+Pinned blocker inventory, before (`21bb795`) and after this change:
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Decoded definitions | 553 | 557 |
+| Rejected definitions | 4 | 0 |
+| `Ready` definitions | 42 | 414 |
+| `unsupported-selector` | 353 | 51 |
+| `unsupported-filter` | 132 | 26 |
+| `unsupported-field` | 77 | 0 |
+| `unsupported-fields` | 53 | 54 |
+| `unsupported-response` | 25 | 25 |
+| `unsupported-rows` | 10 | 0 |
+| `unsupported-rows-dateheaders` | 3 | 3 |
+| `search-path` | 2 | 2 |
+| `unsupported-field-modifier` | 1 | 1 |
+| `template-compile` | 1 | 0 |
+| Total blockers | 1,191 | 195 |
+
+The largest remaining labels are templated HTML selectors (45), the `categorydesc` (29) and `magnet` (25) fields, XML responses (21) and the `validate` filter (14). `Ready` remains static, and recorded coverage of the pinned feed is still zero. The blocker report SHA-256 is `7c0504852e278ebf255bdaeb4435b274320ffa9968425a434d40d35027284ac8`.
+
+Run the synthetic lane from Bonnyread's root:
+
+```fish
+set ex internal/acquisition/cardigann/cmd/v11inventory/testdata/extraction
+env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
+  -dir "$ex/definitions" -tree 19ec92b18703af94dcb05663cb095e802664ed99 \
+  -validate -fixtures "$ex/cases.json"
+```
+
+The four synthetic cases pass across two project-authored definitions, with hand-derived Releases. The Godwit HTML cases cover relative and nested `:has`, `:not(:has(...))`, `nth` pseudo-classes, `trim`, `split`, `prepend`, an escaped slash and a templated replacement with the setting empty and set. The Ruff JSON cases cover array indexes, field and row pseudo-selectors and a templated rows selector. The report SHA-256 is `89d670ec220c8051f0a3c428ad4b8e1cadb2b6edecf4dd5390df583fcc5d7c2e`. No real indexer responses were recorded or fetched for this lane.

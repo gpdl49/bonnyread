@@ -238,11 +238,12 @@ func TestJSONSelectorSyntax(t *testing.T) {
 		{"", nil, false, false},
 		{"..", nil, true, false},
 		{"a..b", nil, false, false},
-		{"..a[0]", nil, true, false},
+		{"..a[0]", []string{"a", "[0]"}, true, true},
+		{"a[x]", nil, false, false},
 	} {
-		path, parent, ok := compileFieldSelector(tc.selector)
-		if ok != tc.ok || ok && (strings.Join(path, "/") != strings.Join(tc.path, "/") || parent != tc.parent) {
-			t.Errorf("%q: %q %v %v", tc.selector, path, parent, ok)
+		compiled, parent, ok := compileFieldSelector(tc.selector)
+		if ok != tc.ok || ok && (strings.Join(compiled.path, "/") != strings.Join(tc.path, "/") || parent != tc.parent) {
+			t.Errorf("%q: %q %v %v", tc.selector, compiled.path, parent, ok)
 		}
 	}
 }

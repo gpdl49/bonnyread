@@ -39,6 +39,27 @@ func parseExpression(source string) (expression, error) {
 	return expr, nil
 }
 
+// parseCondition parses an if condition. Cardigann substitutes functions by
+// text, and the pattern of an inner eq or ne takes a closing parenthesis that
+// directly follows its last variable. One surplus parenthesis after
+// "(eq .a .b)" as the last argument of and/or therefore renders like the
+// balanced condition.
+func parseCondition(source string) (expression, error) {
+	expr, err := parseExpression(source)
+	if err != ErrSyntax || !strings.HasSuffix(source, "))") {
+		return expr, err
+	}
+	balanced, balancedErr := parseExpression(source[:len(source)-1])
+	if balancedErr != nil || balanced.token != "and" && balanced.token != "or" {
+		return expr, err
+	}
+	last := balanced.args[len(balanced.args)-1]
+	if last.token != "eq" && last.token != "ne" || last.args[1].token == "" {
+		return expr, err
+	}
+	return balanced, nil
+}
+
 type expressionParser struct{ rest string }
 
 func (p *expressionParser) next() string {
@@ -118,7 +139,7 @@ func (p *expressionParser) parse(depth int) (expression, error) {
 			return expression{}, ErrRegex
 		}
 		return expression{token: token, args: []expression{input}, replacement: compiled}, nil
-	case ".", ".Keywords", ".True", ".False", ".Today.Year", ".Categories", ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath":
+	case ".", ".Keywords", ".True", ".False", ".Today.Year", ".Categories", ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath", ".DownloadUri.PathAndQuery":
 		return expression{token: token}, nil
 	}
 	if name := scalarName.FindStringSubmatch(token); name != nil {
@@ -182,7 +203,7 @@ func (e expression) evaluate(v *evaluation, current string) string {
 			v.err = ErrLimit
 		}
 		return value
-	case ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath", ".DownloadUri.Query":
+	case ".DownloadUri.AbsoluteUri", ".DownloadUri.AbsolutePath", ".DownloadUri.PathAndQuery", ".DownloadUri.Query":
 		return v.downloadValue(e.token, e.value)
 	case ".":
 		return current
@@ -238,6 +259,11 @@ func (v *evaluation) downloadValue(token, key string) string {
 		return v.download.String()
 	case ".DownloadUri.AbsolutePath":
 		return v.download.EscapedPath()
+	case ".DownloadUri.PathAndQuery":
+		if v.download.RawQuery == "" && !v.download.ForceQuery {
+			return v.download.EscapedPath()
+		}
+		return v.download.EscapedPath() + "?" + v.download.RawQuery
 	default:
 		if v.downloadQuery == nil {
 			query, err := url.ParseQuery(v.download.RawQuery)

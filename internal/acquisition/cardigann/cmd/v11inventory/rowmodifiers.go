@@ -33,6 +33,7 @@ const (
 
 type rowsBlock struct {
 	selector         string
+	template         *cardigann.Template // JSON only, templated selector
 	after            int
 	count            *releaseField // JSON only
 	missingNoResults bool          // JSON only
@@ -92,7 +93,28 @@ func compileRows(rows *yaml.Node, isHTML bool) (rowsBlock, string) {
 			return rowsBlock{}, kind
 		}
 	}
+	if !isHTML && strings.Contains(r.selector, "{{") {
+		tmpl, err := cardigann.Compile(r.selector)
+		if err != nil {
+			return rowsBlock{}, "unsupported-rows"
+		}
+		r.template = &tmpl
+	}
 	return r, ""
+}
+
+// jsonSelector compiles the JSON rows selector. Cardigann renders a templated
+// one with the configuration variables only, without the query or keywords.
+func (r rowsBlock) jsonSelector(values cardigann.SearchValues) (jsonPredicate, bool) {
+	selector := r.selector
+	if r.template != nil {
+		var err error
+		selector, err = r.template.Render(cardigann.SearchValues{Config: values.Config, Today: values.Today})
+		if err != nil {
+			return jsonPredicate{}, false
+		}
+	}
+	return parseJSONSelector(selector)
 }
 
 // compileRowFilters accepts the andmatch and strdump row filters and reports

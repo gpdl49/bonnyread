@@ -21,7 +21,7 @@ func TestReleaseFilterErrors(t *testing.T) {
 		{"unknown block", "{name: regexp, args: '\\p{IsSyntheticMissing}'}", "regex_unknown_block"},
 		{"bad scalar type", "{name: regexp, args: 12}", "filter-regex-args"},
 		{"bad arity", "{name: re_replace, args: ['x']}", "filter-regex-args"},
-		{"dynamic replacement", "{name: re_replace, args: ['x', '{{.Keywords}}']}", "unsupported-filter"},
+		{"dynamic replacement", "{name: re_replace, args: ['{{.Keywords}}', 'x']}", "unsupported-filter"},
 		{"long argument", "{name: regexp, args: '" + strings.Repeat("a", maxFilterRegexArgBytes+1) + "'}", "filter-regex-limit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

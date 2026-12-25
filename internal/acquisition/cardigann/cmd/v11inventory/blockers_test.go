@@ -24,10 +24,10 @@ search:
   preprocessingfilters:
     - name: replace
   rows:
-    selector: 'tr:has(td.private-fixture-value)'
+    selector: 'tr:eq(td.private-fixture-value)'
   fields:
     title:
-      selector: 'a:nth-of-type(2)'
+      selector: 'a:only-child'
     title|append:
       text: x
     magnet:
@@ -38,13 +38,13 @@ search:
       selector: a
       attribute: href
       filters:
-        - name: trim
+        - name: validate
           args: private-fixture-value
     details:
       selector: a
       filters:
         - name: re_replace
-          args: ['a', '{{ .Config.private }}']
+          args: ['{{ .Config.private }}', 'a']
     size:
       selector: td
       unknown: 1
@@ -78,10 +78,10 @@ search:
       response:
         type: json
   rows:
-    selector: 'data[0]'
+    selector: 'data[*]'
   fields:
     title:
-      selector: 'items[0].name'
+      selector: 'items[*].name'
     download:
       selector: link
       filters:
@@ -125,12 +125,12 @@ func TestBlockerInventory(t *testing.T) {
 		{6, 5, "unsupported-input", "templated-key"},
 		{10, 9, "unsupported-response", "xml"},
 		{13, 5, "unsupported-preprocessing", ""},
-		{15, 15, "unsupported-selector", ":has"},
-		{18, 17, "unsupported-selector", ":nth-of-type"},
+		{15, 15, "unsupported-selector", ":eq"},
+		{18, 17, "unsupported-selector", ":only-child"},
 		{19, 5, "unsupported-field-modifier", "append"},
 		{21, 5, "unsupported-fields", "magnet"},
 		{23, 5, "unsupported-fields", "comments"},
-		{29, 11, "unsupported-filter", "trim"},
+		{29, 11, "unsupported-filter", "validate"},
 		{34, 11, "unsupported-filter", "re_replace-templated"},
 		{38, 7, "unsupported-field", "other"},
 		{40, 13, "template-compile", "unsupported"},
@@ -152,7 +152,7 @@ func TestBlockerInventory(t *testing.T) {
 	s := r.Blockers
 	if s.Definitions != 3 || s.Ready != 1 || s.Rejected != 1 ||
 		s.DefinitionsByKind["unsupported-filter"] != 2 || s.DefinitionsByKind["unsupported-field"] != 2 ||
-		s.DefinitionsByDetail["unsupported-filter:querystring"] != 1 || s.DefinitionsByDetail["unsupported-filter:trim"] != 1 ||
+		s.DefinitionsByDetail["unsupported-filter:querystring"] != 1 || s.DefinitionsByDetail["unsupported-filter:validate"] != 1 ||
 		len(s.SoleKind) != 0 || len(s.SoleDetail) != 0 {
 		t.Fatalf("summary %s", data)
 	}
@@ -166,14 +166,14 @@ func TestBlockerInventory(t *testing.T) {
 func TestBlockerSoleKinds(t *testing.T) {
 	const prefix = "id: x\nname: x\nsearch:\n  paths:\n    - path: list\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n"
 	r, data := runBlockerInventory(t, map[string]string{
-		"a.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: trim\n          args: x\n",
-		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: trim\n          args: y\n    magnet:\n      selector: b\n",
+		"a.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: validate\n          args: x\n",
+		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: validate\n          args: y\n    magnet:\n      selector: b\n",
 		"c.yml": prefix + "    download:\n      selector: a\n    magnet:\n      selector: b\n    comments:\n      selector: c\n",
 		"d.yml": prefix + "    download:\n      selector: 'a:eq(1)'\n",
 	})
 	s := r.Blockers
 	want := map[string]int{"unsupported-filter": 1, "unsupported-fields": 1, "unsupported-selector": 1}
-	wantDetail := map[string]int{"unsupported-filter:trim": 1, "unsupported-selector::eq": 1}
+	wantDetail := map[string]int{"unsupported-filter:validate": 1, "unsupported-selector::eq": 1}
 	if s.Ready != 0 || !reflect.DeepEqual(s.SoleKind, want) || !reflect.DeepEqual(s.SoleDetail, wantDetail) ||
 		s.DefinitionsByKind["unsupported-fields"] != 2 || s.DefinitionsByDetail["unsupported-fields:magnet"] != 2 {
 		t.Fatalf("summary %s", data)
@@ -184,7 +184,7 @@ func TestBlockerDetailCap(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("id: x\nname: x\nsearch:\n  paths:\n    - path: list\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n    download:\n      selector: a\n")
 	for i := range maxBlockerDetails + 8 {
-		b.WriteString("    _f" + strings.Repeat("x", i) + ":\n      selector: a\n      filters:\n        - name: trim\n")
+		b.WriteString("    _f" + strings.Repeat("x", i) + ":\n      selector: a\n      filters:\n        - name: validate\n")
 	}
 	r, data := runBlockerInventory(t, map[string]string{"a.yml": b.String()})
 	if f := r.Files[0].Blockers; f.Count != maxBlockerDetails+8 || len(f.Blockers) != maxBlockerDetails {
@@ -194,12 +194,17 @@ func TestBlockerDetailCap(t *testing.T) {
 
 func TestSelectorLabel(t *testing.T) {
 	for _, tc := range []struct{ selector, want string }{
-		{"td:has(a)", ":has"},
-		{"td:nth-last-child(2)", ":nth-last-child"},
-		{"td:NTH-OF-TYPE(2)", ":nth-of-type"},
+		{"td:has(a)", ""},
+		{"td:has(a:eq(1))", "has-:eq"},
+		{"td:has(> a >)", "has-syntax"},
+		{"td:nth-last-child(2)", ""},
+		{"td:NTH-OF-TYPE(2)", ""},
+		{"td:nth-of-type(2n)", "nth-child-formula"},
+		{"td:only-of-type", ":only-of-type"},
 		{"td:frobnicate", "pseudo-other"},
 		{"td::before", "pseudo-element"},
-		{"td:not(:has(a))", "not-:has"},
+		{"td:not(:has(a))", ""},
+		{"td:not(:has(a:eq(1)))", "not-has-:eq"},
 		{"td:not(a b)", "not-complex"},
 		{"td:not(a:eq(1))", "not-:eq"},
 		{"td:nth-child(2n+1)", "nth-child-formula"},

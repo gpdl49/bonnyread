@@ -9,20 +9,22 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// The append and replace field filters follow CardigannBase.ApplyFilters in
+// The append, prepend and replace field filters follow CardigannBase.ApplyFilters in
 // Prowlarr v3.1.0.5799:
 //
 //	replace: data = data.Replace((string)Args[0], ApplyGoTemplateText((string)Args[1], variables))
 //	append:  data += ApplyGoTemplateText((string)Args, variables)
+//	prepend: data = ApplyGoTemplateText((string)Args, variables) + data
 //
 // String.Replace(string, string) is ordinal and throws for an empty
 // oldValue. ApplyGoTemplateText returns text without "{{" unchanged, so
 // such arguments are literal. Templated arguments render with the row's
 // .Result values so far.
 
-// stringFilter is a compiled append or replace filter.
+// stringFilter is a compiled append, prepend or replace filter.
 type stringFilter struct {
 	replace bool
+	prepend bool
 	from    string // replace only; literal, not rendered
 	text    string // literal append text or replacement
 	tmpl    *cardigann.Template
@@ -48,7 +50,8 @@ func compileStringFilter(name string, args *yaml.Node) (releaseFilter, string) {
 	var f stringFilter
 	var text string
 	switch name {
-	case "append":
+	case "append", "prepend":
+		f.prepend = name == "prepend"
 		var ok bool
 		if text, ok = stringArg(args); !ok {
 			return releaseFilter{}, "unsupported-filter"
@@ -94,6 +97,9 @@ func (f *stringFilter) apply(value string, values cardigann.SearchValues) (strin
 	if !f.replace {
 		if len(text) > maxFilterValueBytes-len(value) {
 			return "", dotnetregex.ErrReplaceLimit
+		}
+		if f.prepend {
+			return text + value, nil
 		}
 		return value + text, nil
 	}

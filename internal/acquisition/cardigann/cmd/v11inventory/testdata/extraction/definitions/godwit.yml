@@ -1,0 +1,37 @@
+id: godwit-fixture
+name: Godwit Fixture
+search:
+  paths:
+    - path: browse
+  rows:
+    selector: 'table#list tr:has(> td > a[href^="get/"]):not(:has(span.dead))'
+  fields:
+    _uploader:
+      selector: 'td:nth-last-child(2)'
+      filters:
+        - name: trim
+          args: "*"
+        - name: prepend
+          args: "by "
+    _group:
+      selector: 'td:has(+ td:last-of-type)'
+    title:
+      selector: 'td:nth-of-type(1) b'
+      filters:
+        - name: re_replace
+          args: ['\s*\bMULTI\b', '{{ if .Config.multilang }} {{ .Config.multilang }}{{ else }}{{ end }}']
+        - name: append
+          args: " [{{ .Result._uploader }}]"
+    download:
+      selector: 'a[href^="get/"]'
+      attribute: href
+      filters:
+        - name: prepend
+          args: "/files/"
+    category:
+      selector: 'td:has(~ td > a) i'
+      filters:
+        - name: split
+          args: ["\/", -1]
+    seeders:
+      selector: 'td:nth-last-child(1)'

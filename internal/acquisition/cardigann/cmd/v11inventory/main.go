@@ -314,9 +314,8 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 	if options.render {
 		r.Render = &renderResult{}
 	}
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	var doc yaml.Node
-	if dec.Decode(&doc) != nil || len(doc.Content) != 1 || dec.Decode(new(yaml.Node)) != io.EOF {
+	doc, ok := decodeDocument(data)
+	if !ok {
 		return r, fmt.Errorf("%q: %w", name, errDocument)
 	}
 	root := doc.Content[0]
@@ -339,7 +338,7 @@ func scanWithOptions(name string, data []byte, options scanOptions) (fileResult,
 	if options.recorded != nil {
 		r.Fixtures, recordedCases = runRecorded(root, name, data, options.recorded)
 	}
-	stack := []*yaml.Node{&doc}
+	stack := []*yaml.Node{doc}
 	for len(stack) > 0 {
 		i := len(stack) - 1
 		node := stack[i]

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -17,8 +18,14 @@ import (
 //   - type selectors and *, #id, .class
 //   - [attr], [attr=v], [attr~=v], [attr^=v], [attr$=v], [attr*=v] with
 //     quoted or identifier values (case-sensitive values, no flags)
-//   - :first-child, :last-child, :nth-child(N|odd|even), :not(compound) and
-//     the AngleSharp extension :contains("text") (case-sensitive text content)
+//   - :first-child, :last-child, :first-of-type, :last-of-type, :root and
+//     :nth-child, :nth-last-child, :nth-of-type, :nth-last-of-type with
+//     N|odd|even
+//   - :not(compound) and the AngleSharp extension :contains("text")
+//     (case-sensitive text content)
+//   - :has(relative selector list) with a leading descendant, >, + or ~, as
+//     in CSS Selectors 4: every compound of the relative selector is matched
+//     inside the scope that the leading combinator anchors to the element
 //   - descendant, >, + and ~ combinators and comma-separated groups
 //
 // Escapes, namespaces, other pseudo-classes and pseudo-elements, templated
@@ -30,6 +37,7 @@ const (
 	maxSelectorGroups    = 16
 	maxSelectorCompounds = 16
 	maxSelectorSteps     = 4 << 20
+	maxSelectorHasDepth  = 4
 	maxHTMLNodes         = 1 << 17
 	maxHTMLDepth         = 512
 )
@@ -54,10 +62,17 @@ type cssCompound struct {
 type cssAttr struct{ name, op, value string }
 
 type cssPseudo struct {
-	kind string // first-child, last-child, nth-child, not, contains
-	a, b int    // nth-child matches positions a*k+b for k >= 0
+	kind string // last-child, nth-[last-](child|of-type), root, not, has, contains
+	a, b int    // nth-* matches positions a*k+b for k >= 0
 	text string
 	not  *cssCompound
+	has  []cssRelative
+}
+
+// cssRelative is one :has argument, anchored to the element by lead.
+type cssRelative struct {
+	lead byte // ' ', '>', '+' or '~'
+	c    cssComplex
 }
 
 // compileCSS parses selector into the supported subset. It reports false for
@@ -86,8 +101,9 @@ func compileCSS(selector string) (cssSelector, bool) {
 }
 
 type cssParser struct {
-	s string
-	i int
+	s     string
+	i     int
+	depth int // open :has arguments
 }
 
 func (p *cssParser) eof() bool { return p.i >= len(p.s) }
@@ -252,9 +268,15 @@ func (p *cssParser) pseudo() (cssPseudo, bool) {
 	case "first-child":
 		ps.kind, ps.b = "nth-child", 1
 		return ps, true
-	case "last-child":
+	case "first-of-type":
+		ps.kind, ps.b = "nth-of-type", 1
 		return ps, true
-	case "nth-child", "not", "contains":
+	case "last-of-type":
+		ps.kind, ps.b = "nth-last-of-type", 1
+		return ps, true
+	case "last-child", "root":
+		return ps, true
+	case "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type", "not", "has", "contains":
 	default:
 		return ps, false
 	}
@@ -263,7 +285,7 @@ func (p *cssParser) pseudo() (cssPseudo, bool) {
 	}
 	p.space()
 	switch name {
-	case "nth-child":
+	case "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type":
 		arg := p.ident()
 		if arg == "" {
 			start := p.i
@@ -284,6 +306,11 @@ func (p *cssParser) pseudo() (cssPseudo, bool) {
 			}
 			ps.b = n
 		}
+	case "has":
+		var ok bool
+		if ps.has, ok = p.relativeList(); !ok {
+			return ps, false
+		}
 	case "not":
 		inner, ok := p.compound()
 		if !ok || len(inner.pseudos) > 0 && containsNot(inner) {
@@ -299,6 +326,34 @@ func (p *cssParser) pseudo() (cssPseudo, bool) {
 	}
 	p.space()
 	return ps, p.take(')')
+}
+
+// relativeList parses the argument of :has up to its closing parenthesis.
+func (p *cssParser) relativeList() ([]cssRelative, bool) {
+	if p.depth == maxSelectorHasDepth {
+		return nil, false
+	}
+	p.depth++
+	defer func() { p.depth-- }()
+	var list []cssRelative
+	for {
+		p.space()
+		r := cssRelative{lead: ' '}
+		if b := p.peek(); b == '>' || b == '+' || b == '~' {
+			r.lead = b
+			p.i++
+			p.space()
+		}
+		c, ok := p.complex()
+		if !ok || len(list) == maxSelectorGroups {
+			return nil, false
+		}
+		r.c = c
+		list = append(list, r)
+		if !p.take(',') {
+			return list, true
+		}
+	}
 }
 
 func containsNot(c cssCompound) bool {
@@ -325,7 +380,7 @@ func (m *cssMatcher) charge(n int) error {
 // matches reports whether n itself matches s.
 func (m *cssMatcher) matches(n *html.Node, s cssSelector) (bool, error) {
 	for _, c := range s {
-		ok, err := m.matchAt(c, len(c.parts)-1, n)
+		ok, err := m.matchAt(c, len(c.parts)-1, n, nil, 0)
 		if ok || err != nil {
 			return ok, err
 		}
@@ -382,34 +437,124 @@ func (m *cssMatcher) queryFirst(root *html.Node, s cssSelector) (*html.Node, err
 	return walk(root)
 }
 
-func (m *cssMatcher) matchAt(c cssComplex, i int, n *html.Node) (bool, error) {
+// matchAt matches the compounds of c up to i at n and its relatives. With a
+// non-nil anchor, the leftmost compound must also relate to it by lead.
+func (m *cssMatcher) matchAt(c cssComplex, i int, n, anchor *html.Node, lead byte) (bool, error) {
 	ok, err := m.compound(c.parts[i], n)
-	if !ok || err != nil || i == 0 {
-		return ok, err
+	if !ok || err != nil {
+		return false, err
+	}
+	if i == 0 {
+		if anchor == nil {
+			return true, nil
+		}
+		return m.related(anchor, lead, n)
 	}
 	switch c.combs[i-1] {
 	case '>':
 		if p := parentElement(n); p != nil {
-			return m.matchAt(c, i-1, p)
+			return m.matchAt(c, i-1, p, anchor, lead)
 		}
 	case '+':
 		if p := prevElement(n); p != nil {
-			return m.matchAt(c, i-1, p)
+			return m.matchAt(c, i-1, p, anchor, lead)
 		}
 	case ' ':
 		for p := parentElement(n); p != nil; p = parentElement(p) {
-			if ok, err := m.matchAt(c, i-1, p); ok || err != nil {
+			if ok, err := m.matchAt(c, i-1, p, anchor, lead); ok || err != nil {
 				return ok, err
 			}
 		}
 	case '~':
 		for p := prevElement(n); p != nil; p = prevElement(p) {
-			if ok, err := m.matchAt(c, i-1, p); ok || err != nil {
+			if ok, err := m.matchAt(c, i-1, p, anchor, lead); ok || err != nil {
 				return ok, err
 			}
 		}
 	}
 	return false, nil
+}
+
+// related reports whether n stands in the comb relation to anchor, as a
+// descendant, child, next sibling or later sibling.
+func (m *cssMatcher) related(anchor *html.Node, comb byte, n *html.Node) (bool, error) {
+	step := parentElement
+	if comb == '+' || comb == '~' {
+		step = prevElement
+	}
+	for p := step(n); p != nil; p = step(p) {
+		if err := m.charge(1); err != nil {
+			return false, err
+		}
+		if p == anchor {
+			return true, nil
+		}
+		if comb == '>' || comb == '+' {
+			break
+		}
+	}
+	return false, nil
+}
+
+// has reports whether some element relative to anchor matches one of list.
+func (m *cssMatcher) has(anchor *html.Node, list []cssRelative) (bool, error) {
+	for _, r := range list {
+		sibling := r.lead == '+' || r.lead == '~'
+		// Only descendant and child combinators leave the candidate level.
+		descend := r.lead == ' ' || slices.Contains(r.c.combs, ' ') || slices.Contains(r.c.combs, '>')
+		onlyNext := r.lead == '+' && !slices.Contains(r.c.combs, '+') && !slices.Contains(r.c.combs, '~')
+		var search func(n *html.Node) (bool, error)
+		search = func(n *html.Node) (bool, error) {
+			if ok, err := m.matchAt(r.c, len(r.c.parts)-1, n, anchor, r.lead); ok || err != nil {
+				return ok, err
+			}
+			if !descend {
+				return false, nil
+			}
+			for child := n.FirstChild; child != nil; child = child.NextSibling {
+				if child.Type != html.ElementNode {
+					continue
+				}
+				if ok, err := search(child); ok || err != nil {
+					return ok, err
+				}
+			}
+			return false, nil
+		}
+		var first *html.Node
+		if sibling {
+			first = nextElement(anchor)
+		} else {
+			first = firstChildElement(anchor)
+		}
+		for n := first; n != nil; n = nextElement(n) {
+			ok, err := search(n)
+			if ok || err != nil {
+				return ok, err
+			}
+			if onlyNext {
+				break
+			}
+		}
+	}
+	return false, nil
+}
+
+// position returns the 1-based position of n among its element siblings,
+// from the end when last, counting only its element type when ofType.
+func (m *cssMatcher) position(n *html.Node, last, ofType bool) (int, error) {
+	step := prevElement
+	if last {
+		step = nextElement
+	}
+	pos, visited := 1, 1
+	for p := step(n); p != nil; p = step(p) {
+		visited++
+		if !ofType || p.Data == n.Data && p.Namespace == n.Namespace {
+			pos++
+		}
+	}
+	return pos, m.charge(visited)
 }
 
 func (m *cssMatcher) compound(c cssCompound, n *html.Node) (bool, error) {
@@ -443,13 +588,14 @@ func (m *cssMatcher) compound(c cssCompound, n *html.Node) (bool, error) {
 		var ok bool
 		var err error
 		switch ps.kind {
-		case "nth-child":
-			pos := 1
-			for p := prevElement(n); p != nil; p = prevElement(p) {
-				pos++
-			}
-			err = m.charge(pos)
+		case "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type":
+			var pos int
+			pos, err = m.position(n, strings.HasPrefix(ps.kind, "nth-last-"), strings.HasSuffix(ps.kind, "-of-type"))
 			ok = pos == ps.b || (ps.a > 0 && pos >= ps.b && (pos-ps.b)%ps.a == 0)
+		case "root":
+			ok = n.Parent != nil && n.Parent.Type == html.DocumentNode
+		case "has":
+			ok, err = m.has(n, ps.has)
 		case "last-child":
 			ok = nextElement(n) == nil
 		case "not":
@@ -528,6 +674,15 @@ func parentElement(n *html.Node) *html.Node {
 
 func prevElement(n *html.Node) *html.Node {
 	for p := n.PrevSibling; p != nil; p = p.PrevSibling {
+		if p.Type == html.ElementNode {
+			return p
+		}
+	}
+	return nil
+}
+
+func firstChildElement(n *html.Node) *html.Node {
+	for p := n.FirstChild; p != nil; p = p.NextSibling {
 		if p.Type == html.ElementNode {
 			return p
 		}

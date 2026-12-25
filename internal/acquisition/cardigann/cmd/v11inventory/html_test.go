@@ -163,7 +163,7 @@ func TestHTMLUnsupportedDefinitions(t *testing.T) {
 		{"unknown row filter", "search:\n  rows: {selector: tr, filters: [{name: validate}]}" + fields, "unsupported-row-filter"},
 		{"row filter args", "search:\n  rows: {selector: tr, filters: [{name: andmatch, args: {a: 1}}]}" + fields, "unsupported-row-filter"},
 		{"row filter list", "search:\n  rows: {selector: tr, filters: {name: andmatch}}" + fields, "unsupported-row-filter"},
-		{"row selector syntax", "search:\n  rows: {selector: 'tr:has(a)'}" + fields, "unsupported-selector"},
+		{"row selector syntax", "search:\n  rows: {selector: 'tr:eq(1)'}" + fields, "unsupported-selector"},
 		{"empty row selector", "search:\n  rows: {selector: ''}" + fields, "unsupported-selector"},
 		{"templated row selector", "search:\n  rows: {selector: 'tr.{{.Config.x}}'}" + fields, "unsupported-selector"},
 		{"preprocessing", "search:\n  preprocessingfilters: [{name: replace}]\n  rows: {selector: tr}" + fields, "unsupported-preprocessing"},
@@ -243,6 +243,27 @@ func TestCSSSelectorSubset(t *testing.T) {
 		{"div[lang]:not([id=other]) > span", "after p"},
 		{"[data-k=alpha]", ""},
 		{"*.box:nth-child(2)", "other"},
+		{"li:has(b)", "two bold"},
+		{"li:has(> b)", "two bold"},
+		{"ul:has(> b)", ""},
+		{"ul:has(b) > li.y", "three"},
+		{"li:has(+ li.y)", "two bold"},
+		{"li:has(~ li.y)", "one|two bold"},
+		{"li:has(+ li > b)", "one"},
+		{"li:has(~ li b)", "one"},
+		{"li:not(:has(b))", "one|three|four"},
+		{"li:has(> b, + li.y)", "two bold"},
+		// The relative selector is matched inside the element's scope.
+		{"ul:has(div li)", ""},
+		{"li:has(li b)", ""},
+		{"div:has(ul li:has(> b)) > span", "after p"},
+		{"div:has(> ul li:contains(\"bold\")) > p", "para"},
+		{"li:nth-last-child(1)", "four"},
+		{"li:nth-last-child(even)", "one|three"},
+		{"div > :nth-of-type(1)", "onetwo boldthreefour|para|after p|later"},
+		{"li:nth-last-of-type(2)", "three"},
+		{"b:first-of-type, li:last-of-type", "bold|four"},
+		{":root > body > div.box:nth-of-type(2)", "other"},
 	} {
 		s, ok := compileCSS(tc.selector)
 		if !ok {
@@ -264,7 +285,8 @@ func TestCSSSelectorSubset(t *testing.T) {
 		}
 	}
 	for _, selector := range []string{
-		"", " ", "a,", ",a", "a,,b", "a >", "> a", "a >> b", "a:has(b)", "a::before", "a:hover", `a\:b`, "ns|a",
+		"", " ", "a,", ",a", "a,,b", "a >", "> a", "a >> b", "a:eq(1)", "a:has()", "a:has(>)", "a:has(b,)", "a:has(b", "a:has(> > b)",
+		"a:has(a:has(a:has(a:has(a:has(b)))))", "a:nth-of-type(n+1)", "a:nth-last-child()", "a:only-child", "a:root(b)", "a::before", "a:hover", `a\:b`, "ns|a",
 		"a[href=x i]", "a[href|=x]", "a[href", "a[1x]", "a[href='x]", "#", ".", "#a#b", "1a", "--a", "-1",
 		"li:nth-child(2n+1)", "li:nth-child(0)", "li:nth-child()", "a:not(:not(b))", "a:not(b c)", "a:contains(x y)",
 		"{{.Config.row}}", strings.Repeat("a,", maxSelectorGroups) + "a", strings.Repeat("a ", maxSelectorCompounds) + "a",

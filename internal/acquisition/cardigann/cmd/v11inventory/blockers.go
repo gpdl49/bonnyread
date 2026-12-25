@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 	"gopkg.in/yaml.v3"
 )
 
@@ -156,10 +157,22 @@ func (b *blockerScan) searchPaths(search, paths *yaml.Node) {
 			if _, ok := compileCSS(compiled.selector); !ok {
 				b.add(selector, "unsupported-selector", selectorLabel(compiled.selector))
 			}
-		} else if _, ok := compileSelector(compiled.selector); !ok {
+		} else if !staticJSONRows(compiled) {
 			b.add(selector, "unsupported-rows", jsonSelectorLabel(compiled.selector))
 		}
 	}
+}
+
+// staticJSONRows checks a JSON rows selector. A templated one must compile
+// both with every referenced setting empty and with every one set.
+func staticJSONRows(rows rowsBlock) bool {
+	set := map[string]string{}
+	for _, ref := range contextReference.FindAllStringSubmatch(rows.selector, -1) {
+		set[ref[2]] = "True"
+	}
+	_, empty := rows.jsonSelector(cardigann.SearchValues{})
+	_, populated := rows.jsonSelector(cardigann.SearchValues{Config: set})
+	return empty && populated
 }
 
 // inputs applies the static checks of renderInputs to every input.
@@ -402,9 +415,9 @@ func selectorLabel(s string) string {
 			}
 			name := strings.ToLower(s[i+1 : j])
 			switch name {
-			case "first-child", "last-child":
+			case "first-child", "last-child", "first-of-type", "last-of-type", "root":
 				continue
-			case "nth-child", "not", "contains":
+			case "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type", "not", "has", "contains":
 				if _, ok := compileCSS(s); !ok {
 					// Supported name; the argument may be the problem.
 					inner := pseudoArgument(s[j:])
@@ -414,8 +427,17 @@ func selectorLabel(s string) string {
 						}
 						return "not-complex"
 					}
-					if name == "nth-child" && inner != "" {
-						if _, ok := compileCSS("a:nth-child(" + inner + ")"); !ok {
+					if name == "has" && inner != "" {
+						if _, ok := compileCSS("a:has(" + inner + ")"); !ok {
+							rest := strings.TrimLeft(inner, " >+~")
+							if _, ok := compileCSS(rest); !ok {
+								return "has-" + selectorLabel(rest)
+							}
+							return "has-complex"
+						}
+					}
+					if strings.HasPrefix(name, "nth-") && inner != "" {
+						if _, ok := compileCSS("a:" + name + "(" + inner + ")"); !ok {
 							return "nth-child-formula"
 						}
 					}
@@ -472,10 +494,10 @@ func jsonSelectorLabel(s string) string {
 	switch {
 	case strings.Contains(s, "{{"):
 		return "json-templated"
-	case strings.ContainsAny(s, "[]"):
-		return "json-index"
 	case strings.Contains(s, ":"):
 		return "json-pseudo"
+	case strings.ContainsAny(s, "[]"):
+		return "json-index"
 	case strings.TrimLeft(s, ".") == "":
 		return "json-empty"
 	}
