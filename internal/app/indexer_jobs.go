@@ -295,7 +295,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		if err != nil {
 			return err
 		}
-		evals := make(map[int]*movieEvaluation, len(movies))
+		evals := make(map[int64]*movieEvaluation, len(movies))
 		for _, movie := range movies {
 			if evals[movie.ID], err = loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.RSS); err != nil {
 				return err
@@ -315,10 +315,12 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 			if release.Protocol == "" {
 				release.Protocol = acquisition.IndexerProtocol(string(row.Edges.Indexer.Driver))
 			}
+			// Keyed by movie item id (RDM-005); diagnostic only.
 			verdicts := map[int]model.Release{}
 			for _, movie := range movies {
-				verdicts[movie.ID] = evals[movie.ID].verdict(ctx, row.ReleaseKey, row.IndexerID, release)
-				if err := writeReleaseDecision(ctx, tx, movie, releasedecision.SourceRss, row.IndexerID, verdicts[movie.ID], nil); err != nil {
+				verdict := evals[movie.ID].verdict(ctx, row.ReleaseKey, row.IndexerID, release)
+				verdicts[int(movie.ID)] = verdict
+				if err := writeReleaseDecision(ctx, tx, movie, releasedecision.SourceRss, row.IndexerID, verdict, nil); err != nil {
 					return err
 				}
 			}
@@ -369,10 +371,10 @@ func (w *indexerAutomaticWorker) Work(ctx context.Context, job *river.Job[indexe
 			if err != nil {
 				return err
 			}
-			if err := tx.Catalog.Search.Create().SetID(id.String()).SetMovieID(movie.ID).Exec(ctx); err != nil {
+			if err := tx.Catalog.Search.Create().SetID(id.String()).SetItemID(movie.ID).Exec(ctx); err != nil {
 				return err
 			}
-			_, err = w.app.enqueue(ctx, tx, workArgs{Action: "search", MovieID: movie.ID, Target: id.String(),
+			_, err = w.app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: movie.ID, Target: id.String(),
 				Owner: w.app.server.OwnerName, Automatic: true}, 0)
 			if err != nil {
 				return err

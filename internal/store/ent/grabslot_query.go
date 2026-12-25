@@ -12,7 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
@@ -23,7 +23,7 @@ type GrabSlotQuery struct {
 	order      []grabslot.OrderOption
 	inters     []Interceptor
 	predicates []predicate.GrabSlot
-	withMovie  *MovieQuery
+	withItem   *ItemQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -60,9 +60,9 @@ func (_q *GrabSlotQuery) Order(o ...grabslot.OrderOption) *GrabSlotQuery {
 	return _q
 }
 
-// QueryMovie chains the current query on the "movie" edge.
-func (_q *GrabSlotQuery) QueryMovie() *MovieQuery {
-	query := (&MovieClient{config: _q.config}).Query()
+// QueryItem chains the current query on the "item" edge.
+func (_q *GrabSlotQuery) QueryItem() *ItemQuery {
+	query := (&ItemClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -73,8 +73,8 @@ func (_q *GrabSlotQuery) QueryMovie() *MovieQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(grabslot.Table, grabslot.FieldID, selector),
-			sqlgraph.To(movie.Table, movie.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, grabslot.MovieTable, grabslot.MovieColumn),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, grabslot.ItemTable, grabslot.ItemColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -274,21 +274,21 @@ func (_q *GrabSlotQuery) Clone() *GrabSlotQuery {
 		order:      append([]grabslot.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.GrabSlot{}, _q.predicates...),
-		withMovie:  _q.withMovie.Clone(),
+		withItem:   _q.withItem.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
 	}
 }
 
-// WithMovie tells the query-builder to eager-load the nodes that are connected to
-// the "movie" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *GrabSlotQuery) WithMovie(opts ...func(*MovieQuery)) *GrabSlotQuery {
-	query := (&MovieClient{config: _q.config}).Query()
+// WithItem tells the query-builder to eager-load the nodes that are connected to
+// the "item" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *GrabSlotQuery) WithItem(opts ...func(*ItemQuery)) *GrabSlotQuery {
+	query := (&ItemClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withMovie = query
+	_q.withItem = query
 	return _q
 }
 
@@ -298,12 +298,12 @@ func (_q *GrabSlotQuery) WithMovie(opts ...func(*MovieQuery)) *GrabSlotQuery {
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.GrabSlot.Query().
-//		GroupBy(grabslot.FieldMovieID).
+//		GroupBy(grabslot.FieldItemID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *GrabSlotQuery) GroupBy(field string, fields ...string) *GrabSlotGroupBy {
@@ -321,11 +321,11 @@ func (_q *GrabSlotQuery) GroupBy(field string, fields ...string) *GrabSlotGroupB
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //	}
 //
 //	client.GrabSlot.Query().
-//		Select(grabslot.FieldMovieID).
+//		Select(grabslot.FieldItemID).
 //		Scan(ctx, &v)
 func (_q *GrabSlotQuery) Select(fields ...string) *GrabSlotSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -371,7 +371,7 @@ func (_q *GrabSlotQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Gra
 		nodes       = []*GrabSlot{}
 		_spec       = _q.querySpec()
 		loadedTypes = [1]bool{
-			_q.withMovie != nil,
+			_q.withItem != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -392,20 +392,20 @@ func (_q *GrabSlotQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Gra
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
-	if query := _q.withMovie; query != nil {
-		if err := _q.loadMovie(ctx, query, nodes, nil,
-			func(n *GrabSlot, e *Movie) { n.Edges.Movie = e }); err != nil {
+	if query := _q.withItem; query != nil {
+		if err := _q.loadItem(ctx, query, nodes, nil,
+			func(n *GrabSlot, e *Item) { n.Edges.Item = e }); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
 }
 
-func (_q *GrabSlotQuery) loadMovie(ctx context.Context, query *MovieQuery, nodes []*GrabSlot, init func(*GrabSlot), assign func(*GrabSlot, *Movie)) error {
-	ids := make([]int, 0, len(nodes))
-	nodeids := make(map[int][]*GrabSlot)
+func (_q *GrabSlotQuery) loadItem(ctx context.Context, query *ItemQuery, nodes []*GrabSlot, init func(*GrabSlot), assign func(*GrabSlot, *Item)) error {
+	ids := make([]int64, 0, len(nodes))
+	nodeids := make(map[int64][]*GrabSlot)
 	for i := range nodes {
-		fk := nodes[i].MovieID
+		fk := nodes[i].ItemID
 		if _, ok := nodeids[fk]; !ok {
 			ids = append(ids, fk)
 		}
@@ -414,7 +414,7 @@ func (_q *GrabSlotQuery) loadMovie(ctx context.Context, query *MovieQuery, nodes
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(movie.IDIn(ids...))
+	query.Where(item.IDIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -422,7 +422,7 @@ func (_q *GrabSlotQuery) loadMovie(ctx context.Context, query *MovieQuery, nodes
 	for _, n := range neighbors {
 		nodes, ok := nodeids[n.ID]
 		if !ok {
-			return fmt.Errorf(`unexpected foreign-key "movie_id" returned %v`, n.ID)
+			return fmt.Errorf(`unexpected foreign-key "item_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -456,8 +456,8 @@ func (_q *GrabSlotQuery) querySpec() *sqlgraph.QuerySpec {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
-		if _q.withMovie != nil {
-			_spec.Node.AddColumnOnce(grabslot.FieldMovieID)
+		if _q.withItem != nil {
+			_spec.Node.AddColumnOnce(grabslot.FieldItemID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

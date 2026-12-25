@@ -51,16 +51,16 @@ func (_c *UnmappedFileCreate) SetReason(v unmappedfile.Reason) *UnmappedFileCrea
 	return _c
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_c *UnmappedFileCreate) SetMovieID(v int) *UnmappedFileCreate {
-	_c.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_c *UnmappedFileCreate) SetItemID(v int64) *UnmappedFileCreate {
+	_c.mutation.SetItemID(v)
 	return _c
 }
 
-// SetNillableMovieID sets the "movie_id" field if the given value is not nil.
-func (_c *UnmappedFileCreate) SetNillableMovieID(v *int) *UnmappedFileCreate {
+// SetNillableItemID sets the "item_id" field if the given value is not nil.
+func (_c *UnmappedFileCreate) SetNillableItemID(v *int64) *UnmappedFileCreate {
 	if v != nil {
-		_c.SetMovieID(*v)
+		_c.SetItemID(*v)
 	}
 	return _c
 }
@@ -230,9 +230,9 @@ func (_c *UnmappedFileCreate) createSpec() (*UnmappedFile, *sqlgraph.CreateSpec)
 		_spec.SetField(unmappedfile.FieldReason, field.TypeEnum, value)
 		_node.Reason = value
 	}
-	if value, ok := _c.mutation.MovieID(); ok {
-		_spec.SetField(unmappedfile.FieldMovieID, field.TypeInt, value)
-		_node.MovieID = &value
+	if value, ok := _c.mutation.ItemID(); ok {
+		_spec.SetField(unmappedfile.FieldItemID, field.TypeInt64, value)
+		_node.ItemID = &value
 	}
 	if value, ok := _c.mutation.SizeBytes(); ok {
 		_spec.SetField(unmappedfile.FieldSizeBytes, field.TypeInt64, value)

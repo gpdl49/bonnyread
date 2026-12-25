@@ -17,10 +17,10 @@ import (
 // projected yet, for example a row an N-1 binary just wrote, or one without
 // a root folder; callers then fall back to the legacy row.
 func movieSlot(ctx context.Context, client *ent.Client, m *store.Movie) (*ent.ItemSlot, error) {
-	if m.ItemID == 0 {
+	if m.ID == 0 {
 		return nil, nil
 	}
-	slot, err := client.ItemSlot.Query().Where(itemslot.ItemIDEQ(m.ItemID),
+	slot, err := client.ItemSlot.Query().Where(itemslot.ItemIDEQ(m.ID),
 		itemslot.HasSlotDefinitionWith(slotdefinition.MediaKindEQ(slotdefinition.MediaKindMovie), slotdefinition.NameEQ(m.Slot))).
 		WithTitleSlot().Only(ctx)
 	if ent.IsNotFound(err) {
@@ -66,29 +66,4 @@ func projectMoviesUsingProfile(ctx context.Context, tx *store.Tx, profileID int6
 		}
 	}
 	return nil
-}
-
-// movieAPIIDs maps legacy movie ids to client-visible item ids (RDM-005),
-// caching lookups for one request or transaction.
-type movieAPIIDs struct {
-	ctx    context.Context
-	client *ent.Client
-	cache  map[int]string
-}
-
-func newMovieAPIIDs(ctx context.Context, client *ent.Client) *movieAPIIDs {
-	return &movieAPIIDs{ctx: ctx, client: client, cache: map[int]string{}}
-}
-
-// of returns the item id of the legacy movie, or "" when it is gone.
-func (m *movieAPIIDs) of(movieID int) (string, error) {
-	if id, ok := m.cache[movieID]; ok {
-		return id, nil
-	}
-	id, err := store.MovieAPIID(m.ctx, m.client, movieID)
-	if err != nil {
-		return "", err
-	}
-	m.cache[movieID] = id
-	return id, nil
 }

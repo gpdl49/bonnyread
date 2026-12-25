@@ -127,13 +127,18 @@ func TestAutograbMigrationFromQualityProfiles(t *testing.T) {
 		t.Fatal("deleting a linked delay profile succeeded")
 	}
 	now := time.Now().UTC()
-	if err := upgraded.Catalog.PendingGrab.Create().SetMovieID(7).SetSlot("1080p").SetReleaseKey("managed:x:y").SetIndexerID("x").
+	// The movie item ids migration gave the fixture movie a movie item.
+	fixture, err := upgraded.Catalog.Movie.Get(ctx, 7)
+	if err != nil || fixture.ItemID == nil {
+		t.Fatalf("fixture movie = %+v, %v", fixture, err)
+	}
+	if err := upgraded.Catalog.PendingGrab.Create().SetItemID(*fixture.ItemID).SetSlot("1080p").SetReleaseKey("managed:x:y").SetIndexerID("x").
 		SetTitle("Synthetic release").SetRelease(acquisition.Release{Title: "Synthetic release"}).SetSource("rss").SetReason("delay").
 		SetFirstSeenAt(now).SetWindowStart(now).SetDueAt(now.Add(time.Hour)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// One hold per (movie, slot, release) (EVL-077).
-	if err := upgraded.Catalog.PendingGrab.Create().SetMovieID(7).SetSlot("1080p").SetReleaseKey("managed:x:y").SetIndexerID("x").
+	if err := upgraded.Catalog.PendingGrab.Create().SetItemID(*fixture.ItemID).SetSlot("1080p").SetReleaseKey("managed:x:y").SetIndexerID("x").
 		SetTitle("Synthetic release").SetRelease(acquisition.Release{}).SetSource("rss").SetReason("delay").
 		SetFirstSeenAt(now).SetWindowStart(now).SetDueAt(now).Exec(ctx); err == nil {
 		t.Fatal("a duplicate hold was stored")

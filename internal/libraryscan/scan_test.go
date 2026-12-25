@@ -154,7 +154,7 @@ func (state *scanState) apply(t *testing.T, result Result, nowMs int64) {
 	}
 	for _, link := range result.Links {
 		state.nextID++
-		state.known = append(state.known, Known{ID: state.nextID, MovieID: link.MovieID, Path: link.Path, Size: link.Size, MtimeNs: link.MtimeNs, Key: link.Key})
+		state.known = append(state.known, Known{ID: state.nextID, ItemID: link.ItemID, Path: link.Path, Size: link.Size, MtimeNs: link.MtimeNs, Key: link.Key})
 	}
 	for _, removed := range result.ExtrasRemove {
 		state.extras = slices.DeleteFunc(state.extras, func(e KnownExtra) bool { return e.ID == removed.ID })
@@ -204,7 +204,7 @@ func seed(t *testing.T, dir string, movies ...Movie) *scanState {
 			continue
 		}
 		state.nextID++
-		state.known = append(state.known, Known{ID: state.nextID, MovieID: movies[movie].ID, Path: entry.Path, Size: entry.Size})
+		state.known = append(state.known, Known{ID: state.nextID, ItemID: movies[movie].ID, Path: entry.Path, Size: entry.Size})
 	}
 	return state
 }
@@ -252,7 +252,7 @@ func TestReconcileNewChangedMovedMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	third := state.reconcile(t, dir, ModeFull, "", now)
-	if len(third.Missing) != 1 || third.Missing[0].MovieID != 1 || len(third.Expired) != 0 {
+	if len(third.Missing) != 1 || third.Missing[0].ItemID != 1 || len(third.Expired) != 0 {
 		t.Fatalf("third scan = %+v", third)
 	}
 	again := state.reconcile(t, dir, ModeLight, "", now+int64(6*24*time.Hour/time.Millisecond))
@@ -260,7 +260,7 @@ func TestReconcileNewChangedMovedMissing(t *testing.T) {
 		t.Fatalf("within grace = %+v", again)
 	}
 	expired := state.reconcile(t, dir, ModeLight, "", now+DefaultGrace.Milliseconds())
-	if len(expired.Expired) != 1 || expired.Expired[0].MovieID != 1 {
+	if len(expired.Expired) != 1 || expired.Expired[0].ItemID != 1 {
 		t.Fatalf("after grace = %+v", expired)
 	}
 }
@@ -299,14 +299,14 @@ func TestReconcileReappearAndAutoLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := state.reconcile(t, dir, ModeFull, "", now+2)
-	if len(result.Links) != 0 || len(result.Unmapped) != 2 || result.Unmapped[0].Reason != UnmappedItemFolder || result.Unmapped[0].MovieID != 1 {
+	if len(result.Links) != 0 || len(result.Unmapped) != 2 || result.Unmapped[0].Reason != UnmappedItemFolder || result.Unmapped[0].ItemID != 1 {
 		t.Fatalf("upgrade conflict = %+v", result.Unmapped)
 	}
 	if err := os.Remove(video); err != nil {
 		t.Fatal(err)
 	}
 	result = state.reconcile(t, dir, ModeFull, "", now+3)
-	if len(result.Missing) != 1 || len(result.Links) != 1 || result.Links[0].MovieID != 1 || result.Links[0].Path != "Alpha (2001)/Alpha (2001) [Remux].mkv" {
+	if len(result.Missing) != 1 || len(result.Links) != 1 || result.Links[0].ItemID != 1 || result.Links[0].Path != "Alpha (2001)/Alpha (2001) [Remux].mkv" {
 		t.Fatalf("auto link = %+v", result)
 	}
 	// The NFO follows the linked file.
@@ -415,7 +415,7 @@ func TestReconcileExtras(t *testing.T) {
 func TestReconcileInodeReuseIsNotAMove(t *testing.T) {
 	const key = "1:2a"
 	movies := []Movie{{ID: 1, Title: "Alpha", Year: 2001}, {ID: 2, Title: "Gamma", Year: 2003}}
-	known := []Known{{ID: 7, MovieID: 1, Path: "Alpha (2001)/Alpha (2001).mkv", Size: 5, MtimeNs: 1_000, Key: key}}
+	known := []Known{{ID: 7, ItemID: 1, Path: "Alpha (2001)/Alpha (2001).mkv", Size: 5, MtimeNs: 1_000, Key: key}}
 	gamma := Entry{Path: "Gamma (2003)/Gamma (2003).mkv", Size: 5, MtimeNs: 2_000, Key: key, Class: ClassVideo}
 
 	result := Reconcile(Input{Mode: ModeFull, Known: known, Movies: movies,

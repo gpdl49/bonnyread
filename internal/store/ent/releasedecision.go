@@ -27,8 +27,8 @@ type ReleaseDecision struct {
 	Title string `json:"title,omitempty"`
 	// TargetKind holds the value of the "target_kind" field.
 	TargetKind releasedecision.TargetKind `json:"target_kind,omitempty"`
-	// MovieID holds the value of the "movie_id" field.
-	MovieID int `json:"movie_id,omitempty"`
+	// ItemID holds the value of the "item_id" field.
+	ItemID int64 `json:"item_id,omitempty"`
 	// Slot holds the value of the "slot" field.
 	Slot string `json:"slot,omitempty"`
 	// RuleID holds the value of the "rule_id" field.
@@ -65,7 +65,7 @@ func (*ReleaseDecision) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case releasedecision.FieldItemIds, releasedecision.FieldGainItemIds, releasedecision.FieldCodes, releasedecision.FieldParams, releasedecision.FieldRankKey:
 			values[i] = new([]byte)
-		case releasedecision.FieldID, releasedecision.FieldMovieID, releasedecision.FieldRuleID, releasedecision.FieldProfileGen, releasedecision.FieldLibraryGen:
+		case releasedecision.FieldID, releasedecision.FieldItemID, releasedecision.FieldRuleID, releasedecision.FieldProfileGen, releasedecision.FieldLibraryGen:
 			values[i] = new(sql.NullInt64)
 		case releasedecision.FieldReleaseKey, releasedecision.FieldIndexerID, releasedecision.FieldTitle, releasedecision.FieldTargetKind, releasedecision.FieldSlot, releasedecision.FieldVerdict, releasedecision.FieldDownloadID, releasedecision.FieldSource:
 			values[i] = new(sql.NullString)
@@ -116,11 +116,11 @@ func (_m *ReleaseDecision) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TargetKind = releasedecision.TargetKind(value.String)
 			}
-		case releasedecision.FieldMovieID:
+		case releasedecision.FieldItemID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field movie_id", values[i])
+				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
-				_m.MovieID = int(value.Int64)
+				_m.ItemID = value.Int64
 			}
 		case releasedecision.FieldSlot:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -258,8 +258,8 @@ func (_m *ReleaseDecision) String() string {
 	builder.WriteString("target_kind=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TargetKind))
 	builder.WriteString(", ")
-	builder.WriteString("movie_id=")
-	builder.WriteString(fmt.Sprintf("%v", _m.MovieID))
+	builder.WriteString("item_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ItemID))
 	builder.WriteString(", ")
 	builder.WriteString("slot=")
 	builder.WriteString(_m.Slot)

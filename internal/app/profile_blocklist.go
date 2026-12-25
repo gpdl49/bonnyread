@@ -94,7 +94,7 @@ func blocklistRelease(ctx context.Context, tx *store.Tx, row *ent.Download, reas
 	}
 	identity := identityOf(row.ReleaseID, "")
 	saved, err := tx.Catalog.Blocklist.Create().SetProtocol(protocol).SetIndexerID(identity.indexer).
-		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetMovieID(row.MovieID).
+		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetItemID(row.ItemID).
 		SetDownloadID(row.ID).SetNillableExpiresAt(blocklistExpiration(protocol, public, reason, now)).Save(ctx)
 	if err != nil {
 		return err
@@ -146,7 +146,6 @@ func (app *App) ListBlocklist(ctx context.Context, params gen.ListBlocklistParam
 		body.NextCursor = nullable.NewNullableWithValue(base64.RawURLEncoding.EncodeToString(
 			[]byte("blocklist:" + strconv.FormatInt(rows[len(rows)-1].ID, 10))))
 	}
-	movieIDs := newMovieAPIIDs(ctx, app.store.Catalog)
 	for _, row := range rows {
 		entry := gen.BlocklistEntry{Id: row.ID, Protocol: gen.BlocklistEntryProtocol(row.Protocol), ReleaseKey: row.ReleaseKey,
 			Title: row.Title, Reason: row.Reason, SizeBytes: row.SizeBytes, DownloadId: row.DownloadID,
@@ -154,14 +153,9 @@ func (app *App) ListBlocklist(ctx context.Context, params gen.ListBlocklistParam
 		if row.IndexerID != "" {
 			entry.IndexerId = &row.IndexerID
 		}
-		if row.MovieID != nil {
-			item, err := movieIDs.of(*row.MovieID)
-			if err != nil {
-				return body, err
-			}
-			if item != "" {
-				entry.ItemId = &item
-			}
+		if row.ItemID != nil {
+			item := strconv.FormatInt(*row.ItemID, 10)
+			entry.ItemId = &item
 		}
 		body.Items = append(body.Items, entry)
 	}

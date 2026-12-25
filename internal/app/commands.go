@@ -32,9 +32,7 @@ import (
 
 type workArgs struct {
 	Action string `json:"action"`
-	// MovieID is the legacy movie a caller enqueues for; enqueue stores
-	// the movie's ItemID instead, which workers resolve (RDM-005).
-	MovieID           int                   `json:"-"`
+	// ItemID is the movie item (RDM-005); zero for TV actions.
 	ItemID            int64                 `json:"itemId"`
 	Target            string                `json:"target"`
 	Owner             string                `json:"owner"`
@@ -256,10 +254,10 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 			return httpapi.Reply{}, problem(409, "title_exists", "The monitored movie slot is already in use")
 		}
 		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
-			if err := tx.Catalog.Movie.UpdateOneID(prior.ID).SetRuntimeMinutes(*input.RuntimeMinutes).Exec(ctx); err != nil {
+			if err := tx.Catalog.Movie.UpdateOneID(prior.AnchorID).SetRuntimeMinutes(*input.RuntimeMinutes).Exec(ctx); err != nil {
 				return httpapi.Reply{}, err
 			}
-			if _, err := store.ProjectMovie(ctx, tx, prior.ID); err != nil {
+			if _, err := store.ProjectMovie(ctx, tx, prior.AnchorID); err != nil {
 				return httpapi.Reply{}, err
 			}
 			if prior, err = store.MovieByID(ctx, tx.Catalog, prior.ID); err != nil {
@@ -292,7 +290,7 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if _, err := store.ProjectMovie(ctx, tx, movie.ID); err != nil {
 		return httpapi.Reply{}, err
 	}
-	view, err := store.MovieByID(ctx, tx.Catalog, movie.ID)
+	view, err := store.MovieByAnchorID(ctx, tx.Catalog, movie.ID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -307,7 +305,7 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err != nil {
 		return httpapi.Reply{}, problem(404, "not_found", "Movie not found")
 	}
-	item, err := store.MovieByItemID(ctx, tx.Catalog, id)
+	item, err := store.MovieByID(ctx, tx.Catalog, id)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
@@ -321,10 +319,10 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetMovieID(item.ID).Exec(ctx); err != nil {
+	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetItemID(item.ID).Exec(ctx); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: item.ItemID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0); err != nil {
+	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: item.ID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(202, map[string]string{"searchId": searchID.String()})
@@ -335,7 +333,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}
-	item, err := store.MovieByID(ctx, tx.Catalog, search.MovieID)
+	item, err := store.MovieByID(ctx, tx.Catalog, search.ItemID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
@@ -369,7 +367,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if candidate.Protocol == model.ProtocolTorrent && !torrentEnabled {
 		return httpapi.Reply{}, errTorrentNotConfigured
 	}
-	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(search.MovieID), download.ReleaseIDEQ(resultID)).Exist(ctx)
+	existing, err := tx.Catalog.Download.Query().Where(download.ItemIDEQ(search.ItemID), download.ReleaseIDEQ(resultID)).Exist(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -386,7 +384,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	row, job, err := app.startGrab(ctx, tx, search.MovieID, candidate, requestPrincipal(ctx).UserID)
+	row, job, err := app.startGrab(ctx, tx, search.ItemID, candidate, requestPrincipal(ctx).UserID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -409,7 +407,7 @@ var (
 // re-checks the blocklist (EVL-058), creates the Download and enqueues its
 // submission in the caller's transaction. requester is empty for automatic
 // grabs.
-func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candidate model.Release, requester string) (*ent.Download, *rivertype.JobRow, error) {
+func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, candidate model.Release, requester string) (*ent.Download, *rivertype.JobRow, error) {
 	var clientTarget string
 	var obligation *model.SeedObligation
 	if candidate.Protocol == model.ProtocolTorrent {
@@ -432,7 +430,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	if blocked {
 		return nil, nil, errReleaseBlocked
 	}
-	existing, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(movieID), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
+	existing, err := tx.Catalog.Download.Query().Where(download.ItemIDEQ(movieID), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -443,7 +441,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	if err != nil {
 		return nil, nil, err
 	}
-	create := tx.Catalog.Download.Create().SetID(id.String()).SetMovieID(movieID).SetReleaseID(candidate.ID).
+	create := tx.Catalog.Download.Create().SetID(id.String()).SetItemID(movieID).SetReleaseID(candidate.ID).
 		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL)
 	if obligation != nil {
 		create.SetTorrentTarget(clientTarget).SetSeedObligation(obligation)
@@ -452,7 +450,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	if err != nil {
 		return nil, nil, err
 	}
-	if projection, err := store.ProjectMovie(ctx, tx, movieID); err != nil {
+	if projection, err := store.ProjectMovieItem(ctx, tx, movieID); err != nil {
 		return nil, nil, err
 	} else if projection.ItemSlotID != 0 {
 		row.ItemSlotID = &projection.ItemSlotID
@@ -463,7 +461,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
 		return nil, nil, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", MovieID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: clientTarget}, 0)
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "submit", ItemID: movieID, Target: row.ID, Owner: app.server.OwnerName, Requester: requester, TorrentTarget: clientTarget}, 0)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -478,7 +476,7 @@ func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error
 	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:import", movie); err != nil {
 		return httpapi.Reply{}, err
 	}
-	job, err := app.enqueue(ctx, tx, workArgs{Action: "reindex", ItemID: movie.ItemID, Target: movie.APIID(), Owner: app.server.OwnerName}, 0)
+	job, err := app.enqueue(ctx, tx, workArgs{Action: "reindex", ItemID: movie.ID, Target: movie.APIID(), Owner: app.server.OwnerName}, 0)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -539,13 +537,6 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 	// The immediate write transaction serializes this lookup with both
 	// River claims and other enqueues. It also finds jobs inserted by older
 	// binaries that did not set a River uniqueness key.
-	if args.MovieID != 0 && args.ItemID == 0 {
-		id, err := store.MovieItemID(ctx, tx, args.MovieID)
-		if err != nil {
-			return nil, err
-		}
-		args.ItemID = id
-	}
 	var movie any = args.ItemID
 	if tx.IsPostgres() {
 		movie = strconv.FormatInt(args.ItemID, 10) // PostgreSQL's JSON ->> returns text.
@@ -749,12 +740,8 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 		return httpapi.Reply{}, err
 	}
 	bodies := make([]map[string]any, 0, len(rows))
-	movieIDs := newMovieAPIIDs(ctx, app.store.Catalog)
 	for _, row := range rows {
-		itemID, err := movieIDs.of(row.MovieID)
-		if err != nil {
-			return httpapi.Reply{}, err
-		}
+		itemID := strconv.FormatInt(row.ItemID, 10)
 		body := map[string]any{"id": row.ID, "itemId": itemID, "phase": row.Phase, "detail": row.Detail, "releaseTitle": row.ReleaseTitle, "version": row.Version}
 		if row.ClientID != "" {
 			body["clientId"] = row.ClientID
@@ -784,7 +771,7 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}
-	item, err := store.MovieByID(ctx, app.store.Catalog, search.MovieID)
+	item, err := store.MovieByID(ctx, app.store.Catalog, search.ItemID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}

@@ -293,7 +293,7 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		}
 		assertFile(t, payload, false)
 		assertFile(t, library, true)
-		if files, err := store.MovieFilesOf(s.ctx, s.app.store.Catalog, row.MovieID); err != nil || len(files) == 0 {
+		if files, err := store.MovieFilesOf(s.ctx, s.app.store.Catalog, row.ItemID); err != nil || len(files) == 0 {
 			t.Fatalf("library record changed: %v", err)
 		}
 	})
@@ -390,7 +390,7 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 			} else if entry.ExpiresAt != nil {
 				t.Fatalf("permanent entry expires at %v", entry.ExpiresAt)
 			}
-			searches, err := s.app.store.Catalog.Search.Query().Where(search.MovieIDEQ(row.MovieID)).Count(s.ctx)
+			searches, err := s.app.store.Catalog.Search.Query().Where(search.ItemIDEQ(row.ItemID)).Count(s.ctx)
 			if err != nil || searches != 1 {
 				t.Fatalf("redownload searches = %d (%v)", searches, err)
 			}
@@ -413,7 +413,7 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	autoSearchIndexer(t, h.app)
 	now := time.Now().UTC()
 	for i := range redownloadLimit {
-		if err := h.app.store.Catalog.Download.Create().SetID(uuid.NewString()).SetMovieID(h.movie).SetReleaseID(uuid.NewString()).
+		if err := h.app.store.Catalog.Download.Create().SetID(uuid.NewString()).SetItemID(h.movie).SetReleaseID(uuid.NewString()).
 			SetReleaseTitle(webAlpha).SetNzbURL("magnet:?xt=urn:btih:x").SetPhase(download.PhaseFailed).
 			SetFailedAt(now.Add(-time.Duration(i) * time.Hour)).Exec(h.ctx); err != nil {
 			t.Fatal(err)

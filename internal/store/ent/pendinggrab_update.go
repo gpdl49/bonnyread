@@ -209,8 +209,8 @@ func (_u *PendingGrabUpdate) check() error {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "PendingGrab.reason": %w`, err)}
 		}
 	}
-	if _u.mutation.MovieCleared() && len(_u.mutation.MovieIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "PendingGrab.movie"`)
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "PendingGrab.item"`)
 	}
 	return nil
 }
@@ -473,8 +473,8 @@ func (_u *PendingGrabUpdateOne) check() error {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "PendingGrab.reason": %w`, err)}
 		}
 	}
-	if _u.mutation.MovieCleared() && len(_u.mutation.MovieIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "PendingGrab.movie"`)
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "PendingGrab.item"`)
 	}
 	return nil
 }

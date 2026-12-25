@@ -92,7 +92,7 @@ type autograbResult struct {
 //
 // clientSpace is the download client's free space, sampled by the caller
 // before the transaction so no network call runs while it is open.
-func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source grabdecision.Source, offered []grabCandidate, clientSpace evaluate.Space, now time.Time) (autograbResult, error) {
+func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, source grabdecision.Source, offered []grabCandidate, clientSpace evaluate.Space, now time.Time) (autograbResult, error) {
 	var result autograbResult
 	now = now.UTC()
 	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
@@ -107,7 +107,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 	if err != nil {
 		return result, err
 	}
-	if _, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.MovieIDEQ(movie.ID), pendinggrab.SlotEQ(slot),
+	if _, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.ItemIDEQ(movie.ID), pendinggrab.SlotEQ(slot),
 		pendinggrab.ExpiresAtLT(now)).Exec(ctx); err != nil {
 		return result, err
 	}
@@ -125,7 +125,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source 
 	if eval.compiled == nil {
 		// Without a slot profile nothing is accepted; the search and RSS
 		// verdicts already explain ProfileMissing.
-		_, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.MovieIDEQ(movie.ID), pendinggrab.SlotEQ(slot)).Exec(ctx)
+		_, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.ItemIDEQ(movie.ID), pendinggrab.SlotEQ(slot)).Exec(ctx)
 		return result, err
 	}
 	policy, err := loadDelayPolicy(ctx, tx.Catalog, slot)
@@ -279,19 +279,19 @@ func matched(d evaluate.Decision) bool {
 }
 
 // lockGrabSlot bumps the slot version (EVL-093 steps 1 and 5) and returns it.
-func lockGrabSlot(ctx context.Context, tx *store.Tx, movieID int, slot string) (int64, error) {
-	updated, err := tx.Catalog.GrabSlot.Update().Where(grabslot.MovieIDEQ(movieID), grabslot.SlotEQ(slot)).AddVersion(1).Save(ctx)
+func lockGrabSlot(ctx context.Context, tx *store.Tx, movieID int64, slot string) (int64, error) {
+	updated, err := tx.Catalog.GrabSlot.Update().Where(grabslot.ItemIDEQ(movieID), grabslot.SlotEQ(slot)).AddVersion(1).Save(ctx)
 	if err != nil {
 		return 0, err
 	}
 	if updated == 0 {
-		row, err := tx.Catalog.GrabSlot.Create().SetMovieID(movieID).SetSlot(slot).Save(ctx)
+		row, err := tx.Catalog.GrabSlot.Create().SetItemID(movieID).SetSlot(slot).Save(ctx)
 		if err != nil {
 			return 0, err
 		}
 		return row.Version, nil
 	}
-	row, err := tx.Catalog.GrabSlot.Query().Where(grabslot.MovieIDEQ(movieID), grabslot.SlotEQ(slot)).Only(ctx)
+	row, err := tx.Catalog.GrabSlot.Query().Where(grabslot.ItemIDEQ(movieID), grabslot.SlotEQ(slot)).Only(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -301,8 +301,8 @@ func lockGrabSlot(ctx context.Context, tx *store.Tx, movieID int, slot string) (
 // candidatePool merges the slot's holds with the offered releases. An
 // offered release refreshes its hold's snapshot and keeps its first-seen
 // time.
-func candidatePool(ctx context.Context, client *ent.Client, movieID int, slot string, offered []grabCandidate) ([]*grabCandidate, error) {
-	holds, err := client.PendingGrab.Query().Where(pendinggrab.MovieIDEQ(movieID), pendinggrab.SlotEQ(slot)).
+func candidatePool(ctx context.Context, client *ent.Client, movieID int64, slot string, offered []grabCandidate) ([]*grabCandidate, error) {
+	holds, err := client.PendingGrab.Query().Where(pendinggrab.ItemIDEQ(movieID), pendinggrab.SlotEQ(slot)).
 		Order(ent.Asc(pendinggrab.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -337,7 +337,7 @@ func delayParams(d evaluate.Decision) map[string]any {
 	return nil
 }
 
-func saveHold(ctx context.Context, tx *store.Tx, movieID int, slot string, j *judged, reason pendinggrab.Reason,
+func saveHold(ctx context.Context, tx *store.Tx, movieID int64, slot string, j *judged, reason pendinggrab.Reason,
 	params map[string]any, window, due time.Time, expires *time.Time) error {
 	if j.hold != nil {
 		update := tx.Catalog.PendingGrab.UpdateOneID(j.hold.ID).SetTitle(j.release.Title).SetRelease(j.release).
@@ -349,7 +349,7 @@ func saveHold(ctx context.Context, tx *store.Tx, movieID int, slot string, j *ju
 		}
 		return update.Exec(ctx)
 	}
-	return tx.Catalog.PendingGrab.Create().SetMovieID(movieID).SetSlot(slot).SetReleaseKey(j.key).SetIndexerID(j.indexerID).
+	return tx.Catalog.PendingGrab.Create().SetItemID(movieID).SetSlot(slot).SetReleaseKey(j.key).SetIndexerID(j.indexerID).
 		SetTitle(j.release.Title).SetRelease(j.release).SetSource(j.source).SetReason(reason).SetReasonParams(params).
 		SetFirstSeenAt(j.firstSeen).SetWindowStart(window).SetDueAt(due).SetNillableExpiresAt(expires).Exec(ctx)
 }
@@ -365,7 +365,7 @@ func deleteHold(ctx context.Context, tx *store.Tx, hold *ent.PendingGrab) error 
 	return err
 }
 
-func recordDecision(ctx context.Context, tx *store.Tx, eval *movieEvaluation, movieID int, slot string, version int64,
+func recordDecision(ctx context.Context, tx *store.Tx, eval *movieEvaluation, movieID int64, slot string, version int64,
 	source grabdecision.Source, j *judged, verdict grabdecision.Verdict, selection map[string]any, grabbed *ent.Download) error {
 	d := j.decision
 	record := eval.record(d)
@@ -380,7 +380,7 @@ func recordDecision(ctx context.Context, tx *store.Tx, eval *movieEvaluation, mo
 	if protocol == "" {
 		protocol = model.ProtocolUsenet
 	}
-	create := tx.Catalog.GrabDecision.Create().SetMovieID(movieID).SetSlot(slot).SetReleaseKey(j.key).
+	create := tx.Catalog.GrabDecision.Create().SetItemID(movieID).SetSlot(slot).SetReleaseKey(j.key).
 		SetIndexerID(j.indexerID).SetTitle(j.release.Title).SetProtocol(string(protocol)).SetSource(source).
 		SetVerdict(verdict).SetCodes(codes).SetFindings(findings).SetQuality(d.Quality.Quality).SetScore(d.Score).
 		SetProfileID(eval.profile.ID).SetProfileVersion(eval.profile.Version).SetSlotVersion(version)
@@ -409,12 +409,8 @@ func (pendingResolveArgs) Kind() string { return "pending_resolve" }
 
 // scheduleResolve enqueues the resolve job at due, rounded up to the next
 // second so that it never runs before the hold is releasable.
-func (app *App) scheduleResolve(ctx context.Context, tx *store.Tx, movieID int, slot string, due time.Time) error {
-	itemID, err := store.MovieItemID(ctx, tx, movieID)
-	if err != nil {
-		return err
-	}
-	args := pendingResolveArgs{ItemID: itemID, Slot: slot, Due: due.Unix() + 1}
+func (app *App) scheduleResolve(ctx context.Context, tx *store.Tx, movieID int64, slot string, due time.Time) error {
+	args := pendingResolveArgs{ItemID: movieID, Slot: slot, Due: due.Unix() + 1}
 	var movie, dueSecond any = args.ItemID, args.Due
 	if tx.IsPostgres() {
 		movie, dueSecond = strconv.FormatInt(args.ItemID, 10), strconv.FormatInt(args.Due, 10)
@@ -448,7 +444,7 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 	if err != nil {
 		return err
 	}
-	movie, err := store.MovieByItemID(ctx, w.app.store.Catalog, job.Args.ItemID)
+	movie, err := store.MovieByID(ctx, w.app.store.Catalog, job.Args.ItemID)
 	if ent.IsNotFound(err) {
 		return river.JobCancel(err)
 	}
@@ -470,7 +466,7 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 // failed Download no longer holds the slot and its release is blocklisted,
 // so the best remaining hold is grabbed through startGrab without waiting
 // for the next RSS or search run. Holds still expire after fallbackTTL.
-func (app *App) promoteFallback(ctx context.Context, tx *store.Tx, movieID int, now time.Time) error {
+func (app *App) promoteFallback(ctx context.Context, tx *store.Tx, movieID int64, now time.Time) error {
 	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
 	if ent.IsNotFound(err) {
 		return nil
@@ -478,7 +474,7 @@ func (app *App) promoteFallback(ctx context.Context, tx *store.Tx, movieID int, 
 	if err != nil || !movie.Monitored {
 		return err
 	}
-	held, err := tx.Catalog.PendingGrab.Query().Where(pendinggrab.MovieIDEQ(movie.ID), pendinggrab.SlotEQ(movie.Slot),
+	held, err := tx.Catalog.PendingGrab.Query().Where(pendinggrab.ItemIDEQ(movie.ID), pendinggrab.SlotEQ(movie.Slot),
 		pendinggrab.ReasonEQ(pendinggrab.ReasonFallback), pendinggrab.ExpiresAtGT(now.UTC())).Exist(ctx)
 	if err != nil || !held {
 		return err

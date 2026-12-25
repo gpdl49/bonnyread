@@ -35,8 +35,9 @@ func TestUserRequestMigration(t *testing.T) {
 			if at < 1 {
 				t.Fatal("missing user request migration or predecessor")
 			}
-			for _, file := range files[at:] {
-				if err := LintCatalogMigration(file.Name(), file.Bytes(), false); err != nil {
+			for i, file := range files[at:] {
+				// Later files may use a D25 pre-release exception.
+				if err := LintCatalogMigration(file.Name(), file.Bytes(), i > 0); err != nil {
 					t.Fatal(err)
 				}
 			}

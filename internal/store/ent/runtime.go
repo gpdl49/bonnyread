@@ -561,10 +561,10 @@ func init() {
 	devicecredential.IDValidator = devicecredentialDescID.Validators[0].(func(string) error)
 	downloadFields := schema.Download{}.Fields()
 	_ = downloadFields
-	// downloadDescMovieID is the schema descriptor for movie_id field.
-	downloadDescMovieID := downloadFields[1].Descriptor()
-	// download.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	download.MovieIDValidator = downloadDescMovieID.Validators[0].(func(int) error)
+	// downloadDescItemID is the schema descriptor for item_id field.
+	downloadDescItemID := downloadFields[1].Descriptor()
+	// download.ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	download.ItemIDValidator = downloadDescItemID.Validators[0].(func(int64) error)
 	// downloadDescReleaseTitle is the schema descriptor for release_title field.
 	downloadDescReleaseTitle := downloadFields[3].Descriptor()
 	// download.ReleaseTitleValidator is a validator for the "release_title" field. It is called by the builders before save.
@@ -857,10 +857,10 @@ func init() {
 	follow.UpdateDefaultUpdatedAt = followDescUpdatedAt.UpdateDefault.(func() time.Time)
 	grabdecisionFields := schema.GrabDecision{}.Fields()
 	_ = grabdecisionFields
-	// grabdecisionDescMovieID is the schema descriptor for movie_id field.
-	grabdecisionDescMovieID := grabdecisionFields[1].Descriptor()
-	// grabdecision.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	grabdecision.MovieIDValidator = grabdecisionDescMovieID.Validators[0].(func(int) error)
+	// grabdecisionDescItemID is the schema descriptor for item_id field.
+	grabdecisionDescItemID := grabdecisionFields[1].Descriptor()
+	// grabdecision.ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	grabdecision.ItemIDValidator = grabdecisionDescItemID.Validators[0].(func(int64) error)
 	// grabdecisionDescSlot is the schema descriptor for slot field.
 	grabdecisionDescSlot := grabdecisionFields[2].Descriptor()
 	// grabdecision.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
@@ -891,10 +891,10 @@ func init() {
 	grabdecision.DefaultCreatedAt = grabdecisionDescCreatedAt.Default.(func() time.Time)
 	grabslotFields := schema.GrabSlot{}.Fields()
 	_ = grabslotFields
-	// grabslotDescMovieID is the schema descriptor for movie_id field.
-	grabslotDescMovieID := grabslotFields[0].Descriptor()
-	// grabslot.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	grabslot.MovieIDValidator = grabslotDescMovieID.Validators[0].(func(int) error)
+	// grabslotDescItemID is the schema descriptor for item_id field.
+	grabslotDescItemID := grabslotFields[0].Descriptor()
+	// grabslot.ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	grabslot.ItemIDValidator = grabslotDescItemID.Validators[0].(func(int64) error)
 	// grabslotDescSlot is the schema descriptor for slot field.
 	grabslotDescSlot := grabslotFields[1].Descriptor()
 	// grabslot.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
@@ -1855,10 +1855,10 @@ func init() {
 	pcdpatch.UpdateDefaultUpdatedAt = pcdpatchDescUpdatedAt.UpdateDefault.(func() time.Time)
 	pendinggrabFields := schema.PendingGrab{}.Fields()
 	_ = pendinggrabFields
-	// pendinggrabDescMovieID is the schema descriptor for movie_id field.
-	pendinggrabDescMovieID := pendinggrabFields[1].Descriptor()
-	// pendinggrab.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	pendinggrab.MovieIDValidator = pendinggrabDescMovieID.Validators[0].(func(int) error)
+	// pendinggrabDescItemID is the schema descriptor for item_id field.
+	pendinggrabDescItemID := pendinggrabFields[1].Descriptor()
+	// pendinggrab.ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	pendinggrab.ItemIDValidator = pendinggrabDescItemID.Validators[0].(func(int64) error)
 	// pendinggrabDescSlot is the schema descriptor for slot field.
 	pendinggrabDescSlot := pendinggrabFields[2].Descriptor()
 	// pendinggrab.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
@@ -2113,10 +2113,10 @@ func init() {
 	releasedecisionDescTitle := releasedecisionFields[3].Descriptor()
 	// releasedecision.TitleValidator is a validator for the "title" field. It is called by the builders before save.
 	releasedecision.TitleValidator = releasedecisionDescTitle.Validators[0].(func(string) error)
-	// releasedecisionDescMovieID is the schema descriptor for movie_id field.
-	releasedecisionDescMovieID := releasedecisionFields[5].Descriptor()
-	// releasedecision.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	releasedecision.MovieIDValidator = releasedecisionDescMovieID.Validators[0].(func(int) error)
+	// releasedecisionDescItemID is the schema descriptor for item_id field.
+	releasedecisionDescItemID := releasedecisionFields[5].Descriptor()
+	// releasedecision.ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	releasedecision.ItemIDValidator = releasedecisionDescItemID.Validators[0].(func(int64) error)
 	// releasedecisionDescSlot is the schema descriptor for slot field.
 	releasedecisionDescSlot := releasedecisionFields[6].Descriptor()
 	// releasedecision.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
@@ -2207,10 +2207,10 @@ func init() {
 	rootfolder.IDValidator = rootfolderDescID.Validators[0].(func(string) error)
 	searchFields := schema.Search{}.Fields()
 	_ = searchFields
-	// searchDescMovieID is the schema descriptor for movie_id field.
-	searchDescMovieID := searchFields[1].Descriptor()
-	// search.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	search.MovieIDValidator = searchDescMovieID.Validators[0].(func(int) error)
+	// searchDescItemID is the schema descriptor for item_id field.
+	searchDescItemID := searchFields[1].Descriptor()
+	// search.ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	search.ItemIDValidator = searchDescItemID.Validators[0].(func(int64) error)
 	// searchDescCreatedAt is the schema descriptor for created_at field.
 	searchDescCreatedAt := searchFields[4].Descriptor()
 	// search.DefaultCreatedAt holds the default value on creation for the created_at field.

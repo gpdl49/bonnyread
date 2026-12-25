@@ -219,8 +219,8 @@ func TestScopedListsAndCursors(t *testing.T) {
 
 	// Activity is scoped by kind only (IAM-062).
 	catalog := f.core.store.Catalog
-	movieID, _ := strconv.Atoi(f.movies["Bravo One"])
-	if err := catalog.Download.Create().SetID(uuid.NewString()).SetMovieID(movieID).SetReleaseID("r1").
+	movieID, _ := strconv.ParseInt(f.movies["Bravo One"], 10, 64)
+	if err := catalog.Download.Create().SetID(uuid.NewString()).SetItemID(movieID).SetReleaseID("r1").
 		SetReleaseTitle("Bravo.One.2002").SetNzbURL("http://127.0.0.1:1/nzb").Exec(t.Context()); err != nil {
 		t.Fatal(err)
 	}

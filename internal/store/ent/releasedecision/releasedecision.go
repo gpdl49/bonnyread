@@ -22,8 +22,8 @@ const (
 	FieldTitle = "title"
 	// FieldTargetKind holds the string denoting the target_kind field in the database.
 	FieldTargetKind = "target_kind"
-	// FieldMovieID holds the string denoting the movie_id field in the database.
-	FieldMovieID = "movie_id"
+	// FieldItemID holds the string denoting the item_id field in the database.
+	FieldItemID = "item_id"
 	// FieldSlot holds the string denoting the slot field in the database.
 	FieldSlot = "slot"
 	// FieldRuleID holds the string denoting the rule_id field in the database.
@@ -61,7 +61,7 @@ var Columns = []string{
 	FieldIndexerID,
 	FieldTitle,
 	FieldTargetKind,
-	FieldMovieID,
+	FieldItemID,
 	FieldSlot,
 	FieldRuleID,
 	FieldItemIds,
@@ -94,8 +94,8 @@ var (
 	IndexerIDValidator func(string) error
 	// TitleValidator is a validator for the "title" field. It is called by the builders before save.
 	TitleValidator func(string) error
-	// MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	MovieIDValidator func(int) error
+	// ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	ItemIDValidator func(int64) error
 	// SlotValidator is a validator for the "slot" field. It is called by the builders before save.
 	SlotValidator func(string) error
 	// ProfileGenValidator is a validator for the "profile_gen" field. It is called by the builders before save.
@@ -207,9 +207,9 @@ func ByTargetKind(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTargetKind, opts...).ToFunc()
 }
 
-// ByMovieID orders the results by the movie_id field.
-func ByMovieID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMovieID, opts...).ToFunc()
+// ByItemID orders the results by the item_id field.
+func ByItemID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
 // BySlot orders the results by the slot field.

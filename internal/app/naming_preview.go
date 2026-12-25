@@ -46,21 +46,21 @@ func (app *App) PreviewNaming(ctx context.Context, input gen.NamingPreviewReques
 		return result, err
 	}
 	catalog = catalog[:min(len(catalog), 20)]
-	ids := make([]int, 0, len(catalog))
+	ids := make([]int64, 0, len(catalog))
 	for _, row := range catalog {
 		ids = append(ids, row.ID)
 	}
-	downloads, err := importedNamingDownloads(app.store.Catalog).Where(download.MovieIDIn(ids...)).All(ctx)
+	downloads, err := importedNamingDownloads(app.store.Catalog).Where(download.ItemIDIn(ids...)).All(ctx)
 	if err != nil {
 		return gen.NamingPreview{}, err
 	}
-	latest := make(map[int]*ent.Download, len(catalog))
+	latest := make(map[int64]*ent.Download, len(catalog))
 	for _, row := range downloads {
-		if latest[row.MovieID] == nil {
-			latest[row.MovieID] = row
+		if latest[row.ItemID] == nil {
+			latest[row.ItemID] = row
 		}
 	}
-	firstFile := make(map[int]string, len(catalog))
+	firstFile := make(map[int64]string, len(catalog))
 	for _, row := range catalog {
 		files, err := store.MovieFilesOf(ctx, app.store.Catalog, row.ID)
 		if err != nil {

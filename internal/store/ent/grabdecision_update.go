@@ -61,8 +61,8 @@ func (_u *GrabDecisionUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *GrabDecisionUpdate) check() error {
-	if _u.mutation.MovieCleared() && len(_u.mutation.MovieIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "GrabDecision.movie"`)
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "GrabDecision.item"`)
 	}
 	return nil
 }
@@ -161,8 +161,8 @@ func (_u *GrabDecisionUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *GrabDecisionUpdateOne) check() error {
-	if _u.mutation.MovieCleared() && len(_u.mutation.MovieIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "GrabDecision.movie"`)
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "GrabDecision.item"`)
 	}
 	return nil
 }

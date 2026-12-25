@@ -79,9 +79,9 @@ func Reason(v string) predicate.Blocklist {
 	return predicate.Blocklist(sql.FieldEQ(FieldReason, v))
 }
 
-// MovieID applies equality check predicate on the "movie_id" field. It's identical to MovieIDEQ.
-func MovieID(v int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldEQ(FieldMovieID, v))
+// ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
+func ItemID(v int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldEQ(FieldItemID, v))
 }
 
 // DownloadID applies equality check predicate on the "download_id" field. It's identical to DownloadIDEQ.
@@ -429,54 +429,54 @@ func ReasonContainsFold(v string) predicate.Blocklist {
 	return predicate.Blocklist(sql.FieldContainsFold(FieldReason, v))
 }
 
-// MovieIDEQ applies the EQ predicate on the "movie_id" field.
-func MovieIDEQ(v int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldEQ(FieldMovieID, v))
+// ItemIDEQ applies the EQ predicate on the "item_id" field.
+func ItemIDEQ(v int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldEQ(FieldItemID, v))
 }
 
-// MovieIDNEQ applies the NEQ predicate on the "movie_id" field.
-func MovieIDNEQ(v int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldNEQ(FieldMovieID, v))
+// ItemIDNEQ applies the NEQ predicate on the "item_id" field.
+func ItemIDNEQ(v int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldNEQ(FieldItemID, v))
 }
 
-// MovieIDIn applies the In predicate on the "movie_id" field.
-func MovieIDIn(vs ...int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldIn(FieldMovieID, vs...))
+// ItemIDIn applies the In predicate on the "item_id" field.
+func ItemIDIn(vs ...int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldIn(FieldItemID, vs...))
 }
 
-// MovieIDNotIn applies the NotIn predicate on the "movie_id" field.
-func MovieIDNotIn(vs ...int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldNotIn(FieldMovieID, vs...))
+// ItemIDNotIn applies the NotIn predicate on the "item_id" field.
+func ItemIDNotIn(vs ...int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldNotIn(FieldItemID, vs...))
 }
 
-// MovieIDGT applies the GT predicate on the "movie_id" field.
-func MovieIDGT(v int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldGT(FieldMovieID, v))
+// ItemIDGT applies the GT predicate on the "item_id" field.
+func ItemIDGT(v int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldGT(FieldItemID, v))
 }
 
-// MovieIDGTE applies the GTE predicate on the "movie_id" field.
-func MovieIDGTE(v int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldGTE(FieldMovieID, v))
+// ItemIDGTE applies the GTE predicate on the "item_id" field.
+func ItemIDGTE(v int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldGTE(FieldItemID, v))
 }
 
-// MovieIDLT applies the LT predicate on the "movie_id" field.
-func MovieIDLT(v int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldLT(FieldMovieID, v))
+// ItemIDLT applies the LT predicate on the "item_id" field.
+func ItemIDLT(v int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldLT(FieldItemID, v))
 }
 
-// MovieIDLTE applies the LTE predicate on the "movie_id" field.
-func MovieIDLTE(v int) predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldLTE(FieldMovieID, v))
+// ItemIDLTE applies the LTE predicate on the "item_id" field.
+func ItemIDLTE(v int64) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldLTE(FieldItemID, v))
 }
 
-// MovieIDIsNil applies the IsNil predicate on the "movie_id" field.
-func MovieIDIsNil() predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldIsNull(FieldMovieID))
+// ItemIDIsNil applies the IsNil predicate on the "item_id" field.
+func ItemIDIsNil() predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldIsNull(FieldItemID))
 }
 
-// MovieIDNotNil applies the NotNil predicate on the "movie_id" field.
-func MovieIDNotNil() predicate.Blocklist {
-	return predicate.Blocklist(sql.FieldNotNull(FieldMovieID))
+// ItemIDNotNil applies the NotNil predicate on the "item_id" field.
+func ItemIDNotNil() predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldNotNull(FieldItemID))
 }
 
 // DownloadIDEQ applies the EQ predicate on the "download_id" field.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -237,26 +238,23 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 	if work.job.Args.Requester != "" {
 		return nil
 	}
-	return work.app.requestRedownload(ctx, tx, row.MovieID, now)
+	return work.app.requestRedownload(ctx, tx, row.ItemID, now)
 }
 
 // requestRedownload starts the existing automatic search for the movie,
 // subject to the recurrence guard (DLD-093).
-func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int, now time.Time) error {
+func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int64, now time.Time) error {
 	enabled, err := tx.Catalog.Indexer.Query().Where(indexer.EnableAutoSearchEQ(true)).Exist(ctx)
 	if err != nil || !enabled {
 		return err
 	}
-	recent, err := tx.Catalog.Download.Query().Where(download.MovieIDEQ(movieID), download.PhaseEQ(download.PhaseFailed),
+	recent, err := tx.Catalog.Download.Query().Where(download.ItemIDEQ(movieID), download.PhaseEQ(download.PhaseFailed),
 		download.FailedAtGT(now.Add(-redownloadWindow))).Count(ctx)
 	if err != nil {
 		return err
 	}
 	if recent >= redownloadLimit {
-		item, err := store.MovieAPIID(ctx, tx.Catalog, movieID)
-		if err != nil {
-			return err
-		}
+		item := strconv.FormatInt(movieID, 10)
 		return tx.Publish(ctx, "activity", "search.intent_dropped", map[string]any{
 			"type": "search.intent_dropped", "reason": "recurrence", "itemId": item,
 		})
@@ -273,10 +271,10 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 	if err != nil {
 		return err
 	}
-	if err := tx.Catalog.Search.Create().SetID(id.String()).SetMovieID(movieID).Exec(ctx); err != nil {
+	if err := tx.Catalog.Search.Create().SetID(id.String()).SetItemID(movieID).Exec(ctx); err != nil {
 		return err
 	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: "search", MovieID: movieID, Target: id.String(), Owner: app.server.OwnerName, Automatic: true}, 0)
+	_, err = app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: movieID, Target: id.String(), Owner: app.server.OwnerName, Automatic: true}, 0)
 	return err
 }
 
@@ -285,7 +283,7 @@ func (work attempt) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Down
 }
 
 func (app *App) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
-	_, err := app.enqueue(ctx, tx, workArgs{Action: "seed", MovieID: row.MovieID, Target: row.ID,
+	_, err := app.enqueue(ctx, tx, workArgs{Action: "seed", ItemID: row.ItemID, Target: row.ID,
 		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}, delay)
 	return err
 }

@@ -41,30 +41,30 @@ func (_u *UnmappedFileUpdate) SetNillableReason(v *unmappedfile.Reason) *Unmappe
 	return _u
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_u *UnmappedFileUpdate) SetMovieID(v int) *UnmappedFileUpdate {
-	_u.mutation.ResetMovieID()
-	_u.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_u *UnmappedFileUpdate) SetItemID(v int64) *UnmappedFileUpdate {
+	_u.mutation.ResetItemID()
+	_u.mutation.SetItemID(v)
 	return _u
 }
 
-// SetNillableMovieID sets the "movie_id" field if the given value is not nil.
-func (_u *UnmappedFileUpdate) SetNillableMovieID(v *int) *UnmappedFileUpdate {
+// SetNillableItemID sets the "item_id" field if the given value is not nil.
+func (_u *UnmappedFileUpdate) SetNillableItemID(v *int64) *UnmappedFileUpdate {
 	if v != nil {
-		_u.SetMovieID(*v)
+		_u.SetItemID(*v)
 	}
 	return _u
 }
 
-// AddMovieID adds value to the "movie_id" field.
-func (_u *UnmappedFileUpdate) AddMovieID(v int) *UnmappedFileUpdate {
-	_u.mutation.AddMovieID(v)
+// AddItemID adds value to the "item_id" field.
+func (_u *UnmappedFileUpdate) AddItemID(v int64) *UnmappedFileUpdate {
+	_u.mutation.AddItemID(v)
 	return _u
 }
 
-// ClearMovieID clears the value of the "movie_id" field.
-func (_u *UnmappedFileUpdate) ClearMovieID() *UnmappedFileUpdate {
-	_u.mutation.ClearMovieID()
+// ClearItemID clears the value of the "item_id" field.
+func (_u *UnmappedFileUpdate) ClearItemID() *UnmappedFileUpdate {
+	_u.mutation.ClearItemID()
 	return _u
 }
 
@@ -214,14 +214,14 @@ func (_u *UnmappedFileUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.Reason(); ok {
 		_spec.SetField(unmappedfile.FieldReason, field.TypeEnum, value)
 	}
-	if value, ok := _u.mutation.MovieID(); ok {
-		_spec.SetField(unmappedfile.FieldMovieID, field.TypeInt, value)
+	if value, ok := _u.mutation.ItemID(); ok {
+		_spec.SetField(unmappedfile.FieldItemID, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.AddedMovieID(); ok {
-		_spec.AddField(unmappedfile.FieldMovieID, field.TypeInt, value)
+	if value, ok := _u.mutation.AddedItemID(); ok {
+		_spec.AddField(unmappedfile.FieldItemID, field.TypeInt64, value)
 	}
-	if _u.mutation.MovieIDCleared() {
-		_spec.ClearField(unmappedfile.FieldMovieID, field.TypeInt)
+	if _u.mutation.ItemIDCleared() {
+		_spec.ClearField(unmappedfile.FieldItemID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.SizeBytes(); ok {
 		_spec.SetField(unmappedfile.FieldSizeBytes, field.TypeInt64, value)
@@ -281,30 +281,30 @@ func (_u *UnmappedFileUpdateOne) SetNillableReason(v *unmappedfile.Reason) *Unma
 	return _u
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_u *UnmappedFileUpdateOne) SetMovieID(v int) *UnmappedFileUpdateOne {
-	_u.mutation.ResetMovieID()
-	_u.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_u *UnmappedFileUpdateOne) SetItemID(v int64) *UnmappedFileUpdateOne {
+	_u.mutation.ResetItemID()
+	_u.mutation.SetItemID(v)
 	return _u
 }
 
-// SetNillableMovieID sets the "movie_id" field if the given value is not nil.
-func (_u *UnmappedFileUpdateOne) SetNillableMovieID(v *int) *UnmappedFileUpdateOne {
+// SetNillableItemID sets the "item_id" field if the given value is not nil.
+func (_u *UnmappedFileUpdateOne) SetNillableItemID(v *int64) *UnmappedFileUpdateOne {
 	if v != nil {
-		_u.SetMovieID(*v)
+		_u.SetItemID(*v)
 	}
 	return _u
 }
 
-// AddMovieID adds value to the "movie_id" field.
-func (_u *UnmappedFileUpdateOne) AddMovieID(v int) *UnmappedFileUpdateOne {
-	_u.mutation.AddMovieID(v)
+// AddItemID adds value to the "item_id" field.
+func (_u *UnmappedFileUpdateOne) AddItemID(v int64) *UnmappedFileUpdateOne {
+	_u.mutation.AddItemID(v)
 	return _u
 }
 
-// ClearMovieID clears the value of the "movie_id" field.
-func (_u *UnmappedFileUpdateOne) ClearMovieID() *UnmappedFileUpdateOne {
-	_u.mutation.ClearMovieID()
+// ClearItemID clears the value of the "item_id" field.
+func (_u *UnmappedFileUpdateOne) ClearItemID() *UnmappedFileUpdateOne {
+	_u.mutation.ClearItemID()
 	return _u
 }
 
@@ -484,14 +484,14 @@ func (_u *UnmappedFileUpdateOne) sqlSave(ctx context.Context) (_node *UnmappedFi
 	if value, ok := _u.mutation.Reason(); ok {
 		_spec.SetField(unmappedfile.FieldReason, field.TypeEnum, value)
 	}
-	if value, ok := _u.mutation.MovieID(); ok {
-		_spec.SetField(unmappedfile.FieldMovieID, field.TypeInt, value)
+	if value, ok := _u.mutation.ItemID(); ok {
+		_spec.SetField(unmappedfile.FieldItemID, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.AddedMovieID(); ok {
-		_spec.AddField(unmappedfile.FieldMovieID, field.TypeInt, value)
+	if value, ok := _u.mutation.AddedItemID(); ok {
+		_spec.AddField(unmappedfile.FieldItemID, field.TypeInt64, value)
 	}
-	if _u.mutation.MovieIDCleared() {
-		_spec.ClearField(unmappedfile.FieldMovieID, field.TypeInt)
+	if _u.mutation.ItemIDCleared() {
+		_spec.ClearField(unmappedfile.FieldItemID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.SizeBytes(); ok {
 		_spec.SetField(unmappedfile.FieldSizeBytes, field.TypeInt64, value)

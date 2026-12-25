@@ -19,8 +19,8 @@ type Search struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
-	// MovieID holds the value of the "movie_id" field.
-	MovieID int `json:"movie_id,omitempty"`
+	// ItemID holds the value of the "item_id" field.
+	ItemID int64 `json:"item_id,omitempty"`
 	// State holds the value of the "state" field.
 	State search.State `json:"state,omitempty"`
 	// Releases holds the value of the "releases" field.
@@ -37,7 +37,7 @@ func (*Search) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case search.FieldReleases:
 			values[i] = new([]byte)
-		case search.FieldMovieID:
+		case search.FieldItemID:
 			values[i] = new(sql.NullInt64)
 		case search.FieldID, search.FieldState:
 			values[i] = new(sql.NullString)
@@ -64,11 +64,11 @@ func (_m *Search) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ID = value.String
 			}
-		case search.FieldMovieID:
+		case search.FieldItemID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field movie_id", values[i])
+				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
-				_m.MovieID = int(value.Int64)
+				_m.ItemID = value.Int64
 			}
 		case search.FieldState:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -126,8 +126,8 @@ func (_m *Search) String() string {
 	var builder strings.Builder
 	builder.WriteString("Search(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("movie_id=")
-	builder.WriteString(fmt.Sprintf("%v", _m.MovieID))
+	builder.WriteString("item_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ItemID))
 	builder.WriteString(", ")
 	builder.WriteString("state=")
 	builder.WriteString(fmt.Sprintf("%v", _m.State))

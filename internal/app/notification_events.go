@@ -70,7 +70,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if err != nil {
 		return false, err
 	}
-	movie, err := store.MovieByItemID(ctx, catalog, id)
+	movie, err := store.MovieByID(ctx, catalog, id)
 	if ent.IsNotFound(err) {
 		return false, nil
 	}
@@ -86,10 +86,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 }
 
 func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason string, file *ent.CatalogFile) error {
-	item, err := store.MovieAPIID(ctx, tx.Catalog, row.MovieID)
-	if err != nil {
-		return err
-	}
+	item := strconv.FormatInt(row.ItemID, 10)
 	data := map[string]any{
 		"downloadId": row.ID, "releaseTitle": row.ReleaseTitle,
 		"targets": []map[string]string{{"itemId": item, "slot": Slot}},

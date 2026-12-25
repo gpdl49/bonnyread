@@ -270,7 +270,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	}
 	// An import that rewrites the path drops the scan's quality.
 	if err := f.core.store.Transact(f.ctx, func(tx *store.Tx) error {
-		return writeRootFile(f.ctx, tx, f.root.ID, m.ID, rel, 99, catalogfile.SourceImport)
+		return writeRootFile(f.ctx, tx, f.root.ID, testMovieItem(t, tx, m.ID), rel, 99, catalogfile.SourceImport)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -457,12 +457,12 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(marker).SetMovieID(movie.ID).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(testMovieItem(t, tx, movie.ID)).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Quiet.Harbor.2024.1080p.WEB-DL.H264-Alpha").SetReleaseID("fixture:download").
 			SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
 			return err
 		}
-		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", MovieID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -596,7 +596,7 @@ func TestPromoteFallbackNeedsAnUnexpiredHold(t *testing.T) {
 	}
 	c := h.candidate(webAlpha, h.now)
 	expired := h.now.Add(-time.Second)
-	if err := h.app.store.Catalog.PendingGrab.Create().SetMovieID(h.movie).SetSlot(Slot).SetReleaseKey(c.key).SetIndexerID(h.indexer).
+	if err := h.app.store.Catalog.PendingGrab.Create().SetItemID(h.movie).SetSlot(Slot).SetReleaseKey(c.key).SetIndexerID(h.indexer).
 		SetTitle(webAlpha).SetRelease(c.release).SetSource(pendinggrab.SourceRss).SetReason(pendinggrab.ReasonFallback).
 		SetFirstSeenAt(h.now).SetWindowStart(h.now).SetDueAt(h.now).SetExpiresAt(expired).Exec(h.ctx); err != nil {
 		t.Fatal(err)

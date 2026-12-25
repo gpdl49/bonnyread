@@ -73,8 +73,28 @@ func ProjectMovie(ctx context.Context, tx *Tx, movieID int) (MovieProjection, er
 
 // MovieFilesChanged re-projects a movie after its catalog files changed and
 // bumps its ItemSlot version, as DOM-047 requires for incumbent changes.
-func MovieFilesChanged(ctx context.Context, tx *Tx, movieID int) (MovieProjection, error) {
-	return projectMovie(ctx, tx, movieID, true, nil)
+func MovieFilesChanged(ctx context.Context, tx *Tx, itemID int64) (MovieProjection, error) {
+	anchor, err := movieAnchor(ctx, tx.Catalog, itemID)
+	if ent.IsNotFound(err) {
+		return MovieProjection{}, nil
+	}
+	if err != nil {
+		return MovieProjection{}, err
+	}
+	return projectMovie(ctx, tx, anchor, true, nil)
+}
+
+// ProjectMovieItem re-projects the movie of an item, for example after its
+// slot profile changed. A missing movie is not an error.
+func ProjectMovieItem(ctx context.Context, tx *Tx, itemID int64) (MovieProjection, error) {
+	anchor, err := movieAnchor(ctx, tx.Catalog, itemID)
+	if ent.IsNotFound(err) {
+		return MovieProjection{}, nil
+	}
+	if err != nil {
+		return MovieProjection{}, err
+	}
+	return projectMovie(ctx, tx, anchor, false, nil)
 }
 
 // movieFileAt is the root and root-relative path of a file being added.
@@ -179,7 +199,7 @@ func projectMovie(ctx context.Context, tx *Tx, movieID int, filesChanged bool, n
 			return out, err
 		}
 	}
-	err = tx.Catalog.Download.Update().Where(download.MovieIDEQ(m.ID),
+	err = tx.Catalog.Download.Update().Where(download.ItemIDEQ(row.ID),
 		download.Or(download.ItemSlotIDIsNil(), download.ItemSlotIDNEQ(slot.ID))).SetItemSlotID(slot.ID).Exec(ctx)
 	return out, err
 }
@@ -227,7 +247,7 @@ func projectMovieItem(ctx context.Context, tx *Tx, m *ent.Movie) (*ent.Item, err
 		row, err = tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle(m.Title).SetCleanTitle(cleanTVTitle(m.Title)).
 			SetReleaseAt(release).SetReleasePrecision(item.ReleasePrecisionYear).SetNillableRuntimeMin(m.RuntimeMinutes).
 			SetSortKey(0).SetCatalogState(item.CatalogStateComplete).Save(ctx)
-	} else if row.Title != m.Title || row.ReleaseAt == nil || row.ReleaseAt.Year() != m.Year ||
+	} else if row.Title != m.Title || row.CleanTitle != cleanTVTitle(m.Title) || row.ReleaseAt == nil || row.ReleaseAt.Year() != m.Year ||
 		(m.RuntimeMinutes != nil && (row.RuntimeMin == nil || *row.RuntimeMin != *m.RuntimeMinutes)) {
 		update := row.Update().SetTitle(m.Title).SetCleanTitle(cleanTVTitle(m.Title)).SetNillableRuntimeMin(m.RuntimeMinutes)
 		if row.ReleaseAt == nil || row.ReleaseAt.Year() != m.Year {

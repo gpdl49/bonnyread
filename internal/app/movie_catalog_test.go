@@ -62,12 +62,40 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 	}
 }
 
-// addTestMovieFile records a movie file in the catalog as an import would.
-func addTestMovieFile(t testing.TB, s *store.Store, movieID int, rootID, path string, size int64, source catalogfile.Source) *ent.CatalogFile {
+// testMovieItem returns the movie item of a legacy movies row, projecting
+// the movie first if needed.
+func testMovieItem(t testing.TB, tx *store.Tx, movieID int) int64 {
+	t.Helper()
+	id, err := store.MovieItemID(t.Context(), tx, movieID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// storeMovieItem is testMovieItem in its own transaction.
+func storeMovieItem(t testing.TB, s *store.Store, movieID int) int64 {
+	t.Helper()
+	var id int64
+	if err := s.Transact(t.Context(), func(tx *store.Tx) (err error) {
+		id, err = store.MovieItemID(t.Context(), tx, movieID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// addTestMovieFile records a file of a legacy movies row in the catalog as an import would.
+func addTestMovieFile(t testing.TB, s *store.Store, anchorID int, rootID, path string, size int64, source catalogfile.Source) *ent.CatalogFile {
 	t.Helper()
 	ctx := t.Context()
 	var file *ent.CatalogFile
 	if err := s.Transact(ctx, func(tx *store.Tx) (err error) {
+		movieID, err := store.MovieItemID(ctx, tx, anchorID)
+		if err != nil {
+			return err
+		}
 		if file, err = store.AddMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source}); err != nil {
 			return err
 		}
@@ -79,15 +107,16 @@ func addTestMovieFile(t testing.TB, s *store.Store, movieID int, rootID, path st
 	return file
 }
 
-// testMovieFiles lists a movie's catalog files, or every movie file for 0.
-func testMovieFiles(t testing.TB, s *store.Store, movieID int) []store.MovieFile {
+// testMovieFiles lists the catalog files of a legacy movies row, or every
+// movie file for 0.
+func testMovieFiles(t testing.TB, s *store.Store, anchorID int) []store.MovieFile {
 	t.Helper()
 	var files []store.MovieFile
 	var err error
-	if movieID == 0 {
+	if anchorID == 0 {
 		files, err = store.MovieFiles(t.Context(), s.Catalog)
 	} else {
-		files, err = store.MovieFilesOf(t.Context(), s.Catalog, movieID)
+		files, err = store.MovieFilesOf(t.Context(), s.Catalog, storeMovieItem(t, s, anchorID))
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +127,7 @@ func testMovieFiles(t testing.TB, s *store.Store, movieID int) []store.MovieFile
 // viewOf loads the catalog view of a legacy movie row.
 func viewOf(t testing.TB, client *ent.Client, row *ent.Movie) *store.Movie {
 	t.Helper()
-	m, err := store.MovieByID(t.Context(), client, row.ID)
+	m, err := store.MovieByAnchorID(t.Context(), client, row.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

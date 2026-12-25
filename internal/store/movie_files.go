@@ -9,7 +9,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
@@ -20,7 +19,6 @@ var ErrMovieHasNoSlot = errors.New("the movie has no library slot: configure a m
 // MovieFile is a catalog file linked to a movie's ItemSlot.
 type MovieFile struct {
 	*ent.CatalogFile
-	MovieID    int
 	ItemID     int64
 	ItemSlotID int64
 }
@@ -31,7 +29,7 @@ func IsMovieFile() predicate.CatalogFile {
 }
 
 // MovieFiles returns the movie catalog files matching preds, ordered by
-// path, with the legacy movie id each belongs to.
+// path, with the movie item each belongs to.
 func MovieFiles(ctx context.Context, client *ent.Client, preds ...predicate.CatalogFile) ([]MovieFile, error) {
 	rows, err := client.CatalogFile.Query().Where(append(preds, IsMovieFile())...).
 		WithLinks(func(q *ent.CatalogFileLinkQuery) { q.WithItemSlot() }).
@@ -39,25 +37,11 @@ func MovieFiles(ctx context.Context, client *ent.Client, preds ...predicate.Cata
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	var items []int64
-	for _, row := range rows {
-		for _, link := range row.Edges.Links {
-			items = append(items, link.Edges.ItemSlot.ItemID)
-		}
-	}
-	movies, err := client.Movie.Query().Where(movie.ItemIDIn(items...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	byItem := make(map[int64]int, len(movies))
-	for _, m := range movies {
-		byItem[*m.ItemID] = m.ID
-	}
 	out := make([]MovieFile, 0, len(rows))
 	for _, row := range rows {
 		for _, link := range row.Edges.Links {
-			if id, ok := byItem[link.Edges.ItemSlot.ItemID]; ok {
-				out = append(out, MovieFile{CatalogFile: row, MovieID: id, ItemID: link.Edges.ItemSlot.ItemID, ItemSlotID: link.ItemSlotID})
+			if link.Edges.ItemSlot != nil {
+				out = append(out, MovieFile{CatalogFile: row, ItemID: link.Edges.ItemSlot.ItemID, ItemSlotID: link.ItemSlotID})
 				break
 			}
 		}
@@ -65,13 +49,9 @@ func MovieFiles(ctx context.Context, client *ent.Client, preds ...predicate.Cata
 	return out, nil
 }
 
-// MovieFilesOf returns the catalog files of one legacy movie.
-func MovieFilesOf(ctx context.Context, client *ent.Client, movieID int, preds ...predicate.CatalogFile) ([]MovieFile, error) {
-	m, err := client.Movie.Get(ctx, movieID)
-	if err != nil || m.ItemID == nil {
-		return nil, err
-	}
-	return MovieFiles(ctx, client, append(preds, catalogfile.HasLinksWith(catalogfilelink.HasItemSlotWith(itemslot.ItemIDEQ(*m.ItemID))))...)
+// MovieFilesOf returns the catalog files of one movie item.
+func MovieFilesOf(ctx context.Context, client *ent.Client, itemID int64, preds ...predicate.CatalogFile) ([]MovieFile, error) {
+	return MovieFiles(ctx, client, append(preds, catalogfile.HasLinksWith(catalogfilelink.HasItemSlotWith(itemslot.ItemIDEQ(itemID))))...)
 }
 
 // MovieFile returns one movie catalog file by id.
@@ -100,8 +80,15 @@ type MovieFileInput struct {
 
 // AddMovieFile records a file of the movie in its TitleSlot and links it to
 // the movie's ItemSlot. Callers publish the change with MovieFilesChanged.
-func AddMovieFile(ctx context.Context, tx *Tx, movieID int, input MovieFileInput) (*ent.CatalogFile, error) {
-	projection, err := projectMovie(ctx, tx, movieID, false, &movieFileAt{input.RootID, input.Path})
+func AddMovieFile(ctx context.Context, tx *Tx, itemID int64, input MovieFileInput) (*ent.CatalogFile, error) {
+	anchor, err := movieAnchor(ctx, tx.Catalog, itemID)
+	if ent.IsNotFound(err) {
+		return nil, ErrMovieHasNoSlot
+	}
+	if err != nil {
+		return nil, err
+	}
+	projection, err := projectMovie(ctx, tx, anchor, false, &movieFileAt{input.RootID, input.Path})
 	if err != nil {
 		return nil, err
 	}

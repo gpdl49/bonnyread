@@ -50,7 +50,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 		job := claimConformanceJob(t, ctx, db)
 		binding := func() localBlackholeStore {
 			id := uuid.New()
-			bhCheck(t, db.Catalog.Download.Create().SetID(id.String()).SetMovieID(1).SetReleaseTitle("fixture").SetReleaseID(id.String()).SetNzbURL("fixture").Exec(ctx))
+			bhCheck(t, db.Catalog.Download.Create().SetID(id.String()).SetItemID(1).SetReleaseTitle("fixture").SetReleaseID(id.String()).SetNzbURL("fixture").Exec(ctx))
 			f, err := db.Claim(ctx, "download:"+id.String(), job.JobRow)
 			bhCheck(t, err)
 			return localBlackholeStore{db: db, id: id, fence: f, attempt: job.JobRow}

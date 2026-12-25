@@ -93,7 +93,7 @@ func (UnmappedFile) Fields() []ent.Field {
 		field.String("path").NotEmpty().Immutable(),
 		field.String("folder").Default("").Immutable(),
 		field.Enum("reason").Values("item_folder", "new_folder"),
-		field.Int("movie_id").Optional().Nillable(),
+		field.Int64("item_id").Optional().Nillable(),
 		field.Int64("size_bytes").NonNegative(),
 		field.Int64("mtime_ns").Default(0),
 		field.Int64("first_seen_ms"),

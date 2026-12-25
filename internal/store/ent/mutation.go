@@ -4955,8 +4955,8 @@ type BlocklistMutation struct {
 	size_bytes    *int64
 	addsize_bytes *int64
 	reason        *string
-	movie_id      *int
-	addmovie_id   *int
+	item_id       *int64
+	additem_id    *int64
 	download_id   *string
 	created_at    *time.Time
 	expires_at    *time.Time
@@ -5320,74 +5320,74 @@ func (m *BlocklistMutation) ResetReason() {
 	m.reason = nil
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *BlocklistMutation) SetMovieID(i int) {
-	m.movie_id = &i
-	m.addmovie_id = nil
+// SetItemID sets the "item_id" field.
+func (m *BlocklistMutation) SetItemID(i int64) {
+	m.item_id = &i
+	m.additem_id = nil
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *BlocklistMutation) MovieID() (r int, exists bool) {
-	v := m.movie_id
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *BlocklistMutation) ItemID() (r int64, exists bool) {
+	v := m.item_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the Blocklist entity.
+// OldItemID returns the old "item_id" field's value of the Blocklist entity.
 // If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *BlocklistMutation) OldMovieID(ctx context.Context) (v *int, err error) {
+func (m *BlocklistMutation) OldItemID(ctx context.Context) (v *int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// AddMovieID adds i to the "movie_id" field.
-func (m *BlocklistMutation) AddMovieID(i int) {
-	if m.addmovie_id != nil {
-		*m.addmovie_id += i
+// AddItemID adds i to the "item_id" field.
+func (m *BlocklistMutation) AddItemID(i int64) {
+	if m.additem_id != nil {
+		*m.additem_id += i
 	} else {
-		m.addmovie_id = &i
+		m.additem_id = &i
 	}
 }
 
-// AddedMovieID returns the value that was added to the "movie_id" field in this mutation.
-func (m *BlocklistMutation) AddedMovieID() (r int, exists bool) {
-	v := m.addmovie_id
+// AddedItemID returns the value that was added to the "item_id" field in this mutation.
+func (m *BlocklistMutation) AddedItemID() (r int64, exists bool) {
+	v := m.additem_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// ClearMovieID clears the value of the "movie_id" field.
-func (m *BlocklistMutation) ClearMovieID() {
-	m.movie_id = nil
-	m.addmovie_id = nil
-	m.clearedFields[blocklist.FieldMovieID] = struct{}{}
+// ClearItemID clears the value of the "item_id" field.
+func (m *BlocklistMutation) ClearItemID() {
+	m.item_id = nil
+	m.additem_id = nil
+	m.clearedFields[blocklist.FieldItemID] = struct{}{}
 }
 
-// MovieIDCleared returns if the "movie_id" field was cleared in this mutation.
-func (m *BlocklistMutation) MovieIDCleared() bool {
-	_, ok := m.clearedFields[blocklist.FieldMovieID]
+// ItemIDCleared returns if the "item_id" field was cleared in this mutation.
+func (m *BlocklistMutation) ItemIDCleared() bool {
+	_, ok := m.clearedFields[blocklist.FieldItemID]
 	return ok
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *BlocklistMutation) ResetMovieID() {
-	m.movie_id = nil
-	m.addmovie_id = nil
-	delete(m.clearedFields, blocklist.FieldMovieID)
+// ResetItemID resets all changes to the "item_id" field.
+func (m *BlocklistMutation) ResetItemID() {
+	m.item_id = nil
+	m.additem_id = nil
+	delete(m.clearedFields, blocklist.FieldItemID)
 }
 
 // SetDownloadID sets the "download_id" field.
@@ -5577,8 +5577,8 @@ func (m *BlocklistMutation) Fields() []string {
 	if m.reason != nil {
 		fields = append(fields, blocklist.FieldReason)
 	}
-	if m.movie_id != nil {
-		fields = append(fields, blocklist.FieldMovieID)
+	if m.item_id != nil {
+		fields = append(fields, blocklist.FieldItemID)
 	}
 	if m.download_id != nil {
 		fields = append(fields, blocklist.FieldDownloadID)
@@ -5609,8 +5609,8 @@ func (m *BlocklistMutation) Field(name string) (ent.Value, bool) {
 		return m.SizeBytes()
 	case blocklist.FieldReason:
 		return m.Reason()
-	case blocklist.FieldMovieID:
-		return m.MovieID()
+	case blocklist.FieldItemID:
+		return m.ItemID()
 	case blocklist.FieldDownloadID:
 		return m.DownloadID()
 	case blocklist.FieldCreatedAt:
@@ -5638,8 +5638,8 @@ func (m *BlocklistMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldSizeBytes(ctx)
 	case blocklist.FieldReason:
 		return m.OldReason(ctx)
-	case blocklist.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case blocklist.FieldItemID:
+		return m.OldItemID(ctx)
 	case blocklist.FieldDownloadID:
 		return m.OldDownloadID(ctx)
 	case blocklist.FieldCreatedAt:
@@ -5697,12 +5697,12 @@ func (m *BlocklistMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetReason(v)
 		return nil
-	case blocklist.FieldMovieID:
-		v, ok := value.(int)
+	case blocklist.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case blocklist.FieldDownloadID:
 		v, ok := value.(string)
@@ -5736,8 +5736,8 @@ func (m *BlocklistMutation) AddedFields() []string {
 	if m.addsize_bytes != nil {
 		fields = append(fields, blocklist.FieldSizeBytes)
 	}
-	if m.addmovie_id != nil {
-		fields = append(fields, blocklist.FieldMovieID)
+	if m.additem_id != nil {
+		fields = append(fields, blocklist.FieldItemID)
 	}
 	return fields
 }
@@ -5749,8 +5749,8 @@ func (m *BlocklistMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case blocklist.FieldSizeBytes:
 		return m.AddedSizeBytes()
-	case blocklist.FieldMovieID:
-		return m.AddedMovieID()
+	case blocklist.FieldItemID:
+		return m.AddedItemID()
 	}
 	return nil, false
 }
@@ -5767,12 +5767,12 @@ func (m *BlocklistMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddSizeBytes(v)
 		return nil
-	case blocklist.FieldMovieID:
-		v, ok := value.(int)
+	case blocklist.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.AddMovieID(v)
+		m.AddItemID(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Blocklist numeric field %s", name)
@@ -5785,8 +5785,8 @@ func (m *BlocklistMutation) ClearedFields() []string {
 	if m.FieldCleared(blocklist.FieldSizeBytes) {
 		fields = append(fields, blocklist.FieldSizeBytes)
 	}
-	if m.FieldCleared(blocklist.FieldMovieID) {
-		fields = append(fields, blocklist.FieldMovieID)
+	if m.FieldCleared(blocklist.FieldItemID) {
+		fields = append(fields, blocklist.FieldItemID)
 	}
 	if m.FieldCleared(blocklist.FieldDownloadID) {
 		fields = append(fields, blocklist.FieldDownloadID)
@@ -5811,8 +5811,8 @@ func (m *BlocklistMutation) ClearField(name string) error {
 	case blocklist.FieldSizeBytes:
 		m.ClearSizeBytes()
 		return nil
-	case blocklist.FieldMovieID:
-		m.ClearMovieID()
+	case blocklist.FieldItemID:
+		m.ClearItemID()
 		return nil
 	case blocklist.FieldDownloadID:
 		m.ClearDownloadID()
@@ -5846,8 +5846,8 @@ func (m *BlocklistMutation) ResetField(name string) error {
 	case blocklist.FieldReason:
 		m.ResetReason()
 		return nil
-	case blocklist.FieldMovieID:
-		m.ResetMovieID()
+	case blocklist.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case blocklist.FieldDownloadID:
 		m.ResetDownloadID()
@@ -17293,8 +17293,8 @@ type DownloadMutation struct {
 	op                     Op
 	typ                    string
 	id                     *string
-	movie_id               *int
-	addmovie_id            *int
+	item_id                *int64
+	additem_id             *int64
 	item_slot_id           *int64
 	additem_slot_id        *int64
 	release_title          *string
@@ -17436,60 +17436,60 @@ func (m *DownloadMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *DownloadMutation) SetMovieID(i int) {
-	m.movie_id = &i
-	m.addmovie_id = nil
+// SetItemID sets the "item_id" field.
+func (m *DownloadMutation) SetItemID(i int64) {
+	m.item_id = &i
+	m.additem_id = nil
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *DownloadMutation) MovieID() (r int, exists bool) {
-	v := m.movie_id
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *DownloadMutation) ItemID() (r int64, exists bool) {
+	v := m.item_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the Download entity.
+// OldItemID returns the old "item_id" field's value of the Download entity.
 // If the Download object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *DownloadMutation) OldMovieID(ctx context.Context) (v int, err error) {
+func (m *DownloadMutation) OldItemID(ctx context.Context) (v int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// AddMovieID adds i to the "movie_id" field.
-func (m *DownloadMutation) AddMovieID(i int) {
-	if m.addmovie_id != nil {
-		*m.addmovie_id += i
+// AddItemID adds i to the "item_id" field.
+func (m *DownloadMutation) AddItemID(i int64) {
+	if m.additem_id != nil {
+		*m.additem_id += i
 	} else {
-		m.addmovie_id = &i
+		m.additem_id = &i
 	}
 }
 
-// AddedMovieID returns the value that was added to the "movie_id" field in this mutation.
-func (m *DownloadMutation) AddedMovieID() (r int, exists bool) {
-	v := m.addmovie_id
+// AddedItemID returns the value that was added to the "item_id" field in this mutation.
+func (m *DownloadMutation) AddedItemID() (r int64, exists bool) {
+	v := m.additem_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *DownloadMutation) ResetMovieID() {
-	m.movie_id = nil
-	m.addmovie_id = nil
+// ResetItemID resets all changes to the "item_id" field.
+func (m *DownloadMutation) ResetItemID() {
+	m.item_id = nil
+	m.additem_id = nil
 }
 
 // SetItemSlotID sets the "item_slot_id" field.
@@ -18760,8 +18760,8 @@ func (m *DownloadMutation) Type() string {
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
 	fields := make([]string, 0, 27)
-	if m.movie_id != nil {
-		fields = append(fields, download.FieldMovieID)
+	if m.item_id != nil {
+		fields = append(fields, download.FieldItemID)
 	}
 	if m.item_slot_id != nil {
 		fields = append(fields, download.FieldItemSlotID)
@@ -18849,8 +18849,8 @@ func (m *DownloadMutation) Fields() []string {
 // schema.
 func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case download.FieldMovieID:
-		return m.MovieID()
+	case download.FieldItemID:
+		return m.ItemID()
 	case download.FieldItemSlotID:
 		return m.ItemSlotID()
 	case download.FieldReleaseTitle:
@@ -18912,8 +18912,8 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case download.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case download.FieldItemID:
+		return m.OldItemID(ctx)
 	case download.FieldItemSlotID:
 		return m.OldItemSlotID(ctx)
 	case download.FieldReleaseTitle:
@@ -18975,12 +18975,12 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 // type.
 func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case download.FieldMovieID:
-		v, ok := value.(int)
+	case download.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case download.FieldItemSlotID:
 		v, ok := value.(int64)
@@ -19172,8 +19172,8 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *DownloadMutation) AddedFields() []string {
 	var fields []string
-	if m.addmovie_id != nil {
-		fields = append(fields, download.FieldMovieID)
+	if m.additem_id != nil {
+		fields = append(fields, download.FieldItemID)
 	}
 	if m.additem_slot_id != nil {
 		fields = append(fields, download.FieldItemSlotID)
@@ -19198,8 +19198,8 @@ func (m *DownloadMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case download.FieldMovieID:
-		return m.AddedMovieID()
+	case download.FieldItemID:
+		return m.AddedItemID()
 	case download.FieldItemSlotID:
 		return m.AddedItemSlotID()
 	case download.FieldSizeBytes:
@@ -19219,12 +19219,12 @@ func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case download.FieldMovieID:
-		v, ok := value.(int)
+	case download.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.AddMovieID(v)
+		m.AddItemID(v)
 		return nil
 	case download.FieldItemSlotID:
 		v, ok := value.(int64)
@@ -19381,8 +19381,8 @@ func (m *DownloadMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *DownloadMutation) ResetField(name string) error {
 	switch name {
-	case download.FieldMovieID:
-		m.ResetMovieID()
+	case download.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case download.FieldItemSlotID:
 		m.ResetItemSlotID()
@@ -27952,8 +27952,8 @@ type GrabDecisionMutation struct {
 	download_id        *string
 	created_at         *time.Time
 	clearedFields      map[string]struct{}
-	movie              *int
-	clearedmovie       bool
+	item               *int64
+	cleareditem        bool
 	done               bool
 	oldValue           func(context.Context) (*GrabDecision, error)
 	predicates         []predicate.GrabDecision
@@ -28063,40 +28063,40 @@ func (m *GrabDecisionMutation) IDs(ctx context.Context) ([]int64, error) {
 	}
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *GrabDecisionMutation) SetMovieID(i int) {
-	m.movie = &i
+// SetItemID sets the "item_id" field.
+func (m *GrabDecisionMutation) SetItemID(i int64) {
+	m.item = &i
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *GrabDecisionMutation) MovieID() (r int, exists bool) {
-	v := m.movie
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *GrabDecisionMutation) ItemID() (r int64, exists bool) {
+	v := m.item
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the GrabDecision entity.
+// OldItemID returns the old "item_id" field's value of the GrabDecision entity.
 // If the GrabDecision object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GrabDecisionMutation) OldMovieID(ctx context.Context) (v int, err error) {
+func (m *GrabDecisionMutation) OldItemID(ctx context.Context) (v int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *GrabDecisionMutation) ResetMovieID() {
-	m.movie = nil
+// ResetItemID resets all changes to the "item_id" field.
+func (m *GrabDecisionMutation) ResetItemID() {
+	m.item = nil
 }
 
 // SetSlot sets the "slot" field.
@@ -28924,31 +28924,31 @@ func (m *GrabDecisionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
-// ClearMovie clears the "movie" edge to the Movie entity.
-func (m *GrabDecisionMutation) ClearMovie() {
-	m.clearedmovie = true
-	m.clearedFields[grabdecision.FieldMovieID] = struct{}{}
+// ClearItem clears the "item" edge to the Item entity.
+func (m *GrabDecisionMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[grabdecision.FieldItemID] = struct{}{}
 }
 
-// MovieCleared reports if the "movie" edge to the Movie entity was cleared.
-func (m *GrabDecisionMutation) MovieCleared() bool {
-	return m.clearedmovie
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *GrabDecisionMutation) ItemCleared() bool {
+	return m.cleareditem
 }
 
-// MovieIDs returns the "movie" edge IDs in the mutation.
+// ItemIDs returns the "item" edge IDs in the mutation.
 // Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// MovieID instead. It exists only for internal usage by the builders.
-func (m *GrabDecisionMutation) MovieIDs() (ids []int) {
-	if id := m.movie; id != nil {
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *GrabDecisionMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
 		ids = append(ids, *id)
 	}
 	return
 }
 
-// ResetMovie resets all changes to the "movie" edge.
-func (m *GrabDecisionMutation) ResetMovie() {
-	m.movie = nil
-	m.clearedmovie = false
+// ResetItem resets all changes to the "item" edge.
+func (m *GrabDecisionMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
 }
 
 // Where appends a list predicates to the GrabDecisionMutation builder.
@@ -28986,8 +28986,8 @@ func (m *GrabDecisionMutation) Type() string {
 // AddedFields().
 func (m *GrabDecisionMutation) Fields() []string {
 	fields := make([]string, 0, 19)
-	if m.movie != nil {
-		fields = append(fields, grabdecision.FieldMovieID)
+	if m.item != nil {
+		fields = append(fields, grabdecision.FieldItemID)
 	}
 	if m.slot != nil {
 		fields = append(fields, grabdecision.FieldSlot)
@@ -29051,8 +29051,8 @@ func (m *GrabDecisionMutation) Fields() []string {
 // schema.
 func (m *GrabDecisionMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case grabdecision.FieldMovieID:
-		return m.MovieID()
+	case grabdecision.FieldItemID:
+		return m.ItemID()
 	case grabdecision.FieldSlot:
 		return m.Slot()
 	case grabdecision.FieldReleaseKey:
@@ -29098,8 +29098,8 @@ func (m *GrabDecisionMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *GrabDecisionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case grabdecision.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case grabdecision.FieldItemID:
+		return m.OldItemID(ctx)
 	case grabdecision.FieldSlot:
 		return m.OldSlot(ctx)
 	case grabdecision.FieldReleaseKey:
@@ -29145,12 +29145,12 @@ func (m *GrabDecisionMutation) OldField(ctx context.Context, name string) (ent.V
 // type.
 func (m *GrabDecisionMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case grabdecision.FieldMovieID:
-		v, ok := value.(int)
+	case grabdecision.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case grabdecision.FieldSlot:
 		v, ok := value.(string)
@@ -29411,8 +29411,8 @@ func (m *GrabDecisionMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *GrabDecisionMutation) ResetField(name string) error {
 	switch name {
-	case grabdecision.FieldMovieID:
-		m.ResetMovieID()
+	case grabdecision.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case grabdecision.FieldSlot:
 		m.ResetSlot()
@@ -29475,8 +29475,8 @@ func (m *GrabDecisionMutation) ResetField(name string) error {
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *GrabDecisionMutation) AddedEdges() []string {
 	edges := make([]string, 0, 1)
-	if m.movie != nil {
-		edges = append(edges, grabdecision.EdgeMovie)
+	if m.item != nil {
+		edges = append(edges, grabdecision.EdgeItem)
 	}
 	return edges
 }
@@ -29485,8 +29485,8 @@ func (m *GrabDecisionMutation) AddedEdges() []string {
 // name in this mutation.
 func (m *GrabDecisionMutation) AddedIDs(name string) []ent.Value {
 	switch name {
-	case grabdecision.EdgeMovie:
-		if id := m.movie; id != nil {
+	case grabdecision.EdgeItem:
+		if id := m.item; id != nil {
 			return []ent.Value{*id}
 		}
 	}
@@ -29508,8 +29508,8 @@ func (m *GrabDecisionMutation) RemovedIDs(name string) []ent.Value {
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *GrabDecisionMutation) ClearedEdges() []string {
 	edges := make([]string, 0, 1)
-	if m.clearedmovie {
-		edges = append(edges, grabdecision.EdgeMovie)
+	if m.cleareditem {
+		edges = append(edges, grabdecision.EdgeItem)
 	}
 	return edges
 }
@@ -29518,8 +29518,8 @@ func (m *GrabDecisionMutation) ClearedEdges() []string {
 // was cleared in this mutation.
 func (m *GrabDecisionMutation) EdgeCleared(name string) bool {
 	switch name {
-	case grabdecision.EdgeMovie:
-		return m.clearedmovie
+	case grabdecision.EdgeItem:
+		return m.cleareditem
 	}
 	return false
 }
@@ -29528,8 +29528,8 @@ func (m *GrabDecisionMutation) EdgeCleared(name string) bool {
 // if that edge is not defined in the schema.
 func (m *GrabDecisionMutation) ClearEdge(name string) error {
 	switch name {
-	case grabdecision.EdgeMovie:
-		m.ClearMovie()
+	case grabdecision.EdgeItem:
+		m.ClearItem()
 		return nil
 	}
 	return fmt.Errorf("unknown GrabDecision unique edge %s", name)
@@ -29539,8 +29539,8 @@ func (m *GrabDecisionMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *GrabDecisionMutation) ResetEdge(name string) error {
 	switch name {
-	case grabdecision.EdgeMovie:
-		m.ResetMovie()
+	case grabdecision.EdgeItem:
+		m.ResetItem()
 		return nil
 	}
 	return fmt.Errorf("unknown GrabDecision edge %s", name)
@@ -29556,8 +29556,8 @@ type GrabSlotMutation struct {
 	version       *int64
 	addversion    *int64
 	clearedFields map[string]struct{}
-	movie         *int
-	clearedmovie  bool
+	item          *int64
+	cleareditem   bool
 	done          bool
 	oldValue      func(context.Context) (*GrabSlot, error)
 	predicates    []predicate.GrabSlot
@@ -29661,40 +29661,40 @@ func (m *GrabSlotMutation) IDs(ctx context.Context) ([]int, error) {
 	}
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *GrabSlotMutation) SetMovieID(i int) {
-	m.movie = &i
+// SetItemID sets the "item_id" field.
+func (m *GrabSlotMutation) SetItemID(i int64) {
+	m.item = &i
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *GrabSlotMutation) MovieID() (r int, exists bool) {
-	v := m.movie
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *GrabSlotMutation) ItemID() (r int64, exists bool) {
+	v := m.item
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the GrabSlot entity.
+// OldItemID returns the old "item_id" field's value of the GrabSlot entity.
 // If the GrabSlot object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GrabSlotMutation) OldMovieID(ctx context.Context) (v int, err error) {
+func (m *GrabSlotMutation) OldItemID(ctx context.Context) (v int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *GrabSlotMutation) ResetMovieID() {
-	m.movie = nil
+// ResetItemID resets all changes to the "item_id" field.
+func (m *GrabSlotMutation) ResetItemID() {
+	m.item = nil
 }
 
 // SetSlot sets the "slot" field.
@@ -29789,31 +29789,31 @@ func (m *GrabSlotMutation) ResetVersion() {
 	m.addversion = nil
 }
 
-// ClearMovie clears the "movie" edge to the Movie entity.
-func (m *GrabSlotMutation) ClearMovie() {
-	m.clearedmovie = true
-	m.clearedFields[grabslot.FieldMovieID] = struct{}{}
+// ClearItem clears the "item" edge to the Item entity.
+func (m *GrabSlotMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[grabslot.FieldItemID] = struct{}{}
 }
 
-// MovieCleared reports if the "movie" edge to the Movie entity was cleared.
-func (m *GrabSlotMutation) MovieCleared() bool {
-	return m.clearedmovie
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *GrabSlotMutation) ItemCleared() bool {
+	return m.cleareditem
 }
 
-// MovieIDs returns the "movie" edge IDs in the mutation.
+// ItemIDs returns the "item" edge IDs in the mutation.
 // Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// MovieID instead. It exists only for internal usage by the builders.
-func (m *GrabSlotMutation) MovieIDs() (ids []int) {
-	if id := m.movie; id != nil {
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *GrabSlotMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
 		ids = append(ids, *id)
 	}
 	return
 }
 
-// ResetMovie resets all changes to the "movie" edge.
-func (m *GrabSlotMutation) ResetMovie() {
-	m.movie = nil
-	m.clearedmovie = false
+// ResetItem resets all changes to the "item" edge.
+func (m *GrabSlotMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
 }
 
 // Where appends a list predicates to the GrabSlotMutation builder.
@@ -29851,8 +29851,8 @@ func (m *GrabSlotMutation) Type() string {
 // AddedFields().
 func (m *GrabSlotMutation) Fields() []string {
 	fields := make([]string, 0, 3)
-	if m.movie != nil {
-		fields = append(fields, grabslot.FieldMovieID)
+	if m.item != nil {
+		fields = append(fields, grabslot.FieldItemID)
 	}
 	if m.slot != nil {
 		fields = append(fields, grabslot.FieldSlot)
@@ -29868,8 +29868,8 @@ func (m *GrabSlotMutation) Fields() []string {
 // schema.
 func (m *GrabSlotMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case grabslot.FieldMovieID:
-		return m.MovieID()
+	case grabslot.FieldItemID:
+		return m.ItemID()
 	case grabslot.FieldSlot:
 		return m.Slot()
 	case grabslot.FieldVersion:
@@ -29883,8 +29883,8 @@ func (m *GrabSlotMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *GrabSlotMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case grabslot.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case grabslot.FieldItemID:
+		return m.OldItemID(ctx)
 	case grabslot.FieldSlot:
 		return m.OldSlot(ctx)
 	case grabslot.FieldVersion:
@@ -29898,12 +29898,12 @@ func (m *GrabSlotMutation) OldField(ctx context.Context, name string) (ent.Value
 // type.
 func (m *GrabSlotMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case grabslot.FieldMovieID:
-		v, ok := value.(int)
+	case grabslot.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case grabslot.FieldSlot:
 		v, ok := value.(string)
@@ -29983,8 +29983,8 @@ func (m *GrabSlotMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *GrabSlotMutation) ResetField(name string) error {
 	switch name {
-	case grabslot.FieldMovieID:
-		m.ResetMovieID()
+	case grabslot.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case grabslot.FieldSlot:
 		m.ResetSlot()
@@ -29999,8 +29999,8 @@ func (m *GrabSlotMutation) ResetField(name string) error {
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *GrabSlotMutation) AddedEdges() []string {
 	edges := make([]string, 0, 1)
-	if m.movie != nil {
-		edges = append(edges, grabslot.EdgeMovie)
+	if m.item != nil {
+		edges = append(edges, grabslot.EdgeItem)
 	}
 	return edges
 }
@@ -30009,8 +30009,8 @@ func (m *GrabSlotMutation) AddedEdges() []string {
 // name in this mutation.
 func (m *GrabSlotMutation) AddedIDs(name string) []ent.Value {
 	switch name {
-	case grabslot.EdgeMovie:
-		if id := m.movie; id != nil {
+	case grabslot.EdgeItem:
+		if id := m.item; id != nil {
 			return []ent.Value{*id}
 		}
 	}
@@ -30032,8 +30032,8 @@ func (m *GrabSlotMutation) RemovedIDs(name string) []ent.Value {
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *GrabSlotMutation) ClearedEdges() []string {
 	edges := make([]string, 0, 1)
-	if m.clearedmovie {
-		edges = append(edges, grabslot.EdgeMovie)
+	if m.cleareditem {
+		edges = append(edges, grabslot.EdgeItem)
 	}
 	return edges
 }
@@ -30042,8 +30042,8 @@ func (m *GrabSlotMutation) ClearedEdges() []string {
 // was cleared in this mutation.
 func (m *GrabSlotMutation) EdgeCleared(name string) bool {
 	switch name {
-	case grabslot.EdgeMovie:
-		return m.clearedmovie
+	case grabslot.EdgeItem:
+		return m.cleareditem
 	}
 	return false
 }
@@ -30052,8 +30052,8 @@ func (m *GrabSlotMutation) EdgeCleared(name string) bool {
 // if that edge is not defined in the schema.
 func (m *GrabSlotMutation) ClearEdge(name string) error {
 	switch name {
-	case grabslot.EdgeMovie:
-		m.ClearMovie()
+	case grabslot.EdgeItem:
+		m.ClearItem()
 		return nil
 	}
 	return fmt.Errorf("unknown GrabSlot unique edge %s", name)
@@ -30063,8 +30063,8 @@ func (m *GrabSlotMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *GrabSlotMutation) ResetEdge(name string) error {
 	switch name {
-	case grabslot.EdgeMovie:
-		m.ResetMovie()
+	case grabslot.EdgeItem:
+		m.ResetItem()
 		return nil
 	}
 	return fmt.Errorf("unknown GrabSlot edge %s", name)
@@ -58614,8 +58614,8 @@ type PendingGrabMutation struct {
 	created_at    *time.Time
 	updated_at    *time.Time
 	clearedFields map[string]struct{}
-	movie         *int
-	clearedmovie  bool
+	item          *int64
+	cleareditem   bool
 	done          bool
 	oldValue      func(context.Context) (*PendingGrab, error)
 	predicates    []predicate.PendingGrab
@@ -58725,40 +58725,40 @@ func (m *PendingGrabMutation) IDs(ctx context.Context) ([]int64, error) {
 	}
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *PendingGrabMutation) SetMovieID(i int) {
-	m.movie = &i
+// SetItemID sets the "item_id" field.
+func (m *PendingGrabMutation) SetItemID(i int64) {
+	m.item = &i
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *PendingGrabMutation) MovieID() (r int, exists bool) {
-	v := m.movie
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *PendingGrabMutation) ItemID() (r int64, exists bool) {
+	v := m.item
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the PendingGrab entity.
+// OldItemID returns the old "item_id" field's value of the PendingGrab entity.
 // If the PendingGrab object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PendingGrabMutation) OldMovieID(ctx context.Context) (v int, err error) {
+func (m *PendingGrabMutation) OldItemID(ctx context.Context) (v int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *PendingGrabMutation) ResetMovieID() {
-	m.movie = nil
+// ResetItemID resets all changes to the "item_id" field.
+func (m *PendingGrabMutation) ResetItemID() {
+	m.item = nil
 }
 
 // SetSlot sets the "slot" field.
@@ -59291,31 +59291,31 @@ func (m *PendingGrabMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
-// ClearMovie clears the "movie" edge to the Movie entity.
-func (m *PendingGrabMutation) ClearMovie() {
-	m.clearedmovie = true
-	m.clearedFields[pendinggrab.FieldMovieID] = struct{}{}
+// ClearItem clears the "item" edge to the Item entity.
+func (m *PendingGrabMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[pendinggrab.FieldItemID] = struct{}{}
 }
 
-// MovieCleared reports if the "movie" edge to the Movie entity was cleared.
-func (m *PendingGrabMutation) MovieCleared() bool {
-	return m.clearedmovie
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *PendingGrabMutation) ItemCleared() bool {
+	return m.cleareditem
 }
 
-// MovieIDs returns the "movie" edge IDs in the mutation.
+// ItemIDs returns the "item" edge IDs in the mutation.
 // Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// MovieID instead. It exists only for internal usage by the builders.
-func (m *PendingGrabMutation) MovieIDs() (ids []int) {
-	if id := m.movie; id != nil {
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *PendingGrabMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
 		ids = append(ids, *id)
 	}
 	return
 }
 
-// ResetMovie resets all changes to the "movie" edge.
-func (m *PendingGrabMutation) ResetMovie() {
-	m.movie = nil
-	m.clearedmovie = false
+// ResetItem resets all changes to the "item" edge.
+func (m *PendingGrabMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
 }
 
 // Where appends a list predicates to the PendingGrabMutation builder.
@@ -59353,8 +59353,8 @@ func (m *PendingGrabMutation) Type() string {
 // AddedFields().
 func (m *PendingGrabMutation) Fields() []string {
 	fields := make([]string, 0, 15)
-	if m.movie != nil {
-		fields = append(fields, pendinggrab.FieldMovieID)
+	if m.item != nil {
+		fields = append(fields, pendinggrab.FieldItemID)
 	}
 	if m.slot != nil {
 		fields = append(fields, pendinggrab.FieldSlot)
@@ -59406,8 +59406,8 @@ func (m *PendingGrabMutation) Fields() []string {
 // schema.
 func (m *PendingGrabMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case pendinggrab.FieldMovieID:
-		return m.MovieID()
+	case pendinggrab.FieldItemID:
+		return m.ItemID()
 	case pendinggrab.FieldSlot:
 		return m.Slot()
 	case pendinggrab.FieldReleaseKey:
@@ -59445,8 +59445,8 @@ func (m *PendingGrabMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *PendingGrabMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case pendinggrab.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case pendinggrab.FieldItemID:
+		return m.OldItemID(ctx)
 	case pendinggrab.FieldSlot:
 		return m.OldSlot(ctx)
 	case pendinggrab.FieldReleaseKey:
@@ -59484,12 +59484,12 @@ func (m *PendingGrabMutation) OldField(ctx context.Context, name string) (ent.Va
 // type.
 func (m *PendingGrabMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case pendinggrab.FieldMovieID:
-		v, ok := value.(int)
+	case pendinggrab.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case pendinggrab.FieldSlot:
 		v, ok := value.(string)
@@ -59656,8 +59656,8 @@ func (m *PendingGrabMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *PendingGrabMutation) ResetField(name string) error {
 	switch name {
-	case pendinggrab.FieldMovieID:
-		m.ResetMovieID()
+	case pendinggrab.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case pendinggrab.FieldSlot:
 		m.ResetSlot()
@@ -59708,8 +59708,8 @@ func (m *PendingGrabMutation) ResetField(name string) error {
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *PendingGrabMutation) AddedEdges() []string {
 	edges := make([]string, 0, 1)
-	if m.movie != nil {
-		edges = append(edges, pendinggrab.EdgeMovie)
+	if m.item != nil {
+		edges = append(edges, pendinggrab.EdgeItem)
 	}
 	return edges
 }
@@ -59718,8 +59718,8 @@ func (m *PendingGrabMutation) AddedEdges() []string {
 // name in this mutation.
 func (m *PendingGrabMutation) AddedIDs(name string) []ent.Value {
 	switch name {
-	case pendinggrab.EdgeMovie:
-		if id := m.movie; id != nil {
+	case pendinggrab.EdgeItem:
+		if id := m.item; id != nil {
 			return []ent.Value{*id}
 		}
 	}
@@ -59741,8 +59741,8 @@ func (m *PendingGrabMutation) RemovedIDs(name string) []ent.Value {
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *PendingGrabMutation) ClearedEdges() []string {
 	edges := make([]string, 0, 1)
-	if m.clearedmovie {
-		edges = append(edges, pendinggrab.EdgeMovie)
+	if m.cleareditem {
+		edges = append(edges, pendinggrab.EdgeItem)
 	}
 	return edges
 }
@@ -59751,8 +59751,8 @@ func (m *PendingGrabMutation) ClearedEdges() []string {
 // was cleared in this mutation.
 func (m *PendingGrabMutation) EdgeCleared(name string) bool {
 	switch name {
-	case pendinggrab.EdgeMovie:
-		return m.clearedmovie
+	case pendinggrab.EdgeItem:
+		return m.cleareditem
 	}
 	return false
 }
@@ -59761,8 +59761,8 @@ func (m *PendingGrabMutation) EdgeCleared(name string) bool {
 // if that edge is not defined in the schema.
 func (m *PendingGrabMutation) ClearEdge(name string) error {
 	switch name {
-	case pendinggrab.EdgeMovie:
-		m.ClearMovie()
+	case pendinggrab.EdgeItem:
+		m.ClearItem()
 		return nil
 	}
 	return fmt.Errorf("unknown PendingGrab unique edge %s", name)
@@ -59772,8 +59772,8 @@ func (m *PendingGrabMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *PendingGrabMutation) ResetEdge(name string) error {
 	switch name {
-	case pendinggrab.EdgeMovie:
-		m.ResetMovie()
+	case pendinggrab.EdgeItem:
+		m.ResetItem()
 		return nil
 	}
 	return fmt.Errorf("unknown PendingGrab edge %s", name)
@@ -66388,8 +66388,8 @@ type ReleaseDecisionMutation struct {
 	indexer_id          *string
 	title               *string
 	target_kind         *releasedecision.TargetKind
-	movie_id            *int
-	addmovie_id         *int
+	item_id             *int64
+	additem_id          *int64
 	slot                *string
 	rule_id             *int64
 	addrule_id          *int64
@@ -66664,60 +66664,60 @@ func (m *ReleaseDecisionMutation) ResetTargetKind() {
 	m.target_kind = nil
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *ReleaseDecisionMutation) SetMovieID(i int) {
-	m.movie_id = &i
-	m.addmovie_id = nil
+// SetItemID sets the "item_id" field.
+func (m *ReleaseDecisionMutation) SetItemID(i int64) {
+	m.item_id = &i
+	m.additem_id = nil
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *ReleaseDecisionMutation) MovieID() (r int, exists bool) {
-	v := m.movie_id
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *ReleaseDecisionMutation) ItemID() (r int64, exists bool) {
+	v := m.item_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the ReleaseDecision entity.
+// OldItemID returns the old "item_id" field's value of the ReleaseDecision entity.
 // If the ReleaseDecision object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ReleaseDecisionMutation) OldMovieID(ctx context.Context) (v int, err error) {
+func (m *ReleaseDecisionMutation) OldItemID(ctx context.Context) (v int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// AddMovieID adds i to the "movie_id" field.
-func (m *ReleaseDecisionMutation) AddMovieID(i int) {
-	if m.addmovie_id != nil {
-		*m.addmovie_id += i
+// AddItemID adds i to the "item_id" field.
+func (m *ReleaseDecisionMutation) AddItemID(i int64) {
+	if m.additem_id != nil {
+		*m.additem_id += i
 	} else {
-		m.addmovie_id = &i
+		m.additem_id = &i
 	}
 }
 
-// AddedMovieID returns the value that was added to the "movie_id" field in this mutation.
-func (m *ReleaseDecisionMutation) AddedMovieID() (r int, exists bool) {
-	v := m.addmovie_id
+// AddedItemID returns the value that was added to the "item_id" field in this mutation.
+func (m *ReleaseDecisionMutation) AddedItemID() (r int64, exists bool) {
+	v := m.additem_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *ReleaseDecisionMutation) ResetMovieID() {
-	m.movie_id = nil
-	m.addmovie_id = nil
+// ResetItemID resets all changes to the "item_id" field.
+func (m *ReleaseDecisionMutation) ResetItemID() {
+	m.item_id = nil
+	m.additem_id = nil
 }
 
 // SetSlot sets the "slot" field.
@@ -67395,8 +67395,8 @@ func (m *ReleaseDecisionMutation) Fields() []string {
 	if m.target_kind != nil {
 		fields = append(fields, releasedecision.FieldTargetKind)
 	}
-	if m.movie_id != nil {
-		fields = append(fields, releasedecision.FieldMovieID)
+	if m.item_id != nil {
+		fields = append(fields, releasedecision.FieldItemID)
 	}
 	if m.slot != nil {
 		fields = append(fields, releasedecision.FieldSlot)
@@ -67453,8 +67453,8 @@ func (m *ReleaseDecisionMutation) Field(name string) (ent.Value, bool) {
 		return m.Title()
 	case releasedecision.FieldTargetKind:
 		return m.TargetKind()
-	case releasedecision.FieldMovieID:
-		return m.MovieID()
+	case releasedecision.FieldItemID:
+		return m.ItemID()
 	case releasedecision.FieldSlot:
 		return m.Slot()
 	case releasedecision.FieldRuleID:
@@ -67498,8 +67498,8 @@ func (m *ReleaseDecisionMutation) OldField(ctx context.Context, name string) (en
 		return m.OldTitle(ctx)
 	case releasedecision.FieldTargetKind:
 		return m.OldTargetKind(ctx)
-	case releasedecision.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case releasedecision.FieldItemID:
+		return m.OldItemID(ctx)
 	case releasedecision.FieldSlot:
 		return m.OldSlot(ctx)
 	case releasedecision.FieldRuleID:
@@ -67563,12 +67563,12 @@ func (m *ReleaseDecisionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTargetKind(v)
 		return nil
-	case releasedecision.FieldMovieID:
-		v, ok := value.(int)
+	case releasedecision.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case releasedecision.FieldSlot:
 		v, ok := value.(string)
@@ -67669,8 +67669,8 @@ func (m *ReleaseDecisionMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *ReleaseDecisionMutation) AddedFields() []string {
 	var fields []string
-	if m.addmovie_id != nil {
-		fields = append(fields, releasedecision.FieldMovieID)
+	if m.additem_id != nil {
+		fields = append(fields, releasedecision.FieldItemID)
 	}
 	if m.addrule_id != nil {
 		fields = append(fields, releasedecision.FieldRuleID)
@@ -67689,8 +67689,8 @@ func (m *ReleaseDecisionMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *ReleaseDecisionMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case releasedecision.FieldMovieID:
-		return m.AddedMovieID()
+	case releasedecision.FieldItemID:
+		return m.AddedItemID()
 	case releasedecision.FieldRuleID:
 		return m.AddedRuleID()
 	case releasedecision.FieldProfileGen:
@@ -67706,12 +67706,12 @@ func (m *ReleaseDecisionMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *ReleaseDecisionMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case releasedecision.FieldMovieID:
-		v, ok := value.(int)
+	case releasedecision.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.AddMovieID(v)
+		m.AddItemID(v)
 		return nil
 	case releasedecision.FieldRuleID:
 		v, ok := value.(int64)
@@ -67794,8 +67794,8 @@ func (m *ReleaseDecisionMutation) ResetField(name string) error {
 	case releasedecision.FieldTargetKind:
 		m.ResetTargetKind()
 		return nil
-	case releasedecision.FieldMovieID:
-		m.ResetMovieID()
+	case releasedecision.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case releasedecision.FieldSlot:
 		m.ResetSlot()
@@ -71507,8 +71507,8 @@ type SearchMutation struct {
 	op             Op
 	typ            string
 	id             *string
-	movie_id       *int
-	addmovie_id    *int
+	item_id        *int64
+	additem_id     *int64
 	state          *search.State
 	releases       *[]model.Release
 	appendreleases []model.Release
@@ -71623,60 +71623,60 @@ func (m *SearchMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *SearchMutation) SetMovieID(i int) {
-	m.movie_id = &i
-	m.addmovie_id = nil
+// SetItemID sets the "item_id" field.
+func (m *SearchMutation) SetItemID(i int64) {
+	m.item_id = &i
+	m.additem_id = nil
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *SearchMutation) MovieID() (r int, exists bool) {
-	v := m.movie_id
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *SearchMutation) ItemID() (r int64, exists bool) {
+	v := m.item_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the Search entity.
+// OldItemID returns the old "item_id" field's value of the Search entity.
 // If the Search object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SearchMutation) OldMovieID(ctx context.Context) (v int, err error) {
+func (m *SearchMutation) OldItemID(ctx context.Context) (v int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// AddMovieID adds i to the "movie_id" field.
-func (m *SearchMutation) AddMovieID(i int) {
-	if m.addmovie_id != nil {
-		*m.addmovie_id += i
+// AddItemID adds i to the "item_id" field.
+func (m *SearchMutation) AddItemID(i int64) {
+	if m.additem_id != nil {
+		*m.additem_id += i
 	} else {
-		m.addmovie_id = &i
+		m.additem_id = &i
 	}
 }
 
-// AddedMovieID returns the value that was added to the "movie_id" field in this mutation.
-func (m *SearchMutation) AddedMovieID() (r int, exists bool) {
-	v := m.addmovie_id
+// AddedItemID returns the value that was added to the "item_id" field in this mutation.
+func (m *SearchMutation) AddedItemID() (r int64, exists bool) {
+	v := m.additem_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *SearchMutation) ResetMovieID() {
-	m.movie_id = nil
-	m.addmovie_id = nil
+// ResetItemID resets all changes to the "item_id" field.
+func (m *SearchMutation) ResetItemID() {
+	m.item_id = nil
+	m.additem_id = nil
 }
 
 // SetState sets the "state" field.
@@ -71851,8 +71851,8 @@ func (m *SearchMutation) Type() string {
 // AddedFields().
 func (m *SearchMutation) Fields() []string {
 	fields := make([]string, 0, 4)
-	if m.movie_id != nil {
-		fields = append(fields, search.FieldMovieID)
+	if m.item_id != nil {
+		fields = append(fields, search.FieldItemID)
 	}
 	if m.state != nil {
 		fields = append(fields, search.FieldState)
@@ -71871,8 +71871,8 @@ func (m *SearchMutation) Fields() []string {
 // schema.
 func (m *SearchMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case search.FieldMovieID:
-		return m.MovieID()
+	case search.FieldItemID:
+		return m.ItemID()
 	case search.FieldState:
 		return m.State()
 	case search.FieldReleases:
@@ -71888,8 +71888,8 @@ func (m *SearchMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *SearchMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case search.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case search.FieldItemID:
+		return m.OldItemID(ctx)
 	case search.FieldState:
 		return m.OldState(ctx)
 	case search.FieldReleases:
@@ -71905,12 +71905,12 @@ func (m *SearchMutation) OldField(ctx context.Context, name string) (ent.Value, 
 // type.
 func (m *SearchMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case search.FieldMovieID:
-		v, ok := value.(int)
+	case search.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case search.FieldState:
 		v, ok := value.(search.State)
@@ -71941,8 +71941,8 @@ func (m *SearchMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *SearchMutation) AddedFields() []string {
 	var fields []string
-	if m.addmovie_id != nil {
-		fields = append(fields, search.FieldMovieID)
+	if m.additem_id != nil {
+		fields = append(fields, search.FieldItemID)
 	}
 	return fields
 }
@@ -71952,8 +71952,8 @@ func (m *SearchMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *SearchMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case search.FieldMovieID:
-		return m.AddedMovieID()
+	case search.FieldItemID:
+		return m.AddedItemID()
 	}
 	return nil, false
 }
@@ -71963,12 +71963,12 @@ func (m *SearchMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *SearchMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case search.FieldMovieID:
-		v, ok := value.(int)
+	case search.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.AddMovieID(v)
+		m.AddItemID(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Search numeric field %s", name)
@@ -72006,8 +72006,8 @@ func (m *SearchMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *SearchMutation) ResetField(name string) error {
 	switch name {
-	case search.FieldMovieID:
-		m.ResetMovieID()
+	case search.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case search.FieldState:
 		m.ResetState()
@@ -90335,8 +90335,8 @@ type UnmappedFileMutation struct {
 	_path            *string
 	folder           *string
 	reason           *unmappedfile.Reason
-	movie_id         *int
-	addmovie_id      *int
+	item_id          *int64
+	additem_id       *int64
 	size_bytes       *int64
 	addsize_bytes    *int64
 	mtime_ns         *int64
@@ -90593,74 +90593,74 @@ func (m *UnmappedFileMutation) ResetReason() {
 	m.reason = nil
 }
 
-// SetMovieID sets the "movie_id" field.
-func (m *UnmappedFileMutation) SetMovieID(i int) {
-	m.movie_id = &i
-	m.addmovie_id = nil
+// SetItemID sets the "item_id" field.
+func (m *UnmappedFileMutation) SetItemID(i int64) {
+	m.item_id = &i
+	m.additem_id = nil
 }
 
-// MovieID returns the value of the "movie_id" field in the mutation.
-func (m *UnmappedFileMutation) MovieID() (r int, exists bool) {
-	v := m.movie_id
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *UnmappedFileMutation) ItemID() (r int64, exists bool) {
+	v := m.item_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldMovieID returns the old "movie_id" field's value of the UnmappedFile entity.
+// OldItemID returns the old "item_id" field's value of the UnmappedFile entity.
 // If the UnmappedFile object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UnmappedFileMutation) OldMovieID(ctx context.Context) (v *int, err error) {
+func (m *UnmappedFileMutation) OldItemID(ctx context.Context) (v *int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldMovieID is only allowed on UpdateOne operations")
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldMovieID requires an ID field in the mutation")
+		return v, errors.New("OldItemID requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldMovieID: %w", err)
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
 	}
-	return oldValue.MovieID, nil
+	return oldValue.ItemID, nil
 }
 
-// AddMovieID adds i to the "movie_id" field.
-func (m *UnmappedFileMutation) AddMovieID(i int) {
-	if m.addmovie_id != nil {
-		*m.addmovie_id += i
+// AddItemID adds i to the "item_id" field.
+func (m *UnmappedFileMutation) AddItemID(i int64) {
+	if m.additem_id != nil {
+		*m.additem_id += i
 	} else {
-		m.addmovie_id = &i
+		m.additem_id = &i
 	}
 }
 
-// AddedMovieID returns the value that was added to the "movie_id" field in this mutation.
-func (m *UnmappedFileMutation) AddedMovieID() (r int, exists bool) {
-	v := m.addmovie_id
+// AddedItemID returns the value that was added to the "item_id" field in this mutation.
+func (m *UnmappedFileMutation) AddedItemID() (r int64, exists bool) {
+	v := m.additem_id
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// ClearMovieID clears the value of the "movie_id" field.
-func (m *UnmappedFileMutation) ClearMovieID() {
-	m.movie_id = nil
-	m.addmovie_id = nil
-	m.clearedFields[unmappedfile.FieldMovieID] = struct{}{}
+// ClearItemID clears the value of the "item_id" field.
+func (m *UnmappedFileMutation) ClearItemID() {
+	m.item_id = nil
+	m.additem_id = nil
+	m.clearedFields[unmappedfile.FieldItemID] = struct{}{}
 }
 
-// MovieIDCleared returns if the "movie_id" field was cleared in this mutation.
-func (m *UnmappedFileMutation) MovieIDCleared() bool {
-	_, ok := m.clearedFields[unmappedfile.FieldMovieID]
+// ItemIDCleared returns if the "item_id" field was cleared in this mutation.
+func (m *UnmappedFileMutation) ItemIDCleared() bool {
+	_, ok := m.clearedFields[unmappedfile.FieldItemID]
 	return ok
 }
 
-// ResetMovieID resets all changes to the "movie_id" field.
-func (m *UnmappedFileMutation) ResetMovieID() {
-	m.movie_id = nil
-	m.addmovie_id = nil
-	delete(m.clearedFields, unmappedfile.FieldMovieID)
+// ResetItemID resets all changes to the "item_id" field.
+func (m *UnmappedFileMutation) ResetItemID() {
+	m.item_id = nil
+	m.additem_id = nil
+	delete(m.clearedFields, unmappedfile.FieldItemID)
 }
 
 // SetSizeBytes sets the "size_bytes" field.
@@ -90934,8 +90934,8 @@ func (m *UnmappedFileMutation) Fields() []string {
 	if m.reason != nil {
 		fields = append(fields, unmappedfile.FieldReason)
 	}
-	if m.movie_id != nil {
-		fields = append(fields, unmappedfile.FieldMovieID)
+	if m.item_id != nil {
+		fields = append(fields, unmappedfile.FieldItemID)
 	}
 	if m.size_bytes != nil {
 		fields = append(fields, unmappedfile.FieldSizeBytes)
@@ -90965,8 +90965,8 @@ func (m *UnmappedFileMutation) Field(name string) (ent.Value, bool) {
 		return m.Folder()
 	case unmappedfile.FieldReason:
 		return m.Reason()
-	case unmappedfile.FieldMovieID:
-		return m.MovieID()
+	case unmappedfile.FieldItemID:
+		return m.ItemID()
 	case unmappedfile.FieldSizeBytes:
 		return m.SizeBytes()
 	case unmappedfile.FieldMtimeNs:
@@ -90992,8 +90992,8 @@ func (m *UnmappedFileMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldFolder(ctx)
 	case unmappedfile.FieldReason:
 		return m.OldReason(ctx)
-	case unmappedfile.FieldMovieID:
-		return m.OldMovieID(ctx)
+	case unmappedfile.FieldItemID:
+		return m.OldItemID(ctx)
 	case unmappedfile.FieldSizeBytes:
 		return m.OldSizeBytes(ctx)
 	case unmappedfile.FieldMtimeNs:
@@ -91039,12 +91039,12 @@ func (m *UnmappedFileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetReason(v)
 		return nil
-	case unmappedfile.FieldMovieID:
-		v, ok := value.(int)
+	case unmappedfile.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetMovieID(v)
+		m.SetItemID(v)
 		return nil
 	case unmappedfile.FieldSizeBytes:
 		v, ok := value.(int64)
@@ -91082,8 +91082,8 @@ func (m *UnmappedFileMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *UnmappedFileMutation) AddedFields() []string {
 	var fields []string
-	if m.addmovie_id != nil {
-		fields = append(fields, unmappedfile.FieldMovieID)
+	if m.additem_id != nil {
+		fields = append(fields, unmappedfile.FieldItemID)
 	}
 	if m.addsize_bytes != nil {
 		fields = append(fields, unmappedfile.FieldSizeBytes)
@@ -91105,8 +91105,8 @@ func (m *UnmappedFileMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *UnmappedFileMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case unmappedfile.FieldMovieID:
-		return m.AddedMovieID()
+	case unmappedfile.FieldItemID:
+		return m.AddedItemID()
 	case unmappedfile.FieldSizeBytes:
 		return m.AddedSizeBytes()
 	case unmappedfile.FieldMtimeNs:
@@ -91124,12 +91124,12 @@ func (m *UnmappedFileMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *UnmappedFileMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case unmappedfile.FieldMovieID:
-		v, ok := value.(int)
+	case unmappedfile.FieldItemID:
+		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.AddMovieID(v)
+		m.AddItemID(v)
 		return nil
 	case unmappedfile.FieldSizeBytes:
 		v, ok := value.(int64)
@@ -91167,8 +91167,8 @@ func (m *UnmappedFileMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *UnmappedFileMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(unmappedfile.FieldMovieID) {
-		fields = append(fields, unmappedfile.FieldMovieID)
+	if m.FieldCleared(unmappedfile.FieldItemID) {
+		fields = append(fields, unmappedfile.FieldItemID)
 	}
 	return fields
 }
@@ -91184,8 +91184,8 @@ func (m *UnmappedFileMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *UnmappedFileMutation) ClearField(name string) error {
 	switch name {
-	case unmappedfile.FieldMovieID:
-		m.ClearMovieID()
+	case unmappedfile.FieldItemID:
+		m.ClearItemID()
 		return nil
 	}
 	return fmt.Errorf("unknown UnmappedFile nullable field %s", name)
@@ -91207,8 +91207,8 @@ func (m *UnmappedFileMutation) ResetField(name string) error {
 	case unmappedfile.FieldReason:
 		m.ResetReason()
 		return nil
-	case unmappedfile.FieldMovieID:
-		m.ResetMovieID()
+	case unmappedfile.FieldItemID:
+		m.ResetItemID()
 		return nil
 	case unmappedfile.FieldSizeBytes:
 		m.ResetSizeBytes()

@@ -90,8 +90,14 @@ func exportAtOlderSchema(t *testing.T, db *sql.DB, meta backup.Meta, sanitised b
 			}
 			copied := &schema.Table{Name: table.Name, PrimaryKey: table.PrimaryKey}
 			for _, column := range table.Columns {
-				if columns[column.Name] {
+				switch {
+				case columns[column.Name]:
 					copied.Columns = append(copied.Columns, column)
+				case column.Name == "item_id" && columns["movie_id"] && !columns["item_id"]:
+					// Before movie_item_ids the column was movie_id.
+					renamed := *column
+					renamed.Name = "movie_id"
+					copied.Columns = append(copied.Columns, &renamed)
 				}
 			}
 			// Export orders a self-referencing table by its parent column.

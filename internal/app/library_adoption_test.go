@@ -270,11 +270,11 @@ func TestLibraryAdoptionOverHTTP(t *testing.T) {
 		t.Fatalf("repeat changed after restart: %s / %s", response, repeated)
 	}
 	request("searches", gen.ItemTarget{ItemId: item.Id}, 409)
-	adoptedID, err := strconv.Atoi(item.Id)
+	adoptedID, err := strconv.ParseInt(item.Id, 10, 64)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := core.store.Catalog.Search.Create().SetID("00000000-0000-0000-0000-000000000001").SetMovieID(adoptedID).Exec(ctx); err != nil {
+	if err := core.store.Catalog.Search.Create().SetID("00000000-0000-0000-0000-000000000001").SetItemID(adoptedID).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	request("searches/00000000-0000-0000-0000-000000000001/results/old-release/grab", nil, 409)

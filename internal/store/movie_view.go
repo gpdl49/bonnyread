@@ -16,12 +16,12 @@ import (
 
 // Movie is a movie read from the unified catalog (RDM-005): its title, year
 // and runtime come from the Item, its ids from ExternalID, and its slot,
-// placement and monitoring from the ItemSlot and TitleSlot. ID is the legacy
-// movies row, which movie_id columns still reference; the row is only an id
-// anchor and is never read for anything else once the movie is projected.
+// placement and monitoring from the ItemSlot and TitleSlot. ID is the item
+// id, which clients, jobs and the item_id columns use. AnchorID is the
+// legacy movies row, read only by the projection until the row is removed.
 type Movie struct {
-	ID             int
-	ItemID         int64
+	ID             int64
+	AnchorID       int
 	Title          string
 	Year           int
 	RuntimeMinutes *int
@@ -66,8 +66,9 @@ func MonitoredMovie(ctx context.Context, client *ent.Client) (*Movie, error) {
 	return nil, &ent.NotFoundError{}
 }
 
-// MovieByID returns the movie with the legacy id, or a NotFoundError.
-func MovieByID(ctx context.Context, client *ent.Client, id int) (*Movie, error) {
+// MovieByAnchorID returns the movie of a legacy movies row, or a
+// NotFoundError.
+func MovieByAnchorID(ctx context.Context, client *ent.Client, id int) (*Movie, error) {
 	movies, err := Movies(ctx, client, movie.IDEQ(id))
 	if err != nil {
 		return nil, err
@@ -152,10 +153,10 @@ func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Movie) (
 }
 
 func movieView(a *ent.Movie, items map[int64]*ent.Item, externals map[int64][]*ent.ExternalID, slots map[int64]*ent.ItemSlot) *Movie {
-	m := &Movie{ID: a.ID}
+	m := &Movie{AnchorID: a.ID}
 	var it *ent.Item
 	if a.ItemID != nil {
-		m.ItemID = *a.ItemID
+		m.ID = *a.ItemID
 		it = items[*a.ItemID]
 	}
 	if it == nil {
@@ -227,9 +228,9 @@ func MonitoredMovies(ctx context.Context, client *ent.Client) ([]*Movie, error) 
 	return []*Movie{m}, nil
 }
 
-// MovieByItemID returns the movie projected onto the item, or a
-// NotFoundError. Clients and jobs address movies by item id (RDM-005).
-func MovieByItemID(ctx context.Context, client *ent.Client, itemID int64) (*Movie, error) {
+// MovieByID returns the movie with the item id, or a NotFoundError.
+// Clients, jobs and item_id columns address movies by item id (RDM-005).
+func MovieByID(ctx context.Context, client *ent.Client, itemID int64) (*Movie, error) {
 	movies, err := Movies(ctx, client, movie.ItemIDEQ(itemID))
 	if err != nil {
 		return nil, err
@@ -241,7 +242,7 @@ func MovieByItemID(ctx context.Context, client *ent.Client, itemID int64) (*Movi
 }
 
 // APIID is the movie's client-visible id: its item id.
-func (m *Movie) APIID() string { return strconv.FormatInt(m.ItemID, 10) }
+func (m *Movie) APIID() string { return strconv.FormatInt(m.ID, 10) }
 
 // MovieItemIDs maps legacy movie ids to their item ids. Unprojected movies
 // are left out.
@@ -258,22 +259,8 @@ func MovieItemIDs(ctx context.Context, client *ent.Client, movieIDs ...int) (map
 	return out, nil
 }
 
-// MovieAPIID is the client-visible id of a legacy movie id, or "" when the
-// movie is gone or not projected.
-func MovieAPIID(ctx context.Context, client *ent.Client, movieID int) (string, error) {
-	ids, err := MovieItemIDs(ctx, client, movieID)
-	if err != nil {
-		return "", err
-	}
-	id, ok := ids[movieID]
-	if !ok {
-		return "", nil
-	}
-	return strconv.FormatInt(id, 10), nil
-}
-
-// MovieItemID returns the item id of the legacy movie, projecting the
-// movie first if it has none yet. It errors for a movie that does not exist.
+// MovieItemID returns the item id of a legacy movies row, projecting the
+// movie first if it has none yet. It errors for a row that does not exist.
 func MovieItemID(ctx context.Context, tx *Tx, movieID int) (int64, error) {
 	ids, err := MovieItemIDs(ctx, tx.Catalog, movieID)
 	if err != nil {
@@ -290,4 +277,9 @@ func MovieItemID(ctx context.Context, tx *Tx, movieID int) (int64, error) {
 		return 0, &ent.NotFoundError{}
 	}
 	return projection.ItemID, nil
+}
+
+// movieAnchor returns the legacy movies row id of a movie item.
+func movieAnchor(ctx context.Context, client *ent.Client, itemID int64) (int, error) {
+	return client.Movie.Query().Where(movie.ItemIDEQ(itemID)).OnlyID(ctx)
 }

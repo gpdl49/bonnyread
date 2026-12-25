@@ -183,11 +183,11 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 	if err != nil {
 		return nil, false, err
 	}
-	ids := make([]int, 0, len(files))
+	ids := make([]int64, 0, len(files))
 	for _, file := range files {
-		ids = append(ids, file.MovieID)
+		ids = append(ids, file.ItemID)
 	}
-	filters := []predicate.Movie{movie.IDIn(ids...)}
+	filters := []predicate.Movie{movie.ItemIDIn(ids...)}
 	root, err := defaultMovieRoot(ctx, client)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, false, err
@@ -198,7 +198,7 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 			return nil, false, err
 		}
 		if monitored != nil {
-			filters = append(filters, movie.IDEQ(monitored.ID))
+			filters = append(filters, movie.ItemIDEQ(monitored.ID))
 		}
 	}
 	return movie.Or(filters...), false, nil
@@ -206,18 +206,18 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 
 // moviesInScope returns the ids of movies in the request principal's scope
 // for permission, or all=true.
-func moviesInScope(ctx context.Context, client *ent.Client, permission string) (all bool, ids map[int]bool, err error) {
+func moviesInScope(ctx context.Context, client *ent.Client, permission string) (all bool, ids map[int64]bool, err error) {
 	filter, none, err := movieScopeFilter(ctx, client, httpapi.ScopeFilter(requestPrincipal(ctx), permission))
 	if err != nil || (filter == nil && !none) {
 		return !none && err == nil, nil, err
 	}
-	ids = map[int]bool{}
+	ids = map[int64]bool{}
 	if none {
 		return false, ids, nil
 	}
-	list, err := client.Movie.Query().Where(filter).IDs(ctx)
-	for _, id := range list {
-		ids[id] = true
+	list, err := client.Movie.Query().Where(filter, movie.ItemIDNotNil()).All(ctx)
+	for _, row := range list {
+		ids[*row.ItemID] = true
 	}
 	return false, ids, err
 }
@@ -255,7 +255,7 @@ func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, e
 		if err != nil {
 			return false, nil
 		}
-		m, err := store.MovieByItemID(ctx, app.store.Catalog, id)
+		m, err := store.MovieByID(ctx, app.store.Catalog, id)
 		if ent.IsNotFound(err) {
 			return false, nil
 		}

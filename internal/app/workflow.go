@@ -128,7 +128,7 @@ func (work attempt) complete(ctx context.Context, fn func(*store.Tx) error) erro
 }
 
 func (work attempt) search(ctx context.Context) error {
-	movie, err := store.MovieByItemID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
+	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
 	}
@@ -298,7 +298,7 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		if effect != nil {
-			movie, err := store.MovieByID(ctx, tx.Catalog, row.MovieID)
+			movie, err := store.MovieByID(ctx, tx.Catalog, row.ItemID)
 			if err != nil {
 				return err
 			}
@@ -354,7 +354,7 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			}
 			// A failed grab promotes the slot's best fallback hold now (EVL-079).
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed {
-				if err := work.app.promoteFallback(ctx, tx, row.MovieID, time.Now()); err != nil {
+				if err := work.app.promoteFallback(ctx, tx, row.ItemID, time.Now()); err != nil {
 					return err
 				}
 			}
@@ -424,7 +424,7 @@ func (work attempt) importFile(ctx context.Context) error {
 	if row.Phase != "importing" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	item, err := store.MovieByID(ctx, work.app.store.Catalog, row.MovieID)
+	item, err := store.MovieByID(ctx, work.app.store.Catalog, row.ItemID)
 	if err != nil {
 		return err
 	}
@@ -459,7 +459,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		if err := writeRootFile(ctx, tx, root.ID, row.MovieID, row.LibraryPath, row.SizeBytes, catalogfile.SourceImport); err != nil {
+		if err := writeRootFile(ctx, tx, root.ID, row.ItemID, row.LibraryPath, row.SizeBytes, catalogfile.SourceImport); err != nil {
 			return err
 		}
 		if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
@@ -477,7 +477,7 @@ func (work attempt) importFile(ctx context.Context) error {
 				return err
 			}
 		}
-		return publishFiles(ctx, tx, row.MovieID)
+		return publishFiles(ctx, tx, row.ItemID)
 	})
 }
 
@@ -510,7 +510,7 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adopt
 func (work attempt) reindex(ctx context.Context) error {
 	work.app.rootMu.RLock()
 	defer work.app.rootMu.RUnlock()
-	movie, err := store.MovieByItemID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
+	movie, err := store.MovieByID(ctx, work.app.store.Catalog, work.job.Args.ItemID)
 	if err != nil {
 		return err
 	}
@@ -553,7 +553,7 @@ func (work attempt) reindex(ctx context.Context) error {
 	})
 }
 
-func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size int64, source catalogfile.Source) error {
+func writeFile(ctx context.Context, tx *store.Tx, movieID int64, path string, size int64, source catalogfile.Source) error {
 	root, err := defaultMovieRoot(ctx, tx.Catalog)
 	if err != nil {
 		return err
@@ -562,7 +562,7 @@ func writeFile(ctx context.Context, tx *store.Tx, movieID int, path string, size
 }
 
 // writeRootFile records a movie file in the catalog (RDM-005).
-func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int, path string, size int64, source catalogfile.Source) error {
+func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, source catalogfile.Source) error {
 	existing, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(path)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):
@@ -572,7 +572,7 @@ func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int
 		return err
 	}
 	owner, err := store.MovieFileByID(ctx, tx.Catalog, existing.ID)
-	if ent.IsNotFound(err) || err == nil && owner.MovieID != movieID {
+	if ent.IsNotFound(err) || err == nil && owner.ItemID != movieID {
 		return errors.New("catalog path belongs to another movie")
 	}
 	if err != nil {
@@ -586,7 +586,7 @@ func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int
 	return nil
 }
 
-func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
+func publishFiles(ctx context.Context, tx *store.Tx, id int64) error {
 	if _, err := store.MovieFilesChanged(ctx, tx, id); err != nil {
 		return err
 	}
@@ -594,10 +594,7 @@ func publishFiles(ctx context.Context, tx *store.Tx, id int) error {
 	if err != nil {
 		return err
 	}
-	item, err := store.MovieAPIID(ctx, tx.Catalog, id)
-	if err != nil {
-		return err
-	}
+	item := strconv.FormatInt(id, 10)
 	return publishChange(ctx, tx, "items", "item", item, "updated", int64(len(files))+1)
 }
 

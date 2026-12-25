@@ -68,6 +68,8 @@ func TestBlackholeUpgradeOldDownload(t *testing.T) {
 		}
 		bhCheck(t, migrateCatalogDialect(ctx, db, engine, previous))
 		bhCheck(t, migrateTestRiver(ctx, db, cfg.IsPostgres()))
+		_, err = db.ExecContext(ctx, `INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (1, 'tmdb:1', 'Fixture', 2024, '1080p')`)
+		bhCheck(t, err)
 		_, err = db.ExecContext(ctx, `INSERT INTO downloads (id,movie_id,release_title,release_id,nzb_url,phase,retention,version)
 			VALUES ('old',1,'fixture','r1','fixture','imported','none',7)`)
 		bhCheck(t, err)
@@ -124,7 +126,7 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 		s := open()
 		defer func() { s.Close() }()
 		id := uuid.New()
-		bhCheck(t, s.Catalog.Download.Create().SetID(id.String()).SetMovieID(1).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
+		bhCheck(t, s.Catalog.Download.Create().SetID(id.String()).SetItemID(1).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
 		_, err := s.Queue.Insert(ctx, conformanceJob{}, nil)
 		bhCheck(t, err)
 		job := claimConformanceJob(t, ctx, s)
@@ -254,7 +256,7 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 		// Crash immediately after a second UUID's unique intent commits.
 		// Recovery cannot infer publication from completed-folder contents.
 		second := uuid.New()
-		bhCheck(t, s.Catalog.Download.Create().SetID(second.String()).SetMovieID(1).SetReleaseTitle("second").SetReleaseID("other").SetNzbURL("fixture").Exec(ctx))
+		bhCheck(t, s.Catalog.Download.Create().SetID(second.String()).SetItemID(1).SetReleaseTitle("second").SetReleaseID("other").SetNzbURL("fixture").Exec(ctx))
 		b.id = second
 		b.fence, err = s.Claim(ctx, "download:"+second.String(), job.JobRow)
 		bhCheck(t, err)
@@ -292,8 +294,7 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 		bhCheck(t, err)
 		defer source.Close()
 		id := uuid.NewString()
-		movie := source.Catalog.Movie.Create().SetMetadataID("tmdb:1").SetTitle("Fixture").SetYear(2026).SetSlot("test").SaveX(ctx)
-		bhCheck(t, source.Catalog.Download.Create().SetID(id).SetMovieID(movie.ID).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
+		bhCheck(t, source.Catalog.Download.Create().SetID(id).SetItemID(1).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
 		now := time.Now().UTC().Truncate(time.Second)
 		roots := blackhole.RootIDs{Watch: blackhole.FileID{Device: 1, Inode: 2}, Completed: blackhole.FileID{Device: 1, Inode: 3}}
 		baseline := blackhole.Baseline{Tree: [32]byte{1}, Since: now.Add(-time.Minute), Last: now}

@@ -258,14 +258,14 @@ func (app *App) ListGrabDecisions(ctx context.Context, itemID string) (gen.GrabD
 	if err != nil {
 		return body, problem(http.StatusNotFound, "not_found", "Movie not found")
 	}
-	movie, err := store.MovieByItemID(ctx, app.store.Catalog, id)
+	movie, err := store.MovieByID(ctx, app.store.Catalog, id)
 	if err != nil {
 		return body, notFound(err, "Movie not found")
 	}
 	if err := authorizeMovie(ctx, app.store.Catalog, "library:read", movie); err != nil {
 		return body, app.recordScopeDenied(ctx, err)
 	}
-	holds, err := app.store.Catalog.PendingGrab.Query().Where(pendinggrab.MovieIDEQ(movie.ID)).
+	holds, err := app.store.Catalog.PendingGrab.Query().Where(pendinggrab.ItemIDEQ(movie.ID)).
 		Order(ent.Asc(pendinggrab.FieldReason), ent.Asc(pendinggrab.FieldDueAt), ent.Asc(pendinggrab.FieldID)).All(ctx)
 	if err != nil {
 		return body, err
@@ -280,7 +280,7 @@ func (app *App) ListGrabDecisions(ctx context.Context, itemID string) (gen.GrabD
 		}
 		body.Holds = append(body.Holds, hold)
 	}
-	rows, err := app.store.Catalog.GrabDecision.Query().Where(grabdecision.MovieIDEQ(movie.ID)).
+	rows, err := app.store.Catalog.GrabDecision.Query().Where(grabdecision.ItemIDEQ(movie.ID)).
 		Order(ent.Desc(grabdecision.FieldCreatedAt), ent.Desc(grabdecision.FieldID)).Limit(500).All(ctx)
 	if err != nil {
 		return body, err
@@ -337,7 +337,7 @@ func (app *App) resolveSlotHolds(ctx context.Context, tx *store.Tx, slots ...str
 	}
 	now := time.Now()
 	for _, hold := range holds {
-		if err := app.scheduleResolve(ctx, tx, hold.MovieID, hold.Slot, now); err != nil {
+		if err := app.scheduleResolve(ctx, tx, hold.ItemID, hold.Slot, now); err != nil {
 			return err
 		}
 	}

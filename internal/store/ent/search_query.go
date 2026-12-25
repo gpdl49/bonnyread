@@ -262,12 +262,12 @@ func (_q *SearchQuery) Clone() *SearchQuery {
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Search.Query().
-//		GroupBy(search.FieldMovieID).
+//		GroupBy(search.FieldItemID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *SearchQuery) GroupBy(field string, fields ...string) *SearchGroupBy {
@@ -285,11 +285,11 @@ func (_q *SearchQuery) GroupBy(field string, fields ...string) *SearchGroupBy {
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //	}
 //
 //	client.Search.Query().
-//		Select(search.FieldMovieID).
+//		Select(search.FieldItemID).
 //		Scan(ctx, &v)
 func (_q *SearchQuery) Select(fields ...string) *SearchSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

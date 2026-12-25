@@ -92,8 +92,8 @@ func (_u *BlocklistUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.SizeBytesCleared() {
 		_spec.ClearField(blocklist.FieldSizeBytes, field.TypeInt64)
 	}
-	if _u.mutation.MovieIDCleared() {
-		_spec.ClearField(blocklist.FieldMovieID, field.TypeInt)
+	if _u.mutation.ItemIDCleared() {
+		_spec.ClearField(blocklist.FieldItemID, field.TypeInt64)
 	}
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(blocklist.FieldDownloadID, field.TypeString)
@@ -218,8 +218,8 @@ func (_u *BlocklistUpdateOne) sqlSave(ctx context.Context) (_node *Blocklist, er
 	if _u.mutation.SizeBytesCleared() {
 		_spec.ClearField(blocklist.FieldSizeBytes, field.TypeInt64)
 	}
-	if _u.mutation.MovieIDCleared() {
-		_spec.ClearField(blocklist.FieldMovieID, field.TypeInt)
+	if _u.mutation.ItemIDCleared() {
+		_spec.ClearField(blocklist.FieldItemID, field.TypeInt64)
 	}
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(blocklist.FieldDownloadID, field.TypeString)

@@ -181,6 +181,12 @@ func migrateCatalogDir(ctx context.Context, db *sql.DB, engine, version string, 
 	if postgres && len(available) > len(revisions) {
 		slog.Warn("Applying PostgreSQL catalog migrations. Recovery requires an operator-managed backup.")
 	}
+	movieJobs := true
+	for _, revision := range revisions {
+		if revision.Version == movieItemIDsVersion {
+			movieJobs = false
+		}
+	}
 	if version == "" {
 		err = executor.ExecuteN(ctx, 0)
 	} else {
@@ -188,6 +194,22 @@ func migrateCatalogDir(ctx context.Context, db *sql.DB, engine, version string, 
 	}
 	if err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
 		return err
+	}
+	if movieJobs {
+		// Queued jobs predate the movie item ids migration if it ran now.
+		query := "SELECT count(*) FROM bonnyread_atlas_revisions WHERE version = ?"
+		if postgres {
+			query = "SELECT count(*) FROM bonnyread_atlas_revisions WHERE version = $1"
+		}
+		var applied int
+		if err := tx.QueryRowContext(ctx, query, movieItemIDsVersion).Scan(&applied); err != nil {
+			return err
+		}
+		if applied > 0 {
+			if err := rewriteMovieJobArgs(ctx, tx, postgres); err != nil {
+				return err
+			}
+		}
 	}
 	return tx.Commit()
 }

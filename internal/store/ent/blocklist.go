@@ -29,8 +29,8 @@ type Blocklist struct {
 	SizeBytes *int64 `json:"size_bytes,omitempty"`
 	// Reason holds the value of the "reason" field.
 	Reason string `json:"reason,omitempty"`
-	// MovieID holds the value of the "movie_id" field.
-	MovieID *int `json:"movie_id,omitempty"`
+	// ItemID holds the value of the "item_id" field.
+	ItemID *int64 `json:"item_id,omitempty"`
 	// DownloadID holds the value of the "download_id" field.
 	DownloadID *string `json:"download_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -45,7 +45,7 @@ func (*Blocklist) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case blocklist.FieldID, blocklist.FieldSizeBytes, blocklist.FieldMovieID:
+		case blocklist.FieldID, blocklist.FieldSizeBytes, blocklist.FieldItemID:
 			values[i] = new(sql.NullInt64)
 		case blocklist.FieldProtocol, blocklist.FieldIndexerID, blocklist.FieldReleaseKey, blocklist.FieldTitle, blocklist.FieldReason, blocklist.FieldDownloadID:
 			values[i] = new(sql.NullString)
@@ -109,12 +109,12 @@ func (_m *Blocklist) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Reason = value.String
 			}
-		case blocklist.FieldMovieID:
+		case blocklist.FieldItemID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field movie_id", values[i])
+				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
-				_m.MovieID = new(int)
-				*_m.MovieID = int(value.Int64)
+				_m.ItemID = new(int64)
+				*_m.ItemID = value.Int64
 			}
 		case blocklist.FieldDownloadID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -192,8 +192,8 @@ func (_m *Blocklist) String() string {
 	builder.WriteString("reason=")
 	builder.WriteString(_m.Reason)
 	builder.WriteString(", ")
-	if v := _m.MovieID; v != nil {
-		builder.WriteString("movie_id=")
+	if v := _m.ItemID; v != nil {
+		builder.WriteString("item_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")

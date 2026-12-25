@@ -64,9 +64,9 @@ func IDContainsFold(id string) predicate.Download {
 	return predicate.Download(sql.FieldContainsFold(FieldID, id))
 }
 
-// MovieID applies equality check predicate on the "movie_id" field. It's identical to MovieIDEQ.
-func MovieID(v int) predicate.Download {
-	return predicate.Download(sql.FieldEQ(FieldMovieID, v))
+// ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
+func ItemID(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldItemID, v))
 }
 
 // ItemSlotID applies equality check predicate on the "item_slot_id" field. It's identical to ItemSlotIDEQ.
@@ -174,44 +174,44 @@ func FailedAt(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldFailedAt, v))
 }
 
-// MovieIDEQ applies the EQ predicate on the "movie_id" field.
-func MovieIDEQ(v int) predicate.Download {
-	return predicate.Download(sql.FieldEQ(FieldMovieID, v))
+// ItemIDEQ applies the EQ predicate on the "item_id" field.
+func ItemIDEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldItemID, v))
 }
 
-// MovieIDNEQ applies the NEQ predicate on the "movie_id" field.
-func MovieIDNEQ(v int) predicate.Download {
-	return predicate.Download(sql.FieldNEQ(FieldMovieID, v))
+// ItemIDNEQ applies the NEQ predicate on the "item_id" field.
+func ItemIDNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldItemID, v))
 }
 
-// MovieIDIn applies the In predicate on the "movie_id" field.
-func MovieIDIn(vs ...int) predicate.Download {
-	return predicate.Download(sql.FieldIn(FieldMovieID, vs...))
+// ItemIDIn applies the In predicate on the "item_id" field.
+func ItemIDIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldItemID, vs...))
 }
 
-// MovieIDNotIn applies the NotIn predicate on the "movie_id" field.
-func MovieIDNotIn(vs ...int) predicate.Download {
-	return predicate.Download(sql.FieldNotIn(FieldMovieID, vs...))
+// ItemIDNotIn applies the NotIn predicate on the "item_id" field.
+func ItemIDNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldItemID, vs...))
 }
 
-// MovieIDGT applies the GT predicate on the "movie_id" field.
-func MovieIDGT(v int) predicate.Download {
-	return predicate.Download(sql.FieldGT(FieldMovieID, v))
+// ItemIDGT applies the GT predicate on the "item_id" field.
+func ItemIDGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldItemID, v))
 }
 
-// MovieIDGTE applies the GTE predicate on the "movie_id" field.
-func MovieIDGTE(v int) predicate.Download {
-	return predicate.Download(sql.FieldGTE(FieldMovieID, v))
+// ItemIDGTE applies the GTE predicate on the "item_id" field.
+func ItemIDGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldItemID, v))
 }
 
-// MovieIDLT applies the LT predicate on the "movie_id" field.
-func MovieIDLT(v int) predicate.Download {
-	return predicate.Download(sql.FieldLT(FieldMovieID, v))
+// ItemIDLT applies the LT predicate on the "item_id" field.
+func ItemIDLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldItemID, v))
 }
 
-// MovieIDLTE applies the LTE predicate on the "movie_id" field.
-func MovieIDLTE(v int) predicate.Download {
-	return predicate.Download(sql.FieldLTE(FieldMovieID, v))
+// ItemIDLTE applies the LTE predicate on the "item_id" field.
+func ItemIDLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldItemID, v))
 }
 
 // ItemSlotIDEQ applies the EQ predicate on the "item_slot_id" field.

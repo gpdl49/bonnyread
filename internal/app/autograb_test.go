@@ -34,7 +34,7 @@ type autograbHarness struct {
 	t       *testing.T
 	app     *App
 	ctx     context.Context
-	movie   int
+	movie   int64
 	indexer string
 	now     time.Time
 }
@@ -52,7 +52,7 @@ func newAutograbHarnessFor(t *testing.T, app *App) *autograbHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &autograbHarness{t: t, app: app, ctx: ctx, movie: movie.ID, indexer: uuid.NewString(),
+	return &autograbHarness{t: t, app: app, ctx: ctx, movie: storeMovieItem(t, app.store, movie.ID), indexer: uuid.NewString(),
 		now: time.Now().UTC().Truncate(time.Second)}
 }
 
@@ -68,6 +68,13 @@ func (h *autograbHarness) useUpgradeProfile() {
 		h.t.Fatal(err)
 	}
 	if err := h.app.store.Catalog.SlotProfile.Update().Where(slotprofile.SlotEQ(Slot)).SetQualityProfileID(profile.ID).Exec(h.ctx); err != nil {
+		h.t.Fatal(err)
+	}
+	// The slot profile API re-projects movies; so does the fixture.
+	if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
+		_, err := store.ProjectMovieItem(h.ctx, tx, h.movie)
+		return err
+	}); err != nil {
 		h.t.Fatal(err)
 	}
 }
@@ -106,7 +113,7 @@ func (h *autograbHarness) run(source grabdecision.Source, at time.Time, offered 
 
 func (h *autograbHarness) downloads() []*ent.Download {
 	h.t.Helper()
-	rows, err := h.app.store.Catalog.Download.Query().Where(download.MovieIDEQ(h.movie)).All(h.ctx)
+	rows, err := h.app.store.Catalog.Download.Query().Where(download.ItemIDEQ(h.movie)).All(h.ctx)
 	if err != nil {
 		h.t.Fatal(err)
 	}

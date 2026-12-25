@@ -21,8 +21,8 @@ const (
 	FieldFolder = "folder"
 	// FieldReason holds the string denoting the reason field in the database.
 	FieldReason = "reason"
-	// FieldMovieID holds the string denoting the movie_id field in the database.
-	FieldMovieID = "movie_id"
+	// FieldItemID holds the string denoting the item_id field in the database.
+	FieldItemID = "item_id"
 	// FieldSizeBytes holds the string denoting the size_bytes field in the database.
 	FieldSizeBytes = "size_bytes"
 	// FieldMtimeNs holds the string denoting the mtime_ns field in the database.
@@ -42,7 +42,7 @@ var Columns = []string{
 	FieldPath,
 	FieldFolder,
 	FieldReason,
-	FieldMovieID,
+	FieldItemID,
 	FieldSizeBytes,
 	FieldMtimeNs,
 	FieldFirstSeenMs,
@@ -123,9 +123,9 @@ func ByReason(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReason, opts...).ToFunc()
 }
 
-// ByMovieID orders the results by the movie_id field.
-func ByMovieID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMovieID, opts...).ToFunc()
+// ByItemID orders the results by the item_id field.
+func ByItemID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
 // BySizeBytes orders the results by the size_bytes field.

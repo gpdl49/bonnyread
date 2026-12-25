@@ -15,8 +15,8 @@ const (
 	Label = "grab_decision"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldMovieID holds the string denoting the movie_id field in the database.
-	FieldMovieID = "movie_id"
+	// FieldItemID holds the string denoting the item_id field in the database.
+	FieldItemID = "item_id"
 	// FieldSlot holds the string denoting the slot field in the database.
 	FieldSlot = "slot"
 	// FieldReleaseKey holds the string denoting the release_key field in the database.
@@ -53,23 +53,23 @@ const (
 	FieldDownloadID = "download_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
-	// EdgeMovie holds the string denoting the movie edge name in mutations.
-	EdgeMovie = "movie"
+	// EdgeItem holds the string denoting the item edge name in mutations.
+	EdgeItem = "item"
 	// Table holds the table name of the grabdecision in the database.
 	Table = "grab_decisions"
-	// MovieTable is the table that holds the movie relation/edge.
-	MovieTable = "grab_decisions"
-	// MovieInverseTable is the table name for the Movie entity.
-	// It exists in this package in order to avoid circular dependency with the "movie" package.
-	MovieInverseTable = "movies"
-	// MovieColumn is the table column denoting the movie relation/edge.
-	MovieColumn = "movie_id"
+	// ItemTable is the table that holds the item relation/edge.
+	ItemTable = "grab_decisions"
+	// ItemInverseTable is the table name for the Item entity.
+	// It exists in this package in order to avoid circular dependency with the "item" package.
+	ItemInverseTable = "items"
+	// ItemColumn is the table column denoting the item relation/edge.
+	ItemColumn = "item_id"
 )
 
 // Columns holds all SQL columns for grabdecision fields.
 var Columns = []string{
 	FieldID,
-	FieldMovieID,
+	FieldItemID,
 	FieldSlot,
 	FieldReleaseKey,
 	FieldIndexerID,
@@ -101,8 +101,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	MovieIDValidator func(int) error
+	// ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	ItemIDValidator func(int64) error
 	// SlotValidator is a validator for the "slot" field. It is called by the builders before save.
 	SlotValidator func(string) error
 	// ReleaseKeyValidator is a validator for the "release_key" field. It is called by the builders before save.
@@ -176,9 +176,9 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
-// ByMovieID orders the results by the movie_id field.
-func ByMovieID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMovieID, opts...).ToFunc()
+// ByItemID orders the results by the item_id field.
+func ByItemID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
 // BySlot orders the results by the slot field.
@@ -256,16 +256,16 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
 }
 
-// ByMovieField orders the results by movie field.
-func ByMovieField(field string, opts ...sql.OrderTermOption) OrderOption {
+// ByItemField orders the results by item field.
+func ByItemField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newMovieStep(), sql.OrderByField(field, opts...))
+		sqlgraph.OrderByNeighborTerms(s, newItemStep(), sql.OrderByField(field, opts...))
 	}
 }
-func newMovieStep() *sqlgraph.Step {
+func newItemStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(MovieInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.M2O, false, MovieTable, MovieColumn),
+		sqlgraph.To(ItemInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, ItemTable, ItemColumn),
 	)
 }
