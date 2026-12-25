@@ -58,6 +58,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/leasemember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
@@ -205,6 +206,8 @@ type Client struct {
 	ItemSlot *ItemSlotClient
 	// Lease is the client for interacting with the Lease builders.
 	Lease *LeaseClient
+	// LeaseMember is the client for interacting with the LeaseMember builders.
+	LeaseMember *LeaseMemberClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
 	LibraryGroup *LibraryGroupClient
 	// LibraryGroupMember is the client for interacting with the LibraryGroupMember builders.
@@ -366,6 +369,7 @@ func (c *Client) init() {
 	c.Item = NewItemClient(c.config)
 	c.ItemSlot = NewItemSlotClient(c.config)
 	c.Lease = NewLeaseClient(c.config)
+	c.LeaseMember = NewLeaseMemberClient(c.config)
 	c.LibraryGroup = NewLibraryGroupClient(c.config)
 	c.LibraryGroupMember = NewLibraryGroupMemberClient(c.config)
 	c.LibraryScan = NewLibraryScanClient(c.config)
@@ -554,6 +558,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
+		LeaseMember:              NewLeaseMemberClient(cfg),
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
 		LibraryScan:              NewLibraryScanClient(cfg),
@@ -669,6 +674,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
+		LeaseMember:              NewLeaseMemberClient(cfg),
 		LibraryGroup:             NewLibraryGroupClient(cfg),
 		LibraryGroupMember:       NewLibraryGroupMemberClient(cfg),
 		LibraryScan:              NewLibraryScanClient(cfg),
@@ -760,19 +766,19 @@ func (c *Client) Use(hooks ...Hook) {
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
 		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
+		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PairingSecret,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -790,19 +796,19 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
 		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
+		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PairingSecret,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -895,6 +901,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ItemSlot.mutate(ctx, m)
 	case *LeaseMutation:
 		return c.Lease.mutate(ctx, m)
+	case *LeaseMemberMutation:
+		return c.LeaseMember.mutate(ctx, m)
 	case *LibraryGroupMutation:
 		return c.LibraryGroup.mutate(ctx, m)
 	case *LibraryGroupMemberMutation:
@@ -7279,6 +7287,139 @@ func (c *LeaseClient) mutate(ctx context.Context, m *LeaseMutation) (Value, erro
 		return (&LeaseDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Lease mutation op: %q", m.Op())
+	}
+}
+
+// LeaseMemberClient is a client for the LeaseMember schema.
+type LeaseMemberClient struct {
+	config
+}
+
+// NewLeaseMemberClient returns a client for the LeaseMember from the given config.
+func NewLeaseMemberClient(c config) *LeaseMemberClient {
+	return &LeaseMemberClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `leasemember.Hooks(f(g(h())))`.
+func (c *LeaseMemberClient) Use(hooks ...Hook) {
+	c.hooks.LeaseMember = append(c.hooks.LeaseMember, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `leasemember.Intercept(f(g(h())))`.
+func (c *LeaseMemberClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LeaseMember = append(c.inters.LeaseMember, interceptors...)
+}
+
+// Create returns a builder for creating a LeaseMember entity.
+func (c *LeaseMemberClient) Create() *LeaseMemberCreate {
+	mutation := newLeaseMemberMutation(c.config, OpCreate)
+	return &LeaseMemberCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LeaseMember entities.
+func (c *LeaseMemberClient) CreateBulk(builders ...*LeaseMemberCreate) *LeaseMemberCreateBulk {
+	return &LeaseMemberCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LeaseMemberClient) MapCreateBulk(slice any, setFunc func(*LeaseMemberCreate, int)) *LeaseMemberCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LeaseMemberCreateBulk{err: fmt.Errorf("calling to LeaseMemberClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LeaseMemberCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LeaseMemberCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LeaseMember.
+func (c *LeaseMemberClient) Update() *LeaseMemberUpdate {
+	mutation := newLeaseMemberMutation(c.config, OpUpdate)
+	return &LeaseMemberUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LeaseMemberClient) UpdateOne(_m *LeaseMember) *LeaseMemberUpdateOne {
+	mutation := newLeaseMemberMutation(c.config, OpUpdateOne, withLeaseMember(_m))
+	return &LeaseMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LeaseMemberClient) UpdateOneID(id string) *LeaseMemberUpdateOne {
+	mutation := newLeaseMemberMutation(c.config, OpUpdateOne, withLeaseMemberID(id))
+	return &LeaseMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LeaseMember.
+func (c *LeaseMemberClient) Delete() *LeaseMemberDelete {
+	mutation := newLeaseMemberMutation(c.config, OpDelete)
+	return &LeaseMemberDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LeaseMemberClient) DeleteOne(_m *LeaseMember) *LeaseMemberDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LeaseMemberClient) DeleteOneID(id string) *LeaseMemberDeleteOne {
+	builder := c.Delete().Where(leasemember.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LeaseMemberDeleteOne{builder}
+}
+
+// Query returns a query builder for LeaseMember.
+func (c *LeaseMemberClient) Query() *LeaseMemberQuery {
+	return &LeaseMemberQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLeaseMember},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LeaseMember entity by its id.
+func (c *LeaseMemberClient) Get(ctx context.Context, id string) (*LeaseMember, error) {
+	return c.Query().Where(leasemember.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LeaseMemberClient) GetX(ctx context.Context, id string) *LeaseMember {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LeaseMemberClient) Hooks() []Hook {
+	return c.hooks.LeaseMember
+}
+
+// Interceptors returns the client interceptors.
+func (c *LeaseMemberClient) Interceptors() []Interceptor {
+	return c.inters.LeaseMember
+}
+
+func (c *LeaseMemberClient) mutate(ctx context.Context, m *LeaseMemberMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LeaseMemberCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LeaseMemberUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LeaseMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LeaseMemberDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LeaseMember mutation op: %q", m.Op())
 	}
 }
 
@@ -15194,17 +15335,17 @@ type (
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
 		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
-		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PairingSecret,
-		PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile,
-		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Hook
+		IndexerUsage, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -15214,17 +15355,18 @@ type (
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
 		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
-		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, Operation, PairingSecret,
-		PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile,
-		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Interceptor
+		IndexerUsage, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest,
+		WatcherNode []ent.Interceptor
 	}
 )
 

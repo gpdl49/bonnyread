@@ -513,6 +513,18 @@ func (f LeaseFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LeaseMutation", m)
 }
 
+// The LeaseMemberFunc type is an adapter to allow the use of ordinary
+// function as LeaseMember mutator.
+type LeaseMemberFunc func(context.Context, *ent.LeaseMemberMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LeaseMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LeaseMemberMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LeaseMemberMutation", m)
+}
+
 // The LibraryGroupFunc type is an adapter to allow the use of ordinary
 // function as LibraryGroup mutator.
 type LibraryGroupFunc func(context.Context, *ent.LibraryGroupMutation) (ent.Value, error)

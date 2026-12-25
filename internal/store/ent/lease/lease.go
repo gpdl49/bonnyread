@@ -21,6 +21,8 @@ const (
 	FieldRenewedAtMs = "renewed_at_ms"
 	// FieldExpiresAtMs holds the string denoting the expires_at_ms field in the database.
 	FieldExpiresAtMs = "expires_at_ms"
+	// FieldWantedUntilMs holds the string denoting the wanted_until_ms field in the database.
+	FieldWantedUntilMs = "wanted_until_ms"
 	// Table holds the table name of the lease in the database.
 	Table = "leases"
 )
@@ -33,6 +35,7 @@ var Columns = []string{
 	FieldAcquiredAtMs,
 	FieldRenewedAtMs,
 	FieldExpiresAtMs,
+	FieldWantedUntilMs,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -56,6 +59,8 @@ var (
 	DefaultRenewedAtMs int64
 	// DefaultExpiresAtMs holds the default value on creation for the "expires_at_ms" field.
 	DefaultExpiresAtMs int64
+	// DefaultWantedUntilMs holds the default value on creation for the "wanted_until_ms" field.
+	DefaultWantedUntilMs int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -91,4 +96,9 @@ func ByRenewedAtMs(opts ...sql.OrderTermOption) OrderOption {
 // ByExpiresAtMs orders the results by the expires_at_ms field.
 func ByExpiresAtMs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldExpiresAtMs, opts...).ToFunc()
+}
+
+// ByWantedUntilMs orders the results by the wanted_until_ms field.
+func ByWantedUntilMs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWantedUntilMs, opts...).ToFunc()
 }

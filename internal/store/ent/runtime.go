@@ -45,6 +45,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/leasemember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
@@ -1110,6 +1111,10 @@ func init() {
 	leaseDescExpiresAtMs := leaseFields[5].Descriptor()
 	// lease.DefaultExpiresAtMs holds the default value on creation for the expires_at_ms field.
 	lease.DefaultExpiresAtMs = leaseDescExpiresAtMs.Default.(int64)
+	// leaseDescWantedUntilMs is the schema descriptor for wanted_until_ms field.
+	leaseDescWantedUntilMs := leaseFields[6].Descriptor()
+	// lease.DefaultWantedUntilMs holds the default value on creation for the wanted_until_ms field.
+	lease.DefaultWantedUntilMs = leaseDescWantedUntilMs.Default.(int64)
 	// leaseDescID is the schema descriptor for id field.
 	leaseDescID := leaseFields[0].Descriptor()
 	// lease.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -1128,6 +1133,24 @@ func init() {
 			return nil
 		}
 	}()
+	leasememberFields := schema.LeaseMember{}.Fields()
+	_ = leasememberFields
+	// leasememberDescPool is the schema descriptor for pool field.
+	leasememberDescPool := leasememberFields[1].Descriptor()
+	// leasemember.PoolValidator is a validator for the "pool" field. It is called by the builders before save.
+	leasemember.PoolValidator = leasememberDescPool.Validators[0].(func(string) error)
+	// leasememberDescNodeID is the schema descriptor for node_id field.
+	leasememberDescNodeID := leasememberFields[2].Descriptor()
+	// leasemember.NodeIDValidator is a validator for the "node_id" field. It is called by the builders before save.
+	leasemember.NodeIDValidator = leasememberDescNodeID.Validators[0].(func(string) error)
+	// leasememberDescHeartbeatAtMs is the schema descriptor for heartbeat_at_ms field.
+	leasememberDescHeartbeatAtMs := leasememberFields[3].Descriptor()
+	// leasemember.DefaultHeartbeatAtMs holds the default value on creation for the heartbeat_at_ms field.
+	leasemember.DefaultHeartbeatAtMs = leasememberDescHeartbeatAtMs.Default.(int64)
+	// leasememberDescID is the schema descriptor for id field.
+	leasememberDescID := leasememberFields[0].Descriptor()
+	// leasemember.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	leasemember.IDValidator = leasememberDescID.Validators[0].(func(string) error)
 	librarygroupFields := schema.LibraryGroup{}.Fields()
 	_ = librarygroupFields
 	// librarygroupDescName is the schema descriptor for name field.

@@ -125,6 +125,27 @@ func (_u *LeaseUpdate) AddExpiresAtMs(v int64) *LeaseUpdate {
 	return _u
 }
 
+// SetWantedUntilMs sets the "wanted_until_ms" field.
+func (_u *LeaseUpdate) SetWantedUntilMs(v int64) *LeaseUpdate {
+	_u.mutation.ResetWantedUntilMs()
+	_u.mutation.SetWantedUntilMs(v)
+	return _u
+}
+
+// SetNillableWantedUntilMs sets the "wanted_until_ms" field if the given value is not nil.
+func (_u *LeaseUpdate) SetNillableWantedUntilMs(v *int64) *LeaseUpdate {
+	if v != nil {
+		_u.SetWantedUntilMs(*v)
+	}
+	return _u
+}
+
+// AddWantedUntilMs adds value to the "wanted_until_ms" field.
+func (_u *LeaseUpdate) AddWantedUntilMs(v int64) *LeaseUpdate {
+	_u.mutation.AddWantedUntilMs(v)
+	return _u
+}
+
 // Mutation returns the LeaseMutation object of the builder.
 func (_u *LeaseUpdate) Mutation() *LeaseMutation {
 	return _u.mutation
@@ -192,6 +213,12 @@ func (_u *LeaseUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedExpiresAtMs(); ok {
 		_spec.AddField(lease.FieldExpiresAtMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.WantedUntilMs(); ok {
+		_spec.SetField(lease.FieldWantedUntilMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWantedUntilMs(); ok {
+		_spec.AddField(lease.FieldWantedUntilMs, field.TypeInt64, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -311,6 +338,27 @@ func (_u *LeaseUpdateOne) AddExpiresAtMs(v int64) *LeaseUpdateOne {
 	return _u
 }
 
+// SetWantedUntilMs sets the "wanted_until_ms" field.
+func (_u *LeaseUpdateOne) SetWantedUntilMs(v int64) *LeaseUpdateOne {
+	_u.mutation.ResetWantedUntilMs()
+	_u.mutation.SetWantedUntilMs(v)
+	return _u
+}
+
+// SetNillableWantedUntilMs sets the "wanted_until_ms" field if the given value is not nil.
+func (_u *LeaseUpdateOne) SetNillableWantedUntilMs(v *int64) *LeaseUpdateOne {
+	if v != nil {
+		_u.SetWantedUntilMs(*v)
+	}
+	return _u
+}
+
+// AddWantedUntilMs adds value to the "wanted_until_ms" field.
+func (_u *LeaseUpdateOne) AddWantedUntilMs(v int64) *LeaseUpdateOne {
+	_u.mutation.AddWantedUntilMs(v)
+	return _u
+}
+
 // Mutation returns the LeaseMutation object of the builder.
 func (_u *LeaseUpdateOne) Mutation() *LeaseMutation {
 	return _u.mutation
@@ -408,6 +456,12 @@ func (_u *LeaseUpdateOne) sqlSave(ctx context.Context) (_node *Lease, err error)
 	}
 	if value, ok := _u.mutation.AddedExpiresAtMs(); ok {
 		_spec.AddField(lease.FieldExpiresAtMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.WantedUntilMs(); ok {
+		_spec.SetField(lease.FieldWantedUntilMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWantedUntilMs(); ok {
+		_spec.AddField(lease.FieldWantedUntilMs, field.TypeInt64, value)
 	}
 	_node = &Lease{config: _u.config}
 	_spec.Assign = _node.assignValues

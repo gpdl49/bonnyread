@@ -98,6 +98,8 @@ type Tx struct {
 	ItemSlot *ItemSlotClient
 	// Lease is the client for interacting with the Lease builders.
 	Lease *LeaseClient
+	// LeaseMember is the client for interacting with the LeaseMember builders.
+	LeaseMember *LeaseMemberClient
 	// LibraryGroup is the client for interacting with the LibraryGroup builders.
 	LibraryGroup *LibraryGroupClient
 	// LibraryGroupMember is the client for interacting with the LibraryGroupMember builders.
@@ -379,6 +381,7 @@ func (tx *Tx) init() {
 	tx.Item = NewItemClient(tx.config)
 	tx.ItemSlot = NewItemSlotClient(tx.config)
 	tx.Lease = NewLeaseClient(tx.config)
+	tx.LeaseMember = NewLeaseMemberClient(tx.config)
 	tx.LibraryGroup = NewLibraryGroupClient(tx.config)
 	tx.LibraryGroupMember = NewLibraryGroupMemberClient(tx.config)
 	tx.LibraryScan = NewLibraryScanClient(tx.config)

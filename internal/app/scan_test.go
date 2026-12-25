@@ -500,7 +500,7 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 	acquired := make(chan libraryscan.Lease, 4)
 	other := &libraryscan.Supervisor{
 		Leases: &libraryscan.Leases{
-			DB: peer.store.State.DB, Node: "node-b", TTL: scanLeaseTTL, BalanceWatchers: database.IsPostgres(),
+			DB: peer.store.State.DB, Node: "node-b", TTL: scanLeaseTTL, Pool: libraryscan.LeasePool,
 		},
 		Follow: scanLeaseFollow,
 		Acquired: func(ctx context.Context, root libraryscan.WatchRoot, lease libraryscan.Lease) {
@@ -508,11 +508,6 @@ func checkLibraryWatchLeaseHandover(t *testing.T, database store.DatabaseConfig)
 			acquired <- lease
 		},
 		Schedule: peer.watcherSchedule,
-	}
-	if database.IsPostgres() {
-		if err := other.Leases.Heartbeat(ctx); err != nil {
-			t.Fatal(err)
-		}
 	}
 	other.Sync(ctx, []libraryscan.WatchRoot{{ID: root.ID, Path: root.Path}})
 	t.Cleanup(other.Stop)

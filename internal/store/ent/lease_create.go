@@ -89,6 +89,20 @@ func (_c *LeaseCreate) SetNillableExpiresAtMs(v *int64) *LeaseCreate {
 	return _c
 }
 
+// SetWantedUntilMs sets the "wanted_until_ms" field.
+func (_c *LeaseCreate) SetWantedUntilMs(v int64) *LeaseCreate {
+	_c.mutation.SetWantedUntilMs(v)
+	return _c
+}
+
+// SetNillableWantedUntilMs sets the "wanted_until_ms" field if the given value is not nil.
+func (_c *LeaseCreate) SetNillableWantedUntilMs(v *int64) *LeaseCreate {
+	if v != nil {
+		_c.SetWantedUntilMs(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *LeaseCreate) SetID(v string) *LeaseCreate {
 	_c.mutation.SetID(v)
@@ -150,6 +164,10 @@ func (_c *LeaseCreate) defaults() {
 		v := lease.DefaultExpiresAtMs
 		_c.mutation.SetExpiresAtMs(v)
 	}
+	if _, ok := _c.mutation.WantedUntilMs(); !ok {
+		v := lease.DefaultWantedUntilMs
+		_c.mutation.SetWantedUntilMs(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -168,6 +186,9 @@ func (_c *LeaseCreate) check() error {
 	}
 	if _, ok := _c.mutation.ExpiresAtMs(); !ok {
 		return &ValidationError{Name: "expires_at_ms", err: errors.New(`ent: missing required field "Lease.expires_at_ms"`)}
+	}
+	if _, ok := _c.mutation.WantedUntilMs(); !ok {
+		return &ValidationError{Name: "wanted_until_ms", err: errors.New(`ent: missing required field "Lease.wanted_until_ms"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := lease.IDValidator(v); err != nil {
@@ -228,6 +249,10 @@ func (_c *LeaseCreate) createSpec() (*Lease, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ExpiresAtMs(); ok {
 		_spec.SetField(lease.FieldExpiresAtMs, field.TypeInt64, value)
 		_node.ExpiresAtMs = value
+	}
+	if value, ok := _c.mutation.WantedUntilMs(); ok {
+		_spec.SetField(lease.FieldWantedUntilMs, field.TypeInt64, value)
+		_node.WantedUntilMs = value
 	}
 	return _node, _spec
 }

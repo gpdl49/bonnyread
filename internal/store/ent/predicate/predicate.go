@@ -132,6 +132,9 @@ type ItemSlot func(*sql.Selector)
 // Lease is the predicate function for lease builders.
 type Lease func(*sql.Selector)
 
+// LeaseMember is the predicate function for leasemember builders.
+type LeaseMember func(*sql.Selector)
+
 // LibraryGroup is the predicate function for librarygroup builders.
 type LibraryGroup func(*sql.Selector)
 

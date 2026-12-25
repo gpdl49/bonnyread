@@ -1449,12 +1449,33 @@ var (
 		{Name: "acquired_at_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "renewed_at_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "expires_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "wanted_until_ms", Type: field.TypeInt64, Default: 0},
 	}
 	// LeasesTable holds the schema information for the "leases" table.
 	LeasesTable = &schema.Table{
 		Name:       "leases",
 		Columns:    LeasesColumns,
 		PrimaryKey: []*schema.Column{LeasesColumns[0]},
+	}
+	// LeaseMembersColumns holds the columns for the "lease_members" table.
+	LeaseMembersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "pool", Type: field.TypeString},
+		{Name: "node_id", Type: field.TypeString},
+		{Name: "heartbeat_at_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// LeaseMembersTable holds the schema information for the "lease_members" table.
+	LeaseMembersTable = &schema.Table{
+		Name:       "lease_members",
+		Columns:    LeaseMembersColumns,
+		PrimaryKey: []*schema.Column{LeaseMembersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "leasemember_pool_heartbeat_at_ms",
+				Unique:  false,
+				Columns: []*schema.Column{LeaseMembersColumns[1], LeaseMembersColumns[3]},
+			},
+		},
 	}
 	// LibraryGroupsColumns holds the columns for the "library_groups" table.
 	LibraryGroupsColumns = []*schema.Column{
@@ -3181,6 +3202,7 @@ var (
 		ItemsTable,
 		ItemSlotsTable,
 		LeasesTable,
+		LeaseMembersTable,
 		LibraryGroupsTable,
 		LibraryGroupMembersTable,
 		LibraryScansTable,
