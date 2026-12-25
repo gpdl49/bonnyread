@@ -156,6 +156,9 @@ func (app *App) DeleteQualityProfile(ctx context.Context, id int64, ifMatch stri
 		if err := tx.Catalog.QualityProfile.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
+		if err := projectMoviesUsingProfile(ctx, tx, id); err != nil {
+			return err
+		}
 		return profileChanged(ctx, tx, audit, "quality_profile", id, row.Name, "deleted")
 	})
 }
@@ -315,6 +318,9 @@ func (app *App) ReplaceSlotProfile(ctx context.Context, slot string, input gen.S
 				SetQualityProfileID(profile.ID).Exec(ctx); err != nil {
 				return err
 			}
+		}
+		if err := projectMovieSlot(ctx, tx, slot); err != nil {
+			return err
 		}
 		body = gen.SlotProfile{Slot: slot, ProfileId: profile.ID, ProfileName: profile.Name}
 		if err := audit.record(auditRecord{action: "slot_profile.updated", targetType: "slot_profile", targetID: "movie:" + slot,

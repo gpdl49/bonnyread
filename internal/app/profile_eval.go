@@ -60,20 +60,38 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *ent.Mov
 		return nil, err
 	}
 	e.target.MovieTitle, e.target.MovieYear = movie.Title, movie.Year
-	link, err := client.SlotProfile.Query().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindMovie), slotprofile.SlotEQ(movie.Slot)).
-		WithQualityProfile().Only(ctx)
+	// The TitleSlot holds the profile binding (DOM-043, PRF-084). A movie
+	// that is not projected yet reads the legacy slot link.
+	slot, err := movieSlot(ctx, client, movie)
+	if err != nil {
+		return nil, err
+	}
+	monitored := movie.SlotPath == ""
+	var profileID int64
+	if slot != nil {
+		profileID, monitored = slot.Edges.TitleSlot.QualityProfileID, slot.Monitored
+	} else {
+		link, err := client.SlotProfile.Query().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindMovie), slotprofile.SlotEQ(movie.Slot)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return e, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		profileID = link.QualityProfileID
+	}
+	e.profile, err = client.QualityProfile.Get(ctx, profileID)
 	if ent.IsNotFound(err) {
 		return e, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	e.profile = link.Edges.QualityProfile
 	e.profileGen = max(e.profileGen, e.profile.Version)
 	if e.compiled, err = compileProfile(ctx, client, e.profile); err != nil {
 		return nil, err
 	}
-	if e.target, err = movieEvalTarget(ctx, client, movie, now); err != nil {
+	if e.target, err = movieEvalTarget(ctx, client, movie, monitored, now); err != nil {
 		return nil, err
 	}
 	return e, nil
@@ -141,8 +159,8 @@ func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.Q
 
 // movieEvalTarget loads the holders (EVL-061), the blocklist (EVL-058) and the
 // imported release identities of the movie.
-func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, now time.Time) (evaluate.Target, error) {
-	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: movie.SlotPath == ""}
+func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
+	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored}
 	downloads, err := client.Download.Query().Where(download.MovieIDEQ(movie.ID)).All(ctx)
 	if err != nil {
 		return target, err
