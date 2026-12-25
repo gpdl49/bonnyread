@@ -163,7 +163,7 @@ func TestHTMLUnsupportedDefinitions(t *testing.T) {
 		{"unknown row filter", "search:\n  rows: {selector: tr, filters: [{name: validate}]}" + fields, "unsupported-row-filter"},
 		{"row filter args", "search:\n  rows: {selector: tr, filters: [{name: andmatch, args: {a: 1}}]}" + fields, "unsupported-row-filter"},
 		{"row filter list", "search:\n  rows: {selector: tr, filters: {name: andmatch}}" + fields, "unsupported-row-filter"},
-		{"row selector syntax", "search:\n  rows: {selector: 'tr:has(a)'}" + fields, "unsupported-selector"},
+		{"row selector syntax", "search:\n  rows: {selector: 'tr:hover'}" + fields, "unsupported-selector"},
 		{"empty row selector", "search:\n  rows: {selector: ''}" + fields, "unsupported-selector"},
 		{"templated row selector", "search:\n  rows: {selector: 'tr.{{.Config.x}}'}" + fields, "unsupported-selector"},
 		{"preprocessing", "search:\n  preprocessingfilters: [{name: replace}]\n  rows: {selector: tr}" + fields, "unsupported-preprocessing"},
@@ -264,9 +264,12 @@ func TestCSSSelectorSubset(t *testing.T) {
 		}
 	}
 	for _, selector := range []string{
-		"", " ", "a,", ",a", "a,,b", "a >", "> a", "a >> b", "a:has(b)", "a::before", "a:hover", `a\:b`, "ns|a",
+		"", " ", "a,", ",a", "a,,b", "a >", "> a", "a >> b", "a::before", "a:hover", "ns|a", "a\\", "a\\\n", "[title='x\\",
 		"a[href=x i]", "a[href|=x]", "a[href", "a[1x]", "a[href='x]", "#", ".", "#a#b", "1a", "--a", "-1",
-		"li:nth-child(2n+1)", "li:nth-child(0)", "li:nth-child()", "a:not(:not(b))", "a:not(b c)", "a:contains(x y)",
+		"li:nth-child()", "li:nth-child(2n+)", "li:nth-child(2 n)", "li:nth-child(n of a)", "li:nth-child(1e3)",
+		"li:nth-child(999999999999)", "li:nth-of-type", "li:only-child", "a:not()", "a:not(> b)", "a:has()", "a:has(>)",
+		"a:has(b:has(c:has(d:has(e:has(f)))))", "a:has(:scope b)", "a:contains(x y)",
+		"a:has(" + strings.Repeat("b,", maxSelectorGroups) + "b)", "a[x!==y]",
 		"{{.Config.row}}", strings.Repeat("a,", maxSelectorGroups) + "a", strings.Repeat("a ", maxSelectorCompounds) + "a",
 		strings.Repeat("a", maxSelectorBytes+1), "a\xff",
 	} {
@@ -340,5 +343,171 @@ func TestParseHTMLBoundedKeepsText(t *testing.T) {
 	text, err := (&cssMatcher{}).textContent(doc)
 	if err != nil || text != "a&b\u00a0s" {
 		t.Fatalf("text %q, error %v, document %s", text, err, b.String())
+	}
+}
+
+// cssSelected returns the ids of the elements below root that match selector,
+// joined with spaces.
+func cssSelected(t *testing.T, root *html.Node, selector string) string {
+	t.Helper()
+	s, ok := compileCSS(selector)
+	if !ok {
+		t.Errorf("%q rejected", selector)
+		return ""
+	}
+	nodes, err := (&cssMatcher{}).queryAll(root, s, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, len(nodes))
+	for i, n := range nodes {
+		ids[i], _ = attribute(n, "id")
+	}
+	return strings.Join(ids, " ")
+}
+
+func TestCSSStructuralSelectors(t *testing.T) {
+	doc, ok := parseHTMLBounded(`<html id="h"><body id="b">
+<div id="d"><h4 id="t">T</h4><p id="p1" class="a">x<a id="a1" href="/1">one</a></p> text <p id="p2"><!--c--></p><span id="s1"><em id="e1">deep</em></span><p id="p3"> </p></div>
+<div id="d2"><p id="q1" class="1x a:b" title="say &quot;hi&quot;">a&nbsp;GB</p></div></body></html>`)
+	if !ok {
+		t.Fatal("parse failed")
+	}
+	for _, tc := range []struct{ selector, want string }{
+		// :has with descendant, child and sibling arguments.
+		{"div:has(a)", "d"},
+		{"div:has(> a)", ""},
+		{"div:has(> p > a)", "d"},
+		{"p:has(> a[href='/1'])", "p1"},
+		{"p:has(+ p)", "p1"},
+		{"p:has(+ span)", "p2"},
+		{"p:has(~ span)", "p1 p2"},
+		{"h4:has(~ p a)", "t"},
+		{"h4:has(+ p em)", ""},
+		{"h4:has(~ span em)", "t"},
+		{"h4:has(+ p > a)", "t"},
+		{"h4:has(+ p + p)", "t"},
+		{"div:has(p ~ span em)", "d"},
+		{"div:has(h4, p.a\\:b)", "d d2"},
+		// The leftmost compound of the argument stays below the anchor.
+		{"p:has(div a)", ""},
+		{"div:has(body p)", ""},
+		{"div:has(p:has(a))", "d"},
+		{"div:has(span):not(:has(h4))", ""},
+		{"div:not(:has(a))", "d2"},
+		{"div:has(a:contains('one'))", "d"},
+		// :nth-* and their type variants.
+		{"#d > :nth-child(2n+1)", "t p2 p3"},
+		{"#d > :nth-child( 2N + 1 )", "t p2 p3"},
+		{"#d > :nth-child(-n+2)", "t p1"},
+		{"#d > :nth-child(n+4)", "s1 p3"},
+		{"#d > :nth-child(0)", ""},
+		{"#d > :nth-child(0n+2)", "p1"},
+		{"#d > :nth-last-child(1)", "p3"},
+		{"#d > :nth-last-child(2)", "s1"},
+		{"#d > :nth-last-child(odd)", "t p2 p3"},
+		{"#d > :nth-last-child(even)", "p1 s1"},
+		{"#d > p:nth-of-type(2)", "p2"},
+		{"#d > p:nth-last-of-type(2)", "p2"},
+		{"#d > :first-of-type", "t p1 s1"},
+		{"#d > :last-of-type", "t s1 p3"},
+		{"#d > p:first-of-type", "p1"},
+		{"#d > p:last-of-type", "p3"},
+		// :root, :scope, :empty and :not lists.
+		{":root", "h"},
+		{":root:has(a)", "h"},
+		{":root p.a", "p1"},
+		{":scope > body", "b"},
+		{"#d > :empty", "p2"},
+		{"#d > p:not(:empty)", "p1 p3"},
+		{"#d > :not(p, h4)", "s1"},
+		{"#d > :not(:not(p))", "p1 p2 p3"},
+		{"p:not(#d p)", "q1"},
+		// [!=] also matches a missing attribute.
+		{"#d > p[class!=a]", "p2 p3"},
+		{"#d > p[class != 'b']", "p1 p2 p3"},
+		// Escapes in identifiers and strings.
+		{`.\31 x`, "q1"},
+		{`.a\:b`, "q1"},
+		{`p[title="say \"hi\""]`, "q1"},
+		{`p:contains("a\a0 GB")`, "q1"},
+		{`p:contains(\0000a0GB)`, "q1"},
+		{`\70.a`, "p1"},
+	} {
+		if got := cssSelected(t, doc, tc.selector); got != tc.want {
+			t.Errorf("%q matched %q, want %q", tc.selector, got, tc.want)
+		}
+	}
+
+	// :scope is the element a query starts from, or the element itself for a
+	// direct match, and combinators still reach above it.
+	m := &cssMatcher{}
+	compile := func(selector string) cssSelector {
+		s, ok := compileCSS(selector)
+		if !ok {
+			t.Fatalf("%q rejected", selector)
+		}
+		return s
+	}
+	div, err := m.queryFirst(doc, compile("#d"))
+	if err != nil || div == nil {
+		t.Fatal("no element", err)
+	}
+	if got := cssSelected(t, div, ":scope > p"); got != "p1 p2 p3" {
+		t.Errorf(":scope > p matched %q", got)
+	}
+	if got := cssSelected(t, div, "body a"); got != "a1" {
+		t.Errorf("body a matched %q", got)
+	}
+	if ok, err := m.matches(div, compile(":scope")); !ok || err != nil {
+		t.Errorf(":scope did not match the element itself: %v", err)
+	}
+}
+
+func TestCSSHasBudget(t *testing.T) {
+	doc, ok := parseHTMLBounded(strings.Repeat("<div>", 400) + strings.Repeat("<b></b>", 20000))
+	if !ok {
+		t.Fatal("parse failed")
+	}
+	for _, selector := range []string{"div:has(em)", "div:has(div:has(em))", "b:has(~ em)", "b:nth-last-child(2)"} {
+		s, ok := compileCSS(selector)
+		if !ok {
+			t.Fatalf("%q rejected", selector)
+		}
+		if _, err := (&cssMatcher{}).queryAll(doc, s, maxHTMLNodes); err != errSelectorBudget {
+			t.Errorf("%q error = %v", selector, err)
+		}
+	}
+	// Arguments that can only match a child or the next sibling do not search
+	// further.
+	for _, selector := range []string{"div:has(> em)", "b:has(+ em)"} {
+		s, _ := compileCSS(selector)
+		m := &cssMatcher{}
+		if _, err := m.queryAll(doc, s, maxHTMLNodes); err != nil {
+			t.Errorf("%q error = %v after %d steps", selector, err, m.steps)
+		}
+	}
+}
+
+// Generated independently with git hash-object and git mktree on testdata/selectors/definitions.
+const selectorsTree = "217b56993db478aa9bcd67c36ec71b9086c6a1a9"
+
+// The selectors lane exercises :has, :not(:has) and :nth-last-child through a
+// whole extraction.
+func TestHTMLSelectorFixtures(t *testing.T) {
+	manifest, err := loadCases("testdata/selectors/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := inventoryWithOptions("testdata/selectors/definitions", selectorsTree, true, scanOptions{validate: true, render: true, fixtures: manifest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Files) != 1 || r.failedFiles() != 0 || r.Files[0].Validation.Errors != 0 || r.Files[0].Fixtures.Passed != 1 {
+		t.Fatalf("report %s", data)
 	}
 }

@@ -24,10 +24,10 @@ search:
   preprocessingfilters:
     - name: replace
   rows:
-    selector: 'tr:has(td.private-fixture-value)'
+    selector: 'tr:eq(1):contains(private-fixture-value)'
   fields:
     title:
-      selector: 'a:nth-of-type(2)'
+      selector: 'a:only-of-type'
     title|append:
       text: x
     magnet:
@@ -125,8 +125,8 @@ func TestBlockerInventory(t *testing.T) {
 		{6, 5, "unsupported-input", "templated-key"},
 		{10, 9, "unsupported-response", "xml"},
 		{13, 5, "unsupported-preprocessing", ""},
-		{15, 15, "unsupported-selector", ":has"},
-		{18, 17, "unsupported-selector", ":nth-of-type"},
+		{15, 15, "unsupported-selector", ":eq"},
+		{18, 17, "unsupported-selector", ":only-of-type"},
 		{19, 5, "unsupported-field-modifier", "append"},
 		{21, 5, "unsupported-fields", "magnet"},
 		{23, 5, "unsupported-fields", "comments"},
@@ -194,21 +194,25 @@ func TestBlockerDetailCap(t *testing.T) {
 
 func TestSelectorLabel(t *testing.T) {
 	for _, tc := range []struct{ selector, want string }{
-		{"td:has(a)", ":has"},
-		{"td:nth-last-child(2)", ":nth-last-child"},
-		{"td:NTH-OF-TYPE(2)", ":nth-of-type"},
+		{"td:has(a):nth-last-child(2):NTH-OF-TYPE(2)", ""},
+		{"td:ONLY-CHILD", ":only-child"},
+		{"td:has(> a:eq(1))", "has-:eq"},
+		{"td:has(a::before)", "has-pseudo-element"},
+		{"td:not(:has(:not(:has(:not(a)))))", "not-complex"},
+		{"td:nth-last-of-type(n of a)", "nth-last-of-type-formula"},
+		{"td:has(a):eq(1)", ":eq"},
 		{"td:frobnicate", "pseudo-other"},
 		{"td::before", "pseudo-element"},
-		{"td:not(:has(a))", "not-:has"},
-		{"td:not(a b)", "not-complex"},
+		{"td:not(:has(a:gt(1)))", "not-has-:gt"},
 		{"td:not(a:eq(1))", "not-:eq"},
-		{"td:nth-child(2n+1)", "nth-child-formula"},
+		{"td:nth-child(2n+)", "nth-child-formula"},
 		{`td[title="a:has(b)"]:eq(1)`, ":eq"},
 		{"a[href|=x]", "attribute-dash"},
-		{"a[href!=x]", "attribute-not-equal"},
+		{"a[href!=x]", ""},
 		{"a[href=x i]", "attribute-flag"},
 		{"a.{{ .Config.x }}", "templated"},
-		{`a\:b`, "escape"},
+		{`a\:b`, ""},
+		{`a\:b:eq(1)`, ":eq"},
 		{"", "empty"},
 		{"a >", "syntax"},
 		{"td:first-child > a", ""},

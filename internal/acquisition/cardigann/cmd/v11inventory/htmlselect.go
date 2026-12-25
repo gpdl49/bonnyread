@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -12,23 +13,29 @@ import (
 // This file implements the bounded CSS selector subset that the offline
 // fixture extractor accepts for HTML search responses. Cardigann evaluates
 // selectors with AngleSharp. The subset covers what can be matched
-// deterministically without a browser engine:
+// deterministically without a browser engine, following Selectors Level 4 and
+// AngleSharp where they differ:
 //
-//   - type selectors and *, #id, .class
-//   - [attr], [attr=v], [attr~=v], [attr^=v], [attr$=v], [attr*=v] with
-//     quoted or identifier values (case-sensitive values, no flags)
-//   - :first-child, :last-child, :nth-child(N|odd|even), :not(compound) and
-//     the AngleSharp extension :contains("text") (case-sensitive text content)
+//   - type selectors and *, #id, .class, with CSS escapes
+//   - [attr], [attr=v], [attr~=v], [attr^=v], [attr$=v], [attr*=v] and the
+//     AngleSharp extension [attr!=v], which also matches a missing attribute,
+//     with quoted or identifier values (case-sensitive values, no flags)
+//   - :root, :scope, :empty, :first-child, :last-child, :first-of-type,
+//     :last-of-type, :nth-child, :nth-last-child, :nth-of-type,
+//     :nth-last-of-type (An+B, odd, even; no "of S")
+//   - :not(list), :has(relative list) without :scope inside, and the
+//     AngleSharp extension :contains("text") (case-sensitive text content)
 //   - descendant, >, + and ~ combinators and comma-separated groups
 //
-// Escapes, namespaces, other pseudo-classes and pseudo-elements, templated
-// selectors and attribute flags are rejected. Matching charges a shared step
-// budget so that pathological selectors fail with a fixed code.
+// Namespaces, other pseudo-classes and pseudo-elements, templated selectors
+// and attribute flags are rejected. Matching charges a shared step budget so
+// that pathological selectors fail with a fixed code.
 
 const (
 	maxSelectorBytes     = 1024
 	maxSelectorGroups    = 16
 	maxSelectorCompounds = 16
+	maxSelectorNesting   = 4 // nested :not and :has arguments
 	maxSelectorSteps     = 4 << 20
 	maxHTMLNodes         = 1 << 17
 	maxHTMLDepth         = 512
@@ -39,6 +46,7 @@ var errSelectorBudget = errors.New("selector budget exhausted")
 type cssSelector []cssComplex // comma-separated alternatives
 
 type cssComplex struct {
+	lead  byte // inside :has, the combinator from the anchor; otherwise 0
 	parts []cssCompound
 	combs []byte // combs[i] joins parts[i] and parts[i+1]: ' ', '>', '+' or '~'
 }
@@ -54,40 +62,30 @@ type cssCompound struct {
 type cssAttr struct{ name, op, value string }
 
 type cssPseudo struct {
-	kind string // first-child, last-child, nth-child, not, contains
-	a, b int    // nth-child matches positions a*k+b for k >= 0
-	text string
-	not  *cssCompound
+	kind   string      // root, scope, empty, nth, not, has or contains
+	a, b   int         // nth matches positions a*k+b for k >= 0
+	last   bool        // nth counts from the last sibling
+	ofType bool        // nth counts only siblings with the element's name
+	text   string      // contains
+	list   cssSelector // not and has
 }
 
 // compileCSS parses selector into the supported subset. It reports false for
 // anything outside the subset, including the empty selector.
 func compileCSS(selector string) (cssSelector, bool) {
-	if len(selector) > maxSelectorBytes || !utf8.ValidString(selector) || strings.ContainsAny(selector, "\\{}") {
+	if len(selector) > maxSelectorBytes || !utf8.ValidString(selector) || strings.ContainsAny(selector, "{}") {
 		return nil, false
 	}
 	p := &cssParser{s: selector}
-	var result cssSelector
-	for {
-		p.space()
-		c, ok := p.complex()
-		if !ok || len(result) == maxSelectorGroups {
-			return nil, false
-		}
-		result = append(result, c)
-		p.space()
-		if p.eof() {
-			return result, true
-		}
-		if !p.take(',') {
-			return nil, false
-		}
-	}
+	result, ok := p.list(false)
+	return result, ok && p.eof()
 }
 
 type cssParser struct {
-	s string
-	i int
+	s      string
+	i      int
+	depth  int // open :not and :has arguments
+	hasArg int // open :has arguments
 }
 
 func (p *cssParser) eof() bool { return p.i >= len(p.s) }
@@ -113,6 +111,35 @@ func (p *cssParser) space() bool {
 		p.i++
 	}
 	return p.i > start
+}
+
+// list parses comma-separated complex selectors up to the end of the input or
+// a closing parenthesis. A relative list, the argument of :has, may start each
+// selector with a combinator.
+func (p *cssParser) list(relative bool) (cssSelector, bool) {
+	var result cssSelector
+	for {
+		p.space()
+		var lead byte
+		if relative {
+			lead = ' '
+			if b := p.peek(); b == '>' || b == '+' || b == '~' {
+				p.i++
+				p.space()
+				lead = b
+			}
+		}
+		c, ok := p.complex()
+		if !ok || len(result) == maxSelectorGroups {
+			return nil, false
+		}
+		c.lead = lead
+		result = append(result, c)
+		p.space()
+		if !p.take(',') {
+			return result, p.eof() || p.peek() == ')'
+		}
+	}
 }
 
 func (p *cssParser) complex() (cssComplex, bool) {
@@ -182,23 +209,67 @@ func (p *cssParser) compound() (cssCompound, bool) {
 	}
 }
 
+// ident reads a CSS identifier and decodes its escapes. It returns "" and
+// consumes nothing when no valid identifier starts here.
 func (p *cssParser) ident() string {
 	start := p.i
+	raw := p.s[start:]
+	if raw != "" && ('0' <= raw[0] && raw[0] <= '9' || strings.HasPrefix(raw, "--") ||
+		len(raw) > 1 && raw[0] == '-' && '0' <= raw[1] && raw[1] <= '9') {
+		return ""
+	}
+	var name strings.Builder
 	for !p.eof() {
 		b := p.s[p.i]
 		if b == '-' || b == '_' || b >= 0x80 || ('0' <= b && b <= '9') || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z') {
+			name.WriteByte(b)
 			p.i++
 			continue
 		}
-		break
+		if b != '\\' {
+			break
+		}
+		r, ok := p.escape()
+		if !ok {
+			p.i = start
+			return ""
+		}
+		name.WriteRune(r)
 	}
-	name := p.s[start:p.i]
-	if name == "" || name == "-" || ('0' <= name[0] && name[0] <= '9') || strings.HasPrefix(name, "--") ||
-		(name[0] == '-' && '0' <= name[1] && name[1] <= '9') {
+	if p.s[start:p.i] == "-" {
 		p.i = start
 		return ""
 	}
-	return name
+	return name.String()
+}
+
+// escape decodes the CSS escape at the cursor: up to six hexadecimal digits
+// and one optional white space, or any character other than a line break.
+func (p *cssParser) escape() (rune, bool) {
+	p.i++ // the backslash
+	end := p.i
+	for end < len(p.s) && end-p.i < 6 && strings.IndexByte("0123456789abcdefABCDEF", p.s[end]) >= 0 {
+		end++
+	}
+	if end == p.i {
+		if p.eof() || strings.IndexByte("\r\n\f", p.peek()) >= 0 {
+			return 0, false
+		}
+		r, size := utf8.DecodeRuneInString(p.s[p.i:])
+		p.i += size
+		return r, true
+	}
+	n, err := strconv.ParseUint(p.s[p.i:end], 16, 32)
+	p.i = end
+	if strings.HasPrefix(p.s[p.i:], "\r\n") {
+		p.i += 2
+	} else if !p.eof() && strings.IndexByte(" \t\r\n\f", p.peek()) >= 0 {
+		p.i++
+	}
+	if err != nil || n == 0 || n > utf8.MaxRune || !utf8.ValidRune(rune(n)) {
+		return utf8.RuneError, true
+	}
+	return rune(n), true
 }
 
 func (p *cssParser) attr() (cssAttr, bool) {
@@ -211,7 +282,7 @@ func (p *cssParser) attr() (cssAttr, bool) {
 	if p.take(']') {
 		return a, true
 	}
-	for _, op := range []string{"=", "~=", "^=", "$=", "*="} {
+	for _, op := range []string{"=", "~=", "^=", "$=", "*=", "!="} {
 		if strings.HasPrefix(p.s[p.i:], op) {
 			a.op = op
 			p.i += len(op)
@@ -232,29 +303,54 @@ func (p *cssParser) attr() (cssAttr, bool) {
 }
 
 func (p *cssParser) value() (string, bool) {
-	if q := p.peek(); q == '"' || q == '\'' {
-		end := strings.IndexByte(p.s[p.i+1:], q)
-		if end < 0 {
-			return "", false
-		}
-		v := p.s[p.i+1 : p.i+1+end]
-		p.i += end + 2
-		return v, !strings.ContainsAny(v, "\r\n\f")
+	q := p.peek()
+	if q != '"' && q != '\'' {
+		v := p.ident()
+		return v, v != ""
 	}
-	v := p.ident()
-	return v, v != ""
+	p.i++
+	var v strings.Builder
+	for !p.eof() {
+		switch b := p.peek(); b {
+		case q:
+			p.i++
+			return v.String(), true
+		case '\r', '\n', '\f':
+			return "", false
+		case '\\':
+			// An escaped line break continues the string.
+			if rest := p.s[p.i+1:]; rest != "" && strings.IndexByte("\r\n\f", rest[0]) >= 0 {
+				p.i += 2
+				if rest[0] == '\r' && strings.HasPrefix(rest[1:], "\n") {
+					p.i++
+				}
+				continue
+			}
+			r, ok := p.escape()
+			if !ok {
+				return "", false
+			}
+			v.WriteRune(r)
+		default:
+			v.WriteByte(b)
+			p.i++
+		}
+	}
+	return "", false
 }
 
 func (p *cssParser) pseudo() (cssPseudo, bool) {
 	name := strings.ToLower(p.ident())
 	ps := cssPseudo{kind: name}
 	switch name {
-	case "first-child":
-		ps.kind, ps.b = "nth-child", 1
+	case "root", "empty":
 		return ps, true
-	case "last-child":
-		return ps, true
-	case "nth-child", "not", "contains":
+	case "scope":
+		// Inside :has the scope would be the anchor, which is not modelled.
+		return ps, p.hasArg == 0
+	case "first-child", "last-child", "first-of-type", "last-of-type":
+		return cssPseudo{kind: "nth", b: 1, last: strings.HasPrefix(name, "last-"), ofType: strings.HasSuffix(name, "-of-type")}, true
+	case "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type", "not", "has", "contains":
 	default:
 		return ps, false
 	}
@@ -263,56 +359,92 @@ func (p *cssParser) pseudo() (cssPseudo, bool) {
 	}
 	p.space()
 	switch name {
-	case "nth-child":
-		arg := p.ident()
-		if arg == "" {
-			start := p.i
-			for !p.eof() && '0' <= p.peek() && p.peek() <= '9' {
-				p.i++
-			}
-			arg = p.s[start:p.i]
-		}
-		switch arg = strings.ToLower(arg); arg {
-		case "odd":
-			ps.a, ps.b = 2, 1
-		case "even":
-			ps.a, ps.b = 2, 2
-		default:
-			n, err := strconv.Atoi(arg)
-			if err != nil || n < 1 || n > maxHTMLNodes {
-				return ps, false
-			}
-			ps.b = n
-		}
-	case "not":
-		inner, ok := p.compound()
-		if !ok || len(inner.pseudos) > 0 && containsNot(inner) {
+	case "not", "has":
+		if p.depth == maxSelectorNesting {
 			return ps, false
 		}
-		ps.not = &inner
+		p.depth++
+		if name == "has" {
+			p.hasArg++
+		}
+		list, ok := p.list(name == "has")
+		p.depth--
+		if name == "has" {
+			p.hasArg--
+		}
+		if !ok {
+			return ps, false
+		}
+		ps.list = list
 	case "contains":
 		value, ok := p.value()
 		if !ok {
 			return ps, false
 		}
 		ps.text = value
+	default:
+		ps = cssPseudo{kind: "nth", last: strings.HasPrefix(name, "nth-last-"), ofType: strings.HasSuffix(name, "-of-type")}
+		end := strings.IndexByte(p.s[p.i:], ')')
+		if end < 0 {
+			return ps, false
+		}
+		var ok bool
+		if ps.a, ps.b, ok = parseNth(p.s[p.i : p.i+end]); !ok {
+			return ps, false
+		}
+		p.i += end
 	}
 	p.space()
 	return ps, p.take(')')
 }
 
-func containsNot(c cssCompound) bool {
-	for _, ps := range c.pseudos {
-		if ps.kind == "not" {
-			return true
-		}
+var nthFormula = regexp.MustCompile(`^(?:([+-]?[0-9]*)n(?:[ \t\r\n\f]*([+-])[ \t\r\n\f]*([0-9]+))?|([+-]?[0-9]+))$`)
+
+// parseNth parses the An+B argument of the :nth-* pseudo-classes.
+func parseNth(s string) (a, b int, ok bool) {
+	s = strings.ToLower(strings.Trim(s, " \t\r\n\f"))
+	switch s {
+	case "odd":
+		return 2, 1, true
+	case "even":
+		return 2, 0, true
 	}
-	return false
+	m := nthFormula.FindStringSubmatch(s)
+	if m == nil {
+		return 0, 0, false
+	}
+	number := func(text string) int {
+		n, err := strconv.Atoi(text)
+		if err != nil || n > maxHTMLNodes || n < -maxHTMLNodes {
+			ok = false
+		}
+		return n
+	}
+	ok = true
+	if m[4] != "" {
+		b = number(m[4])
+		return 0, b, ok
+	}
+	switch m[1] {
+	case "", "+":
+		a = 1
+	case "-":
+		a = -1
+	default:
+		a = number(m[1])
+	}
+	if m[3] != "" {
+		b = number(m[2] + m[3])
+	}
+	return a, b, ok
 }
 
 // cssMatcher evaluates selectors against one parsed document and charges every
-// element visit, comparison and text node to a shared step budget.
-type cssMatcher struct{ steps int }
+// element visit, comparison, sibling and text node to a shared step budget.
+type cssMatcher struct {
+	steps int
+	scope *html.Node // what :scope matches in the running query
+}
 
 func (m *cssMatcher) charge(n int) error {
 	m.steps += n
@@ -322,10 +454,16 @@ func (m *cssMatcher) charge(n int) error {
 	return nil
 }
 
-// matches reports whether n itself matches s.
+// matches reports whether n itself matches s. Like AngleSharp's Matches, the
+// scope is n.
 func (m *cssMatcher) matches(n *html.Node, s cssSelector) (bool, error) {
+	m.scope = n
+	return m.any(n, s)
+}
+
+func (m *cssMatcher) any(n *html.Node, s cssSelector) (bool, error) {
 	for _, c := range s {
-		ok, err := m.matchAt(c, len(c.parts)-1, n)
+		ok, err := m.matchAt(c, len(c.parts)-1, n, nil)
 		if ok || err != nil {
 			return ok, err
 		}
@@ -333,9 +471,23 @@ func (m *cssMatcher) matches(n *html.Node, s cssSelector) (bool, error) {
 	return false, nil
 }
 
+// setScope makes root the :scope of a query. A document query is scoped to its
+// document element.
+func (m *cssMatcher) setScope(root *html.Node) {
+	m.scope = root
+	if root.Type == html.DocumentNode {
+		for child := root.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type == html.ElementNode {
+				m.scope = child
+			}
+		}
+	}
+}
+
 // queryAll returns the element descendants of root that match s, in document
 // order. Like DOM querySelectorAll, combinators may reach ancestors of root.
 func (m *cssMatcher) queryAll(root *html.Node, s cssSelector, limit int) ([]*html.Node, error) {
+	m.setScope(root)
 	var out []*html.Node
 	var walk func(*html.Node) error
 	walk = func(n *html.Node) error {
@@ -343,7 +495,7 @@ func (m *cssMatcher) queryAll(root *html.Node, s cssSelector, limit int) ([]*htm
 			if child.Type != html.ElementNode {
 				continue
 			}
-			ok, err := m.matches(child, s)
+			ok, err := m.any(child, s)
 			if err != nil {
 				return err
 			}
@@ -364,13 +516,14 @@ func (m *cssMatcher) queryAll(root *html.Node, s cssSelector, limit int) ([]*htm
 
 // queryFirst returns the first element descendant of root matching s, or nil.
 func (m *cssMatcher) queryFirst(root *html.Node, s cssSelector) (*html.Node, error) {
+	m.setScope(root)
 	var walk func(*html.Node) (*html.Node, error)
 	walk = func(n *html.Node) (*html.Node, error) {
 		for child := n.FirstChild; child != nil; child = child.NextSibling {
 			if child.Type != html.ElementNode {
 				continue
 			}
-			if ok, err := m.matches(child, s); ok || err != nil {
+			if ok, err := m.any(child, s); ok || err != nil {
 				return child, err
 			}
 			if found, err := walk(child); found != nil || err != nil {
@@ -382,34 +535,133 @@ func (m *cssMatcher) queryFirst(root *html.Node, s cssSelector) (*html.Node, err
 	return walk(root)
 }
 
-func (m *cssMatcher) matchAt(c cssComplex, i int, n *html.Node) (bool, error) {
+// matchAt matches c.parts[:i+1] right to left, ending at n. For the argument
+// of :has, anchor is the element it is relative to.
+func (m *cssMatcher) matchAt(c cssComplex, i int, n, anchor *html.Node) (bool, error) {
 	ok, err := m.compound(c.parts[i], n)
-	if !ok || err != nil || i == 0 {
-		return ok, err
+	if !ok || err != nil {
+		return false, err
 	}
-	switch c.combs[i-1] {
-	case '>':
-		if p := parentElement(n); p != nil {
-			return m.matchAt(c, i-1, p)
+	var comb byte
+	switch {
+	case i > 0:
+		comb = c.combs[i-1]
+	case anchor == nil:
+		return true, nil
+	default:
+		comb = c.lead
+	}
+	step := parentElement
+	if comb == '+' || comb == '~' {
+		step = prevElement
+	}
+	for p := step(n); p != nil; p = step(p) {
+		if err := m.charge(1); err != nil {
+			return false, err
 		}
-	case '+':
-		if p := prevElement(n); p != nil {
-			return m.matchAt(c, i-1, p)
+		if i == 0 {
+			ok = p == anchor
+		} else if ok, err = m.matchAt(c, i-1, p, anchor); err != nil {
+			return false, err
 		}
-	case ' ':
-		for p := parentElement(n); p != nil; p = parentElement(p) {
-			if ok, err := m.matchAt(c, i-1, p); ok || err != nil {
+		if ok {
+			return true, nil
+		}
+		if comb == '>' || comb == '+' {
+			break
+		}
+	}
+	return false, nil
+}
+
+// has reports whether some element relative to anchor matches an alternative
+// of the :has argument s. It searches only where the combinators can lead: the
+// anchor's subtree, or its following siblings and their subtrees.
+func (m *cssMatcher) has(anchor *html.Node, s cssSelector) (bool, error) {
+	for _, c := range s {
+		sibling := c.lead == '+' || c.lead == '~'
+		// Whether a match can lie below a child or following sibling.
+		deep := c.lead == ' '
+		for _, comb := range c.combs {
+			deep = deep || comb == ' ' || comb == '>'
+		}
+		var visit func(*html.Node) (bool, error)
+		visit = func(n *html.Node) (bool, error) {
+			if err := m.charge(1); err != nil {
+				return false, err
+			}
+			if n.Type != html.ElementNode {
+				return false, nil
+			}
+			if ok, err := m.matchAt(c, len(c.parts)-1, n, anchor); ok || err != nil {
 				return ok, err
 			}
+			if !deep {
+				return false, nil
+			}
+			for child := n.FirstChild; child != nil; child = child.NextSibling {
+				if ok, err := visit(child); ok || err != nil {
+					return ok, err
+				}
+			}
+			return false, nil
 		}
-	case '~':
-		for p := prevElement(n); p != nil; p = prevElement(p) {
-			if ok, err := m.matchAt(c, i-1, p); ok || err != nil {
+		first := anchor.FirstChild
+		if sibling {
+			first = anchor.NextSibling
+		}
+		for n := first; n != nil; n = n.NextSibling {
+			if ok, err := visit(n); ok || err != nil {
 				return ok, err
+			}
+			if c.lead == '+' && len(c.parts) == 1 && n.Type == html.ElementNode {
+				break // only the next element can match
 			}
 		}
 	}
 	return false, nil
+}
+
+// position returns the 1-based place of n among its element siblings, counted
+// from the first or the last one and optionally only among its own type.
+func (m *cssMatcher) position(n *html.Node, last, ofType bool) (int, error) {
+	pos := 1
+	step := func(s *html.Node) *html.Node {
+		if last {
+			return s.NextSibling
+		}
+		return s.PrevSibling
+	}
+	for s := step(n); s != nil; s = step(s) {
+		if err := m.charge(1); err != nil {
+			return 0, err
+		}
+		if s.Type == html.ElementNode && (!ofType || s.Data == n.Data && s.Namespace == n.Namespace) {
+			pos++
+		}
+	}
+	return pos, nil
+}
+
+func nthMatches(a, b, pos int) bool {
+	if a == 0 {
+		return pos == b
+	}
+	return (pos-b)%a == 0 && (pos-b)/a >= 0
+}
+
+// empty follows AngleSharp's :empty: no child elements and no text, so
+// comments are allowed and white space is not.
+func (m *cssMatcher) empty(n *html.Node) (bool, error) {
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if err := m.charge(1); err != nil {
+			return false, err
+		}
+		if child.Type == html.ElementNode || child.Type == html.TextNode && child.Data != "" {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func (m *cssMatcher) compound(c cssCompound, n *html.Node) (bool, error) {
@@ -435,7 +687,11 @@ func (m *cssMatcher) compound(c cssCompound, n *html.Node) (bool, error) {
 	}
 	for _, a := range c.attrs {
 		v, ok := attribute(n, a.name)
-		if !ok || !attrMatches(a, v) {
+		if a.op == "!=" {
+			if ok && v == a.value {
+				return false, nil
+			}
+		} else if !ok || !attrMatches(a, v) {
 			return false, nil
 		}
 	}
@@ -443,18 +699,21 @@ func (m *cssMatcher) compound(c cssCompound, n *html.Node) (bool, error) {
 		var ok bool
 		var err error
 		switch ps.kind {
-		case "nth-child":
-			pos := 1
-			for p := prevElement(n); p != nil; p = prevElement(p) {
-				pos++
-			}
-			err = m.charge(pos)
-			ok = pos == ps.b || (ps.a > 0 && pos >= ps.b && (pos-ps.b)%ps.a == 0)
-		case "last-child":
-			ok = nextElement(n) == nil
+		case "root":
+			ok = n.Parent != nil && n.Parent.Type == html.DocumentNode
+		case "scope":
+			ok = n == m.scope
+		case "empty":
+			ok, err = m.empty(n)
+		case "nth":
+			var pos int
+			pos, err = m.position(n, ps.last, ps.ofType)
+			ok = nthMatches(ps.a, ps.b, pos)
 		case "not":
-			ok, err = m.compound(*ps.not, n)
+			ok, err = m.any(n, ps.list)
 			ok = !ok
+		case "has":
+			ok, err = m.has(n, ps.list)
 		case "contains":
 			var text string
 			text, err = m.textContent(n)
@@ -528,15 +787,6 @@ func parentElement(n *html.Node) *html.Node {
 
 func prevElement(n *html.Node) *html.Node {
 	for p := n.PrevSibling; p != nil; p = p.PrevSibling {
-		if p.Type == html.ElementNode {
-			return p
-		}
-	}
-	return nil
-}
-
-func nextElement(n *html.Node) *html.Node {
-	for p := n.NextSibling; p != nil; p = p.NextSibling {
 		if p.Type == html.ElementNode {
 			return p
 		}

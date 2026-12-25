@@ -377,8 +377,6 @@ func selectorLabel(s string) string {
 	switch {
 	case strings.Contains(s, "{{"):
 		return "templated"
-	case strings.Contains(s, "\\"):
-		return "escape"
 	case s == "":
 		return "empty"
 	}
@@ -387,11 +385,15 @@ func selectorLabel(s string) string {
 		c := s[i]
 		switch {
 		case quote != 0:
-			if c == quote {
+			if c == '\\' {
+				i++
+			} else if c == quote {
 				quote = 0
 			}
 		case c == '"' || c == '\'':
 			quote = c
+		case c == '\\':
+			i++ // an escaped character
 		case c == ':':
 			j := i + 1
 			if j < len(s) && s[j] == ':' {
@@ -402,25 +404,34 @@ func selectorLabel(s string) string {
 			}
 			name := strings.ToLower(s[i+1 : j])
 			switch name {
-			case "first-child", "last-child":
+			case "first-child", "last-child", "first-of-type", "last-of-type", "root", "empty":
 				continue
-			case "nth-child", "not", "contains":
-				if _, ok := compileCSS(s); !ok {
-					// Supported name; the argument may be the problem.
-					inner := pseudoArgument(s[j:])
-					if name == "not" && inner != "" {
-						if _, ok := compileCSS(inner); !ok {
-							return "not-" + selectorLabel(inner)
-						}
-						return "not-complex"
-					}
-					if name == "nth-child" && inner != "" {
-						if _, ok := compileCSS("a:nth-child(" + inner + ")"); !ok {
-							return "nth-child-formula"
-						}
-					}
+			case "scope", "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type", "not", "has", "contains":
+				if _, ok := compileCSS(s); ok || name == "scope" {
+					continue
 				}
-				continue
+				// Supported name; the argument may be the problem.
+				inner := pseudoArgument(s[j:])
+				if inner == "" {
+					continue
+				}
+				if _, ok := compileCSS("a:" + name + "(" + inner + ")"); ok {
+					continue
+				}
+				switch name {
+				case "not", "has":
+					if name == "has" {
+						inner = strings.TrimLeft(inner, " \t\r\n\f>+~")
+					}
+					if label := selectorLabel(inner); label != "" {
+						return name + "-" + label
+					}
+					return name + "-complex"
+				case "contains":
+					continue
+				default:
+					return name + "-formula"
+				}
 			}
 			if slices.Contains(cssPseudoNames, name) {
 				return ":" + name
@@ -432,9 +443,6 @@ func selectorLabel(s string) string {
 				body := s[i : i+end]
 				if strings.Contains(body, "|=") {
 					return "attribute-dash"
-				}
-				if strings.Contains(body, "!=") {
-					return "attribute-not-equal"
 				}
 				if t := strings.TrimSpace(body); strings.HasSuffix(t, " i") || strings.HasSuffix(t, " s") {
 					return "attribute-flag"
