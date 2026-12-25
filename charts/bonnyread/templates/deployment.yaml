@@ -1,0 +1,210 @@
+{{- include "bonnyread.validate" . }}
+{{- $postgres := eq .Values.database.driver "postgres" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bonnyread.fullname" . }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if $postgres }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  {{- else }}
+  # SQLite holds an exclusive lock on the data directory, so the old pod stops first (DEP-016).
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "bonnyread.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if not .Values.secrets.existingSecret }}
+        checksum/secrets: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "bonnyread.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "bonnyread.serviceAccountName" . }}
+      # No Kubernetes API access: leases and schedules live in the database (DEP-057).
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      containers:
+        - name: bonnyread
+          image: {{ include "bonnyread.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 7979
+              protocol: TCP
+            {{- if .Values.adminListener.enabled }}
+            - name: admin
+              containerPort: {{ .Values.adminListener.port }}
+              protocol: TCP
+            {{- end }}
+          env:
+            - name: BONNYREAD_LISTEN
+              value: "0.0.0.0:7979"
+            {{- if .Values.adminListener.enabled }}
+            - name: BONNYREAD_ADMIN_ADDR
+              value: {{ printf ":%v" .Values.adminListener.port | quote }}
+            {{- end }}
+            - name: BONNYREAD_DATA_DIR
+              value: /data
+            - name: BONNYREAD_STATE_DIR
+              value: /data/state
+            - name: BONNYREAD_NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            {{- with .Values.publicOrigin }}
+            - name: BONNYREAD_PUBLIC_ORIGIN
+              value: {{ . | quote }}
+            {{- end }}
+            {{- include "bonnyread.databaseEnv" . | nindent 12 }}
+            - name: BONNYREAD_INDEXER_URL
+              value: {{ required "indexer.url is required by the current core" .Values.indexer.url | quote }}
+            - name: BONNYREAD_INDEXER_KEY_FILE
+              value: /run/secrets/bonnyread/indexer-key
+            - name: BONNYREAD_NZBFAST_URL
+              value: {{ required "nzbfast.url is required by the current core" .Values.nzbfast.url | quote }}
+            - name: BONNYREAD_NZBFAST_KEY_FILE
+              value: /run/secrets/bonnyread/nzbfast-key
+            {{- with .Values.paths.downloads }}
+            - name: BONNYREAD_DOWNLOAD_DIR
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.paths.library }}
+            - name: BONNYREAD_LIBRARY_DIR
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.paths.tvLibrary }}
+            - name: BONNYREAD_TV_LIBRARY_DIR
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.auth.bootstrapOwner.username }}
+            - name: BOOTSTRAP_OWNER_USERNAME
+              value: {{ . | quote }}
+            - name: BOOTSTRAP_OWNER_PASSWORD_FILE
+              value: /run/secrets/bonnyread/owner-password
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # Probes are unauthenticated and status-only (DEP-012, DEP-056).
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.preStopSleepSeconds }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: secrets
+              mountPath: /run/secrets/bonnyread
+              readOnly: true
+            {{- include "bonnyread.databaseVolumeMount" . | nindent 12 }}
+            {{- range .Values.media.volumes }}
+            - name: media-{{ .name }}
+              mountPath: {{ required "media.volumes[].mountPath is required" .mountPath }}
+              {{- with .subPath }}
+              subPath: {{ . }}
+              {{- end }}
+            {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: data
+          {{- if and (not $postgres) .Values.persistence.data.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-data" (include "bonnyread.fullname" .)) .Values.persistence.data.existingClaim }}
+          {{- else }}
+          # With PostgreSQL the data directory is node-local and disposable (DEP-054, A2).
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+        - name: secrets
+          secret:
+            secretName: {{ include "bonnyread.secretName" . }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.secrets.keys.indexerKey }}
+                path: indexer-key
+              - key: {{ .Values.secrets.keys.nzbfastKey }}
+                path: nzbfast-key
+              {{- if .Values.auth.bootstrapOwner.username }}
+              - key: {{ .Values.secrets.keys.ownerPassword }}
+                path: owner-password
+              {{- end }}
+        {{- include "bonnyread.databaseVolume" . | nindent 8 }}
+        {{- range .Values.media.volumes }}
+        - name: media-{{ required "media.volumes[].name is required" .name }}
+          persistentVolumeClaim:
+            claimName: {{ required "media.volumes[].existingClaim is required" .existingClaim }}
+        {{- end }}
+      {{- if .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml .Values.topologySpreadConstraints | nindent 8 }}
+      {{- else if gt (int .Values.replicaCount) 1 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "bonnyread.selectorLabels" . | nindent 14 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
