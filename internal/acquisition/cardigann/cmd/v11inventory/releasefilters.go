@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann"
 	"strings"
 	"time"
 
@@ -24,6 +25,7 @@ type releaseFilter struct {
 	layout      *dateLayout
 	date        string // "timeago" or "fuzzytime"
 	query       *string
+	str         *stringFilter
 }
 
 // maxQueryParamBytes bounds a querystring parameter name.
@@ -47,6 +49,13 @@ func compileReleaseFilters(list *yaml.Node, remaining int) ([]releaseFilter, str
 		}
 		switch name {
 		case "regexp", "re_replace":
+		case "append", "replace":
+			compiled, kind := compileStringFilter(name, field(filter, "args"))
+			if kind != "" {
+				return nil, kind
+			}
+			filters = append(filters, compiled)
+			continue
 		case "dateparse", "timeparse":
 			args := field(filter, "args")
 			if !isString(args) || strings.Contains(args.Value, "{{") {
@@ -120,12 +129,22 @@ func compileCapture(pattern string) (*regexp2.Regexp, error) {
 }
 
 func applyReleaseFilters(filters []releaseFilter, value string, deadline time.Time, now clock) (string, error) {
+	return applyFieldFilters(filters, value, cardigann.SearchValues{}, deadline, now)
+}
+
+// applyFieldFilters applies filters in order. values are the row's
+// template values, read by templated append and replace arguments.
+func applyFieldFilters(filters []releaseFilter, value string, values cardigann.SearchValues, deadline time.Time, now clock) (string, error) {
 	for _, filter := range filters {
 		if len(value) > maxFilterValueBytes || !time.Now().Before(deadline) {
 			return "", dotnetregex.ErrReplaceLimit
 		}
 		var err error
-		value, err = filter.apply(value, deadline, now)
+		if filter.str != nil {
+			value, err = filter.str.apply(value, values)
+		} else {
+			value, err = filter.apply(value, deadline, now)
+		}
 		if err != nil {
 			return "", err
 		}

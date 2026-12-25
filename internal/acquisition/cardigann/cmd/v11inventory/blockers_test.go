@@ -38,7 +38,7 @@ search:
       selector: a
       attribute: href
       filters:
-        - name: append
+        - name: trim
           args: private-fixture-value
     details:
       selector: a
@@ -130,7 +130,7 @@ func TestBlockerInventory(t *testing.T) {
 		{19, 5, "unsupported-field-modifier", "append"},
 		{21, 5, "unsupported-fields", "magnet"},
 		{23, 5, "unsupported-fields", "comments"},
-		{29, 11, "unsupported-filter", "append"},
+		{29, 11, "unsupported-filter", "trim"},
 		{34, 11, "unsupported-filter", "re_replace-templated"},
 		{38, 7, "unsupported-field", "other"},
 		{40, 13, "template-compile", "unsupported"},
@@ -152,7 +152,7 @@ func TestBlockerInventory(t *testing.T) {
 	s := r.Blockers
 	if s.Definitions != 3 || s.Ready != 1 || s.Rejected != 1 ||
 		s.DefinitionsByKind["unsupported-filter"] != 2 || s.DefinitionsByKind["unsupported-field"] != 2 ||
-		s.DefinitionsByDetail["unsupported-filter:querystring"] != 1 || s.DefinitionsByDetail["unsupported-filter:append"] != 1 ||
+		s.DefinitionsByDetail["unsupported-filter:querystring"] != 1 || s.DefinitionsByDetail["unsupported-filter:trim"] != 1 ||
 		len(s.SoleKind) != 0 || len(s.SoleDetail) != 0 {
 		t.Fatalf("summary %s", data)
 	}
@@ -166,14 +166,14 @@ func TestBlockerInventory(t *testing.T) {
 func TestBlockerSoleKinds(t *testing.T) {
 	const prefix = "id: x\nname: x\nsearch:\n  paths:\n    - path: list\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n"
 	r, data := runBlockerInventory(t, map[string]string{
-		"a.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: append\n          args: x\n",
-		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: append\n          args: y\n    magnet:\n      selector: b\n",
+		"a.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: trim\n          args: x\n",
+		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: trim\n          args: y\n    magnet:\n      selector: b\n",
 		"c.yml": prefix + "    download:\n      selector: a\n    magnet:\n      selector: b\n    comments:\n      selector: c\n",
 		"d.yml": prefix + "    download:\n      selector: 'a:eq(1)'\n",
 	})
 	s := r.Blockers
 	want := map[string]int{"unsupported-filter": 1, "unsupported-fields": 1, "unsupported-selector": 1}
-	wantDetail := map[string]int{"unsupported-filter:append": 1, "unsupported-selector::eq": 1}
+	wantDetail := map[string]int{"unsupported-filter:trim": 1, "unsupported-selector::eq": 1}
 	if s.Ready != 0 || !reflect.DeepEqual(s.SoleKind, want) || !reflect.DeepEqual(s.SoleDetail, wantDetail) ||
 		s.DefinitionsByKind["unsupported-fields"] != 2 || s.DefinitionsByDetail["unsupported-fields:magnet"] != 2 {
 		t.Fatalf("summary %s", data)

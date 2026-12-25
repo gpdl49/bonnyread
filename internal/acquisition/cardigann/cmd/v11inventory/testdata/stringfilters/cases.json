@@ -1,0 +1,109 @@
+{
+  "Tree": "d242e6ac9abee959079ef8356d515d2e64b19d05",
+  "Definitions": {
+    "avocet.yml": [
+      {
+        "Values": {},
+        "ResponseURL": "https://avocet.invalid/api/list",
+        "Body": {
+          "items": [
+            {
+              "id": 1,
+              "name": "Avocet_One",
+              "group": "GRP",
+              "seeds": "5"
+            },
+            {
+              "id": 2,
+              "name": "Avocet_Two_HD",
+              "seeds": "9"
+            }
+          ]
+        },
+        "WantPath": "api/list",
+        "WantInputs": {},
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://avocet.invalid/api/1.torrent",
+            "key": "bd21853f35b43d924c00fefd46f18e6929d6a05df0b500ec1c333500236b375d",
+            "title": "Avocet One-GRP",
+            "attributes": {
+              "leechers": "3"
+            },
+            "priority": 0,
+            "download": "https://avocet.invalid/api/1.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://avocet.invalid/api/2.torrent",
+            "key": "b5c6f2659bb3b541815b12f768391f9498b6caa493ce338473907cfe6bbc4dfc",
+            "title": "Avocet Two HD-NOGRP",
+            "attributes": {
+              "leechers": "0"
+            },
+            "priority": 0,
+            "download": "https://avocet.invalid/api/2.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://avocet.invalid/api/list",
+        "Body": {
+          "items": []
+        },
+        "WantPath": "api/list",
+        "WantInputs": {},
+        "WantReleases": []
+      }
+    ],
+    "dunlin.yml": [
+      {
+        "Values": {},
+        "ResponseURL": "https://dunlin.invalid/browse",
+        "Body": "<html><body><ul class=\"list\">\n<li><span class=\"name\">Dunlin.Alpha.2026</span><span class=\"seed\">1,204</span><span class=\"cat\">Movies</span><a class=\"dl\" data-id=\"11\">get</a></li>\n<li><span class=\"name\">Dunlin..Beta</span><span class=\"seed\">7</span><span class=\"cat\">TV</span><a class=\"dl\" data-id=\"12\">get</a></li>\n</ul><ul class=\"other\"><li><span class=\"name\">Not.A.Row</span></li></ul></body></html>\n",
+        "WantPath": "browse",
+        "WantInputs": {},
+        "WantReleases": [
+          {
+            "protocol": "torrent",
+            "guid": "https://dunlin.invalid/get/11.torrent",
+            "key": "ecb60a54db50fd1c3fdfdf87b05b877823cb0dbae80f20d47940f46aea9562d1",
+            "title": "Dunlin Alpha 2026 [11]",
+            "categories": [
+              2000
+            ],
+            "attributes": {
+              "seeders": "1204"
+            },
+            "priority": 0,
+            "download": "https://dunlin.invalid/get/11.torrent"
+          },
+          {
+            "protocol": "torrent",
+            "guid": "https://dunlin.invalid/get/12.torrent",
+            "key": "306feaa1091e77f7f16e37dcc79cb19aac25661f7d3a61be398f2f285332afb6",
+            "title": "Dunlin Beta [12]",
+            "categories": [
+              5000
+            ],
+            "attributes": {
+              "seeders": "7"
+            },
+            "priority": 0,
+            "download": "https://dunlin.invalid/get/12.torrent"
+          }
+        ]
+      },
+      {
+        "Values": {},
+        "ResponseURL": "https://dunlin.invalid/browse",
+        "Body": "<ul class=\"list\"></ul>",
+        "WantPath": "browse",
+        "WantInputs": {},
+        "WantReleases": []
+      }
+    ]
+  }
+}

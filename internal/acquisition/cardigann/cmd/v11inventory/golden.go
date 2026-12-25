@@ -331,6 +331,9 @@ func failField(f releaseField, fate fieldFate) (string, bool, fieldFate, string)
 // dateError maps a date or size error to its fixed code, or to a field
 // failure.
 func dateError(f releaseField, err error) (string, bool, fieldFate, string) {
+	if kind, ok := isFilterTemplateError(err); ok {
+		return "", false, fieldKept, kind
+	}
 	switch {
 	case errors.Is(err, errDateInvalid), errors.Is(err, errSizeInvalid), errors.Is(err, errFilterThrows):
 		return failField(f, fieldThrows)
@@ -357,7 +360,7 @@ func dateError(f releaseField, err error) (string, bool, fieldFate, string) {
 func finishField(f releaseField, result string, present bool, values cardigann.SearchValues, deadline time.Time, now clock) (string, bool, fieldFate, string) {
 	if present {
 		var err error
-		result, err = applyReleaseFilters(f.filters, result, deadline, now)
+		result, err = applyFieldFilters(f.filters, result, values, deadline, now)
 		if errors.Is(err, dotnetregex.ErrTimeout) {
 			// A timeout fails the field. Cardigann leaves an optional field
 			// unset without its default; a required field drops the row.

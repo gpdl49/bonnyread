@@ -1,0 +1,39 @@
+id: dunlin-fixture
+name: Dunlin Fixture
+search:
+  paths:
+    - path: browse
+  rows:
+    selector: 'ul.list > li'
+  fields:
+    _id:
+      selector: a.dl
+      attribute: data-id
+    title:
+      selector: span.name
+      filters:
+        - name: replace
+          args: [".", " "]
+        - name: append
+          args: ' [{{ .Result._id }}]'
+        - name: replace
+          args: ["  ", " "]
+    download:
+      text: /get/
+      filters:
+        - name: append
+          args: '{{ .Result._id }}'
+        - name: append
+          args: .torrent
+    seeders:
+      selector: span.seed
+      filters:
+        - name: replace
+          args: [",", ""]
+    category:
+      selector: span.cat
+      filters:
+        - name: replace
+          args: ["Movies", "2000"]
+        - name: replace
+          args: ["TV", "5000"]
