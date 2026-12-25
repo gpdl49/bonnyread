@@ -25,6 +25,13 @@ jobs:
           cache-dependency-path: go.sum
       - name: Test app race batch coverage
         run: sh scripts/test-check-app-batches
+      - name: Check Go guest SDK
+        working-directory: sdk/guest
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+          GOOS=wasip1 GOARCH=wasm go vet ./...
+          GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$RUNNER_TEMP/synthetic.wasm" ./examples/synthetic
       - run: ./scripts/check --split-app-race
   api:
     runs-on: ubuntu-latest
