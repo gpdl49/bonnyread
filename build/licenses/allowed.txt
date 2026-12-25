@@ -35,3 +35,5 @@ GPL-3.0-only
 GPL-3.0-or-later
 AGPL-3.0-only
 AGPL-3.0-or-later
+# Statically linked compiler runtime (libstdc++, libgcc)
+GPL-3.0-or-later WITH GCC-exception-3.1

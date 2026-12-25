@@ -1,0 +1,143 @@
+#!/bin/sh
+# Builds the native tools bundled in the container image (DEP-041, ARC-055):
+# statically linked ffprobe and fpcalc, cross-compiled on the build platform.
+#
+# Usage: build-image-tools TARGETARCH SOURCES ROOTFS REPORT_TSV ALLOWED
+#
+# TARGETARCH is the Docker architecture (amd64, arm64 or arm). SOURCES holds
+# the pinned release tarballs, verified against the checksums below. The tools
+# are installed under ROOTFS/usr/bin. FFmpeg is configured without
+# --enable-gpl, --enable-version3 or --enable-nonfree and without external
+# libraries (--disable-autodetect), so it is LGPL-2.1-or-later and only its own
+# native demuxers, parsers and decoders are included. chromaprint uses
+# FFmpeg's av_tx FFT and its internal resampler.
+#
+# REPORT_TSV gets one row per component: file, component, version, licence
+# expression and verdict. Any licence not in ALLOWED, a dynamically linked
+# result, or an FFmpeg configure that does not report LGPL fails the build
+# (RDM-024), so a non-compliant tool never reaches the image.
+set -eu
+
+arch=${1:?usage: build-image-tools TARGETARCH SOURCES ROOTFS REPORT_TSV ALLOWED}
+sources=${2:?sources}
+rootfs=${3:?rootfs}
+report=${4:?report}
+allowed=${5:?allowed licences}
+
+ffmpeg_version=8.0.4
+ffmpeg_sha256=4ac09a40b68b0d5328c195b264ed92021d821bfc26dfba80c3be25c47aec2e3a
+chromaprint_version=1.6.2
+chromaprint_sha256=d54ada62c16b2db396d3251ec54fc7a58909c163131a1cfcf7fa6407dbc14360
+
+case "$arch" in
+amd64) triple=x86_64-linux-gnu ffarch=x86_64 debarch=amd64 ;;
+arm64) triple=aarch64-linux-gnu ffarch=aarch64 debarch=arm64 ;;
+arm) triple=arm-linux-gnueabihf ffarch=arm debarch=armhf ;;
+*)
+	echo "build-image-tools: unsupported architecture $arch" >&2
+	exit 1
+	;;
+esac
+cross=
+[ "$(gcc -dumpmachine)" = "$triple" ] || cross=$triple-
+jobs=$(nproc)
+
+(
+	cd "$sources"
+	printf '%s  %s\n%s  %s\n' \
+		"$ffmpeg_sha256" "ffmpeg-$ffmpeg_version.tar.xz" \
+		"$chromaprint_sha256" "chromaprint-$chromaprint_version.tar.gz" | sha256sum -c -
+)
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+prefix=$work/ffmpeg
+tar -xJf "$sources/ffmpeg-$ffmpeg_version.tar.xz" -C "$work"
+tar -xzf "$sources/chromaprint-$chromaprint_version.tar.gz" -C "$work"
+
+set --
+if [ -n "$cross" ]; then
+	set -- --enable-cross-compile --cross-prefix="$cross" --arch="$ffarch" --target-os=linux
+fi
+(
+	cd "$work/ffmpeg-$ffmpeg_version"
+	./configure "$@" --prefix="$prefix" \
+		--disable-autodetect --disable-debug --disable-doc --disable-network \
+		--disable-programs --enable-ffprobe \
+		--disable-avdevice --disable-avfilter --disable-swscale \
+		--disable-encoders --disable-muxers --disable-hwaccels \
+		--disable-indevs --disable-outdevs --disable-filters \
+		--disable-protocols --enable-protocol=file,pipe \
+		--disable-x86asm \
+		--enable-static --disable-shared \
+		--pkg-config-flags=--static --extra-ldflags=-static >"$work/ffmpeg-configure.log"
+	grep -qx 'License: LGPL version 2.1 or later' "$work/ffmpeg-configure.log" || {
+		cat "$work/ffmpeg-configure.log" >&2
+		echo "build-image-tools: FFmpeg is not configured as LGPL-2.1-or-later" >&2
+		exit 1
+	}
+	make -j"$jobs" >/dev/null
+	make install >/dev/null
+)
+
+set -- -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_TOOLS=ON -DBUILD_TESTS=OFF \
+	-DFFT_LIB=avtx -DCMAKE_EXE_LINKER_FLAGS=-static \
+	-DCMAKE_CXX_STANDARD_LIBRARIES='-lm -pthread'
+if [ -n "$cross" ]; then
+	set -- "$@" -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR="$ffarch" \
+		-DCMAKE_C_COMPILER="${cross}gcc" -DCMAKE_CXX_COMPILER="${cross}g++"
+fi
+FFMPEG_DIR=$prefix cmake -S "$work/chromaprint-$chromaprint_version" -B "$work/chromaprint" "$@" >"$work/chromaprint-cmake.log" || {
+	cat "$work/chromaprint-cmake.log" >&2
+	exit 1
+}
+grep -q 'Using avtx for FFT calculations' "$work/chromaprint-cmake.log" || {
+	cat "$work/chromaprint-cmake.log" >&2
+	echo "build-image-tools: chromaprint did not select FFmpeg's av_tx FFT" >&2
+	exit 1
+}
+cmake --build "$work/chromaprint" --target fpcalc -j"$jobs" >/dev/null
+
+mkdir -p "$rootfs/usr/bin" "$(dirname "$report")"
+install -m 0755 "$prefix/bin/ffprobe" "$rootfs/usr/bin/ffprobe"
+install -m 0755 "$work/chromaprint/src/cmd/fpcalc" "$rootfs/usr/bin/fpcalc"
+for tool in ffprobe fpcalc; do
+	"${cross}strip" "$rootfs/usr/bin/$tool"
+	if "${cross}readelf" -d "$rootfs/usr/bin/$tool" | grep -q NEEDED; then
+		echo "build-image-tools: $tool is dynamically linked" >&2
+		exit 1
+	fi
+done
+
+libc_package=libc6-dev
+[ -z "$cross" ] || libc_package=libc6-dev-$debarch-cross
+glibc=$(dpkg-query -W -f '${Version}' "$libc_package" 2>/dev/null || echo unknown)
+gcc_version=$(${cross}gcc -dumpversion)
+{
+	printf '/usr/bin/ffprobe\tffmpeg\t%s\tLGPL-2.1-or-later\n' "$ffmpeg_version"
+	printf '/usr/bin/ffprobe\tglibc (static)\t%s\tLGPL-2.1-or-later\n' "$glibc"
+	printf '/usr/bin/fpcalc\tchromaprint\t%s\tMIT\n' "$chromaprint_version"
+	printf '/usr/bin/fpcalc\tchromaprint internal avresample (from FFmpeg)\t%s\tLGPL-2.1-or-later\n' "$chromaprint_version"
+	printf '/usr/bin/fpcalc\tffmpeg (libavformat, libavcodec, libavutil)\t%s\tLGPL-2.1-or-later\n' "$ffmpeg_version"
+	printf '/usr/bin/fpcalc\tglibc (static)\t%s\tLGPL-2.1-or-later\n' "$glibc"
+	printf '/usr/bin/fpcalc\tlibstdc++ and libgcc (static)\t%s\tGPL-3.0-or-later WITH GCC-exception-3.1\n' "$gcc_version"
+} >"$work/components.tsv"
+
+awk -F'\t' -v OFS='\t' -v allowed="$allowed" '
+	BEGIN {
+		while ((getline line < allowed) > 0) {
+			if (line ~ /^#/ || line == "") continue
+			ok[line] = 1
+		}
+	}
+	{
+		verdict = ($4 in ok) ? "allowed" : "blocked"
+		if (verdict == "blocked") {
+			print "build-image-tools: blocked licence for " $2 " " $3 ": " $4 > "/dev/stderr"
+			failed = 1
+		}
+		print $1, $2, $3, $4, verdict
+	}
+	END { exit failed }
+' "$work/components.tsv" >"$report"
+echo "build-image-tools: built static ffprobe $ffmpeg_version and fpcalc $chromaprint_version for $arch"

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# The web and Go stages run on the build platform and cross-compile, so only
-# the Alpine tools stage runs per target platform (DEP-040, DEP-044).
+# Every build stage runs on the build platform and cross-compiles, so each
+# target platform builds at native speed (DEP-040, DEP-044).
 FROM --platform=$BUILDPLATFORM node:24.22.3-bookworm-slim AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
@@ -9,18 +9,29 @@ COPY api /src/api
 COPY web ./
 RUN npm run build
 
-# Bundled native tools (DEP-041, ARC-055): ffprobe and fpcalc from the pinned
-# Alpine base, copied with exactly the shared libraries they load. The script
-# fails the build when any copied file carries a licence that is not cleared
-# for AGPL-3.0 distribution (RDM-024), so such a tool is never shipped.
-FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 AS tools
-RUN apk add --no-cache 'ffmpeg~8.0' 'chromaprint~1.6'
-COPY build/licenses/allowed.txt /tmp/allowed.txt
-COPY scripts/image-bundle-tools /usr/local/bin/image-bundle-tools
+# Bundled native tools (DEP-041, ARC-055): statically linked ffprobe and fpcalc
+# cross-compiled on the build platform from pinned, checksummed releases.
+# FFmpeg is LGPL-only with native components and no external libraries; the
+# script fails the build on any licence that is not cleared for AGPL-3.0
+# distribution (RDM-024), so such a tool is never shipped.
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS tools
+ARG BUILDARCH
+ARG TARGETARCH
 RUN set -eu; \
-    image-bundle-tools /out/rootfs /out/bundled-tools.tsv /tmp/allowed.txt ffprobe fpcalc; \
-    ffprobe -hide_banner -version >/dev/null; \
-    fpcalc -version >/dev/null; \
+    case "$TARGETARCH" in amd64) cross=amd64 ;; arm64) cross=arm64 ;; arm) cross=armhf ;; *) cross= ;; esac; \
+    packages="build-essential cmake pkg-config xz-utils"; \
+    if [ "$TARGETARCH" != "$BUILDARCH" ] && [ -n "$cross" ]; then packages="$packages crossbuild-essential-$cross"; fi; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends $packages; \
+    rm -rf /var/lib/apt/lists/*
+ADD --checksum=sha256:4ac09a40b68b0d5328c195b264ed92021d821bfc26dfba80c3be25c47aec2e3a \
+    https://ffmpeg.org/releases/ffmpeg-8.0.4.tar.xz /src/tools/
+ADD --checksum=sha256:d54ada62c16b2db396d3251ec54fc7a58909c163131a1cfcf7fa6407dbc14360 \
+    https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-1.6.2.tar.gz /src/tools/
+COPY build/licenses/allowed.txt /src/allowed.txt
+COPY scripts/build-image-tools /usr/local/bin/build-image-tools
+RUN set -eu; \
+    build-image-tools "$TARGETARCH" /src/tools /out/rootfs /out/bundled-tools.tsv /src/allowed.txt; \
     mkdir -p /out/rootfs/data /out/rootfs/tmp; \
     chown 65532:65532 /out/rootfs/data; \
     chmod 0750 /out/rootfs/data; \
@@ -58,7 +69,7 @@ RUN ./scripts/check-licenses /out/licenses /tmp/bundled-tools.tsv
 
 FROM scratch
 COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-# Tools, their libraries, a 65532-owned /data and a sticky world-writable /tmp.
+# Static tools, a 65532-owned /data and a sticky world-writable /tmp.
 COPY --from=tools /out/rootfs/ /
 COPY --from=go /out/licenses /usr/share/licenses/bonnyread
 COPY --from=go /out/bonnyread /bonnyread

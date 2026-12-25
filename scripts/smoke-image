@@ -52,6 +52,40 @@ awk '$6 == "tmp/" && $1 == "drwxrwxrwt" { found = 1 } END { exit !found }' "$wor
 docker run --rm --platform "$platform" --read-only --entrypoint /usr/bin/ffprobe "$image" -hide_banner -version | head -n 1
 docker run --rm --platform "$platform" --read-only --entrypoint /usr/bin/fpcalc "$image" -version
 
+# The tools decode real input: 10 s of 16-bit mono noise as a WAV file.
+# shellcheck disable=SC2059 # the format is the escaped bytes
+le32() {
+	printf "$(printf '\\%03o\\%03o\\%03o\\%03o' $(($1 & 255)) $(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24 & 255)))"
+}
+# shellcheck disable=SC2059
+le16() {
+	printf "$(printf '\\%03o\\%03o' $(($1 & 255)) $(($1 >> 8 & 255)))"
+}
+mkdir -p "$work/sample"
+samples=$((11025 * 10))
+{
+	printf 'RIFF'
+	le32 $((36 + samples * 2))
+	printf 'WAVEfmt '
+	le32 16
+	le16 1
+	le16 1
+	le32 11025
+	le32 22050
+	le16 2
+	le16 16
+	printf 'data'
+	le32 $((samples * 2))
+	head -c $((samples * 2)) /dev/urandom
+} >"$work/sample/noise.wav"
+chmod 0755 "$work/sample"
+chmod 0644 "$work/sample/noise.wav"
+stream=$(docker run --rm --platform "$platform" --read-only -v "$work/sample:/sample:ro" --entrypoint /usr/bin/ffprobe "$image" \
+	-v error -show_entries stream=codec_name,sample_rate -of csv=p=0 /sample/noise.wav)
+[ "$stream" = "pcm_s16le,11025" ] || fail "ffprobe reported $stream for the WAV sample"
+docker run --rm --platform "$platform" --read-only -v "$work/sample:/sample:ro" --entrypoint /usr/bin/fpcalc "$image" \
+	-json /sample/noise.wav | grep -q '"fingerprint"' || fail "fpcalc produced no fingerprint for the WAV sample"
+
 # The core needs only placeholder upstreams and secrets to become live.
 mkdir -p "$work/secrets"
 printf 'smoke-indexer-key\n' >"$work/secrets/indexer"

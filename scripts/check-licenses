@@ -8,7 +8,7 @@
 # build/licenses/go-overrides.tsv and fails unless every licence is listed in
 # build/licenses/allowed.txt. It writes OUT_DIR/go-modules.csv, the licence
 # texts under OUT_DIR/go/ and OUT_DIR/REPORT.md. When BUNDLED_TOOLS_TSV (the
-# report written by scripts/image-bundle-tools) is given, those packages are
+# report written by scripts/build-image-tools) is given, those packages are
 # checked against the same list and included in the report.
 #
 # GO_LICENSES overrides the go-licenses command.
@@ -112,7 +112,7 @@ fi
 		echo "|---|---|---|---|"
 		awk -F'\t' '{ print "| " $2 " | " $3 " | " $4 " | " $5 " |" }' "$tools" | sort -u
 		echo
-		echo "Packages come from the pinned Alpine base in the Dockerfile; their sources are published at https://gitlab.alpinelinux.org/alpine/aports for the versions listed."
+		echo "scripts/build-image-tools builds these statically from pinned, checksummed upstream releases: FFmpeg from https://ffmpeg.org/releases/ (LGPL-only configuration, no external libraries) and chromaprint from https://github.com/acoustid/chromaprint/releases. The configure flags are in that script."
 	fi
 } >"$out/REPORT.md"
 
