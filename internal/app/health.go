@@ -67,6 +67,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		metadataSourceCheck{app: app},
 		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},
+		eventLogLagCheck{app: app},
 	}
 	checks = append(checks, app.platformChecks(config, listRoots)...)
 	if app.notifications != nil {

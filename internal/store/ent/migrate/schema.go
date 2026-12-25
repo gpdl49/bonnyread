@@ -885,12 +885,22 @@ var (
 		{Name: "topic", Type: field.TypeString},
 		{Name: "data", Type: field.TypeJSON},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "txid", Type: field.TypeInt64, Nullable: true},
+		{Name: "audience", Type: field.TypeJSON, Nullable: true},
+		{Name: "origin_node", Type: field.TypeString, Default: ""},
 	}
 	// EventsTable holds the schema information for the "events" table.
 	EventsTable = &schema.Table{
 		Name:       "events",
 		Columns:    EventsColumns,
 		PrimaryKey: []*schema.Column{EventsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "event_txid_id",
+				Unique:  false,
+				Columns: []*schema.Column{EventsColumns[5], EventsColumns[0]},
+			},
+		},
 	}
 	// ExternalIdsColumns holds the columns for the "external_ids" table.
 	ExternalIdsColumns = []*schema.Column{

@@ -74,11 +74,11 @@ func (l *streamLimiter) revoke(token string) {
 func (s *server) StreamEvents(ctx context.Context, req gen.StreamEventsRequestObject) (gen.StreamEventsResponseObject, error) {
 	stream := eventStream{server: s, ctx: ctx}
 	if req.Params.LastEventID != nil {
-		id, err := strconv.ParseInt(*req.Params.LastEventID, 10, 64)
-		if err != nil || id < 0 {
-			return nil, &Problem{Status: 400, Code: "validation_failed", Detail: "Last-Event-ID must be a nonnegative 64-bit integer."}
+		id := *req.Params.LastEventID
+		if !validEventID(id) {
+			return nil, &Problem{Status: 400, Code: "validation_failed", Detail: "Last-Event-ID must be an event ID from this stream."}
 		}
-		stream.resume = &id
+		stream.resume = id
 	}
 	if req.Params.Topics != nil {
 		stream.topics = make(map[string]bool)
@@ -94,8 +94,15 @@ func (s *server) StreamEvents(ctx context.Context, req gen.StreamEventsRequestOb
 type eventStream struct {
 	*server
 	ctx    context.Context
-	resume *int64
+	resume string
 	topics map[string]bool
+}
+
+func (s eventStream) log() EventLog {
+	if log, ok := s.backend.(EventLog); ok {
+		return log
+	}
+	return legacyEventLog{s.backend}
 }
 
 func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
@@ -106,21 +113,10 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 		return &Problem{Status: 429, Code: "rate_limited", Detail: "Too many open event streams."}
 	}
 	defer release()
-	oldest, newest, err := s.backend.EventBounds(s.ctx)
+	log := s.log()
+	cursor, reset, err := log.EventStart(s.ctx, s.resume)
 	if err != nil {
 		return err
-	}
-	if oldest < 0 || newest < oldest {
-		return errors.New("backend returned invalid event bounds")
-	}
-	cursor := newest
-	reset := false
-	if s.resume != nil {
-		if *s.resume < oldest-1 || *s.resume > newest {
-			reset = true
-		} else {
-			cursor = *s.resume
-		}
 	}
 
 	controller := http.NewResponseController(w)
@@ -155,7 +151,7 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 		_ = controller.SetWriteDeadline(time.Time{})
 		return true
 	}
-	if !send("retry: 3000\n\n") || (reset && !send("id: %d\nevent: reset\ndata: {\"type\":\"reset\"}\n\n", cursor)) {
+	if !send("retry: 3000\n\n") || (reset && !send("id: %s\nevent: reset\ndata: {\"type\":\"reset\"}\n\n", cursor)) {
 		return nil
 	}
 	poll := time.NewTicker(s.poll)
@@ -163,16 +159,20 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 	heartbeat := time.NewTicker(s.heartbeat)
 	defer heartbeat.Stop()
 	for s.ctx.Err() == nil {
-		events, err := s.backend.EventsAfter(s.ctx, cursor, eventBatch)
+		changed := log.EventsChanged()
+		events, err := log.EventsAfterCursor(s.ctx, cursor, eventBatch)
 		if err != nil {
 			return nil
 		}
 		for _, event := range events {
-			if s.ctx.Err() != nil || event.ID <= cursor {
+			if s.ctx.Err() != nil || event.Cursor == "" || event.Cursor == cursor {
 				return nil
 			}
-			cursor = event.ID
+			cursor = event.Cursor
 			if s.topics != nil && !s.topics[event.Topic] {
+				continue
+			}
+			if event.Permission != "" && !info.principal.Can(event.Permission) {
 				continue
 			}
 			switch event.Type {
@@ -185,8 +185,8 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			}
 			// principal.changed goes only to the affected user's streams, which
 			// then end so the client re-authenticates (API-062).
-			changed := event.Type == "principal.changed"
-			if changed {
+			principalChanged := event.Type == "principal.changed"
+			if principalChanged {
 				var target struct {
 					UserID string `json:"userId"`
 				}
@@ -222,7 +222,7 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			if err := json.Compact(&payload, event.Data); err != nil {
 				return nil
 			}
-			if !send("id: %d\nevent: %s\ndata: %s\n\n", event.ID, event.Type, payload.Bytes()) || changed {
+			if !send("id: %s\nevent: %s\ndata: %s\n\n", event.Cursor, event.Type, payload.Bytes()) || principalChanged {
 				return nil
 			}
 		}
@@ -249,6 +249,8 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 				return nil
 			case <-poll.C:
 				waiting = false
+			case <-changed:
+				waiting = false
 			case <-heartbeat.C:
 				if !s.heartbeatFrame(info, send) {
 					return nil
@@ -265,4 +267,63 @@ func (s eventStream) heartbeatFrame(info requestInfo, send func(string, ...any) 
 	principal, err := s.backend.Authenticate(s.ctx, info.principal.CredentialKind, info.token)
 	return err == nil && principal.Authenticated() && principal.UserID == info.principal.UserID &&
 		!principal.TOTPEnrolmentRequired && send(": heartbeat\n\n")
+}
+
+// legacyEventLog adapts a backend's integer event IDs to EventLog.
+type legacyEventLog struct{ backend Backend }
+
+func (l legacyEventLog) EventStart(ctx context.Context, lastEventID string) (string, bool, error) {
+	oldest, newest, err := l.backend.EventBounds(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	if oldest < 0 || newest < oldest {
+		return "", false, errors.New("backend returned invalid event bounds")
+	}
+	if lastEventID == "" {
+		return strconv.FormatInt(newest, 10), false, nil
+	}
+	id, err := strconv.ParseInt(lastEventID, 10, 64)
+	if err != nil || id < oldest-1 || id > newest {
+		return strconv.FormatInt(newest, 10), true, nil
+	}
+	return lastEventID, false, nil
+}
+
+func (l legacyEventLog) EventsAfterCursor(ctx context.Context, cursor string, limit int) ([]Event, error) {
+	after, err := strconv.ParseInt(cursor, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	events, err := l.backend.EventsAfter(ctx, after, limit)
+	for i := range events {
+		if events[i].ID <= after {
+			return events[:i], errors.New("backend returned an event out of order")
+		}
+		after = events[i].ID
+		events[i].Cursor = strconv.FormatInt(events[i].ID, 10)
+	}
+	return events, err
+}
+
+func (legacyEventLog) EventsChanged() <-chan struct{} { return nil }
+
+// validEventID accepts the decimal cursor shapes a stream sends: a
+// nonnegative 64-bit sequence, or a positive 64-bit transaction ID followed
+// by a 19-digit sequence (PLT-068).
+func validEventID(id string) bool {
+	if id == "" || strings.Trim(id, "0123456789") != "" {
+		return false
+	}
+	const seqDigits = 19
+	if len(id) <= seqDigits {
+		_, err := strconv.ParseInt(id, 10, 64)
+		return err == nil
+	}
+	txid, err := strconv.ParseInt(id[:len(id)-seqDigits], 10, 64)
+	if err != nil || txid <= 0 {
+		return false
+	}
+	_, err = strconv.ParseInt(id[len(id)-seqDigits:], 10, 64)
+	return err == nil
 }

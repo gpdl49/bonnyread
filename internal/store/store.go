@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync/atomic"
 	"time"
 
 	"entgo.io/ent/dialect"
@@ -30,12 +29,17 @@ var ErrStaleClaim = errors.New("stale River job claim")
 type Store struct {
 	State    *State
 	postgres *pgxpool.Pool
-	// listening is true while ListenWatchers holds its LISTEN subscriptions.
-	listening atomic.Bool
-	Catalog   *ent.Client
-	Queue     *river.Client[*sql.Tx]
+	Catalog  *ent.Client
+	Queue    *river.Client[*sql.Tx]
 	// OnPublish participates in the caller's outbox transaction. Set before workers start.
 	OnPublish func(context.Context, *Tx, *ent.Event) error
+	// NodeID is recorded as each change-log row's origin node (PLT-067).
+	NodeID string
+	// Audience derives a change's ACL metadata when the publisher does not
+	// pass one (PLT-067). Set before workers start.
+	Audience func(topic, kind string, payload json.RawMessage) *Audience
+
+	bells doorbells
 }
 
 // State holds the database and its shutdown and snapshot operations.
@@ -122,6 +126,11 @@ type Tx struct {
 	Catalog   *ent.Client
 	onPublish func(context.Context, *Tx, *ent.Event) error
 	postgres  bool
+	node      string
+	audience  func(topic, kind string, payload json.RawMessage) *Audience
+	// txid caches pg_current_xact_id() once the transaction publishes.
+	txid int64
+	rung bool
 }
 
 func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
@@ -141,7 +150,8 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 		}
 	}
 	driver := transactionDriver{entsql.NewDriver(engine, entsql.Conn{ExecQuerier: tx})}
-	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver)), onPublish: store.OnPublish, postgres: store.IsPostgres()}); err != nil {
+	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver)), onPublish: store.OnPublish,
+		postgres: store.IsPostgres(), node: store.NodeID, audience: store.Audience}); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -249,11 +259,37 @@ func Complete[T river.JobArgs](ctx context.Context, store *Store, claim Fence, j
 }
 
 func (tx *Tx) Publish(ctx context.Context, topic, kind string, payload any) error {
+	return tx.PublishFor(ctx, topic, kind, payload, nil)
+}
+
+// PublishFor appends a change-log row in the transaction (PLT-063, PLT-067).
+// A nil audience uses the store's Audience rule for the topic and type. On
+// PostgreSQL the row records the transaction ID for ordered delivery and the
+// commit rings the bonnyread_events doorbell (PLT-068–069).
+func (tx *Tx) PublishFor(ctx context.Context, topic, kind string, payload any, audience *Audience) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	create := tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body)
+	if audience == nil && tx.audience != nil {
+		audience = tx.audience(topic, kind, body)
+	}
+	create := tx.Catalog.Event.Create().SetType(kind).SetTopic(topic).SetData(body).SetOriginNode(tx.node)
+	if audience != nil {
+		acl, err := json.Marshal(audience)
+		if err != nil {
+			return err
+		}
+		create.SetAudience(acl)
+	}
+	if tx.postgres {
+		if tx.txid == 0 {
+			if err := tx.SQL.QueryRowContext(ctx, "SELECT pg_current_xact_id()::text::bigint").Scan(&tx.txid); err != nil {
+				return err
+			}
+		}
+		create.SetTxid(tx.txid)
+	}
 	if tx.onPublish == nil {
 		err = create.Exec(ctx)
 	} else {
@@ -265,6 +301,13 @@ func (tx *Tx) Publish(ctx context.Context, topic, kind string, payload any) erro
 	}
 	if err != nil {
 		return err
+	}
+	if tx.postgres && !tx.rung {
+		// PostgreSQL delivers the notice at commit and drops it on rollback.
+		if _, err := tx.SQL.ExecContext(ctx, "SELECT pg_notify($1, current_schema())", EventsChannel); err != nil {
+			return err
+		}
+		tx.rung = true
 	}
 	if tx.postgres && topic == "root_folders" {
 		_, err = tx.SQL.ExecContext(ctx, "SELECT pg_notify($1, current_schema())", WatchRootsChannel)

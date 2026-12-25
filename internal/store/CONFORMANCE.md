@@ -45,6 +45,7 @@ the same SQLite write transaction, including rows from before dedupe was added.
 | Row claims | `TestRowClaim...`, `TestClearanceClaimSerializesHostAndRespectsSolverCapacity`, `TestPostgresClearanceClaimAcrossNodes` | PLT-062 with two connection pools acting as nodes: one holder at a time, waiters skip completed work, the holder re-reads after claiming, an expired claim is taken over, a stale holder cannot release its successor, a waiter returns at its deadline, a cancelled holder releases and a capacity guard spans rows. Solver clearance uses this claim. Tracker login (ACQ-120) has no session row yet. |
 | Schedules | `TestPlatformStoreConformance/periodic_schedule`, `TestPlatformIndexerScheduleHandover` | River enqueues one periodic execution. The persisted RSS dispatcher coalesces an overdue schedule, leaves future work alone and advances a due row even when an existing RSS job absorbs the enqueue. PostgreSQL runs successive dispatches on different nodes. |
 | Rate limits | `TestIndexerBudgetAcrossConnectionsAndRestart`, `TestPlatformIndexerCooldownAndReservedQuota` | Query and grab budget accounting, slot spacing, RSS quota reservation and cooldown are visible across connections. Query and grab usage persists across reopen. |
+| Change log | `TestPostgresChangeLogOutOfOrderCommit`, `TestPostgresChangeTailerWakesOnDoorbell`, `TestChangeLogSQLiteOrderAuditAndBounds`, `TestPlatformChangeLogResumeAndLag`, `TestEventStreamUsesOpaqueCursorsAndWakes` | PLT-067–070. Two stores write out of order: a writer that took a lower sequence commits after a later one. Neither node delivers the later row until the earlier commits, then both deliver them in `(txid, seq)` order, and an SSE ID from one node resumes on the other. A commit on one node rings `bonnyread_events` on the other and its tailer delivers the row. An open writer holding back a commit raises `platform.event_log_lag`, which clears after it ends. Rows record origin node and audience permission; streams skip changes whose permission the principal lacks. SQLite orders by sequence alone and reports no lag. |
 
 The existing `go` and `postgres` jobs in the Check workflow run these tests
 with the race detector. The latter provisions PostgreSQL 15. For a local
@@ -54,7 +55,7 @@ whose user can create schemas. The PostgreSQL cases skip when it is unset.
 ```sh
 go test -race -count=1 ./internal/store ./internal/app ./internal/libraryscan \
   ./internal/claim ./internal/httpx/settings \
-  -run 'TestRowClaim|Test(PostgresClearance|ClearanceClaim)|TestPlatform(Store|Concurrent|Workflow|Indexer)|Test(SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross)'
+  -run 'TestRowClaim|Test(PostgresClearance|ClearanceClaim)|TestPlatform(Store|Concurrent|Workflow|Indexer|ChangeLog)|Test(SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross|PostgresChange|ChangeLog)'
 ```
 
 These checks cover the current River, watcher and indexer implementations.
@@ -65,6 +66,20 @@ limiter stores spacing and cooldown on SQLite and uses caller-supplied time.
 SQLite watcher leases likewise use a node-local clock. River row claims and
 attempt fencing guard persisted effects, while jobs for the same subject on
 different PostgreSQL workers can overlap before a fenced write (PLT-033).
+
+### Change-log delivery
+
+The PostgreSQL watermark is `pg_snapshot_xmin(pg_current_snapshot())`, which
+covers every transaction on the server, including other databases. A
+long-running transaction anywhere on the server therefore delays SSE delivery
+without losing rows; `platform.event_log_lag` and
+`bonnyread_event_log_lag_seconds` report it. `txid` is stored as a `bigint`
+holding the 64-bit `pg_current_xact_id()` value. Catalog writes still take
+the shared row lock in `store.Transact`, so publishes through it commit in
+sequence order today; the watermark keeps delivery safe for writers that do
+not take that lock. SSE IDs stay decimal strings: a bare sequence on SQLite
+and for rows written before this change, otherwise the transaction ID
+followed by a 19-digit sequence.
 
 ## E1.5 and E1.6 upgrade and copy checks
 

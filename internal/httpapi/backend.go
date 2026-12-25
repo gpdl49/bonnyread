@@ -86,6 +86,29 @@ type Event struct {
 	Type  string
 	Topic string
 	Data  json.RawMessage
+	// Cursor is the opaque SSE event ID. Backends without an EventLog leave
+	// it empty and the stream uses ID.
+	Cursor string
+	// Permission is the change's audience permission, when recorded
+	// (PLT-067). A stream skips the change unless the principal holds it;
+	// the backend's EventScope still decides finer visibility.
+	Permission string
+}
+
+// EventLog is the change-log reader a backend may provide instead of
+// EventsAfter and EventBounds. Its cursors are opaque decimal strings that
+// are valid on every node (PLT-068).
+type EventLog interface {
+	// EventStart returns the cursor a stream starts after. lastEventID is
+	// empty for a new stream. reset reports that the client's position is
+	// no longer retained or is unknown, so it must refetch (PLT-070).
+	EventStart(ctx context.Context, lastEventID string) (cursor string, reset bool, err error)
+	// EventsAfterCursor returns deliverable changes after cursor in order,
+	// each with Cursor set.
+	EventsAfterCursor(ctx context.Context, cursor string, limit int) ([]Event, error)
+	// EventsChanged returns a channel closed when new changes may be
+	// available on this node. Streams still poll as a backstop.
+	EventsChanged() <-chan struct{}
 }
 
 type Backend interface {

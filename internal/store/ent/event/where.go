@@ -69,6 +69,16 @@ func CreatedAt(v time.Time) predicate.Event {
 	return predicate.Event(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// Txid applies equality check predicate on the "txid" field. It's identical to TxidEQ.
+func Txid(v int64) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldTxid, v))
+}
+
+// OriginNode applies equality check predicate on the "origin_node" field. It's identical to OriginNodeEQ.
+func OriginNode(v string) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldOriginNode, v))
+}
+
 // TypeEQ applies the EQ predicate on the "type" field.
 func TypeEQ(v string) predicate.Event {
 	return predicate.Event(sql.FieldEQ(FieldType, v))
@@ -237,6 +247,131 @@ func CreatedAtLT(v time.Time) predicate.Event {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.Event {
 	return predicate.Event(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// TxidEQ applies the EQ predicate on the "txid" field.
+func TxidEQ(v int64) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldTxid, v))
+}
+
+// TxidNEQ applies the NEQ predicate on the "txid" field.
+func TxidNEQ(v int64) predicate.Event {
+	return predicate.Event(sql.FieldNEQ(FieldTxid, v))
+}
+
+// TxidIn applies the In predicate on the "txid" field.
+func TxidIn(vs ...int64) predicate.Event {
+	return predicate.Event(sql.FieldIn(FieldTxid, vs...))
+}
+
+// TxidNotIn applies the NotIn predicate on the "txid" field.
+func TxidNotIn(vs ...int64) predicate.Event {
+	return predicate.Event(sql.FieldNotIn(FieldTxid, vs...))
+}
+
+// TxidGT applies the GT predicate on the "txid" field.
+func TxidGT(v int64) predicate.Event {
+	return predicate.Event(sql.FieldGT(FieldTxid, v))
+}
+
+// TxidGTE applies the GTE predicate on the "txid" field.
+func TxidGTE(v int64) predicate.Event {
+	return predicate.Event(sql.FieldGTE(FieldTxid, v))
+}
+
+// TxidLT applies the LT predicate on the "txid" field.
+func TxidLT(v int64) predicate.Event {
+	return predicate.Event(sql.FieldLT(FieldTxid, v))
+}
+
+// TxidLTE applies the LTE predicate on the "txid" field.
+func TxidLTE(v int64) predicate.Event {
+	return predicate.Event(sql.FieldLTE(FieldTxid, v))
+}
+
+// TxidIsNil applies the IsNil predicate on the "txid" field.
+func TxidIsNil() predicate.Event {
+	return predicate.Event(sql.FieldIsNull(FieldTxid))
+}
+
+// TxidNotNil applies the NotNil predicate on the "txid" field.
+func TxidNotNil() predicate.Event {
+	return predicate.Event(sql.FieldNotNull(FieldTxid))
+}
+
+// AudienceIsNil applies the IsNil predicate on the "audience" field.
+func AudienceIsNil() predicate.Event {
+	return predicate.Event(sql.FieldIsNull(FieldAudience))
+}
+
+// AudienceNotNil applies the NotNil predicate on the "audience" field.
+func AudienceNotNil() predicate.Event {
+	return predicate.Event(sql.FieldNotNull(FieldAudience))
+}
+
+// OriginNodeEQ applies the EQ predicate on the "origin_node" field.
+func OriginNodeEQ(v string) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldOriginNode, v))
+}
+
+// OriginNodeNEQ applies the NEQ predicate on the "origin_node" field.
+func OriginNodeNEQ(v string) predicate.Event {
+	return predicate.Event(sql.FieldNEQ(FieldOriginNode, v))
+}
+
+// OriginNodeIn applies the In predicate on the "origin_node" field.
+func OriginNodeIn(vs ...string) predicate.Event {
+	return predicate.Event(sql.FieldIn(FieldOriginNode, vs...))
+}
+
+// OriginNodeNotIn applies the NotIn predicate on the "origin_node" field.
+func OriginNodeNotIn(vs ...string) predicate.Event {
+	return predicate.Event(sql.FieldNotIn(FieldOriginNode, vs...))
+}
+
+// OriginNodeGT applies the GT predicate on the "origin_node" field.
+func OriginNodeGT(v string) predicate.Event {
+	return predicate.Event(sql.FieldGT(FieldOriginNode, v))
+}
+
+// OriginNodeGTE applies the GTE predicate on the "origin_node" field.
+func OriginNodeGTE(v string) predicate.Event {
+	return predicate.Event(sql.FieldGTE(FieldOriginNode, v))
+}
+
+// OriginNodeLT applies the LT predicate on the "origin_node" field.
+func OriginNodeLT(v string) predicate.Event {
+	return predicate.Event(sql.FieldLT(FieldOriginNode, v))
+}
+
+// OriginNodeLTE applies the LTE predicate on the "origin_node" field.
+func OriginNodeLTE(v string) predicate.Event {
+	return predicate.Event(sql.FieldLTE(FieldOriginNode, v))
+}
+
+// OriginNodeContains applies the Contains predicate on the "origin_node" field.
+func OriginNodeContains(v string) predicate.Event {
+	return predicate.Event(sql.FieldContains(FieldOriginNode, v))
+}
+
+// OriginNodeHasPrefix applies the HasPrefix predicate on the "origin_node" field.
+func OriginNodeHasPrefix(v string) predicate.Event {
+	return predicate.Event(sql.FieldHasPrefix(FieldOriginNode, v))
+}
+
+// OriginNodeHasSuffix applies the HasSuffix predicate on the "origin_node" field.
+func OriginNodeHasSuffix(v string) predicate.Event {
+	return predicate.Event(sql.FieldHasSuffix(FieldOriginNode, v))
+}
+
+// OriginNodeEqualFold applies the EqualFold predicate on the "origin_node" field.
+func OriginNodeEqualFold(v string) predicate.Event {
+	return predicate.Event(sql.FieldEqualFold(FieldOriginNode, v))
+}
+
+// OriginNodeContainsFold applies the ContainsFold predicate on the "origin_node" field.
+func OriginNodeContainsFold(v string) predicate.Event {
+	return predicate.Event(sql.FieldContainsFold(FieldOriginNode, v))
 }
 
 // And groups predicates with the AND operator between them.
