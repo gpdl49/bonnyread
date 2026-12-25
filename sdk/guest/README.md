@@ -82,13 +82,34 @@ The host runs `_initialize` once per instance, and that runs the plug-in's
   freed. It is 1 during a call. Plug-in self-tests can use it to detect a
   host that leaks buffers.
 
+## Host functions
+
+The SDK wraps every host function of import module `bonny` (PLT-147):
+`HTTPDo`, `CaptchaSolve`, `KVGet`/`KVPut`/`KVDelete`, `CacheGet`/`CacheSet`,
+`Settings`, `SessionGet`/`SessionSet` (indexer plug-ins), `Log`,
+`RegexFind`/`RegexReplace`, `HTMLSelect`, `ParseRelease`,
+`ArchiveList`/`ArchiveRead` and `Now`. The host checks every call against the
+plug-in's approved grants. A refused grant, an unconfigured service or a
+failed operation returns a `*HostError`, and the instance stays usable. Use
+the host functions for compute-heavy work such as regex loops and HTML
+parsing: they run outside the guest's per-iteration timeout cost (D27).
+
+Calling convention, for other languages:
+
+- Buffered functions are `name(req_ptr, req_len, out_ptr, out_cap) -> i64`.
+  The request is JSON. The low 32 bits of the result are the response length,
+  with bit 31 marking a UTF-8 error message.
+- A response that fits `out_cap` is already at `out_ptr`. A larger one stays
+  pending on the host. The guest allocates the full length and calls
+  `result_take(ptr, len) -> i32`, which copies it and returns 1. The next host
+  call drops a pending response, so an operation never runs twice.
+- `now_ms() -> i64` returns wall-clock milliseconds.
+- A request or output pointer outside linear memory traps the instance.
+
+Native unit tests set `HostStub` (and `NowStub`) to answer host calls.
+
 ## Limits
 
-- Host functions in import module `bonny`, such as `http_do` and the `kv_*`
-  functions (PLT-147), are not wrapped yet. The P1 host does not provide
-  them. When it does, the SDK will add bindings that follow the retry
-  convention: the guest provides a buffer, the host returns the full length,
-  and the guest retries with a larger buffer if needed.
 - Message schemas for each kind are not part of the SDK. The plug-in
   defines the Go types it passes to `Handle`.
 - Only standard Go builds with `GOOS=wasip1` are covered. TinyGo is
