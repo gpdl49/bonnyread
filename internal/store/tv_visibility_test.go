@@ -32,6 +32,7 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/searches/{searchId}/results":                       {"GET"},
 	"/api/v1/tv/searches/{searchId}/results/{resultId}/grab":       {"POST"},
 	"/api/v1/tv/pack-reservations":                                 {"GET"},
+	"/api/v1/tv/pack-reservations/{reservationId}/retry":           {"POST"},
 	"/api/v1/tv/downloads":                                         {"GET"},
 	"/api/v1/tv/downloads/{downloadId}/retry-import":               {"POST"},
 }

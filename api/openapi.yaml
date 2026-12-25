@@ -993,6 +993,68 @@ paths:
                 $ref: '#/components/schemas/TVPackReservationPage'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/pack-reservations/{reservationId}/retry:
+    parameters:
+      - name: reservationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: retryTVPackReservation
+      tags:
+        - TV acquisition
+      summary: Retry an interrupted TV pack reservation
+      description: |
+        Requires TV import permission on the original reservation root and the current placement.
+        The placement must match the original and the requester must still have TV grab authority.
+        For a reservation with a recorded add intent, retry resumes downloader observation or
+        resumes import of a settled payload using its existing journal when present. It preserves
+        the reservation and its held claims. This operation never submits a new download.
+      x-permission: library:execute:import
+      x-scope:
+        kind: tv
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryTVPackReservation'
+      responses:
+        '202':
+          description: Recovery queued for an existing reservation.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVPackRetryAccepted'
+        '409':
+          description: Recovery is unavailable or a pack job is active.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          description: The reservation changed since the given version.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The idempotency key was reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/tv/downloads:
     get:
       operationId: listTVDownloads
@@ -5969,6 +6031,31 @@ components:
             $ref: '#/components/schemas/TVPackHeldClaim'
         recoveryReason:
           $ref: '#/components/schemas/TVPackRecoveryReason'
+    RetryTVPackReservation:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The reservation's version as last read.
+    TVPackRetryAccepted:
+      type: object
+      required:
+        - reservationId
+        - version
+      properties:
+        reservationId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The reservation version at the time recovery was queued.
     TVPackHeldClaim:
       type: object
       required:

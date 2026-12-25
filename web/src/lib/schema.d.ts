@@ -773,6 +773,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/pack-reservations/{reservationId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry an interrupted TV pack reservation
+         * @description Requires TV import permission on the original reservation root and the current placement.
+         *     The placement must match the original and the requester must still have TV grab authority.
+         *     For a reservation with a recorded add intent, retry resumes downloader observation or
+         *     resumes import of a settled payload using its existing journal when present. It preserves
+         *     the reservation and its held claims. This operation never submits a new download.
+         */
+        post: operations["retryTVPackReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv/downloads": {
         parameters: {
             query?: never;
@@ -3027,6 +3053,22 @@ export interface components {
             /** @description The current claim rows, ordered by episode. An empty array means no claims are held. */
             heldClaims: components["schemas"]["TVPackHeldClaim"][];
             recoveryReason?: components["schemas"]["TVPackRecoveryReason"];
+        };
+        RetryTVPackReservation: {
+            /**
+             * Format: int64
+             * @description The reservation's version as last read.
+             */
+            version: number;
+        };
+        TVPackRetryAccepted: {
+            /** Format: uuid */
+            reservationId: string;
+            /**
+             * Format: int64
+             * @description The reservation version at the time recovery was queued.
+             */
+            version: number;
         };
         TVPackHeldClaim: {
             itemSlotId: components["schemas"]["TVCatalogID"];
@@ -5770,6 +5812,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TVPackReservationPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    retryTVPackReservation: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetryTVPackReservation"];
+            };
+        };
+        responses: {
+            /** @description Recovery queued for an existing reservation. */
+            202: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVPackRetryAccepted"];
+                };
+            };
+            /** @description Recovery is unavailable or a pack job is active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The reservation changed since the given version. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             default: components["responses"]["Problem"];

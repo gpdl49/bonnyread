@@ -194,6 +194,14 @@ func authorizeTVPackGrab(ctx context.Context, catalog *ent.Client, placementID i
 }
 
 func currentTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester string, target httpapi.Target) (context.Context, error) {
+	current, err := reloadTVPackPrincipal(ctx, catalog, requester)
+	if err != nil {
+		return ctx, err
+	}
+	return current, authorizeTarget(current, tvGrabPermission, target)
+}
+
+func reloadTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester string) (context.Context, error) {
 	user, err := catalog.User.Get(ctx, requester)
 	if ent.IsNotFound(err) || err == nil && user.Disabled {
 		return ctx, errTVPackUnavailable
@@ -206,8 +214,7 @@ func currentTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester 
 		return ctx, err
 	}
 	assignments, grants := scopedAssignments(user, rows)
-	ctx = httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: user.ID, Grants: grants, Assignments: assignments})
-	return ctx, authorizeTarget(ctx, tvGrabPermission, target)
+	return httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: user.ID, Grants: grants, Assignments: assignments}), nil
 }
 
 func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release, ownGrabID string) error {

@@ -25,11 +25,13 @@ import (
 
 var errTVPackPayload = errors.New("TV pack requires the exact settled NZBFast payload")
 
-type tvPackImportArgs tvPackArgs
+type tvPackImportArgs struct {
+	GrabID string `json:"grabId" river:"unique"`
+}
 
 func (tvPackImportArgs) Kind() string { return "tv_pack_import" }
 
-func (args tvPackImportArgs) InsertOpts() river.InsertOpts { return tvPackArgs(args).InsertOpts() }
+func (tvPackImportArgs) InsertOpts() river.InsertOpts { return tvPackArgs{}.InsertOpts() }
 
 // enqueueTVPackImport is the private handoff for a settled reservation. It can
 // also recreate a job after a full logical restore. Submission never calls it.
