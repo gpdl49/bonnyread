@@ -105,10 +105,21 @@ func TestServiceLifecycle(t *testing.T) {
 	if out, err := serviceCommand(binary, "start"); err != nil {
 		t.Fatalf("start: %v\n%s", err, out)
 	}
-	if !waitLive(listen, true, 2*time.Minute) {
-		t.Fatalf("the service did not become live on %s\n%s", listen, serviceLogs(data))
+	gated := false
+	if runtime.GOOS == "windows" {
+		// The service manager side must work even while the core itself is
+		// gated on Windows: SCM starts it under NT SERVICE\bonnyread with the
+		// configured environment, which the core's own log proves.
+		gated = waitCoreGated(listen, data, 2*time.Minute)
 	}
-	expectStatus(t, binary, "running")
+	if gated {
+		t.Logf("the core started under SCM but stops on Windows: %q (internal/storage); liveness not asserted", windowsCoreGate)
+	} else {
+		if !waitLive(listen, true, 2*time.Minute) {
+			t.Fatalf("the service did not become live on %s\n%s", listen, serviceLogs(data))
+		}
+		expectStatus(t, binary, "running")
+	}
 	if runtime.GOOS == "linux" {
 		socket := filepath.Join(data, "state", "run", "bonnyread.sock")
 		if info, err := os.Stat(socket); err != nil || info.Mode()&os.ModeSocket == 0 {
@@ -116,7 +127,8 @@ func TestServiceLifecycle(t *testing.T) {
 		}
 	}
 
-	if out, err := serviceCommand(binary, "stop"); err != nil {
+	// A gated core may be between SCM restarts, when stop has nothing to stop.
+	if out, err := serviceCommand(binary, "stop"); err != nil && !gated {
 		t.Fatalf("stop: %v\n%s", err, out)
 	}
 	if !waitLive(listen, false, time.Minute) {
@@ -127,9 +139,31 @@ func TestServiceLifecycle(t *testing.T) {
 	}
 	expectStatus(t, binary, "not installed")
 	// Uninstalling keeps the data directory and database (DEP-030).
-	if _, err := os.Stat(filepath.Join(data, "state", "bonnyread.sqlite3")); err != nil {
-		t.Fatalf("database removed with the service: %v", err)
+	kept := filepath.Join(data, "state", "bonnyread.sqlite3")
+	if gated {
+		kept = filepath.Join(data, "logs", "bonnyread.log")
 	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Fatalf("data removed with the service: %v", err)
+	}
+}
+
+// windowsCoreGate is the error the core stops with on Windows until durable
+// SQLite backups are supported there (internal/storage/sqlite_windows.go).
+const windowsCoreGate = "durable SQLite backups are unsupported on Windows"
+
+// waitCoreGated reports whether the Windows service ran the core and the core
+// stopped at windowsCoreGate. It returns false as soon as the core is live.
+func waitCoreGated(listen, data string, limit time.Duration) bool {
+	for deadline := time.Now().Add(limit); time.Now().Before(deadline); time.Sleep(time.Second) {
+		if waitLive(listen, true, time.Second) {
+			return false
+		}
+		if log, err := os.ReadFile(filepath.Join(data, "logs", "bonnyread.log")); err == nil && bytes.Contains(log, []byte(windowsCoreGate)) {
+			return true
+		}
+	}
+	return false
 }
 
 func serviceCommand(binary string, args ...string) (string, error) {
