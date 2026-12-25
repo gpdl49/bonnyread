@@ -106,4 +106,5 @@ GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$TMPDIR/synthetic.wasm"
 The unit tests run natively. They follow the host's call order
 (`bonny_alloc`, write the request, call the operation, read the result,
 `bonny_free`) and use synthetic addresses in place of linear-memory
-pointers. Root `./scripts/check` and CI do not cover this nested module.
+pointers. The `go` job in `.github/workflows/check.yaml` runs these checks;
+root `./scripts/check` does not cover this nested module.
