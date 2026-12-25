@@ -92,6 +92,8 @@ function dashboardReads(principal) {
     '/api/v1/library-groups': [grant('media_management:read'), { items: [] }],
     '/api/v1/root-folders': [grant('media_management:read'), { roots: [] }],
     '/api/v1/backups': [grant('system:manage'), { archives: [] }],
+    '/api/v1/plugins': [grant('system:manage'), { policy: 'signed', plugins: [] }],
+    '/api/v1/plugin-trust-keys': [grant('system:manage'), []],
     '/api/v1/indexers': [grant('indexer:read'), { items: [], nextCursor: null }],
     '/api/v1/notification-event-types': [grant('notification:read'), {
       items: [{ id: 'download.grabbed', version: 'bonnyread.event/1', description: 'A release was sent to the download client.',
@@ -441,7 +443,7 @@ async function expectDashboard(page, api) {
   if (owner) {
     await page.getByRole('link', { name: 'Users', exact: true }).waitFor();
     await page.getByRole('region', { name: 'User accounts' }).getByText('owner (you)').waitFor();
-    expected.push('/api/v1/users', '/api/v1/settings/identity', '/api/v1/auth/oidc-providers', '/api/v1/backups', '/api/v1/indexers');
+    expected.push('/api/v1/users', '/api/v1/settings/identity', '/api/v1/auth/oidc-providers', '/api/v1/backups', '/api/v1/plugins', '/api/v1/plugin-trust-keys', '/api/v1/indexers');
   } else {
     assert.equal(await page.getByRole('link', { name: 'Users', exact: true }).count(), 0);
   }
