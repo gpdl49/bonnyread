@@ -65,6 +65,18 @@ func TestLaunchAgentLogs(t *testing.T) {
 	}
 }
 
+// launchd opens a daemon's log files as its UserName, so they must live
+// where the service account can write.
+func TestLaunchDaemonLogs(t *testing.T) {
+	plan, err := NewPlan(darwin, Options{Scope: ScopeSystem, Executable: "/Applications/Bonnyread.app/Contents/MacOS/bonnyread"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := plan.Config.Option["LogDirectory"]; got != "/Library/Application Support/bonnyread/logs" {
+		t.Fatalf("LogDirectory %v", got)
+	}
+}
+
 func TestSystemdUnitHardening(t *testing.T) {
 	plan, err := NewPlan(linux, Options{DataDir: "/home/media/bonnyread", Executable: "/usr/bin/bonnyread"})
 	if err != nil {
