@@ -210,3 +210,40 @@ func TestValidate(t *testing.T) {
 		t.Fatalf("meta = %+v", r.Meta)
 	}
 }
+
+// TestExtractNested covers the autobrr feed layout, whose tombstones live in
+// a deprecated/ subdirectory. The expected tree ID was computed by Git for
+// the same files; "deprecated-notes" checks Git's directory ordering.
+func TestExtractNested(t *testing.T) {
+	const root = "autobrr-1111111111111111111111111111111111111111/"
+	data := archive(t,
+		entry{name: root, kind: tar.TypeDir},
+		entry{name: root + "d/", kind: tar.TypeDir},
+		entry{name: root + "d/a.yaml", mode: 0o644, kind: tar.TypeReg, data: "a: 1\n"},
+		entry{name: root + "d/deprecated-notes", mode: 0o644, kind: tar.TypeReg, data: "x\n"},
+		entry{name: root + "d/deprecated/", kind: tar.TypeDir},
+		entry{name: root + "d/deprecated/old.yaml", mode: 0o644, kind: tar.TypeReg, data: "old: 3\n"},
+		entry{name: root + "d/z.yaml", mode: 0o644, kind: tar.TypeReg, data: "z: 2\n"},
+	)
+	if _, err := Extract(bytes.NewReader(data), "d"); !errors.Is(err, ErrArchive) {
+		t.Fatalf("flat Extract accepted a subdirectory: %v", err)
+	}
+	files, err := ExtractNested(bytes.NewReader(data), "d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range files {
+		names = append(names, f.Name)
+	}
+	if strings.Join(names, ",") != "a.yaml,deprecated-notes,deprecated/old.yaml,z.yaml" {
+		t.Fatalf("names %v", names)
+	}
+	if err := Verify(files, "7e8061aa2ef65accae1e666a891c3936b905fbd8"); err != nil {
+		t.Fatalf("tree %s: %v", TreeID(files), err)
+	}
+	deeper := archive(t, entry{name: root + "d/deprecated/deeper/x.yaml", mode: 0o644, kind: tar.TypeReg, data: "x"})
+	if _, err := ExtractNested(bytes.NewReader(deeper), "d"); !errors.Is(err, ErrArchive) {
+		t.Fatalf("accepted two levels: %v", err)
+	}
+}

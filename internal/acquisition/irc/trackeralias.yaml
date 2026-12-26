@@ -1,0 +1,54 @@
+# TrackerAlias map (03-acquisition ACQ-057, ACQ-058, OPN-003).
+#
+# bonnyread-authored data: it links the ids one tracker has in each
+# definition source. Name equality is never assumed.
+#   cardigann: file name (without .yml) in Prowlarr/Indexers definitions/v11
+#   irc:       autobrr definition identifier (not the file name)
+#   native:    bonnyread native driver id (P1 natives are not built yet;
+#              the value names the tracker for a later native driver)
+#   torrent_id_extractors: Go regexps over an RSS GUID or info URL; the
+#              named group "id" is the tracker torrent id, matched against
+#              the announce's torrentId so RSS and IRC dedupe (ACQ-140).
+#
+# Checks: internal/acquisition/irc/alias_test.go validates the file and
+# compares the ids with the pinned upstream id lists
+# (internal/acquisition/irc/testdata/upstream-ids.json, refreshed by
+# `go run ./internal/acquisition/irc/cmd/aliasids`).
+aliases:
+  - irc: aither
+    cardigann: aither-api
+    torrent_id_extractors:
+      - '/torrents?/(?:download/)?(?P<id>\d+)'
+  - irc: beyondhd
+    native: beyondhd
+    torrent_id_extractors:
+      - '[?&]id=(?P<id>\d+)'
+      - '/torrents?/(?:download/)?(?:auto\.)?(?P<id>\d+)'
+  - irc: btn
+    native: broadcasthenet
+    torrent_id_extractors:
+      - '[?&]torrentid=(?P<id>\d+)'
+      - '[?&]action=download&id=(?P<id>\d+)'
+  - irc: hdb
+    native: hdbits
+    torrent_id_extractors:
+      - '[?&]id=(?P<id>\d+)'
+  - irc: ipt
+    native: iptorrents
+    torrent_id_extractors:
+      - '/(?:t|download\.php)/(?P<id>\d+)'
+      - '[?&]id=(?P<id>\d+)'
+  - irc: nbl
+    native: nebulance
+    torrent_id_extractors:
+      - '[?&]torrentid=(?P<id>\d+)'
+      - '[?&]id=(?P<id>\d+)'
+  - irc: ptp
+    native: passthepopcorn
+    torrent_id_extractors:
+      - '[?&]torrentid=(?P<id>\d+)'
+  - irc: torrentleech
+    cardigann: torrentleech
+    torrent_id_extractors:
+      - '/torrent/(?P<id>\d+)'
+      - '/download/(?P<id>\d+)/'

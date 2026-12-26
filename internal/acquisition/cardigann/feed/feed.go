@@ -48,6 +48,10 @@ type Source struct {
 	Path    string // directory inside the repository, e.g. definitions/v11
 	Commit  string // full commit SHA-1
 	Tree    string // Git tree object ID of Path at Commit, obtained independently
+	// Nested allows one level of subdirectories below Path (the autobrr
+	// feed keeps tombstones in deprecated/). File names then carry the
+	// subdirectory, e.g. "deprecated/x.yaml".
+	Nested bool
 }
 
 // Validate checks the source shape before any request is made.
@@ -109,7 +113,11 @@ func Fetch(ctx context.Context, client *httpx.Client, origin string, s Source) (
 	if len(data) > MaxArchiveSize {
 		return nil, ErrArchive
 	}
-	files, err := Extract(bytes.NewReader(data), s.Path)
+	extract := Extract
+	if s.Nested {
+		extract = ExtractNested
+	}
+	files, err := extract(bytes.NewReader(data), s.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +130,13 @@ func Fetch(ctx context.Context, client *httpx.Client, origin string, s Source) (
 // Extract reads a GitHub commit tarball (one top-level directory) and returns
 // the regular files directly inside dir. Links, devices and nested
 // directories in dir are rejected, because the pinned tree must be flat.
-func Extract(r io.Reader, dir string) ([]File, error) {
+func Extract(r io.Reader, dir string) ([]File, error) { return extract(r, dir, false) }
+
+// ExtractNested is Extract that also accepts regular files one directory
+// below dir, named "<subdir>/<file>".
+func ExtractNested(r io.Reader, dir string) ([]File, error) { return extract(r, dir, true) }
+
+func extract(r io.Reader, dir string, nested bool) ([]File, error) {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
 		return nil, ErrArchive
@@ -155,6 +169,16 @@ func Extract(r io.Reader, dir string) ([]File, error) {
 			found = true
 			continue
 		}
+		if nested && strings.HasPrefix(rest, dir+"/") {
+			sub := strings.TrimPrefix(rest, dir+"/")
+			if h.Typeflag == tar.TypeDir && !strings.Contains(sub, "/") {
+				continue
+			}
+			if subdir, _, ok := strings.Cut(sub, "/"); ok && strings.TrimSuffix(parent, "/") == dir+"/"+subdir {
+				base = subdir + "/" + base
+				parent = dir + "/"
+			}
+		}
 		if strings.TrimSuffix(parent, "/") != dir {
 			if strings.HasPrefix(rest, dir+"/") {
 				// Something nested below the feed directory.
@@ -185,24 +209,47 @@ func Extract(r io.Reader, dir string) ([]File, error) {
 	return files, nil
 }
 
-// TreeID computes the Git tree object ID of a flat directory of files. The
+// TreeID computes the Git tree object ID of a directory of files. Names
+// may carry one subdirectory ("sub/file"), which becomes a subtree. The
 // files must be sorted by name.
-func TreeID(files []File) string {
-	var tree bytes.Buffer
+func TreeID(files []File) string { return hex.EncodeToString(treeObject(files)) }
+
+func treeObject(files []File) []byte {
+	type entry struct {
+		name, sortKey string
+		mode          string
+		id            []byte
+	}
+	var entries []entry
+	subdirs := map[string][]File{}
 	for _, f := range files {
+		if sub, name, ok := strings.Cut(f.Name, "/"); ok {
+			subdirs[sub] = append(subdirs[sub], File{Name: name, Executable: f.Executable, Data: f.Data})
+			continue
+		}
 		mode := "100644"
 		if f.Executable {
 			mode = "100755"
 		}
-		fmt.Fprintf(&tree, "%s %s%c", mode, f.Name, 0)
-		tree.Write(objectID("blob", f.Data))
+		entries = append(entries, entry{name: f.Name, sortKey: f.Name, mode: mode, id: objectID("blob", f.Data)})
 	}
-	return hex.EncodeToString(objectID("tree", tree.Bytes()))
+	for sub, children := range subdirs {
+		slices.SortFunc(children, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
+		// Git orders a directory as if its name ended in "/".
+		entries = append(entries, entry{name: sub, sortKey: sub + "/", mode: "40000", id: treeObject(children)})
+	}
+	slices.SortFunc(entries, func(a, b entry) int { return strings.Compare(a.sortKey, b.sortKey) })
+	var tree bytes.Buffer
+	for _, e := range entries {
+		fmt.Fprintf(&tree, "%s %s%c", e.mode, e.name, 0)
+		tree.Write(e.id)
+	}
+	return objectID("tree", tree.Bytes())
 }
 
 // Verify checks files against the expected Git tree object ID.
 func Verify(files []File, expected string) error {
-	if !hexID.MatchString(expected) || !slices.IsSortedFunc(files, func(a, b File) int { return strings.Compare(a.Name, b.Name) }) {
+	if !hexID.MatchString(expected) {
 		return ErrTree
 	}
 	if TreeID(files) != expected {

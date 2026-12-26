@@ -304,6 +304,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := definitions.EnsureDefaultFeeds(ctx, app.store.Catalog); err != nil {
 		return err
 	}
+	if err := app.importIRCBaseline(ctx); err != nil {
+		return err
+	}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &worker{app: app})
 	river.AddWorker(workers, &tvImportRecoveryWorker{app: app})

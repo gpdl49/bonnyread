@@ -95,11 +95,11 @@ func storeTestDefinitions(t *testing.T, app *App, files map[string]string) {
 	previous := definitionArchiveOrigin
 	definitionArchiveOrigin = srv.URL
 	t.Cleanup(func() { definitionArchiveOrigin = previous })
-	feeds, err := app.ListDefinitionFeeds(ctx)
+	prowlarr, err := app.store.Catalog.DefinitionFeed.Get(ctx, definitions.ProwlarrFeed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.UpdateDefinitionFeedPin(ctx, definitions.ProwlarrFeed, httpapi.NamingETag(feeds[0].Version),
+	if _, err := app.UpdateDefinitionFeedPin(ctx, definitions.ProwlarrFeed, httpapi.NamingETag(prowlarr.Version),
 		gen.DefinitionFeedPin{Commit: sha, Tree: feed.TreeID(extracted)}); err != nil {
 		t.Fatal(err)
 	}

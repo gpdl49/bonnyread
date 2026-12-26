@@ -24,6 +24,14 @@ type Meta struct {
 	LegacyLinks  []string `json:"legacylinks,omitempty"`
 	Replaces     []string `json:"replaces,omitempty"`
 	RequestDelay float64  `json:"requestDelay,omitempty"`
+	// Tombstone is set for an IRC definition that retires its id (ACQ-051).
+	Tombstone *Tombstone `json:"tombstone,omitempty"`
+}
+
+// Tombstone records why an IRC definition id was retired and its successor.
+type Tombstone struct {
+	Reason  string `json:"reason,omitempty"`
+	AliasOf string `json:"aliasOf,omitempty"`
 }
 
 // Result is the validation outcome of one file. Errors and warnings are
