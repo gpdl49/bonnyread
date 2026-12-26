@@ -101,7 +101,12 @@ func planPlacement(current Snapshot, releaseTitle string, unit unit, layout path
 		if title == "" {
 			title = "TBA"
 		}
-		tv.Episodes = append(tv.Episodes, naming.Episode{Season: current.Season, Number: episode.Number, Title: title})
+		if current.Series.Type == naming.SeriesDaily && episode.AirDate == "" {
+			// A daily file is named by its air date; never guess one.
+			return Placement{}, fmt.Errorf("%w: episode %d has no air date", ErrDestination, episode.Number)
+		}
+		tv.Episodes = append(tv.Episodes, naming.Episode{Season: current.Season, Number: episode.Number, Title: title,
+			Absolute: episode.Absolute, AirDate: episode.AirDate})
 	}
 
 	retire := make(map[string]bool)
@@ -121,8 +126,7 @@ func planPlacement(current Snapshot, releaseTitle string, unit unit, layout path
 	}
 	slices.Sort(planned.Retire)
 
-	templates := naming.TVTemplates{FileStandard: "{Series Title} - S{season:00}E{episode:00} - {Episode Title}"}
-	options := naming.Options{Colon: naming.ColonSmart, Illegal: naming.IllegalReplace}
+	templates, options := current.Templates.WithBuiltIn(), current.Options
 	relative := current.SeriesPath
 	if current.SeasonFolder {
 		folder, _ := naming.RenderTVSubFolder(templates, tv.Series, current.Season, options)
@@ -131,7 +135,10 @@ func planPlacement(current Snapshot, releaseTitle string, unit unit, layout path
 		}
 		relative += "/" + folder
 	}
-	name, _ := naming.RenderTVFile(templates, tv, options, strings.ToLower(path.Ext(unit.source)))
+	name := path.Base(unit.source)
+	if !current.KeepFilename {
+		name, _ = naming.RenderTVFile(templates, tv, options, strings.ToLower(path.Ext(unit.source)))
+	}
 	if !safePath(name) || strings.Contains(name, "/") {
 		return Placement{}, ErrDestination
 	}

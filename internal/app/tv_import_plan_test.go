@@ -11,7 +11,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/oapi-codegen/nullable"
 
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -478,4 +481,85 @@ func TestTVImportPlanRestoredBeforeIO(t *testing.T) {
 	if _, err := f.plan(payload); !errors.Is(err, store.ErrTVDownloadRestored) {
 		t.Errorf("plan a restored download: %v", err)
 	}
+}
+
+// Stored TV schemes resolve per DOM-044: the TitleSlot's override, else the
+// TV root's default, else the built-in scheme (IMP-067).
+func TestTVImportPlanStoredSchemes(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := newTVImportFixture(t, database), t.Context()
+		app := f.app
+		text := func(value string) *string { return &value }
+		tvKind := gen.NamingSchemeInputTV
+		options := gen.NamingOptions{Rename: true, ColonMode: gen.NamingOptionsColonModeDash, IllegalMode: gen.NamingOptionsIllegalModeReplace}
+		rootScheme, err := app.CreateNamingScheme(ctx, gen.NamingSchemeInput{Name: "Compact", Kind: &tvKind, Options: options,
+			Templates: gen.NamingTemplates{ContainerFolder: "{Series Title}", File: "{Series Title} {season:0}x{episode:00}",
+				SeasonFolder: text("S{season:00}")}})
+		f.must(err)
+		if rootScheme.Kind != gen.NamingSchemeKindTV || valueOf(rootScheme.Templates.SeasonFolder) != "S{season:00}" {
+			t.Fatalf("created scheme = %+v", rootScheme)
+		}
+		if _, err := app.CreateNamingScheme(ctx, gen.NamingSchemeInput{Name: "Bad", Kind: &tvKind, Options: options,
+			Templates: gen.NamingTemplates{ContainerFolder: "{Series Title}", File: "{Movie Title}"}}); err == nil {
+			t.Error("a TV scheme with a movie token was saved")
+		}
+		if _, err := app.CreateNamingScheme(ctx, gen.NamingSchemeInput{Name: "Movie with TV fields", Options: options,
+			Templates: gen.NamingTemplates{ContainerFolder: "{Movie Title}", File: "{Movie Title}", FileDaily: text("{Air-Date}")}}); err == nil {
+			t.Error("a movie scheme with a TV template was saved")
+		}
+		listed, err := app.ListNamingSchemes(ctx, "tv")
+		f.must(err)
+		if len(listed.Schemes) != 2 || listed.Schemes[0].Id != builtinTVSchemeID || listed.Schemes[1].Id != rootScheme.Id {
+			t.Errorf("TV schemes = %+v", listed.Schemes)
+		}
+		movies, err := app.ListNamingSchemes(ctx, "")
+		f.must(err)
+		if len(movies.Schemes) != 1 || movies.Schemes[0].Id != builtinMovieSchemeID {
+			t.Errorf("movie schemes = %+v", movies.Schemes)
+		}
+		if _, err := app.SetNamingAssignment(ctx, "", gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(rootScheme.Id)}); err == nil {
+			t.Error("a TV scheme was assigned to the movie root")
+		}
+
+		expect := func(name, want string) {
+			t.Helper()
+			if journal, err := f.planFile(tvImportRelease, tvImportFile); err != nil || journal.LibraryPath != want {
+				t.Errorf("%s: path %q, %v; want %q", name, journal.LibraryPath, err, want)
+			}
+		}
+		expect("built-in", "shows/tvdb-101/Season 1/"+tvImportName)
+		assignment, err := app.SetNamingAssignment(ctx, "tv", gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(rootScheme.Id)})
+		f.must(err)
+		if assignment.EffectiveSchemeId != rootScheme.Id {
+			t.Errorf("assignment = %+v", assignment)
+		}
+		if got, err := app.GetNamingAssignment(ctx, "tv"); err != nil || got.EffectiveSchemeId != rootScheme.Id {
+			t.Errorf("read TV assignment = %+v, %v", got, err)
+		}
+		expect("root default", "shows/tvdb-101/S01/Harbor Signal 1x02.mkv")
+
+		keep, err := app.CreateNamingScheme(ctx, gen.NamingSchemeInput{Name: "Keep names", Kind: &tvKind,
+			Options:   gen.NamingOptions{Rename: false, ColonMode: gen.NamingOptionsColonModeSmart, IllegalMode: gen.NamingOptionsIllegalModeReplace},
+			Templates: gen.NamingTemplates{ContainerFolder: "{Series Title}", File: "{Series Title} - S{season:00}E{episode:00}"}})
+		f.must(err)
+		f.must(f.place.Update().SetNamingSchemeID(keep.Id).Exec(ctx))
+		expect("title slot override with rename off", "shows/tvdb-101/Season 1/"+tvImportFile)
+
+		for _, id := range []string{rootScheme.Id, keep.Id} {
+			var problem *httpapi.Problem
+			if err := app.DeleteNamingScheme(ctx, id); !errors.As(err, &problem) || problem.Code != "naming_scheme_assigned" {
+				t.Errorf("delete assigned scheme %s: %v", id, err)
+			}
+		}
+		movieKind := gen.NamingSchemeInputMovie
+		if _, err := app.ReplaceNamingScheme(ctx, keep.Id, httpapi.NamingETag(keep.Version), gen.NamingSchemeInput{Name: keep.Name, Kind: &movieKind,
+			Options: keep.Options, Templates: keep.Templates}); err == nil {
+			t.Error("a scheme's kind changed")
+		}
+		f.must(f.place.Update().ClearNamingSchemeID().Exec(ctx))
+		_, err = app.SetNamingAssignment(ctx, "tv", gen.NamingAssignmentInput{SchemeId: nullable.NewNullNullable[string]()})
+		f.must(err)
+		expect("reset", "shows/tvdb-101/Season 1/"+tvImportName)
+		f.must(app.DeleteNamingScheme(ctx, keep.Id))
+	})
 }

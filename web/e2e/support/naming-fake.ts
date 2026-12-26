@@ -11,6 +11,12 @@ const builtin: Scheme = {
   options: { rename: true, colonMode: 'smart', illegalMode: 'replace' }
 };
 
+const tvBuiltin: Scheme = {
+  id: 'builtin:tv', kind: 'tv', name: 'Built-in', builtin: true, version: 1,
+  templates: { containerFolder: '{Series Title}', file: '{Series Title} - S{season:00}E{episode:00} - {Episode Title}' },
+  options: { rename: true, colonMode: 'smart', illegalMode: 'replace' }
+};
+
 const samples = [
   { title: 'Lantern Harbor', year: 2024, source: 'sample' as const },
   { title: 'Signal: Northbound', year: 2019, source: 'sample' as const }
@@ -45,7 +51,7 @@ export class FakeNamingAPI {
   add(input: Schema['NamingSchemeInput'], sourcePreset?: Schema['NamingPresetSource']) {
     const now = new Date().toISOString();
     const scheme: Scheme = {
-      id: `ns_fake${this.next++}`, kind: 'movie', builtin: false, version: 1, createdAt: now, updatedAt: now,
+      id: `ns_fake${this.next++}`, kind: input.kind ?? 'movie', builtin: false, version: 1, createdAt: now, updatedAt: now,
       name: input.name, templates: { ...input.templates }, options: { ...input.options },
       ...(sourcePreset ? { sourcePreset } : {})
     };
@@ -53,8 +59,9 @@ export class FakeNamingAPI {
     return scheme;
   }
 
-  private list() {
-    return [builtin, ...[...this.schemes.values()].sort((a, b) => a.name.localeCompare(b.name))];
+  private list(kind: Scheme['kind'] = 'movie') {
+    const stored = [...this.schemes.values()].filter((scheme) => scheme.kind === kind);
+    return [kind === 'tv' ? tvBuiltin : builtin, ...stored.sort((a, b) => a.name.localeCompare(b.name))];
   }
 
   private effective() {
@@ -122,14 +129,15 @@ export class FakeNamingAPI {
     const body = () => request.postDataJSON();
     const etag = (scheme: Scheme) => ({ ETag: `"${scheme.version}"` });
 
-    if (path === '/schemes' && method === 'GET') return json(200, { schemes: this.list() });
+    const kind = url.searchParams.get('kind') === 'tv' ? 'tv' : 'movie';
+    if (path === '/schemes' && method === 'GET') return json(200, { schemes: this.list(kind) });
     if (path === '/schemes' && method === 'POST') {
       const input: Schema['NamingSchemeInput'] = body();
       const issues = this.validate(input);
       if (issues.some((issue) => issue.severity === 'error')) {
         return problem(422, 'invalid_naming_scheme', 'The scheme has validation errors.', { issues });
       }
-      if (this.list().some((scheme) => scheme.name === input.name)) return problem(409, 'conflict', 'A scheme with this name exists.');
+      if (this.list(input.kind ?? 'movie').some((scheme) => scheme.name === input.name)) return problem(409, 'conflict', 'A scheme with this name exists.');
       const scheme = this.add(input);
       return json(201, scheme, etag(scheme));
     }
@@ -153,7 +161,7 @@ export class FakeNamingAPI {
     const match = path.match(/^\/schemes\/([^/]+)$/);
     if (match) {
       const id = decodeURIComponent(match[1]!);
-      const scheme = id === builtin.id ? builtin : this.schemes.get(id);
+      const scheme = id === builtin.id ? builtin : id === tvBuiltin.id ? tvBuiltin : this.schemes.get(id);
       if (!scheme) return problem(404, 'not_found', 'No such scheme.');
       if (method === 'GET') return json(200, scheme, etag(scheme));
       if (scheme.builtin) return problem(405, 'method_not_allowed', 'The built-in scheme is read-only.');
@@ -186,6 +194,9 @@ export class FakeNamingAPI {
         issues,
         samples: samples.map((movie) => ({ ...movie, ...(valid ? this.render(input, movie, '.mkv') : { path: '', warnings: [] }) }))
       });
+    }
+    if (path === '/assignment' && kind === 'tv') {
+      return json(200, { scope: 'root_folder', schemeId: null, effectiveSchemeId: tvBuiltin.id });
     }
     if (path === '/assignment') {
       if (method === 'PUT') {

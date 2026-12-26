@@ -61,7 +61,7 @@ func TestRootFolderUpgradeFromAB28FB1(t *testing.T) {
 	if len(sizes) != 2 || sizes[root.ID] != 42 || sizes[legacyRootID] != 84 {
 		t.Fatalf("upgraded files by root = %v", sizes)
 	}
-	selected, err := app.GetNamingAssignment(ctx)
+	selected, err := app.GetNamingAssignment(ctx, "")
 	if err != nil || !selected.SchemeId.IsNull() {
 		t.Fatalf("assignment after upgrade = %+v, %v", selected, err)
 	}

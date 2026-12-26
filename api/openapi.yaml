@@ -4164,8 +4164,10 @@ paths:
   /api/v1/naming/schemes:
     get:
       operationId: listNamingSchemes
-      summary: List the built-in and stored movie naming schemes
+      summary: List the built-in and stored naming schemes of one kind
       x-permission: media_management:read
+      parameters:
+        - $ref: '#/components/parameters/NamingKind'
       responses:
         '200':
           description: The built-in scheme first, then stored schemes by name.
@@ -4177,7 +4179,7 @@ paths:
           $ref: '#/components/responses/Problem'
     post:
       operationId: createNamingScheme
-      summary: Create a movie naming scheme
+      summary: Create a movie or TV naming scheme
       description: Validates the templates and options in the write transaction. Any error-level issue rejects the request with 422 `invalid_naming_scheme` and lists the issues. A duplicate name returns 409.
       x-permission: media_management:create
       requestBody:
@@ -4239,7 +4241,7 @@ paths:
       x-permission: media_management:read
       responses:
         '200':
-          description: The scheme. `builtin:movie` is the built-in scheme.
+          description: The scheme. `builtin:movie` and `builtin:tv` are the built-in schemes.
           headers:
             ETag:
               schema:
@@ -4279,7 +4281,7 @@ paths:
     delete:
       operationId: deleteNamingScheme
       summary: Delete a stored naming scheme
-      description: An assigned scheme returns 409 `naming_scheme_assigned`. The built-in scheme returns 405.
+      description: A scheme assigned to a root folder or a TV title slot returns 409 `naming_scheme_assigned`. A built-in scheme returns 405.
       x-permission: media_management:delete
       responses:
         '204':
@@ -4290,7 +4292,7 @@ paths:
     post:
       operationId: previewNaming
       summary: Render templates without saving them
-      description: Validates the templates and options and renders them for built-in sample movies and for up to 20 catalog movies. Never writes.
+      description: Validates the templates and options and renders them for built-in sample movies and for up to 20 catalog movies, or for built-in sample TV episodes when `kind` is tv. Never writes.
       x-permission: media_management:read
       requestBody:
         required: true
@@ -4311,7 +4313,10 @@ paths:
     get:
       operationId: getNamingAssignment
       summary: Read the library root's naming scheme selection
+      description: For `kind=movie` the root is the default movie import root; for `kind=tv` it is the TV library root.
       x-permission: media_management:read
+      parameters:
+        - $ref: '#/components/parameters/NamingKind'
       responses:
         '200':
           description: The selection and the effective scheme (DOM-044).
@@ -4324,8 +4329,10 @@ paths:
     put:
       operationId: setNamingAssignment
       summary: Select the library root's naming scheme
-      description: '`schemeId: null` resets to the built-in scheme. An unknown scheme returns 422.'
+      description: '`schemeId: null` resets to the built-in scheme. An unknown scheme, or a scheme of another kind, returns 422.'
       x-permission: media_management:update
+      parameters:
+        - $ref: '#/components/parameters/NamingKind'
       requestBody:
         required: true
         content:
@@ -7223,6 +7230,20 @@ components:
       name: X-Api-Key
       description: An API key `brk_<id>_<secret>`. Never accepted in the query string.
   parameters:
+    NamingKind:
+      name: kind
+      in: query
+      required: false
+      description: Media kind of the schemes or root. Defaults to movie.
+      schema:
+        type: string
+        enum:
+          - movie
+          - tv
+        default: movie
+        x-enum-varnames:
+          - NamingKindMovie
+          - NamingKindTV
     OidcSlug:
       name: slug
       in: path
@@ -12534,12 +12555,28 @@ components:
         containerFolder:
           type: string
           maxLength: 1024
-          description: Movie folder template. File-scoped tokens are rejected (IMP-065).
+          description: Movie or series folder template. File-scoped tokens are rejected (IMP-065).
         file:
           type: string
           minLength: 1
           maxLength: 1024
-          description: File template; a slash separates path components.
+          description: File template; a slash separates path components. For a TV scheme this is the standard episode file template (IMP-097).
+        seasonFolder:
+          type: string
+          maxLength: 1024
+          description: TV only. Season sub-folder template; empty selects "Season {season}".
+        specialsFolder:
+          type: string
+          maxLength: 1024
+          description: TV only. Season 0 sub-folder template; empty selects "Specials".
+        fileDaily:
+          type: string
+          maxLength: 1024
+          description: TV only. Episode file template for daily series; empty selects the built-in daily template.
+        fileAnime:
+          type: string
+          maxLength: 1024
+          description: TV only. Episode file template for anime series; empty selects the built-in anime template.
     NamingOptions:
       type: object
       additionalProperties: false
@@ -12569,6 +12606,16 @@ components:
           enum:
             - replace
             - delete
+        rangeStyle:
+          type: string
+          description: TV only. Multi-episode style for episode-number groups (IMP-063); absent selects prefixed_range.
+          enum:
+            - extend
+            - duplicate
+            - repeat
+            - scene
+            - range
+            - prefixed_range
     NamingIssue:
       type: object
       required:
@@ -12587,6 +12634,10 @@ components:
           enum:
             - containerFolder
             - file
+            - seasonFolder
+            - specialsFolder
+            - fileDaily
+            - fileAnime
             - options
         detail:
           type: string
@@ -13747,6 +13798,15 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+        kind:
+          type: string
+          enum:
+            - movie
+            - tv
+          description: Media kind of a new scheme; absent means movie. A replace must repeat the scheme's kind or omit it.
+          x-enum-varnames:
+            - NamingSchemeInputMovie
+            - NamingSchemeInputTV
         templates:
           $ref: '#/components/schemas/NamingTemplates'
         options:
@@ -13780,11 +13840,15 @@ components:
       properties:
         id:
           type: string
-          description: '`builtin:movie` for the built-in scheme.'
+          description: '`builtin:movie` or `builtin:tv` for a built-in scheme.'
         kind:
           type: string
           enum:
             - movie
+            - tv
+          x-enum-varnames:
+            - Movie
+            - NamingSchemeKindTV
         name:
           type: string
         builtin:
@@ -13866,6 +13930,15 @@ components:
         - templates
         - options
       properties:
+        kind:
+          type: string
+          enum:
+            - movie
+            - tv
+          description: Absent means movie. A TV preview renders sample standard, multi-episode, daily, anime and specials episodes.
+          x-enum-varnames:
+            - NamingPreviewMovie
+            - NamingPreviewTV
         templates:
           $ref: '#/components/schemas/NamingTemplates'
         options:

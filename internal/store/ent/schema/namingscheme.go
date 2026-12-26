@@ -17,7 +17,7 @@ type NamingScheme struct{ ent.Schema }
 func (NamingScheme) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().Immutable(),
-		field.Enum("kind").Values("movie").Immutable(),
+		field.Enum("kind").Values("movie", "tv").Immutable(),
 		field.String("name").NotEmpty().MaxLen(64),
 		field.JSON("templates", model.NamingTemplates{}),
 		field.JSON("options", model.NamingOptions{}),

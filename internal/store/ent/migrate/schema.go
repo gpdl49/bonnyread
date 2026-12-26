@@ -2481,7 +2481,7 @@ var (
 	// NamingSchemesColumns holds the columns for the "naming_schemes" table.
 	NamingSchemesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"movie"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"movie", "tv"}},
 		{Name: "name", Type: field.TypeString, Size: 64},
 		{Name: "templates", Type: field.TypeJSON},
 		{Name: "options", Type: field.TypeJSON},

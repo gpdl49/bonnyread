@@ -4,7 +4,23 @@ type Options = Schema['NamingOptions'];
 type PlanEntry = Schema['RenamePlan']['entries'][number];
 type ImportField = Schema['NamingSchemeImport']['fields'][number];
 
+export type NamingKind = 'movie' | 'tv';
+
 export const builtinSchemeId = 'builtin:movie';
+
+/** The built-in scheme of each kind (DOM-044 fallback). */
+export const builtinSchemeIds: Record<NamingKind, string> = { movie: builtinSchemeId, tv: 'builtin:tv' };
+
+export const kindLabels: Record<NamingKind, string> = { movie: 'Movies', tv: 'TV' };
+
+export const rangeStyleLabels: Record<NonNullable<Options['rangeStyle']>, string> = {
+  prefixed_range: 'Prefixed range (S01E01-E03)',
+  extend: 'Extend (S01E01-02-03)',
+  duplicate: 'Duplicate (S01E01.S01E02)',
+  repeat: 'Repeat (S01E01E02E03)',
+  scene: 'Scene (S01E01-E02-E03)',
+  range: 'Range (S01E01-03)'
+};
 
 export const colonModeLabels: Record<Options['colonMode'], string> = {
   delete: 'Delete the colon',
@@ -51,10 +67,14 @@ export const importStatusTone: Record<ImportField['status'], 'good' | 'warn' | '
   defaulted: 'neutral'
 };
 
-export const issueFieldLabels: Record<'name' | 'containerFolder' | 'file' | 'options', string> = {
+export const issueFieldLabels: Record<'name' | 'containerFolder' | 'file' | 'seasonFolder' | 'specialsFolder' | 'fileDaily' | 'fileAnime' | 'options', string> = {
   name: 'Name',
-  containerFolder: 'Movie folder',
+  containerFolder: 'Folder',
   file: 'File',
+  seasonFolder: 'Season folder',
+  specialsFolder: 'Specials folder',
+  fileDaily: 'Daily episode file',
+  fileAnime: 'Anime episode file',
   options: 'Options'
 };
 
@@ -69,8 +89,9 @@ const issueText: Record<string, string> = {
   backslash: 'Backslash separates folders',
   illegal_literal_character: 'Illegal character in literal text',
   traversal: 'Folder level cleans to nothing',
-  missing_identity: 'Needs the movie title or an ID',
+  missing_identity: 'Needs the title or an ID',
   missing_year: 'Needs the release year',
+  unknown_range_style: 'Unknown multi-episode style',
   control_character: 'Control character',
   unknown_colon_mode: 'Unknown colon mode',
   unknown_illegal_mode: 'Unknown illegal-character mode',

@@ -98,7 +98,7 @@ func TestNamingRenamePlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := core.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err != nil {
+	if _, err := core.SetNamingAssignment(ctx, "", gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err != nil {
 		t.Fatal(err)
 	}
 	eventCount, err := core.store.Catalog.Event.Query().Count(ctx)

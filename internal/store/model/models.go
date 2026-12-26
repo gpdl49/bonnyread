@@ -146,10 +146,16 @@ type ConditionPayload struct {
 	Max      *float64 `json:"max,omitempty"`
 }
 
-// NamingTemplates holds a movie naming scheme's templates (IMP-064).
+// NamingTemplates holds a naming scheme's templates (IMP-064). For a TV
+// scheme File is the standard episode template and the other fields are the
+// sub-folder and daily/anime templates (IMP-097); they are empty for movies.
 type NamingTemplates struct {
 	ContainerFolder string `json:"containerFolder"`
 	File            string `json:"file"`
+	SeasonFolder    string `json:"seasonFolder,omitempty"`
+	SpecialsFolder  string `json:"specialsFolder,omitempty"`
+	FileDaily       string `json:"fileDaily,omitempty"`
+	FileAnime       string `json:"fileAnime,omitempty"`
 }
 
 // NamingOptions holds a naming scheme's options (IMP-062, IMP-067).
@@ -158,6 +164,8 @@ type NamingOptions struct {
 	ColonMode   string `json:"colonMode"`
 	ColonCustom string `json:"colonCustom,omitempty"`
 	IllegalMode string `json:"illegalMode"`
+	// RangeStyle is the TV multi-episode style (IMP-063); empty is the default.
+	RangeStyle string `json:"rangeStyle,omitempty"`
 }
 
 // NamingPresetSource records where an imported scheme came from. It never

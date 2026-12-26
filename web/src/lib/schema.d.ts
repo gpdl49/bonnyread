@@ -2812,11 +2812,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the built-in and stored movie naming schemes */
+        /** List the built-in and stored naming schemes of one kind */
         get: operations["listNamingSchemes"];
         put?: never;
         /**
-         * Create a movie naming scheme
+         * Create a movie or TV naming scheme
          * @description Validates the templates and options in the write transaction. Any error-level issue rejects the request with 422 `invalid_naming_scheme` and lists the issues. A duplicate name returns 409.
          */
         post: operations["createNamingScheme"];
@@ -2865,7 +2865,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a stored naming scheme
-         * @description An assigned scheme returns 409 `naming_scheme_assigned`. The built-in scheme returns 405.
+         * @description A scheme assigned to a root folder or a TV title slot returns 409 `naming_scheme_assigned`. A built-in scheme returns 405.
          */
         delete: operations["deleteNamingScheme"];
         options?: never;
@@ -2884,7 +2884,7 @@ export interface paths {
         put?: never;
         /**
          * Render templates without saving them
-         * @description Validates the templates and options and renders them for built-in sample movies and for up to 20 catalog movies. Never writes.
+         * @description Validates the templates and options and renders them for built-in sample movies and for up to 20 catalog movies, or for built-in sample TV episodes when `kind` is tv. Never writes.
          */
         post: operations["previewNaming"];
         delete?: never;
@@ -2900,11 +2900,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the library root's naming scheme selection */
+        /**
+         * Read the library root's naming scheme selection
+         * @description For `kind=movie` the root is the default movie import root; for `kind=tv` it is the TV library root.
+         */
         get: operations["getNamingAssignment"];
         /**
          * Select the library root's naming scheme
-         * @description `schemeId: null` resets to the built-in scheme. An unknown scheme returns 422.
+         * @description `schemeId: null` resets to the built-in scheme. An unknown scheme, or a scheme of another kind, returns 422.
          */
         put: operations["setNamingAssignment"];
         post?: never;
@@ -5964,10 +5967,18 @@ export interface components {
             incomplete: number;
         };
         NamingTemplates: {
-            /** @description Movie folder template. File-scoped tokens are rejected (IMP-065). */
+            /** @description Movie or series folder template. File-scoped tokens are rejected (IMP-065). */
             containerFolder: string;
-            /** @description File template; a slash separates path components. */
+            /** @description File template; a slash separates path components. For a TV scheme this is the standard episode file template (IMP-097). */
             file: string;
+            /** @description TV only. Season sub-folder template; empty selects "Season {season}". */
+            seasonFolder?: string;
+            /** @description TV only. Season 0 sub-folder template; empty selects "Specials". */
+            specialsFolder?: string;
+            /** @description TV only. Episode file template for daily series; empty selects the built-in daily template. */
+            fileDaily?: string;
+            /** @description TV only. Episode file template for anime series; empty selects the built-in anime template. */
+            fileAnime?: string;
         };
         NamingOptions: {
             /** @description When false the original file name is kept under the rendered folder. */
@@ -5978,13 +5989,18 @@ export interface components {
             colonCustom?: string;
             /** @enum {string} */
             illegalMode: "replace" | "delete";
+            /**
+             * @description TV only. Multi-episode style for episode-number groups (IMP-063); absent selects prefixed_range.
+             * @enum {string}
+             */
+            rangeStyle?: "extend" | "duplicate" | "repeat" | "scene" | "range" | "prefixed_range";
         };
         NamingIssue: {
             code: string;
             /** @enum {string} */
             severity: "error" | "warning";
             /** @enum {string} */
-            field?: "containerFolder" | "file" | "options";
+            field?: "containerFolder" | "file" | "seasonFolder" | "specialsFolder" | "fileDaily" | "fileAnime" | "options";
             detail?: string;
         };
         RootFolderCreateInput: {
@@ -6406,6 +6422,11 @@ export interface components {
         };
         NamingSchemeInput: {
             name: string;
+            /**
+             * @description Media kind of a new scheme; absent means movie. A replace must repeat the scheme's kind or omit it.
+             * @enum {string}
+             */
+            kind?: "movie" | "tv";
             templates: components["schemas"]["NamingTemplates"];
             options: components["schemas"]["NamingOptions"];
         };
@@ -6418,10 +6439,10 @@ export interface components {
             capturedAt?: string;
         };
         NamingScheme: {
-            /** @description `builtin:movie` for the built-in scheme. */
+            /** @description `builtin:movie` or `builtin:tv` for a built-in scheme. */
             id: string;
             /** @enum {string} */
-            kind: "movie";
+            kind: "movie" | "tv";
             name: string;
             builtin: boolean;
             templates: components["schemas"]["NamingTemplates"];
@@ -6453,6 +6474,11 @@ export interface components {
             detail?: string;
         };
         NamingPreviewRequest: {
+            /**
+             * @description Absent means movie. A TV preview renders sample standard, multi-episode, daily, anime and specials episodes.
+             * @enum {string}
+             */
+            kind?: "movie" | "tv";
             templates: components["schemas"]["NamingTemplates"];
             options: components["schemas"]["NamingOptions"];
         };
@@ -7846,6 +7872,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Media kind of the schemes or root. Defaults to movie. */
+        NamingKind: "movie" | "tv";
         OidcSlug: string;
         OidcProviderId: string;
         PluginVersionId: string;
@@ -12469,7 +12497,10 @@ export interface operations {
     };
     listNamingSchemes: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Media kind of the schemes or root. Defaults to movie. */
+                kind?: components["parameters"]["NamingKind"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12551,7 +12582,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The scheme. `builtin:movie` is the built-in scheme. */
+            /** @description The scheme. `builtin:movie` and `builtin:tv` are the built-in schemes. */
             200: {
                 headers: {
                     ETag?: string;
@@ -12642,7 +12673,10 @@ export interface operations {
     };
     getNamingAssignment: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Media kind of the schemes or root. Defaults to movie. */
+                kind?: components["parameters"]["NamingKind"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12663,7 +12697,10 @@ export interface operations {
     };
     setNamingAssignment: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Media kind of the schemes or root. Defaults to movie. */
+                kind?: components["parameters"]["NamingKind"];
+            };
             header?: never;
             path?: never;
             cookie?: never;

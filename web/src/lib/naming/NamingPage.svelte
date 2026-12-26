@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { Naming } from '$lib/naming.svelte';
   import { unavailableMessage } from '$lib/naming.svelte';
+  import { kindLabels, type NamingKind } from '$lib/naming-labels';
   import AssignmentPanel from './AssignmentPanel.svelte';
   import RadarrImport from './RadarrImport.svelte';
   import RenamePlan from './RenamePlan.svelte';
@@ -10,6 +11,8 @@
   import './naming.css';
 
   let { naming }: { naming: Naming } = $props();
+
+  const kinds = Object.keys(kindLabels) as NamingKind[];
 
   onMount(() => naming.open());
 </script>
@@ -31,6 +34,14 @@
       <ul>{#each naming.loadErrors as error (error)}<li>{error}</li>{/each}</ul>
     </div>
   {/if}
+  <div class="field-row naming-kinds" role="radiogroup" aria-label="Media kind">
+    {#each kinds as kind (kind)}
+      <button type="button" class="button" class:primary={naming.kind === kind} class:secondary={naming.kind !== kind}
+        role="radio" aria-checked={naming.kind === kind} disabled={Boolean(naming.busy)} onclick={() => naming.setKind(kind)}>
+        {kindLabels[kind]}
+      </button>
+    {/each}
+  </div>
   <div class="naming-grid">
     <div class="column">
       <SchemeList {naming} />
@@ -40,7 +51,7 @@
     </div>
     <div class="column">
       <AssignmentPanel {naming} />
-      <RadarrImport {naming} />
+      {#if naming.kind === 'movie'}<RadarrImport {naming} />{/if}
     </div>
     <div class="wide">
       <RenamePlan {naming} />

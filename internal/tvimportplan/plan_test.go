@@ -29,7 +29,7 @@ func seasonFixture() (Authorization, Snapshot, []Entry) {
 	}, Snapshot{
 		Series:  naming.Series{Type: naming.SeriesStandard, Title: "Quill Harbor", Year: 2024},
 		Aliases: []string{"The Quill Docks"}, Season: 2, SeasonID: 24, TitleSlotID: 61,
-		Episodes: []Episode{{third, "Beacon"}, {first, "Low Tide Part 1"}, {second, "Low Tide Part 2"}},
+		Episodes: []Episode{{EpisodeRef: third, Title: "Beacon"}, {EpisodeRef: first, Title: "Low Tide Part 1"}, {EpisodeRef: second, Title: "Low Tide Part 2"}},
 		RootID:   "tv-hd", SeriesPath: seriesPath, SeasonFolder: true,
 	}, []Entry{
 		{Path: thirdSourcePath},
@@ -104,6 +104,60 @@ func TestBuildMultiEpisodeRelease(t *testing.T) {
 	}
 }
 
+// The series type picks the file template and a stored scheme replaces the
+// built-in one (IMP-097, DOM-044).
+func TestBuildNamesBySeriesTypeAndScheme(t *testing.T) {
+	absolute := func(n int) *int { return &n }
+	dated := func(current *Snapshot) {
+		dates := map[int]string{1: "2024-05-01", 2: "2024-05-02", 3: "2024-05-03"}
+		for i := range current.Episodes {
+			current.Episodes[i].AirDate = dates[current.Episodes[i].Number]
+			current.Episodes[i].Absolute = absolute(10 + current.Episodes[i].Number)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*Snapshot)
+		want   string
+	}{
+		{"daily", func(s *Snapshot) { s.Series.Type = naming.SeriesDaily }, "Quill Harbor (2024)/Season 2/Quill Harbor - 2024-05-03 - Beacon.mp4"},
+		{"anime", func(s *Snapshot) {
+			s.Series.Type = naming.SeriesAnime
+			s.Templates = naming.TVTemplates{FileAnime: "{Series Title} - {absolute:000} - {Episode Title}"}
+		}, "Quill Harbor (2024)/Season 2/Quill Harbor - 013 - Beacon.mp4"},
+		{"anime without absolute template", func(s *Snapshot) { s.Series.Type = naming.SeriesAnime }, "Quill Harbor (2024)/Season 2/Quill Harbor - S02E03 - Beacon.mp4"},
+		{"stored standard scheme", func(s *Snapshot) {
+			s.Templates = naming.TVTemplates{FileStandard: "{Series.Title}.{season:0}x{episode:00}", SeasonFolder: "S{season:00}"}
+			s.Options = naming.Options{Colon: naming.ColonDash}
+		}, "Quill Harbor (2024)/S02/Quill.Harbor.2x03.mp4"},
+		{"rename off", func(s *Snapshot) { s.KeepFilename = true }, "Quill Harbor (2024)/Season 2/S02E03.MP4"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			auth, current, payload := seasonFixture()
+			auth.Gain = []int64{207}
+			dated(&current)
+			tc.change(&current)
+			got, err := Build(auth, current, payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var destination string
+			for _, placement := range got.Placements {
+				if placement.Source == thirdSourcePath {
+					destination = placement.Destination
+				}
+			}
+			if destination != tc.want {
+				t.Fatalf("destination = %q, want %q (plan %#v)", destination, tc.want, got)
+			}
+		})
+	}
+
+	auth, current, payload := seasonFixture()
+	current.Series.Type = naming.SeriesDaily
+	assertRejected(t, auth, current, payload, ErrDestination)
+}
+
 func TestBuildRejectsStaleOrInvalidAuthorization(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -125,7 +179,7 @@ func TestBuildRejectsStaleOrInvalidAuthorization(t *testing.T) {
 		{"foreign gain", func(a *Authorization, s *Snapshot) { a.Gain[0] = 777 }},
 		{"wrong series", func(a *Authorization, s *Snapshot) { a.ReleaseTitle = "Other.Show.S02" }},
 		{"wrong season", func(a *Authorization, s *Snapshot) { a.ReleaseTitle = "Quill.Harbor.S01" }},
-		{"daily series", func(a *Authorization, s *Snapshot) { s.Series.Type = naming.SeriesDaily }},
+		{"unknown series type", func(a *Authorization, s *Snapshot) { s.Series.Type = "documentary" }},
 		{"partial pack", func(a *Authorization, s *Snapshot) { a.ReleaseTitle = "Quill.Harbor.S02.Part.2" }},
 		{"multi-season", func(a *Authorization, s *Snapshot) { a.ReleaseTitle = "Quill.Harbor.S01.S02" }},
 		{"partial multi-episode gain", func(a *Authorization, s *Snapshot) { a.ReleaseTitle = "Quill.Harbor.S02E01E02E03"; a.Gain = a.Gain[:2] }},

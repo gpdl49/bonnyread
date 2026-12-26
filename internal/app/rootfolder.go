@@ -102,7 +102,7 @@ func (app *App) CreateRootFolder(ctx context.Context, input gen.RootFolderCreate
 			}
 			defaultImport = ent.IsNotFound(err)
 		}
-		scheme, err := rootSchemeID(ctx, tx.Catalog, input.DefaultNamingSchemeId, nil)
+		scheme, err := rootSchemeID(ctx, tx.Catalog, namingscheme.KindMovie, input.DefaultNamingSchemeId, nil)
 		if err != nil {
 			return err
 		}
@@ -174,7 +174,7 @@ func (app *App) ReplaceRootFolder(ctx context.Context, id, tag string, input gen
 			}
 			update.SetPath(*input.Path).SetLegacyUnmarked(false)
 		}
-		scheme, err := rootSchemeID(ctx, tx.Catalog, input.DefaultNamingSchemeId, row.DefaultNamingSchemeID)
+		scheme, err := rootSchemeID(ctx, tx.Catalog, namingscheme.KindMovie, input.DefaultNamingSchemeId, row.DefaultNamingSchemeID)
 		if err != nil {
 			return err
 		}
@@ -286,7 +286,7 @@ func checkRootVersion(row *ent.RootFolder, tag string) error {
 	return nil
 }
 
-func rootSchemeID(ctx context.Context, catalog *ent.Client, requested nullable.Nullable[string], current *string) (*string, error) {
+func rootSchemeID(ctx context.Context, catalog *ent.Client, kind namingscheme.Kind, requested nullable.Nullable[string], current *string) (*string, error) {
 	switch {
 	case !requested.IsSpecified():
 		return current, nil
@@ -297,12 +297,12 @@ func rootSchemeID(ctx context.Context, catalog *ent.Client, requested nullable.N
 		if err != nil {
 			return nil, err
 		}
-		exists, err := catalog.NamingScheme.Query().Where(namingscheme.IDEQ(id), namingscheme.KindEQ(namingscheme.KindMovie)).Exist(ctx)
+		exists, err := catalog.NamingScheme.Query().Where(namingscheme.IDEQ(id), namingscheme.KindEQ(kind)).Exist(ctx)
 		if err != nil {
 			return nil, err
 		}
 		if !exists {
-			return nil, problem(http.StatusUnprocessableEntity, "validation_failed", "Select an existing stored movie naming scheme or use null.")
+			return nil, problem(http.StatusUnprocessableEntity, "validation_failed", "Select an existing stored "+string(kind)+" naming scheme or use null.")
 		}
 		return &id, nil
 	}

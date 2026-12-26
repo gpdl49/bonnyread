@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"github.com/gpdl49/bonnyread/internal/tvimportplan"
@@ -72,7 +73,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 		return nil, err
 	}
 	root := slot.Edges.RootFolder
-	if root.Marker == uuid.Nil || slot.NamingSchemeID != nil || root.DefaultNamingSchemeID != nil ||
+	if root.Marker == uuid.Nil ||
 		placement.OverlappingRoots(root.Path, work.app.stateDir) || placement.OverlappingRoots(root.Path, work.app.downloadDir) {
 		return nil, errTVImportRoot
 	}
@@ -84,11 +85,24 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	if preference == nil {
 		preference = slot.Edges.SlotDefinition.SeasonFolder
 	}
+	// The TitleSlot's scheme, else the root's, else the built-in (DOM-044).
+	scheme, err := resolveTVScheme(ctx, catalog, slot)
+	if err != nil {
+		return nil, err
+	}
+	if hasNamingErrors(namingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
+		return nil, errTVImportName
+	}
+	seriesType := naming.SeriesStandard
+	if kind := slot.Edges.Title.SeriesType; kind != nil {
+		seriesType = naming.SeriesType(*kind)
+	}
 	snapshot := &tvPackImportSnapshot{root: root, gains: make(map[int64]*ent.ItemSlot)}
 	snapshot.current = tvimportplan.Snapshot{
-		Series:   naming.Series{Type: naming.SeriesStandard, Title: series.Title, Year: valueOf(series.Year)},
+		Series:   naming.Series{Type: seriesType, Title: series.Title, Year: valueOf(series.Year)},
 		SeasonID: row.SeasonID, Season: offer.SeasonNumber, TitleSlotID: slot.ID,
 		RootID: root.ID, SeriesPath: slot.Path, SeasonFolder: preference == nil || *preference,
+		Templates: tvSchemeTemplates(scheme), Options: rendererOptions(scheme.Options), KeepFilename: !scheme.Options.Rename,
 	}
 	aliases, err := catalog.AltTitle.Query().Where(alttitle.EntityIDEQ(series.ID),
 		alttitle.Or(alttitle.SeasonScopeIsNil(), alttitle.SeasonScopeEQ(offer.SeasonNumber))).All(ctx)
@@ -108,8 +122,10 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 		return nil, err
 	}
 	for _, episode := range episodes {
+		info := episode.Edges.EpisodeInfo
 		snapshot.current.Episodes = append(snapshot.current.Episodes, tvimportplan.Episode{
-			EpisodeRef: tvimportplan.EpisodeRef{ItemID: episode.ID, Number: episode.Edges.EpisodeInfo.EpisodeNumber}, Title: episode.Title,
+			EpisodeRef: tvimportplan.EpisodeRef{ItemID: episode.ID, Number: info.EpisodeNumber}, Title: episode.Title,
+			Absolute: info.AbsoluteNumber, AirDate: valueOf(info.AirDate),
 		})
 	}
 	snapshot.auth = tvimportplan.Authorization{

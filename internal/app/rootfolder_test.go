@@ -263,7 +263,7 @@ func TestRootFolderAssignedImportAfterRestart(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	selected, err := core.GetNamingAssignment(ctx)
+	selected, err := core.GetNamingAssignment(ctx, "")
 	if err != nil || selected.EffectiveSchemeId != scheme.Id {
 		t.Fatalf("compatibility assignment = %+v, %v", selected, err)
 	}
