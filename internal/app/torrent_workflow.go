@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
@@ -26,7 +26,7 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 	if connection.blackhole != nil {
 		return work.blackholeDownload(ctx, row, connection)
 	}
-	client := torrentDownloadClient{transport: connection.client, root: work.app.downloadDir}
+	client := torrentDownloadClient{adapter: connection.adapter}
 	if row.AddIntent {
 		return work.observeTorrent(ctx, row, client)
 	}
@@ -53,17 +53,16 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 	return work.sendDownload(ctx, row, client, data)
 }
 
-// torrentDownloadClient binds client operations to this download root and
-// translates their results to the existing durable workflow contract.
+// torrentDownloadClient binds a torrent Client adapter (DLD-017) to the
+// existing durable workflow contract.
 type torrentDownloadClient struct {
-	transport torrentDownloader
-	root      string
+	adapter dlclient.TorrentAdapter
 }
 
 var _ downloader = torrentDownloadClient{}
 
 func (c torrentDownloadClient) Verify(ctx context.Context, _ string) error {
-	return c.transport.EnsureCategory(ctx, qbittorrent.Category)
+	return c.adapter.Prepare(ctx)
 }
 
 func (c torrentDownloadClient) Add(ctx context.Context, marker string, data []byte) (nzbfast.AddReceipt, error) {
@@ -78,32 +77,19 @@ func (c torrentDownloadClient) Add(ctx context.Context, marker string, data []by
 // torrent client; any other kind, including inactive DDL link groups, is a
 // rejected add and never a client call.
 func (c torrentDownloadClient) AddPayload(ctx context.Context, req payload.AddRequest) (nzbfast.AddReceipt, error) {
-	input := qbittorrent.AddRequest{Category: qbittorrent.Category, SavePath: c.savePath(req.Marker)}
-	switch p := req.Payload.(type) {
-	case payload.Magnet:
-		input.URL = p.URI.Reveal()
-	case payload.TorrentFile:
-		input.File = p.Metainfo.Bytes()
-	default:
-		return nzbfast.AddReceipt{}, nzbfast.ErrRejected
-	}
-	hash, err := c.transport.Add(ctx, input)
-	if errors.Is(err, qbittorrent.ErrRejected) || errors.Is(err, qbittorrent.ErrConfig) {
+	ref, err := c.adapter.Add(ctx, dlclient.AddRequest{Marker: req.Marker, Payload: req.Payload})
+	if errors.Is(err, dlclient.ErrRejected) {
 		err = nzbfast.ErrRejected
 	}
-	return nzbfast.AddReceipt{ClientID: hash}, err
+	return nzbfast.AddReceipt{ClientID: string(ref)}, err
 }
 
 func (c torrentDownloadClient) Observe(ctx context.Context, marker, hash string) (nzbfast.Observation, error) {
-	found, err := c.transport.List(ctx, qbittorrent.Category, hash)
+	found, err := c.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(hash), Marker: marker})
 	if err != nil {
 		return nzbfast.Observation{}, err
 	}
-	return torrentObservation(found, c.savePath(marker), hash), nil
-}
-
-func (c torrentDownloadClient) savePath(marker string) string {
-	return filepath.Join(c.root, qbittorrent.Category, marker)
+	return torrentObservation(found, marker, hash), nil
 }
 
 func (work attempt) torrentRetry(ctx context.Context, row *ent.Download, detail string, delay time.Duration) error {
@@ -117,24 +103,24 @@ func (work attempt) torrentRetry(ctx context.Context, row *ent.Download, detail 
 	return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: detail}, nil, action, delay)
 }
 
-func torrentObservation(torrents []qbittorrent.Torrent, savePath, hash string) nzbfast.Observation {
-	match, ambiguous := matchTorrent(torrents, savePath, hash)
+func torrentObservation(found dlclient.Snapshot, marker, hash string) nzbfast.Observation {
+	match, ambiguous := found.Match(dlclient.ClientRef(hash), marker)
 	if ambiguous {
 		return nzbfast.Observation{Phase: "submission_unknown", Detail: "ambiguous_torrent_marker"}
 	}
 	if match == nil {
 		return nzbfast.Observation{Phase: "submission_unknown", Detail: "marker_absent"}
 	}
-	observation := nzbfast.Observation{Phase: "downloading", Detail: "torrent_pending", ClientID: match.Hash}
-	switch match.Status() {
-	case qbittorrent.Checking:
+	observation := nzbfast.Observation{Phase: "downloading", Detail: "torrent_pending", ClientID: string(match.Ref)}
+	switch {
+	case match.State == dlclient.StateChecking:
 		observation.Detail = "torrent_checking"
-	case qbittorrent.Failed:
+	case match.State == dlclient.StateFailed:
 		// The adapter classifies the client state (DLD-004, DLD-055).
-		observation.Phase, observation.Detail = "failed", match.Problem()
-	case qbittorrent.Complete:
+		observation.Phase, observation.Detail = "failed", dlclient.ProblemCode(match.Detail)
+	case match.Done:
 		observation.Phase, observation.Detail = "importing", "torrent_complete"
-		observation.Storage = match.ContentPath
+		observation.Storage = match.OutputPath
 	}
 	return observation
 }

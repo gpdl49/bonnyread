@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
@@ -99,24 +99,9 @@ func mergePrivate(current, reported *bool) *bool {
 	}
 }
 
-func matchTorrent(torrents []qbittorrent.Torrent, savePath, hash string) (*qbittorrent.Torrent, bool) {
-	var match *qbittorrent.Torrent
-	for i := range torrents {
-		item := &torrents[i]
-		if item.Category != qbittorrent.Category || filepath.Clean(item.SavePath) != savePath || (hash != "" && hash != item.Hash) {
-			continue
-		}
-		if match != nil {
-			return nil, true
-		}
-		match = item
-	}
-	return match, false
-}
-
-func observationOf(t qbittorrent.Torrent) *model.TorrentObservation {
-	observed := &model.TorrentObservation{State: t.State, Ratio: t.Ratio, SeedingSeconds: t.SeedingTime,
-		Seeds: t.Seeds, Peers: t.Leechers, Downloaded: t.Downloaded, Size: t.Size}
+func observationOf(t dlclient.Observation) *model.TorrentObservation {
+	observed := &model.TorrentObservation{State: t.ClientState, Ratio: t.Ratio, SeedingSeconds: int64(t.SeedingTime / time.Second),
+		Seeds: t.Seeders, Peers: t.Leechers, Downloaded: t.Downloaded, Size: t.Total}
 	if t.Progress != nil {
 		observed.Progress = *t.Progress
 	}
@@ -131,7 +116,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	if known == "" {
 		known = row.HeldClientID
 	}
-	found, err := client.transport.List(ctx, qbittorrent.Category, known)
+	found, err := client.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(known), Marker: row.ID})
 	if err != nil {
 		phase := string(row.Phase)
 		if row.Phase == download.PhaseSubmitting {
@@ -139,9 +124,8 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 		}
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", observationDelay)
 	}
-	savePath := client.savePath(row.ID)
-	observation := torrentObservation(found, savePath, known)
-	match, ambiguous := matchTorrent(found, savePath, known)
+	observation := torrentObservation(found, row.ID, known)
+	match, ambiguous := found.Match(dlclient.ClientRef(known), row.ID)
 	if match == nil || ambiguous {
 		return work.recordObservation(ctx, row, observation)
 	}
@@ -163,7 +147,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 // recordTorrentClock persists the latest observation, privacy and the
 // no-progress clock without a new row version: they are observation state,
 // not a phase change.
-func (work attempt) recordTorrentClock(ctx context.Context, row *ent.Download, observed qbittorrent.Torrent, downloading bool) (*ent.Download, error) {
+func (work attempt) recordTorrentClock(ctx context.Context, row *ent.Download, observed dlclient.Observation, downloading bool) (*ent.Download, error) {
 	now := time.Now().UTC()
 	clock := seeding.Clock{NoProgressSeconds: row.NoProgressSeconds, MarkBytes: row.ProgressMarkBytes}
 	if downloading {
@@ -356,12 +340,12 @@ func (work attempt) seed(ctx context.Context) error {
 		// The owning client is not configured now. Check again later.
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, poll) })
 	}
-	found, err := connection.client.List(ctx, qbittorrent.Category, row.ClientID)
+	found, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(row.ClientID), Marker: row.ID})
 	if err != nil {
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 	}
-	savePath := torrentDownloadClient{root: work.app.downloadDir}.savePath(row.ID)
-	match, _ := matchTorrent(found, savePath, row.ClientID)
+	savePath := connection.adapter.SavePath(row.ID)
+	match, _ := found.Match(dlclient.ClientRef(row.ClientID), row.ID)
 	if match == nil {
 		if row.Removal != nil {
 			// A removal reached the client but not the database. Whether it
@@ -386,7 +370,7 @@ func (work attempt) seed(ctx context.Context) error {
 		obligation = *row.SeedObligation
 	}
 	observed := observationOf(*match)
-	met := seeding.Met(obligation, match.Ratio, match.SeedingTime)
+	met := seeding.Met(obligation, match.Ratio, int64(match.SeedingTime/time.Second))
 	removal := download.RemovalRemove
 	if settings != nil && settings.Removal == torrentclient.RemovalRemoveData {
 		removal = download.RemovalRemoveData
@@ -428,12 +412,12 @@ func (work attempt) updateSeeding(ctx context.Context, row *ent.Download, change
 // removeTorrent applies the pending removal. Data is deleted only when the
 // payload is inside this Download's own save path and, unless the client
 // policy allows it, no library file shares it by hardlink (DLD-100).
-func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrentConnection, settings *ent.TorrentClient, observed qbittorrent.Torrent) error {
+func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrentConnection, settings *ent.TorrentClient, observed dlclient.Observation) error {
 	deleteData := *row.Removal == download.RemovalRemoveData
 	detail := removalDetail(deleteData)
 	if deleteData {
-		savePath := torrentDownloadClient{root: work.app.downloadDir}.savePath(row.ID)
-		content := filepath.Clean(observed.ContentPath)
+		savePath := connection.adapter.SavePath(row.ID)
+		content := filepath.Clean(observed.OutputPath)
 		linked, err := work.app.libraryShares(ctx, row)
 		if err != nil {
 			return err
@@ -445,7 +429,7 @@ func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connec
 			deleteData, detail = false, retentionKeptLinked
 		}
 	}
-	if err := connection.client.Remove(ctx, row.ClientID, deleteData); err != nil {
+	if err := connection.adapter.Remove(ctx, dlclient.ClientRef(row.ClientID), deleteData); err != nil {
 		settingsPoll := seedPoll(settings)
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(settingsPoll, time.Minute)) })
 	}

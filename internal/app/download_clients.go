@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
 	"github.com/gpdl49/bonnyread/internal/downloads/pathmap"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
@@ -48,8 +49,10 @@ type torrentSettings struct {
 
 type torrentConnection struct {
 	client torrentDownloader
-	config qbittorrent.Config
-	target string
+	// adapter is the DLD-017 Client over client.
+	adapter dlclient.TorrentAdapter
+	config  qbittorrent.Config
+	target  string
 	// paths is the key of the remote path mappings the client applies.
 	paths string
 	// blackhole is set in blackhole mode, where client only checks health.
@@ -138,9 +141,25 @@ func (app *App) torrentClient(ctx context.Context) (*torrentConnection, error) {
 	} else {
 		client = withPathMap(client, paths)
 	}
-	connection := &torrentConnection{client: client, config: config, target: torrentTarget(config), paths: paths.Key(), blackhole: binding}
+	adapter := dlclient.TorrentAdapter{Transport: client, Kind: torrentKind(config.Mode), Root: app.downloadDir, Category: qbittorrent.Category}
+	connection := &torrentConnection{client: client, adapter: adapter, config: config, target: torrentTarget(config), paths: paths.Key(), blackhole: binding}
 	app.torrent.connection = connection
 	return connection, nil
+}
+
+// torrentKind names the transport of an authentication mode.
+func torrentKind(mode qbittorrent.AuthMode) dlclient.TorrentKind {
+	switch mode {
+	case blackholeMode:
+		return dlclient.Blackhole
+	case transmissionMode:
+		return dlclient.Transmission
+	case delugeMode:
+		return dlclient.Deluge
+	case rtorrentMode:
+		return dlclient.RTorrent
+	}
+	return dlclient.QBittorrent
 }
 
 func (settings *torrentSettings) close() {
@@ -300,7 +319,7 @@ func (app *App) TestTorrentClient(ctx context.Context) (gen.TorrentClientTest, e
 	if connection == nil {
 		return gen.TorrentClientTest{}, problem(http.StatusConflict, "protocol_unsupported", "Configure a torrent client first.")
 	}
-	version, err := connection.client.Version(ctx)
+	version, err := connection.adapter.Version(ctx)
 	switch {
 	case errors.Is(err, transmission.ErrVersion):
 		return gen.TorrentClientTest{}, problem(http.StatusUnprocessableEntity, "provider_unavailable", "This Transmission version is not supported. Use Transmission 4.0.x (RPC v17).")
@@ -329,8 +348,8 @@ func (app *App) withTorrentSpace(ctx context.Context) context.Context {
 	probe, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	sample := evaluate.Space{Location: "downloadClient"}
-	space, err := connection.client.FreeSpace(probe)
-	if err == nil && health.SameFilesystem(space.DefaultSavePath, app.downloadDir) {
+	space, err := connection.adapter.FreeSpace(probe)
+	if err == nil && health.SameFilesystem(space.SavePath, app.downloadDir) {
 		sample.Available = space.Available
 	}
 	if sample.Available == nil {
