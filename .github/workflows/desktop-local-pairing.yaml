@@ -113,7 +113,8 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             Linux) sudo journalctl -u bonnyread --no-pager | tail -100 || true ;;
-            macOS) sudo tail -100 /var/log/bonnyread.err.log /var/log/bonnyread.out.log 2>/dev/null || true ;;
+            macOS) sudo ls -l /var/log/bonnyread.err.log /var/log/bonnyread.out.log || true
+                   sudo tail -100 /var/log/bonnyread.err.log /var/log/bonnyread.out.log || true ;;
             Windows) tail -100 /c/ProgramData/bonnyread/logs/* 2>/dev/null || true ;;
           esac
 
