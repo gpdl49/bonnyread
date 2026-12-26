@@ -36,3 +36,28 @@ Gaps:
 - Catalog series carry a TMDb external ID only where one was recorded; until
   ingest stores `tmdb` IDs for series, most series show as not in the library.
 - No web discovery UI yet; movie requests are a later package.
+
+## Shared cooldown (MET-083, MET-098 cooldown part)
+
+The TVDB and TMDb clients take a `metadata.Gate` (`gate.go`). Before each
+request, including the TVDB login, the client asks the gate to admit it.
+While the source cools down, the gate returns `metadata.ThrottledError` and
+nothing is sent. A 429 or a 503 response, or any response with a
+`Retry-After`, records a cooldown: the `Retry-After` value, else 30 s.
+`cooldown.Gate` (`cooldown/cooldown.go`) keeps the cooldown on the global
+shared-limiter key `metadata:<source>`. That key has no spacing and no
+quotas: per-IP spacing stays in each client's in-memory limiter (MET-080).
+On PostgreSQL the cooldown is in `rate_limit_key` and is timed by the
+database clock, so every node observes it. SQLite has one node and keeps it
+in memory (PLT-132). A cooldown never shortens a running one. The lane of a
+call comes from `metadata.WithLane` and defaults to `interactive`. Lane
+budgets (MET-082) are not enforced yet, because neither source has a quota.
+
+The `metadata_sources` health check raises `metadata.source_degraded` with
+`reason: cooldown` while a source still cools down for more than an hour.
+The issue resolves when the cooldown ends. `bonnyread_metadata_cooldowns_total{source}`
+counts the cooldowns that were recorded.
+
+Tests: `cooldown.TestGateSharesCooldown` (SQLite, and two PostgreSQL nodes),
+`tmdb.TestGateCooldown`, `tvdb.TestGateCooldown` and
+`app.TestMetadataSourceCheckReportsLongCooldown`.

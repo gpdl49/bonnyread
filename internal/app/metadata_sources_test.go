@@ -176,7 +176,8 @@ func checkMetadataCredentialTest(t *testing.T, database store.DatabaseConfig) {
 	}
 
 	// Unreachable: inconclusive, nothing stored, the issue stays.
-	fake.set(badKey, http.StatusServiceUnavailable)
+	// 502, not 503: a 503 would start a shared cooldown (MET-083).
+	fake.set(badKey, http.StatusBadGateway)
 	test("tvdb", gen.MetadataTestUnreachable, gen.MetadataCredentialOriginUser)
 	if got := stored(); got.Validation != gen.MetadataValidationInvalid || !got.LastValidatedAt.Equal(rejected.CheckedAt) {
 		t.Fatalf("unreachable changed the stored verdict: %+v", got)
@@ -260,6 +261,24 @@ func TestMetadataSourceCheckFollowsOriginInUse(t *testing.T) {
 	}
 	issues, err := check.Run(ctx)
 	if err != nil || len(issues) != 1 || issues[0].Code != codeSourceDegraded || issues[0].Subject != "tvdb" {
+		t.Fatalf("issues = %+v, %v", issues, err)
+	}
+}
+
+// A cooldown over an hour degrades the source on every node; a short one
+// does not (MET-083, MET-098).
+func TestMetadataSourceCheckReportsLongCooldown(t *testing.T) {
+	h := openIdentityApp(t, nil)
+	ctx := t.Context()
+	check := metadataSourceCheck{app: h.core}
+	h.core.metadataGates["tmdb"].Throttled(ctx, time.Minute, "HTTP 429")
+	if issues, err := check.Run(ctx); err != nil || len(issues) != 0 {
+		t.Fatalf("issues for a short cooldown = %+v, %v", issues, err)
+	}
+	h.core.metadataGates["tmdb"].Throttled(ctx, 3*time.Hour, "Retry-After")
+	issues, err := check.Run(ctx)
+	if err != nil || len(issues) != 1 || issues[0].Code != codeSourceDegraded || issues[0].Subject != "tmdb" ||
+		issues[0].Args["reason"] != "cooldown" {
 		t.Fatalf("issues = %+v, %v", issues, err)
 	}
 }

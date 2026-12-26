@@ -27,6 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/metadata"
+	"github.com/gpdl49/bonnyread/internal/metadata/cooldown"
 	"github.com/gpdl49/bonnyread/internal/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
@@ -171,6 +172,7 @@ type App struct {
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
+	metadataGates      map[metadata.SourceID]*cooldown.Gate
 	discoverer         metadata.Discoverer // TMDb behind a per-node cache (MET-101)
 	tvAssembler        *tvassemble.Assembler
 	metadataValidators map[projectkeys.Source]metadataValidator
@@ -299,7 +301,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupUpstreams(config); err != nil {
 		return err
 	}
-	if err := app.setupMetadata(config); err != nil {
+	if err := app.setupMetadata(ctx, config); err != nil {
 		return err
 	}
 	if err := app.setupIdentity(config); err != nil {
