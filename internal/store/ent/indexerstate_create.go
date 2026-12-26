@@ -118,6 +118,34 @@ func (_c *IndexerStateCreate) SetNillableRssGap(v *bool) *IndexerStateCreate {
 	return _c
 }
 
+// SetDefinitionUsed sets the "definition_used" field.
+func (_c *IndexerStateCreate) SetDefinitionUsed(v string) *IndexerStateCreate {
+	_c.mutation.SetDefinitionUsed(v)
+	return _c
+}
+
+// SetNillableDefinitionUsed sets the "definition_used" field if the given value is not nil.
+func (_c *IndexerStateCreate) SetNillableDefinitionUsed(v *string) *IndexerStateCreate {
+	if v != nil {
+		_c.SetDefinitionUsed(*v)
+	}
+	return _c
+}
+
+// SetDefinitionChangedAt sets the "definition_changed_at" field.
+func (_c *IndexerStateCreate) SetDefinitionChangedAt(v time.Time) *IndexerStateCreate {
+	_c.mutation.SetDefinitionChangedAt(v)
+	return _c
+}
+
+// SetNillableDefinitionChangedAt sets the "definition_changed_at" field if the given value is not nil.
+func (_c *IndexerStateCreate) SetNillableDefinitionChangedAt(v *time.Time) *IndexerStateCreate {
+	if v != nil {
+		_c.SetDefinitionChangedAt(*v)
+	}
+	return _c
+}
+
 // SetIndexer sets the "indexer" edge to the Indexer entity.
 func (_c *IndexerStateCreate) SetIndexer(v *Indexer) *IndexerStateCreate {
 	return _c.SetIndexerID(v.ID)
@@ -170,6 +198,10 @@ func (_c *IndexerStateCreate) defaults() {
 		v := indexerstate.DefaultRssGap
 		_c.mutation.SetRssGap(v)
 	}
+	if _, ok := _c.mutation.DefinitionUsed(); !ok {
+		v := indexerstate.DefaultDefinitionUsed
+		_c.mutation.SetDefinitionUsed(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -185,6 +217,9 @@ func (_c *IndexerStateCreate) check() error {
 	}
 	if _, ok := _c.mutation.RssGap(); !ok {
 		return &ValidationError{Name: "rss_gap", err: errors.New(`ent: missing required field "IndexerState.rss_gap"`)}
+	}
+	if _, ok := _c.mutation.DefinitionUsed(); !ok {
+		return &ValidationError{Name: "definition_used", err: errors.New(`ent: missing required field "IndexerState.definition_used"`)}
 	}
 	if len(_c.mutation.IndexerIDs()) == 0 {
 		return &ValidationError{Name: "indexer", err: errors.New(`ent: missing required edge "IndexerState.indexer"`)}
@@ -242,6 +277,14 @@ func (_c *IndexerStateCreate) createSpec() (*IndexerState, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.RssGap(); ok {
 		_spec.SetField(indexerstate.FieldRssGap, field.TypeBool, value)
 		_node.RssGap = value
+	}
+	if value, ok := _c.mutation.DefinitionUsed(); ok {
+		_spec.SetField(indexerstate.FieldDefinitionUsed, field.TypeString, value)
+		_node.DefinitionUsed = value
+	}
+	if value, ok := _c.mutation.DefinitionChangedAt(); ok {
+		_spec.SetField(indexerstate.FieldDefinitionChangedAt, field.TypeTime, value)
+		_node.DefinitionChangedAt = &value
 	}
 	if nodes := _c.mutation.IndexerIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

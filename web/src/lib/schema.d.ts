@@ -1623,6 +1623,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/indexer-definitions/{feed}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Enable a definition feed or change whether it follows its ref
+         * @description Enabling a feed or changing it queues an update. A disabled feed is never fetched.
+         */
+        patch: operations["updateDefinitionFeed"];
+        trace?: never;
+    };
     "/api/v1/settings/indexer-definitions/{feed}/pin": {
         parameters: {
             query?: never;
@@ -1635,7 +1657,7 @@ export interface paths {
         get?: never;
         /**
          * Pin a definition feed to a commit
-         * @description Sets the commit and the Git tree ID of the feed path at that commit, obtained independently of the archive. The update job then fetches the commit tarball, verifies the tree and activates the set.
+         * @description Stops following the ref. Sets the commit and the Git tree ID of the feed path at that commit, obtained independently of the archive. The update job then fetches the commit tarball, verifies the tree and activates the set.
          */
         put: operations["updateDefinitionFeedPin"];
         post?: never;
@@ -4486,6 +4508,11 @@ export interface components {
             commit: string;
             tree: string;
         };
+        DefinitionFeedUpdate: {
+            enabled?: boolean;
+            /** @description Resolve the ref daily and activate its head. */
+            follow?: boolean;
+        };
         DefinitionFeed: {
             id: string;
             /** @enum {string} */
@@ -4495,6 +4522,8 @@ export interface components {
             schemaVersion?: number;
             ref: string;
             enabled: boolean;
+            follow: boolean;
+            /** @description The pin, or for a followed feed the commit last activated. Empty before the first. */
             pinnedCommit: string;
             pinnedTree: string;
             /** @description Commit of the active set; absent until the first successful update. */
@@ -4534,6 +4563,8 @@ export interface components {
             rssIntervalMinutes?: number;
             /** @description Cardigann definition id (file name without .yml) for the cardigann driver, or the native driver id for the native driver. */
             definitionId?: string;
+            /** @description Body sha256 to stay on; empty follows the active set. Use definitionUsed to pin the current body. */
+            definitionPin?: string;
         };
         /** @enum {string} */
         IndexerDriver: "newznab" | "torznab" | "cardigann" | "native";
@@ -4601,6 +4632,8 @@ export interface components {
             capsFetchedAt?: string;
             /** @description Names of the stored Cardigann or native settings, without their values. */
             settingsSet?: string[];
+            /** @description sha256 of the Cardigann body in use. */
+            readonly definitionUsed?: string;
         };
         IndexerCategory: {
             id: number;
@@ -8708,6 +8741,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DefinitionFeed"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateDefinitionFeed: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                feed: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionFeedUpdate"];
+            };
+        };
+        responses: {
+            /** @description Feed saved. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionFeed"];
                 };
             };
             default: components["responses"]["Problem"];

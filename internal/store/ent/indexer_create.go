@@ -211,6 +211,20 @@ func (_c *IndexerCreate) SetSettings(v map[string]string) *IndexerCreate {
 	return _c
 }
 
+// SetDefinitionPin sets the "definition_pin" field.
+func (_c *IndexerCreate) SetDefinitionPin(v string) *IndexerCreate {
+	_c.mutation.SetDefinitionPin(v)
+	return _c
+}
+
+// SetNillableDefinitionPin sets the "definition_pin" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableDefinitionPin(v *string) *IndexerCreate {
+	if v != nil {
+		_c.SetDefinitionPin(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *IndexerCreate) SetID(v string) *IndexerCreate {
 	_c.mutation.SetID(v)
@@ -333,6 +347,10 @@ func (_c *IndexerCreate) defaults() {
 		v := indexer.DefaultDefinitionID
 		_c.mutation.SetDefinitionID(v)
 	}
+	if _, ok := _c.mutation.DefinitionPin(); !ok {
+		v := indexer.DefaultDefinitionPin
+		_c.mutation.SetDefinitionPin(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -411,6 +429,9 @@ func (_c *IndexerCreate) check() error {
 	}
 	if _, ok := _c.mutation.DefinitionID(); !ok {
 		return &ValidationError{Name: "definition_id", err: errors.New(`ent: missing required field "Indexer.definition_id"`)}
+	}
+	if _, ok := _c.mutation.DefinitionPin(); !ok {
+		return &ValidationError{Name: "definition_pin", err: errors.New(`ent: missing required field "Indexer.definition_pin"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := indexer.IDValidator(v); err != nil {
@@ -523,6 +544,10 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Settings(); ok {
 		_spec.SetField(indexer.FieldSettings, field.TypeJSON, value)
 		_node.Settings = value
+	}
+	if value, ok := _c.mutation.DefinitionPin(); ok {
+		_spec.SetField(indexer.FieldDefinitionPin, field.TypeString, value)
+		_node.DefinitionPin = value
 	}
 	if nodes := _c.mutation.StateIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

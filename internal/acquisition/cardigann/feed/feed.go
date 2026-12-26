@@ -36,6 +36,7 @@ var (
 	ErrArchive  = errors.New("definition archive is malformed or exceeds limits")
 	ErrTree     = errors.New("definition files do not match the pinned Git tree")
 	ErrNotFound = errors.New("definition feed path not found in archive")
+	ErrCommit   = errors.New("definition archive belongs to a different commit")
 
 	hexID      = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	githubRepo = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$`)
@@ -113,13 +114,13 @@ func Fetch(ctx context.Context, client *httpx.Client, origin string, s Source) (
 	if len(data) > MaxArchiveSize {
 		return nil, ErrArchive
 	}
-	extract := Extract
-	if s.Nested {
-		extract = ExtractNested
-	}
-	files, err := extract(bytes.NewReader(data), s.Path)
+	files, comment, err := extract(bytes.NewReader(data), s.Path, s.Nested)
 	if err != nil {
 		return nil, err
+	}
+	// git archive records the commit in a pax global header.
+	if comment != "" && comment != s.Commit {
+		return nil, ErrCommit
 	}
 	if err := Verify(files, s.Tree); err != nil {
 		return nil, err
@@ -130,16 +131,24 @@ func Fetch(ctx context.Context, client *httpx.Client, origin string, s Source) (
 // Extract reads a GitHub commit tarball (one top-level directory) and returns
 // the regular files directly inside dir. Links, devices and nested
 // directories in dir are rejected, because the pinned tree must be flat.
-func Extract(r io.Reader, dir string) ([]File, error) { return extract(r, dir, false) }
+func Extract(r io.Reader, dir string) ([]File, error) {
+	files, _, err := extract(r, dir, false)
+	return files, err
+}
 
 // ExtractNested is Extract that also accepts regular files one directory
 // below dir, named "<subdir>/<file>".
-func ExtractNested(r io.Reader, dir string) ([]File, error) { return extract(r, dir, true) }
+func ExtractNested(r io.Reader, dir string) ([]File, error) {
+	files, _, err := extract(r, dir, true)
+	return files, err
+}
 
-func extract(r io.Reader, dir string, nested bool) ([]File, error) {
+// extract also returns the archive's global header comment, if any.
+func extract(r io.Reader, dir string, nested bool) ([]File, string, error) {
+	var comment string
 	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return nil, ErrArchive
+		return nil, "", ErrArchive
 	}
 	defer gz.Close()
 	tr := tar.NewReader(io.LimitReader(gz, maxScanBytes))
@@ -151,9 +160,12 @@ func extract(r io.Reader, dir string, nested bool) ([]File, error) {
 			break
 		}
 		if err != nil {
-			return nil, ErrArchive
+			return nil, "", ErrArchive
 		}
 		if h.Typeflag == tar.TypeXGlobalHeader {
+			if c := h.PAXRecords["comment"]; c != "" {
+				comment = c
+			}
 			continue
 		}
 		name := strings.TrimSuffix(h.Name, "/")
@@ -162,7 +174,7 @@ func extract(r io.Reader, dir string, nested bool) ([]File, error) {
 			top = first
 		}
 		if first != top || path.Clean(name) != name {
-			return nil, ErrArchive
+			return nil, "", ErrArchive
 		}
 		parent, base := path.Split(rest)
 		if rest == dir && h.Typeflag == tar.TypeDir {
@@ -182,31 +194,31 @@ func extract(r io.Reader, dir string, nested bool) ([]File, error) {
 		if strings.TrimSuffix(parent, "/") != dir {
 			if strings.HasPrefix(rest, dir+"/") {
 				// Something nested below the feed directory.
-				return nil, ErrArchive
+				return nil, "", ErrArchive
 			}
 			continue
 		}
 		found = true
 		if h.Typeflag != tar.TypeReg {
-			return nil, fmt.Errorf("%w: %q is not a regular file", ErrArchive, base)
+			return nil, "", fmt.Errorf("%w: %q is not a regular file", ErrArchive, base)
 		}
 		if len(files) == MaxFiles || h.Size > MaxFileBytes {
-			return nil, ErrArchive
+			return nil, "", ErrArchive
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, MaxFileBytes+1))
 		if err != nil || len(data) > MaxFileBytes {
-			return nil, ErrArchive
+			return nil, "", ErrArchive
 		}
 		if total += len(data); total > MaxTreeBytes {
-			return nil, ErrArchive
+			return nil, "", ErrArchive
 		}
 		files = append(files, File{Name: base, Executable: h.Mode&0o100 != 0, Data: data})
 	}
 	if !found {
-		return nil, ErrNotFound
+		return nil, "", ErrNotFound
 	}
 	slices.SortFunc(files, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
-	return files, nil
+	return files, comment, nil
 }
 
 // TreeID computes the Git tree object ID of a directory of files. Names

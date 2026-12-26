@@ -2375,6 +2375,35 @@ paths:
                 items: {$ref: '#/components/schemas/DefinitionFeed'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/indexer-definitions/{feed}:
+    parameters:
+      - name: feed
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 64}
+    patch:
+      operationId: updateDefinitionFeed
+      summary: Enable a definition feed or change whether it follows its ref
+      description: Enabling a feed or changing it queues an update. A disabled feed is never fetched.
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DefinitionFeedUpdate'}
+      responses:
+        '202':
+          description: Feed saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DefinitionFeed'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/indexer-definitions/{feed}/pin:
     parameters:
       - name: feed
@@ -2385,7 +2414,7 @@ paths:
       operationId: updateDefinitionFeedPin
       summary: Pin a definition feed to a commit
       description: >-
-        Sets the commit and the Git tree ID of the feed path at that commit, obtained independently of the
+        Stops following the ref. Sets the commit and the Git tree ID of the feed path at that commit, obtained independently of the
         archive. The update job then fetches the commit tarball, verifies the tree and activates the set.
       x-permission: settings:manage
       parameters:
@@ -6523,10 +6552,19 @@ components:
       properties:
         commit: {type: string, pattern: '^[0-9a-f]{40}$'}
         tree: {type: string, pattern: '^[0-9a-f]{40}$'}
+    DefinitionFeedUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        enabled: {type: boolean}
+        follow:
+          type: boolean
+          description: Resolve the ref daily and activate its head.
     DefinitionFeed:
       type: object
       additionalProperties: false
-      required: [id, kind, repoUrl, path, ref, enabled, pinnedCommit, pinnedTree, lastError, version, definitions, validDefinitions]
+      required: [id, kind, repoUrl, path, ref, enabled, follow, pinnedCommit, pinnedTree, lastError, version, definitions, validDefinitions]
       properties:
         id: {type: string}
         kind:
@@ -6537,7 +6575,10 @@ components:
         schemaVersion: {type: integer}
         ref: {type: string}
         enabled: {type: boolean}
-        pinnedCommit: {type: string}
+        follow: {type: boolean}
+        pinnedCommit:
+          type: string
+          description: The pin, or for a followed feed the commit last activated. Empty before the first.
         pinnedTree: {type: string}
         activeCommit:
           type: string
@@ -6595,6 +6636,11 @@ components:
           maxLength: 128
           pattern: '^[A-Za-z0-9_.-]*$'
           description: Cardigann definition id (file name without .yml) for the cardigann driver, or the native driver id for the native driver.
+        definitionPin:
+          type: string
+          maxLength: 64
+          pattern: '^([0-9a-f]{64})?$'
+          description: Body sha256 to stay on; empty follows the active set. Use definitionUsed to pin the current body.
     IndexerDriver:
       type: string
       enum: [newznab, torznab, cardigann, native]
@@ -6698,6 +6744,10 @@ components:
               type: array
               items: {type: string}
               description: Names of the stored Cardigann or native settings, without their values.
+            definitionUsed:
+              type: string
+              readOnly: true
+              description: sha256 of the Cardigann body in use.
     IndexerCategory:
       type: object
       required: [id, name]

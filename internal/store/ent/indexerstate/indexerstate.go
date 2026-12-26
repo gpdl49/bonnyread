@@ -28,6 +28,10 @@ const (
 	FieldRssPublishedAt = "rss_published_at"
 	// FieldRssGap holds the string denoting the rss_gap field in the database.
 	FieldRssGap = "rss_gap"
+	// FieldDefinitionUsed holds the string denoting the definition_used field in the database.
+	FieldDefinitionUsed = "definition_used"
+	// FieldDefinitionChangedAt holds the string denoting the definition_changed_at field in the database.
+	FieldDefinitionChangedAt = "definition_changed_at"
 	// EdgeIndexer holds the string denoting the indexer edge name in mutations.
 	EdgeIndexer = "indexer"
 	// Table holds the table name of the indexerstate in the database.
@@ -52,6 +56,8 @@ var Columns = []string{
 	FieldRssGUID,
 	FieldRssPublishedAt,
 	FieldRssGap,
+	FieldDefinitionUsed,
+	FieldDefinitionChangedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -71,6 +77,8 @@ var (
 	DefaultRssGUID string
 	// DefaultRssGap holds the default value on creation for the "rss_gap" field.
 	DefaultRssGap bool
+	// DefaultDefinitionUsed holds the default value on creation for the "definition_used" field.
+	DefaultDefinitionUsed string
 )
 
 // OrderOption defines the ordering options for the IndexerState queries.
@@ -109,6 +117,16 @@ func ByRssPublishedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByRssGap orders the results by the rss_gap field.
 func ByRssGap(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRssGap, opts...).ToFunc()
+}
+
+// ByDefinitionUsed orders the results by the definition_used field.
+func ByDefinitionUsed(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDefinitionUsed, opts...).ToFunc()
+}
+
+// ByDefinitionChangedAt orders the results by the definition_changed_at field.
+func ByDefinitionChangedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDefinitionChangedAt, opts...).ToFunc()
 }
 
 // ByIndexerField orders the results by indexer field.

@@ -150,6 +150,40 @@ func (_u *IndexerStateUpdate) SetNillableRssGap(v *bool) *IndexerStateUpdate {
 	return _u
 }
 
+// SetDefinitionUsed sets the "definition_used" field.
+func (_u *IndexerStateUpdate) SetDefinitionUsed(v string) *IndexerStateUpdate {
+	_u.mutation.SetDefinitionUsed(v)
+	return _u
+}
+
+// SetNillableDefinitionUsed sets the "definition_used" field if the given value is not nil.
+func (_u *IndexerStateUpdate) SetNillableDefinitionUsed(v *string) *IndexerStateUpdate {
+	if v != nil {
+		_u.SetDefinitionUsed(*v)
+	}
+	return _u
+}
+
+// SetDefinitionChangedAt sets the "definition_changed_at" field.
+func (_u *IndexerStateUpdate) SetDefinitionChangedAt(v time.Time) *IndexerStateUpdate {
+	_u.mutation.SetDefinitionChangedAt(v)
+	return _u
+}
+
+// SetNillableDefinitionChangedAt sets the "definition_changed_at" field if the given value is not nil.
+func (_u *IndexerStateUpdate) SetNillableDefinitionChangedAt(v *time.Time) *IndexerStateUpdate {
+	if v != nil {
+		_u.SetDefinitionChangedAt(*v)
+	}
+	return _u
+}
+
+// ClearDefinitionChangedAt clears the value of the "definition_changed_at" field.
+func (_u *IndexerStateUpdate) ClearDefinitionChangedAt() *IndexerStateUpdate {
+	_u.mutation.ClearDefinitionChangedAt()
+	return _u
+}
+
 // Mutation returns the IndexerStateMutation object of the builder.
 func (_u *IndexerStateUpdate) Mutation() *IndexerStateMutation {
 	return _u.mutation
@@ -237,6 +271,15 @@ func (_u *IndexerStateUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.RssGap(); ok {
 		_spec.SetField(indexerstate.FieldRssGap, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DefinitionUsed(); ok {
+		_spec.SetField(indexerstate.FieldDefinitionUsed, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DefinitionChangedAt(); ok {
+		_spec.SetField(indexerstate.FieldDefinitionChangedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DefinitionChangedAtCleared() {
+		_spec.ClearField(indexerstate.FieldDefinitionChangedAt, field.TypeTime)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -379,6 +422,40 @@ func (_u *IndexerStateUpdateOne) SetNillableRssGap(v *bool) *IndexerStateUpdateO
 	return _u
 }
 
+// SetDefinitionUsed sets the "definition_used" field.
+func (_u *IndexerStateUpdateOne) SetDefinitionUsed(v string) *IndexerStateUpdateOne {
+	_u.mutation.SetDefinitionUsed(v)
+	return _u
+}
+
+// SetNillableDefinitionUsed sets the "definition_used" field if the given value is not nil.
+func (_u *IndexerStateUpdateOne) SetNillableDefinitionUsed(v *string) *IndexerStateUpdateOne {
+	if v != nil {
+		_u.SetDefinitionUsed(*v)
+	}
+	return _u
+}
+
+// SetDefinitionChangedAt sets the "definition_changed_at" field.
+func (_u *IndexerStateUpdateOne) SetDefinitionChangedAt(v time.Time) *IndexerStateUpdateOne {
+	_u.mutation.SetDefinitionChangedAt(v)
+	return _u
+}
+
+// SetNillableDefinitionChangedAt sets the "definition_changed_at" field if the given value is not nil.
+func (_u *IndexerStateUpdateOne) SetNillableDefinitionChangedAt(v *time.Time) *IndexerStateUpdateOne {
+	if v != nil {
+		_u.SetDefinitionChangedAt(*v)
+	}
+	return _u
+}
+
+// ClearDefinitionChangedAt clears the value of the "definition_changed_at" field.
+func (_u *IndexerStateUpdateOne) ClearDefinitionChangedAt() *IndexerStateUpdateOne {
+	_u.mutation.ClearDefinitionChangedAt()
+	return _u
+}
+
 // Mutation returns the IndexerStateMutation object of the builder.
 func (_u *IndexerStateUpdateOne) Mutation() *IndexerStateMutation {
 	return _u.mutation
@@ -496,6 +573,15 @@ func (_u *IndexerStateUpdateOne) sqlSave(ctx context.Context) (_node *IndexerSta
 	}
 	if value, ok := _u.mutation.RssGap(); ok {
 		_spec.SetField(indexerstate.FieldRssGap, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DefinitionUsed(); ok {
+		_spec.SetField(indexerstate.FieldDefinitionUsed, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DefinitionChangedAt(); ok {
+		_spec.SetField(indexerstate.FieldDefinitionChangedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DefinitionChangedAtCleared() {
+		_spec.ClearField(indexerstate.FieldDefinitionChangedAt, field.TypeTime)
 	}
 	_node = &IndexerState{config: _u.config}
 	_spec.Assign = _node.assignValues

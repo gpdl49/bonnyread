@@ -12,6 +12,7 @@ import (
 type DefinitionFeedBackend interface {
 	ListDefinitionFeeds(context.Context) ([]gen.DefinitionFeed, error)
 	UpdateDefinitionFeedPin(context.Context, string, string, gen.DefinitionFeedPin) (gen.DefinitionFeed, error)
+	UpdateDefinitionFeed(context.Context, string, string, gen.DefinitionFeedUpdate) (gen.DefinitionFeed, error)
 	RefreshDefinitionFeed(context.Context, string) (gen.DefinitionFeed, error)
 }
 
@@ -39,6 +40,15 @@ func (s *server) UpdateDefinitionFeedPin(ctx context.Context, req gen.UpdateDefi
 	}
 	body, err := backend.UpdateDefinitionFeedPin(ctx, req.Feed, req.Params.IfMatch, *req.Body)
 	return gen.UpdateDefinitionFeedPin202JSONResponse(body), err
+}
+
+func (s *server) UpdateDefinitionFeed(ctx context.Context, req gen.UpdateDefinitionFeedRequestObject) (gen.UpdateDefinitionFeedResponseObject, error) {
+	backend, err := s.definitionFeedBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.UpdateDefinitionFeed(ctx, req.Feed, req.Params.IfMatch, *req.Body)
+	return gen.UpdateDefinitionFeed202JSONResponse(body), err
 }
 
 func (s *server) RefreshDefinitionFeed(ctx context.Context, req gen.RefreshDefinitionFeedRequestObject) (gen.RefreshDefinitionFeedResponseObject, error) {

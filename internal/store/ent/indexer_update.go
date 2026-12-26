@@ -303,6 +303,20 @@ func (_u *IndexerUpdate) ClearSettings() *IndexerUpdate {
 	return _u
 }
 
+// SetDefinitionPin sets the "definition_pin" field.
+func (_u *IndexerUpdate) SetDefinitionPin(v string) *IndexerUpdate {
+	_u.mutation.SetDefinitionPin(v)
+	return _u
+}
+
+// SetNillableDefinitionPin sets the "definition_pin" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableDefinitionPin(v *string) *IndexerUpdate {
+	if v != nil {
+		_u.SetDefinitionPin(*v)
+	}
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdate) SetStateID(id int) *IndexerUpdate {
 	_u.mutation.SetStateID(id)
@@ -560,6 +574,9 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.SettingsCleared() {
 		_spec.ClearField(indexer.FieldSettings, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.DefinitionPin(); ok {
+		_spec.SetField(indexer.FieldDefinitionPin, field.TypeString, value)
 	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -971,6 +988,20 @@ func (_u *IndexerUpdateOne) ClearSettings() *IndexerUpdateOne {
 	return _u
 }
 
+// SetDefinitionPin sets the "definition_pin" field.
+func (_u *IndexerUpdateOne) SetDefinitionPin(v string) *IndexerUpdateOne {
+	_u.mutation.SetDefinitionPin(v)
+	return _u
+}
+
+// SetNillableDefinitionPin sets the "definition_pin" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableDefinitionPin(v *string) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetDefinitionPin(*v)
+	}
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdateOne) SetStateID(id int) *IndexerUpdateOne {
 	_u.mutation.SetStateID(id)
@@ -1258,6 +1289,9 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 	}
 	if _u.mutation.SettingsCleared() {
 		_spec.ClearField(indexer.FieldSettings, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.DefinitionPin(); ok {
+		_spec.SetField(indexer.FieldDefinitionPin, field.TypeString, value)
 	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{

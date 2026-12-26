@@ -11,6 +11,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 )
@@ -30,6 +31,8 @@ type Snapshot struct {
 	OldestAvailable map[string]time.Duration
 	// HealthIssues counts unresolved issues by check and severity.
 	HealthIssues map[HealthKey]int
+	// DefinitionSets is the active commit of each definition feed.
+	DefinitionSets map[string]string
 }
 
 type JobKey struct{ Queue, State string }
@@ -131,6 +134,10 @@ func (c *Cluster) render(s Snapshot) ([]*dto.MetricFamily, error) {
 			issues.WithLabelValues(check, severity).Set(float64(s.HealthIssues[HealthKey{check, severity}]))
 		}
 	}
+	definitionSets := gauge("bonnyread_acquisition_definition_set_info", "Active definition set of each feed.", "feed", "commit")
+	for feed, commit := range s.DefinitionSets {
+		definitionSets.WithLabelValues(feed, commit).Set(1)
+	}
 	return registry.Gather()
 }
 
@@ -168,6 +175,14 @@ func LoadSnapshot(ctx context.Context, catalog *ent.Client, db *sql.DB, now time
 	}
 	for _, row := range issues {
 		s.HealthIssues[HealthKey{row.Check, row.Severity}] = row.Count
+	}
+	feeds, err := catalog.DefinitionFeed.Query().Where(definitionfeed.ActiveSetIDNotNil()).WithActiveSet().All(ctx)
+	if err != nil {
+		return s, err
+	}
+	s.DefinitionSets = map[string]string{}
+	for _, row := range feeds {
+		s.DefinitionSets[row.ID] = row.Edges.ActiveSet.Commit
 	}
 	// River stores timestamps as text in more than one layout; julianday()
 	// reads them all.

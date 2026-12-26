@@ -85,6 +85,16 @@ func RssGap(v bool) predicate.IndexerState {
 	return predicate.IndexerState(sql.FieldEQ(FieldRssGap, v))
 }
 
+// DefinitionUsed applies equality check predicate on the "definition_used" field. It's identical to DefinitionUsedEQ.
+func DefinitionUsed(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldEQ(FieldDefinitionUsed, v))
+}
+
+// DefinitionChangedAt applies equality check predicate on the "definition_changed_at" field. It's identical to DefinitionChangedAtEQ.
+func DefinitionChangedAt(v time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldEQ(FieldDefinitionChangedAt, v))
+}
+
 // IndexerIDEQ applies the EQ predicate on the "indexer_id" field.
 func IndexerIDEQ(v string) predicate.IndexerState {
 	return predicate.IndexerState(sql.FieldEQ(FieldIndexerID, v))
@@ -383,6 +393,121 @@ func RssGapEQ(v bool) predicate.IndexerState {
 // RssGapNEQ applies the NEQ predicate on the "rss_gap" field.
 func RssGapNEQ(v bool) predicate.IndexerState {
 	return predicate.IndexerState(sql.FieldNEQ(FieldRssGap, v))
+}
+
+// DefinitionUsedEQ applies the EQ predicate on the "definition_used" field.
+func DefinitionUsedEQ(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldEQ(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedNEQ applies the NEQ predicate on the "definition_used" field.
+func DefinitionUsedNEQ(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldNEQ(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedIn applies the In predicate on the "definition_used" field.
+func DefinitionUsedIn(vs ...string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldIn(FieldDefinitionUsed, vs...))
+}
+
+// DefinitionUsedNotIn applies the NotIn predicate on the "definition_used" field.
+func DefinitionUsedNotIn(vs ...string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldNotIn(FieldDefinitionUsed, vs...))
+}
+
+// DefinitionUsedGT applies the GT predicate on the "definition_used" field.
+func DefinitionUsedGT(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldGT(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedGTE applies the GTE predicate on the "definition_used" field.
+func DefinitionUsedGTE(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldGTE(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedLT applies the LT predicate on the "definition_used" field.
+func DefinitionUsedLT(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldLT(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedLTE applies the LTE predicate on the "definition_used" field.
+func DefinitionUsedLTE(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldLTE(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedContains applies the Contains predicate on the "definition_used" field.
+func DefinitionUsedContains(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldContains(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedHasPrefix applies the HasPrefix predicate on the "definition_used" field.
+func DefinitionUsedHasPrefix(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldHasPrefix(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedHasSuffix applies the HasSuffix predicate on the "definition_used" field.
+func DefinitionUsedHasSuffix(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldHasSuffix(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedEqualFold applies the EqualFold predicate on the "definition_used" field.
+func DefinitionUsedEqualFold(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldEqualFold(FieldDefinitionUsed, v))
+}
+
+// DefinitionUsedContainsFold applies the ContainsFold predicate on the "definition_used" field.
+func DefinitionUsedContainsFold(v string) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldContainsFold(FieldDefinitionUsed, v))
+}
+
+// DefinitionChangedAtEQ applies the EQ predicate on the "definition_changed_at" field.
+func DefinitionChangedAtEQ(v time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldEQ(FieldDefinitionChangedAt, v))
+}
+
+// DefinitionChangedAtNEQ applies the NEQ predicate on the "definition_changed_at" field.
+func DefinitionChangedAtNEQ(v time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldNEQ(FieldDefinitionChangedAt, v))
+}
+
+// DefinitionChangedAtIn applies the In predicate on the "definition_changed_at" field.
+func DefinitionChangedAtIn(vs ...time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldIn(FieldDefinitionChangedAt, vs...))
+}
+
+// DefinitionChangedAtNotIn applies the NotIn predicate on the "definition_changed_at" field.
+func DefinitionChangedAtNotIn(vs ...time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldNotIn(FieldDefinitionChangedAt, vs...))
+}
+
+// DefinitionChangedAtGT applies the GT predicate on the "definition_changed_at" field.
+func DefinitionChangedAtGT(v time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldGT(FieldDefinitionChangedAt, v))
+}
+
+// DefinitionChangedAtGTE applies the GTE predicate on the "definition_changed_at" field.
+func DefinitionChangedAtGTE(v time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldGTE(FieldDefinitionChangedAt, v))
+}
+
+// DefinitionChangedAtLT applies the LT predicate on the "definition_changed_at" field.
+func DefinitionChangedAtLT(v time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldLT(FieldDefinitionChangedAt, v))
+}
+
+// DefinitionChangedAtLTE applies the LTE predicate on the "definition_changed_at" field.
+func DefinitionChangedAtLTE(v time.Time) predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldLTE(FieldDefinitionChangedAt, v))
+}
+
+// DefinitionChangedAtIsNil applies the IsNil predicate on the "definition_changed_at" field.
+func DefinitionChangedAtIsNil() predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldIsNull(FieldDefinitionChangedAt))
+}
+
+// DefinitionChangedAtNotNil applies the NotNil predicate on the "definition_changed_at" field.
+func DefinitionChangedAtNotNil() predicate.IndexerState {
+	return predicate.IndexerState(sql.FieldNotNull(FieldDefinitionChangedAt))
 }
 
 // HasIndexer applies the HasEdge predicate on the "indexer" edge.

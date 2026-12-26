@@ -27,7 +27,7 @@ func archive(t *testing.T, entries ...entry) []byte {
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeXGlobalHeader, Name: "pax_global_header",
-		PAXRecords: map[string]string{"comment": "0123"}}); err != nil {
+		PAXRecords: map[string]string{"comment": strings.Repeat("1", 40)}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
@@ -245,5 +245,64 @@ func TestExtractNested(t *testing.T) {
 	deeper := archive(t, entry{name: root + "d/deprecated/deeper/x.yaml", mode: 0o644, kind: tar.TypeReg, data: "x"})
 	if _, err := ExtractNested(bytes.NewReader(deeper), "d"); !errors.Is(err, ErrArchive) {
 		t.Fatalf("accepted two levels: %v", err)
+	}
+}
+
+// The global header of a commit tarball names its commit.
+func TestFetchRejectsAnotherCommitsArchive(t *testing.T) {
+	body := standard(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(body) }))
+	defer srv.Close()
+	client, err := httpx.New(httpx.Policy{Purpose: "definitions", Host: "test", Class: httpx.AdminConfigured, Timeout: 5e9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := Source{RepoURL: "https://github.com/Prowlarr/Indexers", Path: "definitions/v11",
+		Commit: strings.Repeat("3", 40), Tree: standardTree}
+	if _, err := Fetch(context.Background(), client, srv.URL, src); !errors.Is(err, ErrCommit) {
+		t.Fatalf("fetch = %v", err)
+	}
+}
+
+func TestResolveRefAndPathTree(t *testing.T) {
+	commit, root, mid, leaf := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40), strings.Repeat("d", 40)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/Prowlarr/Indexers/commits":
+			if r.URL.Query().Get("sha") != "master" || r.URL.Query().Get("per_page") != "1" {
+				http.Error(w, "rate limited", http.StatusForbidden)
+				return
+			}
+			w.Write([]byte(`[{"sha":"` + commit + `","commit":{"tree":{"sha":"` + root + `"}}}]`))
+		case "/repos/Prowlarr/Indexers/git/trees/" + root:
+			w.Write([]byte(`{"tree":[{"path":"definitions","type":"tree","sha":"` + mid + `"},{"path":"v11","type":"blob","sha":"` + root + `"}]}`))
+		case "/repos/Prowlarr/Indexers/git/trees/" + mid:
+			w.Write([]byte(`{"tree":[{"path":"v11","type":"tree","sha":"` + leaf + `"}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	client, err := httpx.New(httpx.Policy{Purpose: "definitions", Host: "test", Class: httpx.AdminConfigured, Timeout: 5e9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, repo := t.Context(), "https://github.com/Prowlarr/Indexers"
+	head, err := ResolveRef(ctx, client, srv.URL, repo, "master")
+	if err != nil || head.Commit != commit || head.RootTree != root {
+		t.Fatalf("head = %+v, %v", head, err)
+	}
+	tree, err := PathTree(ctx, client, srv.URL, repo, root, "definitions/v11")
+	if err != nil || tree != leaf {
+		t.Fatalf("tree = %s, %v", tree, err)
+	}
+	if _, err := PathTree(ctx, client, srv.URL, repo, root, "definitions/v12"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing path = %v", err)
+	}
+	if _, err := ResolveRef(ctx, client, srv.URL, repo, "develop"); !errors.Is(err, ErrRef) {
+		t.Fatalf("API error = %v", err)
+	}
+	if _, err := ResolveRef(ctx, client, srv.URL, repo, "../x"); !errors.Is(err, ErrSource) {
+		t.Fatalf("bad ref = %v", err)
 	}
 }

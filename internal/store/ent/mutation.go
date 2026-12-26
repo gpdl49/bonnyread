@@ -35174,6 +35174,7 @@ type IndexerMutation struct {
 	addversion                *int
 	definition_id             *string
 	settings                  *map[string]string
+	definition_pin            *string
 	clearedFields             map[string]struct{}
 	state                     *int
 	clearedstate              bool
@@ -36069,6 +36070,42 @@ func (m *IndexerMutation) ResetSettings() {
 	delete(m.clearedFields, indexer.FieldSettings)
 }
 
+// SetDefinitionPin sets the "definition_pin" field.
+func (m *IndexerMutation) SetDefinitionPin(s string) {
+	m.definition_pin = &s
+}
+
+// DefinitionPin returns the value of the "definition_pin" field in the mutation.
+func (m *IndexerMutation) DefinitionPin() (r string, exists bool) {
+	v := m.definition_pin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefinitionPin returns the old "definition_pin" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldDefinitionPin(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefinitionPin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefinitionPin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefinitionPin: %w", err)
+	}
+	return oldValue.DefinitionPin, nil
+}
+
+// ResetDefinitionPin resets all changes to the "definition_pin" field.
+func (m *IndexerMutation) ResetDefinitionPin() {
+	m.definition_pin = nil
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by id.
 func (m *IndexerMutation) SetStateID(id int) {
 	m.state = &id
@@ -36250,7 +36287,7 @@ func (m *IndexerMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexerMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 19)
 	if m.name != nil {
 		fields = append(fields, indexer.FieldName)
 	}
@@ -36305,6 +36342,9 @@ func (m *IndexerMutation) Fields() []string {
 	if m.settings != nil {
 		fields = append(fields, indexer.FieldSettings)
 	}
+	if m.definition_pin != nil {
+		fields = append(fields, indexer.FieldDefinitionPin)
+	}
 	return fields
 }
 
@@ -36349,6 +36389,8 @@ func (m *IndexerMutation) Field(name string) (ent.Value, bool) {
 		return m.DefinitionID()
 	case indexer.FieldSettings:
 		return m.Settings()
+	case indexer.FieldDefinitionPin:
+		return m.DefinitionPin()
 	}
 	return nil, false
 }
@@ -36394,6 +36436,8 @@ func (m *IndexerMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldDefinitionID(ctx)
 	case indexer.FieldSettings:
 		return m.OldSettings(ctx)
+	case indexer.FieldDefinitionPin:
+		return m.OldDefinitionPin(ctx)
 	}
 	return nil, fmt.Errorf("unknown Indexer field %s", name)
 }
@@ -36528,6 +36572,13 @@ func (m *IndexerMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSettings(v)
+		return nil
+	case indexer.FieldDefinitionPin:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefinitionPin(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)
@@ -36691,6 +36742,9 @@ func (m *IndexerMutation) ResetField(name string) error {
 		return nil
 	case indexer.FieldSettings:
 		m.ResetSettings()
+		return nil
+	case indexer.FieldDefinitionPin:
+		m.ResetDefinitionPin()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)
@@ -39102,23 +39156,25 @@ func (m *IndexerSessionMutation) ResetEdge(name string) error {
 // IndexerStateMutation represents an operation that mutates the IndexerState nodes in the graph.
 type IndexerStateMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *int
-	caps             *acquisition.Caps
-	caps_fetched_at  *time.Time
-	facets           *map[string]acquisition.FacetState
-	cooldown_ms      *int64
-	addcooldown_ms   *int64
-	rss_guid         *string
-	rss_published_at *time.Time
-	rss_gap          *bool
-	clearedFields    map[string]struct{}
-	indexer          *string
-	clearedindexer   bool
-	done             bool
-	oldValue         func(context.Context) (*IndexerState, error)
-	predicates       []predicate.IndexerState
+	op                    Op
+	typ                   string
+	id                    *int
+	caps                  *acquisition.Caps
+	caps_fetched_at       *time.Time
+	facets                *map[string]acquisition.FacetState
+	cooldown_ms           *int64
+	addcooldown_ms        *int64
+	rss_guid              *string
+	rss_published_at      *time.Time
+	rss_gap               *bool
+	definition_used       *string
+	definition_changed_at *time.Time
+	clearedFields         map[string]struct{}
+	indexer               *string
+	clearedindexer        bool
+	done                  bool
+	oldValue              func(context.Context) (*IndexerState, error)
+	predicates            []predicate.IndexerState
 }
 
 var _ ent.Mutation = (*IndexerStateMutation)(nil)
@@ -39579,6 +39635,91 @@ func (m *IndexerStateMutation) ResetRssGap() {
 	m.rss_gap = nil
 }
 
+// SetDefinitionUsed sets the "definition_used" field.
+func (m *IndexerStateMutation) SetDefinitionUsed(s string) {
+	m.definition_used = &s
+}
+
+// DefinitionUsed returns the value of the "definition_used" field in the mutation.
+func (m *IndexerStateMutation) DefinitionUsed() (r string, exists bool) {
+	v := m.definition_used
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefinitionUsed returns the old "definition_used" field's value of the IndexerState entity.
+// If the IndexerState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerStateMutation) OldDefinitionUsed(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefinitionUsed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefinitionUsed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefinitionUsed: %w", err)
+	}
+	return oldValue.DefinitionUsed, nil
+}
+
+// ResetDefinitionUsed resets all changes to the "definition_used" field.
+func (m *IndexerStateMutation) ResetDefinitionUsed() {
+	m.definition_used = nil
+}
+
+// SetDefinitionChangedAt sets the "definition_changed_at" field.
+func (m *IndexerStateMutation) SetDefinitionChangedAt(t time.Time) {
+	m.definition_changed_at = &t
+}
+
+// DefinitionChangedAt returns the value of the "definition_changed_at" field in the mutation.
+func (m *IndexerStateMutation) DefinitionChangedAt() (r time.Time, exists bool) {
+	v := m.definition_changed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefinitionChangedAt returns the old "definition_changed_at" field's value of the IndexerState entity.
+// If the IndexerState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerStateMutation) OldDefinitionChangedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefinitionChangedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefinitionChangedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefinitionChangedAt: %w", err)
+	}
+	return oldValue.DefinitionChangedAt, nil
+}
+
+// ClearDefinitionChangedAt clears the value of the "definition_changed_at" field.
+func (m *IndexerStateMutation) ClearDefinitionChangedAt() {
+	m.definition_changed_at = nil
+	m.clearedFields[indexerstate.FieldDefinitionChangedAt] = struct{}{}
+}
+
+// DefinitionChangedAtCleared returns if the "definition_changed_at" field was cleared in this mutation.
+func (m *IndexerStateMutation) DefinitionChangedAtCleared() bool {
+	_, ok := m.clearedFields[indexerstate.FieldDefinitionChangedAt]
+	return ok
+}
+
+// ResetDefinitionChangedAt resets all changes to the "definition_changed_at" field.
+func (m *IndexerStateMutation) ResetDefinitionChangedAt() {
+	m.definition_changed_at = nil
+	delete(m.clearedFields, indexerstate.FieldDefinitionChangedAt)
+}
+
 // ClearIndexer clears the "indexer" edge to the Indexer entity.
 func (m *IndexerStateMutation) ClearIndexer() {
 	m.clearedindexer = true
@@ -39640,7 +39781,7 @@ func (m *IndexerStateMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexerStateMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 10)
 	if m.indexer != nil {
 		fields = append(fields, indexerstate.FieldIndexerID)
 	}
@@ -39664,6 +39805,12 @@ func (m *IndexerStateMutation) Fields() []string {
 	}
 	if m.rss_gap != nil {
 		fields = append(fields, indexerstate.FieldRssGap)
+	}
+	if m.definition_used != nil {
+		fields = append(fields, indexerstate.FieldDefinitionUsed)
+	}
+	if m.definition_changed_at != nil {
+		fields = append(fields, indexerstate.FieldDefinitionChangedAt)
 	}
 	return fields
 }
@@ -39689,6 +39836,10 @@ func (m *IndexerStateMutation) Field(name string) (ent.Value, bool) {
 		return m.RssPublishedAt()
 	case indexerstate.FieldRssGap:
 		return m.RssGap()
+	case indexerstate.FieldDefinitionUsed:
+		return m.DefinitionUsed()
+	case indexerstate.FieldDefinitionChangedAt:
+		return m.DefinitionChangedAt()
 	}
 	return nil, false
 }
@@ -39714,6 +39865,10 @@ func (m *IndexerStateMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldRssPublishedAt(ctx)
 	case indexerstate.FieldRssGap:
 		return m.OldRssGap(ctx)
+	case indexerstate.FieldDefinitionUsed:
+		return m.OldDefinitionUsed(ctx)
+	case indexerstate.FieldDefinitionChangedAt:
+		return m.OldDefinitionChangedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown IndexerState field %s", name)
 }
@@ -39779,6 +39934,20 @@ func (m *IndexerStateMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetRssGap(v)
 		return nil
+	case indexerstate.FieldDefinitionUsed:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefinitionUsed(v)
+		return nil
+	case indexerstate.FieldDefinitionChangedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefinitionChangedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown IndexerState field %s", name)
 }
@@ -39836,6 +40005,9 @@ func (m *IndexerStateMutation) ClearedFields() []string {
 	if m.FieldCleared(indexerstate.FieldRssPublishedAt) {
 		fields = append(fields, indexerstate.FieldRssPublishedAt)
 	}
+	if m.FieldCleared(indexerstate.FieldDefinitionChangedAt) {
+		fields = append(fields, indexerstate.FieldDefinitionChangedAt)
+	}
 	return fields
 }
 
@@ -39861,6 +40033,9 @@ func (m *IndexerStateMutation) ClearField(name string) error {
 		return nil
 	case indexerstate.FieldRssPublishedAt:
 		m.ClearRssPublishedAt()
+		return nil
+	case indexerstate.FieldDefinitionChangedAt:
+		m.ClearDefinitionChangedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown IndexerState nullable field %s", name)
@@ -39893,6 +40068,12 @@ func (m *IndexerStateMutation) ResetField(name string) error {
 		return nil
 	case indexerstate.FieldRssGap:
 		m.ResetRssGap()
+		return nil
+	case indexerstate.FieldDefinitionUsed:
+		m.ResetDefinitionUsed()
+		return nil
+	case indexerstate.FieldDefinitionChangedAt:
+		m.ResetDefinitionChangedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown IndexerState field %s", name)

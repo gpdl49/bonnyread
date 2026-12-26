@@ -50,6 +50,8 @@ const (
 	FieldDefinitionID = "definition_id"
 	// FieldSettings holds the string denoting the settings field in the database.
 	FieldSettings = "settings"
+	// FieldDefinitionPin holds the string denoting the definition_pin field in the database.
+	FieldDefinitionPin = "definition_pin"
 	// EdgeState holds the string denoting the state edge name in mutations.
 	EdgeState = "state"
 	// EdgeReleases holds the string denoting the releases edge name in mutations.
@@ -102,6 +104,7 @@ var Columns = []string{
 	FieldVersion,
 	FieldDefinitionID,
 	FieldSettings,
+	FieldDefinitionPin,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -141,6 +144,8 @@ var (
 	VersionValidator func(int) error
 	// DefaultDefinitionID holds the default value on creation for the "definition_id" field.
 	DefaultDefinitionID string
+	// DefaultDefinitionPin holds the default value on creation for the "definition_pin" field.
+	DefaultDefinitionPin string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -241,6 +246,11 @@ func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 // ByDefinitionID orders the results by the definition_id field.
 func ByDefinitionID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDefinitionID, opts...).ToFunc()
+}
+
+// ByDefinitionPin orders the results by the definition_pin field.
+func ByDefinitionPin(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDefinitionPin, opts...).ToFunc()
 }
 
 // ByStateField orders the results by state field.
