@@ -212,11 +212,18 @@ func TestBlackholeSettings(t *testing.T) {
 			t.Fatalf("blackhole stored credentials: %v", err)
 		}
 
-		// A replaced folder has a new identity.
+		// A replaced folder has a new identity. The replacement exists before
+		// the original goes, so the filesystem cannot reuse its inode number.
+		replacement := watch + ".new"
+		if err := os.Mkdir(replacement, 0700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.Remove(watch); err != nil {
 			t.Fatal(err)
 		}
-		canonicalDir(t, watch)
+		if err := os.Rename(replacement, watch); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := app.TestTorrentClient(t.Context()); err == nil {
 			t.Fatal("replaced watch folder passed the connection test")
 		}

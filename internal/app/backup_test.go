@@ -74,7 +74,8 @@ func TestBackupImportOversizedUpload(t *testing.T) {
 }
 
 func TestRiverBackupScheduleAndSanitisedImport(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// Start, export and import run under -race beside other batches in CI; 30 s was too tight.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	core, config := backupApp(t)
 	if err := core.Start(ctx); err != nil {

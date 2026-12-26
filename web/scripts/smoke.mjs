@@ -98,6 +98,9 @@ function dashboardReads(principal) {
     '/api/v1/indexer-drivers': [grant('indexer:read'), []],
     '/api/v1/irc/networks': [grant('indexer:read'), { items: [] }],
     '/api/v1/irc/definitions': [grant('indexer:read'), { items: [] }],
+    '/api/v1/system/lan-access': [grant('system:read'), {
+      available: false, enabled: false, port: 8787, urls: ['http://127.0.0.1:8787'], advertising: false, firewallRuleName: 'Bonnyread'
+    }],
     '/api/v1/notification-event-types': [grant('notification:read'), {
       items: [{ id: 'download.grabbed', version: 'bonnyread.event/1', description: 'A release was sent to the download client.',
         dataSchema: 'https://bonnyread.invalid/schemas/download.grabbed.json', audience: 'media' }]

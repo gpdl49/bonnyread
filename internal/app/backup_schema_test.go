@@ -15,7 +15,8 @@ import (
 // A logical export recorded at a newer or unrecognised catalog schema fails
 // its import job with a stable problem code and stages nothing.
 func TestBackupImportRefusesNewerAndUnknownSchemas(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// Start, export and import run under -race beside other batches in CI; 30 s was too tight.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	core, config := backupApp(t)
 	if err := core.Start(ctx); err != nil {

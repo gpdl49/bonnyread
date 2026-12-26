@@ -99,10 +99,10 @@ test('review PCD databases, entities and conflicts with guarded keep and take an
   await expect(usenetRow.getByRole('cell').nth(2)).toHaveText('15');
   expect(patchRow(stack, ids.delay, 'usenet_delay')).toBeUndefined();
 
-  // Entities filter by kind; local and detached entities cannot be opened.
+  // Entities filter by kind; a detached entity can be reviewed and edited like a local one (PRF-047).
   const entities = panel.getByRole('region', { name: 'Entities in Synthetic Harbor' });
   await expect(entities.locator('li.record')).toHaveCount(3);
-  await expect(entities.locator('li.record').filter({ hasText: 'Synthetic Detached' }).getByRole('button')).toHaveCount(0);
+  await expect(entities.getByRole('button', { name: 'Review Synthetic Detached' })).toBeVisible();
   await entities.getByRole('checkbox', { name: 'Custom format' }).check();
   await expect(entities.locator('li.record')).toHaveCount(2);
   await expect(entities.locator('li.record').filter({ hasText: 'Synthetic Delay' })).toHaveCount(0);
