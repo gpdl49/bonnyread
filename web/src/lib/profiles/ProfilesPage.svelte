@@ -14,6 +14,7 @@
   import QualitySizes from './QualitySizes.svelte';
   import SlotLinks from './SlotLinks.svelte';
   import TVSlotLinks from './TVSlotLinks.svelte';
+  import PresetsPanel from './PresetsPanel.svelte';
   import './profiles.css';
 
   let { principal, unauthenticated, loadPrincipal }: {
@@ -26,6 +27,8 @@
 
   const allowed = (permission: string) => can(principal, permission);
   const profiles = new Profiles(base, () => unauthenticated(), allowed);
+  // Applying a preset changes settings that other panels show.
+  let applications = $state(0);
 
   onMount(() => {
     void loadPrincipal().then(() => profiles.load());
@@ -66,7 +69,12 @@
     </div>
     <div class="wide delay-grid"><DelayProfiles {base} {allowed} unauthenticated={() => unauthenticated()} /></div>
     {#if allowed('profile:read')}
-      <div class="wide"><QualitySizes editable={allowed('profile:update')} {unauthenticated} /></div>
+      <div class="wide">
+        {#key applications}<QualitySizes editable={allowed('profile:update')} {unauthenticated} />{/key}
+      </div>
+      <div class="wide">
+        <PresetsPanel manage={allowed('profile:manage')} {unauthenticated} applied={() => { applications += 1; }} />
+      </div>
       <div class="wide"><ProfileDatabases {base} {allowed} {unauthenticated} /></div>
     {/if}
     {#if profiles.blocklistState !== 'hidden'}

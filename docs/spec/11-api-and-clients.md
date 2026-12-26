@@ -268,6 +268,7 @@ The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/c
 | `GET /api/v1/profile-databases/{db}/conflicts`, `POST …/conflicts/{patchId}/resolve`, `GET …/update-preview` | `profile:read` / `profile:update` | `07-profiles.md` PRF-044, PRF-094, PRF-107 |
 | `POST /api/v1/profiles/test/custom-format`, `…/regex`, `…/profile`, `…/compare` | `profile:read` | `07-profiles.md` PRF-090–PRF-093 |
 | `POST /api/v1/<aggregate>/{id}/reset`, `…/clone` | `profile:update` | `07-profiles.md` PRF-037, PRF-107 |
+| `GET /api/v1/naming-presets`, `…/media-settings-presets`, `…/quality-size-presets`; `POST …/{presetId}/apply` (one-time copy into the settings) | `profile:read` / `profile:manage` | `07-profiles.md` PRF-110 |
 | `POST /api/v1/requests`, `POST /api/v1/requests/{id}/approve` | `request:create` / `request:approve` | `10-identity-and-access.md` F5, IAM-069, IAM-083 |
 | `GET /api/v1/users/me/quota`, `GET /api/v1/users/{id}/quota` | authenticated / `user:read` | `10-identity-and-access.md` IAM-084 |
 | `GET /api/v1/audit-events` | `audit:read` | `10-identity-and-access.md` IAM-092 |

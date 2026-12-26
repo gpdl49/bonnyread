@@ -5512,7 +5512,7 @@ paths:
       description: >-
         Naming presets materialised from the linked profile databases (PRF-078),
         ordered by media kind and name. They are read-only and change no
-        setting of this server.
+        setting of this server until one is applied.
       x-permission: profile:read
       parameters:
         - $ref: '#/components/parameters/PresetMediaKind'
@@ -5532,7 +5532,7 @@ paths:
       description: >-
         Media-settings presets materialised from the linked profile databases (PRF-078),
         ordered by media kind and name. They are read-only and change no
-        setting of this server.
+        setting of this server until one is applied.
       x-permission: profile:read
       parameters:
         - $ref: '#/components/parameters/PresetMediaKind'
@@ -5552,7 +5552,7 @@ paths:
       description: >-
         Quality-size definition sets materialised from the linked profile databases (PRF-078),
         ordered by media kind and name. They are read-only and change no
-        setting of this server.
+        setting of this server until one is applied.
       x-permission: profile:read
       parameters:
         - $ref: '#/components/parameters/PresetMediaKind'
@@ -5563,6 +5563,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QualitySizePresets'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/naming-presets/{presetId}/apply:
+    parameters:
+      - name: presetId
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+    post:
+      operationId: applyNamingPreset
+      summary: Apply a naming preset once
+      description: >-
+        Copies the preset into a stored naming scheme of its media kind and
+        selects that scheme for the kind's library root (PRF-110). No link is
+        kept: later pulls change nothing. An existing scheme is never
+        overwritten; a stored scheme of the same name with the same content is
+        reused, and otherwise the new one gets a numbered name. Title slots
+        with their own scheme keep it. A format that uses a naming token this
+        server does not have returns 422 `invalid_naming_scheme` and writes
+        nothing.
+      x-permission: profile:manage
+      responses:
+        '200':
+          description: What was copied and what was skipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingPresetApplyResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/media-settings-presets/{presetId}/apply:
+    parameters:
+      - name: presetId
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+    post:
+      operationId: applyMediaSettingsPreset
+      summary: Apply a media-settings preset once
+      description: >-
+        Copies the preset's propers and repacks policy into the media settings
+        of its media kind (PRF-110). No link is kept: later pulls change
+        nothing. `enableMediaInfo` has no setting here and is reported as
+        skipped.
+      x-permission: profile:manage
+      responses:
+        '200':
+          description: What was copied and what was skipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaSettingsPresetApplyResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/quality-size-presets/{presetId}/apply:
+    parameters:
+      - name: presetId
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+    post:
+      operationId: applyQualitySizePreset
+      summary: Apply a quality-size preset once
+      description: >-
+        Copies the preset's sizes, in MB per minute, into the quality sizes
+        (PRF-110). No link is kept: later pulls change nothing. There is one
+        set of video quality sizes, used for both media kinds, so a preset of
+        either kind changes it. A maximum of 0 becomes unlimited. Qualities
+        the preset does not list keep their sizes; a row this server would
+        refuse is skipped.
+      x-permission: profile:manage
+      responses:
+        '200':
+          description: What was copied and what was skipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualitySizePresetApplyResult'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/delay-profiles:
@@ -10620,10 +10698,14 @@ components:
       type: object
       required: [source]
       properties:
-        source: {type: string, enum: [radarr_settings_preview]}
+        source: {type: string, enum: [radarr_settings_preview, profile_database_preset]}
         originHost: {type: string}
         appVersion: {type: string}
         capturedAt: {type: string, format: date-time}
+        database: {type: string, description: Short name of the profile database the preset came from.}
+        presetName: {type: string}
+        entityId: {type: integer, format: int64}
+        commit: {type: string, description: The database's pinned commit when the preset was applied.}
     NamingScheme:
       type: object
       required: [id, kind, name, builtin, templates, options, version]
@@ -12296,6 +12378,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/QualitySizePreset'
+    PresetSkippedField:
+      type: object
+      required: [field, reason]
+      properties:
+        field: {type: string, description: 'The preset field or quality that was not copied.'}
+        reason: {type: string}
+    NamingPresetApplyResult:
+      type: object
+      required: [scheme, assigned, skipped]
+      properties:
+        scheme: {$ref: '#/components/schemas/NamingScheme'}
+        assigned: {type: boolean, description: False when the media kind has no library root to select the scheme for.}
+        skipped: {type: array, items: {$ref: '#/components/schemas/PresetSkippedField'}}
+    MediaSettingsPresetApplyResult:
+      type: object
+      required: [settings, skipped]
+      properties:
+        settings: {$ref: '#/components/schemas/MediaSettings'}
+        skipped: {type: array, items: {$ref: '#/components/schemas/PresetSkippedField'}}
+    QualitySizePresetApplyResult:
+      type: object
+      required: [items, skipped]
+      properties:
+        items:
+          type: array
+          description: The quality sizes that were written.
+          items: {$ref: '#/components/schemas/QualitySize'}
+        skipped: {type: array, items: {$ref: '#/components/schemas/PresetSkippedField'}}
     DelayProfiles:
       type: object
       required: [items]

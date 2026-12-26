@@ -945,6 +945,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 | Transport decisions, closed | OPN-210, OPN-211 |
 | Download client identity, closed | OPN-212 |
 | Implementation gaps against the specification | OPN-213 |
+| Preset application, closed | OPN-214 |
 
 ## Review findings needing a decision
 
@@ -960,10 +961,13 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Question: when metadata refresh changes a rendered name and rename is on, should Bonnyread apply the rename automatically, or only raise the plan for the user to apply?
 - Proposed default: queue a per-title rename plan after metadata refresh and apply it automatically when rename is on, matching Sonarr.
 - Phase: P1.
-
-**OPN-214** (SHOULD) **Closed 2026-12-27** by the user. A linked database's naming, media-settings and quality-size presets are decoded, materialised as `NamingPreset`, `MediaSettingsPreset` and `QualitySizePreset`, listed (`GET /api/v1/naming-presets`, `/media-settings-presets`, `/quality-size-presets`) and published, but they never drive Bonnyread's settings on their own. Each kind gets a one-time apply action (`profile:manage`, audited with the source database, preset and commit). It copies the preset's values into Bonnyread's own settings once: the naming schemes (IMP-064), the per-kind media settings that evaluation reads, and the quality sizes (EVL-063). There is no live link, so a later pull never changes those settings.
 - Source: IMP-068, IMP-096; `internal/app/naming_rename_plan.go`, `internal/app/naming_rename_apply.go`.
 - Used by: 06-import.md.
+
+**OPN-214** (SHOULD) **Closed 2026-12-27** by the user. A linked database's naming, media-settings and quality-size presets are decoded, materialised as `NamingPreset`, `MediaSettingsPreset` and `QualitySizePreset`, listed (`GET /api/v1/naming-presets`, `/media-settings-presets`, `/quality-size-presets`) and published, but they never drive Bonnyread's settings on their own. Each kind gets a one-time apply action (`profile:manage`, audited with the source database, preset and commit). It copies the preset's values into Bonnyread's own settings once: the naming schemes (IMP-064), the per-kind media settings that evaluation reads, and the quality sizes (EVL-063). There is no live link, so a later pull never changes those settings. See PRF-110.
+- Phase: P1.
+- Source: PRF-078, PRF-110.
+- Used by: 07-profiles.md.
 
 These entries were found by the cross-file consistency review of 2026-09-28. Each records a gap or conflict that the review could not resolve mechanically without a product decision. Each gives both positions and a proposed default; the specification currently cites the entry where the gap shows. Mechanical fixes made by the same review are not listed here.
 
