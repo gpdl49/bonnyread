@@ -169,11 +169,9 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if _, err := core.ReplaceSlotProfile(ctx, "1080p", gen.SlotProfileInput{ProfileId: profile.Id}); err != nil {
 		t.Fatal(err)
 	}
-	movie, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:ranked").SetTitle("Lantern Harbor").SetYear(2024).SetSlot("1080p").SetRuntimeMinutes(120).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	eval, err := loadMovieEvaluation(ctx, core.store.Catalog, viewOf(t, core.store.Catalog, movie), evaluate.Interactive)
+	runtime := 120
+	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "1080p", RuntimeMinutes: &runtime})
+	eval, err := loadMovieEvaluation(ctx, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +189,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	} {
 		releases = append(releases, eval.searchVerdict(ctx, r.GUID, IndexerID, r))
 	}
-	if err := core.store.Catalog.Search.Create().SetID("ranked-search").SetItemID(storeMovieItem(t, core.store, movie.ID)).SetState(search.StateSucceeded).
+	if err := core.store.Catalog.Search.Create().SetID("ranked-search").SetItemID(movie.ID).SetState(search.StateSucceeded).
 		SetReleases(releases).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +239,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 
 	// A failed grab of the winner blocklists it; the grab gate and the next
 	// evaluation both reject it (EVL-058).
-	row, err := core.store.Catalog.Download.Create().SetID("failed-download").SetItemID(storeMovieItem(t, core.store, movie.ID)).SetReleaseID("bluray").
+	row, err := core.store.Catalog.Download.Create().SetID("failed-download").SetItemID(movie.ID).SetReleaseID("bluray").
 		SetReleaseTitle("Lantern.Harbor.2024.1080p.BluRay.x264-Group").SetNzbURL("http://fixture.invalid/get/bluray").SetPhase(download.PhaseFailed).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +250,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {
 		t.Fatal(err)
 	}
-	wantItem := apiID(t, core.store, movie)
+	wantItem := movie.APIID()
 	page, err := core.ListBlocklist(ctx, gen.ListBlocklistParams{})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ReleaseKey != "bluray" || *page.Items[0].IndexerId != IndexerID ||
 		page.Items[0].Reason != "add_rejected" || page.Items[0].ItemId == nil || *page.Items[0].ItemId != wantItem {
@@ -266,7 +264,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if problem := new(httpapi.Problem); !errors.As(err, &problem) || problem.Code != "release_blocklisted" {
 		t.Fatalf("grab of a blocklisted release: %d %s %v", reply.Status, reply.Body, err)
 	}
-	eval, err = loadMovieEvaluation(ctx, core.store.Catalog, viewOf(t, core.store.Catalog, movie), evaluate.Interactive)
+	eval, err = loadMovieEvaluation(ctx, core.store.Catalog, testMovie(t, core.store.Catalog, movie.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,11 +283,10 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 func TestMissingSlotProfileRejectsEveryRelease(t *testing.T) {
 	h := openIdentityApp(t, nil)
 	ctx := t.Context()
-	movie, err := h.core.store.Catalog.Movie.Create().SetMetadataID("fixture:4k").SetTitle("Lantern Harbor").SetYear(2024).SetSlot("2160p").Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	eval, err := loadMovieEvaluation(ctx, h.core.store.Catalog, viewOf(t, h.core.store.Catalog, movie), evaluate.Interactive)
+	movie := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2024, Slot: "2160p"})
+	// A movie always has a TitleSlot profile; bind it to one that does not exist.
+	h.core.store.Catalog.TitleSlot.UpdateOneID(movie.TitleSlotID).SetQualityProfileID(999999).ExecX(ctx)
+	eval, err := loadMovieEvaluation(ctx, h.core.store.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}

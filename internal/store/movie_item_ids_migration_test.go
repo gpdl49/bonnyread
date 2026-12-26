@@ -141,6 +141,9 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 			`INSERT INTO downloads (id, movie_id, release_title, release_id, nzb_url) VALUES ('d1', 1, 'One', 'r1', 'https://indexer.invalid/1')`,
 			`INSERT INTO downloads (id, movie_id, release_title, release_id, nzb_url) VALUES ('d2', 2, 'Two', 'r1', 'https://indexer.invalid/2')`,
 			`INSERT INTO downloads (id, movie_id, release_title, release_id, nzb_url) VALUES ('orphan', 99, 'Gone', 'r1', 'https://indexer.invalid/3')`,
+			// The adopted movie's file and a default movie root let the
+			// catch-up projection place both movies before the legacy drop.
+			`INSERT INTO media_files (id, movie_id, path, root_id, size_bytes, source) VALUES (1, 1, 'Projected (2024)/projected.mkv', 'movies', 10, 'library_import')`,
 		} {
 			if _, err := db.ExecContext(ctx, statement); err != nil {
 				t.Fatalf("%s: %v", statement, err)
@@ -150,6 +153,9 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 			statement string
 			args      []any
 		}{
+			{`INSERT INTO root_folders (id, path, media_kind, marker, default_import, created_at)
+				VALUES ('movies', '/library/movies', 'movie', '00000000-0000-4000-8000-000000000001', ?, ?)`, []any{true, now}},
+			{`INSERT INTO quality_profiles (name, items, cutoff, created_at, updated_at) VALUES ('Fixture', '[]', 'WEBDL-1080p', ?, ?)`, []any{now, now}},
 			{`INSERT INTO searches (id, movie_id, state, releases, created_at) VALUES ('s1', 2, 'succeeded', '[]', ?)`, []any{now}},
 			{`INSERT INTO searches (id, movie_id, state, releases, created_at) VALUES ('s-orphan', 99, 'succeeded', '[]', ?)`, []any{now}},
 			{`INSERT INTO blocklists (id, protocol, indexer_id, release_key, title, reason, movie_id, created_at)
@@ -224,13 +230,13 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 		}
 		defer upgraded.Close()
 		c := upgraded.Catalog
-		fresh := c.Movie.GetX(ctx, 2)
-		if fresh.ItemID == nil || *fresh.ItemID == 100 || *fresh.ItemID == 200 || (!postgres && *fresh.ItemID != 202) {
-			t.Fatalf("unprojected movie item = %v", fresh.ItemID)
+		i2 := c.Item.Query().Where(item.TitleEQ("Ünprojected  Movie")).OnlyIDX(ctx)
+		if i2 == 100 || i2 == 200 || (!postgres && i2 != 202) {
+			t.Fatalf("unprojected movie item = %d", i2)
 		}
-		i2 := *fresh.ItemID
-		if got := c.Movie.GetX(ctx, 1); got.ItemID == nil || *got.ItemID != 100 {
-			t.Fatalf("projected movie item = %v", got.ItemID)
+		if got, err := MovieByID(ctx, c, 100); err != nil || got.Title != "Projected" || got.Monitored || got.RootID != "movies" ||
+			got.Folder != "Projected (2024)" || got.MetadataID != "library:tmdb:1" {
+			t.Fatalf("projected movie = %+v, %v", got, err)
 		}
 		created := c.Item.GetX(ctx, i2)
 		if created.Kind != item.KindMovie || created.Title != "Ünprojected  Movie" || created.ReleaseAt == nil ||
@@ -321,13 +327,17 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 			t.Errorf("completed job args changed: %v", got)
 		}
 
-		// Start-up projection completes the bare item.
-		if err := upgraded.ProjectMovies(ctx); err != nil {
-			t.Fatal(err)
-		}
+		// The catch-up projection before the legacy drop completes the bare item.
 		view, err := MovieByID(ctx, c, i2)
-		if err != nil || view.AnchorID != 2 || view.Year != 2023 || view.Title != "Ünprojected  Movie" {
+		if err != nil || !view.Monitored || view.Year != 2023 || view.Title != "Ünprojected  Movie" || view.MetadataID != "tmdb:2" ||
+			view.RootID != "movies" || view.Folder != "Ünprojected  Movie (2023)" {
 			t.Fatalf("view = %+v, %v", view, err)
+		}
+		if row := c.Download.GetX(ctx, "d2"); row.ItemSlotID == nil || *row.ItemSlotID != view.ItemSlotID {
+			t.Errorf("download item slot = %v, want %d", row.ItemSlotID, view.ItemSlotID)
+		}
+		if files, err := MovieFilesOf(ctx, c, 100); err != nil || len(files) != 1 || files[0].Path != "Projected (2024)/projected.mkv" {
+			t.Errorf("adopted movie files = %+v, %v", files, err)
 		}
 		if got := c.Item.GetX(ctx, i2); got.CleanTitle != "ünprojected movie" {
 			t.Errorf("clean title = %q", got.CleanTitle)

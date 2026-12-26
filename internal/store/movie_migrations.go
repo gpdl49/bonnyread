@@ -31,8 +31,9 @@ type movieMigrationSteps struct {
 
 // beforeLegacyDrop applies the migrations before dropLegacyMoviesVersion
 // when that one is pending, rewrites queued jobs while movies still exists,
-// and refuses the drop while a movie or a movie file is not in the unified
-// catalog: only the start-up projection of an earlier build copies them.
+// projects every legacy movie onto the unified catalog, and refuses the drop,
+// naming the movies, while one cannot be projected. Nothing is dropped
+// silently.
 func (steps *movieMigrationSteps) beforeLegacyDrop(ctx context.Context, executor *migrate.Executor, files []migrate.File, target string) error {
 	if steps.recorded[dropLegacyMoviesVersion] || (target != "" && target < dropLegacyMoviesVersion) {
 		return nil
@@ -46,24 +47,34 @@ func (steps *movieMigrationSteps) beforeLegacyDrop(ctx context.Context, executor
 	if previous == "" {
 		return nil
 	}
-	if err := executor.ExecuteTo(ctx, previous); err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
-		return err
+	if !steps.recorded[previous] {
+		if err := executor.ExecuteTo(ctx, previous); err != nil && !errors.Is(err, migrate.ErrNoPendingFiles) {
+			return err
+		}
 	}
 	if err := steps.afterMovieItemIDs(ctx); err != nil {
 		return err
 	}
+	unprojected, err := catchUpLegacyMovies(ctx, steps.tx, steps.postgres)
+	if err != nil {
+		return err
+	}
+	if len(unprojected) > 0 {
+		return unprojectedMoviesError(unprojected)
+	}
+	// Safety net: never drop a movie or a movie file that is not in the
+	// unified catalog.
 	var movies, legacyFiles int
 	if err := steps.tx.QueryRowContext(ctx, `SELECT count(*) FROM movies WHERE item_id IS NULL
 		OR NOT EXISTS (SELECT 1 FROM item_slots WHERE item_slots.item_id = movies.item_id)`).Scan(&movies); err != nil {
 		return err
 	}
-	if err := steps.tx.QueryRowContext(ctx, `SELECT count(*) FROM media_files WHERE catalog_file_id IS NULL AND root_id <> ''`).Scan(&legacyFiles); err != nil {
+	if err := steps.tx.QueryRowContext(ctx, `SELECT count(*) FROM media_files WHERE catalog_file_id IS NULL`).Scan(&legacyFiles); err != nil {
 		return err
 	}
 	if movies > 0 || legacyFiles > 0 {
-		return fmt.Errorf("%d movies and %d movie files are not in the unified catalog yet, and the next migration drops the legacy movie tables: "+
-			"start a build that includes migration %s but not %s once, with a movie root folder and quality profile configured, then upgrade",
-			movies, legacyFiles, movieItemIDsVersion, dropLegacyMoviesVersion)
+		return fmt.Errorf("%d movies and %d movie files are not in the unified catalog, and migration %s drops the legacy movie tables; nothing was changed",
+			movies, legacyFiles, dropLegacyMoviesVersion)
 	}
 	return nil
 }

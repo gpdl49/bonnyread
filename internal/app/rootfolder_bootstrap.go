@@ -105,9 +105,6 @@ func (app *App) bootstrapRootFolders(ctx context.Context, config Config) error {
 				return err
 			}
 		}
-		if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "UPDATE media_files SET root_id = ? WHERE root_id = ''"), legacyLibraryRootID); err != nil {
-			return err
-		}
 		if err := tx.Catalog.RootFolderBootstrap.Create().SetID(rootFolderBootstrapID).Exec(ctx); err != nil {
 			return err
 		}

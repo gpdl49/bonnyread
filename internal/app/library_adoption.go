@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -261,8 +259,7 @@ func adoptionIdentity(input *gen.LibraryAdoptionConfirmation, title string, cand
 		selected = aliases[0]
 	}
 	if selected == "" {
-		key := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d", strings.ToLower(title), input.Year))
-		return fmt.Sprintf("library:local:%x", key), nil, nil
+		return store.LocalMovieMetadataID(title, input.Year), nil, nil
 	}
 	switch {
 	case candidate.Match == "ambiguous" || len(aliases) == 0:

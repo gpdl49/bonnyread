@@ -316,7 +316,7 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 		link.ItemSlotID != row.ItemSlotID || link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete || catalog.CatalogFile.Query().CountX(ctx) != 1 {
 		t.Errorf("unexpected file link %+v to %+v", link, file)
 	}
-	if movies, files := catalog.Download.Query().CountX(ctx), catalog.MediaFile.Query().CountX(ctx); movies != 0 || files != 0 {
+	if movies, files := catalog.Download.Query().CountX(ctx), len(testMovieFiles(t, f.core.store, 0)); movies != 0 || files != 0 {
 		t.Errorf("the TV workflow wrote %d movie downloads and %d movie files", movies, files)
 	}
 

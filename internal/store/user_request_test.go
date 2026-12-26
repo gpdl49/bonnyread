@@ -98,6 +98,8 @@ func TestUserRequestMigration(t *testing.T) {
 			if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_requests WHERE quota_units = 3 AND NOT ignore_quota").Scan(&count); err != nil || count != 1 {
 				t.Fatalf("existing request after bypass column = %d, %v", count, err)
 			}
+			// The legacy movie drop needs a root and a profile to place the movie.
+			bootstrapLegacyMovieRoot(t, db.DB, false)
 			if err := migrateCatalogDialect(ctx, db.DB, engine, files[len(files)-1].Version()); err != nil {
 				t.Fatal(err)
 			}

@@ -41,16 +41,16 @@ func TestNamingAssignmentAppliesToObservedDownload(t *testing.T) {
 
 	core.downloader = &fakeDownloader{root: config.DownloadDir, marker: marker}
 	err = core.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:catalog-movie").SetTitle("Café Harbor").SetYear(2024).SetSlot(Slot).Save(ctx)
+		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Café Harbor", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(testMovieItem(t, tx, movie.ID)).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Release title").SetReleaseID("fixture:download").SetNzbURL("http://127.0.0.1:1/example").
 			SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
 			return err
 		}
-		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
+		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	})
 	if err != nil {

@@ -11,8 +11,8 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/gpdl49/bonnyread/internal/storage"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 )
 
 // The library_scan migration rebuilds media_files to add the scan columns.
@@ -81,6 +81,8 @@ func TestLibraryScanMigrationFromPreviousSchema(t *testing.T) {
 		`INSERT INTO media_files (id, movie_id, path, root_id, size_bytes, source) VALUES (12, 8, 'Fixture movie (2023)/Fixture movie (2023).mp4', 'library', 99, 'import')`,
 		`INSERT INTO extra_files (media_file_id, path, kind, managed, language, forced, hearing_impaired) VALUES
 		    (11, 'Synthetic movie (2024)/Synthetic movie (2024).en.srt', 'subtitle', true, 'en', false, false)`,
+		`INSERT INTO root_folders (id, path, media_kind, marker, read_only, created_at)
+			VALUES ('adopted', '/adopted', 'movie', '8ffdae14-4da9-402b-b2ff-039dd87783ae', true, '2026-12-15 10:00:00')`,
 	} {
 		if _, err := tx.ExecContext(ctx, sql); err != nil {
 			t.Fatal(err)
@@ -96,6 +98,8 @@ func TestLibraryScanMigrationFromPreviousSchema(t *testing.T) {
 	if _, err := river.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
 		t.Fatal(err)
 	}
+	// The legacy movie drop needs the library root and a profile.
+	bootstrapLegacyMovieRoot(t, old.DB, false)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -106,34 +110,27 @@ func TestLibraryScanMigrationFromPreviousSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	files, err := upgraded.Catalog.MediaFile.Query().Order(mediafile.ByID()).All(ctx)
+	// The legacy rows reach the unified catalog with their scan columns.
+	files, err := upgraded.Catalog.CatalogFile.Query().Order(catalogfile.ByID()).All(ctx)
 	if err != nil || len(files) != 2 {
 		t.Fatalf("files = %v %v", files, err)
 	}
 	adopted, imported := files[0], files[1]
-	if adopted.ID != 11 || adopted.MovieID != 7 || adopted.RootID != "adopted" || adopted.CandidateID != "cand" || adopted.FileKey != "2a:1f" ||
-		adopted.Transfer != mediafile.TransferInPlace || adopted.SizeBytes != 1234 || adopted.Source != mediafile.SourceLibraryImport {
-		t.Fatalf("adopted row changed: %+v", adopted)
+	if adopted.RootFolderID != "adopted" || adopted.CandidateID == nil || *adopted.CandidateID != "cand" || adopted.FileKey == nil ||
+		*adopted.FileKey != "2a:1f" || adopted.Transfer == nil || *adopted.Transfer != catalogfile.TransferInPlace || adopted.SizeBytes != 1234 ||
+		adopted.Source == nil || *adopted.Source != catalogfile.SourceLibraryImport {
+		t.Fatalf("adopted file changed: %+v", adopted)
 	}
 	for _, file := range files {
-		if file.State != mediafile.StatePresent || file.MissingSinceMs != nil || file.MtimeNs != 0 {
-			t.Fatalf("scan columns of %d = %s %v %d", file.ID, file.State, file.MissingSinceMs, file.MtimeNs)
+		if file.State != catalogfile.StatePresent || file.MissingSince != nil || file.MtimeNs != 0 {
+			t.Fatalf("scan columns of %d = %s %v %d", file.ID, file.State, file.MissingSince, file.MtimeNs)
 		}
 	}
-	if imported.FileKey != "" || imported.Source != mediafile.SourceImport {
-		t.Fatalf("imported row changed: %+v", imported)
+	if imported.RootFolderID != "library" || imported.FileKey != nil || imported.Source == nil || *imported.Source != catalogfile.SourceImport {
+		t.Fatalf("imported file changed: %+v", imported)
 	}
-	if extras, err := upgraded.Catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(11)).Count(ctx); err != nil || extras != 1 {
+	if extras, err := upgraded.Catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(adopted.ID)).Count(ctx); err != nil || extras != 1 {
 		t.Fatalf("extras = %d %v", extras, err)
-	}
-	// The unique keys survive the table rebuild.
-	if err := upgraded.Catalog.MediaFile.Create().SetMovieID(8).SetRootID("library").SetPath(imported.Path).SetSizeBytes(1).
-		SetSource(mediafile.SourceRescan).Exec(ctx); err == nil {
-		t.Fatal("duplicate (root_id, path) accepted")
-	}
-	if err := upgraded.Catalog.MediaFile.Create().SetMovieID(8).SetRootID("library").SetPath("other.mkv").SetFileKey("2a:1f").
-		SetSizeBytes(1).SetSource(mediafile.SourceRescan).Exec(ctx); err == nil {
-		t.Fatal("duplicate file_key accepted")
 	}
 	// New tables exist and accept rows.
 	if err := upgraded.Catalog.LibraryScan.Create().SetID("library").Exec(ctx); err != nil {

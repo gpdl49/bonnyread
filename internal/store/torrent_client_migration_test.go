@@ -61,6 +61,8 @@ func TestTorrentClientUpgradeFromPreviousSchema(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	// The legacy movie drop needs a root and a profile to place the movie.
+	bootstrapLegacyMovieRoot(t, old.DB, false)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +71,7 @@ func TestTorrentClientUpgradeFromPreviousSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	movie, err := upgraded.Catalog.Movie.Get(ctx, 1)
+	movie, err := MonitoredMovie(ctx, upgraded.Catalog)
 	if err != nil || movie.Title != "Synthetic movie" {
 		t.Fatalf("existing movie did not survive migration: %v", err)
 	}

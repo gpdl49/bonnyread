@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
@@ -134,9 +135,25 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 				t.Fatalf("%s: %v", statement, err)
 			}
 		}
-		tables := []string{"movies", "media_files", "extra_files", "root_folders", "titles", "title_slots", "item_slots", "tv_downloads"}
+		// The movie root and profile let the legacy movie drop place the movie.
+		now := time.Now().UTC()
+		for _, statement := range []string{
+			`INSERT INTO root_folders (id, path, media_kind, marker, default_import, created_at) VALUES ('movies', '/fixtures/movies', 'movie', '8ffdae14-4da9-402b-b2ff-039dd87783af', ?, ?)`,
+			`INSERT INTO quality_profiles (name, media_kind, items, cutoff, created_at, updated_at) VALUES ('Movies', 'movie', '[]', 'fixture', ?, ?)`,
+		} {
+			args := []any{true, now}
+			if strings.Contains(statement, "quality_profiles") {
+				args = []any{now, now}
+			}
+			if _, err := old.State.DB.ExecContext(ctx, Bind(config.IsPostgres(), statement), args...); err != nil {
+				t.Fatalf("%s: %v", statement, err)
+			}
+		}
+		tables := []string{"root_folders", "tv_downloads"}
+		// The drop's catch-up projection adds the movie's title and slots.
+		grown := []string{"titles", "title_slots", "item_slots"}
 		before := make(map[string][]string)
-		for _, table := range tables {
+		for _, table := range append(tables, grown...) {
 			if before[table] = dumpTestTable(t, old.State.DB, table); len(before[table]) < 2 {
 				t.Fatalf("%s has no fixture rows", table)
 			}
@@ -156,10 +173,21 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 				t.Errorf("%s changed:\n%v\nwant\n%v", table, after, before[table])
 			}
 		}
-		for _, table := range []string{"catalog_files", "catalog_file_links"} {
-			if rows := dumpTestTable(t, upgraded.State.DB, table); len(rows) != 1 {
-				t.Errorf("%s has rows after the upgrade: %v", table, rows)
+		for _, table := range grown {
+			if after := dumpTestColumns(t, upgraded.State.DB, table, before[table][0]); len(after) <= len(before[table]) ||
+				!slices.Equal(after[:len(before[table])], before[table]) {
+				t.Errorf("%s changed:\n%v\nwant a prefix\n%v", table, after, before[table])
 			}
+		}
+		movie, err := MonitoredMovie(ctx, upgraded.Catalog)
+		if err != nil || movie.Title != "Synthetic Movie" || movie.RootID != "movies" {
+			t.Fatalf("movie after the upgrade = %+v, %v", movie, err)
+		}
+		if files, err := MovieFilesOf(ctx, upgraded.Catalog, movie.ID); err != nil || len(files) != 1 || files[0].Path != "Synthetic Movie (2024)/movie.mkv" {
+			t.Errorf("movie files after the upgrade = %+v, %v", files, err)
+		}
+		if n := upgraded.Catalog.CatalogFileExtra.Query().CountX(ctx); n != 1 {
+			t.Errorf("movie subtitle extras after the upgrade = %d", n)
 		}
 		fixture.Store = upgraded
 		done, file, err := fixture.completeImport(ctx, pending.ID, pending.Version)

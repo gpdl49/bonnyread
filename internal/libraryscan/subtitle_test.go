@@ -115,17 +115,6 @@ func testReconcileEmbedded(t *testing.T, config store.DatabaseConfig) {
 	if embedded().CountX(ctx) != 0 || client.GetX(ctx, neighbor.ID).String() != neighbor.String() || client.GetX(ctx, manual.ID).String() != manual.String() {
 		t.Fatal("empty snapshot did not clear exactly this file's embedded rows")
 	}
-	// A legacy movie row can have exactly the same primary key. Its
-	// lifetime is independent of the subtitle's canonical owner.
-	movie := db.Catalog.Movie.Create().SetMetadataID("tmdb:1").SetTitle("Legacy").SetYear(2001).SetSlot("hd").SaveX(ctx)
-	_, err = db.State.DB.ExecContext(ctx, "INSERT INTO media_files (id, movie_id, path, size_bytes, source) VALUES ($1, $2, 'legacy.mkv', 1, 'rescan')", file.ID, movie.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db.Catalog.MediaFile.DeleteOneID(int(file.ID)).ExecX(ctx)
-	if !client.Query().Where(subtitle.ID(manual.ID)).ExistX(ctx) {
-		t.Fatal("deleting a legacy file affected its numeric namesake")
-	}
 	db.Catalog.CatalogFile.DeleteOne(file).ExecX(ctx)
 	if client.Query().OnlyIDX(ctx) != neighbor.ID {
 		t.Fatal("wrong rows after file deletion")

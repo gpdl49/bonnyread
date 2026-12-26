@@ -11,8 +11,8 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/gpdl49/bonnyread/internal/storage"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 )
 
 // The scan_followups migration adds media_files.quality and
@@ -79,6 +79,8 @@ func TestScanFollowupsMigrationFromPreviousSchema(t *testing.T) {
 		    (11, 7, 'Synthetic movie (2024)/Synthetic movie (2024).mkv', 'adopted', 'cand', '2a:1f', 'in_place', 1234, 'library_import', 'present', 99)`,
 		`INSERT INTO extra_files (media_file_id, path, kind, managed, language, forced, hearing_impaired) VALUES
 		    (11, 'Synthetic movie (2024)/Synthetic movie (2024).en.srt', 'subtitle', true, 'en', false, false)`,
+		`INSERT INTO root_folders (id, path, media_kind, marker, read_only, created_at)
+			VALUES ('adopted', '/adopted', 'movie', '8ffdae14-4da9-402b-b2ff-039dd87783ae', true, '2026-12-16 10:00:00')`,
 		`INSERT INTO library_scans (id, status, mode, "trigger", watch, interval_s, version) VALUES ('adopted', 'completed', 'full', 'manual', false, 7200, 4)`,
 	} {
 		if _, err := tx.ExecContext(ctx, sql); err != nil {
@@ -95,6 +97,8 @@ func TestScanFollowupsMigrationFromPreviousSchema(t *testing.T) {
 	if _, err := river.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
 		t.Fatal(err)
 	}
+	// The legacy movie drop needs a movie profile.
+	bootstrapLegacyMovieRoot(t, old.DB, false)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -105,14 +109,14 @@ func TestScanFollowupsMigrationFromPreviousSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	file, err := upgraded.Catalog.MediaFile.Get(ctx, 11)
+	file, err := upgraded.Catalog.CatalogFile.Query().Where(catalogfile.PathEQ("Synthetic movie (2024)/Synthetic movie (2024).mkv")).Only(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if file.MovieID != 7 || file.FileKey != "2a:1f" || file.MtimeNs != 99 || file.State != mediafile.StatePresent || file.Quality != "" {
-		t.Fatalf("media file after upgrade = %+v", file)
+	if file.FileKey == nil || *file.FileKey != "2a:1f" || file.MtimeNs != 99 || file.State != catalogfile.StatePresent || file.Quality != "" {
+		t.Fatalf("movie file after upgrade = %+v", file)
 	}
-	extras, err := upgraded.Catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(11)).Count(ctx)
+	extras, err := upgraded.Catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(file.ID)).Count(ctx)
 	if err != nil || extras != 1 {
 		t.Fatalf("extras after upgrade = %d (%v)", extras, err)
 	}
@@ -123,11 +127,8 @@ func TestScanFollowupsMigrationFromPreviousSchema(t *testing.T) {
 	if scan.Watch || scan.IntervalS != 7200 || scan.LightIntervalS != 3600 || scan.Version != 4 {
 		t.Fatalf("scan settings after upgrade = %+v", scan)
 	}
-	// The new columns are writable and the mutable slot path can follow a move.
-	if err := upgraded.Catalog.MediaFile.UpdateOneID(11).SetQuality("Bluray-720p").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := upgraded.Catalog.Movie.UpdateOneID(7).SetSlotPath("/adopted/Moved").Exec(ctx); err != nil {
+	// The new columns are writable.
+	if err := upgraded.Catalog.CatalogFile.UpdateOneID(file.ID).SetQuality("Bluray-720p").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 }

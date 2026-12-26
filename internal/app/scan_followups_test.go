@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -77,20 +78,17 @@ func (f *scanFixture) scan(mode libraryscan.Mode) libraryscan.Counts {
 
 // movie catalogues a movie with one file, adopted at its folder unless
 // slotPath is false.
-func (f *scanFixture) movie(title string, year int, rel string, slotPath bool) (*ent.Movie, *ent.CatalogFile) {
+func (f *scanFixture) movie(title string, year int, rel string, slotPath bool) (*store.Movie, *ent.CatalogFile) {
 	f.t.Helper()
 	info, err := os.Stat(filepath.Join(f.root.Path, filepath.FromSlash(rel)))
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	create := f.core.store.Catalog.Movie.Create().SetMetadataID("fixture:" + title).SetTitle(title).SetYear(year).SetSlot(Slot)
+	in := store.MovieInput{Title: title, Year: year}
 	if slotPath {
-		create.SetSlotPath(filepath.Join(f.root.Path, filepath.Dir(filepath.FromSlash(rel))))
+		in.Placement = &store.MoviePlacement{RootID: f.root.ID, Folder: path.Dir(rel)}
 	}
-	m, err := create.Save(f.ctx)
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	m := newTestMovie(f.t, f.core.store, in)
 	return m, addTestMovieFile(f.t, f.core.store, m.ID, f.root.ID, rel, info.Size(), catalogfile.SourceImport)
 }
 
@@ -130,13 +128,13 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 	if counts := f.scan(libraryscan.ModeFull); counts.Moved != 2 {
 		t.Fatalf("counts = %+v", counts)
 	}
-	got := viewOf(t, f.core.store.Catalog, alpha)
+	got := testMovie(t, f.core.store.Catalog, alpha.ID)
 	want := filepath.Join(f.root.Path, "Alpha (2001) Remastered")
 	if got.SlotPath != want {
 		t.Fatalf("alpha slot path = %q, want %q", got.SlotPath, want)
 	}
 	// Beta keeps a file in its folder, so its slot stays.
-	if got := viewOf(t, f.core.store.Catalog, beta); got.SlotPath != beta.SlotPath {
+	if got := testMovie(t, f.core.store.Catalog, beta.ID); got.SlotPath != beta.SlotPath {
 		t.Fatalf("beta slot path moved to %q", got.SlotPath)
 	}
 	var moved []gen.LibraryEvent
@@ -147,12 +145,12 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 			moved = append(moved, body)
 		}
 	}
-	if len(moved) != 1 || *moved[0].ItemId != strconv.Itoa(alpha.ID) || *moved[0].MediaFileId != strconv.FormatInt(alphaFile.ID, 10) ||
+	if len(moved) != 1 || *moved[0].ItemId != alpha.APIID() || *moved[0].MediaFileId != strconv.FormatInt(alphaFile.ID, 10) ||
 		*moved[0].From != alpha.SlotPath || *moved[0].To != want || moved[0].RootId != f.root.ID {
 		t.Fatalf("slot.moved events = %+v", moved)
 	}
 	audits, err := f.core.store.Catalog.AuditEvent.Query().Where(auditevent.ActionEQ("movie.slot_path_moved")).All(f.ctx)
-	if err != nil || len(audits) != 1 || audits[0].TargetID != strconv.Itoa(alpha.ID) || audits[0].ActorSystem != "job:library_scan" ||
+	if err != nil || len(audits) != 1 || audits[0].TargetID != alpha.APIID() || audits[0].ActorSystem != "job:library_scan" ||
 		audits[0].Outcome != auditevent.OutcomeOk {
 		t.Fatalf("audit = %+v (%v)", audits, err)
 	}
@@ -161,7 +159,7 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 	}
 
 	// Fenced: a slot path changed since the scan read it is left alone.
-	view := viewOf(t, f.core.store.Catalog, alpha)
+	view := testMovie(t, f.core.store.Catalog, alpha.ID)
 	if err := f.core.store.Catalog.TitleSlot.UpdateOneID(view.TitleSlotID).SetPath("Elsewhere Alpha").Exec(f.ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +169,7 @@ func TestScanMovesAdoptedSlotPathWithItsFile(t *testing.T) {
 	if counts := f.scan(libraryscan.ModeFull); counts.Moved != 1 {
 		t.Fatalf("second move counts = %+v", counts)
 	}
-	if got := viewOf(t, f.core.store.Catalog, alpha); got.Folder != "Elsewhere Alpha" {
+	if got := testMovie(t, f.core.store.Catalog, alpha.ID); got.Folder != "Elsewhere Alpha" {
 		t.Fatalf("fenced slot path overwritten: %q", got.SlotPath)
 	}
 }
@@ -212,11 +210,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	}
 	wanted := func() bool {
 		t.Helper()
-		row, err := f.core.store.Catalog.Movie.Get(f.ctx, m.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ok, err := automaticWanted(f.ctx, f.core.store.Catalog, viewOf(t, f.core.store.Catalog, row))
+		ok, err := automaticWanted(f.ctx, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -264,13 +258,13 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	if !wanted() {
 		t.Fatal("a file below the cutoff is not an upgrade candidate")
 	}
-	eval, err := loadMovieEvaluation(f.ctx, f.core.store.Catalog, viewOf(t, f.core.store.Catalog, m), evaluate.Automatic)
+	eval, err := loadMovieEvaluation(f.ctx, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID), evaluate.Automatic)
 	if err != nil || len(eval.target.Incumbents) != 1 || eval.target.Incumbents[0].Quality.Quality != "Bluray-720p" {
 		t.Fatalf("incumbents = %+v (%v)", eval.target.Incumbents, err)
 	}
 	// An import that rewrites the path drops the scan's quality.
 	if err := f.core.store.Transact(f.ctx, func(tx *store.Tx) error {
-		return writeRootFile(f.ctx, tx, f.root.ID, testMovieItem(t, tx, m.ID), rel, 99, catalogfile.SourceImport)
+		return writeRootFile(f.ctx, tx, f.root.ID, m.ID, rel, 99, catalogfile.SourceImport)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -331,8 +325,8 @@ func TestScanLinkSendsFileImportedNotification(t *testing.T) {
 	}
 	if data.FromScan == nil || !*data.FromScan || data.Source != "rescan" || data.TransferMethod != "in_place" ||
 		data.DownloadId != nil || data.File.Id != strconv.FormatInt(linked.ID, 10) || data.File.RootId != f.root.ID ||
-		data.File.Path != linked.Path || data.SourcePath != linked.Path || len(data.Targets) != 1 || data.Targets[0].ItemId != strconv.Itoa(m.ID) ||
-		source.Subject.Kind != "movie" || source.Subject.ID != strconv.Itoa(m.ID) || source.Actor.Type != "system" {
+		data.File.Path != linked.Path || data.SourcePath != linked.Path || len(data.Targets) != 1 || data.Targets[0].ItemId != m.APIID() ||
+		source.Subject.Kind != "movie" || source.Subject.ID != m.APIID() || source.Actor.Type != "system" {
 		t.Fatalf("file.imported = %+v %s", source, source.Data)
 	}
 	// A later unchanged scan sends nothing more.
@@ -453,16 +447,16 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 	}
 	core.downloader = &fakeDownloader{root: config.DownloadDir, marker: marker}
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:watch-movie").SetTitle("Quiet Harbor").SetYear(2024).SetSlot(Slot).Save(ctx)
+		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Quiet Harbor", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(testMovieItem(t, tx, movie.ID)).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Quiet.Harbor.2024.1080p.WEB-DL.H264-Alpha").SetReleaseID("fixture:download").
 			SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
 			return err
 		}
-		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
+		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	}); err != nil {
 		t.Fatal(err)

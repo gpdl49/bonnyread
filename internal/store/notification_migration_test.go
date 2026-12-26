@@ -72,7 +72,7 @@ func TestUpgradeCurrentSchemaToNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{
-		`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (5, 'fixture:movie', 'Fixture Movie', 2024, '1080p')`,
+		`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (5, 'tmdb:5', 'Fixture Movie', 2024, '1080p')`,
 		`INSERT INTO events (id, type, topic, data, created_at) VALUES (7, 'job', 'jobs', '{"type":"job"}', '2026-12-14 10:00:00')`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
@@ -93,6 +93,8 @@ func TestUpgradeCurrentSchemaToNotifications(t *testing.T) {
 	if _, err := queue.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
 		t.Fatal(err)
 	}
+	// The legacy movie drop needs a root and a profile to place the movie.
+	bootstrapLegacyMovieRoot(t, state.DB, false)
 	if err := state.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +104,7 @@ func TestUpgradeCurrentSchemaToNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	if movie, err := upgraded.Catalog.Movie.Get(ctx, 5); err != nil || movie.MetadataID != "fixture:movie" {
+	if movie, err := MonitoredMovie(ctx, upgraded.Catalog); err != nil || movie.MetadataID != "tmdb:5" {
 		t.Fatalf("existing movie changed: %v (%v)", movie, err)
 	}
 	if event, err := upgraded.Catalog.Event.Get(ctx, 7); err != nil || event.Type != "job" {

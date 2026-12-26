@@ -17,6 +17,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
@@ -56,20 +57,13 @@ func openScopeFixture(t *testing.T) *scopeFixture {
 		if strings.HasPrefix(title, "Bravo") {
 			root = "root-b"
 		}
-		m, err := catalog.Movie.Create().SetMetadataID(fmt.Sprintf("tmdb:%d", 100+i)).SetTitle(title).SetYear(2001 + i).
-			SetSlot(Slot).SetSlotPath(title).Save(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := newTestMovie(t, h.core.store, store.MovieInput{Title: title, Year: 2001 + i, ExternalIDs: []string{fmt.Sprintf("tmdb:%d", 100+i)},
+			Placement: &store.MoviePlacement{RootID: root, Folder: title}})
 		addTestMovieFile(t, h.core.store, m.ID, root, title+"/movie.mkv", 1, catalogfile.SourceLibraryImport)
-		f.movies[title] = apiID(t, h.core.store, m)
+		f.movies[title] = m.APIID()
 	}
-	monitored, err := catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle("Lantern Harbor").
-		SetYear(2010).SetSlot(Slot).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.movies["Lantern Harbor"] = apiID(t, h.core.store, monitored)
+	monitored := newTestMovie(t, h.core.store, store.MovieInput{Title: "Lantern Harbor", Year: 2010})
+	f.movies["Lantern Harbor"] = monitored.APIID()
 	library, err := defaultMovieRoot(ctx, catalog)
 	if err != nil {
 		t.Fatal(err)

@@ -73,6 +73,9 @@ func TestBlackholeUpgradeOldDownload(t *testing.T) {
 		_, err = db.ExecContext(ctx, `INSERT INTO downloads (id,movie_id,release_title,release_id,nzb_url,phase,retention,version)
 			VALUES ('old',1,'fixture','r1','fixture','imported','none',7)`)
 		bhCheck(t, err)
+		// The legacy movie drop needs a root and a profile to place the movie.
+		bootstrapLegacyMovieRoot(t, db, cfg.IsPostgres())
+		previous, pending = movieItemIDsVersion, dropLegacyMoviesVersion
 		closeOld()
 		closeOld = nil
 		upgraded, err := OpenConfigured(ctx, stateDir, cfg, BackupOptions{})

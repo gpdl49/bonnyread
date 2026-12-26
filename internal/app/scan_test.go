@@ -116,18 +116,15 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 		"Alpha (2001)/movie.nfo":           "<movie/>",
 		"Beta (2002)/Beta (2002).mkv":      "beta video",
 	})
-	movies := map[string]int{}
+	movies := map[string]int64{}
 	for _, m := range []struct {
 		title string
 		year  int
 		path  string
 		size  int64
 	}{{"Alpha", 2001, "Alpha (2001)/Alpha (2001).mkv", 11}, {"Beta", 2002, "Beta (2002)/Beta (2002).mkv", 10}} {
-		row, err := catalog.Movie.Create().SetMetadataID("tmdb:" + m.title).SetTitle(m.title).SetYear(m.year).SetSlot(Slot).
-			SetSlotPath(filepath.Join(root.Path, filepath.Dir(m.path))).Save(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
+		row := newTestMovie(t, core.store, store.MovieInput{Title: m.title, Year: m.year, ExternalIDs: []string{"tmdb:" + m.title},
+			Placement: &store.MoviePlacement{RootID: root.ID, Folder: filepath.ToSlash(filepath.Dir(m.path))}})
 		movies[m.title] = row.ID
 		addTestMovieFile(t, core.store, row.ID, root.ID, m.path, m.size, catalogfile.SourceImport)
 	}
@@ -142,7 +139,7 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 		}
 		return row
 	}
-	file := func(movieID int) *ent.CatalogFile {
+	file := func(movieID int64) *ent.CatalogFile {
 		t.Helper()
 		files := testMovieFiles(t, core.store, movieID)
 		if len(files) != 1 {

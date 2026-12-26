@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 )
 
 type retryMoviePlacement struct {
@@ -87,27 +88,28 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 			app.downloader = &fakeDownloader{root: config.DownloadDir, marker: marker}
 			if scenario == "retry" {
 				app.files = &retryMoviePlacement{mediaRoots: app.files, beforeFirstCommit: func(ctx context.Context) error {
-					_, err := app.store.State.DB.ExecContext(ctx, `UPDATE movies SET title = 'Renamed Movie', year = 1999`)
+					_, err := app.store.Catalog.Item.Update().Where(item.KindEQ(item.KindMovie)).SetTitle("Renamed Movie").
+						SetReleaseAt(time.Date(1999, time.January, 1, 0, 0, 0, 0, time.UTC)).Save(ctx)
 					return err
 				}}
 			}
 			err = app.store.Transact(ctx, func(tx *store.Tx) error {
-				movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:catalog-movie").SetTitle(title).SetYear(2024).SetSlot(Slot).Save(ctx)
+				movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: title, Year: 2024, Slot: Slot})
 				if err != nil {
 					return err
 				}
 				if scenario == "catalog conflict" {
-					if err := writeFile(ctx, tx, testMovieItem(t, tx, movie.ID), alias, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
+					if err := writeFile(ctx, tx, movie.ID, alias, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
 						return err
 					}
 				}
-				err = tx.Catalog.Download.Create().SetID(marker).SetItemID(testMovieItem(t, tx, movie.ID)).SetPhase(download.PhaseDownloading).
+				err = tx.Catalog.Download.Create().SetID(marker).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
 					SetReleaseTitle("../Downloads/CON/Spoof (1900).mp4.exe").SetReleaseID("fixture:spoof").
 					SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx)
 				if err != nil {
 					return err
 				}
-				_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
+				_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 				return err
 			})
 			if err != nil {

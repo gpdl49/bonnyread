@@ -64,30 +64,47 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 		{`INSERT INTO totp_secrets(user_id,secret,created_at) VALUES('user-1',?,CURRENT_TIMESTAMP)`, []any{[]byte(syntheticSecret + "-totp")}},
 		{`INSERT INTO indexers(id,name,driver,base_url,api_key,movie_categories,tags,search_parameters,limits)
 			VALUES('idx','Synthetic','newznab', ?, ?, '[2000]','[]','{}','{}')`, []any{"https://synthetic.invalid/" + syntheticSecret + "-path", syntheticSecret + "-api-key"}},
-		{`INSERT INTO movies(id,metadata_id,title,year,slot) VALUES(10,'synthetic:42','Lanterns',2025,'1080p')`, nil},
-		{`INSERT INTO media_files(movie_id,path,size_bytes,source) VALUES(10,'Lanterns.mkv',42,'reindex')`, nil},
-		{`INSERT INTO downloads(id,movie_id,release_title,release_id,nzb_url) VALUES('d1',10,'Lanterns.2025','release-1',?)`, []any{"https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-url"}},
+		{`INSERT INTO root_folders(id,path,media_kind,marker,default_import,created_at)
+			VALUES('library','/fixtures/movies','movie','00000000-0000-4000-8000-000000000010',true,CURRENT_TIMESTAMP)`, nil},
+		{`INSERT INTO downloads(id,item_id,release_title,release_id,nzb_url) VALUES('d1',20,'Lanterns.2025','release-1',?)`, []any{"https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-url"}},
 		{`INSERT INTO events(type,topic,data,created_at) VALUES('fixture','fixture',?,CURRENT_TIMESTAMP)`, []any{`{"opaque":"` + syntheticSecret + `-event"}`}},
 	}
-	// Since movie_item_ids, downloads reference the movie item.
-	var itemIDs int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('downloads') WHERE name = 'item_id'`).Scan(&itemIDs); err != nil {
+	type command = struct {
+		sql  string
+		args []any
+	}
+	// Schemas before drop_legacy_movies hold the movie in movies and
+	// media_files. The current schema holds it in the unified catalog.
+	var legacy int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'movies'`).Scan(&legacy); err != nil {
 		t.Fatalf("seed catalog: %v", err)
 	}
-	if itemIDs == 1 {
-		for i, command := range commands {
-			switch {
-			case strings.HasPrefix(command.sql, "INSERT INTO movies("):
-				commands[i].sql = `INSERT INTO movies(id,metadata_id,title,year,slot,item_id) VALUES(10,'synthetic:42','Lanterns',2025,'1080p',20)`
-			case strings.HasPrefix(command.sql, "INSERT INTO downloads("):
-				commands[i].sql = strings.Replace(strings.Replace(command.sql, "movie_id", "item_id", 1), "VALUES('d1',10,", "VALUES('d1',20,", 1)
+	if legacy == 1 {
+		for i := range commands {
+			if strings.HasPrefix(commands[i].sql, "INSERT INTO downloads(") {
+				commands[i].sql = strings.Replace(strings.Replace(commands[i].sql, "item_id", "movie_id", 1), "VALUES('d1',20,", "VALUES('d1',10,", 1)
 			}
 		}
-		commands = append([]struct {
-			sql  string
-			args []any
-		}{{`INSERT INTO items(id,created_at,updated_at,kind,title,clean_title,sort_key,catalog_state)
+		commands = append([]command{
+			{`INSERT INTO movies(id,metadata_id,title,year,slot) VALUES(10,'synthetic:42','Lanterns',2025,'1080p')`, nil},
+			{`INSERT INTO media_files(movie_id,root_id,path,size_bytes,source) VALUES(10,'library','Lanterns.mkv',42,'reindex')`, nil},
+		}, commands...)
+	} else {
+		commands = append([]command{{`INSERT INTO items(id,created_at,updated_at,kind,title,clean_title,sort_key,catalog_state)
 			VALUES(20,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'movie','Lanterns','lanterns',0,'complete')`, nil}}, commands...)
+		commands = append(commands, []command{
+			{`INSERT INTO slot_definitions(id,created_at,updated_at,media_kind,name,position,quality_family,score_domain,discriminator,default_for_requests,prefer_indexer_flags)
+				VALUES('synthetic-movie-hd',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'movie','1080p',0,'video','movie','1080p',false,false)`, nil},
+			{`INSERT INTO titles(id,created_at,updated_at,kind,media_kind,include_specials,item_id)
+				VALUES(30,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'movie','movie',false,20)`, nil},
+			{`INSERT INTO title_slots(id,created_at,updated_at,path,quality_profile_id,monitored,title_id,slot_definition_id,root_folder_id)
+				VALUES(40,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'Lanterns (2025)',1,true,30,'synthetic-movie-hd','library')`, nil},
+			{`INSERT INTO item_slots(id,created_at,updated_at,monitored,coverage,version,item_id,title_slot_id,slot_definition_id,edition_locked)
+				VALUES(50,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,true,'complete',1,20,40,'synthetic-movie-hd',false)`, nil},
+			{`INSERT INTO catalog_files(id,created_at,updated_at,path,size_bytes,state,root_folder_id,title_slot_id,mtime_ns,quality,source)
+				VALUES(60,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'Lanterns (2025)/Lanterns.mkv',42,'present','library',40,0,'','reindex')`, nil},
+			{`INSERT INTO catalog_file_links(created_at,file_id,item_slot_id) VALUES(CURRENT_TIMESTAMP,60,50)`, nil},
+		}...)
 	}
 	// Older-schema fixtures predate the torrent client table.
 	var torrentClients int
@@ -218,7 +235,7 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(counts) != len(migrate.Tables) || counts["movies"] != 1 || counts["indexers"] < 1 {
+			if len(counts) != len(migrate.Tables) || counts["catalog_files"] != 1 || counts["indexers"] < 1 {
 				t.Fatalf("missing catalog tables or fixture rows: %v", counts)
 			}
 			wantOperations := int64(1)
@@ -391,7 +408,7 @@ func TestEncryptedBackupRestoreAndLogicalImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restored.Close()
-	if count, err := restored.Catalog.Movie.Query().Count(ctx); err != nil || count != 1 {
+	if count, err := store.MovieCount(ctx, restored.Catalog); err != nil || count != 1 {
 		t.Fatalf("restored movie count = %d: %v", count, err)
 	}
 
@@ -406,7 +423,7 @@ func TestEncryptedBackupRestoreAndLogicalImport(t *testing.T) {
 	}
 	defer file.Close()
 	manifest, counts, err := store.StageLogicalImport(ctx, t.TempDir(), file, logicalOptions, false, "")
-	if err != nil || !manifest.Encrypted || counts["movies"] != 1 {
+	if err != nil || !manifest.Encrypted || counts["catalog_files"] != 1 {
 		t.Fatalf("stage encrypted logical archive: manifest %+v, counts %v, err %v", manifest, counts, err)
 	}
 }

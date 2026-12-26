@@ -504,7 +504,11 @@ func (h *tvRestart) checkImported(journaled *string) {
 			link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete {
 			h.Errorf("unexpected file link %+v to %+v", link, file)
 		}
-		if files, movies := catalog.CatalogFile.Query().CountX(h.ctx), catalog.MediaFile.Query().CountX(h.ctx); files != 1 || movies != 0 {
+		movieFiles, err := store.MovieFiles(h.ctx, catalog)
+		if err != nil {
+			h.Fatal(err)
+		}
+		if files, movies := catalog.CatalogFile.Query().CountX(h.ctx), len(movieFiles); files != 1 || movies != 0 {
 			h.Errorf("%d catalog files and %d movie files, want one and none", files, movies)
 		}
 		h.checkPayload(row)
