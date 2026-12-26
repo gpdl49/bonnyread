@@ -145,7 +145,10 @@ func TestAdvanceTrackerSwarmSlowAndETA(t *testing.T) {
 			policies[i].Params.WindowSeconds = 20
 		}
 	}
-	sel := Select(policies, Download{Protocol: dlclient.Torrent}, torrentCaps, 0)
+	if sel := Select(policies, Download{Protocol: dlclient.Torrent}, torrentCaps, 0); len(sel) != 4 {
+		t.Fatalf("slow policies selected for a client without rates: %v", sel)
+	}
+	sel := Select(policies, Download{Protocol: dlclient.Torrent, Rates: true}, torrentCaps, 0)
 	obs := dlclient.Observation{State: dlclient.StateDownloading, Tracker: dlclient.TrackerUnregistered, Seeders: 0,
 		DownRate: 1 << 10, ETA: 3 * 24 * time.Hour}
 	c := Clocks{}
@@ -424,5 +427,23 @@ func TestFileClassRegistry(t *testing.T) {
 	}
 	if fileclass.Of("issue.cbz", fileclass.Comic) != fileclass.Media || fileclass.Of("issue.cbz", fileclass.Movie) != fileclass.Archive {
 		t.Error("comic archives")
+	}
+}
+
+func TestNZBFilesReadsQuotedSubjects(t *testing.T) {
+	doc := []byte(`<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+<file subject="[1/3] - &quot;Movie.2024.mkv&quot; yEnc (1/2)"><segments><segment bytes="100">a</segment><segment bytes="50">b</segment></segments></file>
+<file subject="[2/3] - &quot;Movie.2024.par2&quot; yEnc (1/1)"><segments><segment bytes="5">c</segment></segments></file>
+<file subject="no name here"><segments><segment bytes="5">d</segment></segments></file>
+</nzb>`)
+	files, err := NZBFiles(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 || files[0].Path != "Movie.2024.mkv" || files[0].Size != 150 || files[1].Index != 1 {
+		t.Fatalf("files = %+v", files)
+	}
+	if _, err := NZBFiles([]byte("not xml <")); err == nil {
+		t.Fatal("garbage accepted")
 	}
 }

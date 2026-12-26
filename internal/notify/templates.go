@@ -114,6 +114,8 @@ var dataSchemas = map[string]*node{
 	contract.DownloadFailed:    obj("Download data.", downloadFields()...),
 	contract.ManualInteraction: obj("Download data.", downloadFields()...),
 	contract.DownloadImported:  obj("Download data.", downloadFields()...),
+	contract.Attention: obj("Download data.", append(downloadFields(),
+		f("condition", str("The download policy condition that holds (DLD-057).")))...),
 	contract.FileImported: obj("Import data.", append(downloadFields(),
 		f("file", obj("The imported media file.",
 			f("id", str("Media file ID.")), f("rootId", str("Root folder ID.")),

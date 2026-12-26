@@ -46,6 +46,13 @@ func (work attempt) torrentDownload(ctx context.Context, row *ent.Download) erro
 			return work.torrentRetry(ctx, row, "torrent_fetch_unavailable", delay)
 		}
 		data = file
+		reason, err := work.contentCheck(ctx, row, "movie", torrentFiles(data), client.adapter.Caps())
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: reason}, nil, "", 0)
+		}
 	}
 	if err := client.Verify(ctx, work.app.downloadDir); err != nil {
 		return work.torrentRetry(ctx, row, "downloader_settings_unverified", observationDelay)
