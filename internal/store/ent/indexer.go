@@ -55,6 +55,8 @@ type Indexer struct {
 	DefinitionID string `json:"definition_id,omitempty"`
 	// Settings holds the value of the "settings" field.
 	Settings map[string]string `json:"-"`
+	// DefinitionPin holds the value of the "definition_pin" field.
+	DefinitionPin string `json:"definition_pin,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the IndexerQuery when eager-loading is set.
 	Edges        IndexerEdges `json:"edges"`
@@ -114,7 +116,7 @@ func (*Indexer) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case indexer.FieldPriority, indexer.FieldRssIntervalMinutes, indexer.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case indexer.FieldID, indexer.FieldName, indexer.FieldProxyID, indexer.FieldSolverID, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey, indexer.FieldDefinitionID:
+		case indexer.FieldID, indexer.FieldName, indexer.FieldProxyID, indexer.FieldSolverID, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey, indexer.FieldDefinitionID, indexer.FieldDefinitionPin:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -257,6 +259,12 @@ func (_m *Indexer) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field settings: %w", err)
 				}
 			}
+		case indexer.FieldDefinitionPin:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field definition_pin", values[i])
+			} else if value.Valid {
+				_m.DefinitionPin = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -363,6 +371,9 @@ func (_m *Indexer) String() string {
 	builder.WriteString(_m.DefinitionID)
 	builder.WriteString(", ")
 	builder.WriteString("settings=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("definition_pin=")
+	builder.WriteString(_m.DefinitionPin)
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -437,14 +437,6 @@ func init() {
 	definitionfeedDescEnabled := definitionfeedFields[8].Descriptor()
 	// definitionfeed.DefaultEnabled holds the default value on creation for the enabled field.
 	definitionfeed.DefaultEnabled = definitionfeedDescEnabled.Default.(bool)
-	// definitionfeedDescPinnedCommit is the schema descriptor for pinned_commit field.
-	definitionfeedDescPinnedCommit := definitionfeedFields[9].Descriptor()
-	// definitionfeed.PinnedCommitValidator is a validator for the "pinned_commit" field. It is called by the builders before save.
-	definitionfeed.PinnedCommitValidator = definitionfeedDescPinnedCommit.Validators[0].(func(string) error)
-	// definitionfeedDescPinnedTree is the schema descriptor for pinned_tree field.
-	definitionfeedDescPinnedTree := definitionfeedFields[10].Descriptor()
-	// definitionfeed.PinnedTreeValidator is a validator for the "pinned_tree" field. It is called by the builders before save.
-	definitionfeed.PinnedTreeValidator = definitionfeedDescPinnedTree.Validators[0].(func(string) error)
 	// definitionfeedDescLastError is the schema descriptor for last_error field.
 	definitionfeedDescLastError := definitionfeedFields[13].Descriptor()
 	// definitionfeed.DefaultLastError holds the default value on creation for the last_error field.
@@ -1199,6 +1191,10 @@ func init() {
 	indexerDescDefinitionID := indexerFields[17].Descriptor()
 	// indexer.DefaultDefinitionID holds the default value on creation for the definition_id field.
 	indexer.DefaultDefinitionID = indexerDescDefinitionID.Default.(string)
+	// indexerDescDefinitionPin is the schema descriptor for definition_pin field.
+	indexerDescDefinitionPin := indexerFields[19].Descriptor()
+	// indexer.DefaultDefinitionPin holds the default value on creation for the definition_pin field.
+	indexer.DefaultDefinitionPin = indexerDescDefinitionPin.Default.(string)
 	// indexerDescID is the schema descriptor for id field.
 	indexerDescID := indexerFields[0].Descriptor()
 	// indexer.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -1253,6 +1249,10 @@ func init() {
 	indexerstateDescRssGap := indexerstateFields[7].Descriptor()
 	// indexerstate.DefaultRssGap holds the default value on creation for the rss_gap field.
 	indexerstate.DefaultRssGap = indexerstateDescRssGap.Default.(bool)
+	// indexerstateDescDefinitionUsed is the schema descriptor for definition_used field.
+	indexerstateDescDefinitionUsed := indexerstateFields[8].Descriptor()
+	// indexerstate.DefaultDefinitionUsed holds the default value on creation for the definition_used field.
+	indexerstate.DefaultDefinitionUsed = indexerstateDescDefinitionUsed.Default.(string)
 	itemFields := schema.Item{}.Fields()
 	_ = itemFields
 	// itemDescCreatedAt is the schema descriptor for created_at field.

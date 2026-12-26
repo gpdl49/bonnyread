@@ -310,16 +310,6 @@ func (_u *DefinitionFeedUpdate) check() error {
 			return &ValidationError{Name: "ref", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.ref": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.PinnedCommit(); ok {
-		if err := definitionfeed.PinnedCommitValidator(v); err != nil {
-			return &ValidationError{Name: "pinned_commit", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.pinned_commit": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.PinnedTree(); ok {
-		if err := definitionfeed.PinnedTreeValidator(v); err != nil {
-			return &ValidationError{Name: "pinned_tree", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.pinned_tree": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.Version(); ok {
 		if err := definitionfeed.VersionValidator(v); err != nil {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.version": %w`, err)}
@@ -732,16 +722,6 @@ func (_u *DefinitionFeedUpdateOne) check() error {
 	if v, ok := _u.mutation.Ref(); ok {
 		if err := definitionfeed.RefValidator(v); err != nil {
 			return &ValidationError{Name: "ref", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.ref": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.PinnedCommit(); ok {
-		if err := definitionfeed.PinnedCommitValidator(v); err != nil {
-			return &ValidationError{Name: "pinned_commit", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.pinned_commit": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.PinnedTree(); ok {
-		if err := definitionfeed.PinnedTreeValidator(v); err != nil {
-			return &ValidationError{Name: "pinned_tree", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.pinned_tree": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.Version(); ok {

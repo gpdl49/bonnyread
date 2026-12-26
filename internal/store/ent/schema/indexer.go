@@ -42,6 +42,8 @@ func (Indexer) Fields() []ent.Field {
 		// settings, including credentials, so it is never serialised to API
 		// responses.
 		field.JSON("settings", map[string]string{}).Sensitive().Optional(),
+		// definition_pin is a body sha256; empty follows the active set (ACQ-053).
+		field.String("definition_pin").Default(""),
 	}
 }
 
@@ -66,6 +68,9 @@ func (IndexerState) Fields() []ent.Field {
 		field.String("rss_guid").Default(""),
 		field.Time("rss_published_at").Optional().Nillable(),
 		field.Bool("rss_gap").Default(false),
+		// definition_used is the sha256 of the Cardigann body in use.
+		field.String("definition_used").Default(""),
+		field.Time("definition_changed_at").Optional().Nillable(),
 	}
 }
 

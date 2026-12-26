@@ -95,6 +95,7 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 	row.APIKey, _ = input.ApiKey.Get()
 	row.DefinitionID = valueOr(input.DefinitionId, "")
 	row.Settings = valueOr(input.Settings, map[string]string{})
+	row.DefinitionPin = valueOr(input.DefinitionPin, "")
 	if err := validateIndexer(row); err != nil {
 		return indexerResponse(nil, err)
 	}
@@ -103,13 +104,17 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 			SetAPIKey(row.APIKey).SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).
 			SetEnableAutoSearch(row.EnableAutoSearch).SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).
 			SetTags(row.Tags).SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).
-			SetLimits(row.Limits).SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).Exec(ctx); err != nil {
+			SetLimits(row.Limits).SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).Exec(ctx); err != nil {
 			return err
 		}
 		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
-		if err := tx.Catalog.IndexerState.Create().SetIndexerID(row.ID).Exec(ctx); err != nil {
+		used, err := definitionSHA(ctx, tx.Catalog, row)
+		if err != nil {
+			return err
+		}
+		if err := tx.Catalog.IndexerState.Create().SetIndexerID(row.ID).SetDefinitionUsed(used).Exec(ctx); err != nil {
 			return err
 		}
 		if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
@@ -149,7 +154,12 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 		if input.ApiKey.IsSpecified() {
 			row.APIKey, _ = input.ApiKey.Get()
 		}
+		// A pin names a body of one definition, so choosing another clears it.
+		if input.DefinitionId != nil && *input.DefinitionId != row.DefinitionID {
+			row.DefinitionPin = ""
+		}
 		row.DefinitionID = valueOr(input.DefinitionId, row.DefinitionID)
+		row.DefinitionPin = valueOr(input.DefinitionPin, row.DefinitionPin)
 		if input.Settings != nil {
 			row.Settings = *input.Settings
 		}
@@ -163,10 +173,16 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 			SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).SetEnableAutoSearch(row.EnableAutoSearch).
 			SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).SetTags(row.Tags).
 			SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).SetLimits(row.Limits).
-			SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).AddVersion(1).Exec(ctx); err != nil {
+			SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
+		used, err := definitionSHA(ctx, tx.Catalog, row)
+		if err != nil {
+			return err
+		}
+		// The user's own change is not a "definition changed" notice.
 		if err := row.Edges.State.Update().ClearCaps().ClearCapsFetchedAt().
+			SetDefinitionUsed(used).ClearDefinitionChangedAt().
 			SetFacets(map[string]acquisition.FacetState{}).Exec(ctx); err != nil {
 			return err
 		}
@@ -283,6 +299,12 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 		}
 		slices.Sort(settings)
 		result.DefinitionId, result.SettingsSet = &definitionID, &settings
+		if pin := row.DefinitionPin; pin != "" {
+			result.DefinitionPin = &pin
+		}
+		if state := row.Edges.State; state != nil && state.DefinitionUsed != "" {
+			result.DefinitionUsed = &state.DefinitionUsed
+		}
 	}
 	if len(row.SearchParameters) > 0 {
 		params := gen.IndexerSearchParameters{}
@@ -367,6 +389,9 @@ func validateIndexer(row *ent.Indexer) error {
 		if row.DefinitionID != "" || len(row.Settings) > 0 {
 			return problem(400, "validation_failed", "Definition settings apply only to Cardigann and native indexers.")
 		}
+	}
+	if row.DefinitionPin != "" && row.Driver != indexer.DriverCardigann {
+		return problem(400, "validation_failed", "Only Cardigann indexers can pin a definition.")
 	}
 	if _, err := acquisition.NewIndexer(row.BaseURL, row.APIKey); err != nil {
 		return problem(400, "validation_failed", "Enter an HTTP or HTTPS base URL without credentials, query or fragment.")
@@ -507,7 +532,10 @@ func checkIndexerDefinition(ctx context.Context, catalog *ent.Client, row *ent.I
 	if row.Driver != indexer.DriverCardigann {
 		return nil
 	}
-	resolved, err := definitions.Resolve(ctx, catalog, row.DefinitionID)
+	resolved, err := definitions.ResolveFor(ctx, catalog, row.DefinitionID, row.DefinitionPin)
+	if errors.Is(err, definitions.ErrDefinitionNotFound) && row.DefinitionPin != "" {
+		return problem(400, "validation_failed", "No stored body of that definition has the pinned digest.")
+	}
 	if errors.Is(err, definitions.ErrDefinitionNotFound) {
 		return problem(400, "validation_failed", "No valid Cardigann definition has that id. Refresh the definition feed first.")
 	}
@@ -528,4 +556,13 @@ func checkIndexerDefinition(ctx context.Context, catalog *ent.Client, row *ent.I
 		}
 	}
 	return nil
+}
+
+// definitionSHA is the digest of the body a Cardigann indexer runs.
+func definitionSHA(ctx context.Context, catalog *ent.Client, row *ent.Indexer) (string, error) {
+	if row.Driver != indexer.DriverCardigann {
+		return "", nil
+	}
+	resolved, err := definitions.ResolveFor(ctx, catalog, row.DefinitionID, row.DefinitionPin)
+	return resolved.SHA256, err
 }

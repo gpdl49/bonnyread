@@ -97,10 +97,6 @@ var (
 	DefaultPrecedence int
 	// DefaultEnabled holds the default value on creation for the "enabled" field.
 	DefaultEnabled bool
-	// PinnedCommitValidator is a validator for the "pinned_commit" field. It is called by the builders before save.
-	PinnedCommitValidator func(string) error
-	// PinnedTreeValidator is a validator for the "pinned_tree" field. It is called by the builders before save.
-	PinnedTreeValidator func(string) error
 	// DefaultLastError holds the default value on creation for the "last_error" field.
 	DefaultLastError string
 	// DefaultVersion holds the default value on creation for the "version" field.

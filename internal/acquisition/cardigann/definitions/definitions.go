@@ -3,6 +3,10 @@
 // definition bodies, with atomic activation, retention and pins. Cardigann
 // feeds are validated here; other kinds (the autobrr IRC feed) bring their
 // validator through Updater.Kinds.
+//
+// A feed either follows its ref (follow set: each update resolves the ref
+// through the GitHub API and records the commit it activated) or is pinned
+// (an administrator's commit and tree). Setting a pin stops following.
 package definitions
 
 import (
@@ -14,6 +18,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -48,6 +53,10 @@ type Kind struct {
 	Nested bool
 }
 
+// JackettFeed is the opt-in overlay (ACQ-042). It is created disabled and has
+// no schema version, so every file must load in the engine (ACQ-047).
+const JackettFeed = "jackett"
+
 // RetainedSets is how many sets per feed are kept, the active one included
 // (ACQ-052).
 const RetainedSets = 3
@@ -72,27 +81,39 @@ var (
 )
 
 // EnsureDefaultFeeds creates the default feed rows when they are missing. It
-// never changes an existing row, so an administrator's pin survives.
+// never changes an existing row, so an administrator's choices survive.
 func EnsureDefaultFeeds(ctx context.Context, catalog *ent.Client) error {
-	for _, create := range []*ent.DefinitionFeedCreate{
-		catalog.DefinitionFeed.Create().SetID(ProwlarrFeed).SetKind(definitionfeed.KindCardigann).
-			SetRepoURL("https://github.com/Prowlarr/Indexers").SetPath("definitions/v11").SetSchemaVersion(11).
-			SetRef("master").SetPrecedence(0).SetPinnedCommit(DefaultPin.Commit).SetPinnedTree(DefaultPin.Tree),
-		catalog.DefinitionFeed.Create().SetID(AutobrrFeed).SetKind(definitionfeed.KindIrc).
-			SetRepoURL("https://github.com/autobrr/autobrr").SetPath("internal/indexer/definitions").
-			SetRef("develop").SetPrecedence(0).SetPinnedCommit(AutobrrPin.Commit).SetPinnedTree(AutobrrPin.Tree),
-	} {
-		id, _ := create.Mutation().ID()
-		exists, err := catalog.DefinitionFeed.Query().Where(definitionfeed.IDEQ(id)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if exists {
-			continue
-		}
-		if err := create.Exec(ctx); err != nil && !ent.IsConstraintError(err) {
-			return err // a constraint error means another node created it
-		}
+	err := ensureFeed(ctx, catalog, ProwlarrFeed, definitionfeed.KindCardigann, func(c *ent.DefinitionFeedCreate) {
+		c.SetRepoURL("https://github.com/Prowlarr/Indexers").SetPath("definitions/v11").SetSchemaVersion(11).
+			SetRef("master").SetFollow(true).SetPrecedence(0).
+			SetPinnedCommit(DefaultPin.Commit).SetPinnedTree(DefaultPin.Tree)
+	})
+	if err != nil {
+		return err
+	}
+	err = ensureFeed(ctx, catalog, AutobrrFeed, definitionfeed.KindIrc, func(c *ent.DefinitionFeedCreate) {
+		c.SetRepoURL("https://github.com/autobrr/autobrr").SetPath("internal/indexer/definitions").
+			SetRef("develop").SetPrecedence(0).SetPinnedCommit(AutobrrPin.Commit).SetPinnedTree(AutobrrPin.Tree)
+	})
+	if err != nil {
+		return err
+	}
+	return ensureFeed(ctx, catalog, JackettFeed, definitionfeed.KindCardigann, func(c *ent.DefinitionFeedCreate) {
+		c.SetRepoURL("https://github.com/Jackett/Jackett").SetPath("src/Jackett.Common/Definitions").
+			SetRef("master").SetFollow(true).SetPrecedence(10).SetEnabled(false).
+			SetPinnedCommit("").SetPinnedTree("")
+	})
+}
+
+func ensureFeed(ctx context.Context, catalog *ent.Client, id string, kind definitionfeed.Kind, fill func(*ent.DefinitionFeedCreate)) error {
+	exists, err := catalog.DefinitionFeed.Query().Where(definitionfeed.IDEQ(id)).Exist(ctx)
+	if err != nil || exists {
+		return err
+	}
+	create := catalog.DefinitionFeed.Create().SetID(id).SetKind(kind)
+	fill(create)
+	if err := create.Exec(ctx); err != nil && !ent.IsConstraintError(err) {
+		return err // a constraint error means another node created it
 	}
 	return nil
 }
@@ -111,12 +132,13 @@ func ImportBaseline(ctx context.Context, st *store.Store, feedID, sourceCommit s
 		if exists, err := tx.Catalog.DefinitionSet.Query().Where(definitionset.FeedIDEQ(feedID), definitionset.CommitEQ(commit)).Exist(ctx); err != nil || exists {
 			return err
 		}
-		set, err := storeSetFiles(ctx, tx.Catalog, row.ID, commit, feed.TreeID(files), files, time.Now().UTC(), kind, &feed.Report{})
+		set, err := storeSetFiles(ctx, tx.Catalog, row, Pin{Commit: commit, Tree: feed.TreeID(files)}, files, time.Now().UTC(), kind, &feed.Report{})
 		if err != nil {
 			return err
 		}
 		imported = true
-		return activate(ctx, tx.Catalog, row, set.ID, time.Now().UTC())
+		// The feed keeps its pin, so the first update fetches the real commit.
+		return activate(ctx, tx.Catalog, row, set.ID, Pin{Commit: row.PinnedCommit, Tree: row.PinnedTree}, time.Now().UTC())
 	})
 	if ent.IsConstraintError(err) {
 		return false, nil // imported concurrently by another node
@@ -124,18 +146,44 @@ func ImportBaseline(ctx context.Context, st *store.Store, feedID, sourceCommit s
 	return imported, err
 }
 
-// SetPin changes a feed's pin when version matches. The next update fetches
-// and activates the new commit.
+// SetPin pins a feed to a commit when version matches, and stops following
+// its ref. The next update fetches and activates the new commit.
 func SetPin(ctx context.Context, catalog *ent.Client, feedID string, version int, pin Pin) (*ent.DefinitionFeed, error) {
 	if (feed.Source{RepoURL: "https://github.com/a/b", Path: "p", Commit: pin.Commit, Tree: pin.Tree}).Validate() != nil {
 		return nil, ErrPin
 	}
 	n, err := catalog.DefinitionFeed.Update().
 		Where(definitionfeed.IDEQ(feedID), definitionfeed.VersionEQ(version)).
-		SetPinnedCommit(pin.Commit).SetPinnedTree(pin.Tree).SetLastError("").AddVersion(1).Save(ctx)
+		SetPinnedCommit(pin.Commit).SetPinnedTree(pin.Tree).SetFollow(false).SetLastError("").AddVersion(1).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return changed(ctx, catalog, feedID, n)
+}
+
+// SetOptions enables or disables a feed and switches following its ref, when
+// version matches. A feed that has never had a commit can only follow.
+func SetOptions(ctx context.Context, catalog *ent.Client, feedID string, version int, enabled, follow *bool) (*ent.DefinitionFeed, error) {
+	row, err := catalog.DefinitionFeed.Get(ctx, feedID)
+	if ent.IsNotFound(err) {
+		return nil, ErrFeedNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if follow != nil && !*follow && row.PinnedCommit == "" {
+		return nil, ErrPin
+	}
+	n, err := catalog.DefinitionFeed.Update().
+		Where(definitionfeed.IDEQ(feedID), definitionfeed.VersionEQ(version)).
+		SetNillableEnabled(enabled).SetNillableFollow(follow).AddVersion(1).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return changed(ctx, catalog, feedID, n)
+}
+
+func changed(ctx context.Context, catalog *ent.Client, feedID string, n int) (*ent.DefinitionFeed, error) {
 	if n == 0 {
 		if exists, err := catalog.DefinitionFeed.Query().Where(definitionfeed.IDEQ(feedID)).Exist(ctx); err != nil || !exists {
 			return nil, errors.Join(ErrFeedNotFound, err)
@@ -152,7 +200,10 @@ type Updater struct {
 	// shared egress (default proxy) by the caller.
 	Client func(context.Context) (*httpx.Client, error)
 	Origin string // archive origin, feed.DefaultOrigin in production
-	Now    func() time.Time
+	// APIClient and APIOrigin reach the GitHub API for followed feeds.
+	APIClient func(context.Context) (*httpx.Client, error)
+	APIOrigin string
+	Now       func() time.Time
 	// Kinds validates feeds of other kinds than cardigann, by kind name.
 	Kinds map[string]Kind
 }
@@ -176,10 +227,11 @@ func (u *Updater) now() time.Time {
 	return time.Now().UTC()
 }
 
-// Update makes the feed's pinned commit the active set. It returns quickly
-// when that commit is already active, re-activates a retained set without a
-// download, and otherwise fetches, verifies, validates, stores and activates
-// the commit in one transaction.
+// Update makes the feed's target commit the active set: the head of its ref
+// when it follows, else its pin. It returns quickly when that content is
+// already active, re-activates a retained set without a download, and
+// otherwise fetches, verifies, validates, stores and activates the commit,
+// rewriting renamed definitions and moved site links in one transaction.
 func (u *Updater) Update(ctx context.Context, feedID string) (Outcome, error) {
 	out := Outcome{Feed: feedID}
 	row, err := u.Store.Catalog.DefinitionFeed.Query().Where(definitionfeed.IDEQ(feedID)).WithActiveSet().Only(ctx)
@@ -192,10 +244,25 @@ func (u *Updater) Update(ctx context.Context, feedID string) (Outcome, error) {
 	if !row.Enabled {
 		return out, ErrFeedDisabled
 	}
-	out.Commit = row.PinnedCommit
-	if active := row.Edges.ActiveSet; active != nil && active.Commit == row.PinnedCommit {
+	active := row.Edges.ActiveSet
+	target := Pin{Commit: row.PinnedCommit, Tree: row.PinnedTree}
+	if row.Follow {
+		var same bool
+		if target, same, err = u.head(ctx, row); err != nil {
+			return out, u.fail(ctx, feedID, err)
+		}
+		if same {
+			out.Commit, out.Report = active.Commit, active.Report
+			return out, u.Store.Catalog.DefinitionFeed.Update().
+				Where(definitionfeed.IDEQ(feedID), definitionfeed.VersionEQ(row.Version)).
+				SetPinnedCommit(active.Commit).SetPinnedTree(active.Tree).
+				SetLastChecked(u.now()).SetLastError("").Exec(ctx)
+		}
+	}
+	out.Commit = target.Commit
+	if active != nil && active.Commit == target.Commit {
 		out.Report = active.Report
-		return out, u.Store.Catalog.DefinitionFeed.UpdateOneID(feedID).SetLastChecked(u.now()).Exec(ctx)
+		return out, u.Store.Catalog.DefinitionFeed.UpdateOneID(feedID).SetLastChecked(u.now()).SetLastError("").Exec(ctx)
 	}
 	kind := cardigannKind
 	if row.Kind != definitionfeed.KindCardigann {
@@ -203,16 +270,21 @@ func (u *Updater) Update(ctx context.Context, feedID string) (Outcome, error) {
 		if kind, ok = u.Kinds[string(row.Kind)]; !ok {
 			return out, u.fail(ctx, feedID, ErrKind)
 		}
-	} else if row.SchemaVersion == nil || !slices.Contains(feed.SupportedSchemaVersions, *row.SchemaVersion) {
+	} else if row.SchemaVersion != nil && !slices.Contains(feed.SupportedSchemaVersions, *row.SchemaVersion) {
 		return out, u.fail(ctx, feedID, ErrSchemaVersion)
 	}
 	retained, err := u.Store.Catalog.DefinitionSet.Query().
-		Where(definitionset.FeedIDEQ(feedID), definitionset.CommitEQ(row.PinnedCommit)).Only(ctx)
+		Where(definitionset.FeedIDEQ(feedID), definitionset.CommitEQ(target.Commit)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return out, err
 	}
-	if retained != nil && retained.Tree != row.PinnedTree {
+	if retained != nil && retained.Tree != target.Tree {
 		return out, u.fail(ctx, feedID, feed.ErrTree)
+	}
+	// A pruned set is incomplete, so its commit is fetched again.
+	var pruned *ent.DefinitionSet
+	if retained != nil && retained.Status == definitionset.StatusPruned {
+		pruned, retained = retained, nil
 	}
 	var files []feed.File
 	if retained == nil {
@@ -222,23 +294,29 @@ func (u *Updater) Update(ctx context.Context, feedID string) (Outcome, error) {
 		}
 		defer client.CloseIdleConnections()
 		files, err = feed.Fetch(ctx, client, u.Origin, feed.Source{
-			RepoURL: row.RepoURL, Path: row.Path, Commit: row.PinnedCommit, Tree: row.PinnedTree, Nested: kind.Nested})
+			RepoURL: row.RepoURL, Path: row.Path, Commit: target.Commit, Tree: target.Tree, Nested: kind.Nested})
 		if err != nil {
 			return out, u.fail(ctx, feedID, err)
 		}
 		out.Fetched = true
 	}
 	err = u.Store.Transact(ctx, func(tx *store.Tx) error {
+		out.Report = feed.Report{}
 		current, err := tx.Catalog.DefinitionFeed.Get(ctx, feedID)
 		if err != nil {
 			return err
 		}
 		if current.Version != row.Version {
-			return ErrVersion // the pin moved while we fetched; the next run picks it up
+			return ErrVersion // the feed changed while we fetched; the next run picks it up
 		}
 		set := retained
 		if set == nil {
-			if set, err = storeSetFiles(ctx, tx.Catalog, row.ID, row.PinnedCommit, row.PinnedTree, files, u.now(), kind, &out.Report); err != nil {
+			if pruned != nil {
+				if err := deleteSets(ctx, tx.Catalog, pruned.ID); err != nil {
+					return err
+				}
+			}
+			if set, err = storeSetFiles(ctx, tx.Catalog, row, target, files, u.now(), kind, &out.Report); err != nil {
 				return err
 			}
 		} else {
@@ -249,7 +327,15 @@ func (u *Updater) Update(ctx context.Context, feedID string) (Outcome, error) {
 			return err
 		}
 		out.Added, out.Modified, out.Removed = added, modified, removed
-		if err := activate(ctx, tx.Catalog, current, set.ID, u.now()); err != nil {
+		if err := activate(ctx, tx.Catalog, current, set.ID, target, u.now()); err != nil {
+			return err
+		}
+		if row.Kind == definitionfeed.KindCardigann {
+			if err := rewriteIndexers(ctx, tx, feedID, set.ID); err != nil {
+				return err
+			}
+		}
+		if err := prune(ctx, tx.Catalog, feedID); err != nil {
 			return err
 		}
 		out.Changed = true
@@ -259,6 +345,29 @@ func (u *Updater) Update(ctx context.Context, feedID string) (Outcome, error) {
 		})
 	})
 	return out, err
+}
+
+// head resolves a followed ref. same is true when the active set already has
+// that commit, or identical definition files from an earlier one.
+func (u *Updater) head(ctx context.Context, row *ent.DefinitionFeed) (target Pin, same bool, err error) {
+	client, err := u.APIClient(ctx)
+	if err != nil {
+		return target, false, err
+	}
+	defer client.CloseIdleConnections()
+	head, err := feed.ResolveRef(ctx, client, u.APIOrigin, row.RepoURL, row.Ref)
+	if err != nil {
+		return target, false, err
+	}
+	active := row.Edges.ActiveSet
+	if active != nil && active.Commit == head.Commit {
+		return target, true, nil
+	}
+	tree, err := feed.PathTree(ctx, client, u.APIOrigin, row.RepoURL, head.RootTree, row.Path)
+	if err != nil {
+		return target, false, err
+	}
+	return Pin{Commit: head.Commit, Tree: tree}, active != nil && active.Tree == tree, nil
 }
 
 func (u *Updater) fail(ctx context.Context, feedID string, cause error) error {
@@ -278,7 +387,7 @@ var cardigannKind = Kind{IsDefinition: feed.IsDefinition, Validate: feed.Validat
 // ErrKind is returned for a feed kind without a validator.
 var ErrKind = errors.New("definition feed kind is not supported")
 
-func storeSetFiles(ctx context.Context, catalog *ent.Client, feedID, commit, tree string, files []feed.File, now time.Time, kind Kind, report *feed.Report) (*ent.DefinitionSet, error) {
+func storeSetFiles(ctx context.Context, catalog *ent.Client, row *ent.DefinitionFeed, target Pin, files []feed.File, now time.Time, kind Kind, report *feed.Report) (*ent.DefinitionSet, error) {
 	builders := make([]*ent.DefinitionCreate, 0, len(files))
 	index := map[string]int{}
 	results := make([]feed.Result, 0, len(files))
@@ -287,6 +396,13 @@ func storeSetFiles(ctx context.Context, catalog *ent.Client, feedID, commit, tre
 			continue
 		}
 		result := kind.Validate(f.Name, f.Data)
+		// A Cardigann feed without a declared schema version has the engine
+		// as its gate (ACQ-047).
+		if row.Kind == definitionfeed.KindCardigann && row.SchemaVersion == nil && result.Valid {
+			if _, err := engine.Parse(f.Name, f.Data); err != nil {
+				result.Valid, result.Errors = false, []string{"engine"}
+			}
+		}
 		sum := sha256.Sum256(f.Data)
 		b := catalog.Definition.Create().SetDefID(result.DefID).
 			SetSha256(hex.EncodeToString(sum[:])).SetBody(string(f.Data)).SetValid(result.Valid).SetMeta(result.Meta)
@@ -305,7 +421,7 @@ func storeSetFiles(ctx context.Context, catalog *ent.Client, feedID, commit, tre
 	for _, result := range results {
 		report.Add(result)
 	}
-	set, err := catalog.DefinitionSet.Create().SetFeedID(feedID).SetCommit(commit).SetTree(tree).
+	set, err := catalog.DefinitionSet.Create().SetFeedID(row.ID).SetCommit(target.Commit).SetTree(target.Tree).
 		SetFetchedAt(now).SetReport(*report).Save(ctx)
 	if err != nil {
 		return nil, err
@@ -322,9 +438,6 @@ func storeSetFiles(ctx context.Context, catalog *ent.Client, feedID, commit, tre
 	return set, nil
 }
 
-// activate switches the feed to set in the caller's transaction, retires
-// the previous set and prunes retired sets beyond the retention (ACQ-050,
-// ACQ-052).
 func better(a, b feed.Result) bool {
 	if a.Valid != b.Valid {
 		return a.Valid
@@ -332,7 +445,9 @@ func better(a, b feed.Result) bool {
 	return a.Meta.Tombstone == nil && b.Meta.Tombstone != nil
 }
 
-func activate(ctx context.Context, catalog *ent.Client, row *ent.DefinitionFeed, setID int64, now time.Time) error {
+// activate switches the feed to set in the caller's transaction and retires
+// the previous set (ACQ-050).
+func activate(ctx context.Context, catalog *ent.Client, row *ent.DefinitionFeed, setID int64, target Pin, now time.Time) error {
 	if err := catalog.DefinitionSet.Update().
 		Where(definitionset.FeedIDEQ(row.ID), definitionset.StatusEQ(definitionset.StatusActive), definitionset.IDNEQ(setID)).
 		SetStatus(definitionset.StatusRetired).Exec(ctx); err != nil {
@@ -341,22 +456,8 @@ func activate(ctx context.Context, catalog *ent.Client, row *ent.DefinitionFeed,
 	if err := catalog.DefinitionSet.UpdateOneID(setID).SetStatus(definitionset.StatusActive).Exec(ctx); err != nil {
 		return err
 	}
-	if err := catalog.DefinitionFeed.UpdateOneID(row.ID).SetActiveSetID(setID).SetLastChecked(now).
-		SetLastError("").AddVersion(1).Exec(ctx); err != nil {
-		return err
-	}
-	stale, err := catalog.DefinitionSet.Query().
-		Where(definitionset.FeedIDEQ(row.ID), definitionset.StatusNEQ(definitionset.StatusActive)).
-		Order(ent.Desc(definitionset.FieldFetchedAt), ent.Desc(definitionset.FieldID)).
-		Offset(RetainedSets - 1).IDs(ctx)
-	if err != nil || len(stale) == 0 {
-		return err
-	}
-	if _, err := catalog.Definition.Delete().Where(definition.SetIDIn(stale...)).Exec(ctx); err != nil {
-		return err
-	}
-	_, err = catalog.DefinitionSet.Delete().Where(definitionset.IDIn(stale...)).Exec(ctx)
-	return err
+	return catalog.DefinitionFeed.UpdateOneID(row.ID).SetActiveSetID(setID).SetLastChecked(now).
+		SetPinnedCommit(target.Commit).SetPinnedTree(target.Tree).SetLastError("").AddVersion(1).Exec(ctx)
 }
 
 func digests(ctx context.Context, catalog *ent.Client, setID int64) (map[string]string, error) {
@@ -447,4 +548,23 @@ func ResolveKind(ctx context.Context, catalog *ent.Client, kind definitionfeed.K
 		}
 	}
 	return Resolved{}, ErrDefinitionNotFound
+}
+
+// ResolveFor is Resolve for an indexer: a pin names one stored body by its
+// sha256, whichever set holds it (ACQ-053).
+func ResolveFor(ctx context.Context, catalog *ent.Client, defID, pin string) (Resolved, error) {
+	if pin == "" {
+		return Resolve(ctx, catalog, defID)
+	}
+	row, err := catalog.Definition.Query().
+		Where(definition.DefIDEQ(defID), definition.Sha256EQ(pin), definition.ValidEQ(true)).
+		WithSet().Order(ent.Desc(definition.FieldSetID)).First(ctx)
+	if ent.IsNotFound(err) {
+		return Resolved{}, ErrDefinitionNotFound
+	}
+	if err != nil {
+		return Resolved{}, err
+	}
+	return Resolved{Feed: row.Edges.Set.FeedID, Commit: row.Edges.Set.Commit, DefID: defID, SHA256: row.Sha256,
+		Body: []byte(row.Body), Meta: row.Meta}, nil
 }

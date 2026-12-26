@@ -123,6 +123,11 @@ func DefinitionID(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldDefinitionID, v))
 }
 
+// DefinitionPin applies equality check predicate on the "definition_pin" field. It's identical to DefinitionPinEQ.
+func DefinitionPin(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldDefinitionPin, v))
+}
+
 // NameEQ applies the EQ predicate on the "name" field.
 func NameEQ(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldName, v))
@@ -711,6 +716,71 @@ func SettingsIsNil() predicate.Indexer {
 // SettingsNotNil applies the NotNil predicate on the "settings" field.
 func SettingsNotNil() predicate.Indexer {
 	return predicate.Indexer(sql.FieldNotNull(FieldSettings))
+}
+
+// DefinitionPinEQ applies the EQ predicate on the "definition_pin" field.
+func DefinitionPinEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldDefinitionPin, v))
+}
+
+// DefinitionPinNEQ applies the NEQ predicate on the "definition_pin" field.
+func DefinitionPinNEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNEQ(FieldDefinitionPin, v))
+}
+
+// DefinitionPinIn applies the In predicate on the "definition_pin" field.
+func DefinitionPinIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldIn(FieldDefinitionPin, vs...))
+}
+
+// DefinitionPinNotIn applies the NotIn predicate on the "definition_pin" field.
+func DefinitionPinNotIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotIn(FieldDefinitionPin, vs...))
+}
+
+// DefinitionPinGT applies the GT predicate on the "definition_pin" field.
+func DefinitionPinGT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGT(FieldDefinitionPin, v))
+}
+
+// DefinitionPinGTE applies the GTE predicate on the "definition_pin" field.
+func DefinitionPinGTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGTE(FieldDefinitionPin, v))
+}
+
+// DefinitionPinLT applies the LT predicate on the "definition_pin" field.
+func DefinitionPinLT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLT(FieldDefinitionPin, v))
+}
+
+// DefinitionPinLTE applies the LTE predicate on the "definition_pin" field.
+func DefinitionPinLTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLTE(FieldDefinitionPin, v))
+}
+
+// DefinitionPinContains applies the Contains predicate on the "definition_pin" field.
+func DefinitionPinContains(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContains(FieldDefinitionPin, v))
+}
+
+// DefinitionPinHasPrefix applies the HasPrefix predicate on the "definition_pin" field.
+func DefinitionPinHasPrefix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasPrefix(FieldDefinitionPin, v))
+}
+
+// DefinitionPinHasSuffix applies the HasSuffix predicate on the "definition_pin" field.
+func DefinitionPinHasSuffix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasSuffix(FieldDefinitionPin, v))
+}
+
+// DefinitionPinEqualFold applies the EqualFold predicate on the "definition_pin" field.
+func DefinitionPinEqualFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEqualFold(FieldDefinitionPin, v))
+}
+
+// DefinitionPinContainsFold applies the ContainsFold predicate on the "definition_pin" field.
+func DefinitionPinContainsFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContainsFold(FieldDefinitionPin, v))
 }
 
 // HasState applies the HasEdge predicate on the "state" edge.

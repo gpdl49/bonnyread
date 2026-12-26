@@ -83,8 +83,14 @@ const sandpiperPassword = "sandpiper synthetic secret"
 // the update job, so Resolve finds the given definitions.
 func storeTestDefinitions(t *testing.T, app *App, files map[string]string) {
 	t.Helper()
+	storeTestDefinitionsAt(t, app, "d", files)
+}
+
+// storeTestDefinitionsAt does the same for the synthetic commit mark*40.
+func storeTestDefinitionsAt(t *testing.T, app *App, mark string, files map[string]string) {
+	t.Helper()
 	ctx := t.Context()
-	sha := strings.Repeat("d", 40)
+	sha := strings.Repeat(mark, 40)
 	archive := syntheticDefinitionArchive(t, sha, files)
 	extracted, err := feed.Extract(bytes.NewReader(archive), "definitions/v11")
 	if err != nil {

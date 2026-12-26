@@ -77,6 +77,7 @@ const (
 	StatusStaged  Status = "staged"
 	StatusActive  Status = "active"
 	StatusRetired Status = "retired"
+	StatusPruned  Status = "pruned"
 )
 
 func (s Status) String() string {
@@ -86,7 +87,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusStaged, StatusActive, StatusRetired:
+	case StatusStaged, StatusActive, StatusRetired, StatusPruned:
 		return nil
 	default:
 		return fmt.Errorf("definitionset: invalid enum value for status field: %q", s)

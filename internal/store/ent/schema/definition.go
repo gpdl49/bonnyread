@@ -13,9 +13,10 @@ import (
 )
 
 // DefinitionFeed is one source of runtime-fetched indexer definitions
-// (03-acquisition §4.2, ACQ-041). The id is the feed name. P1 feeds are
-// pinned: pinned_commit and pinned_tree are set by an administrator and the
-// update job fetches exactly that commit.
+// (03-acquisition §4.2, ACQ-041). The id is the feed name. With follow set,
+// the update job resolves ref and records the commit and tree it activated in
+// pinned_commit and pinned_tree; otherwise an administrator sets them and the
+// job fetches exactly that commit.
 type DefinitionFeed struct{ ent.Schema }
 
 func (DefinitionFeed) Fields() []ent.Field {
@@ -29,8 +30,9 @@ func (DefinitionFeed) Fields() []ent.Field {
 		field.Bool("follow").Default(false),
 		field.Int("precedence").Default(0),
 		field.Bool("enabled").Default(true),
-		field.String("pinned_commit").NotEmpty(),
-		field.String("pinned_tree").NotEmpty(),
+		// Empty until a followed feed first resolves.
+		field.String("pinned_commit"),
+		field.String("pinned_tree"),
 		field.Int64("active_set_id").Optional().Nillable(),
 		field.Time("last_checked").Optional().Nillable(),
 		field.String("last_error").Default(""),
@@ -56,7 +58,8 @@ func (DefinitionSet) Fields() []ent.Field {
 		field.String("commit").Immutable(),
 		field.String("tree").Immutable(),
 		field.Time("fetched_at").Default(func() time.Time { return time.Now().UTC() }).Immutable(),
-		field.Enum("status").Values("staged", "active", "retired").Default("staged"),
+		// A pruned set holds only the bodies indexers still need (ACQ-053).
+		field.Enum("status").Values("staged", "active", "retired", "pruned").Default("staged"),
 		field.JSON("report", feed.Report{}),
 	}
 }

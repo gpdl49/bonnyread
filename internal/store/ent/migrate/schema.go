@@ -549,7 +549,7 @@ var (
 		{Name: "commit", Type: field.TypeString},
 		{Name: "tree", Type: field.TypeString},
 		{Name: "fetched_at", Type: field.TypeTime},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"staged", "active", "retired"}, Default: "staged"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"staged", "active", "retired", "pruned"}, Default: "staged"},
 		{Name: "report", Type: field.TypeJSON},
 	}
 	// DefinitionSetsTable holds the schema information for the "definition_sets" table.
@@ -1358,6 +1358,7 @@ var (
 		{Name: "version", Type: field.TypeInt, Default: 1},
 		{Name: "definition_id", Type: field.TypeString, Default: ""},
 		{Name: "settings", Type: field.TypeJSON, Nullable: true},
+		{Name: "definition_pin", Type: field.TypeString, Default: ""},
 	}
 	// IndexersTable holds the schema information for the "indexers" table.
 	IndexersTable = &schema.Table{
@@ -1473,6 +1474,8 @@ var (
 		{Name: "rss_guid", Type: field.TypeString, Default: ""},
 		{Name: "rss_published_at", Type: field.TypeTime, Nullable: true},
 		{Name: "rss_gap", Type: field.TypeBool, Default: false},
+		{Name: "definition_used", Type: field.TypeString, Default: ""},
+		{Name: "definition_changed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "indexer_id", Type: field.TypeString, Unique: true},
 	}
 	// IndexerStatesTable holds the schema information for the "indexer_states" table.
@@ -1483,7 +1486,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "indexer_states_indexers_state",
-				Columns:    []*schema.Column{IndexerStatesColumns[8]},
+				Columns:    []*schema.Column{IndexerStatesColumns[10]},
 				RefColumns: []*schema.Column{IndexersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},

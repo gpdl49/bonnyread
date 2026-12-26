@@ -36,6 +36,10 @@ type IndexerState struct {
 	RssPublishedAt *time.Time `json:"rss_published_at,omitempty"`
 	// RssGap holds the value of the "rss_gap" field.
 	RssGap bool `json:"rss_gap,omitempty"`
+	// DefinitionUsed holds the value of the "definition_used" field.
+	DefinitionUsed string `json:"definition_used,omitempty"`
+	// DefinitionChangedAt holds the value of the "definition_changed_at" field.
+	DefinitionChangedAt *time.Time `json:"definition_changed_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the IndexerStateQuery when eager-loading is set.
 	Edges        IndexerStateEdges `json:"edges"`
@@ -73,9 +77,9 @@ func (*IndexerState) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case indexerstate.FieldID, indexerstate.FieldCooldownMs:
 			values[i] = new(sql.NullInt64)
-		case indexerstate.FieldIndexerID, indexerstate.FieldRssGUID:
+		case indexerstate.FieldIndexerID, indexerstate.FieldRssGUID, indexerstate.FieldDefinitionUsed:
 			values[i] = new(sql.NullString)
-		case indexerstate.FieldCapsFetchedAt, indexerstate.FieldRssPublishedAt:
+		case indexerstate.FieldCapsFetchedAt, indexerstate.FieldRssPublishedAt, indexerstate.FieldDefinitionChangedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -152,6 +156,19 @@ func (_m *IndexerState) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.RssGap = value.Bool
 			}
+		case indexerstate.FieldDefinitionUsed:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field definition_used", values[i])
+			} else if value.Valid {
+				_m.DefinitionUsed = value.String
+			}
+		case indexerstate.FieldDefinitionChangedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field definition_changed_at", values[i])
+			} else if value.Valid {
+				_m.DefinitionChangedAt = new(time.Time)
+				*_m.DefinitionChangedAt = value.Time
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -220,6 +237,14 @@ func (_m *IndexerState) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("rss_gap=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RssGap))
+	builder.WriteString(", ")
+	builder.WriteString("definition_used=")
+	builder.WriteString(_m.DefinitionUsed)
+	builder.WriteString(", ")
+	if v := _m.DefinitionChangedAt; v != nil {
+		builder.WriteString("definition_changed_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

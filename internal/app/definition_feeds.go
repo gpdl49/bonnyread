@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/httpx/settings"
+	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -50,30 +51,83 @@ func (w *definitionsUpdateWorker) Work(ctx context.Context, job *river.Job[defin
 
 func (app *App) addDefinitionWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &definitionsUpdateWorker{app: app})
+	river.AddWorker(workers, &definitionsFollowWorker{app: app})
 }
 
-// definitionArchiveOrigin is replaced by tests.
-var definitionArchiveOrigin = feed.DefaultOrigin
+// The GitHub origins are replaced by tests.
+var (
+	definitionArchiveOrigin = feed.DefaultOrigin
+	definitionAPIOrigin     = feed.DefaultAPIOrigin
+)
 
 func (app *App) definitionUpdater() *definitions.Updater {
-	return &definitions.Updater{Store: app.store, Origin: definitionArchiveOrigin, Client: app.definitionClient,
-		Kinds: map[string]definitions.Kind{"irc": ircFeedKind}}
+	return &definitions.Updater{
+		Store: app.store, Origin: definitionArchiveOrigin, APIOrigin: definitionAPIOrigin,
+		Client: func(ctx context.Context) (*httpx.Client, error) {
+			return app.definitionClient(ctx, "codeload.github.com", definitionArchiveOrigin != feed.DefaultOrigin, feed.MaxArchiveSize+1)
+		},
+		APIClient: func(ctx context.Context) (*httpx.Client, error) {
+			return app.definitionClient(ctx, "api.github.com", definitionAPIOrigin != feed.DefaultAPIOrigin, feed.MaxAPIBytes)
+		},
+		Kinds: map[string]definitions.Kind{"irc": ircFeedKind},
+	}
+}
+
+// definitionsFollowArgs queues the update of every enabled feed that is due
+// (ACQ-044). The hourly system schedule selects feeds not checked for a day,
+// so a fresh install fetches within the hour and a missed run catches up.
+type definitionsFollowArgs struct{}
+
+func (definitionsFollowArgs) Kind() string { return "definitions_follow" }
+
+// definitionsCheckInterval is a day, less the hourly tick's slack.
+const definitionsCheckInterval = 24*time.Hour - 30*time.Minute
+
+type definitionsFollowWorker struct {
+	river.WorkerDefaults[definitionsFollowArgs]
+	app *App
+}
+
+func (w *definitionsFollowWorker) Work(ctx context.Context, _ *river.Job[definitionsFollowArgs]) error {
+	return w.app.store.Transact(ctx, func(tx *store.Tx) error {
+		ids, err := tx.Catalog.DefinitionFeed.Query().Where(
+			definitionfeed.EnabledEQ(true), definitionfeed.KindEQ(definitionfeed.KindCardigann),
+			definitionfeed.Or(definitionfeed.LastCheckedIsNil(), definitionfeed.LastCheckedLT(time.Now().UTC().Add(-definitionsCheckInterval))),
+		).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if _, err := w.app.store.Queue.InsertTx(ctx, tx.SQL, definitionsUpdateArgs{Feed: id},
+				&river.InsertOpts{UniqueOpts: indexerPendingUnique()}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// definitionsFollowSchedule is the system schedule of the follow check
+// (PLT-046).
+var definitionsFollowSchedule = schedule.Def{
+	Key: "system:definitions_follow", Kind: definitionsFollowArgs{}.Kind(),
+	SpecKind: schedule.Cron, Spec: "20 * * * *", TZ: "UTC", Overlap: schedule.Skip,
 }
 
 // definitionClient goes through the shared egress: the default proxy when
 // one is configured, else a direct client restricted to public addresses.
-func (app *App) definitionClient(ctx context.Context) (*httpx.Client, error) {
+func (app *App) definitionClient(ctx context.Context, host string, stubbed bool, maxBytes int64) (*httpx.Client, error) {
 	proxy, _, err := settings.Proxy(ctx, app.store.Catalog, nil)
 	if err != nil {
 		return nil, err
 	}
 	class := httpx.Untrusted
-	if proxy != nil || definitionArchiveOrigin != feed.DefaultOrigin {
+	if proxy != nil || stubbed {
 		class = httpx.AdminConfigured
 	}
 	return httpx.New(httpx.Policy{
-		Purpose: "definitions", Host: "codeload.github.com", Class: class, Proxy: proxy,
-		Timeout: 2 * time.Minute, MaxResponseBytes: feed.MaxArchiveSize + 1, DisableRetries: false,
+		Purpose: "definitions", Host: host, Class: class, Proxy: proxy,
+		Timeout: 2 * time.Minute, MaxResponseBytes: maxBytes, DisableRetries: false,
 		UserAgent: "bonnyread (+https://github.com/gpdl49/bonnyread)",
 	})
 }
@@ -82,7 +136,7 @@ func definitionFeedResource(ctx context.Context, catalog *ent.Client, row *ent.D
 	out := gen.DefinitionFeed{
 		Id: row.ID, Kind: gen.DefinitionFeedKind(row.Kind), RepoUrl: row.RepoURL, Path: row.Path,
 		SchemaVersion: row.SchemaVersion, Ref: row.Ref, Enabled: row.Enabled, PinnedCommit: row.PinnedCommit,
-		PinnedTree: row.PinnedTree, LastChecked: row.LastChecked, LastError: row.LastError, Version: row.Version,
+		PinnedTree: row.PinnedTree, Follow: row.Follow, LastChecked: row.LastChecked, LastError: row.LastError, Version: row.Version,
 	}
 	if row.ActiveSetID != nil {
 		set, err := catalog.DefinitionSet.Get(ctx, *row.ActiveSetID)
@@ -141,6 +195,43 @@ func (app *App) UpdateDefinitionFeedPin(ctx context.Context, id, tag string, inp
 	return out, err
 }
 
+// UpdateDefinitionFeed enables or disables a feed and switches following.
+func (app *App) UpdateDefinitionFeed(ctx context.Context, id, tag string, input gen.DefinitionFeedUpdate) (out gen.DefinitionFeed, err error) {
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		row, err := tx.Catalog.DefinitionFeed.Get(ctx, id)
+		if err != nil {
+			return notFound(err, "Definition feed not found.")
+		}
+		if tag != httpapi.NamingETag(row.Version) {
+			return problem(412, "precondition_failed", "The definition feed changed. Reload and try again.")
+		}
+		saved, err := definitions.SetOptions(ctx, tx.Catalog, id, row.Version, input.Enabled, input.Follow)
+		switch {
+		case errors.Is(err, definitions.ErrPin):
+			return problem(422, "validation_failed", "Pin a commit instead; this feed has none to stay on.")
+		case errors.Is(err, definitions.ErrVersion):
+			return problem(412, "precondition_failed", "The definition feed changed. Reload and try again.")
+		case err != nil:
+			return err
+		}
+		if saved.Enabled {
+			if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, definitionsUpdateArgs{Feed: id}, nil); err != nil {
+				return err
+			}
+		}
+		// Enabling or disabling a feed changes which bodies indexers resolve.
+		if err := tx.Publish(ctx, "health", "indexer.changed", map[string]string{"id": "", "action": "definition_feed"}); err != nil {
+			return err
+		}
+		if out, err = definitionFeedResource(ctx, tx.Catalog, saved); err != nil {
+			return err
+		}
+		return audit.record(auditRecord{action: "definition_feed.updated", outcome: auditevent.OutcomeOk,
+			targetType: "definition_feed", targetID: id})
+	})
+	return out, err
+}
+
 func (app *App) RefreshDefinitionFeed(ctx context.Context, id string) (out gen.DefinitionFeed, err error) {
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := tx.Catalog.DefinitionFeed.Get(ctx, id)
@@ -150,7 +241,8 @@ func (app *App) RefreshDefinitionFeed(ctx context.Context, id string) (out gen.D
 		if !row.Enabled {
 			return problem(409, "conflict", "Enable the definition feed before refreshing it.")
 		}
-		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, definitionsUpdateArgs{Feed: id}, nil); err != nil {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, definitionsUpdateArgs{Feed: id},
+			&river.InsertOpts{UniqueOpts: indexerPendingUnique()}); err != nil {
 			return err
 		}
 		out, err = definitionFeedResource(ctx, tx.Catalog, row)

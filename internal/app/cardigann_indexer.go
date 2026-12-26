@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 )
 
 // indexerDriver is what search, RSS and grab need from an indexer
@@ -37,11 +38,14 @@ type cardigannIndexer struct {
 }
 
 func (app *App) cardigannIndexer(ctx context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*cardigannIndexer, error) {
-	resolved, err := definitions.Resolve(ctx, app.store.Catalog, row.DefinitionID)
+	resolved, err := definitions.ResolveFor(ctx, app.store.Catalog, row.DefinitionID, row.DefinitionPin)
 	if errors.Is(err, definitions.ErrDefinitionNotFound) {
 		return nil, &acquisition.RequestError{Class: "definition"}
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := recordDefinitionUsed(ctx, app.store.Catalog, row.ID, resolved.SHA256); err != nil {
 		return nil, err
 	}
 	def, err := engine.Parse(row.DefinitionID+".yml", resolved.Body)
@@ -165,4 +169,19 @@ func cardigannError(err error) error {
 		return &acquisition.RequestError{Class: "definition"}
 	}
 	return &acquisition.RequestError{Class: "transient"}
+}
+
+// recordDefinitionUsed notes the body in use; a different one than before
+// raises the "definition changed" notice (ACQ-053).
+func recordDefinitionUsed(ctx context.Context, catalog *ent.Client, indexerID, sha string) error {
+	state, err := indexerState(ctx, catalog, indexerID)
+	if err != nil || state.DefinitionUsed == sha {
+		return err
+	}
+	update := catalog.IndexerState.Update().
+		Where(indexerstate.IDEQ(state.ID), indexerstate.DefinitionUsedEQ(state.DefinitionUsed)).SetDefinitionUsed(sha)
+	if state.DefinitionUsed != "" {
+		update.SetDefinitionChangedAt(time.Now().UTC())
+	}
+	return update.Exec(ctx)
 }

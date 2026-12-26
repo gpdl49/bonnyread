@@ -283,18 +283,8 @@ func (_c *DefinitionFeedCreate) check() error {
 	if _, ok := _c.mutation.PinnedCommit(); !ok {
 		return &ValidationError{Name: "pinned_commit", err: errors.New(`ent: missing required field "DefinitionFeed.pinned_commit"`)}
 	}
-	if v, ok := _c.mutation.PinnedCommit(); ok {
-		if err := definitionfeed.PinnedCommitValidator(v); err != nil {
-			return &ValidationError{Name: "pinned_commit", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.pinned_commit": %w`, err)}
-		}
-	}
 	if _, ok := _c.mutation.PinnedTree(); !ok {
 		return &ValidationError{Name: "pinned_tree", err: errors.New(`ent: missing required field "DefinitionFeed.pinned_tree"`)}
-	}
-	if v, ok := _c.mutation.PinnedTree(); ok {
-		if err := definitionfeed.PinnedTreeValidator(v); err != nil {
-			return &ValidationError{Name: "pinned_tree", err: fmt.Errorf(`ent: validator failed for field "DefinitionFeed.pinned_tree": %w`, err)}
-		}
 	}
 	if _, ok := _c.mutation.LastError(); !ok {
 		return &ValidationError{Name: "last_error", err: errors.New(`ent: missing required field "DefinitionFeed.last_error"`)}
