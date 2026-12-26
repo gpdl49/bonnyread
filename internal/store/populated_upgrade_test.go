@@ -512,6 +512,7 @@ func TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines(t *testing.T) {
 // catalog migrations seed.
 var migrationSeededTables = []string{
 	"quality_profiles", "custom_formats", "custom_format_conditions", "profile_scores", "slot_profiles", "backlog_rules",
+	"download_policies", "download_policy_settings", "file_content_policies",
 }
 
 // migrationSeedClockColumns lists the timestamp columns of tables that

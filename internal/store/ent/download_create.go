@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -430,6 +433,116 @@ func (_c *DownloadCreate) SetNillableAbsentSince(v *time.Time) *DownloadCreate {
 	return _c
 }
 
+// SetMetadataSeconds sets the "metadata_seconds" field.
+func (_c *DownloadCreate) SetMetadataSeconds(v int64) *DownloadCreate {
+	_c.mutation.SetMetadataSeconds(v)
+	return _c
+}
+
+// SetNillableMetadataSeconds sets the "metadata_seconds" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableMetadataSeconds(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetMetadataSeconds(*v)
+	}
+	return _c
+}
+
+// SetSlowSeconds sets the "slow_seconds" field.
+func (_c *DownloadCreate) SetSlowSeconds(v int64) *DownloadCreate {
+	_c.mutation.SetSlowSeconds(v)
+	return _c
+}
+
+// SetNillableSlowSeconds sets the "slow_seconds" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableSlowSeconds(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetSlowSeconds(*v)
+	}
+	return _c
+}
+
+// SetSlowEtaSeconds sets the "slow_eta_seconds" field.
+func (_c *DownloadCreate) SetSlowEtaSeconds(v int64) *DownloadCreate {
+	_c.mutation.SetSlowEtaSeconds(v)
+	return _c
+}
+
+// SetNillableSlowEtaSeconds sets the "slow_eta_seconds" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableSlowEtaSeconds(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetSlowEtaSeconds(*v)
+	}
+	return _c
+}
+
+// SetUnregisteredSeconds sets the "unregistered_seconds" field.
+func (_c *DownloadCreate) SetUnregisteredSeconds(v int64) *DownloadCreate {
+	_c.mutation.SetUnregisteredSeconds(v)
+	return _c
+}
+
+// SetNillableUnregisteredSeconds sets the "unregistered_seconds" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableUnregisteredSeconds(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetUnregisteredSeconds(*v)
+	}
+	return _c
+}
+
+// SetNoSeedersSeconds sets the "no_seeders_seconds" field.
+func (_c *DownloadCreate) SetNoSeedersSeconds(v int64) *DownloadCreate {
+	_c.mutation.SetNoSeedersSeconds(v)
+	return _c
+}
+
+// SetNillableNoSeedersSeconds sets the "no_seeders_seconds" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableNoSeedersSeconds(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetNoSeedersSeconds(*v)
+	}
+	return _c
+}
+
+// SetSpeedWindow sets the "speed_window" field.
+func (_c *DownloadCreate) SetSpeedWindow(v jsontext.Value) *DownloadCreate {
+	_c.mutation.SetSpeedWindow(v)
+	return _c
+}
+
+// SetPolicyEpisodes sets the "policy_episodes" field.
+func (_c *DownloadCreate) SetPolicyEpisodes(v []string) *DownloadCreate {
+	_c.mutation.SetPolicyEpisodes(v)
+	return _c
+}
+
+// SetStoppedByPolicy sets the "stopped_by_policy" field.
+func (_c *DownloadCreate) SetStoppedByPolicy(v bool) *DownloadCreate {
+	_c.mutation.SetStoppedByPolicy(v)
+	return _c
+}
+
+// SetNillableStoppedByPolicy sets the "stopped_by_policy" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableStoppedByPolicy(v *bool) *DownloadCreate {
+	if v != nil {
+		_c.SetStoppedByPolicy(*v)
+	}
+	return _c
+}
+
+// SetBlockedSince sets the "blocked_since" field.
+func (_c *DownloadCreate) SetBlockedSince(v time.Time) *DownloadCreate {
+	_c.mutation.SetBlockedSince(v)
+	return _c
+}
+
+// SetNillableBlockedSince sets the "blocked_since" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableBlockedSince(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetBlockedSince(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *DownloadCreate) SetID(v string) *DownloadCreate {
 	_c.mutation.SetID(v)
@@ -449,6 +562,36 @@ func (_c *DownloadCreate) AddTargets(v ...*DownloadTarget) *DownloadCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddTargetIDs(ids...)
+}
+
+// AddEventIDs adds the "events" edge to the DownloadEvent entity by IDs.
+func (_c *DownloadCreate) AddEventIDs(ids ...int64) *DownloadCreate {
+	_c.mutation.AddEventIDs(ids...)
+	return _c
+}
+
+// AddEvents adds the "events" edges to the DownloadEvent entity.
+func (_c *DownloadCreate) AddEvents(v ...*DownloadEvent) *DownloadCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEventIDs(ids...)
+}
+
+// AddFileIDs adds the "files" edge to the DownloadFile entity by IDs.
+func (_c *DownloadCreate) AddFileIDs(ids ...int64) *DownloadCreate {
+	_c.mutation.AddFileIDs(ids...)
+	return _c
+}
+
+// AddFiles adds the "files" edges to the DownloadFile entity.
+func (_c *DownloadCreate) AddFiles(v ...*DownloadFile) *DownloadCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddFileIDs(ids...)
 }
 
 // Mutation returns the DownloadMutation object of the builder.
@@ -529,6 +672,30 @@ func (_c *DownloadCreate) defaults() {
 	if _, ok := _c.mutation.AbsentPolls(); !ok {
 		v := download.DefaultAbsentPolls
 		_c.mutation.SetAbsentPolls(v)
+	}
+	if _, ok := _c.mutation.MetadataSeconds(); !ok {
+		v := download.DefaultMetadataSeconds
+		_c.mutation.SetMetadataSeconds(v)
+	}
+	if _, ok := _c.mutation.SlowSeconds(); !ok {
+		v := download.DefaultSlowSeconds
+		_c.mutation.SetSlowSeconds(v)
+	}
+	if _, ok := _c.mutation.SlowEtaSeconds(); !ok {
+		v := download.DefaultSlowEtaSeconds
+		_c.mutation.SetSlowEtaSeconds(v)
+	}
+	if _, ok := _c.mutation.UnregisteredSeconds(); !ok {
+		v := download.DefaultUnregisteredSeconds
+		_c.mutation.SetUnregisteredSeconds(v)
+	}
+	if _, ok := _c.mutation.NoSeedersSeconds(); !ok {
+		v := download.DefaultNoSeedersSeconds
+		_c.mutation.SetNoSeedersSeconds(v)
+	}
+	if _, ok := _c.mutation.StoppedByPolicy(); !ok {
+		v := download.DefaultStoppedByPolicy
+		_c.mutation.SetStoppedByPolicy(v)
 	}
 }
 
@@ -639,6 +806,49 @@ func (_c *DownloadCreate) check() error {
 		if err := download.AbsentPollsValidator(v); err != nil {
 			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.MetadataSeconds(); !ok {
+		return &ValidationError{Name: "metadata_seconds", err: errors.New(`ent: missing required field "Download.metadata_seconds"`)}
+	}
+	if v, ok := _c.mutation.MetadataSeconds(); ok {
+		if err := download.MetadataSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "metadata_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.metadata_seconds": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.SlowSeconds(); !ok {
+		return &ValidationError{Name: "slow_seconds", err: errors.New(`ent: missing required field "Download.slow_seconds"`)}
+	}
+	if v, ok := _c.mutation.SlowSeconds(); ok {
+		if err := download.SlowSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "slow_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.slow_seconds": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.SlowEtaSeconds(); !ok {
+		return &ValidationError{Name: "slow_eta_seconds", err: errors.New(`ent: missing required field "Download.slow_eta_seconds"`)}
+	}
+	if v, ok := _c.mutation.SlowEtaSeconds(); ok {
+		if err := download.SlowEtaSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "slow_eta_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.slow_eta_seconds": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.UnregisteredSeconds(); !ok {
+		return &ValidationError{Name: "unregistered_seconds", err: errors.New(`ent: missing required field "Download.unregistered_seconds"`)}
+	}
+	if v, ok := _c.mutation.UnregisteredSeconds(); ok {
+		if err := download.UnregisteredSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "unregistered_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.unregistered_seconds": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.NoSeedersSeconds(); !ok {
+		return &ValidationError{Name: "no_seeders_seconds", err: errors.New(`ent: missing required field "Download.no_seeders_seconds"`)}
+	}
+	if v, ok := _c.mutation.NoSeedersSeconds(); ok {
+		if err := download.NoSeedersSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "no_seeders_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.no_seeders_seconds": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.StoppedByPolicy(); !ok {
+		return &ValidationError{Name: "stopped_by_policy", err: errors.New(`ent: missing required field "Download.stopped_by_policy"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := download.IDValidator(v); err != nil {
@@ -808,6 +1018,42 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 		_spec.SetField(download.FieldAbsentSince, field.TypeTime, value)
 		_node.AbsentSince = &value
 	}
+	if value, ok := _c.mutation.MetadataSeconds(); ok {
+		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)
+		_node.MetadataSeconds = value
+	}
+	if value, ok := _c.mutation.SlowSeconds(); ok {
+		_spec.SetField(download.FieldSlowSeconds, field.TypeInt64, value)
+		_node.SlowSeconds = value
+	}
+	if value, ok := _c.mutation.SlowEtaSeconds(); ok {
+		_spec.SetField(download.FieldSlowEtaSeconds, field.TypeInt64, value)
+		_node.SlowEtaSeconds = value
+	}
+	if value, ok := _c.mutation.UnregisteredSeconds(); ok {
+		_spec.SetField(download.FieldUnregisteredSeconds, field.TypeInt64, value)
+		_node.UnregisteredSeconds = value
+	}
+	if value, ok := _c.mutation.NoSeedersSeconds(); ok {
+		_spec.SetField(download.FieldNoSeedersSeconds, field.TypeInt64, value)
+		_node.NoSeedersSeconds = value
+	}
+	if value, ok := _c.mutation.SpeedWindow(); ok {
+		_spec.SetField(download.FieldSpeedWindow, field.TypeJSON, value)
+		_node.SpeedWindow = value
+	}
+	if value, ok := _c.mutation.PolicyEpisodes(); ok {
+		_spec.SetField(download.FieldPolicyEpisodes, field.TypeJSON, value)
+		_node.PolicyEpisodes = value
+	}
+	if value, ok := _c.mutation.StoppedByPolicy(); ok {
+		_spec.SetField(download.FieldStoppedByPolicy, field.TypeBool, value)
+		_node.StoppedByPolicy = value
+	}
+	if value, ok := _c.mutation.BlockedSince(); ok {
+		_spec.SetField(download.FieldBlockedSince, field.TypeTime, value)
+		_node.BlockedSince = &value
+	}
 	if nodes := _c.mutation.TargetsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -817,6 +1063,38 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EventsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.EventsTable,
+			Columns: []string{download.EventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadevent.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.FilesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.FilesTable,
+			Columns: []string{download.FilesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

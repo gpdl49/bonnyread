@@ -72,8 +72,20 @@ type DeviceCredential func(*sql.Selector)
 // Download is the predicate function for download builders.
 type Download func(*sql.Selector)
 
+// DownloadEvent is the predicate function for downloadevent builders.
+type DownloadEvent func(*sql.Selector)
+
+// DownloadFile is the predicate function for downloadfile builders.
+type DownloadFile func(*sql.Selector)
+
 // DownloadPathMapping is the predicate function for downloadpathmapping builders.
 type DownloadPathMapping func(*sql.Selector)
+
+// DownloadPolicy is the predicate function for downloadpolicy builders.
+type DownloadPolicy func(*sql.Selector)
+
+// DownloadPolicySettings is the predicate function for downloadpolicysettings builders.
+type DownloadPolicySettings func(*sql.Selector)
 
 // DownloadTarget is the predicate function for downloadtarget builders.
 type DownloadTarget func(*sql.Selector)
@@ -101,6 +113,9 @@ type Exclusion func(*sql.Selector)
 
 // ExternalID is the predicate function for externalid builders.
 type ExternalID func(*sql.Selector)
+
+// FileContentPolicy is the predicate function for filecontentpolicy builders.
+type FileContentPolicy func(*sql.Selector)
 
 // Follow is the predicate function for follow builders.
 type Follow func(*sql.Selector)

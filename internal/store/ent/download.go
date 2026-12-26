@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -83,6 +84,24 @@ type Download struct {
 	AbsentPolls int64 `json:"absent_polls,omitempty"`
 	// AbsentSince holds the value of the "absent_since" field.
 	AbsentSince *time.Time `json:"absent_since,omitempty"`
+	// MetadataSeconds holds the value of the "metadata_seconds" field.
+	MetadataSeconds int64 `json:"metadata_seconds,omitempty"`
+	// SlowSeconds holds the value of the "slow_seconds" field.
+	SlowSeconds int64 `json:"slow_seconds,omitempty"`
+	// SlowEtaSeconds holds the value of the "slow_eta_seconds" field.
+	SlowEtaSeconds int64 `json:"slow_eta_seconds,omitempty"`
+	// UnregisteredSeconds holds the value of the "unregistered_seconds" field.
+	UnregisteredSeconds int64 `json:"unregistered_seconds,omitempty"`
+	// NoSeedersSeconds holds the value of the "no_seeders_seconds" field.
+	NoSeedersSeconds int64 `json:"no_seeders_seconds,omitempty"`
+	// SpeedWindow holds the value of the "speed_window" field.
+	SpeedWindow jsontext.Value `json:"speed_window,omitempty"`
+	// PolicyEpisodes holds the value of the "policy_episodes" field.
+	PolicyEpisodes []string `json:"policy_episodes,omitempty"`
+	// StoppedByPolicy holds the value of the "stopped_by_policy" field.
+	StoppedByPolicy bool `json:"stopped_by_policy,omitempty"`
+	// BlockedSince holds the value of the "blocked_since" field.
+	BlockedSince *time.Time `json:"blocked_since,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the DownloadQuery when eager-loading is set.
 	Edges        DownloadEdges `json:"edges"`
@@ -93,9 +112,13 @@ type Download struct {
 type DownloadEdges struct {
 	// Targets holds the value of the targets edge.
 	Targets []*DownloadTarget `json:"targets,omitempty"`
+	// Events holds the value of the events edge.
+	Events []*DownloadEvent `json:"events,omitempty"`
+	// Files holds the value of the files edge.
+	Files []*DownloadFile `json:"files,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [3]bool
 }
 
 // TargetsOrErr returns the Targets value or an error if the edge
@@ -107,20 +130,38 @@ func (e DownloadEdges) TargetsOrErr() ([]*DownloadTarget, error) {
 	return nil, &NotLoadedError{edge: "targets"}
 }
 
+// EventsOrErr returns the Events value or an error if the edge
+// was not loaded in eager-loading.
+func (e DownloadEdges) EventsOrErr() ([]*DownloadEvent, error) {
+	if e.loadedTypes[1] {
+		return e.Events, nil
+	}
+	return nil, &NotLoadedError{edge: "events"}
+}
+
+// FilesOrErr returns the Files value or an error if the edge
+// was not loaded in eager-loading.
+func (e DownloadEdges) FilesOrErr() ([]*DownloadFile, error) {
+	if e.loadedTypes[2] {
+		return e.Files, nil
+	}
+	return nil, &NotLoadedError{edge: "files"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Download) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case download.FieldSeedObligation, download.FieldTorrentObservation:
+		case download.FieldSeedObligation, download.FieldTorrentObservation, download.FieldSpeedWindow, download.FieldPolicyEpisodes:
 			values[i] = new([]byte)
-		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted:
+		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted, download.FieldStoppedByPolicy:
 			values[i] = new(sql.NullBool)
-		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls:
+		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls, download.FieldMetadataSeconds, download.FieldSlowSeconds, download.FieldSlowEtaSeconds, download.FieldUnregisteredSeconds, download.FieldNoSeedersSeconds:
 			values[i] = new(sql.NullInt64)
 		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
 			values[i] = new(sql.NullString)
-		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince:
+		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldBlockedSince:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -349,6 +390,65 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				_m.AbsentSince = new(time.Time)
 				*_m.AbsentSince = value.Time
 			}
+		case download.FieldMetadataSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field metadata_seconds", values[i])
+			} else if value.Valid {
+				_m.MetadataSeconds = value.Int64
+			}
+		case download.FieldSlowSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field slow_seconds", values[i])
+			} else if value.Valid {
+				_m.SlowSeconds = value.Int64
+			}
+		case download.FieldSlowEtaSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field slow_eta_seconds", values[i])
+			} else if value.Valid {
+				_m.SlowEtaSeconds = value.Int64
+			}
+		case download.FieldUnregisteredSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field unregistered_seconds", values[i])
+			} else if value.Valid {
+				_m.UnregisteredSeconds = value.Int64
+			}
+		case download.FieldNoSeedersSeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field no_seeders_seconds", values[i])
+			} else if value.Valid {
+				_m.NoSeedersSeconds = value.Int64
+			}
+		case download.FieldSpeedWindow:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field speed_window", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.SpeedWindow); err != nil {
+					return fmt.Errorf("unmarshal field speed_window: %w", err)
+				}
+			}
+		case download.FieldPolicyEpisodes:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field policy_episodes", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.PolicyEpisodes); err != nil {
+					return fmt.Errorf("unmarshal field policy_episodes: %w", err)
+				}
+			}
+		case download.FieldStoppedByPolicy:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field stopped_by_policy", values[i])
+			} else if value.Valid {
+				_m.StoppedByPolicy = value.Bool
+			}
+		case download.FieldBlockedSince:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field blocked_since", values[i])
+			} else if value.Valid {
+				_m.BlockedSince = new(time.Time)
+				*_m.BlockedSince = value.Time
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -365,6 +465,16 @@ func (_m *Download) Value(name string) (ent.Value, error) {
 // QueryTargets queries the "targets" edge of the Download entity.
 func (_m *Download) QueryTargets() *DownloadTargetQuery {
 	return NewDownloadClient(_m.config).QueryTargets(_m)
+}
+
+// QueryEvents queries the "events" edge of the Download entity.
+func (_m *Download) QueryEvents() *DownloadEventQuery {
+	return NewDownloadClient(_m.config).QueryEvents(_m)
+}
+
+// QueryFiles queries the "files" edge of the Download entity.
+func (_m *Download) QueryFiles() *DownloadFileQuery {
+	return NewDownloadClient(_m.config).QueryFiles(_m)
 }
 
 // Update returns a builder for updating this Download.
@@ -503,6 +613,35 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	if v := _m.AbsentSince; v != nil {
 		builder.WriteString("absent_since=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("metadata_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MetadataSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("slow_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SlowSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("slow_eta_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SlowEtaSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("unregistered_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.UnregisteredSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("no_seeders_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.NoSeedersSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("speed_window=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SpeedWindow))
+	builder.WriteString(", ")
+	builder.WriteString("policy_episodes=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PolicyEpisodes))
+	builder.WriteString(", ")
+	builder.WriteString("stopped_by_policy=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StoppedByPolicy))
+	builder.WriteString(", ")
+	if v := _m.BlockedSince; v != nil {
+		builder.WriteString("blocked_since=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteByte(')')

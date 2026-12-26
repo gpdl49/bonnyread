@@ -273,6 +273,30 @@ func (f DownloadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadMutation", m)
 }
 
+// The DownloadEventFunc type is an adapter to allow the use of ordinary
+// function as DownloadEvent mutator.
+type DownloadEventFunc func(context.Context, *ent.DownloadEventMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DownloadEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DownloadEventMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadEventMutation", m)
+}
+
+// The DownloadFileFunc type is an adapter to allow the use of ordinary
+// function as DownloadFile mutator.
+type DownloadFileFunc func(context.Context, *ent.DownloadFileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DownloadFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DownloadFileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadFileMutation", m)
+}
+
 // The DownloadPathMappingFunc type is an adapter to allow the use of ordinary
 // function as DownloadPathMapping mutator.
 type DownloadPathMappingFunc func(context.Context, *ent.DownloadPathMappingMutation) (ent.Value, error)
@@ -283,6 +307,30 @@ func (f DownloadPathMappingFunc) Mutate(ctx context.Context, m ent.Mutation) (en
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadPathMappingMutation", m)
+}
+
+// The DownloadPolicyFunc type is an adapter to allow the use of ordinary
+// function as DownloadPolicy mutator.
+type DownloadPolicyFunc func(context.Context, *ent.DownloadPolicyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DownloadPolicyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DownloadPolicyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadPolicyMutation", m)
+}
+
+// The DownloadPolicySettingsFunc type is an adapter to allow the use of ordinary
+// function as DownloadPolicySettings mutator.
+type DownloadPolicySettingsFunc func(context.Context, *ent.DownloadPolicySettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DownloadPolicySettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DownloadPolicySettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadPolicySettingsMutation", m)
 }
 
 // The DownloadTargetFunc type is an adapter to allow the use of ordinary
@@ -391,6 +439,18 @@ func (f ExternalIDFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExternalIDMutation", m)
+}
+
+// The FileContentPolicyFunc type is an adapter to allow the use of ordinary
+// function as FileContentPolicy mutator.
+type FileContentPolicyFunc func(context.Context, *ent.FileContentPolicyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FileContentPolicyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FileContentPolicyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FileContentPolicyMutation", m)
 }
 
 // The FollowFunc type is an adapter to allow the use of ordinary
