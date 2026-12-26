@@ -413,12 +413,14 @@ Status of the P1 writers (IMP-074, IMP-075): the Kodi writer (movie and episode 
 - Phase: P1.
 - Source: design/library.md §3.7, §6.2 Q3.
 - Used by: 02-domain-model.md.
+- Status (2026-12-26): retraction implemented (DOM-094) with deletion scoped as stated, but `remove_delete_files` is refused for now: there is no file-deletion path yet, so retraction tops out at `remove_keep_files`, and at `unmonitor` for Titles that downloads still reference.
 
 **OPN-041** (MUST) Import-list manual approval. Import lists support `approval=manual`, under which list entries arrive as pending request intents.
 - Question: allow manual approval on lists?
 - Phase: P1.
 - Source: design/library.md §3.7, §6.2 Q4.
 - Used by: 02-domain-model.md.
+- Status (2026-12-26): implemented. Lists with `approval=manual` create `pending` intents; the approval API ships with the import-list endpoints.
 
 **OPN-042** (MUST) Metadata profile filter scope. A metadata profile filters both catalog membership and provider fetches, where the provider supports filtered fetches (relevant to Hardcover and MusicBrainz quotas).
 - Question: membership filter only, or also a fetch filter?
