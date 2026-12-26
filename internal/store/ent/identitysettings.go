@@ -19,7 +19,9 @@ type IdentitySettings struct {
 	// BreachedPasswordOnline holds the value of the "breached_password_online" field.
 	BreachedPasswordOnline bool `json:"breached_password_online,omitempty"`
 	// Version holds the value of the "version" field.
-	Version      int `json:"version,omitempty"`
+	Version int `json:"version,omitempty"`
+	// OidcStateKey holds the value of the "oidc_state_key" field.
+	OidcStateKey []byte `json:"-"`
 	selectValues sql.SelectValues
 }
 
@@ -28,6 +30,8 @@ func (*IdentitySettings) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case identitysettings.FieldOidcStateKey:
+			values[i] = new([]byte)
 		case identitysettings.FieldBreachedPasswordOnline:
 			values[i] = new(sql.NullBool)
 		case identitysettings.FieldVersion:
@@ -66,6 +70,12 @@ func (_m *IdentitySettings) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field version", values[i])
 			} else if value.Valid {
 				_m.Version = int(value.Int64)
+			}
+		case identitysettings.FieldOidcStateKey:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field oidc_state_key", values[i])
+			} else if value != nil {
+				_m.OidcStateKey = *value
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -108,6 +118,8 @@ func (_m *IdentitySettings) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))
+	builder.WriteString(", ")
+	builder.WriteString("oidc_state_key=<sensitive>")
 	builder.WriteByte(')')
 	return builder.String()
 }

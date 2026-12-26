@@ -64,6 +64,16 @@ func Adult(v bool) predicate.RoleAssignment {
 	return predicate.RoleAssignment(sql.FieldEQ(FieldAdult, v))
 }
 
+// SourceProviderID applies equality check predicate on the "source_provider_id" field. It's identical to SourceProviderIDEQ.
+func SourceProviderID(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldEQ(FieldSourceProviderID, v))
+}
+
+// SourceRuleID applies equality check predicate on the "source_rule_id" field. It's identical to SourceRuleIDEQ.
+func SourceRuleID(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldEQ(FieldSourceRuleID, v))
+}
+
 // CreatedBy applies equality check predicate on the "created_by" field. It's identical to CreatedByEQ.
 func CreatedBy(v string) predicate.RoleAssignment {
 	return predicate.RoleAssignment(sql.FieldEQ(FieldCreatedBy, v))
@@ -237,6 +247,156 @@ func OwnershipIsNil() predicate.RoleAssignment {
 // OwnershipNotNil applies the NotNil predicate on the "ownership" field.
 func OwnershipNotNil() predicate.RoleAssignment {
 	return predicate.RoleAssignment(sql.FieldNotNull(FieldOwnership))
+}
+
+// SourceProviderIDEQ applies the EQ predicate on the "source_provider_id" field.
+func SourceProviderIDEQ(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldEQ(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDNEQ applies the NEQ predicate on the "source_provider_id" field.
+func SourceProviderIDNEQ(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldNEQ(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDIn applies the In predicate on the "source_provider_id" field.
+func SourceProviderIDIn(vs ...string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldIn(FieldSourceProviderID, vs...))
+}
+
+// SourceProviderIDNotIn applies the NotIn predicate on the "source_provider_id" field.
+func SourceProviderIDNotIn(vs ...string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldNotIn(FieldSourceProviderID, vs...))
+}
+
+// SourceProviderIDGT applies the GT predicate on the "source_provider_id" field.
+func SourceProviderIDGT(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldGT(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDGTE applies the GTE predicate on the "source_provider_id" field.
+func SourceProviderIDGTE(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldGTE(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDLT applies the LT predicate on the "source_provider_id" field.
+func SourceProviderIDLT(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldLT(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDLTE applies the LTE predicate on the "source_provider_id" field.
+func SourceProviderIDLTE(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldLTE(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDContains applies the Contains predicate on the "source_provider_id" field.
+func SourceProviderIDContains(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldContains(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDHasPrefix applies the HasPrefix predicate on the "source_provider_id" field.
+func SourceProviderIDHasPrefix(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldHasPrefix(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDHasSuffix applies the HasSuffix predicate on the "source_provider_id" field.
+func SourceProviderIDHasSuffix(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldHasSuffix(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDIsNil applies the IsNil predicate on the "source_provider_id" field.
+func SourceProviderIDIsNil() predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldIsNull(FieldSourceProviderID))
+}
+
+// SourceProviderIDNotNil applies the NotNil predicate on the "source_provider_id" field.
+func SourceProviderIDNotNil() predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldNotNull(FieldSourceProviderID))
+}
+
+// SourceProviderIDEqualFold applies the EqualFold predicate on the "source_provider_id" field.
+func SourceProviderIDEqualFold(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldEqualFold(FieldSourceProviderID, v))
+}
+
+// SourceProviderIDContainsFold applies the ContainsFold predicate on the "source_provider_id" field.
+func SourceProviderIDContainsFold(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldContainsFold(FieldSourceProviderID, v))
+}
+
+// SourceRuleIDEQ applies the EQ predicate on the "source_rule_id" field.
+func SourceRuleIDEQ(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldEQ(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDNEQ applies the NEQ predicate on the "source_rule_id" field.
+func SourceRuleIDNEQ(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldNEQ(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDIn applies the In predicate on the "source_rule_id" field.
+func SourceRuleIDIn(vs ...string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldIn(FieldSourceRuleID, vs...))
+}
+
+// SourceRuleIDNotIn applies the NotIn predicate on the "source_rule_id" field.
+func SourceRuleIDNotIn(vs ...string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldNotIn(FieldSourceRuleID, vs...))
+}
+
+// SourceRuleIDGT applies the GT predicate on the "source_rule_id" field.
+func SourceRuleIDGT(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldGT(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDGTE applies the GTE predicate on the "source_rule_id" field.
+func SourceRuleIDGTE(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldGTE(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDLT applies the LT predicate on the "source_rule_id" field.
+func SourceRuleIDLT(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldLT(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDLTE applies the LTE predicate on the "source_rule_id" field.
+func SourceRuleIDLTE(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldLTE(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDContains applies the Contains predicate on the "source_rule_id" field.
+func SourceRuleIDContains(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldContains(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDHasPrefix applies the HasPrefix predicate on the "source_rule_id" field.
+func SourceRuleIDHasPrefix(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldHasPrefix(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDHasSuffix applies the HasSuffix predicate on the "source_rule_id" field.
+func SourceRuleIDHasSuffix(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldHasSuffix(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDIsNil applies the IsNil predicate on the "source_rule_id" field.
+func SourceRuleIDIsNil() predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldIsNull(FieldSourceRuleID))
+}
+
+// SourceRuleIDNotNil applies the NotNil predicate on the "source_rule_id" field.
+func SourceRuleIDNotNil() predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldNotNull(FieldSourceRuleID))
+}
+
+// SourceRuleIDEqualFold applies the EqualFold predicate on the "source_rule_id" field.
+func SourceRuleIDEqualFold(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldEqualFold(FieldSourceRuleID, v))
+}
+
+// SourceRuleIDContainsFold applies the ContainsFold predicate on the "source_rule_id" field.
+func SourceRuleIDContainsFold(v string) predicate.RoleAssignment {
+	return predicate.RoleAssignment(sql.FieldContainsFold(FieldSourceRuleID, v))
 }
 
 // CreatedByEQ applies the EQ predicate on the "created_by" field.

@@ -120,6 +120,7 @@ func (app *App) setupIdentity(config Config) error {
 	app.localHTTPURL = strings.TrimRight(app.localHTTPURL, "/") + config.MountPath
 	app.now = time.Now
 	app.setupURLs.log, app.setupURLs.out = config.SetupURLLog, os.Stdout
+	app.oidc.bootstrapGroup, app.oidc.client = config.BootstrapOwnerOIDCGroup, config.OIDCHTTPClient
 	app.auditRetentionDays = config.AuditRetentionDays
 	if app.auditRetentionDays == 0 {
 		app.auditRetentionDays = defaultAuditRetentionDays

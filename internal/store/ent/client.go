@@ -47,7 +47,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/groupmappingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
@@ -73,6 +75,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/oidcprovider"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
@@ -184,8 +187,12 @@ type Client struct {
 	GrabDecision *GrabDecisionClient
 	// GrabSlot is the client for interacting with the GrabSlot builders.
 	GrabSlot *GrabSlotClient
+	// GroupMappingRule is the client for interacting with the GroupMappingRule builders.
+	GroupMappingRule *GroupMappingRuleClient
 	// HealthIssue is the client for interacting with the HealthIssue builders.
 	HealthIssue *HealthIssueClient
+	// Identity is the client for interacting with the Identity builders.
+	Identity *IdentityClient
 	// IdentitySettings is the client for interacting with the IdentitySettings builders.
 	IdentitySettings *IdentitySettingsClient
 	// Indexer is the client for interacting with the Indexer builders.
@@ -236,6 +243,8 @@ type Client struct {
 	NotificationSubscription *NotificationSubscriptionClient
 	// NotificationTarget is the client for interacting with the NotificationTarget builders.
 	NotificationTarget *NotificationTargetClient
+	// OIDCProvider is the client for interacting with the OIDCProvider builders.
+	OIDCProvider *OIDCProviderClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
 	// PairingSecret is the client for interacting with the PairingSecret builders.
@@ -358,7 +367,9 @@ func (c *Client) init() {
 	c.Follow = NewFollowClient(c.config)
 	c.GrabDecision = NewGrabDecisionClient(c.config)
 	c.GrabSlot = NewGrabSlotClient(c.config)
+	c.GroupMappingRule = NewGroupMappingRuleClient(c.config)
 	c.HealthIssue = NewHealthIssueClient(c.config)
+	c.Identity = NewIdentityClient(c.config)
 	c.IdentitySettings = NewIdentitySettingsClient(c.config)
 	c.Indexer = NewIndexerClient(c.config)
 	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
@@ -384,6 +395,7 @@ func (c *Client) init() {
 	c.NotificationJobFailure = NewNotificationJobFailureClient(c.config)
 	c.NotificationSubscription = NewNotificationSubscriptionClient(c.config)
 	c.NotificationTarget = NewNotificationTargetClient(c.config)
+	c.OIDCProvider = NewOIDCProviderClient(c.config)
 	c.Operation = NewOperationClient(c.config)
 	c.PairingSecret = NewPairingSecretClient(c.config)
 	c.PcdDatabase = NewPcdDatabaseClient(c.config)
@@ -547,7 +559,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Follow:                   NewFollowClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
+		GroupMappingRule:         NewGroupMappingRuleClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
+		Identity:                 NewIdentityClient(cfg),
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
@@ -573,6 +587,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
 		NotificationTarget:       NewNotificationTargetClient(cfg),
+		OIDCProvider:             NewOIDCProviderClient(cfg),
 		Operation:                NewOperationClient(cfg),
 		PairingSecret:            NewPairingSecretClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
@@ -663,7 +678,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Follow:                   NewFollowClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
+		GroupMappingRule:         NewGroupMappingRuleClient(cfg),
 		HealthIssue:              NewHealthIssueClient(cfg),
+		Identity:                 NewIdentityClient(cfg),
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
@@ -689,6 +706,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
 		NotificationTarget:       NewNotificationTargetClient(cfg),
+		OIDCProvider:             NewOIDCProviderClient(cfg),
 		Operation:                NewOperationClient(cfg),
 		PairingSecret:            NewPairingSecretClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
@@ -764,21 +782,22 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
-		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PairingSecret,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue,
+		c.Identity, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
+		c.IndexerSchedule, c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item,
+		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
+		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -794,21 +813,22 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
-		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
-		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.Operation, c.PairingSecret,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue,
+		c.Identity, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
+		c.IndexerSchedule, c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item,
+		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
+		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -879,8 +899,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.GrabDecision.mutate(ctx, m)
 	case *GrabSlotMutation:
 		return c.GrabSlot.mutate(ctx, m)
+	case *GroupMappingRuleMutation:
+		return c.GroupMappingRule.mutate(ctx, m)
 	case *HealthIssueMutation:
 		return c.HealthIssue.mutate(ctx, m)
+	case *IdentityMutation:
+		return c.Identity.mutate(ctx, m)
 	case *IdentitySettingsMutation:
 		return c.IdentitySettings.mutate(ctx, m)
 	case *IndexerMutation:
@@ -931,6 +955,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.NotificationSubscription.mutate(ctx, m)
 	case *NotificationTargetMutation:
 		return c.NotificationTarget.mutate(ctx, m)
+	case *OIDCProviderMutation:
+		return c.OIDCProvider.mutate(ctx, m)
 	case *OperationMutation:
 		return c.Operation.mutate(ctx, m)
 	case *PairingSecretMutation:
@@ -5587,6 +5613,139 @@ func (c *GrabSlotClient) mutate(ctx context.Context, m *GrabSlotMutation) (Value
 	}
 }
 
+// GroupMappingRuleClient is a client for the GroupMappingRule schema.
+type GroupMappingRuleClient struct {
+	config
+}
+
+// NewGroupMappingRuleClient returns a client for the GroupMappingRule from the given config.
+func NewGroupMappingRuleClient(c config) *GroupMappingRuleClient {
+	return &GroupMappingRuleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `groupmappingrule.Hooks(f(g(h())))`.
+func (c *GroupMappingRuleClient) Use(hooks ...Hook) {
+	c.hooks.GroupMappingRule = append(c.hooks.GroupMappingRule, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `groupmappingrule.Intercept(f(g(h())))`.
+func (c *GroupMappingRuleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.GroupMappingRule = append(c.inters.GroupMappingRule, interceptors...)
+}
+
+// Create returns a builder for creating a GroupMappingRule entity.
+func (c *GroupMappingRuleClient) Create() *GroupMappingRuleCreate {
+	mutation := newGroupMappingRuleMutation(c.config, OpCreate)
+	return &GroupMappingRuleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of GroupMappingRule entities.
+func (c *GroupMappingRuleClient) CreateBulk(builders ...*GroupMappingRuleCreate) *GroupMappingRuleCreateBulk {
+	return &GroupMappingRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *GroupMappingRuleClient) MapCreateBulk(slice any, setFunc func(*GroupMappingRuleCreate, int)) *GroupMappingRuleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &GroupMappingRuleCreateBulk{err: fmt.Errorf("calling to GroupMappingRuleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*GroupMappingRuleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &GroupMappingRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for GroupMappingRule.
+func (c *GroupMappingRuleClient) Update() *GroupMappingRuleUpdate {
+	mutation := newGroupMappingRuleMutation(c.config, OpUpdate)
+	return &GroupMappingRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *GroupMappingRuleClient) UpdateOne(_m *GroupMappingRule) *GroupMappingRuleUpdateOne {
+	mutation := newGroupMappingRuleMutation(c.config, OpUpdateOne, withGroupMappingRule(_m))
+	return &GroupMappingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *GroupMappingRuleClient) UpdateOneID(id string) *GroupMappingRuleUpdateOne {
+	mutation := newGroupMappingRuleMutation(c.config, OpUpdateOne, withGroupMappingRuleID(id))
+	return &GroupMappingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for GroupMappingRule.
+func (c *GroupMappingRuleClient) Delete() *GroupMappingRuleDelete {
+	mutation := newGroupMappingRuleMutation(c.config, OpDelete)
+	return &GroupMappingRuleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *GroupMappingRuleClient) DeleteOne(_m *GroupMappingRule) *GroupMappingRuleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *GroupMappingRuleClient) DeleteOneID(id string) *GroupMappingRuleDeleteOne {
+	builder := c.Delete().Where(groupmappingrule.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &GroupMappingRuleDeleteOne{builder}
+}
+
+// Query returns a query builder for GroupMappingRule.
+func (c *GroupMappingRuleClient) Query() *GroupMappingRuleQuery {
+	return &GroupMappingRuleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeGroupMappingRule},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a GroupMappingRule entity by its id.
+func (c *GroupMappingRuleClient) Get(ctx context.Context, id string) (*GroupMappingRule, error) {
+	return c.Query().Where(groupmappingrule.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *GroupMappingRuleClient) GetX(ctx context.Context, id string) *GroupMappingRule {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *GroupMappingRuleClient) Hooks() []Hook {
+	return c.hooks.GroupMappingRule
+}
+
+// Interceptors returns the client interceptors.
+func (c *GroupMappingRuleClient) Interceptors() []Interceptor {
+	return c.inters.GroupMappingRule
+}
+
+func (c *GroupMappingRuleClient) mutate(ctx context.Context, m *GroupMappingRuleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&GroupMappingRuleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&GroupMappingRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&GroupMappingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&GroupMappingRuleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown GroupMappingRule mutation op: %q", m.Op())
+	}
+}
+
 // HealthIssueClient is a client for the HealthIssue schema.
 type HealthIssueClient struct {
 	config
@@ -5717,6 +5876,139 @@ func (c *HealthIssueClient) mutate(ctx context.Context, m *HealthIssueMutation) 
 		return (&HealthIssueDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown HealthIssue mutation op: %q", m.Op())
+	}
+}
+
+// IdentityClient is a client for the Identity schema.
+type IdentityClient struct {
+	config
+}
+
+// NewIdentityClient returns a client for the Identity from the given config.
+func NewIdentityClient(c config) *IdentityClient {
+	return &IdentityClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `identity.Hooks(f(g(h())))`.
+func (c *IdentityClient) Use(hooks ...Hook) {
+	c.hooks.Identity = append(c.hooks.Identity, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `identity.Intercept(f(g(h())))`.
+func (c *IdentityClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Identity = append(c.inters.Identity, interceptors...)
+}
+
+// Create returns a builder for creating a Identity entity.
+func (c *IdentityClient) Create() *IdentityCreate {
+	mutation := newIdentityMutation(c.config, OpCreate)
+	return &IdentityCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Identity entities.
+func (c *IdentityClient) CreateBulk(builders ...*IdentityCreate) *IdentityCreateBulk {
+	return &IdentityCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IdentityClient) MapCreateBulk(slice any, setFunc func(*IdentityCreate, int)) *IdentityCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IdentityCreateBulk{err: fmt.Errorf("calling to IdentityClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IdentityCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IdentityCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Identity.
+func (c *IdentityClient) Update() *IdentityUpdate {
+	mutation := newIdentityMutation(c.config, OpUpdate)
+	return &IdentityUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IdentityClient) UpdateOne(_m *Identity) *IdentityUpdateOne {
+	mutation := newIdentityMutation(c.config, OpUpdateOne, withIdentity(_m))
+	return &IdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IdentityClient) UpdateOneID(id string) *IdentityUpdateOne {
+	mutation := newIdentityMutation(c.config, OpUpdateOne, withIdentityID(id))
+	return &IdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Identity.
+func (c *IdentityClient) Delete() *IdentityDelete {
+	mutation := newIdentityMutation(c.config, OpDelete)
+	return &IdentityDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IdentityClient) DeleteOne(_m *Identity) *IdentityDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IdentityClient) DeleteOneID(id string) *IdentityDeleteOne {
+	builder := c.Delete().Where(identity.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IdentityDeleteOne{builder}
+}
+
+// Query returns a query builder for Identity.
+func (c *IdentityClient) Query() *IdentityQuery {
+	return &IdentityQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIdentity},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Identity entity by its id.
+func (c *IdentityClient) Get(ctx context.Context, id string) (*Identity, error) {
+	return c.Query().Where(identity.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IdentityClient) GetX(ctx context.Context, id string) *Identity {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *IdentityClient) Hooks() []Hook {
+	return c.hooks.Identity
+}
+
+// Interceptors returns the client interceptors.
+func (c *IdentityClient) Interceptors() []Interceptor {
+	return c.inters.Identity
+}
+
+func (c *IdentityClient) mutate(ctx context.Context, m *IdentityMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IdentityCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IdentityUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IdentityDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Identity mutation op: %q", m.Op())
 	}
 }
 
@@ -9378,6 +9670,139 @@ func (c *NotificationTargetClient) mutate(ctx context.Context, m *NotificationTa
 		return (&NotificationTargetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown NotificationTarget mutation op: %q", m.Op())
+	}
+}
+
+// OIDCProviderClient is a client for the OIDCProvider schema.
+type OIDCProviderClient struct {
+	config
+}
+
+// NewOIDCProviderClient returns a client for the OIDCProvider from the given config.
+func NewOIDCProviderClient(c config) *OIDCProviderClient {
+	return &OIDCProviderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `oidcprovider.Hooks(f(g(h())))`.
+func (c *OIDCProviderClient) Use(hooks ...Hook) {
+	c.hooks.OIDCProvider = append(c.hooks.OIDCProvider, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `oidcprovider.Intercept(f(g(h())))`.
+func (c *OIDCProviderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OIDCProvider = append(c.inters.OIDCProvider, interceptors...)
+}
+
+// Create returns a builder for creating a OIDCProvider entity.
+func (c *OIDCProviderClient) Create() *OIDCProviderCreate {
+	mutation := newOIDCProviderMutation(c.config, OpCreate)
+	return &OIDCProviderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OIDCProvider entities.
+func (c *OIDCProviderClient) CreateBulk(builders ...*OIDCProviderCreate) *OIDCProviderCreateBulk {
+	return &OIDCProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OIDCProviderClient) MapCreateBulk(slice any, setFunc func(*OIDCProviderCreate, int)) *OIDCProviderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OIDCProviderCreateBulk{err: fmt.Errorf("calling to OIDCProviderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OIDCProviderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OIDCProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OIDCProvider.
+func (c *OIDCProviderClient) Update() *OIDCProviderUpdate {
+	mutation := newOIDCProviderMutation(c.config, OpUpdate)
+	return &OIDCProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OIDCProviderClient) UpdateOne(_m *OIDCProvider) *OIDCProviderUpdateOne {
+	mutation := newOIDCProviderMutation(c.config, OpUpdateOne, withOIDCProvider(_m))
+	return &OIDCProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OIDCProviderClient) UpdateOneID(id string) *OIDCProviderUpdateOne {
+	mutation := newOIDCProviderMutation(c.config, OpUpdateOne, withOIDCProviderID(id))
+	return &OIDCProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OIDCProvider.
+func (c *OIDCProviderClient) Delete() *OIDCProviderDelete {
+	mutation := newOIDCProviderMutation(c.config, OpDelete)
+	return &OIDCProviderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OIDCProviderClient) DeleteOne(_m *OIDCProvider) *OIDCProviderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OIDCProviderClient) DeleteOneID(id string) *OIDCProviderDeleteOne {
+	builder := c.Delete().Where(oidcprovider.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OIDCProviderDeleteOne{builder}
+}
+
+// Query returns a query builder for OIDCProvider.
+func (c *OIDCProviderClient) Query() *OIDCProviderQuery {
+	return &OIDCProviderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOIDCProvider},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OIDCProvider entity by its id.
+func (c *OIDCProviderClient) Get(ctx context.Context, id string) (*OIDCProvider, error) {
+	return c.Query().Where(oidcprovider.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OIDCProviderClient) GetX(ctx context.Context, id string) *OIDCProvider {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OIDCProviderClient) Hooks() []Hook {
+	return c.hooks.OIDCProvider
+}
+
+// Interceptors returns the client interceptors.
+func (c *OIDCProviderClient) Interceptors() []Interceptor {
+	return c.inters.OIDCProvider
+}
+
+func (c *OIDCProviderClient) mutate(ctx context.Context, m *OIDCProviderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OIDCProviderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OIDCProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OIDCProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OIDCProviderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OIDCProvider mutation op: %q", m.Op())
 	}
 }
 
@@ -15333,16 +15758,16 @@ type (
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
-		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
-		IndexerUsage, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LeaseMember,
+		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
+		PendingGrab, ProfileScore, QualityProfile, QualitySize, ReleaseDecision,
+		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
 		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
 		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
 		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
@@ -15353,16 +15778,16 @@ type (
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
-		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
-		IndexerUsage, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
+		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LeaseMember,
+		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
+		PendingGrab, ProfileScore, QualityProfile, QualitySize, ReleaseDecision,
+		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
 		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
 		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
 		TotpSecret, Track, UnmappedFile, User, UserRequest,

@@ -171,6 +171,10 @@ type assignmentSpec struct {
 	adult     bool
 	groups    []string
 	ownership *roleassignment.Ownership
+	// providerID and ruleID record the provider and group rule that
+	// produced an oidc_group assignment (IAM-034); the provider's default
+	// role has no rule.
+	providerID, ruleID string
 }
 
 // defaultAssignment is the unscoped assignment of a built-in role: every
@@ -255,6 +259,12 @@ func createAssignment(ctx context.Context, log *auditLog, u *ent.User, spec assi
 	}
 	if createdBy != "" {
 		create.SetCreatedBy(createdBy)
+	}
+	if spec.providerID != "" {
+		create.SetSourceProviderID(spec.providerID)
+	}
+	if spec.ruleID != "" {
+		create.SetSourceRuleID(spec.ruleID)
 	}
 	row, err := create.Save(ctx)
 	if err != nil || !audited {

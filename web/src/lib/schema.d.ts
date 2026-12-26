@@ -352,6 +352,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/oidc/{slug}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start an OIDC sign-in
+         * @description Redirects to the provider's authorisation endpoint with PKCE (S256), `state` and `nonce` (IAM-031). The verifier, state and nonce travel in a 10-minute signed HttpOnly cookie. An unknown provider returns 404; a provider whose discovery fails returns 503 `provider_unavailable` (IAM-032).
+         */
+        get: operations["startOidcSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/{slug}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Complete an OIDC sign-in
+         * @description The provider redirects here. The code is exchanged with the PKCE verifier and the ID token is validated (IAM-031). The user is found by `(oidc:<issuer>, sub)`, provisioned just in time when the provider allows it (IAM-037), and its `oidc_group` assignments are recomputed from the provider's group rules (IAM-034). Success redirects to the web UI with a session cookie. Failures redirect to the web UI with `#signin-error=<code>`: `no_role`, `not_provisioned`, `disabled`, `provider_unavailable`, `login_throttled`, `not_found` or `invalid_credentials`. The state cookie is cleared either way.
+         */
+        get: operations["completeOidcSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List OIDC providers */
+        get: operations["listOidcProviders"];
+        put?: never;
+        /**
+         * Add an OIDC provider
+         * @description Owner only (`auth_settings:manage`, IAM-073). Group rules may not assign Owner (IAM-036). The default role is none unless set, so a login matching no rule is denied with `no_role` (IAM-035).
+         */
+        post: operations["createOidcProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc-providers/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace an OIDC provider
+         * @description Owner only. An omitted `clientSecret` keeps the stored one; `null` clears it (public client). Replacing the group rules takes effect at each user's next sign-in with this provider.
+         */
+        put: operations["replaceOidcProvider"];
+        post?: never;
+        /**
+         * Delete an OIDC provider
+         * @description Owner only. Removes the provider, its group rules, its linked identities and the role assignments its rules produced. Users keep their accounts and other assignments.
+         */
+        delete: operations["deleteOidcProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-keys": {
         parameters: {
             query?: never;
@@ -2764,7 +2849,9 @@ export interface components {
             apiVersion: string;
             minClientApiVersion: string;
             setupComplete: boolean;
-            signInMethods: "password"[];
+            signInMethods: ("password" | "oidc")[];
+            /** @description Providers offered on the sign-in page. */
+            oidcProviders?: components["schemas"]["OidcProviderSummary"][];
         };
         Login: {
             username: string;
@@ -2825,6 +2912,78 @@ export interface components {
         PairingClaimed: {
             /** @description The device bearer `brd_<id>_<secret>`. Returned only here. */
             deviceCredential: string;
+        };
+        OidcProviderSummary: {
+            slug: string;
+            displayName: string;
+        };
+        /** @description Dotted claim paths (IAM-033), for example `realm_access.roles`. */
+        OidcClaimMap: {
+            /** @default preferred_username */
+            username: string;
+            /** @default name */
+            displayName: string;
+            /** @default email */
+            email: string;
+            /** @default email_verified */
+            emailVerified: string;
+            groups?: string;
+        };
+        /**
+         * @description A built-in role other than Owner and Service.
+         * @enum {string}
+         */
+        AssignableRole: "admin" | "manager" | "member" | "requester" | "viewer";
+        AssignmentScope: {
+            kinds?: components["schemas"]["ScopeKind"][];
+            adult?: boolean;
+            libraryGroupIds?: string[];
+            /** @enum {string} */
+            ownership?: "own" | "any";
+        };
+        GroupRule: {
+            claimValue: string;
+            role: components["schemas"]["AssignableRole"];
+            scope?: components["schemas"]["AssignmentScope"];
+        };
+        OidcProviderInput: {
+            slug: string;
+            displayName: string;
+            issuer: string;
+            clientId: string;
+            clientSecret?: string | null;
+            scopes?: string[];
+            claims?: components["schemas"]["OidcClaimMap"];
+            /** @description Optional PEM CA bundle for the provider (IAM-004). */
+            caCertificates?: string;
+            defaultRole?: components["schemas"]["AssignableRole"];
+            defaultScope?: components["schemas"]["AssignmentScope"];
+            /** @default true */
+            jit: boolean;
+            groupRules?: components["schemas"]["GroupRule"][];
+        };
+        OidcProvider: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            displayName: string;
+            issuer: string;
+            clientId: string;
+            hasClientSecret: boolean;
+            scopes: string[];
+            claims: components["schemas"]["OidcClaimMap"];
+            caCertificates?: string;
+            defaultRole?: components["schemas"]["AssignableRole"];
+            defaultScope?: components["schemas"]["AssignmentScope"];
+            jit: boolean;
+            groupRules: components["schemas"]["GroupRule"][];
+            /** @description The callback URL to register at the provider. */
+            redirectUri: string;
+            healthy: boolean;
+            healthDetail?: string;
+        };
+        OidcProviders: {
+            items: components["schemas"]["OidcProvider"][];
         };
         TotpEnrolment: {
             /** @description Base32 TOTP secret for manual entry. */
@@ -5001,6 +5160,8 @@ export interface components {
         };
     };
     parameters: {
+        OidcSlug: string;
+        OidcProviderId: string;
         TVSeriesID: components["schemas"]["TVCatalogID"];
         TVEpisodeID: components["schemas"]["TVCatalogID"];
         ProfileDatabaseId: number;
@@ -5432,6 +5593,153 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PairingClaimed"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startOidcSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["OidcSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the provider. */
+            302: {
+                headers: {
+                    Location?: string;
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeOidcSignIn: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+                error_description?: string;
+                iss?: string;
+                session_state?: string;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["OidcSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the web UI. */
+            302: {
+                headers: {
+                    Location?: string;
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listOidcProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured providers. Client secrets are never returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcProviders"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createOidcProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcProviderInput"];
+            };
+        };
+        responses: {
+            /** @description The new provider. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcProvider"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceOidcProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["OidcProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcProviderInput"];
+            };
+        };
+        responses: {
+            /** @description The saved provider. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcProvider"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteOidcProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["OidcProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

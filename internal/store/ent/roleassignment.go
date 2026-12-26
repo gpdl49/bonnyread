@@ -32,6 +32,10 @@ type RoleAssignment struct {
 	LibraryGroups []string `json:"library_groups,omitempty"`
 	// Ownership holds the value of the "ownership" field.
 	Ownership *roleassignment.Ownership `json:"ownership,omitempty"`
+	// SourceProviderID holds the value of the "source_provider_id" field.
+	SourceProviderID string `json:"source_provider_id,omitempty"`
+	// SourceRuleID holds the value of the "source_rule_id" field.
+	SourceRuleID string `json:"source_rule_id,omitempty"`
 	// CreatedBy holds the value of the "created_by" field.
 	CreatedBy string `json:"created_by,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -50,7 +54,7 @@ func (*RoleAssignment) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case roleassignment.FieldID:
 			values[i] = new(sql.NullInt64)
-		case roleassignment.FieldUserID, roleassignment.FieldRole, roleassignment.FieldSource, roleassignment.FieldOwnership, roleassignment.FieldCreatedBy:
+		case roleassignment.FieldUserID, roleassignment.FieldRole, roleassignment.FieldSource, roleassignment.FieldOwnership, roleassignment.FieldSourceProviderID, roleassignment.FieldSourceRuleID, roleassignment.FieldCreatedBy:
 			values[i] = new(sql.NullString)
 		case roleassignment.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -122,6 +126,18 @@ func (_m *RoleAssignment) assignValues(columns []string, values []any) error {
 				_m.Ownership = new(roleassignment.Ownership)
 				*_m.Ownership = roleassignment.Ownership(value.String)
 			}
+		case roleassignment.FieldSourceProviderID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field source_provider_id", values[i])
+			} else if value.Valid {
+				_m.SourceProviderID = value.String
+			}
+		case roleassignment.FieldSourceRuleID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field source_rule_id", values[i])
+			} else if value.Valid {
+				_m.SourceRuleID = value.String
+			}
 		case roleassignment.FieldCreatedBy:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field created_by", values[i])
@@ -192,6 +208,12 @@ func (_m *RoleAssignment) String() string {
 		builder.WriteString("ownership=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("source_provider_id=")
+	builder.WriteString(_m.SourceProviderID)
+	builder.WriteString(", ")
+	builder.WriteString("source_rule_id=")
+	builder.WriteString(_m.SourceRuleID)
 	builder.WriteString(", ")
 	builder.WriteString("created_by=")
 	builder.WriteString(_m.CreatedBy)

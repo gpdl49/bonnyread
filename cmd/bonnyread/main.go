@@ -129,6 +129,16 @@ func run(ctx context.Context, args []string) error {
 	if config.Roles, err = node.ParseRoles(os.Getenv("BONNYREAD_ROLES")); err != nil {
 		return fmt.Errorf("BONNYREAD_ROLES: %w", err)
 	}
+	// API-101 and DEP-064: unattended first Owner through OIDC, and
+	// providers seeded at first start. Seed secrets come from files.
+	config.BootstrapOwnerOIDCGroup = os.Getenv("BOOTSTRAP_OWNER_OIDC_GROUP")
+	if value := os.Getenv("OIDC_SEED"); value != "" {
+		seeds, err := app.ParseOIDCSeed(value, os.ReadFile)
+		if err != nil {
+			return err
+		}
+		config.OIDCSeed = seeds
+	}
 	if value := os.Getenv("ALLOW_SCRIPTS"); value != "" {
 		allow, err := strconv.ParseBool(value)
 		if err != nil {

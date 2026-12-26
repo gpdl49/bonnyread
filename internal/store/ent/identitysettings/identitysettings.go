@@ -15,6 +15,8 @@ const (
 	FieldBreachedPasswordOnline = "breached_password_online"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldOidcStateKey holds the string denoting the oidc_state_key field in the database.
+	FieldOidcStateKey = "oidc_state_key"
 	// Table holds the table name of the identitysettings in the database.
 	Table = "identity_settings"
 )
@@ -24,6 +26,7 @@ var Columns = []string{
 	FieldID,
 	FieldBreachedPasswordOnline,
 	FieldVersion,
+	FieldOidcStateKey,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).

@@ -103,6 +103,7 @@ function dashboardReads(principal) {
     '/api/v1/settings/solvers': [grant('settings:read'), []],
     '/api/v1/settings/download-client': [grant('settings:read'), { configured: false }],
     '/api/v1/settings/identity': [owner, { breachedPasswordOnlineCheck: false, bundledBreachedPasswords: 100_000, version: 1 }],
+    '/api/v1/auth/oidc-providers': [owner, { items: [] }],
     '/api/v1/settings/backup': [grant('settings:read'), { externalBackupAcknowledged: false, externalBackupRequired: false, version: 1 }],
     '/api/v1/metadata/credentials': [grant('credential:read'), { sources: [] }],
     '/api/v1/library/scans': [grant('library:read'), { roots: [] }],
@@ -440,7 +441,7 @@ async function expectDashboard(page, api) {
   if (owner) {
     await page.getByRole('link', { name: 'Users', exact: true }).waitFor();
     await page.getByRole('region', { name: 'User accounts' }).getByText('owner (you)').waitFor();
-    expected.push('/api/v1/users', '/api/v1/settings/identity', '/api/v1/backups', '/api/v1/indexers');
+    expected.push('/api/v1/users', '/api/v1/settings/identity', '/api/v1/auth/oidc-providers', '/api/v1/backups', '/api/v1/indexers');
   } else {
     assert.equal(await page.getByRole('link', { name: 'Users', exact: true }).count(), 0);
   }

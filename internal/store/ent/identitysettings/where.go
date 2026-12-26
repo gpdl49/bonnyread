@@ -72,6 +72,11 @@ func Version(v int) predicate.IdentitySettings {
 	return predicate.IdentitySettings(sql.FieldEQ(FieldVersion, v))
 }
 
+// OidcStateKey applies equality check predicate on the "oidc_state_key" field. It's identical to OidcStateKeyEQ.
+func OidcStateKey(v []byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldEQ(FieldOidcStateKey, v))
+}
+
 // BreachedPasswordOnlineEQ applies the EQ predicate on the "breached_password_online" field.
 func BreachedPasswordOnlineEQ(v bool) predicate.IdentitySettings {
 	return predicate.IdentitySettings(sql.FieldEQ(FieldBreachedPasswordOnline, v))
@@ -120,6 +125,56 @@ func VersionLT(v int) predicate.IdentitySettings {
 // VersionLTE applies the LTE predicate on the "version" field.
 func VersionLTE(v int) predicate.IdentitySettings {
 	return predicate.IdentitySettings(sql.FieldLTE(FieldVersion, v))
+}
+
+// OidcStateKeyEQ applies the EQ predicate on the "oidc_state_key" field.
+func OidcStateKeyEQ(v []byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldEQ(FieldOidcStateKey, v))
+}
+
+// OidcStateKeyNEQ applies the NEQ predicate on the "oidc_state_key" field.
+func OidcStateKeyNEQ(v []byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldNEQ(FieldOidcStateKey, v))
+}
+
+// OidcStateKeyIn applies the In predicate on the "oidc_state_key" field.
+func OidcStateKeyIn(vs ...[]byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldIn(FieldOidcStateKey, vs...))
+}
+
+// OidcStateKeyNotIn applies the NotIn predicate on the "oidc_state_key" field.
+func OidcStateKeyNotIn(vs ...[]byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldNotIn(FieldOidcStateKey, vs...))
+}
+
+// OidcStateKeyGT applies the GT predicate on the "oidc_state_key" field.
+func OidcStateKeyGT(v []byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldGT(FieldOidcStateKey, v))
+}
+
+// OidcStateKeyGTE applies the GTE predicate on the "oidc_state_key" field.
+func OidcStateKeyGTE(v []byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldGTE(FieldOidcStateKey, v))
+}
+
+// OidcStateKeyLT applies the LT predicate on the "oidc_state_key" field.
+func OidcStateKeyLT(v []byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldLT(FieldOidcStateKey, v))
+}
+
+// OidcStateKeyLTE applies the LTE predicate on the "oidc_state_key" field.
+func OidcStateKeyLTE(v []byte) predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldLTE(FieldOidcStateKey, v))
+}
+
+// OidcStateKeyIsNil applies the IsNil predicate on the "oidc_state_key" field.
+func OidcStateKeyIsNil() predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldIsNull(FieldOidcStateKey))
+}
+
+// OidcStateKeyNotNil applies the NotNil predicate on the "oidc_state_key" field.
+func OidcStateKeyNotNil() predicate.IdentitySettings {
+	return predicate.IdentitySettings(sql.FieldNotNull(FieldOidcStateKey))
 }
 
 // And groups predicates with the AND operator between them.

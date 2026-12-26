@@ -28,6 +28,11 @@ func (RoleAssignment) Fields() []ent.Field {
 		field.Strings("library_groups").Optional(),
 		// Applies to request and issue resources; absent means any.
 		field.Enum("ownership").Values("own", "any").Optional().Nillable(),
+		// For oidc_group and forward_auth_group assignments: the OIDC
+		// provider and the rule that produced it (empty for the provider's
+		// default role). Group sync replaces only these (IAM-034).
+		field.String("source_provider_id").Optional().Immutable(),
+		field.String("source_rule_id").Optional().Immutable(),
 		field.String("created_by").Optional().Immutable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 	}
