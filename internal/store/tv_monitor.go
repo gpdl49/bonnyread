@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
@@ -36,6 +37,12 @@ type TVMonitoringInput struct {
 	SlotDefinitionID string
 	Path             string
 	Monitored        bool
+	// IntentRecorded says that the caller records the Intent for a new
+	// placement itself, as a user request or a list entry. Otherwise a new
+	// placement records a manual Intent (DOM-052, DOM-065).
+	IntentRecorded bool
+	// RequestedBy is the user who added the series by hand, if known.
+	RequestedBy string
 }
 
 // SetTVEpisodeMonitoring changes only the ItemSlot's monitoring and version
@@ -110,8 +117,15 @@ func (tx *Tx) EnsureTVMonitoringTitleSlot(ctx context.Context, input TVMonitorin
 	if err != nil {
 		return nil, err
 	}
-	return catalog.TitleSlot.Create().SetTitle(libraryTitle).SetRootFolderID(input.RootFolderID).
+	created, err := catalog.TitleSlot.Create().SetTitle(libraryTitle).SetRootFolderID(input.RootFolderID).
 		SetSlotDefinitionID(input.SlotDefinitionID).SetPath(input.Path).SetQualityProfileID(input.QualityProfileID).Save(ctx)
+	if err != nil || input.IntentRecorded {
+		return created, err
+	}
+	if _, err := tx.EnsureTitleIntent(ctx, libraryTitle, library.OriginManual, input.SlotDefinitionID, input.RequestedBy); err != nil {
+		return nil, err
+	}
+	return created, nil
 }
 
 // ValidateTVMonitoringBindings verifies the current root, path, slot and profile,

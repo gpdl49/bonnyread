@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
@@ -125,6 +126,16 @@ func TestCreateMovie(t *testing.T) {
 		if adoptedSlot.Monitored || adoptedSlot.Coverage != itemslot.CoverageNone || adoptedSlot.SlotDefinitionID != "movie-720p" ||
 			adoptedSlot.Edges.TitleSlot.RootFolderID != "adopted" || adoptedSlot.Edges.TitleSlot.Path != "Adopted Movie (2020)" {
 			t.Errorf("adopted item slot = %+v, title slot %+v", adoptedSlot, adoptedSlot.Edges.TitleSlot)
+		}
+
+		// DOM-065: adding a movie is manual, adopting one is disk_import.
+		adoptedTitle := c.Title.Query().Where(title.ItemIDEQ(adopted.ID)).OnlyX(ctx)
+		for owner, want := range map[*ent.Title]intent.Origin{owner: intent.OriginManual, adoptedTitle: intent.OriginDiskImport} {
+			rows := c.Intent.Query().Where(intent.TitleIDEQ(owner.ID)).AllX(ctx)
+			if len(rows) != 1 || rows[0].Origin != want || rows[0].Status != intent.StatusApproved || rows[0].FulfilledAt == nil ||
+				rows[0].ItemID == nil || *rows[0].ItemID != *owner.ItemID {
+				t.Errorf("title %d intents = %+v, want one %s", owner.ID, rows, want)
+			}
 		}
 
 		// The catalog view reads the item, ids and slots.

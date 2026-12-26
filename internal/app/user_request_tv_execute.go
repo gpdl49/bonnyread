@@ -41,6 +41,8 @@ func executeTVRequestPlan(ctx context.Context, tx *store.Tx, intent request.Inte
 	if err != nil {
 		return nil, err
 	}
+	// The request is the Title's Intent (user_requests, DOM-052).
+	input.IntentRecorded = true
 	placement, err := tx.EnsureTVMonitoringTitleSlot(ctx, input)
 	if err != nil {
 		return nil, err
