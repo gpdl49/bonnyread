@@ -444,7 +444,10 @@ func (app *App) scanInput(ctx context.Context, root *ent.RootFolder, dir *os.Roo
 	for _, known := range input.Known {
 		ids = append(ids, int64(known.ID))
 	}
-	extras, err := app.store.Catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDIn(ids...)).All(ctx)
+	extras, err := app.store.Catalog.CatalogFileExtra.Query().
+		// A metadata writer's sidecar (a hidden .plexmatch, a tvshow.nfo)
+		// does not match the video's name, so reconciliation must not forget it.
+		Where(catalogfileextra.FileIDIn(ids...), catalogfileextra.ContentHashIsNil()).All(ctx)
 	if err != nil {
 		return input, err
 	}

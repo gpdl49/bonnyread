@@ -198,6 +198,9 @@ type MetadataDoc func(*sql.Selector)
 // MetadataRefresh is the predicate function for metadatarefresh builders.
 type MetadataRefresh func(*sql.Selector)
 
+// MetadataWriterSettings is the predicate function for metadatawritersettings builders.
+type MetadataWriterSettings func(*sql.Selector)
+
 // NamingScheme is the predicate function for namingscheme builders.
 type NamingScheme func(*sql.Selector)
 

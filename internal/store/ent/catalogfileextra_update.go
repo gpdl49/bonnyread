@@ -27,6 +27,26 @@ func (_u *CatalogFileExtraUpdate) Where(ps ...predicate.CatalogFileExtra) *Catal
 	return _u
 }
 
+// SetContentHash sets the "content_hash" field.
+func (_u *CatalogFileExtraUpdate) SetContentHash(v string) *CatalogFileExtraUpdate {
+	_u.mutation.SetContentHash(v)
+	return _u
+}
+
+// SetNillableContentHash sets the "content_hash" field if the given value is not nil.
+func (_u *CatalogFileExtraUpdate) SetNillableContentHash(v *string) *CatalogFileExtraUpdate {
+	if v != nil {
+		_u.SetContentHash(*v)
+	}
+	return _u
+}
+
+// ClearContentHash clears the value of the "content_hash" field.
+func (_u *CatalogFileExtraUpdate) ClearContentHash() *CatalogFileExtraUpdate {
+	_u.mutation.ClearContentHash()
+	return _u
+}
+
 // Mutation returns the CatalogFileExtraMutation object of the builder.
 func (_u *CatalogFileExtraUpdate) Mutation() *CatalogFileExtraMutation {
 	return _u.mutation
@@ -79,6 +99,12 @@ func (_u *CatalogFileExtraUpdate) sqlSave(ctx context.Context) (_node int, err e
 			}
 		}
 	}
+	if value, ok := _u.mutation.ContentHash(); ok {
+		_spec.SetField(catalogfileextra.FieldContentHash, field.TypeString, value)
+	}
+	if _u.mutation.ContentHashCleared() {
+		_spec.ClearField(catalogfileextra.FieldContentHash, field.TypeString)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{catalogfileextra.Label}
@@ -97,6 +123,26 @@ type CatalogFileExtraUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *CatalogFileExtraMutation
+}
+
+// SetContentHash sets the "content_hash" field.
+func (_u *CatalogFileExtraUpdateOne) SetContentHash(v string) *CatalogFileExtraUpdateOne {
+	_u.mutation.SetContentHash(v)
+	return _u
+}
+
+// SetNillableContentHash sets the "content_hash" field if the given value is not nil.
+func (_u *CatalogFileExtraUpdateOne) SetNillableContentHash(v *string) *CatalogFileExtraUpdateOne {
+	if v != nil {
+		_u.SetContentHash(*v)
+	}
+	return _u
+}
+
+// ClearContentHash clears the value of the "content_hash" field.
+func (_u *CatalogFileExtraUpdateOne) ClearContentHash() *CatalogFileExtraUpdateOne {
+	_u.mutation.ClearContentHash()
+	return _u
 }
 
 // Mutation returns the CatalogFileExtraMutation object of the builder.
@@ -180,6 +226,12 @@ func (_u *CatalogFileExtraUpdateOne) sqlSave(ctx context.Context) (_node *Catalo
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.ContentHash(); ok {
+		_spec.SetField(catalogfileextra.FieldContentHash, field.TypeString, value)
+	}
+	if _u.mutation.ContentHashCleared() {
+		_spec.ClearField(catalogfileextra.FieldContentHash, field.TypeString)
 	}
 	_node = &CatalogFileExtra{config: _u.config}
 	_spec.Assign = _node.assignValues

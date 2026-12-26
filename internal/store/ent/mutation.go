@@ -81,6 +81,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -219,6 +220,7 @@ const (
 	TypeMediaServer              = "MediaServer"
 	TypeMetadataDoc              = "MetadataDoc"
 	TypeMetadataRefresh          = "MetadataRefresh"
+	TypeMetadataWriterSettings   = "MetadataWriterSettings"
 	TypeNamingScheme             = "NamingScheme"
 	TypeNode                     = "Node"
 	TypeNotificationDelivery     = "NotificationDelivery"
@@ -11535,6 +11537,7 @@ type CatalogFileExtraMutation struct {
 	forced           *bool
 	hearing_impaired *bool
 	created_at       *time.Time
+	content_hash     *string
 	clearedFields    map[string]struct{}
 	file             *int64
 	clearedfile      bool
@@ -11935,6 +11938,55 @@ func (m *CatalogFileExtraMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// SetContentHash sets the "content_hash" field.
+func (m *CatalogFileExtraMutation) SetContentHash(s string) {
+	m.content_hash = &s
+}
+
+// ContentHash returns the value of the "content_hash" field in the mutation.
+func (m *CatalogFileExtraMutation) ContentHash() (r string, exists bool) {
+	v := m.content_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContentHash returns the old "content_hash" field's value of the CatalogFileExtra entity.
+// If the CatalogFileExtra object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileExtraMutation) OldContentHash(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContentHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContentHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContentHash: %w", err)
+	}
+	return oldValue.ContentHash, nil
+}
+
+// ClearContentHash clears the value of the "content_hash" field.
+func (m *CatalogFileExtraMutation) ClearContentHash() {
+	m.content_hash = nil
+	m.clearedFields[catalogfileextra.FieldContentHash] = struct{}{}
+}
+
+// ContentHashCleared returns if the "content_hash" field was cleared in this mutation.
+func (m *CatalogFileExtraMutation) ContentHashCleared() bool {
+	_, ok := m.clearedFields[catalogfileextra.FieldContentHash]
+	return ok
+}
+
+// ResetContentHash resets all changes to the "content_hash" field.
+func (m *CatalogFileExtraMutation) ResetContentHash() {
+	m.content_hash = nil
+	delete(m.clearedFields, catalogfileextra.FieldContentHash)
+}
+
 // ClearFile clears the "file" edge to the CatalogFile entity.
 func (m *CatalogFileExtraMutation) ClearFile() {
 	m.clearedfile = true
@@ -11996,7 +12048,7 @@ func (m *CatalogFileExtraMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CatalogFileExtraMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.file != nil {
 		fields = append(fields, catalogfileextra.FieldFileID)
 	}
@@ -12020,6 +12072,9 @@ func (m *CatalogFileExtraMutation) Fields() []string {
 	}
 	if m.created_at != nil {
 		fields = append(fields, catalogfileextra.FieldCreatedAt)
+	}
+	if m.content_hash != nil {
+		fields = append(fields, catalogfileextra.FieldContentHash)
 	}
 	return fields
 }
@@ -12045,6 +12100,8 @@ func (m *CatalogFileExtraMutation) Field(name string) (ent.Value, bool) {
 		return m.HearingImpaired()
 	case catalogfileextra.FieldCreatedAt:
 		return m.CreatedAt()
+	case catalogfileextra.FieldContentHash:
+		return m.ContentHash()
 	}
 	return nil, false
 }
@@ -12070,6 +12127,8 @@ func (m *CatalogFileExtraMutation) OldField(ctx context.Context, name string) (e
 		return m.OldHearingImpaired(ctx)
 	case catalogfileextra.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case catalogfileextra.FieldContentHash:
+		return m.OldContentHash(ctx)
 	}
 	return nil, fmt.Errorf("unknown CatalogFileExtra field %s", name)
 }
@@ -12135,6 +12194,13 @@ func (m *CatalogFileExtraMutation) SetField(name string, value ent.Value) error 
 		}
 		m.SetCreatedAt(v)
 		return nil
+	case catalogfileextra.FieldContentHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContentHash(v)
+		return nil
 	}
 	return fmt.Errorf("unknown CatalogFileExtra field %s", name)
 }
@@ -12167,7 +12233,11 @@ func (m *CatalogFileExtraMutation) AddField(name string, value ent.Value) error 
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *CatalogFileExtraMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(catalogfileextra.FieldContentHash) {
+		fields = append(fields, catalogfileextra.FieldContentHash)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -12180,6 +12250,11 @@ func (m *CatalogFileExtraMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *CatalogFileExtraMutation) ClearField(name string) error {
+	switch name {
+	case catalogfileextra.FieldContentHash:
+		m.ClearContentHash()
+		return nil
+	}
 	return fmt.Errorf("unknown CatalogFileExtra nullable field %s", name)
 }
 
@@ -12210,6 +12285,9 @@ func (m *CatalogFileExtraMutation) ResetField(name string) error {
 		return nil
 	case catalogfileextra.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case catalogfileextra.FieldContentHash:
+		m.ResetContentHash()
 		return nil
 	}
 	return fmt.Errorf("unknown CatalogFileExtra field %s", name)
@@ -64245,6 +64323,392 @@ func (m *MetadataRefreshMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown MetadataRefresh edge %s", name)
+}
+
+// MetadataWriterSettingsMutation represents an operation that mutates the MetadataWriterSettings nodes in the graph.
+type MetadataWriterSettingsMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	enabled       *bool
+	updated_at    *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*MetadataWriterSettings, error)
+	predicates    []predicate.MetadataWriterSettings
+}
+
+var _ ent.Mutation = (*MetadataWriterSettingsMutation)(nil)
+
+// metadatawritersettingsOption allows management of the mutation configuration using functional options.
+type metadatawritersettingsOption func(*MetadataWriterSettingsMutation)
+
+// newMetadataWriterSettingsMutation creates new mutation for the MetadataWriterSettings entity.
+func newMetadataWriterSettingsMutation(c config, op Op, opts ...metadatawritersettingsOption) *MetadataWriterSettingsMutation {
+	m := &MetadataWriterSettingsMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMetadataWriterSettings,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMetadataWriterSettingsID sets the ID field of the mutation.
+func withMetadataWriterSettingsID(id string) metadatawritersettingsOption {
+	return func(m *MetadataWriterSettingsMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MetadataWriterSettings
+		)
+		m.oldValue = func(ctx context.Context) (*MetadataWriterSettings, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MetadataWriterSettings.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMetadataWriterSettings sets the old MetadataWriterSettings of the mutation.
+func withMetadataWriterSettings(node *MetadataWriterSettings) metadatawritersettingsOption {
+	return func(m *MetadataWriterSettingsMutation) {
+		m.oldValue = func(context.Context) (*MetadataWriterSettings, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MetadataWriterSettingsMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MetadataWriterSettingsMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MetadataWriterSettings entities.
+func (m *MetadataWriterSettingsMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MetadataWriterSettingsMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MetadataWriterSettingsMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MetadataWriterSettings.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *MetadataWriterSettingsMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *MetadataWriterSettingsMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the MetadataWriterSettings entity.
+// If the MetadataWriterSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataWriterSettingsMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *MetadataWriterSettingsMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *MetadataWriterSettingsMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *MetadataWriterSettingsMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the MetadataWriterSettings entity.
+// If the MetadataWriterSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataWriterSettingsMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *MetadataWriterSettingsMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the MetadataWriterSettingsMutation builder.
+func (m *MetadataWriterSettingsMutation) Where(ps ...predicate.MetadataWriterSettings) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MetadataWriterSettingsMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MetadataWriterSettingsMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MetadataWriterSettings, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MetadataWriterSettingsMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MetadataWriterSettingsMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MetadataWriterSettings).
+func (m *MetadataWriterSettingsMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MetadataWriterSettingsMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.enabled != nil {
+		fields = append(fields, metadatawritersettings.FieldEnabled)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, metadatawritersettings.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MetadataWriterSettingsMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case metadatawritersettings.FieldEnabled:
+		return m.Enabled()
+	case metadatawritersettings.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MetadataWriterSettingsMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case metadatawritersettings.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case metadatawritersettings.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown MetadataWriterSettings field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataWriterSettingsMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case metadatawritersettings.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case metadatawritersettings.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataWriterSettings field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MetadataWriterSettingsMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MetadataWriterSettingsMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataWriterSettingsMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown MetadataWriterSettings numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MetadataWriterSettingsMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MetadataWriterSettingsMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MetadataWriterSettingsMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown MetadataWriterSettings nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MetadataWriterSettingsMutation) ResetField(name string) error {
+	switch name {
+	case metadatawritersettings.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case metadatawritersettings.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataWriterSettings field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MetadataWriterSettingsMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MetadataWriterSettingsMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MetadataWriterSettingsMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MetadataWriterSettingsMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MetadataWriterSettingsMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MetadataWriterSettingsMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MetadataWriterSettingsMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MetadataWriterSettings unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MetadataWriterSettingsMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MetadataWriterSettings edge %s", name)
 }
 
 // NamingSchemeMutation represents an operation that mutates the NamingScheme nodes in the graph.

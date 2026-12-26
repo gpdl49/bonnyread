@@ -90,6 +90,11 @@ func CreatedAt(v time.Time) predicate.CatalogFileExtra {
 	return predicate.CatalogFileExtra(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// ContentHash applies equality check predicate on the "content_hash" field. It's identical to ContentHashEQ.
+func ContentHash(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldEQ(FieldContentHash, v))
+}
+
 // FileIDEQ applies the EQ predicate on the "file_id" field.
 func FileIDEQ(v int64) predicate.CatalogFileExtra {
 	return predicate.CatalogFileExtra(sql.FieldEQ(FieldFileID, v))
@@ -328,6 +333,81 @@ func CreatedAtLT(v time.Time) predicate.CatalogFileExtra {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.CatalogFileExtra {
 	return predicate.CatalogFileExtra(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// ContentHashEQ applies the EQ predicate on the "content_hash" field.
+func ContentHashEQ(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldEQ(FieldContentHash, v))
+}
+
+// ContentHashNEQ applies the NEQ predicate on the "content_hash" field.
+func ContentHashNEQ(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldNEQ(FieldContentHash, v))
+}
+
+// ContentHashIn applies the In predicate on the "content_hash" field.
+func ContentHashIn(vs ...string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldIn(FieldContentHash, vs...))
+}
+
+// ContentHashNotIn applies the NotIn predicate on the "content_hash" field.
+func ContentHashNotIn(vs ...string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldNotIn(FieldContentHash, vs...))
+}
+
+// ContentHashGT applies the GT predicate on the "content_hash" field.
+func ContentHashGT(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldGT(FieldContentHash, v))
+}
+
+// ContentHashGTE applies the GTE predicate on the "content_hash" field.
+func ContentHashGTE(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldGTE(FieldContentHash, v))
+}
+
+// ContentHashLT applies the LT predicate on the "content_hash" field.
+func ContentHashLT(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldLT(FieldContentHash, v))
+}
+
+// ContentHashLTE applies the LTE predicate on the "content_hash" field.
+func ContentHashLTE(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldLTE(FieldContentHash, v))
+}
+
+// ContentHashContains applies the Contains predicate on the "content_hash" field.
+func ContentHashContains(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldContains(FieldContentHash, v))
+}
+
+// ContentHashHasPrefix applies the HasPrefix predicate on the "content_hash" field.
+func ContentHashHasPrefix(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldHasPrefix(FieldContentHash, v))
+}
+
+// ContentHashHasSuffix applies the HasSuffix predicate on the "content_hash" field.
+func ContentHashHasSuffix(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldHasSuffix(FieldContentHash, v))
+}
+
+// ContentHashIsNil applies the IsNil predicate on the "content_hash" field.
+func ContentHashIsNil() predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldIsNull(FieldContentHash))
+}
+
+// ContentHashNotNil applies the NotNil predicate on the "content_hash" field.
+func ContentHashNotNil() predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldNotNull(FieldContentHash))
+}
+
+// ContentHashEqualFold applies the EqualFold predicate on the "content_hash" field.
+func ContentHashEqualFold(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldEqualFold(FieldContentHash, v))
+}
+
+// ContentHashContainsFold applies the ContainsFold predicate on the "content_hash" field.
+func ContentHashContainsFold(v string) predicate.CatalogFileExtra {
+	return predicate.CatalogFileExtra(sql.FieldContainsFold(FieldContentHash, v))
 }
 
 // HasFile applies the HasEdge predicate on the "file" edge.

@@ -34,6 +34,8 @@ type CatalogFileExtra struct {
 	HearingImpaired bool `json:"hearing_impaired,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
+	// ContentHash holds the value of the "content_hash" field.
+	ContentHash *string `json:"content_hash,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the CatalogFileExtraQuery when eager-loading is set.
 	Edges        CatalogFileExtraEdges `json:"edges"`
@@ -69,7 +71,7 @@ func (*CatalogFileExtra) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case catalogfileextra.FieldID, catalogfileextra.FieldFileID:
 			values[i] = new(sql.NullInt64)
-		case catalogfileextra.FieldPath, catalogfileextra.FieldKind, catalogfileextra.FieldLanguage:
+		case catalogfileextra.FieldPath, catalogfileextra.FieldKind, catalogfileextra.FieldLanguage, catalogfileextra.FieldContentHash:
 			values[i] = new(sql.NullString)
 		case catalogfileextra.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -142,6 +144,13 @@ func (_m *CatalogFileExtra) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CreatedAt = value.Time
 			}
+		case catalogfileextra.FieldContentHash:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field content_hash", values[i])
+			} else if value.Valid {
+				_m.ContentHash = new(string)
+				*_m.ContentHash = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -206,6 +215,11 @@ func (_m *CatalogFileExtra) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.ContentHash; v != nil {
+		builder.WriteString("content_hash=")
+		builder.WriteString(*v)
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

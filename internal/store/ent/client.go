@@ -80,6 +80,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -278,6 +279,8 @@ type Client struct {
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
 	MetadataRefresh *MetadataRefreshClient
+	// MetadataWriterSettings is the client for interacting with the MetadataWriterSettings builders.
+	MetadataWriterSettings *MetadataWriterSettingsClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// Node is the client for interacting with the Node builders.
@@ -475,6 +478,7 @@ func (c *Client) init() {
 	c.MediaServer = NewMediaServerClient(c.config)
 	c.MetadataDoc = NewMetadataDocClient(c.config)
 	c.MetadataRefresh = NewMetadataRefreshClient(c.config)
+	c.MetadataWriterSettings = NewMetadataWriterSettingsClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Node = NewNodeClient(c.config)
 	c.NotificationDelivery = NewNotificationDeliveryClient(c.config)
@@ -692,6 +696,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		MediaServer:              NewMediaServerClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
+		MetadataWriterSettings:   NewMetadataWriterSettingsClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
@@ -836,6 +841,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		MediaServer:              NewMediaServerClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
+		MetadataWriterSettings:   NewMetadataWriterSettingsClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
@@ -940,19 +946,20 @@ func (c *Client) Use(hooks ...Hook) {
 		c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MetadataDoc,
-		c.MetadataRefresh, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
-		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
-		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
-		c.RecycleEntry, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
-		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.MetadataRefresh, c.MetadataWriterSettings, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.SceneMapping, c.Schedule, c.Search, c.SearchIntent, c.SearchLedger,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -976,19 +983,20 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MetadataDoc,
-		c.MetadataRefresh, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
-		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
-		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
-		c.RecycleEntry, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
-		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.MetadataRefresh, c.MetadataWriterSettings, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.SceneMapping, c.Schedule, c.Search, c.SearchIntent, c.SearchLedger,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1125,6 +1133,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MetadataDoc.mutate(ctx, m)
 	case *MetadataRefreshMutation:
 		return c.MetadataRefresh.mutate(ctx, m)
+	case *MetadataWriterSettingsMutation:
+		return c.MetadataWriterSettings.mutate(ctx, m)
 	case *NamingSchemeMutation:
 		return c.NamingScheme.mutate(ctx, m)
 	case *NodeMutation:
@@ -10884,6 +10894,139 @@ func (c *MetadataRefreshClient) mutate(ctx context.Context, m *MetadataRefreshMu
 	}
 }
 
+// MetadataWriterSettingsClient is a client for the MetadataWriterSettings schema.
+type MetadataWriterSettingsClient struct {
+	config
+}
+
+// NewMetadataWriterSettingsClient returns a client for the MetadataWriterSettings from the given config.
+func NewMetadataWriterSettingsClient(c config) *MetadataWriterSettingsClient {
+	return &MetadataWriterSettingsClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `metadatawritersettings.Hooks(f(g(h())))`.
+func (c *MetadataWriterSettingsClient) Use(hooks ...Hook) {
+	c.hooks.MetadataWriterSettings = append(c.hooks.MetadataWriterSettings, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `metadatawritersettings.Intercept(f(g(h())))`.
+func (c *MetadataWriterSettingsClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MetadataWriterSettings = append(c.inters.MetadataWriterSettings, interceptors...)
+}
+
+// Create returns a builder for creating a MetadataWriterSettings entity.
+func (c *MetadataWriterSettingsClient) Create() *MetadataWriterSettingsCreate {
+	mutation := newMetadataWriterSettingsMutation(c.config, OpCreate)
+	return &MetadataWriterSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MetadataWriterSettings entities.
+func (c *MetadataWriterSettingsClient) CreateBulk(builders ...*MetadataWriterSettingsCreate) *MetadataWriterSettingsCreateBulk {
+	return &MetadataWriterSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MetadataWriterSettingsClient) MapCreateBulk(slice any, setFunc func(*MetadataWriterSettingsCreate, int)) *MetadataWriterSettingsCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MetadataWriterSettingsCreateBulk{err: fmt.Errorf("calling to MetadataWriterSettingsClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MetadataWriterSettingsCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MetadataWriterSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MetadataWriterSettings.
+func (c *MetadataWriterSettingsClient) Update() *MetadataWriterSettingsUpdate {
+	mutation := newMetadataWriterSettingsMutation(c.config, OpUpdate)
+	return &MetadataWriterSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MetadataWriterSettingsClient) UpdateOne(_m *MetadataWriterSettings) *MetadataWriterSettingsUpdateOne {
+	mutation := newMetadataWriterSettingsMutation(c.config, OpUpdateOne, withMetadataWriterSettings(_m))
+	return &MetadataWriterSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MetadataWriterSettingsClient) UpdateOneID(id string) *MetadataWriterSettingsUpdateOne {
+	mutation := newMetadataWriterSettingsMutation(c.config, OpUpdateOne, withMetadataWriterSettingsID(id))
+	return &MetadataWriterSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MetadataWriterSettings.
+func (c *MetadataWriterSettingsClient) Delete() *MetadataWriterSettingsDelete {
+	mutation := newMetadataWriterSettingsMutation(c.config, OpDelete)
+	return &MetadataWriterSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MetadataWriterSettingsClient) DeleteOne(_m *MetadataWriterSettings) *MetadataWriterSettingsDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MetadataWriterSettingsClient) DeleteOneID(id string) *MetadataWriterSettingsDeleteOne {
+	builder := c.Delete().Where(metadatawritersettings.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MetadataWriterSettingsDeleteOne{builder}
+}
+
+// Query returns a query builder for MetadataWriterSettings.
+func (c *MetadataWriterSettingsClient) Query() *MetadataWriterSettingsQuery {
+	return &MetadataWriterSettingsQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMetadataWriterSettings},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MetadataWriterSettings entity by its id.
+func (c *MetadataWriterSettingsClient) Get(ctx context.Context, id string) (*MetadataWriterSettings, error) {
+	return c.Query().Where(metadatawritersettings.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MetadataWriterSettingsClient) GetX(ctx context.Context, id string) *MetadataWriterSettings {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MetadataWriterSettingsClient) Hooks() []Hook {
+	return c.hooks.MetadataWriterSettings
+}
+
+// Interceptors returns the client interceptors.
+func (c *MetadataWriterSettingsClient) Interceptors() []Interceptor {
+	return c.inters.MetadataWriterSettings
+}
+
+func (c *MetadataWriterSettingsClient) mutate(ctx context.Context, m *MetadataWriterSettingsMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MetadataWriterSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MetadataWriterSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MetadataWriterSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MetadataWriterSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MetadataWriterSettings mutation op: %q", m.Op())
+	}
+}
+
 // NamingSchemeClient is a client for the NamingScheme schema.
 type NamingSchemeClient struct {
 	config
@@ -19924,17 +20067,18 @@ type (
 		IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
-		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
-		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
-		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
-		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, RecycleBinSettings,
-		RecycleEntry, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
-		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		MetadataWriterSettings, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
+		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, RecycleBinSettings, RecycleEntry, ReleaseDecision,
+		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
@@ -19949,18 +20093,18 @@ type (
 		IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
-		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
-		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
-		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
-		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, RecycleBinSettings,
-		RecycleEntry, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
-		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		MetadataWriterSettings, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
+		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, RecycleBinSettings, RecycleEntry, ReleaseDecision,
+		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

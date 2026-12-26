@@ -142,6 +142,8 @@ type Tx struct {
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
 	MetadataRefresh *MetadataRefreshClient
+	// MetadataWriterSettings is the client for interacting with the MetadataWriterSettings builders.
+	MetadataWriterSettings *MetadataWriterSettingsClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// Node is the client for interacting with the Node builders.
@@ -459,6 +461,7 @@ func (tx *Tx) init() {
 	tx.MediaServer = NewMediaServerClient(tx.config)
 	tx.MetadataDoc = NewMetadataDocClient(tx.config)
 	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)
+	tx.MetadataWriterSettings = NewMetadataWriterSettingsClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.Node = NewNodeClient(tx.config)
 	tx.NotificationDelivery = NewNotificationDeliveryClient(tx.config)

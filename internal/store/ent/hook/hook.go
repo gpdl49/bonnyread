@@ -777,6 +777,18 @@ func (f MetadataRefreshFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MetadataRefreshMutation", m)
 }
 
+// The MetadataWriterSettingsFunc type is an adapter to allow the use of ordinary
+// function as MetadataWriterSettings mutator.
+type MetadataWriterSettingsFunc func(context.Context, *ent.MetadataWriterSettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MetadataWriterSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MetadataWriterSettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MetadataWriterSettingsMutation", m)
+}
+
 // The NamingSchemeFunc type is an adapter to allow the use of ordinary
 // function as NamingScheme mutator.
 type NamingSchemeFunc func(context.Context, *ent.NamingSchemeMutation) (ent.Value, error)

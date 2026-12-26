@@ -2218,6 +2218,44 @@ paths:
                 $ref: '#/components/schemas/RecycleBinSettings'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/metadata-writers:
+    get:
+      operationId: getMetadataWriterSettings
+      summary: Get the metadata writer settings
+      description: >-
+        Which metadata writers run after an import (06-import.md IMP-074,
+        IMP-075). The writers emit ids, titles, years, numbers and dates only,
+        and no images. Every writer is off until enabled.
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: Metadata writer settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataWriterSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceMetadataWriterSettings
+      summary: Replace the metadata writer settings
+      description: A writer that is not listed is disabled.
+      x-permission: media_management:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataWriterSettings'
+      responses:
+        '200':
+          description: Saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataWriterSettings'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/root-folders:
     get:
       operationId: listRootFolders
@@ -9784,6 +9822,24 @@ components:
           type: [string, 'null']
           description: Null disables the recycle bin for this root.
         retentionDays: {type: integer, minimum: 1, maximum: 3650}
+    MetadataWriterSettings:
+      type: object
+      additionalProperties: false
+      required: [writers]
+      properties:
+        writers:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetadataWriterSetting'
+    MetadataWriterSetting:
+      type: object
+      additionalProperties: false
+      required: [id, enabled]
+      properties:
+        id:
+          type: string
+          description: '"kodi" (NFO files, also read by Jellyfin and Emby) or "plex" (.plexmatch).'
+        enabled: {type: boolean}
     FreeSpaceSettings:
       type: object
       additionalProperties: false

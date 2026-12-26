@@ -127,6 +127,9 @@ func (work attempt) importTV(ctx context.Context) error {
 		if err := work.enqueueRelease(ctx, tx, mode, tvReleaseSourceAction, 0, row.ID, root.ID); err != nil {
 			return err
 		}
+		if err := work.app.enqueueMetadata(ctx, tx, tvWriteMetadataAction, 0, row.ID, work.job.Args.Owner, root.ID); err != nil {
+			return err
+		}
 		owner := work.job.Args.Requester
 		if err := notifyTVDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
 			return err

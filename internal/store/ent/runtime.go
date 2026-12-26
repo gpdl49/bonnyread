@@ -67,6 +67,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -2093,6 +2094,20 @@ func init() {
 	metadatarefresh.DefaultFailures = metadatarefreshDescFailures.Default.(int)
 	// metadatarefresh.FailuresValidator is a validator for the "failures" field. It is called by the builders before save.
 	metadatarefresh.FailuresValidator = metadatarefreshDescFailures.Validators[0].(func(int) error)
+	metadatawritersettingsFields := schema.MetadataWriterSettings{}.Fields()
+	_ = metadatawritersettingsFields
+	// metadatawritersettingsDescEnabled is the schema descriptor for enabled field.
+	metadatawritersettingsDescEnabled := metadatawritersettingsFields[1].Descriptor()
+	// metadatawritersettings.DefaultEnabled holds the default value on creation for the enabled field.
+	metadatawritersettings.DefaultEnabled = metadatawritersettingsDescEnabled.Default.(bool)
+	// metadatawritersettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	metadatawritersettingsDescUpdatedAt := metadatawritersettingsFields[2].Descriptor()
+	// metadatawritersettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	metadatawritersettings.DefaultUpdatedAt = metadatawritersettingsDescUpdatedAt.Default.(func() time.Time)
+	// metadatawritersettingsDescID is the schema descriptor for id field.
+	metadatawritersettingsDescID := metadatawritersettingsFields[0].Descriptor()
+	// metadatawritersettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	metadatawritersettings.IDValidator = metadatawritersettingsDescID.Validators[0].(func(string) error)
 	namingschemeFields := schema.NamingScheme{}.Fields()
 	_ = namingschemeFields
 	// namingschemeDescName is the schema descriptor for name field.

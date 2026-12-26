@@ -515,6 +515,8 @@ var workDedupePolicies = map[string]dedupePolicy{
 	"seed":                whilePending,
 	releaseSourceAction:   whilePending,
 	tvReleaseSourceAction: whilePending,
+	writeMetadataAction:   whilePending,
+	tvWriteMetadataAction: whilePending,
 }
 
 // tvQueue runs TV episode acquisition actions. The River kind stays first_live, so an older
@@ -524,7 +526,7 @@ const tvQueue = "tv"
 
 func workQueue(action string) string {
 	switch action {
-	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
+	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvQueue
 	case tvSeasonSearchAction:
 		return tvSeasonSearchQueue
@@ -644,7 +646,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 		kind = "tv_search"
 	case tvSeasonSearchAction:
 		kind = "tv_season"
-	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
+	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		kind = "tv_download"
 	case "reindex":
 		kind = "item"
@@ -682,7 +684,7 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			if err := authorizeTVSeasonSearchJob(ctx, app.store.Catalog, args); err != nil {
 				return httpapi.Reply{}, err
 			}
-		case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
+		case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args); err != nil {
 				return httpapi.Reply{}, err
 			}
