@@ -17,7 +17,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 func TestNativeIndexerSearchRSSAndGrab(t *testing.T) {
@@ -127,5 +129,65 @@ func TestNativeIndexerSearchRSSAndGrab(t *testing.T) {
 	}
 	if _, _, err := app.TestIndexer(ctx, bad.Id.String()); !errors.As(err, &problem) || problem.Code != "upstream_auth_failed" {
 		t.Fatalf("wrong key = %v", err)
+	}
+}
+
+// TestNativeIndexerSessionToken checks that an Avistaz-family token is stored
+// in the shared IndexerSession row and reused by later clients.
+func TestNativeIndexerSessionToken(t *testing.T) {
+	t.Run("sqlite", func(t *testing.T) { testNativeIndexerSessionToken(t, openIndexerTestApp(t)) })
+	t.Run("postgres", func(t *testing.T) {
+		config := indexerTestConfig(t)
+		config.Database = store.PostgreSQL(storetest.PostgresDSN(t))
+		testNativeIndexerSessionToken(t, openTestApp(t, config))
+	})
+}
+
+func testNativeIndexerSessionToken(t *testing.T, app *App) {
+	ctx := t.Context()
+	var logins atomic.Int32
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/jackett/auth":
+			logins.Add(1)
+			fmt.Fprint(w, `{"token":"TOKEN","expiry":3600}`)
+		case "/api/v1/jackett/torrents":
+			if r.Header.Get("Authorization") != "Bearer TOKEN" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			fmt.Fprint(w, `{"data":[]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer site.Close()
+	definitionID := "privatehd"
+	settings := map[string]string{"username": "ana", "password": "pw", "pid": "pid"}
+	created, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "PHD", Driver: "native", BaseUrl: site.URL + "/",
+		DefinitionId: &definitionID, Settings: &settings})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := readIndexer(ctx, app.store.Catalog, created.Id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		client, err := app.outboundIndexer(ctx, row, "interactive")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Query(ctx, acquisition.RecentQuery(nil), 0, 100); err != nil {
+			t.Fatal(err)
+		}
+		client.CloseIdleConnections()
+	}
+	if logins.Load() != 1 {
+		t.Fatalf("logins = %d", logins.Load())
+	}
+	session, err := app.store.Catalog.IndexerSession.Query().Only(ctx)
+	if err != nil || len(session.Cookies) != 1 || session.Cookies[0].Value != "TOKEN" || session.Cookies[0].Expires == 0 {
+		t.Fatalf("session = %+v, %v", session, err)
 	}
 }

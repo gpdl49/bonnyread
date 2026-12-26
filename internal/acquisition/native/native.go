@@ -46,6 +46,22 @@ type Config struct {
 	Base     *url.URL
 	Settings map[string]string
 	HTTP     Doer
+	// Session persists a login token in the database, so any node can reuse
+	// it (ACQ-011). Nil keeps tokens for the tracker's lifetime only.
+	Session SessionStore
+}
+
+// Session is a stored login token.
+type Session struct {
+	Token   string
+	Expires time.Time
+}
+
+// SessionStore loads and saves an indexer's login token. The store binds the
+// token to the driver, base URL and settings it was obtained with.
+type SessionStore interface {
+	Load(ctx context.Context) (Session, bool, error)
+	Save(ctx context.Context, session Session) error
 }
 
 // Tracker is a stateless client for one indexer (ACQ-011). Query takes the
