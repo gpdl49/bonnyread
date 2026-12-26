@@ -8,3 +8,4 @@ button { padding: 0.4rem 0.9rem; margin: 0.25rem 0.25rem 0.25rem 0; }
 #error { color: #b00020; }
 #server-list li { margin: 0.5rem 0; }
 #codes-list { font-family: ui-monospace, monospace; }
+#discover-list code { display: block; font-family: ui-monospace, monospace; word-break: break-all; margin: 0.25rem 0; }

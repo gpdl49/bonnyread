@@ -31,6 +31,7 @@
   import TotpSignIn from '$lib/security/TotpSignIn.svelte';
   import UsersPanel from '$lib/security/UsersPanel.svelte';
   import IdentitySettings from '$lib/security/IdentitySettings.svelte';
+  import LanAccessPanel from '$lib/security/LanAccessPanel.svelte';
   import OidcProviders from '$lib/security/OidcProviders.svelte';
   import ForwardAuthSettings from '$lib/security/ForwardAuthSettings.svelte';
   import MediaServers from '$lib/security/MediaServers.svelte';
@@ -652,6 +653,7 @@
           {#if can(security.principal, 'settings:read')}<PathMappings principal={security.principal} />{/if}
           {#if can(security.principal, 'credential:read')}<MetadataCredentials principal={security.principal} />{/if}
           <IdentitySettings principal={security.principal} />
+          <LanAccessPanel principal={security.principal} onchange={() => void security.load()} />
           <OidcProviders principal={security.principal} />
           <ForwardAuthSettings principal={security.principal} />
           <MediaServers principal={security.principal} />

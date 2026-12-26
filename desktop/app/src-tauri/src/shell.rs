@@ -4,10 +4,12 @@
 use std::sync::Arc;
 
 use bonnyread_desktop_core::{
+    discovery,
     events::{self, StreamMessage},
+    lan,
     links::{self, DeepLink},
     notify::Notifier,
-    NativeClient,
+    FirewallState, NativeClient,
 };
 use serde::Serialize;
 use tauri::{
@@ -117,12 +119,29 @@ pub(crate) fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     let stop = MenuItem::with_id(app, "stop", "Stop local service", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(
+    // DEP-003: the elevated helper for the LAN access firewall rule.
+    let firewall = MenuItem::with_id(
         app,
-        &[
-            &open, &browser, &separator, &start, &stop, &separator, &quit,
-        ],
+        "firewall",
+        "Update Windows Firewall for LAN access",
+        true,
+        None::<&str>,
     )?;
+    let menu = if cfg!(windows) {
+        Menu::with_items(
+            app,
+            &[
+                &open, &browser, &separator, &start, &stop, &firewall, &separator, &quit,
+            ],
+        )?
+    } else {
+        Menu::with_items(
+            app,
+            &[
+                &open, &browser, &separator, &start, &stop, &separator, &quit,
+            ],
+        )?
+    };
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Bonnyread")
         .menu(&menu)
@@ -146,6 +165,10 @@ pub(crate) fn setup(app: &mut tauri::App) -> tauri::Result<()> {
                         notify(&handle, "Bonnyread service", &err.to_string());
                     }
                 });
+            }
+            "firewall" => {
+                let handle = handle.clone();
+                tauri::async_runtime::spawn(async move { sync_lan(&handle, true).await });
             }
             "quit" => handle.exit(0),
             _ => {}
@@ -207,8 +230,14 @@ pub(crate) fn start_notifier(handle: &AppHandle, app: &App, client: Arc<NativeCl
             let _ = events::run(&client, "/api/v1/events", None, tx).await;
         });
         let mut notifier = Notifier::default();
+        let first = handle.clone();
+        tauri::async_runtime::spawn(async move { sync_lan(&first, false).await });
         while let Some(message) = rx.recv().await {
             if let StreamMessage::Event { event, data, .. } = message {
+                if is_lan_change(&event, &data) {
+                    let handle = handle.clone();
+                    tauri::async_runtime::spawn(async move { sync_lan(&handle, false).await });
+                }
                 if let Some(notice) = notifier.on_event(&event, &data) {
                     notify(&handle, &notice.title, &notice.body);
                 }
@@ -234,4 +263,75 @@ pub(crate) async fn stop_service(app: State<'_, App>) -> Result<(), CommandError
         Some(first_run) => Ok(first_run.service.stop().await?),
         None => Ok(()),
     }
+}
+
+fn is_lan_change(event: &str, data: &str) -> bool {
+    event == "resource.changed"
+        && serde_json::from_str::<serde_json::Value>(data)
+            .is_ok_and(|v| v["resource"] == "lan_access")
+}
+
+/// Follows "Allow access from other devices" on the local server (DEP-003):
+/// refreshes the local profile's URLs and pin from the local endpoint, and
+/// on Windows adds or removes the firewall rule with the elevated helper.
+/// An automatic attempt is made once per state, so a declined UAC prompt
+/// is not repeated; the tray item retries on demand.
+pub(crate) async fn sync_lan(handle: &AppHandle, forced: bool) {
+    let app = handle.state::<App>();
+    let Some(first_run) = &app.first_run else {
+        return;
+    };
+    let Some(client) = app.client().await else {
+        return;
+    };
+    let local = app.profiles.local().ok().flatten();
+    if local.as_ref().map(|p| p.server_id) != Some(client.server_id()) {
+        return;
+    }
+    if let Ok(server) = discovery::local_server(&first_run.local).await {
+        if server.server_id == client.server_id() {
+            let _ = discovery::refresh_local_profile(&app.profiles, &server);
+        }
+    }
+    // Reading the state needs system:read, which not every user holds.
+    let Ok(access) = lan::status(&client).await else {
+        return;
+    };
+    let want = access.available && access.enabled;
+    {
+        let mut last = app.firewall_attempt.lock().unwrap();
+        if !forced && *last == Some(want) {
+            return;
+        }
+        *last = Some(want);
+    }
+    match lan::reconcile_firewall(&first_run.service, &access).await {
+        Ok(FirewallState::NotNeeded) => {}
+        Ok(state) => {
+            if forced {
+                let text = if state == FirewallState::Present {
+                    "Other devices on private networks can reach this server."
+                } else {
+                    "The LAN access firewall rule is removed."
+                };
+                notify(handle, "Bonnyread firewall", text);
+            }
+        }
+        Err(err) => notify(
+            handle,
+            "Bonnyread firewall",
+            &format!("The firewall rule could not be updated: {err}"),
+        ),
+    }
+}
+
+/// Servers this app can add (API-089): the local server, then servers
+/// advertising on the LAN. LAN fingerprints are shown for comparison
+/// before they are pinned.
+#[tauri::command]
+pub(crate) async fn discover_servers(
+    app: State<'_, App>,
+) -> Result<Vec<discovery::Candidate>, CommandError> {
+    let local = app.first_run.as_ref().map(|f| &f.local);
+    Ok(discovery::candidates(local, std::time::Duration::from_secs(3)).await)
 }

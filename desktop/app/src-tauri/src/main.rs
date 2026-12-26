@@ -57,6 +57,8 @@ pub(crate) struct App {
     pending_link: std::sync::Mutex<Option<shell::PairLink>>,
     /// A native sign-in in progress (API-102).
     signin: Mutex<Option<signin::Session>>,
+    /// The LAN access state the firewall was last reconciled for (DEP-003).
+    firewall_attempt: std::sync::Mutex<Option<bool>>,
 }
 
 impl App {
@@ -547,6 +549,7 @@ fn main() {
                 notifier: Default::default(),
                 pending_link: Default::default(),
                 signin: Mutex::new(None),
+                firewall_attempt: Default::default(),
             });
             WebviewWindowBuilder::new(
                 tauri_app,
@@ -590,7 +593,8 @@ fn main() {
             signin::signin_totp,
             signin::signin_oidc,
             signin::signin_cancel,
-            shell::stop_service
+            shell::stop_service,
+            shell::discover_servers
         ])
         .run(tauri::generate_context!())
         .expect("run the Bonnyread desktop app");

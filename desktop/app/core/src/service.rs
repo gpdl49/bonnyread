@@ -24,6 +24,16 @@ pub enum ServiceState {
     Running,
 }
 
+/// The Windows firewall rule for LAN access (DEP-003).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FirewallState {
+    Present,
+    Absent,
+    /// Not Windows: no rule is added.
+    NotNeeded,
+}
+
 /// How privileged service commands run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Elevation {
@@ -168,6 +178,35 @@ impl ServiceControl {
 
     pub async fn uninstall(&self) -> Result<(), Error> {
         self.control("uninstall").await
+    }
+
+    /// `bonnyread firewall status`: the Windows LAN access rule (DEP-003).
+    /// Reading rules needs no elevation.
+    pub async fn firewall_status(&self) -> Result<FirewallState, Error> {
+        let output = self
+            .run(Elevation::None, vec!["firewall".into(), "status".into()])
+            .await?;
+        match output.trim() {
+            "present" => Ok(FirewallState::Present),
+            "absent" => Ok(FirewallState::Absent),
+            "not-needed" => Ok(FirewallState::NotNeeded),
+            other => Err(Error::Service(format!(
+                "unexpected firewall status {other:?}"
+            ))),
+        }
+    }
+
+    /// Adds or removes the rule through the elevated helper (a UAC prompt
+    /// in the desktop app).
+    pub async fn firewall_apply(&self, allow: bool, port: u16) -> Result<(), Error> {
+        let action = if allow { "add" } else { "remove" };
+        let args: Vec<OsString> = vec![
+            "firewall".into(),
+            action.into(),
+            "--port".into(),
+            port.to_string().into(),
+        ];
+        self.run(self.elevation, args).await.map(drop)
     }
 
     async fn control(&self, action: &str) -> Result<(), Error> {

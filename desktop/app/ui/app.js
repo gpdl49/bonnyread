@@ -151,6 +151,45 @@ $('add-form').addEventListener('submit', async (event) => {
   if (started) $('add').open = false;
 });
 
+// Discovery (API-089): the local server, then servers advertising
+// `_bonnyread._tcp`. An mDNS answer is not authenticated, so its key
+// fingerprint is shown for comparison with the server's Settings before it
+// is pinned; the server ID is checked again before any secret is sent.
+const groupFingerprint = (fp) => (fp ? fp.match(/../g).join(':') : '');
+
+$('discover').addEventListener('click', async () => {
+  const found = await busy('Looking for servers on this network…', () => invoke('discover_servers'));
+  const list = $('discover-list');
+  list.replaceChildren();
+  const lan = (found || []).filter((c) => c.source === 'lan');
+  if (!lan.length) {
+    const li = document.createElement('li');
+    li.textContent = 'No servers found. A server appears here once its Owner turns on "Allow access from other devices".';
+    list.append(li);
+    return;
+  }
+  for (const candidate of lan) {
+    const li = document.createElement('li');
+    const title = document.createElement('div');
+    title.textContent = `${candidate.name} (${candidate.urls.join(', ')})`;
+    const fp = document.createElement('code');
+    fp.textContent = groupFingerprint(candidate.certFingerprint);
+    const note = document.createElement('div');
+    note.textContent = 'Key fingerprint, to compare with Settings → Allow access from other devices on that server:';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'The fingerprint matches, connect';
+    button.onclick = async () => {
+      const started = await startSignIn({
+        urls: candidate.urls, serverId: candidate.serverId, fingerprint: candidate.certFingerprint, local: false
+      });
+      if (started) $('add').open = false;
+    };
+    li.append(title, note, fp, button);
+    list.append(li);
+  }
+});
+
 // Native sign-in (API-102): password with the TOTP step, an identity
 // provider in the system browser, or a pairing code (API-099).
 let signIn = null;

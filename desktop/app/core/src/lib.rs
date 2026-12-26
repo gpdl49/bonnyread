@@ -3,8 +3,10 @@
 //! `desktop/app/src-tauri` exposes it to the webview as commands.
 
 pub mod credentials;
+pub mod discovery;
 pub mod events;
 pub mod firstrun;
+pub mod lan;
 pub mod links;
 pub mod notify;
 pub mod profiles;
@@ -19,7 +21,9 @@ use thiserror::Error;
 pub use credentials::{CredentialStore, Keychain, MemoryStore};
 pub use firstrun::{FirstRun, ServerSummary, Step};
 pub use profiles::{ProfileStore, ServerProfile};
-pub use service::{Elevation, LocalTarget, ServiceControl, ServiceInstall, ServiceState};
+pub use service::{
+    Elevation, FirewallState, LocalTarget, ServiceControl, ServiceInstall, ServiceState,
+};
 pub use signin::{OidcSignIn, PasswordStep, SignInTarget};
 pub use snapshot::SnapshotStore;
 pub use transport::{ApiResponse, Meta, NativeClient, OidcProvider};
