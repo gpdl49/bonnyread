@@ -11,16 +11,9 @@ on:
       - internal/backup/**
       - go.mod
       - go.sum
-  pull_request:
-    paths:
-      - .github/workflows/service.yaml
-      - cmd/bonnyread/**
-      - internal/service/**
-      - internal/localpeer/**
-      - internal/storage/**
-      - internal/backup/**
-      - go.mod
-      - go.sum
+  # Pull-request runs are paused while PRs merge without waiting for CI;
+  # main runs on every push and a PR can still be run on demand.
+  workflow_dispatch:
 concurrency:
   # Pull requests cancel superseded runs. Main shares one group without
   # cancelling: a running main job always finishes, and newer merges collapse
