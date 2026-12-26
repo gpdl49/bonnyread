@@ -986,30 +986,6 @@ var (
 			},
 		},
 	}
-	// ExtraFilesColumns holds the columns for the "extra_files" table.
-	ExtraFilesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "media_file_id", Type: field.TypeInt},
-		{Name: "path", Type: field.TypeString},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"subtitle", "nfo", "image"}},
-		{Name: "managed", Type: field.TypeBool},
-		{Name: "language", Type: field.TypeString, Default: ""},
-		{Name: "forced", Type: field.TypeBool, Default: false},
-		{Name: "hearing_impaired", Type: field.TypeBool, Default: false},
-	}
-	// ExtraFilesTable holds the schema information for the "extra_files" table.
-	ExtraFilesTable = &schema.Table{
-		Name:       "extra_files",
-		Columns:    ExtraFilesColumns,
-		PrimaryKey: []*schema.Column{ExtraFilesColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "extrafile_media_file_id_path",
-				Unique:  true,
-				Columns: []*schema.Column{ExtraFilesColumns[1], ExtraFilesColumns[2]},
-			},
-		},
-	}
 	// FollowsColumns holds the columns for the "follows" table.
 	FollowsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -1665,41 +1641,6 @@ var (
 			},
 		},
 	}
-	// MediaFilesColumns holds the columns for the "media_files" table.
-	MediaFilesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "movie_id", Type: field.TypeInt},
-		{Name: "path", Type: field.TypeString},
-		{Name: "root_id", Type: field.TypeString, Default: ""},
-		{Name: "candidate_id", Type: field.TypeString, Nullable: true},
-		{Name: "file_key", Type: field.TypeString, Unique: true, Nullable: true},
-		{Name: "transfer", Type: field.TypeEnum, Nullable: true, Enums: []string{"in_place"}},
-		{Name: "size_bytes", Type: field.TypeInt64},
-		{Name: "source", Type: field.TypeEnum, Enums: []string{"import", "reindex", "library_import", "rescan"}},
-		{Name: "state", Type: field.TypeEnum, Enums: []string{"present", "missing"}, Default: "present"},
-		{Name: "missing_since_ms", Type: field.TypeInt64, Nullable: true},
-		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
-		{Name: "quality", Type: field.TypeString, Default: ""},
-		{Name: "catalog_file_id", Type: field.TypeInt64, Nullable: true},
-	}
-	// MediaFilesTable holds the schema information for the "media_files" table.
-	MediaFilesTable = &schema.Table{
-		Name:       "media_files",
-		Columns:    MediaFilesColumns,
-		PrimaryKey: []*schema.Column{MediaFilesColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "mediafile_root_id_path",
-				Unique:  true,
-				Columns: []*schema.Column{MediaFilesColumns[3], MediaFilesColumns[2]},
-			},
-			{
-				Name:    "mediafile_state",
-				Unique:  false,
-				Columns: []*schema.Column{MediaFilesColumns[9]},
-			},
-		},
-	}
 	// MetadataDocsColumns holds the columns for the "metadata_docs" table.
 	MetadataDocsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -1800,40 +1741,6 @@ var (
 				Name:    "metadatarefresh_item_id",
 				Unique:  false,
 				Columns: []*schema.Column{MetadataRefreshesColumns[14]},
-			},
-		},
-	}
-	// MoviesColumns holds the columns for the "movies" table.
-	MoviesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"movie"}, Default: "movie"},
-		{Name: "metadata_id", Type: field.TypeString, Unique: true, Size: 128},
-		{Name: "title", Type: field.TypeString},
-		{Name: "year", Type: field.TypeInt},
-		{Name: "runtime_minutes", Type: field.TypeInt, Nullable: true},
-		{Name: "slot", Type: field.TypeString},
-		{Name: "slot_path", Type: field.TypeString, Nullable: true},
-		{Name: "external_ids", Type: field.TypeJSON, Nullable: true},
-		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
-	}
-	// MoviesTable holds the schema information for the "movies" table.
-	MoviesTable = &schema.Table{
-		Name:       "movies",
-		Columns:    MoviesColumns,
-		PrimaryKey: []*schema.Column{MoviesColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "movie_fixture_kind",
-				Unique:  true,
-				Columns: []*schema.Column{MoviesColumns[1]},
-				Annotation: &entsql.IndexAnnotation{
-					Where: "slot_path IS NULL",
-				},
-			},
-			{
-				Name:    "movie_item_id",
-				Unique:  false,
-				Columns: []*schema.Column{MoviesColumns[9]},
 			},
 		},
 	}
@@ -3661,7 +3568,6 @@ var (
 		EvaluationSettingsTable,
 		EventsTable,
 		ExternalIdsTable,
-		ExtraFilesTable,
 		FollowsTable,
 		ForwardAuthSettingsTable,
 		GrabDecisionsTable,
@@ -3685,10 +3591,8 @@ var (
 		LocalOsIdentitiesTable,
 		LoginChallengesTable,
 		LoginThrottlesTable,
-		MediaFilesTable,
 		MetadataDocsTable,
 		MetadataRefreshesTable,
-		MoviesTable,
 		NamingSchemesTable,
 		NodesTable,
 		NotificationDeliveriesTable,

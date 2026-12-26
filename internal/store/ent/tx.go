@@ -68,8 +68,6 @@ type Tx struct {
 	Event *EventClient
 	// ExternalID is the client for interacting with the ExternalID builders.
 	ExternalID *ExternalIDClient
-	// ExtraFile is the client for interacting with the ExtraFile builders.
-	ExtraFile *ExtraFileClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
 	// ForwardAuthSettings is the client for interacting with the ForwardAuthSettings builders.
@@ -116,14 +114,10 @@ type Tx struct {
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
 	LoginThrottle *LoginThrottleClient
-	// MediaFile is the client for interacting with the MediaFile builders.
-	MediaFile *MediaFileClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
 	MetadataRefresh *MetadataRefreshClient
-	// Movie is the client for interacting with the Movie builders.
-	Movie *MovieClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// Node is the client for interacting with the Node builders.
@@ -394,7 +388,6 @@ func (tx *Tx) init() {
 	tx.EvaluationSettings = NewEvaluationSettingsClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.ExternalID = NewExternalIDClient(tx.config)
-	tx.ExtraFile = NewExtraFileClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
 	tx.ForwardAuthSettings = NewForwardAuthSettingsClient(tx.config)
 	tx.GrabDecision = NewGrabDecisionClient(tx.config)
@@ -418,10 +411,8 @@ func (tx *Tx) init() {
 	tx.LocalOSIdentity = NewLocalOSIdentityClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
-	tx.MediaFile = NewMediaFileClient(tx.config)
 	tx.MetadataDoc = NewMetadataDocClient(tx.config)
 	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)
-	tx.Movie = NewMovieClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.Node = NewNodeClient(tx.config)
 	tx.NotificationDelivery = NewNotificationDeliveryClient(tx.config)

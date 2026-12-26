@@ -39,7 +39,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
@@ -63,10 +62,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -210,7 +207,6 @@ func checkColumn(t, c string) error {
 			evaluationsettings.Table:       evaluationsettings.ValidColumn,
 			event.Table:                    event.ValidColumn,
 			externalid.Table:               externalid.ValidColumn,
-			extrafile.Table:                extrafile.ValidColumn,
 			follow.Table:                   follow.ValidColumn,
 			forwardauthsettings.Table:      forwardauthsettings.ValidColumn,
 			grabdecision.Table:             grabdecision.ValidColumn,
@@ -234,10 +230,8 @@ func checkColumn(t, c string) error {
 			localosidentity.Table:          localosidentity.ValidColumn,
 			loginchallenge.Table:           loginchallenge.ValidColumn,
 			loginthrottle.Table:            loginthrottle.ValidColumn,
-			mediafile.Table:                mediafile.ValidColumn,
 			metadatadoc.Table:              metadatadoc.ValidColumn,
 			metadatarefresh.Table:          metadatarefresh.ValidColumn,
-			movie.Table:                    movie.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
 			node.Table:                     node.ValidColumn,
 			notificationdelivery.Table:     notificationdelivery.ValidColumn,

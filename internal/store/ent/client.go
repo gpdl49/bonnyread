@@ -43,7 +43,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
@@ -67,10 +66,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -190,8 +187,6 @@ type Client struct {
 	Event *EventClient
 	// ExternalID is the client for interacting with the ExternalID builders.
 	ExternalID *ExternalIDClient
-	// ExtraFile is the client for interacting with the ExtraFile builders.
-	ExtraFile *ExtraFileClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
 	// ForwardAuthSettings is the client for interacting with the ForwardAuthSettings builders.
@@ -238,14 +233,10 @@ type Client struct {
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
 	LoginThrottle *LoginThrottleClient
-	// MediaFile is the client for interacting with the MediaFile builders.
-	MediaFile *MediaFileClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
 	MetadataRefresh *MetadataRefreshClient
-	// Movie is the client for interacting with the Movie builders.
-	Movie *MovieClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// Node is the client for interacting with the Node builders.
@@ -396,7 +387,6 @@ func (c *Client) init() {
 	c.EvaluationSettings = NewEvaluationSettingsClient(c.config)
 	c.Event = NewEventClient(c.config)
 	c.ExternalID = NewExternalIDClient(c.config)
-	c.ExtraFile = NewExtraFileClient(c.config)
 	c.Follow = NewFollowClient(c.config)
 	c.ForwardAuthSettings = NewForwardAuthSettingsClient(c.config)
 	c.GrabDecision = NewGrabDecisionClient(c.config)
@@ -420,10 +410,8 @@ func (c *Client) init() {
 	c.LocalOSIdentity = NewLocalOSIdentityClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
-	c.MediaFile = NewMediaFileClient(c.config)
 	c.MetadataDoc = NewMetadataDocClient(c.config)
 	c.MetadataRefresh = NewMetadataRefreshClient(c.config)
-	c.Movie = NewMovieClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Node = NewNodeClient(c.config)
 	c.NotificationDelivery = NewNotificationDeliveryClient(c.config)
@@ -599,7 +587,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		EvaluationSettings:       NewEvaluationSettingsClient(cfg),
 		Event:                    NewEventClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
-		ExtraFile:                NewExtraFileClient(cfg),
 		Follow:                   NewFollowClient(cfg),
 		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
@@ -623,10 +610,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
-		MediaFile:                NewMediaFileClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
-		Movie:                    NewMovieClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
@@ -729,7 +714,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		EvaluationSettings:       NewEvaluationSettingsClient(cfg),
 		Event:                    NewEventClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
-		ExtraFile:                NewExtraFileClient(cfg),
 		Follow:                   NewFollowClient(cfg),
 		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
@@ -753,10 +737,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
-		MediaFile:                NewMediaFileClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
-		Movie:                    NewMovieClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
@@ -847,21 +829,21 @@ func (c *Client) Use(hooks ...Hook) {
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
-		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
-		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.Follow,
+		c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot, c.GroupMappingRule,
+		c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.MetadataDoc, c.MetadataRefresh, c.Movie,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull,
-		c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
-		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.LoginThrottle, c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
 		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
 		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
 		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
@@ -880,21 +862,21 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
-		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
-		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.Follow,
+		c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot, c.GroupMappingRule,
+		c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.MetadataDoc, c.MetadataRefresh, c.Movie,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull,
-		c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
-		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.LoginThrottle, c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
 		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
 		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
 		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
@@ -961,8 +943,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Event.mutate(ctx, m)
 	case *ExternalIDMutation:
 		return c.ExternalID.mutate(ctx, m)
-	case *ExtraFileMutation:
-		return c.ExtraFile.mutate(ctx, m)
 	case *FollowMutation:
 		return c.Follow.mutate(ctx, m)
 	case *ForwardAuthSettingsMutation:
@@ -1009,14 +989,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LoginChallenge.mutate(ctx, m)
 	case *LoginThrottleMutation:
 		return c.LoginThrottle.mutate(ctx, m)
-	case *MediaFileMutation:
-		return c.MediaFile.mutate(ctx, m)
 	case *MetadataDocMutation:
 		return c.MetadataDoc.mutate(ctx, m)
 	case *MetadataRefreshMutation:
 		return c.MetadataRefresh.mutate(ctx, m)
-	case *MovieMutation:
-		return c.Movie.mutate(ctx, m)
 	case *NamingSchemeMutation:
 		return c.NamingScheme.mutate(ctx, m)
 	case *NodeMutation:
@@ -5109,139 +5085,6 @@ func (c *ExternalIDClient) mutate(ctx context.Context, m *ExternalIDMutation) (V
 	}
 }
 
-// ExtraFileClient is a client for the ExtraFile schema.
-type ExtraFileClient struct {
-	config
-}
-
-// NewExtraFileClient returns a client for the ExtraFile from the given config.
-func NewExtraFileClient(c config) *ExtraFileClient {
-	return &ExtraFileClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `extrafile.Hooks(f(g(h())))`.
-func (c *ExtraFileClient) Use(hooks ...Hook) {
-	c.hooks.ExtraFile = append(c.hooks.ExtraFile, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `extrafile.Intercept(f(g(h())))`.
-func (c *ExtraFileClient) Intercept(interceptors ...Interceptor) {
-	c.inters.ExtraFile = append(c.inters.ExtraFile, interceptors...)
-}
-
-// Create returns a builder for creating a ExtraFile entity.
-func (c *ExtraFileClient) Create() *ExtraFileCreate {
-	mutation := newExtraFileMutation(c.config, OpCreate)
-	return &ExtraFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of ExtraFile entities.
-func (c *ExtraFileClient) CreateBulk(builders ...*ExtraFileCreate) *ExtraFileCreateBulk {
-	return &ExtraFileCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *ExtraFileClient) MapCreateBulk(slice any, setFunc func(*ExtraFileCreate, int)) *ExtraFileCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &ExtraFileCreateBulk{err: fmt.Errorf("calling to ExtraFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*ExtraFileCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &ExtraFileCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for ExtraFile.
-func (c *ExtraFileClient) Update() *ExtraFileUpdate {
-	mutation := newExtraFileMutation(c.config, OpUpdate)
-	return &ExtraFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *ExtraFileClient) UpdateOne(_m *ExtraFile) *ExtraFileUpdateOne {
-	mutation := newExtraFileMutation(c.config, OpUpdateOne, withExtraFile(_m))
-	return &ExtraFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *ExtraFileClient) UpdateOneID(id int) *ExtraFileUpdateOne {
-	mutation := newExtraFileMutation(c.config, OpUpdateOne, withExtraFileID(id))
-	return &ExtraFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for ExtraFile.
-func (c *ExtraFileClient) Delete() *ExtraFileDelete {
-	mutation := newExtraFileMutation(c.config, OpDelete)
-	return &ExtraFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *ExtraFileClient) DeleteOne(_m *ExtraFile) *ExtraFileDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *ExtraFileClient) DeleteOneID(id int) *ExtraFileDeleteOne {
-	builder := c.Delete().Where(extrafile.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &ExtraFileDeleteOne{builder}
-}
-
-// Query returns a query builder for ExtraFile.
-func (c *ExtraFileClient) Query() *ExtraFileQuery {
-	return &ExtraFileQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeExtraFile},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a ExtraFile entity by its id.
-func (c *ExtraFileClient) Get(ctx context.Context, id int) (*ExtraFile, error) {
-	return c.Query().Where(extrafile.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *ExtraFileClient) GetX(ctx context.Context, id int) *ExtraFile {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *ExtraFileClient) Hooks() []Hook {
-	return c.hooks.ExtraFile
-}
-
-// Interceptors returns the client interceptors.
-func (c *ExtraFileClient) Interceptors() []Interceptor {
-	return c.inters.ExtraFile
-}
-
-func (c *ExtraFileClient) mutate(ctx context.Context, m *ExtraFileMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&ExtraFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&ExtraFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&ExtraFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&ExtraFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown ExtraFile mutation op: %q", m.Op())
-	}
-}
-
 // FollowClient is a client for the Follow schema.
 type FollowClient struct {
 	config
@@ -8573,139 +8416,6 @@ func (c *LoginThrottleClient) mutate(ctx context.Context, m *LoginThrottleMutati
 	}
 }
 
-// MediaFileClient is a client for the MediaFile schema.
-type MediaFileClient struct {
-	config
-}
-
-// NewMediaFileClient returns a client for the MediaFile from the given config.
-func NewMediaFileClient(c config) *MediaFileClient {
-	return &MediaFileClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `mediafile.Hooks(f(g(h())))`.
-func (c *MediaFileClient) Use(hooks ...Hook) {
-	c.hooks.MediaFile = append(c.hooks.MediaFile, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `mediafile.Intercept(f(g(h())))`.
-func (c *MediaFileClient) Intercept(interceptors ...Interceptor) {
-	c.inters.MediaFile = append(c.inters.MediaFile, interceptors...)
-}
-
-// Create returns a builder for creating a MediaFile entity.
-func (c *MediaFileClient) Create() *MediaFileCreate {
-	mutation := newMediaFileMutation(c.config, OpCreate)
-	return &MediaFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of MediaFile entities.
-func (c *MediaFileClient) CreateBulk(builders ...*MediaFileCreate) *MediaFileCreateBulk {
-	return &MediaFileCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *MediaFileClient) MapCreateBulk(slice any, setFunc func(*MediaFileCreate, int)) *MediaFileCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &MediaFileCreateBulk{err: fmt.Errorf("calling to MediaFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*MediaFileCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &MediaFileCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for MediaFile.
-func (c *MediaFileClient) Update() *MediaFileUpdate {
-	mutation := newMediaFileMutation(c.config, OpUpdate)
-	return &MediaFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *MediaFileClient) UpdateOne(_m *MediaFile) *MediaFileUpdateOne {
-	mutation := newMediaFileMutation(c.config, OpUpdateOne, withMediaFile(_m))
-	return &MediaFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *MediaFileClient) UpdateOneID(id int) *MediaFileUpdateOne {
-	mutation := newMediaFileMutation(c.config, OpUpdateOne, withMediaFileID(id))
-	return &MediaFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for MediaFile.
-func (c *MediaFileClient) Delete() *MediaFileDelete {
-	mutation := newMediaFileMutation(c.config, OpDelete)
-	return &MediaFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *MediaFileClient) DeleteOne(_m *MediaFile) *MediaFileDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *MediaFileClient) DeleteOneID(id int) *MediaFileDeleteOne {
-	builder := c.Delete().Where(mediafile.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &MediaFileDeleteOne{builder}
-}
-
-// Query returns a query builder for MediaFile.
-func (c *MediaFileClient) Query() *MediaFileQuery {
-	return &MediaFileQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeMediaFile},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a MediaFile entity by its id.
-func (c *MediaFileClient) Get(ctx context.Context, id int) (*MediaFile, error) {
-	return c.Query().Where(mediafile.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *MediaFileClient) GetX(ctx context.Context, id int) *MediaFile {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *MediaFileClient) Hooks() []Hook {
-	return c.hooks.MediaFile
-}
-
-// Interceptors returns the client interceptors.
-func (c *MediaFileClient) Interceptors() []Interceptor {
-	return c.inters.MediaFile
-}
-
-func (c *MediaFileClient) mutate(ctx context.Context, m *MediaFileMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&MediaFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&MediaFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&MediaFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&MediaFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown MediaFile mutation op: %q", m.Op())
-	}
-}
-
 // MetadataDocClient is a client for the MetadataDoc schema.
 type MetadataDocClient struct {
 	config
@@ -9001,139 +8711,6 @@ func (c *MetadataRefreshClient) mutate(ctx context.Context, m *MetadataRefreshMu
 		return (&MetadataRefreshDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown MetadataRefresh mutation op: %q", m.Op())
-	}
-}
-
-// MovieClient is a client for the Movie schema.
-type MovieClient struct {
-	config
-}
-
-// NewMovieClient returns a client for the Movie from the given config.
-func NewMovieClient(c config) *MovieClient {
-	return &MovieClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `movie.Hooks(f(g(h())))`.
-func (c *MovieClient) Use(hooks ...Hook) {
-	c.hooks.Movie = append(c.hooks.Movie, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `movie.Intercept(f(g(h())))`.
-func (c *MovieClient) Intercept(interceptors ...Interceptor) {
-	c.inters.Movie = append(c.inters.Movie, interceptors...)
-}
-
-// Create returns a builder for creating a Movie entity.
-func (c *MovieClient) Create() *MovieCreate {
-	mutation := newMovieMutation(c.config, OpCreate)
-	return &MovieCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of Movie entities.
-func (c *MovieClient) CreateBulk(builders ...*MovieCreate) *MovieCreateBulk {
-	return &MovieCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *MovieClient) MapCreateBulk(slice any, setFunc func(*MovieCreate, int)) *MovieCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &MovieCreateBulk{err: fmt.Errorf("calling to MovieClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*MovieCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &MovieCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for Movie.
-func (c *MovieClient) Update() *MovieUpdate {
-	mutation := newMovieMutation(c.config, OpUpdate)
-	return &MovieUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *MovieClient) UpdateOne(_m *Movie) *MovieUpdateOne {
-	mutation := newMovieMutation(c.config, OpUpdateOne, withMovie(_m))
-	return &MovieUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *MovieClient) UpdateOneID(id int) *MovieUpdateOne {
-	mutation := newMovieMutation(c.config, OpUpdateOne, withMovieID(id))
-	return &MovieUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for Movie.
-func (c *MovieClient) Delete() *MovieDelete {
-	mutation := newMovieMutation(c.config, OpDelete)
-	return &MovieDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *MovieClient) DeleteOne(_m *Movie) *MovieDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *MovieClient) DeleteOneID(id int) *MovieDeleteOne {
-	builder := c.Delete().Where(movie.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &MovieDeleteOne{builder}
-}
-
-// Query returns a query builder for Movie.
-func (c *MovieClient) Query() *MovieQuery {
-	return &MovieQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeMovie},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a Movie entity by its id.
-func (c *MovieClient) Get(ctx context.Context, id int) (*Movie, error) {
-	return c.Query().Where(movie.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *MovieClient) GetX(ctx context.Context, id int) *Movie {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *MovieClient) Hooks() []Hook {
-	return c.hooks.Movie
-}
-
-// Interceptors returns the client interceptors.
-func (c *MovieClient) Interceptors() []Interceptor {
-	return c.inters.Movie
-}
-
-func (c *MovieClient) mutate(ctx context.Context, m *MovieMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&MovieCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&MovieUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&MovieUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&MovieDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown Movie mutation op: %q", m.Op())
 	}
 }
 
@@ -17360,13 +16937,13 @@ type (
 		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
-		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
+		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, Follow,
 		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaFile, MetadataDoc, MetadataRefresh, Movie, NamingScheme,
-		Node, NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		LoginThrottle, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
 		PcdDatabase, PcdEntity, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin,
 		PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
@@ -17382,13 +16959,13 @@ type (
 		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
-		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
+		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, Follow,
 		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaFile, MetadataDoc, MetadataRefresh, Movie, NamingScheme,
-		Node, NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		LoginThrottle, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
 		PcdDatabase, PcdEntity, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin,
 		PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,

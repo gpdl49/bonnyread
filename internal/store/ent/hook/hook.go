@@ -333,18 +333,6 @@ func (f ExternalIDFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExternalIDMutation", m)
 }
 
-// The ExtraFileFunc type is an adapter to allow the use of ordinary
-// function as ExtraFile mutator.
-type ExtraFileFunc func(context.Context, *ent.ExtraFileMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f ExtraFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.ExtraFileMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExtraFileMutation", m)
-}
-
 // The FollowFunc type is an adapter to allow the use of ordinary
 // function as Follow mutator.
 type FollowFunc func(context.Context, *ent.FollowMutation) (ent.Value, error)
@@ -621,18 +609,6 @@ func (f LoginThrottleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LoginThrottleMutation", m)
 }
 
-// The MediaFileFunc type is an adapter to allow the use of ordinary
-// function as MediaFile mutator.
-type MediaFileFunc func(context.Context, *ent.MediaFileMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f MediaFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.MediaFileMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MediaFileMutation", m)
-}
-
 // The MetadataDocFunc type is an adapter to allow the use of ordinary
 // function as MetadataDoc mutator.
 type MetadataDocFunc func(context.Context, *ent.MetadataDocMutation) (ent.Value, error)
@@ -655,18 +631,6 @@ func (f MetadataRefreshFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MetadataRefreshMutation", m)
-}
-
-// The MovieFunc type is an adapter to allow the use of ordinary
-// function as Movie mutator.
-type MovieFunc func(context.Context, *ent.MovieMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f MovieFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.MovieMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MovieMutation", m)
 }
 
 // The NamingSchemeFunc type is an adapter to allow the use of ordinary
