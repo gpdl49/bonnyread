@@ -81,6 +81,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
@@ -241,6 +243,8 @@ func checkColumn(t, c string) error {
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,
 			qualitysize.Table:              qualitysize.ValidColumn,
+			ratelimitkey.Table:             ratelimitkey.ValidColumn,
+			ratelimitusage.Table:           ratelimitusage.ValidColumn,
 			releasedecision.Table:          releasedecision.ValidColumn,
 			requestchild.Table:             requestchild.ValidColumn,
 			requestquota.Table:             requestquota.ValidColumn,

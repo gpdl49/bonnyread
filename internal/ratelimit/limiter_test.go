@@ -1,0 +1,452 @@
+package ratelimit
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
+)
+
+// catalogs runs a test on SQLite and on PostgreSQL. open returns a new
+// Limiter with its own Store. On PostgreSQL every call is another node. On
+// SQLite it closes the previous Store, as a restart does.
+func catalogs(t *testing.T, test func(t *testing.T, postgres bool, open func() *Limiter)) {
+	t.Run("sqlite", func(t *testing.T) {
+		directory := t.TempDir()
+		var previous *store.Store
+		t.Cleanup(func() {
+			if previous != nil {
+				_ = previous.Close()
+			}
+		})
+		test(t, false, func() *Limiter {
+			if previous != nil {
+				if err := previous.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			db, err := store.Open(t.Context(), directory)
+			if err != nil {
+				previous = nil
+				t.Fatal(err)
+			}
+			previous = db
+			return New(db.State.DB)
+		})
+	})
+	t.Run("postgres", func(t *testing.T) {
+		config := store.PostgreSQL(storetest.PostgresDSN(t))
+		test(t, true, func() *Limiter {
+			db, err := store.OpenConfigured(t.Context(), t.TempDir(), config, store.BackupOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = db.Close() })
+			return New(db.State.DB)
+		})
+	})
+}
+
+func register(t *testing.T, config KeyConfig, limiters ...*Limiter) {
+	t.Helper()
+	for _, limiter := range limiters {
+		if err := limiter.Register(t.Context(), config); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func acquire(t *testing.T, limiter *Limiter, key, lane string) Reservation {
+	t.Helper()
+	reservation, err := limiter.Acquire(t.Context(), key, lane)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reservation
+}
+
+func denied(t *testing.T, limiter *Limiter, key, lane string) *ErrBudget {
+	t.Helper()
+	_, err := limiter.Acquire(t.Context(), key, lane)
+	var budget *ErrBudget
+	if !errors.As(err, &budget) {
+		t.Fatalf("Acquire(%s, %s) = %v, want ErrBudget", key, lane, err)
+	}
+	return budget
+}
+
+// lanes reserve one request in four for interactive use.
+var lanes = []Lane{{Name: LaneInteractive, Reserve: 0.25}, {Name: "background"}}
+
+func quota(limit int, window time.Duration) []Quota {
+	return []Quota{{Name: "window", Limit: limit, Window: window}}
+}
+
+func TestRateLimitSpacingSerializesSlots(t *testing.T) {
+	catalogs(t, func(t *testing.T, postgres bool, open func() *Limiter) {
+		first := open()
+		second := first
+		if postgres {
+			second = open()
+		}
+		const interval = 100 * time.Millisecond
+		register(t, KeyConfig{Key: "spaced", Scope: Global, Interval: interval}, first, second)
+		var wg sync.WaitGroup
+		slots := make([]time.Time, 6)
+		start := time.Now()
+		for i := range slots {
+			limiter := first
+			if i%2 == 1 {
+				limiter = second
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				reservation, err := limiter.Acquire(t.Context(), "spaced", "any")
+				if err != nil {
+					t.Error(err)
+				}
+				slots[i] = reservation.Slot
+			}()
+		}
+		wg.Wait()
+		slices.SortFunc(slots, time.Time.Compare)
+		for i := 1; i < len(slots); i++ {
+			if gap := slots[i].Sub(slots[i-1]); gap < interval {
+				t.Errorf("slots %d and %d are %s apart", i-1, i, gap)
+			}
+		}
+		if elapsed := time.Since(start); elapsed < 5*interval {
+			t.Errorf("callers did not wait for their slots: %s", elapsed)
+		}
+	})
+}
+
+func TestRateLimitDeadlineConsumesNothing(t *testing.T) {
+	catalogs(t, func(t *testing.T, _ bool, open func() *Limiter) {
+		limiter := open()
+		register(t, KeyConfig{Key: "slow", Scope: Global, Interval: time.Hour, Quotas: quota(2, time.Hour), Lanes: lanes}, limiter)
+		first := acquire(t, limiter, "slow", LaneInteractive)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		for range 2 {
+			_, err := limiter.Acquire(ctx, "slow", LaneInteractive)
+			var deadline *ErrDeadline
+			if !errors.As(err, &deadline) || !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("Acquire = %v, want ErrDeadline", err)
+			}
+			// A rejected caller does not push the next slot back.
+			if got := deadline.Slot.Sub(first.Slot); got != time.Hour {
+				t.Fatalf("next slot is %s after the first", got)
+			}
+		}
+		var used int
+		if err := limiter.db.QueryRow("SELECT sum(used) FROM rate_limit_usage").Scan(&used); err != nil {
+			t.Fatal(err)
+		}
+		if used != 1 {
+			t.Fatalf("used = %d, want 1", used)
+		}
+	})
+}
+
+func TestRateLimitQuotaAcrossNodesAndReopen(t *testing.T) {
+	catalogs(t, func(t *testing.T, postgres bool, open func() *Limiter) {
+		config := KeyConfig{Key: "quota", Scope: Global, Quotas: quota(8, time.Hour), Lanes: lanes}
+		first := open()
+		register(t, config, first)
+		second := first
+		if postgres {
+			second = open()
+			register(t, config, second)
+		}
+		// Concurrent callers on both nodes cannot over-run the limit.
+		var wg sync.WaitGroup
+		results := make(chan error, 12)
+		for i := range 12 {
+			limiter := first
+			if i%2 == 1 {
+				limiter = second
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, err := limiter.Acquire(t.Context(), "quota", LaneInteractive)
+				results <- err
+			}()
+		}
+		wg.Wait()
+		close(results)
+		granted := 0
+		for err := range results {
+			var budget *ErrBudget
+			switch {
+			case err == nil:
+				granted++
+			case !errors.As(err, &budget):
+				t.Fatal(err)
+			}
+		}
+		if granted != 8 {
+			t.Fatalf("granted = %d, want 8", granted)
+		}
+		reopened := open()
+		register(t, config, reopened)
+		denied(t, reopened, "quota", LaneInteractive)
+	})
+}
+
+func TestRateLimitLanes(t *testing.T) {
+	catalogs(t, func(t *testing.T, _ bool, open func() *Limiter) {
+		limiter := open()
+		register(t, KeyConfig{Key: "lanes", Scope: Global, Quotas: quota(4, Day), Lanes: lanes}, limiter)
+		for range 3 {
+			acquire(t, limiter, "lanes", "background")
+		}
+		if budget := denied(t, limiter, "lanes", "background"); budget.Lane != "background" || budget.Quota != "window" {
+			t.Fatalf("denial = %+v", budget)
+		}
+		acquire(t, limiter, "lanes", LaneInteractive)
+		denied(t, limiter, "lanes", LaneInteractive)
+		if _, err := limiter.Acquire(t.Context(), "lanes", "other"); err == nil {
+			t.Fatal("an unknown lane was admitted")
+		}
+	})
+}
+
+func TestRateLimitRetryAtFirstExpiringBucket(t *testing.T) {
+	catalogs(t, func(t *testing.T, _ bool, open func() *Limiter) {
+		limiter := open()
+		register(t, KeyConfig{Key: "retry", Scope: Global, Quotas: quota(4, time.Hour), Lanes: lanes}, limiter)
+		// Buckets 30 and 10 minutes old, relative to the current minute so
+		// that the database clock can evaluate them too.
+		minute := time.Now().Truncate(time.Minute)
+		older, newer := minute.Add(-30*time.Minute), minute.Add(-10*time.Minute)
+		for _, seed := range []struct {
+			start time.Time
+			lane  string
+			used  int
+		}{{older, "background", 1}, {newer, "background", 2}, {minute.Add(-2 * time.Hour), "background", 50}} {
+			if _, err := limiter.db.Exec(store.Bind(limiter.postgres,
+				"INSERT INTO rate_limit_usage (key, quota, bucket_start, lane, used) VALUES ('retry', 'window', ?, ?, ?)"),
+				seed.start.Unix(), seed.lane, seed.used); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if budget := denied(t, limiter, "retry", "background"); !budget.RetryAt.Equal(older.Add(61 * time.Minute)) {
+			t.Fatalf("RetryAt = %s, want %s", budget.RetryAt, older.Add(61*time.Minute))
+		}
+		// The housekeeper removes only the bucket past the window.
+		deleted, err := limiter.Prune(t.Context(), time.Time{})
+		if err != nil || deleted != 1 {
+			t.Fatalf("Prune = %d, %v", deleted, err)
+		}
+		acquire(t, limiter, "retry", LaneInteractive)
+		if budget := denied(t, limiter, "retry", LaneInteractive); !budget.RetryAt.Equal(older.Add(61 * time.Minute)) {
+			t.Fatalf("interactive RetryAt = %s", budget.RetryAt)
+		}
+	})
+}
+
+func TestRateLimitCooldown(t *testing.T) {
+	catalogs(t, func(t *testing.T, postgres bool, open func() *Limiter) {
+		first := open()
+		second := first
+		if postgres {
+			second = open()
+		}
+		register(t, KeyConfig{Key: "cool", Scope: Global}, first, second)
+		register(t, KeyConfig{Key: "other", Scope: Global}, first, second)
+		acquire(t, second, "cool", "any")
+		if err := first.Cooldown(t.Context(), "cool", time.Hour, "429"); err != nil {
+			t.Fatal(err)
+		}
+		// A shorter cooldown does not replace a longer one.
+		if err := second.Cooldown(t.Context(), "cool", time.Second, "503"); err != nil {
+			t.Fatal(err)
+		}
+		_, err := second.Acquire(t.Context(), "cool", "any")
+		var cooldown *ErrCooldown
+		if !errors.As(err, &cooldown) || cooldown.Reason != "429" || time.Until(cooldown.Until) < 50*time.Minute {
+			t.Fatalf("Acquire = %v, %+v", err, cooldown)
+		}
+		acquire(t, second, "other", "any")
+	})
+}
+
+func TestRateLimitCooldownStopsQueuedCaller(t *testing.T) {
+	catalogs(t, func(t *testing.T, postgres bool, open func() *Limiter) {
+		first := open()
+		second := first
+		if postgres {
+			second = open()
+		}
+		register(t, KeyConfig{Key: "queued", Scope: Global, Interval: time.Second}, first, second)
+		acquire(t, first, "queued", "any")
+		result := make(chan error, 1)
+		go func() {
+			_, err := first.Acquire(t.Context(), "queued", "any")
+			result <- err
+		}()
+		time.Sleep(200 * time.Millisecond)
+		if err := second.Cooldown(t.Context(), "queued", time.Hour, "429"); err != nil {
+			t.Fatal(err)
+		}
+		var cooldown *ErrCooldown
+		if err := <-result; !errors.As(err, &cooldown) {
+			t.Fatalf("queued Acquire = %v, want ErrCooldown", err)
+		}
+	})
+}
+
+func TestRateLimitPerNodeIsIsolated(t *testing.T) {
+	catalogs(t, func(t *testing.T, postgres bool, open func() *Limiter) {
+		config := KeyConfig{Key: "egress", Scope: PerNode, Interval: time.Hour, Quotas: quota(2, time.Hour),
+			Lanes: []Lane{{Name: LaneInteractive, Reserve: 0.5}}}
+		first := open()
+		register(t, config, first)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		acquire(t, first, "egress", LaneInteractive)
+		var deadline *ErrDeadline
+		if _, err := first.Acquire(ctx, "egress", LaneInteractive); !errors.As(err, &deadline) {
+			t.Fatalf("Acquire = %v, want ErrDeadline", err)
+		}
+		if !postgres {
+			return
+		}
+		second := open()
+		register(t, config, second)
+		acquire(t, second, "egress", LaneInteractive)
+		if err := first.Cooldown(t.Context(), "egress", time.Hour, "429"); err != nil {
+			t.Fatal(err)
+		}
+		var cooldown *ErrCooldown
+		if _, err := second.Acquire(ctx, "egress", LaneInteractive); !errors.As(err, &deadline) || errors.As(err, &cooldown) {
+			t.Fatalf("Acquire on the other node = %v, want its own spacing only", err)
+		}
+		var rows int
+		if err := first.db.QueryRow("SELECT count(*) FROM rate_limit_usage").Scan(&rows); err != nil || rows != 0 {
+			t.Fatalf("per_node usage rows = %d, %v", rows, err)
+		}
+	})
+}
+
+func TestRateLimitDeletingKeyCascades(t *testing.T) {
+	catalogs(t, func(t *testing.T, _ bool, open func() *Limiter) {
+		limiter := open()
+		register(t, KeyConfig{Key: "gone", Scope: Global, Quotas: quota(4, time.Minute), Lanes: lanes}, limiter)
+		acquire(t, limiter, "gone", LaneInteractive)
+		if _, err := limiter.db.Exec("DELETE FROM rate_limit_key"); err != nil {
+			t.Fatal(err)
+		}
+		var rows int
+		if err := limiter.db.QueryRow("SELECT count(*) FROM rate_limit_usage").Scan(&rows); err != nil || rows != 0 {
+			t.Fatalf("usage rows = %d, %v", rows, err)
+		}
+	})
+}
+
+func TestRateLimitDailyReset(t *testing.T) {
+	zone, err := time.LoadLocation("Europe/Amsterdam")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := KeyConfig{Key: "daily", Scope: Global, Lanes: lanes,
+		Quotas: []Quota{{Name: "day", Limit: 1, Reset: &DailyReset{At: 3 * time.Hour, Location: zone}}}}
+	directory := t.TempDir()
+	db, err := store.Open(t.Context(), directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	limiter := New(db.State.DB)
+	now := time.Date(2026, 12, 25, 23, 0, 0, 0, zone)
+	limiter.Now = func() time.Time { return now }
+	register(t, config, limiter)
+	acquire(t, limiter, "daily", LaneInteractive)
+	reset := time.Date(2026, 12, 26, 3, 0, 0, 0, zone)
+	if budget := denied(t, limiter, "daily", LaneInteractive); !budget.RetryAt.Equal(reset) {
+		t.Fatalf("RetryAt = %s, want %s", budget.RetryAt, reset)
+	}
+	now = reset
+	acquire(t, limiter, "daily", LaneInteractive)
+	denied(t, limiter, "daily", LaneInteractive)
+}
+
+func TestRateLimitAdmission(t *testing.T) {
+	// The acquisition classes of ACQ-066 with a limit of 20 and 4 RSS polls.
+	classes := []Lane{{Name: "rss", Reserve: 0.2}, {Name: LaneInteractive, Reserve: 0.1},
+		{Name: "automatic"}, {Name: "backlog", Cap: 0.5}}
+	for lane, want := range map[string]int{
+		"rss":           18, // all but the interactive reserve
+		LaneInteractive: 16, // all but the RSS reserve
+		"automatic":     14,
+		"backlog":       7,
+	} {
+		used := map[string]int{}
+		for admits(20, classes, lane, used) {
+			used[lane]++
+		}
+		if used[lane] != want {
+			t.Errorf("%s admitted %d, want %d", lane, used[lane], want)
+		}
+	}
+	// A reserve is consumed by its own lane before it holds others back.
+	if !admits(20, classes, "automatic", map[string]int{"rss": 4, LaneInteractive: 2, "automatic": 13}) {
+		t.Error("automatic was denied the last free request")
+	}
+}
+
+func TestRateLimitRegisterValidates(t *testing.T) {
+	for name, config := range map[string]KeyConfig{
+		"no key":              {Scope: Global},
+		"scope":               {Key: "k"},
+		"quota without lanes": {Key: "k", Scope: Global, Quotas: quota(1, time.Hour)},
+		"interactive without reserve": {Key: "k", Scope: Global,
+			Lanes: []Lane{{Name: LaneInteractive}, {Name: "background"}}},
+		"no interactive": {Key: "k", Scope: Global, Lanes: []Lane{{Name: "background", Reserve: 0.5}}},
+		"reserves": {Key: "k", Scope: Global,
+			Lanes: []Lane{{Name: LaneInteractive, Reserve: 0.6}, {Name: "rss", Reserve: 0.6}}},
+		"window": {Key: "k", Scope: Global, Quotas: quota(1, time.Second), Lanes: lanes},
+		"limit":  {Key: "k", Scope: Global, Quotas: quota(0, time.Hour), Lanes: lanes},
+	} {
+		if config.validate() == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestRateLimitResponseCooldown(t *testing.T) {
+	date := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	for _, test := range []struct {
+		status     int
+		retryAfter string
+		want       time.Duration
+		cool       bool
+	}{
+		{429, "120", 2 * time.Minute, true},
+		{503, date.Add(time.Hour).Format(http.TimeFormat), time.Hour, true},
+		{429, "", time.Minute, true},
+		{503, "soon", time.Minute, true},
+		{429, "-5", time.Minute, true},
+		{200, "30", 30 * time.Second, true},
+		{429, "999999999999", 30 * Day, true},
+		{500, "", 0, false},
+		{200, "0", 0, false},
+	} {
+		response := &http.Response{StatusCode: test.status, Header: http.Header{}}
+		response.Header.Set("Date", date.Format(http.TimeFormat))
+		response.Header.Set("Retry-After", test.retryAfter)
+		got, cool := ResponseCooldown(response, time.Minute)
+		if got != test.want || cool != test.cool {
+			t.Errorf("%d %q = %s, %v", test.status, test.retryAfter, got, cool)
+		}
+	}
+}

@@ -2204,6 +2204,53 @@ var (
 		Columns:    QualitySizesColumns,
 		PrimaryKey: []*schema.Column{QualitySizesColumns[0]},
 	}
+	// RateLimitKeyColumns holds the columns for the "rate_limit_key" table.
+	RateLimitKeyColumns = []*schema.Column{
+		{Name: "key", Type: field.TypeString, Size: 255},
+		{Name: "scope", Type: field.TypeEnum, Enums: []string{"global", "per_node"}},
+		{Name: "interval_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "next_slot_at", Type: field.TypeTime},
+		{Name: "cooldown_until", Type: field.TypeTime, Nullable: true},
+		{Name: "cooldown_reason", Type: field.TypeString, Nullable: true},
+		{Name: "quotas", Type: field.TypeJSON},
+		{Name: "lanes", Type: field.TypeJSON},
+	}
+	// RateLimitKeyTable holds the schema information for the "rate_limit_key" table.
+	RateLimitKeyTable = &schema.Table{
+		Name:       "rate_limit_key",
+		Columns:    RateLimitKeyColumns,
+		PrimaryKey: []*schema.Column{RateLimitKeyColumns[0]},
+	}
+	// RateLimitUsageColumns holds the columns for the "rate_limit_usage" table.
+	RateLimitUsageColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "quota", Type: field.TypeString},
+		{Name: "bucket_start", Type: field.TypeInt64},
+		{Name: "lane", Type: field.TypeString},
+		{Name: "used", Type: field.TypeInt, Default: 0},
+		{Name: "key", Type: field.TypeString, Size: 255},
+	}
+	// RateLimitUsageTable holds the schema information for the "rate_limit_usage" table.
+	RateLimitUsageTable = &schema.Table{
+		Name:       "rate_limit_usage",
+		Columns:    RateLimitUsageColumns,
+		PrimaryKey: []*schema.Column{RateLimitUsageColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "rate_limit_usage_rate_limit_key_usage",
+				Columns:    []*schema.Column{RateLimitUsageColumns[5]},
+				RefColumns: []*schema.Column{RateLimitKeyColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "ratelimitusage_key_quota_bucket_start_lane",
+				Unique:  true,
+				Columns: []*schema.Column{RateLimitUsageColumns[5], RateLimitUsageColumns[1], RateLimitUsageColumns[2], RateLimitUsageColumns[3]},
+			},
+		},
+	}
 	// ReleaseDecisionsColumns holds the columns for the "release_decisions" table.
 	ReleaseDecisionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -3309,6 +3356,8 @@ var (
 		ProfileScoresTable,
 		QualityProfilesTable,
 		QualitySizesTable,
+		RateLimitKeyTable,
+		RateLimitUsageTable,
 		ReleaseDecisionsTable,
 		RequestChildrenTable,
 		RequestQuotaTable,
@@ -3425,6 +3474,13 @@ func init() {
 	PendingGrabsTable.ForeignKeys[0].RefTable = MoviesTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable
+	RateLimitKeyTable.Annotation = &entsql.Annotation{
+		Table: "rate_limit_key",
+	}
+	RateLimitUsageTable.ForeignKeys[0].RefTable = RateLimitKeyTable
+	RateLimitUsageTable.Annotation = &entsql.Annotation{
+		Table: "rate_limit_usage",
+	}
 	RequestChildrenTable.ForeignKeys[0].RefTable = UserRequestsTable
 	RequestChildrenTable.ForeignKeys[1].RefTable = EntitiesTable
 	RequestChildrenTable.Annotation = &entsql.Annotation{

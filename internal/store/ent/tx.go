@@ -152,6 +152,10 @@ type Tx struct {
 	QualityProfile *QualityProfileClient
 	// QualitySize is the client for interacting with the QualitySize builders.
 	QualitySize *QualitySizeClient
+	// RateLimitKey is the client for interacting with the RateLimitKey builders.
+	RateLimitKey *RateLimitKeyClient
+	// RateLimitUsage is the client for interacting with the RateLimitUsage builders.
+	RateLimitUsage *RateLimitUsageClient
 	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
 	ReleaseDecision *ReleaseDecisionClient
 	// RequestChild is the client for interacting with the RequestChild builders.
@@ -414,6 +418,8 @@ func (tx *Tx) init() {
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.QualitySize = NewQualitySizeClient(tx.config)
+	tx.RateLimitKey = NewRateLimitKeyClient(tx.config)
+	tx.RateLimitUsage = NewRateLimitUsageClient(tx.config)
 	tx.ReleaseDecision = NewReleaseDecisionClient(tx.config)
 	tx.RequestChild = NewRequestChildClient(tx.config)
 	tx.RequestQuota = NewRequestQuotaClient(tx.config)

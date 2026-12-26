@@ -85,6 +85,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
@@ -263,6 +265,10 @@ type Client struct {
 	QualityProfile *QualityProfileClient
 	// QualitySize is the client for interacting with the QualitySize builders.
 	QualitySize *QualitySizeClient
+	// RateLimitKey is the client for interacting with the RateLimitKey builders.
+	RateLimitKey *RateLimitKeyClient
+	// RateLimitUsage is the client for interacting with the RateLimitUsage builders.
+	RateLimitUsage *RateLimitUsageClient
 	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
 	ReleaseDecision *ReleaseDecisionClient
 	// RequestChild is the client for interacting with the RequestChild builders.
@@ -405,6 +411,8 @@ func (c *Client) init() {
 	c.ProfileScore = NewProfileScoreClient(c.config)
 	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.QualitySize = NewQualitySizeClient(c.config)
+	c.RateLimitKey = NewRateLimitKeyClient(c.config)
+	c.RateLimitUsage = NewRateLimitUsageClient(c.config)
 	c.ReleaseDecision = NewReleaseDecisionClient(c.config)
 	c.RequestChild = NewRequestChildClient(c.config)
 	c.RequestQuota = NewRequestQuotaClient(c.config)
@@ -597,6 +605,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
+		RateLimitKey:             NewRateLimitKeyClient(cfg),
+		RateLimitUsage:           NewRateLimitUsageClient(cfg),
 		ReleaseDecision:          NewReleaseDecisionClient(cfg),
 		RequestChild:             NewRequestChildClient(cfg),
 		RequestQuota:             NewRequestQuotaClient(cfg),
@@ -716,6 +726,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
+		RateLimitKey:             NewRateLimitKeyClient(cfg),
+		RateLimitUsage:           NewRateLimitUsageClient(cfg),
 		ReleaseDecision:          NewReleaseDecisionClient(cfg),
 		RequestChild:             NewRequestChildClient(cfg),
 		RequestQuota:             NewRequestQuotaClient(cfg),
@@ -791,13 +803,13 @@ func (c *Client) Use(hooks ...Hook) {
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
 		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -822,13 +834,13 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
 		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
+		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -975,6 +987,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.QualityProfile.mutate(ctx, m)
 	case *QualitySizeMutation:
 		return c.QualitySize.mutate(ctx, m)
+	case *RateLimitKeyMutation:
+		return c.RateLimitKey.mutate(ctx, m)
+	case *RateLimitUsageMutation:
+		return c.RateLimitUsage.mutate(ctx, m)
 	case *ReleaseDecisionMutation:
 		return c.ReleaseDecision.mutate(ctx, m)
 	case *RequestChildMutation:
@@ -11099,6 +11115,304 @@ func (c *QualitySizeClient) mutate(ctx context.Context, m *QualitySizeMutation) 
 	}
 }
 
+// RateLimitKeyClient is a client for the RateLimitKey schema.
+type RateLimitKeyClient struct {
+	config
+}
+
+// NewRateLimitKeyClient returns a client for the RateLimitKey from the given config.
+func NewRateLimitKeyClient(c config) *RateLimitKeyClient {
+	return &RateLimitKeyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `ratelimitkey.Hooks(f(g(h())))`.
+func (c *RateLimitKeyClient) Use(hooks ...Hook) {
+	c.hooks.RateLimitKey = append(c.hooks.RateLimitKey, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `ratelimitkey.Intercept(f(g(h())))`.
+func (c *RateLimitKeyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RateLimitKey = append(c.inters.RateLimitKey, interceptors...)
+}
+
+// Create returns a builder for creating a RateLimitKey entity.
+func (c *RateLimitKeyClient) Create() *RateLimitKeyCreate {
+	mutation := newRateLimitKeyMutation(c.config, OpCreate)
+	return &RateLimitKeyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RateLimitKey entities.
+func (c *RateLimitKeyClient) CreateBulk(builders ...*RateLimitKeyCreate) *RateLimitKeyCreateBulk {
+	return &RateLimitKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RateLimitKeyClient) MapCreateBulk(slice any, setFunc func(*RateLimitKeyCreate, int)) *RateLimitKeyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RateLimitKeyCreateBulk{err: fmt.Errorf("calling to RateLimitKeyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RateLimitKeyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RateLimitKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RateLimitKey.
+func (c *RateLimitKeyClient) Update() *RateLimitKeyUpdate {
+	mutation := newRateLimitKeyMutation(c.config, OpUpdate)
+	return &RateLimitKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RateLimitKeyClient) UpdateOne(_m *RateLimitKey) *RateLimitKeyUpdateOne {
+	mutation := newRateLimitKeyMutation(c.config, OpUpdateOne, withRateLimitKey(_m))
+	return &RateLimitKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RateLimitKeyClient) UpdateOneID(id string) *RateLimitKeyUpdateOne {
+	mutation := newRateLimitKeyMutation(c.config, OpUpdateOne, withRateLimitKeyID(id))
+	return &RateLimitKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RateLimitKey.
+func (c *RateLimitKeyClient) Delete() *RateLimitKeyDelete {
+	mutation := newRateLimitKeyMutation(c.config, OpDelete)
+	return &RateLimitKeyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RateLimitKeyClient) DeleteOne(_m *RateLimitKey) *RateLimitKeyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RateLimitKeyClient) DeleteOneID(id string) *RateLimitKeyDeleteOne {
+	builder := c.Delete().Where(ratelimitkey.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RateLimitKeyDeleteOne{builder}
+}
+
+// Query returns a query builder for RateLimitKey.
+func (c *RateLimitKeyClient) Query() *RateLimitKeyQuery {
+	return &RateLimitKeyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRateLimitKey},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RateLimitKey entity by its id.
+func (c *RateLimitKeyClient) Get(ctx context.Context, id string) (*RateLimitKey, error) {
+	return c.Query().Where(ratelimitkey.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RateLimitKeyClient) GetX(ctx context.Context, id string) *RateLimitKey {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUsage queries the usage edge of a RateLimitKey.
+func (c *RateLimitKeyClient) QueryUsage(_m *RateLimitKey) *RateLimitUsageQuery {
+	query := (&RateLimitUsageClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(ratelimitkey.Table, ratelimitkey.FieldID, id),
+			sqlgraph.To(ratelimitusage.Table, ratelimitusage.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ratelimitkey.UsageTable, ratelimitkey.UsageColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *RateLimitKeyClient) Hooks() []Hook {
+	return c.hooks.RateLimitKey
+}
+
+// Interceptors returns the client interceptors.
+func (c *RateLimitKeyClient) Interceptors() []Interceptor {
+	return c.inters.RateLimitKey
+}
+
+func (c *RateLimitKeyClient) mutate(ctx context.Context, m *RateLimitKeyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RateLimitKeyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RateLimitKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RateLimitKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RateLimitKeyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RateLimitKey mutation op: %q", m.Op())
+	}
+}
+
+// RateLimitUsageClient is a client for the RateLimitUsage schema.
+type RateLimitUsageClient struct {
+	config
+}
+
+// NewRateLimitUsageClient returns a client for the RateLimitUsage from the given config.
+func NewRateLimitUsageClient(c config) *RateLimitUsageClient {
+	return &RateLimitUsageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `ratelimitusage.Hooks(f(g(h())))`.
+func (c *RateLimitUsageClient) Use(hooks ...Hook) {
+	c.hooks.RateLimitUsage = append(c.hooks.RateLimitUsage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `ratelimitusage.Intercept(f(g(h())))`.
+func (c *RateLimitUsageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RateLimitUsage = append(c.inters.RateLimitUsage, interceptors...)
+}
+
+// Create returns a builder for creating a RateLimitUsage entity.
+func (c *RateLimitUsageClient) Create() *RateLimitUsageCreate {
+	mutation := newRateLimitUsageMutation(c.config, OpCreate)
+	return &RateLimitUsageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RateLimitUsage entities.
+func (c *RateLimitUsageClient) CreateBulk(builders ...*RateLimitUsageCreate) *RateLimitUsageCreateBulk {
+	return &RateLimitUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RateLimitUsageClient) MapCreateBulk(slice any, setFunc func(*RateLimitUsageCreate, int)) *RateLimitUsageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RateLimitUsageCreateBulk{err: fmt.Errorf("calling to RateLimitUsageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RateLimitUsageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RateLimitUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RateLimitUsage.
+func (c *RateLimitUsageClient) Update() *RateLimitUsageUpdate {
+	mutation := newRateLimitUsageMutation(c.config, OpUpdate)
+	return &RateLimitUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RateLimitUsageClient) UpdateOne(_m *RateLimitUsage) *RateLimitUsageUpdateOne {
+	mutation := newRateLimitUsageMutation(c.config, OpUpdateOne, withRateLimitUsage(_m))
+	return &RateLimitUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RateLimitUsageClient) UpdateOneID(id int) *RateLimitUsageUpdateOne {
+	mutation := newRateLimitUsageMutation(c.config, OpUpdateOne, withRateLimitUsageID(id))
+	return &RateLimitUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RateLimitUsage.
+func (c *RateLimitUsageClient) Delete() *RateLimitUsageDelete {
+	mutation := newRateLimitUsageMutation(c.config, OpDelete)
+	return &RateLimitUsageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RateLimitUsageClient) DeleteOne(_m *RateLimitUsage) *RateLimitUsageDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RateLimitUsageClient) DeleteOneID(id int) *RateLimitUsageDeleteOne {
+	builder := c.Delete().Where(ratelimitusage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RateLimitUsageDeleteOne{builder}
+}
+
+// Query returns a query builder for RateLimitUsage.
+func (c *RateLimitUsageClient) Query() *RateLimitUsageQuery {
+	return &RateLimitUsageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRateLimitUsage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RateLimitUsage entity by its id.
+func (c *RateLimitUsageClient) Get(ctx context.Context, id int) (*RateLimitUsage, error) {
+	return c.Query().Where(ratelimitusage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RateLimitUsageClient) GetX(ctx context.Context, id int) *RateLimitUsage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryKey queries the key edge of a RateLimitUsage.
+func (c *RateLimitUsageClient) QueryKey(_m *RateLimitUsage) *RateLimitKeyQuery {
+	query := (&RateLimitKeyClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(ratelimitusage.Table, ratelimitusage.FieldID, id),
+			sqlgraph.To(ratelimitkey.Table, ratelimitkey.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ratelimitusage.KeyTable, ratelimitusage.KeyColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *RateLimitUsageClient) Hooks() []Hook {
+	return c.hooks.RateLimitUsage
+}
+
+// Interceptors returns the client interceptors.
+func (c *RateLimitUsageClient) Interceptors() []Interceptor {
+	return c.inters.RateLimitUsage
+}
+
+func (c *RateLimitUsageClient) mutate(ctx context.Context, m *RateLimitUsageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RateLimitUsageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RateLimitUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RateLimitUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RateLimitUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RateLimitUsage mutation op: %q", m.Op())
+	}
+}
+
 // ReleaseDecisionClient is a client for the ReleaseDecision schema.
 type ReleaseDecisionClient struct {
 	config
@@ -15765,12 +16079,13 @@ type (
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
 		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
-		PendingGrab, ProfileScore, QualityProfile, QualitySize, ReleaseDecision,
-		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
-		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		PendingGrab, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -15785,13 +16100,13 @@ type (
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
 		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
-		PendingGrab, ProfileScore, QualityProfile, QualitySize, ReleaseDecision,
-		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
-		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		PendingGrab, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

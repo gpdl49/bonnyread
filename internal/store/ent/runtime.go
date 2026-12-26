@@ -72,6 +72,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
@@ -1956,6 +1958,52 @@ func init() {
 	qualitysizeDescID := qualitysizeFields[0].Descriptor()
 	// qualitysize.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	qualitysize.IDValidator = qualitysizeDescID.Validators[0].(func(string) error)
+	ratelimitkeyFields := schema.RateLimitKey{}.Fields()
+	_ = ratelimitkeyFields
+	// ratelimitkeyDescIntervalMs is the schema descriptor for interval_ms field.
+	ratelimitkeyDescIntervalMs := ratelimitkeyFields[2].Descriptor()
+	// ratelimitkey.DefaultIntervalMs holds the default value on creation for the interval_ms field.
+	ratelimitkey.DefaultIntervalMs = ratelimitkeyDescIntervalMs.Default.(int64)
+	// ratelimitkey.IntervalMsValidator is a validator for the "interval_ms" field. It is called by the builders before save.
+	ratelimitkey.IntervalMsValidator = ratelimitkeyDescIntervalMs.Validators[0].(func(int64) error)
+	// ratelimitkeyDescID is the schema descriptor for id field.
+	ratelimitkeyDescID := ratelimitkeyFields[0].Descriptor()
+	// ratelimitkey.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	ratelimitkey.IDValidator = func() func(string) error {
+		validators := ratelimitkeyDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	ratelimitusageFields := schema.RateLimitUsage{}.Fields()
+	_ = ratelimitusageFields
+	// ratelimitusageDescRateKey is the schema descriptor for rate_key field.
+	ratelimitusageDescRateKey := ratelimitusageFields[0].Descriptor()
+	// ratelimitusage.RateKeyValidator is a validator for the "rate_key" field. It is called by the builders before save.
+	ratelimitusage.RateKeyValidator = ratelimitusageDescRateKey.Validators[0].(func(string) error)
+	// ratelimitusageDescQuota is the schema descriptor for quota field.
+	ratelimitusageDescQuota := ratelimitusageFields[1].Descriptor()
+	// ratelimitusage.QuotaValidator is a validator for the "quota" field. It is called by the builders before save.
+	ratelimitusage.QuotaValidator = ratelimitusageDescQuota.Validators[0].(func(string) error)
+	// ratelimitusageDescLane is the schema descriptor for lane field.
+	ratelimitusageDescLane := ratelimitusageFields[3].Descriptor()
+	// ratelimitusage.LaneValidator is a validator for the "lane" field. It is called by the builders before save.
+	ratelimitusage.LaneValidator = ratelimitusageDescLane.Validators[0].(func(string) error)
+	// ratelimitusageDescUsed is the schema descriptor for used field.
+	ratelimitusageDescUsed := ratelimitusageFields[4].Descriptor()
+	// ratelimitusage.DefaultUsed holds the default value on creation for the used field.
+	ratelimitusage.DefaultUsed = ratelimitusageDescUsed.Default.(int)
+	// ratelimitusage.UsedValidator is a validator for the "used" field. It is called by the builders before save.
+	ratelimitusage.UsedValidator = ratelimitusageDescUsed.Validators[0].(func(int) error)
 	releasedecisionFields := schema.ReleaseDecision{}.Fields()
 	_ = releasedecisionFields
 	// releasedecisionDescReleaseKey is the schema descriptor for release_key field.
