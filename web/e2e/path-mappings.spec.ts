@@ -20,19 +20,20 @@ test('save, reload and remove remote path mappings', async ({ page, stack }) => 
   await mapping(2).getByLabel('Local path').fill('/srv/usenet');
   await panel.getByRole('button', { name: 'Save path mappings' }).click();
   await expect(panel.getByText('Path mappings saved.')).toBeVisible();
-  // The server stores the clean prefix.
-  await expect(mapping(1).getByLabel('Remote path')).toHaveValue('/downloads');
+  // The server orders mappings by client, NZBFast first, and stores the clean prefix.
+  await expect(mapping(1).getByLabel('Client')).toHaveValue('nzbfast');
+  await expect(mapping(2).getByLabel('Remote path')).toHaveValue('/downloads');
 
   await page.reload();
-  await expect(mapping(1).getByLabel('Client')).toHaveValue('torrent');
-  await expect(mapping(1).getByLabel('Local path')).toHaveValue(stack.dirs.downloads);
-  await expect(mapping(2).getByLabel('Client')).toHaveValue('nzbfast');
-  await expect(mapping(2).getByLabel('Remote path')).toHaveValue('/usenet');
+  await expect(mapping(1).getByLabel('Client')).toHaveValue('nzbfast');
+  await expect(mapping(1).getByLabel('Remote path')).toHaveValue('/usenet');
+  await expect(mapping(2).getByLabel('Client')).toHaveValue('torrent');
+  await expect(mapping(2).getByLabel('Local path')).toHaveValue(stack.dirs.downloads);
 
-  await panel.getByRole('button', { name: 'Remove mapping 2' }).click();
+  await panel.getByRole('button', { name: 'Remove mapping 1' }).click();
   await panel.getByRole('button', { name: 'Save path mappings' }).click();
   await expect(panel.getByText('Path mappings saved.')).toBeVisible();
   await page.reload();
-  await expect(mapping(1)).toBeVisible();
+  await expect(mapping(1).getByLabel('Client')).toHaveValue('torrent');
   await expect(mapping(2)).toHaveCount(0);
 });
