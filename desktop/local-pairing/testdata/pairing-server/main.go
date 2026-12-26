@@ -59,14 +59,13 @@ func run(dir, socket, readyFile string) error {
 		TMDbOrigin:     origin,
 		StateDir:       filepath.Join(dir, "state"),
 		DownloadDir:    filepath.Join(dir, "downloads"),
+		LibraryDir:     filepath.Join(dir, "library"),
 		ListenAddress:  listener.Addr().String(),
 		PublicOrigin:   origin,
 		LocalPairing:   true,
 		DisableScripts: true,
 	}
-	// No library: a fresh install adds it in first run (11-api F1), and
-	// Windows cannot verify root separation for a configured one yet.
-	for _, path := range []string{config.StateDir, config.DownloadDir} {
+	for _, path := range []string{config.StateDir, config.DownloadDir, config.LibraryDir} {
 		if err := os.MkdirAll(path, 0700); err != nil {
 			return err
 		}
