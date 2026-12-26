@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/plugins"
+	"github.com/gpdl49/bonnyread/internal/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/plugins/trust"
@@ -73,6 +74,10 @@ type Manager struct {
 	Host     *plugins.Host
 	Registry *registry.Registry
 	Services Services
+	// RateLimiter, when set, gives each configuration's http_do a global rate
+	// key from the approved manifest (PLT-147). Nil uses a node-local bucket.
+	// Ignored when Services.HTTP is set.
+	RateLimiter RateLimiter
 	// MaxMemoryMiB is the admin cap on plug-in memory (PLT-149); zero is
 	// 256 MiB.
 	MaxMemoryMiB uint32
@@ -95,9 +100,11 @@ type version struct {
 	pluginID string
 	manifest bundle.Manifest
 	wasm     []byte
-	pools    map[string]*pool
-	active   sync.WaitGroup
-	retired  bool
+	// quotaSettings are the approved limit_from_setting values.
+	quotaSettings approval.QuotaSettings
+	pools         map[string]*pool
+	active        sync.WaitGroup
+	retired       bool
 }
 
 type pool struct {
@@ -270,6 +277,9 @@ func (m *Manager) loadLocked(ctx context.Context, pluginID string) (*version, er
 		}
 	}
 	v := &version{id: row.ID, pluginID: pluginID, manifest: row.Manifest, wasm: row.WASM, pools: map[string]*pool{}}
+	if row.Granted != nil {
+		v.quotaSettings = row.Granted.QuotaSettings
+	}
 	if m.versions == nil {
 		m.versions = map[string]*version{}
 	}
@@ -313,11 +323,29 @@ func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*p
 		}
 		env.HTTP = client
 	} else {
-		client, err := plugins.NewHTTPClient(v.manifest, plugins.HTTPOptions{})
+		var opts plugins.HTTPOptions
+		if m.RateLimiter != nil {
+			// The rate key spaces requests; the node-local bucket is off.
+			opts.BeforeRequest = func(context.Context) error { return nil }
+		}
+		client, err := plugins.NewHTTPClient(v.manifest, opts)
 		if err != nil {
 			return nil, err
 		}
 		env.HTTP = client
+		if m.RateLimiter != nil {
+			key, skipped, err := RateKey(RateKeyName(cfg), v.manifest, v.quotaSettings)
+			if err != nil {
+				return nil, fmt.Errorf("plug-in %s rate key: %w", v.pluginID, err)
+			}
+			if len(skipped) > 0 {
+				m.logger().Warn("plug-in quotas with week or month windows are not enforced", "plugin", v.pluginID, "quotas", skipped)
+			}
+			if err := m.RateLimiter.Register(ctx, key); err != nil {
+				return nil, err
+			}
+			env.HTTP = &limitedHTTP{inner: client, limiter: m.RateLimiter, key: key.Key, lanes: len(key.Lanes) > 0}
+		}
 	}
 	plugin, err := m.Host.Load(ctx, v.wasm, plugins.Config{MemoryLimitPages: m.memoryPages(v.manifest), Env: env})
 	if err != nil {

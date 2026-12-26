@@ -117,10 +117,21 @@ func (p *Plugin) Close(ctx context.Context) error { return p.runtime.Close(ctx) 
 
 // guestContext preserves cancellation and deadlines while keeping caller
 // values out of wazero. In particular, a context value can supply a WASI
-// socket configuration even when the module has no filesystem config.
+// socket configuration even when the module has no filesystem config. Only
+// keys that implement [CallKey] reach host functions.
 type guestContext struct{ context.Context }
 
-func (guestContext) Value(any) any { return nil }
+func (c guestContext) Value(key any) any {
+	if _, ok := key.(CallKey); ok {
+		return c.Context.Value(key)
+	}
+	return nil
+}
+
+// CallKey marks a context key whose value host functions may read during a
+// guest call, such as the rate-limit lane of the call. wazero never sees
+// other caller values.
+type CallKey interface{ PluginCallKey() }
 
 func validateExports(compiled wazero.CompiledModule) error {
 	if compiled.ExportedMemories()["memory"] == nil {

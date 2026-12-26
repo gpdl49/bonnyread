@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/plugins/manager"
 	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/plugins/trust"
+	"github.com/gpdl49/bonnyread/internal/ratelimit"
 )
 
 // pluginResync bounds how stale a node's view of enabled plug-ins can get if
@@ -53,6 +54,9 @@ func (app *App) setupPlugins(config Config) error {
 		manager: &manager.Manager{
 			Host: host, Registry: reg, MaxMemoryMiB: config.PluginMaxMemoryMiB,
 			Services: manager.Services{Cache: plugins.NewNodeCache(0)},
+			// Plug-in rate keys are named plugin:<owner>:<id> and used only
+			// here, so this limiter's in-memory state is not shared.
+			RateLimiter: ratelimit.New(app.store.State.DB),
 		},
 	}
 	return nil

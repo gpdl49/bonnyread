@@ -489,7 +489,7 @@ The check **MUST** run on the resolved IP at dial time and on every redirect hop
 | `archive_list / archive_read` | `archives: true` | host-side extraction (zip; RAR and 7z with pure-Go readers) with limits on total uncompressed size and entry count, admin settings `plugins.archive_max_bytes` and `plugins.archive_max_entries` [OPN-202] |
 | `now_ms()` | default | wall clock |
 
-Every call **MUST** be checked against the manifest and grants. _Source: design/runtime.md §3.12; design/metadata-and-subtitles.md §B10; design/acquisition.md §3.16._
+Every call **MUST** be checked against the manifest and grants. The rate key of `http_do` is `plugin:<owner_type>:<owner_id>`: one global key per plug-in configuration (PLT-126). It is built from the approved manifest. `rate.rps` and any per-second quota set the spacing; the limiter has no burst. Minute, hour and day quotas (including a daily reset) use the approved `limit_from_setting` values. Every request and redirect hop takes one unit, and a 429, a 503 or a `Retry-After` cools the key down (PLT-131). Keys with quotas have lanes `interactive` (25 % reserve) and `background`. A call is background unless the calling area marks it interactive. Week and month quotas are not enforced. _Source: design/runtime.md §3.12; design/metadata-and-subtitles.md §B10; design/acquisition.md §3.16._
 
 **PLT-148** (MUST) Credentials **MUST** be delivered to the guest at `bonny_configure`, never compiled into modules. Project default keys are held by the host (D3b) and are user-overridable. _Source: design/metadata-and-subtitles.md §B10; D3b._
 
