@@ -227,7 +227,8 @@ type ArchiveEntry struct {
 	Dir  bool   `json:"dir"`
 }
 
-// ArchiveList lists a zip archive host-side (grant archives).
+// ArchiveList lists a zip, RAR or 7z archive host-side (grant archives). The
+// host detects the format from the content. Encrypted archives are refused.
 func ArchiveList(data []byte) ([]ArchiveEntry, error) {
 	var resp struct {
 		Entries []ArchiveEntry `json:"entries"`

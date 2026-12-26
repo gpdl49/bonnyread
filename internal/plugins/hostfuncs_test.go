@@ -268,6 +268,13 @@ func TestHostFunctions(t *testing.T) {
 		data, _ := json.Marshal(zipOf(t, "a.srt", "subtitle"))
 		out, err := guestCall(t, i, `{"op":"archive","key":"a.srt","data":`+string(data)+`}`)
 		checkJSON(t, out, err, `{"data":"subtitle","entries":[{"name":"a.srt","size":8,"dir":false}]}`)
+		for _, name := range []string{"rar5.rar", "lzma2.7z"} {
+			data, _ := json.Marshal(archiveFixture(t, name))
+			out, err := guestCall(t, i, `{"op":"archive","key":"a.txt","data":`+string(data)+`}`)
+			if err != nil || !strings.Contains(string(out), `"data":"hello"`) {
+				t.Fatalf("%s: %s %v", name, out, err)
+			}
+		}
 	})
 	t.Run("large response uses result_take", func(t *testing.T) {
 		out, err := guestCall(t, i, `{"op":"big","size":100000}`)
