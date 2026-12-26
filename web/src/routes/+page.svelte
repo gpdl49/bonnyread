@@ -6,6 +6,8 @@
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import DownloadClient from '$lib/downloads/DownloadClient.svelte';
   import MetadataCredentials from '$lib/metadata/MetadataCredentials.svelte';
+  import AboutSources from '$lib/metadata/AboutSources.svelte';
+  import Provenance from '$lib/metadata/Provenance.svelte';
   import TVSeriesPanel from '$lib/metadata/TVSeriesPanel.svelte';
   import RequestsPage from '$lib/requests/RequestsPage.svelte';
   import { discoverRequestSupport, mayRequest, requestAccess, type RequestSupport } from '$lib/requests/requests';
@@ -52,7 +54,7 @@
   });
   let hash = $state('');
   const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' :
-    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : 'dashboard');
+    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : hash === '#about' ? 'about' : 'dashboard');
   // The request operations are linked only when the server advertises them.
   let requestSupport = $state<RequestSupport>();
   let requestProbe = '';
@@ -138,7 +140,7 @@
 </script>
 
 <svelte:head>
-  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : 'Movie operations'}</title>
+  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : view === 'about' ? 'About data sources' : 'Movie operations'}</title>
   <meta name="description" content="Bonnyread movie and TV library dashboard" />
 </svelte:head>
 
@@ -198,6 +200,7 @@
         {#if can(security.principal, 'profile:read')}
           <a href="#profiles" aria-current={view === 'profiles' ? 'page' : undefined}>Profiles</a>
         {/if}
+        <a href="#about" aria-current={view === 'about' ? 'page' : undefined}>About data sources</a>
       </nav>
       <div class="server">
         <strong>{dashboard.meta?.name}</strong>
@@ -220,6 +223,9 @@
           {:else if view === 'requests'}
             <h1 bind:this={heading} tabindex="-1">My requests</h1>
             <p>TV series and seasons you have requested</p>
+          {:else if view === 'about'}
+            <h1 bind:this={heading} tabindex="-1">About data sources</h1>
+            <p>Where Bonnyread's metadata and images come from</p>
           {:else}
             <h1 bind:this={heading} tabindex="-1">Movie operations</h1>
             <p>Movie acquisition and library adoption</p>
@@ -231,7 +237,7 @@
             {dashboard.streamState === 'live' ? 'Live updates' :
               dashboard.streamState === 'polling' ? 'Polling' : 'Connecting'}
           </span>
-          {#if view !== 'tv' && view !== 'requests'}
+          {#if view !== 'tv' && view !== 'requests' && view !== 'about'}
             <button class="button secondary" disabled={dashboard.refreshing} onclick={() => {
               void dashboard.refresh();
               if (view === 'naming') void dashboard.naming.refresh();
@@ -275,6 +281,8 @@
       {:else if view === 'tv'}
         <TVSeriesPanel principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
+      {:else if view === 'about'}
+        <AboutSources principal={security.principal} />
       {:else if view === 'requests'}
         <RequestsPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
@@ -346,6 +354,7 @@
                   <button class="button primary" disabled={busy} onclick={() => dashboard.monitor()}>Monitor Lantern Harbor</button>
                 {/if}
               </div>
+              <Provenance sources={[{ label: 'Movie data', source: 'tmdb' }]} />
             </section>
           </div>
 

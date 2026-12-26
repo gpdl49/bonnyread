@@ -82,9 +82,13 @@ func (c *Client) CloseIdleConnections() { c.http.CloseIdleConnections() }
 func (*Client) ID() metadata.SourceID { return SourceID }
 
 func (*Client) Info() metadata.SourceInfo {
+	// TVDB's terms require a direct link to TheTVDB.com wherever users
+	// view its metadata.
 	return metadata.SourceInfo{Attribution: metadata.Attribution{
-		Text: "Metadata provided by TheTVDB. Please consider adding missing information or subscribing.",
-		URL:  "https://thetvdb.com/subscribe",
+		Name:      "TheTVDB",
+		URL:       "https://thetvdb.com",
+		Notice:    "Metadata provided by TheTVDB. Please consider adding missing information or subscribing.",
+		Placement: []metadata.Placement{metadata.PlacementAbout, metadata.PlacementProvenance},
 	}}
 }
 

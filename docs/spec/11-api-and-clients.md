@@ -258,7 +258,7 @@ The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/c
 | `POST /api/v1/indexers/{id}/announce` (inject raw announce lines) | `indexer:execute` | `03-acquisition.md` ACQ-145 |
 | `POST /api/v1/download-clients/{id}/notify` (push hint; body ignored beyond an optional client reference) | `download_client:execute` | `05-downloads.md` DLD-026 |
 | `POST /api/v1/downloads/{id}/processing` (processing-hold result; `409 conflict` when not in `processing`) | `activity:update:processing` | `05-downloads.md` DLD-079 |
-| `GET /api/v1/metadata/sources` | `system:read` | `08-metadata.md` MET-096 |
+| `GET /api/v1/metadata/sources` (`MetadataSources`: per source `attribution{name, url, logoAsset?, notice, placement[]}`, `keyOrigin`, `health` ok/degraded/disabled, optional `quota` window budget) | `system:read` | `08-metadata.md` MET-096 |
 | `GET /api/v1/profile-databases/{db}/conflicts`, `POST …/conflicts/{patchId}/resolve`, `GET …/update-preview` | `profile:read` / `profile:update` | `07-profiles.md` PRF-044, PRF-094, PRF-107 |
 | `POST /api/v1/profiles/test/custom-format`, `…/regex`, `…/profile`, `…/compare` | `profile:read` | `07-profiles.md` PRF-090–PRF-093 |
 | `POST /api/v1/<aggregate>/{id}/reset`, `…/clone` | `profile:update` | `07-profiles.md` PRF-037, PRF-107 |

@@ -1808,6 +1808,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the metadata sources in use and their attribution
+         * @description Per metadata source this server uses, its attribution (MET-093), the origin of the credential resolution uses now, its health and its quota use (MET-096). TMDb and TVDB limit per IP and have no window budget, so they have no quota. Credential values are never returned.
+         */
+        get: operations["listMetadataSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -5235,6 +5255,37 @@ export interface components {
             /** Format: uri */
             url: string;
             notice: string;
+        };
+        MetadataSources: {
+            sources: components["schemas"]["MetadataSourceInfo"][];
+        };
+        MetadataSourceInfo: {
+            source: components["schemas"]["MetadataCredentialSource"];
+            attribution: components["schemas"]["MetadataSourceAttribution"];
+            keyOrigin: components["schemas"]["MetadataCredentialOrigin"];
+            /**
+             * @description disabled when no credential resolves; degraded when the credential in use was rejected (`metadata.source_degraded`, MET-098).
+             * @enum {string}
+             */
+            health: "ok" | "degraded" | "disabled";
+            quota?: components["schemas"]["MetadataSourceQuota"];
+        };
+        MetadataSourceAttribution: {
+            name: string;
+            /** Format: uri */
+            url: string;
+            /** @description Name of a logo the web app ships, when the source's terms require one. */
+            logoAsset?: string;
+            notice: string;
+            /** @description Where the attribution must appear (MET-094, MET-095). */
+            placement: ("about" | "provenance")[];
+        };
+        /** @description Window budget use (MET-081). Absent for sources without a window budget. */
+        MetadataSourceQuota: {
+            /** @description Budget window, for example "1h" or "24h". */
+            window: string;
+            used: number;
+            limit: number;
         };
         MetadataSourceCredentials: {
             source: components["schemas"]["MetadataCredentialSource"];
@@ -8725,6 +8776,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataCredentialTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMetadataSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metadata sources in display order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataSources"];
                 };
             };
             default: components["responses"]["Problem"];

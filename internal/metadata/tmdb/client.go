@@ -101,9 +101,14 @@ func (*Client) ID() metadata.SourceID { return SourceID }
 
 func (*Client) Info() metadata.SourceInfo {
 	return metadata.SourceInfo{
+		// TMDb requires its logo and this exact notice in an About or
+		// credits section (MET-094).
 		Attribution: metadata.Attribution{
-			Text: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-			URL:  "https://www.themoviedb.org",
+			Name:      "TMDB",
+			URL:       "https://www.themoviedb.org",
+			LogoAsset: "tmdb",
+			Notice:    "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+			Placement: []metadata.Placement{metadata.PlacementAbout, metadata.PlacementProvenance},
 		},
 		Cache: metadata.CachePolicy{HardMaxAge: hardMaxAge},
 	}

@@ -2640,6 +2640,21 @@ paths:
                 $ref: '#/components/schemas/MetadataCredentialTest'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/metadata/sources:
+    get:
+      operationId: listMetadataSources
+      summary: Show the metadata sources in use and their attribution
+      description: Per metadata source this server uses, its attribution (MET-093), the origin of the credential resolution uses now, its health and its quota use (MET-096). TMDb and TVDB limit per IP and have no window budget, so they have no quota. Credential values are never returned.
+      x-permission: system:read
+      responses:
+        '200':
+          description: Metadata sources in display order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataSources'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -11028,6 +11043,85 @@ components:
           format: uri
         notice:
           type: string
+    MetadataSources:
+      type: object
+      additionalProperties: false
+      required:
+        - sources
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetadataSourceInfo'
+    MetadataSourceInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - attribution
+        - keyOrigin
+        - health
+      properties:
+        source:
+          $ref: '#/components/schemas/MetadataCredentialSource'
+        attribution:
+          $ref: '#/components/schemas/MetadataSourceAttribution'
+        keyOrigin:
+          $ref: '#/components/schemas/MetadataCredentialOrigin'
+        health:
+          type: string
+          enum:
+            - ok
+            - degraded
+            - disabled
+          description: disabled when no credential resolves; degraded when the credential in use was rejected (`metadata.source_degraded`, MET-098).
+        quota:
+          $ref: '#/components/schemas/MetadataSourceQuota'
+    MetadataSourceAttribution:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - url
+        - notice
+        - placement
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        logoAsset:
+          type: string
+          description: Name of a logo the web app ships, when the source's terms require one.
+        notice:
+          type: string
+        placement:
+          type: array
+          items:
+            type: string
+            enum:
+              - about
+              - provenance
+          description: Where the attribution must appear (MET-094, MET-095).
+    MetadataSourceQuota:
+      type: object
+      description: Window budget use (MET-081). Absent for sources without a window budget.
+      additionalProperties: false
+      required:
+        - window
+        - used
+        - limit
+      properties:
+        window:
+          type: string
+          description: Budget window, for example "1h" or "24h".
+        used:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
     MetadataSourceCredentials:
       type: object
       additionalProperties: false
