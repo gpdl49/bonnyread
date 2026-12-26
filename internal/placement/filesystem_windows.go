@@ -71,7 +71,10 @@ func syncDirectory(root *os.Root) error {
 			return err
 		}
 		defer windows.CloseHandle(handle)
-		if err := windows.FlushFileBuffers(handle); err != nil {
+		// The SMB redirector has no directory flush and answers
+		// ERROR_INVALID_FUNCTION; the server has already applied the
+		// create, link or delete when the request completes.
+		if err := windows.FlushFileBuffers(handle); err != nil && !errors.Is(err, windows.ERROR_INVALID_FUNCTION) {
 			return &os.PathError{Op: "sync", Path: root.Name(), Err: err}
 		}
 		return nil
