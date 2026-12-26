@@ -572,6 +572,16 @@ func SeedPollSecondsLTE(v int64) predicate.TorrentClient {
 	return predicate.TorrentClient(sql.FieldLTE(FieldSeedPollSeconds, v))
 }
 
+// BlackholeIsNil applies the IsNil predicate on the "blackhole" field.
+func BlackholeIsNil() predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldIsNull(FieldBlackhole))
+}
+
+// BlackholeNotNil applies the NotNil predicate on the "blackhole" field.
+func BlackholeNotNil() predicate.TorrentClient {
+	return predicate.TorrentClient(sql.FieldNotNull(FieldBlackhole))
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.TorrentClient) predicate.TorrentClient {
 	return predicate.TorrentClient(sql.AndPredicates(predicates...))

@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // TorrentClientUpdate is the builder for updating TorrentClient entities.
@@ -230,6 +231,18 @@ func (_u *TorrentClientUpdate) AddSeedPollSeconds(v int64) *TorrentClientUpdate 
 	return _u
 }
 
+// SetBlackhole sets the "blackhole" field.
+func (_u *TorrentClientUpdate) SetBlackhole(v *model.BlackholeClient) *TorrentClientUpdate {
+	_u.mutation.SetBlackhole(v)
+	return _u
+}
+
+// ClearBlackhole clears the value of the "blackhole" field.
+func (_u *TorrentClientUpdate) ClearBlackhole() *TorrentClientUpdate {
+	_u.mutation.ClearBlackhole()
+	return _u
+}
+
 // Mutation returns the TorrentClientMutation object of the builder.
 func (_u *TorrentClientUpdate) Mutation() *TorrentClientMutation {
 	return _u.mutation
@@ -349,6 +362,12 @@ func (_u *TorrentClientUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.AddedSeedPollSeconds(); ok {
 		_spec.AddField(torrentclient.FieldSeedPollSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Blackhole(); ok {
+		_spec.SetField(torrentclient.FieldBlackhole, field.TypeJSON, value)
+	}
+	if _u.mutation.BlackholeCleared() {
+		_spec.ClearField(torrentclient.FieldBlackhole, field.TypeJSON)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -573,6 +592,18 @@ func (_u *TorrentClientUpdateOne) AddSeedPollSeconds(v int64) *TorrentClientUpda
 	return _u
 }
 
+// SetBlackhole sets the "blackhole" field.
+func (_u *TorrentClientUpdateOne) SetBlackhole(v *model.BlackholeClient) *TorrentClientUpdateOne {
+	_u.mutation.SetBlackhole(v)
+	return _u
+}
+
+// ClearBlackhole clears the value of the "blackhole" field.
+func (_u *TorrentClientUpdateOne) ClearBlackhole() *TorrentClientUpdateOne {
+	_u.mutation.ClearBlackhole()
+	return _u
+}
+
 // Mutation returns the TorrentClientMutation object of the builder.
 func (_u *TorrentClientUpdateOne) Mutation() *TorrentClientMutation {
 	return _u.mutation
@@ -722,6 +753,12 @@ func (_u *TorrentClientUpdateOne) sqlSave(ctx context.Context) (_node *TorrentCl
 	}
 	if value, ok := _u.mutation.AddedSeedPollSeconds(); ok {
 		_spec.AddField(torrentclient.FieldSeedPollSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Blackhole(); ok {
+		_spec.SetField(torrentclient.FieldBlackhole, field.TypeJSON, value)
+	}
+	if _u.mutation.BlackholeCleared() {
+		_spec.ClearField(torrentclient.FieldBlackhole, field.TypeJSON)
 	}
 	_node = &TorrentClient{config: _u.config}
 	_spec.Assign = _node.assignValues

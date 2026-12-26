@@ -1,4 +1,4 @@
-h1:euQisB+JvYe6U0AvwM9SN01tNBb0ydwC8xJv9pdU8II=
+h1:9JPJ5qfJgD48qncOQUebvtBgK42YeuDrHo+hp7KI578=
 20261212161723_first_live.sql h1:67uEXS7OJ+pdLtchrJYnI0CF/x2qdm25KnQQTDI9upU=
 20261212165440_library_adoption.sql h1:RH/ZCPwsqiQIvlk8aaO9JRi68lNOzfKP2r2mKTRpGNU=
 20261214082653_naming_schemes.sql h1:LHt0sLAvICvASzVna6WAta6KJboFXaySNCd+NeE6Z4A=
@@ -60,3 +60,4 @@ h1:euQisB+JvYe6U0AvwM9SN01tNBb0ydwC8xJv9pdU8II=
 20261226230005_rate_limit_keys.sql h1:F+5C/4qcXtPsNvwru4HB3SQlqVO8dBEDs3zfFOd0LlQ=
 20261226230105_plugins.sql h1:Y1kflquZPhKABFupcPflsphZIi6R7HF+7HOlPz3aLU8=
 20261227010000_movie_item_ids.sql h1:kIn3g5AAfUOfJxvL4NAiScBnkfCpoQzvC69nRvejQPw=
+20261227010001_torrent_blackhole.sql h1:QbHGIh8vwbtd3MHfTnn1RBmgX9Z1akafTML/mljVT9E=

@@ -3195,7 +3195,7 @@ var (
 	TorrentClientsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "url", Type: field.TypeString},
-		{Name: "mode", Type: field.TypeEnum, Enums: []string{"cookie", "bearer", "qui", "transmission", "deluge", "rtorrent"}},
+		{Name: "mode", Type: field.TypeEnum, Enums: []string{"cookie", "bearer", "qui", "transmission", "deluge", "rtorrent", "blackhole"}},
 		{Name: "username", Type: field.TypeString, Default: ""},
 		{Name: "secret", Type: field.TypeString, Default: ""},
 		{Name: "removal", Type: field.TypeEnum, Enums: []string{"remove", "remove_data"}, Default: "remove"},
@@ -3206,6 +3206,7 @@ var (
 		{Name: "stall_public_seconds", Type: field.TypeInt64, Default: 21600},
 		{Name: "stall_private_seconds", Type: field.TypeInt64, Default: 86400},
 		{Name: "seed_poll_seconds", Type: field.TypeInt64, Default: 300},
+		{Name: "blackhole", Type: field.TypeJSON, Nullable: true},
 	}
 	// TorrentClientsTable holds the schema information for the "torrent_clients" table.
 	TorrentClientsTable = &schema.Table{

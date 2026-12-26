@@ -90,6 +90,7 @@ For a manually provisioned test instance, set the following configuration.
 | `BONNYREAD_STATE_DIR` | Local state directory, default `./state` |
 | `BONNYREAD_DOWNLOAD_DIR` | Dedicated NZBFast output root, mounted at the same absolute path in both processes |
 | `BONNYREAD_LIBRARY_DIR` | Dedicated movie library root, separate from the download root |
+| `BONNYREAD_BLACKHOLE_NODE_ID`, `BONNYREAD_BLACKHOLE_NAMESPACE_ID` | Optional. Two different UUIDs that identify this node and its local filesystem for the torrent blackhole. Generate them once per node and never copy them to another node or a cloned volume. |
 | `BONNYREAD_INDEXER_URL` | Fixture HTTP origin |
 | `BONNYREAD_INDEXER_KEY_FILE` | File containing the fixture Newznab credential |
 | `BONNYREAD_NZBFAST_URL` | Dedicated NZBFast HTTP origin |

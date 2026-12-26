@@ -351,3 +351,36 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 		}
 	})
 }
+
+func TestBlackholeAcceptsOwningMovieFence(t *testing.T) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, cfg DatabaseConfig) {
+		ctx := t.Context()
+		s, err := OpenConfigured(ctx, t.TempDir(), cfg, BackupOptions{})
+		bhCheck(t, err)
+		defer s.Close()
+		workers := river.NewWorkers()
+		river.AddWorker(workers, &conformanceWorker{})
+		bhCheck(t, s.ConfigureQueue(workers))
+		id := uuid.New()
+		bhCheck(t, s.Catalog.Download.Create().SetID(id.String()).SetItemID(7).SetReleaseTitle("fixture").SetReleaseID("release").
+			SetNzbURL("fixture").SetTorrentTarget("target").Exec(ctx))
+		_, err = s.Queue.Insert(ctx, conformanceJob{}, nil)
+		bhCheck(t, err)
+		job := claimConformanceJob(t, ctx, s)
+		for subject, ok := range map[string]bool{"movie:7": true, "movie:8": false, "download:" + uuid.NewString(): false} {
+			f, err := s.Claim(ctx, subject, job.JobRow)
+			bhCheck(t, err)
+			b := localBlackholeStore{db: s, namespace: uuid.New(), id: id, fence: f, attempt: job.JobRow}
+			err = s.Transact(ctx, func(tx *Tx) error {
+				if err := b.check(ctx, tx); err != nil {
+					return err
+				}
+				// A Download routed by its client target stays eligible.
+				return b.checkEligibleDownload(ctx, tx)
+			})
+			if (err == nil) != ok {
+				t.Errorf("%s: %v", subject, err)
+			}
+		}
+	})
+}

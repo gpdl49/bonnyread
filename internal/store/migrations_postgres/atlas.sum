@@ -1,4 +1,4 @@
-h1:zgA38JsF8yQmeM2NoPTDab62TxDjTMCgTQCHWX0rw0A=
+h1:iAEFD4Id7TjQCqYAQJmHj0V1RExKcXIl0pCdNena2CU=
 20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
 20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
 20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
@@ -45,3 +45,4 @@ h1:zgA38JsF8yQmeM2NoPTDab62TxDjTMCgTQCHWX0rw0A=
 20261226230005_rate_limit_keys.sql h1:TMwlyQGSKB5Atq+YNLZNOfoFUGvphLVuqhVVHSPTb5E=
 20261226230105_plugins.sql h1:i/O7syOSX0BdePcSjk1aM9f6eDwghCMWZLGIqiC2XWM=
 20261227010000_movie_item_ids.sql h1:xTZ5bKJkI7ZcQwGHtBGGMGYqrPRRi3xPrQqqAUrE7lE=
+20261227010004_torrent_blackhole.sql h1:Aj+EMePpyi9+iMj6E3bfIoGswq4ai59V8JApu35jzE4=

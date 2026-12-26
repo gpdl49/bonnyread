@@ -98,7 +98,7 @@ func TestTorrentAutograbDelayThenSeededImport(t *testing.T) {
 func configureFakeTorrent(t *testing.T, app *App, fake *qbtest.Server) {
 	t.Helper()
 	config := fake.Config()
-	input := gen.TorrentClientInput{Url: config.URL, Mode: gen.TorrentClientMode(config.Mode), Secret: &config.Secret}
+	input := gen.TorrentClientInput{Url: ptr(config.URL), Mode: gen.TorrentClientMode(config.Mode), Secret: &config.Secret}
 	if config.User != "" {
 		input.Username = &config.User
 	}

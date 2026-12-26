@@ -3,12 +3,14 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // TorrentClient is the model entity for the TorrentClient schema.
@@ -40,7 +42,9 @@ type TorrentClient struct {
 	StallPrivateSeconds int64 `json:"stall_private_seconds,omitempty"`
 	// SeedPollSeconds holds the value of the "seed_poll_seconds" field.
 	SeedPollSeconds int64 `json:"seed_poll_seconds,omitempty"`
-	selectValues    sql.SelectValues
+	// Blackhole holds the value of the "blackhole" field.
+	Blackhole    *model.BlackholeClient `json:"blackhole,omitempty"`
+	selectValues sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -48,6 +52,8 @@ func (*TorrentClient) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case torrentclient.FieldBlackhole:
+			values[i] = new([]byte)
 		case torrentclient.FieldRemoveLinkedData:
 			values[i] = new(sql.NullBool)
 		case torrentclient.FieldSeedRatio:
@@ -149,6 +155,14 @@ func (_m *TorrentClient) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.SeedPollSeconds = value.Int64
 			}
+		case torrentclient.FieldBlackhole:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field blackhole", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Blackhole); err != nil {
+					return fmt.Errorf("unmarshal field blackhole: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -218,6 +232,9 @@ func (_m *TorrentClient) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("seed_poll_seconds=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SeedPollSeconds))
+	builder.WriteString(", ")
+	builder.WriteString("blackhole=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Blackhole))
 	builder.WriteByte(')')
 	return builder.String()
 }

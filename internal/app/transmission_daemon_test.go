@@ -236,7 +236,7 @@ func TestTransmissionDaemonLifecycle(t *testing.T) {
 		h := newAutograbHarnessFor(t, openTestApp(t, config))
 		seeding := defaultSeedingSettings()
 		seeding.Removal, seeding.SeedPollSeconds = gen.TorrentSeedingSettingsRemovalRemoveData, 1
-		if _, err := h.app.ReplaceTorrentClient(t.Context(), gen.TorrentClientInput{Url: daemon.url, Mode: gen.Transmission,
+		if _, err := h.app.ReplaceTorrentClient(t.Context(), gen.TorrentClientInput{Url: ptr(daemon.url), Mode: gen.Transmission,
 			Username: &daemon.user, Secret: &daemon.secret, Seeding: &seeding}); err != nil {
 			t.Fatal(err)
 		}

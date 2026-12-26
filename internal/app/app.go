@@ -105,6 +105,10 @@ type Config struct {
 	Roles []string
 	// Tools replaces native tool detection (tests).
 	Tools map[string]string
+	// BlackholeOwner is this node's provisioned torrent blackhole identity
+	// (BONNYREAD_BLACKHOLE_NODE_ID, BONNYREAD_BLACKHOLE_NAMESPACE_ID). Only a
+	// node with an identity can save or run a blackhole client.
+	BlackholeOwner store.BlackholeOwner
 }
 
 type App struct {
@@ -117,6 +121,7 @@ type App struct {
 	torrent         torrentSettings
 	files           mediaRoots
 	downloadDir     string
+	blackholeOwner  store.BlackholeOwner
 	stateDir        string
 	rootMu          sync.RWMutex
 	server          *ent.Server
@@ -238,6 +243,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	app.files = files
+	app.blackholeOwner = config.BlackholeOwner
 	app.downloadDir, err = filepath.EvalSymlinks(config.DownloadDir)
 	if err != nil {
 		return err

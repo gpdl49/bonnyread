@@ -304,6 +304,11 @@ func (app *App) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download
 // startSeeding hands an imported torrent to the seeding manager (DLD-095)
 // and evaluates it at once (DLD-105).
 func (work attempt) startSeeding(ctx context.Context, tx *store.Tx, row *ent.Download) error {
+	if row.ClientID == "" {
+		// A blackhole download has no client torrent: its retention axis
+		// stays none and nothing is ever removed (DLD-030).
+		return nil
+	}
 	update := tx.Catalog.Download.UpdateOneID(row.ID).SetRetention(download.RetentionSeeding).SetRetentionDetail(retentionSeeding)
 	if row.TorrentTarget == "" {
 		update.SetTorrentTarget(work.job.Args.TorrentTarget)

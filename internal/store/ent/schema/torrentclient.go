@@ -3,6 +3,8 @@ package schema
 import (
 	"entgo.io/ent"
 	"entgo.io/ent/schema/field"
+
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 type TorrentClient struct{ ent.Schema }
@@ -11,7 +13,7 @@ func (TorrentClient) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().Immutable(),
 		field.String("url").NotEmpty(),
-		field.Enum("mode").Values("cookie", "bearer", "qui", "transmission", "deluge", "rtorrent"),
+		field.Enum("mode").Values("cookie", "bearer", "qui", "transmission", "deluge", "rtorrent", "blackhole"),
 		field.String("username").Sensitive().Default(""),
 		field.String("secret").Sensitive().Default(""),
 		// Seeding and failure settings (DLD-058, DLD-059, DLD-098, DLD-099).
@@ -29,5 +31,7 @@ func (TorrentClient) Fields() []ent.Field {
 		field.Int64("stall_private_seconds").Default(86400),
 		// How often the seeding manager evaluates a seeding torrent (DLD-105).
 		field.Int64("seed_poll_seconds").Default(300),
+		// The torrent blackhole configuration (DLD-030), set only in blackhole mode.
+		field.JSON("blackhole", &model.BlackholeClient{}).Optional(),
 	}
 }

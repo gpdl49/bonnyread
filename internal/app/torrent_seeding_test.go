@@ -475,7 +475,7 @@ func TestTorrentSeedingSettings(t *testing.T) {
 	custom := gen.TorrentSeedingSettings{Removal: gen.TorrentSeedingSettingsRemovalRemoveData, RemoveLinkedData: true,
 		SeedMode: gen.TimeOnly, SeedRatio: 0, SeedSeconds: 3600, StallPublicSeconds: 600, StallPrivateSeconds: 7200, SeedPollSeconds: 60}
 	config := fake.Config()
-	input := gen.TorrentClientInput{Url: config.URL, Mode: gen.TorrentClientMode(config.Mode), Secret: &config.Secret, Seeding: &custom}
+	input := gen.TorrentClientInput{Url: ptr(config.URL), Mode: gen.TorrentClientMode(config.Mode), Secret: &config.Secret, Seeding: &custom}
 	if saved, err := app.ReplaceTorrentClient(t.Context(), input); err != nil || *saved.Seeding != custom {
 		t.Fatalf("saved = %+v %v", saved.Seeding, err)
 	}
