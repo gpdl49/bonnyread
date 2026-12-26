@@ -16,11 +16,13 @@ import (
 	"sync"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	entschedule "github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 )
 
@@ -48,6 +50,11 @@ type Kind struct {
 	// RescheduleOnManualRun moves next_run_at when a user runs the
 	// schedule now (PLT-052).
 	RescheduleOnManualRun bool
+	// MaxAttempts and UniqueOpts carry the kind's River insert options,
+	// which the scheduler's raw args would otherwise drop. UniqueOpts
+	// dedupes against jobs of the kind inserted outside the scheduler.
+	MaxAttempts int
+	UniqueOpts  river.UniqueOpts
 }
 
 // Def describes a schedule.
@@ -66,6 +73,9 @@ type Def struct {
 	// NodeID makes a per-node schedule whose jobs go to that node's queue
 	// (PLT-054).
 	NodeID string
+	// RunOnStart makes EnsureSystem pull an enabled schedule's next run to
+	// now at every boot, as the River periodic jobs it replaces did.
+	RunOnStart bool
 }
 
 // Scheduler is one node's view of the schedule table.
@@ -223,6 +233,9 @@ func (s *Scheduler) put(ctx context.Context, tx *store.Tx, def Def, system bool)
 	current, err := tx.Catalog.Schedule.Get(ctx, def.Key)
 	switch {
 	case ent.IsNotFound(err):
+		if system && def.RunOnStart && next != 0 {
+			next = now.UnixMilli()
+		}
 		err = tx.Catalog.Schedule.Create().SetID(def.Key).SetJobKind(def.Kind).SetArgs(args).
 			SetSpecKind(entschedule.SpecKind(def.SpecKind)).SetSpec(def.Spec).SetTz(def.TZ).SetJitterPct(def.JitterPct).
 			SetEnabled(!def.Disabled).SetNextRunAtMs(next).SetOwnerType(def.OwnerType).SetOwnerID(def.OwnerID).
@@ -239,6 +252,9 @@ func (s *Scheduler) put(ctx context.Context, tx *store.Tx, def Def, system bool)
 				SetJitterPct(def.JitterPct).SetEnabled(!def.Disabled)
 			if changed && !system || current.NextRunAtMs == 0 && next != 0 || next == 0 {
 				update.SetNextRunAtMs(next)
+			}
+			if system && def.RunOnStart && next != 0 {
+				update.SetNextRunAtMs(now.UnixMilli())
 			}
 		}
 		err = update.Exec(ctx)
@@ -288,6 +304,19 @@ func (s *Scheduler) Delete(ctx context.Context, tx *store.Tx, key string) error 
 func (s *Scheduler) DeleteOwner(ctx context.Context, tx *store.Tx, ownerType, ownerID string) error {
 	_, err := tx.Catalog.Schedule.Delete().Where(entschedule.OwnerTypeEQ(ownerType), entschedule.OwnerIDEQ(ownerID)).Exec(ctx)
 	return err
+}
+
+// PruneSystem deletes system schedules whose key starts with prefix and is
+// not in keep, such as those of checks a newer build no longer has.
+func (s *Scheduler) PruneSystem(ctx context.Context, prefix string, keep []string) error {
+	return s.Store.Transact(ctx, func(tx *store.Tx) error {
+		where := []predicate.Schedule{entschedule.System(true), entsql.FieldHasPrefix(entschedule.FieldID, prefix)}
+		if len(keep) > 0 {
+			where = append(where, entschedule.IDNotIn(keep...))
+		}
+		_, err := tx.Catalog.Schedule.Delete().Where(where...).Exec(ctx)
+		return err
+	})
 }
 
 // DeleteNodeSchedules removes this node's per-node schedules on a clean
@@ -401,7 +430,7 @@ func (s *Scheduler) enqueue(ctx context.Context, tx *store.Tx, row *ent.Schedule
 		queue = s.NodeQueue(row.NodeID)
 	}
 	inserted, err := s.Store.Queue.InsertTx(ctx, tx.SQL, rawArgs{kind: row.JobKind, args: json.RawMessage(row.Args)},
-		&river.InsertOpts{Queue: queue, Priority: priority, Metadata: []byte(`{"schedule":` + quote(row.ID) + `}`)})
+		&river.InsertOpts{Queue: queue, Priority: priority, MaxAttempts: kind.MaxAttempts, UniqueOpts: kind.UniqueOpts, Metadata: []byte(`{"schedule":` + quote(row.ID) + `}`)})
 	if err != nil {
 		return 0, err
 	}

@@ -203,7 +203,7 @@ func TestWorkersRunChecksThroughRiver(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if got := len(service.PeriodicJobs()); got != 1 {
+	if got := len(service.Schedules()); got != 1 {
 		t.Fatalf("periodic jobs %d, want check only", got)
 	}
 }

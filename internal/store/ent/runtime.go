@@ -43,7 +43,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -1116,16 +1115,6 @@ func init() {
 	indexerstateDescRssGap := indexerstateFields[8].Descriptor()
 	// indexerstate.DefaultRssGap holds the default value on creation for the rss_gap field.
 	indexerstate.DefaultRssGap = indexerstateDescRssGap.Default.(bool)
-	indexerusageFields := schema.IndexerUsage{}.Fields()
-	_ = indexerusageFields
-	// indexerusageDescUsed is the schema descriptor for used field.
-	indexerusageDescUsed := indexerusageFields[4].Descriptor()
-	// indexerusage.DefaultUsed holds the default value on creation for the used field.
-	indexerusage.DefaultUsed = indexerusageDescUsed.Default.(int)
-	// indexerusageDescNonRssUsed is the schema descriptor for non_rss_used field.
-	indexerusageDescNonRssUsed := indexerusageFields[5].Descriptor()
-	// indexerusage.DefaultNonRssUsed holds the default value on creation for the non_rss_used field.
-	indexerusage.DefaultNonRssUsed = indexerusageDescNonRssUsed.Default.(int)
 	itemFields := schema.Item{}.Fields()
 	_ = itemFields
 	// itemDescCreatedAt is the schema descriptor for created_at field.

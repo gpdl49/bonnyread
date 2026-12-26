@@ -47,8 +47,6 @@ func (Indexer) Edges() []ent.Edge {
 	cascade := entsql.OnDelete(entsql.Cascade)
 	return []ent.Edge{
 		edge.To("state", IndexerState.Type).Unique().Annotations(cascade),
-		edge.To("schedule", IndexerSchedule.Type).Unique().Annotations(cascade),
-		edge.To("usage", IndexerUsage.Type).Annotations(cascade),
 		edge.To("releases", IndexerDiscoveredRelease.Type).Annotations(cascade),
 		edge.To("searches", IndexerSearch.Type).Annotations(cascade),
 	}
@@ -72,41 +70,6 @@ func (IndexerState) Fields() []ent.Field {
 
 func (IndexerState) Edges() []ent.Edge {
 	return []ent.Edge{edge.From("indexer", Indexer.Type).Ref("state").Field("indexer_id").Unique().Required().Immutable()}
-}
-
-type IndexerSchedule struct{ ent.Schema }
-
-func (IndexerSchedule) Fields() []ent.Field {
-	return []ent.Field{field.String("indexer_id").Immutable(), field.Time("next_at")}
-}
-
-func (IndexerSchedule) Edges() []ent.Edge {
-	return []ent.Edge{edge.From("indexer", Indexer.Type).Ref("schedule").Field("indexer_id").Unique().Required().Immutable()}
-}
-
-func (IndexerSchedule) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("next_at")}
-}
-
-type IndexerUsage struct{ ent.Schema }
-
-func (IndexerUsage) Fields() []ent.Field {
-	return []ent.Field{
-		field.String("indexer_id").Immutable(),
-		field.String("kind").Immutable(),
-		field.Int64("window_seconds").Immutable(),
-		field.Int64("bucket").Immutable(),
-		field.Int("used").Default(0),
-		field.Int("non_rss_used").Default(0),
-	}
-}
-
-func (IndexerUsage) Edges() []ent.Edge {
-	return []ent.Edge{edge.From("indexer", Indexer.Type).Ref("usage").Field("indexer_id").Unique().Required().Immutable()}
-}
-
-func (IndexerUsage) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("indexer_id", "kind", "window_seconds", "bucket").Unique()}
 }
 
 type IndexerDiscoveredRelease struct{ ent.Schema }

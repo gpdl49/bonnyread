@@ -117,13 +117,6 @@ func (app *App) addScanWorkers(workers *river.Workers, nodeID string) {
 	river.AddWorker(workers, &scanWorker{app: app})
 }
 
-func (app *App) scheduleScans() {
-	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(river.PeriodicInterval(scanScheduleInterval),
-		func() (river.JobArgs, *river.InsertOpts) {
-			return scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, nil
-		}, nil))
-}
-
 // startScans starts the watcher followers for video roots.
 func (app *App) startScans(ctx context.Context) {
 	service := app.scans

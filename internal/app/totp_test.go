@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/schedule"
 )
 
 // RFC 6238 Appendix B, SHA-1 rows: the seed is the ASCII string
@@ -118,13 +120,30 @@ func TestPermissionVocabulary(t *testing.T) {
 	}
 }
 
-func TestDailyScheduleIsFixedUTC(t *testing.T) {
-	schedule := dailyAt{hour: 3, minute: 30}
-	before := time.Date(2026, 12, 14, 1, 0, 0, 0, time.UTC)
-	if got := schedule.Next(before); !got.Equal(time.Date(2026, 12, 14, 3, 30, 0, 0, time.UTC)) {
-		t.Fatalf("next run %s", got)
+func TestBackupScheduleKeepsSlotAlignment(t *testing.T) {
+	for every, want := range map[time.Duration]string{
+		7 * 24 * time.Hour: "0 0 * * 1", 24 * time.Hour: "0 0 * * *", 6 * time.Hour: "0 */6 * * *",
+		15 * time.Minute: "*/15 * * * *", 7 * time.Minute: "7m0s",
+	} {
+		if def := backupScheduleDef(every); def.Spec != want {
+			t.Errorf("backup every %s: spec %q, want %q", every, def.Spec, want)
+		}
 	}
-	if got := schedule.Next(time.Date(2026, 12, 14, 3, 30, 0, 0, time.UTC)); !got.Equal(time.Date(2026, 12, 15, 3, 30, 0, 0, time.UTC)) {
-		t.Fatalf("next run after a run %s", got)
+}
+
+func TestAuditPruneScheduleIsFixedUTC(t *testing.T) {
+	var def schedule.Def
+	for _, candidate := range (&App{}).systemSchedules() {
+		if candidate.Key == "system:audit.prune" {
+			def = candidate
+		}
+	}
+	spec, err := schedule.ParseSpec(def.SpecKind, def.Spec, def.TZ, "Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := time.Date(2026, 12, 14, 1, 0, 0, 0, time.UTC)
+	if got, _ := spec.Next(before, def.Key, def.JitterPct); !got.Equal(time.Date(2026, 12, 14, 3, 30, 0, 0, time.UTC)) {
+		t.Fatalf("next run %s", got)
 	}
 }

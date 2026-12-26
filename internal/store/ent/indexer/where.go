@@ -736,52 +736,6 @@ func HasStateWith(preds ...predicate.IndexerState) predicate.Indexer {
 	})
 }
 
-// HasSchedule applies the HasEdge predicate on the "schedule" edge.
-func HasSchedule() predicate.Indexer {
-	return predicate.Indexer(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, ScheduleTable, ScheduleColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasScheduleWith applies the HasEdge predicate on the "schedule" edge with a given conditions (other predicates).
-func HasScheduleWith(preds ...predicate.IndexerSchedule) predicate.Indexer {
-	return predicate.Indexer(func(s *sql.Selector) {
-		step := newScheduleStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasUsage applies the HasEdge predicate on the "usage" edge.
-func HasUsage() predicate.Indexer {
-	return predicate.Indexer(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, UsageTable, UsageColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasUsageWith applies the HasEdge predicate on the "usage" edge with a given conditions (other predicates).
-func HasUsageWith(preds ...predicate.IndexerUsage) predicate.Indexer {
-	return predicate.Indexer(func(s *sql.Selector) {
-		step := newUsageStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
 // HasReleases applies the HasEdge predicate on the "releases" edge.
 func HasReleases() predicate.Indexer {
 	return predicate.Indexer(func(s *sql.Selector) {

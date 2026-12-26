@@ -22,7 +22,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -382,11 +381,8 @@ func indexerOverrides(input *gen.IndexerSearchParameters) map[string][]string {
 }
 
 // syncIndexerSchedule keeps the indexer's RSS schedule in step with it, in
-// the same transaction (PLT-046). The legacy indexer_schedules row goes.
+// the same transaction (PLT-046).
 func (app *App) syncIndexerSchedule(ctx context.Context, tx *store.Tx, row *ent.Indexer) error {
-	if _, err := tx.Catalog.IndexerSchedule.Delete().Where(indexerschedule.IndexerIDEQ(row.ID)).Exec(ctx); err != nil {
-		return err
-	}
 	if !row.EnableRss {
 		return app.schedules().Delete(ctx, tx, rssScheduleKey(row.ID))
 	}

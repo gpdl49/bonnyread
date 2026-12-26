@@ -453,18 +453,6 @@ func (f IndexerDiscoveredReleaseFunc) Mutate(ctx context.Context, m ent.Mutation
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerDiscoveredReleaseMutation", m)
 }
 
-// The IndexerScheduleFunc type is an adapter to allow the use of ordinary
-// function as IndexerSchedule mutator.
-type IndexerScheduleFunc func(context.Context, *ent.IndexerScheduleMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f IndexerScheduleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.IndexerScheduleMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerScheduleMutation", m)
-}
-
 // The IndexerSearchFunc type is an adapter to allow the use of ordinary
 // function as IndexerSearch mutator.
 type IndexerSearchFunc func(context.Context, *ent.IndexerSearchMutation) (ent.Value, error)
@@ -487,18 +475,6 @@ func (f IndexerStateFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerStateMutation", m)
-}
-
-// The IndexerUsageFunc type is an adapter to allow the use of ordinary
-// function as IndexerUsage mutator.
-type IndexerUsageFunc func(context.Context, *ent.IndexerUsageMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f IndexerUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.IndexerUsageMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerUsageMutation", m)
 }
 
 // The ItemFunc type is an adapter to allow the use of ordinary

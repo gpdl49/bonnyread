@@ -109,7 +109,7 @@ func newScheduler(t *testing.T, db *store.Store, id string) *schedule.Scheduler 
 	s := &schedule.Scheduler{Store: db, Node: id, NodeQueue: node.NodeQueue, MaxSleep: 200 * time.Millisecond}
 	for _, kind := range []schedule.Kind{
 		{Name: "sched_probe", MinInterval: 5 * time.Minute},
-		{Name: "sched_other", Priority: schedule.PriorityBackground, RescheduleOnManualRun: true},
+		{Name: "sched_other", Priority: schedule.PriorityBackground, RescheduleOnManualRun: true, MaxAttempts: 2},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			t.Fatal(err)
@@ -472,5 +472,59 @@ func forEngines(t *testing.T, check func(t *testing.T, a, b *store.Store)) {
 			stores[i] = db
 		}
 		check(t, stores[0], stores[1])
+	})
+}
+
+// TestPlatformSchedulerSystemSchedules covers the options the River
+// periodic jobs moved onto the scheduler rely on: run on start, the kind's
+// insert options and pruning system schedules a build no longer has.
+func TestPlatformSchedulerSystemSchedules(t *testing.T) {
+	forEngines(t, func(t *testing.T, a, _ *store.Store) {
+		ctx := t.Context()
+		s := newScheduler(t, a, "node-a")
+		ensure := func(def schedule.Def) {
+			t.Helper()
+			if err := s.EnsureSystem(ctx, def); err != nil {
+				t.Fatal(err)
+			}
+		}
+		start := schedule.Def{Key: "sys:start", Kind: "sched_other", SpecKind: schedule.Interval, Spec: "1h", RunOnStart: true}
+		for boot := range 2 {
+			before := time.Now().UnixMilli()
+			ensure(start)
+			if next := nextRun(t, a, "sys:start"); next > before+5000 {
+				t.Fatalf("boot %d: run-on-start schedule next run %d, want about %d", boot, next, before)
+			}
+			if n := dispatch(t, s); n != 1 {
+				t.Fatalf("boot %d: dispatched %d", boot, n)
+			}
+			if next := nextRun(t, a, "sys:start"); next < before+50*60*1000 {
+				t.Fatalf("boot %d: next run %d not an interval out", boot, next)
+			}
+			jobs := jobsFor(t, a, "sys:start")
+			if len(jobs) == 0 || jobs[len(jobs)-1].MaxAttempts != 2 {
+				t.Fatalf("boot %d: jobs %+v lack the kind's max attempts", boot, jobs)
+			}
+			for _, job := range jobs {
+				setState(t, a, job.ID, rivertype.JobStateCompleted)
+			}
+		}
+
+		ensure(schedule.Def{Key: "sys:x:1", Kind: "sched_other", SpecKind: schedule.Interval, Spec: "1h"})
+		ensure(schedule.Def{Key: "sys:x:2", Kind: "sched_other", SpecKind: schedule.Interval, Spec: "1h"})
+		if err := a.Transact(ctx, func(tx *store.Tx) error {
+			return s.Put(ctx, tx, schedule.Def{Key: "sys:x:user", Kind: "sched_other", SpecKind: schedule.Interval, Spec: "1h"})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PruneSystem(ctx, "sys:x:", []string{"sys:x:1"}); err != nil {
+			t.Fatal(err)
+		}
+		for key, want := range map[string]bool{"sys:x:1": true, "sys:x:2": false, "sys:x:user": true, "sys:start": true} {
+			_, err := a.Catalog.Schedule.Get(ctx, key)
+			if got := err == nil; got != want {
+				t.Errorf("%s kept = %v (%v), want %v", key, got, err, want)
+			}
+		}
 	})
 }

@@ -14,10 +14,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
@@ -324,40 +322,6 @@ func (_u *IndexerUpdate) SetState(v *IndexerState) *IndexerUpdate {
 	return _u.SetStateID(v.ID)
 }
 
-// SetScheduleID sets the "schedule" edge to the IndexerSchedule entity by ID.
-func (_u *IndexerUpdate) SetScheduleID(id int) *IndexerUpdate {
-	_u.mutation.SetScheduleID(id)
-	return _u
-}
-
-// SetNillableScheduleID sets the "schedule" edge to the IndexerSchedule entity by ID if the given value is not nil.
-func (_u *IndexerUpdate) SetNillableScheduleID(id *int) *IndexerUpdate {
-	if id != nil {
-		_u = _u.SetScheduleID(*id)
-	}
-	return _u
-}
-
-// SetSchedule sets the "schedule" edge to the IndexerSchedule entity.
-func (_u *IndexerUpdate) SetSchedule(v *IndexerSchedule) *IndexerUpdate {
-	return _u.SetScheduleID(v.ID)
-}
-
-// AddUsageIDs adds the "usage" edge to the IndexerUsage entity by IDs.
-func (_u *IndexerUpdate) AddUsageIDs(ids ...int) *IndexerUpdate {
-	_u.mutation.AddUsageIDs(ids...)
-	return _u
-}
-
-// AddUsage adds the "usage" edges to the IndexerUsage entity.
-func (_u *IndexerUpdate) AddUsage(v ...*IndexerUsage) *IndexerUpdate {
-	ids := make([]int, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddUsageIDs(ids...)
-}
-
 // AddReleaseIDs adds the "releases" edge to the IndexerDiscoveredRelease entity by IDs.
 func (_u *IndexerUpdate) AddReleaseIDs(ids ...int) *IndexerUpdate {
 	_u.mutation.AddReleaseIDs(ids...)
@@ -397,33 +361,6 @@ func (_u *IndexerUpdate) Mutation() *IndexerMutation {
 func (_u *IndexerUpdate) ClearState() *IndexerUpdate {
 	_u.mutation.ClearState()
 	return _u
-}
-
-// ClearSchedule clears the "schedule" edge to the IndexerSchedule entity.
-func (_u *IndexerUpdate) ClearSchedule() *IndexerUpdate {
-	_u.mutation.ClearSchedule()
-	return _u
-}
-
-// ClearUsage clears all "usage" edges to the IndexerUsage entity.
-func (_u *IndexerUpdate) ClearUsage() *IndexerUpdate {
-	_u.mutation.ClearUsage()
-	return _u
-}
-
-// RemoveUsageIDs removes the "usage" edge to IndexerUsage entities by IDs.
-func (_u *IndexerUpdate) RemoveUsageIDs(ids ...int) *IndexerUpdate {
-	_u.mutation.RemoveUsageIDs(ids...)
-	return _u
-}
-
-// RemoveUsage removes "usage" edges to IndexerUsage entities.
-func (_u *IndexerUpdate) RemoveUsage(v ...*IndexerUsage) *IndexerUpdate {
-	ids := make([]int, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveUsageIDs(ids...)
 }
 
 // ClearReleases clears all "releases" edges to the IndexerDiscoveredRelease entity.
@@ -646,80 +583,6 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexerstate.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.ScheduleCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   indexer.ScheduleTable,
-			Columns: []string{indexer.ScheduleColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerschedule.FieldID, field.TypeInt),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ScheduleIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   indexer.ScheduleTable,
-			Columns: []string{indexer.ScheduleColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerschedule.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.UsageCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   indexer.UsageTable,
-			Columns: []string{indexer.UsageColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerusage.FieldID, field.TypeInt),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedUsageIDs(); len(nodes) > 0 && !_u.mutation.UsageCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   indexer.UsageTable,
-			Columns: []string{indexer.UsageColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerusage.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.UsageIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   indexer.UsageTable,
-			Columns: []string{indexer.UsageColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerusage.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1127,40 +990,6 @@ func (_u *IndexerUpdateOne) SetState(v *IndexerState) *IndexerUpdateOne {
 	return _u.SetStateID(v.ID)
 }
 
-// SetScheduleID sets the "schedule" edge to the IndexerSchedule entity by ID.
-func (_u *IndexerUpdateOne) SetScheduleID(id int) *IndexerUpdateOne {
-	_u.mutation.SetScheduleID(id)
-	return _u
-}
-
-// SetNillableScheduleID sets the "schedule" edge to the IndexerSchedule entity by ID if the given value is not nil.
-func (_u *IndexerUpdateOne) SetNillableScheduleID(id *int) *IndexerUpdateOne {
-	if id != nil {
-		_u = _u.SetScheduleID(*id)
-	}
-	return _u
-}
-
-// SetSchedule sets the "schedule" edge to the IndexerSchedule entity.
-func (_u *IndexerUpdateOne) SetSchedule(v *IndexerSchedule) *IndexerUpdateOne {
-	return _u.SetScheduleID(v.ID)
-}
-
-// AddUsageIDs adds the "usage" edge to the IndexerUsage entity by IDs.
-func (_u *IndexerUpdateOne) AddUsageIDs(ids ...int) *IndexerUpdateOne {
-	_u.mutation.AddUsageIDs(ids...)
-	return _u
-}
-
-// AddUsage adds the "usage" edges to the IndexerUsage entity.
-func (_u *IndexerUpdateOne) AddUsage(v ...*IndexerUsage) *IndexerUpdateOne {
-	ids := make([]int, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddUsageIDs(ids...)
-}
-
 // AddReleaseIDs adds the "releases" edge to the IndexerDiscoveredRelease entity by IDs.
 func (_u *IndexerUpdateOne) AddReleaseIDs(ids ...int) *IndexerUpdateOne {
 	_u.mutation.AddReleaseIDs(ids...)
@@ -1200,33 +1029,6 @@ func (_u *IndexerUpdateOne) Mutation() *IndexerMutation {
 func (_u *IndexerUpdateOne) ClearState() *IndexerUpdateOne {
 	_u.mutation.ClearState()
 	return _u
-}
-
-// ClearSchedule clears the "schedule" edge to the IndexerSchedule entity.
-func (_u *IndexerUpdateOne) ClearSchedule() *IndexerUpdateOne {
-	_u.mutation.ClearSchedule()
-	return _u
-}
-
-// ClearUsage clears all "usage" edges to the IndexerUsage entity.
-func (_u *IndexerUpdateOne) ClearUsage() *IndexerUpdateOne {
-	_u.mutation.ClearUsage()
-	return _u
-}
-
-// RemoveUsageIDs removes the "usage" edge to IndexerUsage entities by IDs.
-func (_u *IndexerUpdateOne) RemoveUsageIDs(ids ...int) *IndexerUpdateOne {
-	_u.mutation.RemoveUsageIDs(ids...)
-	return _u
-}
-
-// RemoveUsage removes "usage" edges to IndexerUsage entities.
-func (_u *IndexerUpdateOne) RemoveUsage(v ...*IndexerUsage) *IndexerUpdateOne {
-	ids := make([]int, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveUsageIDs(ids...)
 }
 
 // ClearReleases clears all "releases" edges to the IndexerDiscoveredRelease entity.
@@ -1479,80 +1281,6 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexerstate.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.ScheduleCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   indexer.ScheduleTable,
-			Columns: []string{indexer.ScheduleColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerschedule.FieldID, field.TypeInt),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ScheduleIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   indexer.ScheduleTable,
-			Columns: []string{indexer.ScheduleColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerschedule.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.UsageCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   indexer.UsageTable,
-			Columns: []string{indexer.UsageColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerusage.FieldID, field.TypeInt),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedUsageIDs(); len(nodes) > 0 && !_u.mutation.UsageCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   indexer.UsageTable,
-			Columns: []string{indexer.UsageColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerusage.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.UsageIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   indexer.UsageTable,
-			Columns: []string{indexer.UsageColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerusage.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

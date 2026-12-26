@@ -52,10 +52,6 @@ const (
 	FieldSettings = "settings"
 	// EdgeState holds the string denoting the state edge name in mutations.
 	EdgeState = "state"
-	// EdgeSchedule holds the string denoting the schedule edge name in mutations.
-	EdgeSchedule = "schedule"
-	// EdgeUsage holds the string denoting the usage edge name in mutations.
-	EdgeUsage = "usage"
 	// EdgeReleases holds the string denoting the releases edge name in mutations.
 	EdgeReleases = "releases"
 	// EdgeSearches holds the string denoting the searches edge name in mutations.
@@ -69,20 +65,6 @@ const (
 	StateInverseTable = "indexer_states"
 	// StateColumn is the table column denoting the state relation/edge.
 	StateColumn = "indexer_id"
-	// ScheduleTable is the table that holds the schedule relation/edge.
-	ScheduleTable = "indexer_schedules"
-	// ScheduleInverseTable is the table name for the IndexerSchedule entity.
-	// It exists in this package in order to avoid circular dependency with the "indexerschedule" package.
-	ScheduleInverseTable = "indexer_schedules"
-	// ScheduleColumn is the table column denoting the schedule relation/edge.
-	ScheduleColumn = "indexer_id"
-	// UsageTable is the table that holds the usage relation/edge.
-	UsageTable = "indexer_usages"
-	// UsageInverseTable is the table name for the IndexerUsage entity.
-	// It exists in this package in order to avoid circular dependency with the "indexerusage" package.
-	UsageInverseTable = "indexer_usages"
-	// UsageColumn is the table column denoting the usage relation/edge.
-	UsageColumn = "indexer_id"
 	// ReleasesTable is the table that holds the releases relation/edge.
 	ReleasesTable = "indexer_discovered_releases"
 	// ReleasesInverseTable is the table name for the IndexerDiscoveredRelease entity.
@@ -267,27 +249,6 @@ func ByStateField(field string, opts ...sql.OrderTermOption) OrderOption {
 	}
 }
 
-// ByScheduleField orders the results by schedule field.
-func ByScheduleField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newScheduleStep(), sql.OrderByField(field, opts...))
-	}
-}
-
-// ByUsageCount orders the results by usage count.
-func ByUsageCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newUsageStep(), opts...)
-	}
-}
-
-// ByUsage orders the results by usage terms.
-func ByUsage(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newUsageStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
 // ByReleasesCount orders the results by releases count.
 func ByReleasesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -320,20 +281,6 @@ func newStateStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(StateInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, StateTable, StateColumn),
-	)
-}
-func newScheduleStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(ScheduleInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, ScheduleTable, ScheduleColumn),
-	)
-}
-func newUsageStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(UsageInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, UsageTable, UsageColumn),
 	)
 }
 func newReleasesStep() *sqlgraph.Step {

@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -83,12 +82,6 @@ func (tvImportRecoveryArgs) Kind() string { return "tv_import_recovery" }
 
 func (tvImportRecoveryArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: tvQueue, MaxAttempts: 1, UniqueOpts: indexerPendingUnique()}
-}
-
-func (app *App) scheduleTVImportRecovery() {
-	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(river.PeriodicInterval(time.Minute),
-		func() (river.JobArgs, *river.InsertOpts) { return tvImportRecoveryArgs{}, nil },
-		&river.PeriodicJobOpts{RunOnStart: true}))
 }
 
 // tvImportRecoveryWorker blocks imports whose job River discarded. River owns

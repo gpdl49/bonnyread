@@ -11,7 +11,6 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 )
 
@@ -66,17 +65,13 @@ type Indexer struct {
 type IndexerEdges struct {
 	// State holds the value of the state edge.
 	State *IndexerState `json:"state,omitempty"`
-	// Schedule holds the value of the schedule edge.
-	Schedule *IndexerSchedule `json:"schedule,omitempty"`
-	// Usage holds the value of the usage edge.
-	Usage []*IndexerUsage `json:"usage,omitempty"`
 	// Releases holds the value of the releases edge.
 	Releases []*IndexerDiscoveredRelease `json:"releases,omitempty"`
 	// Searches holds the value of the searches edge.
 	Searches []*IndexerSearch `json:"searches,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes [3]bool
 }
 
 // StateOrErr returns the State value or an error if the edge
@@ -90,30 +85,10 @@ func (e IndexerEdges) StateOrErr() (*IndexerState, error) {
 	return nil, &NotLoadedError{edge: "state"}
 }
 
-// ScheduleOrErr returns the Schedule value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e IndexerEdges) ScheduleOrErr() (*IndexerSchedule, error) {
-	if e.Schedule != nil {
-		return e.Schedule, nil
-	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: indexerschedule.Label}
-	}
-	return nil, &NotLoadedError{edge: "schedule"}
-}
-
-// UsageOrErr returns the Usage value or an error if the edge
-// was not loaded in eager-loading.
-func (e IndexerEdges) UsageOrErr() ([]*IndexerUsage, error) {
-	if e.loadedTypes[2] {
-		return e.Usage, nil
-	}
-	return nil, &NotLoadedError{edge: "usage"}
-}
-
 // ReleasesOrErr returns the Releases value or an error if the edge
 // was not loaded in eager-loading.
 func (e IndexerEdges) ReleasesOrErr() ([]*IndexerDiscoveredRelease, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[1] {
 		return e.Releases, nil
 	}
 	return nil, &NotLoadedError{edge: "releases"}
@@ -122,7 +97,7 @@ func (e IndexerEdges) ReleasesOrErr() ([]*IndexerDiscoveredRelease, error) {
 // SearchesOrErr returns the Searches value or an error if the edge
 // was not loaded in eager-loading.
 func (e IndexerEdges) SearchesOrErr() ([]*IndexerSearch, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[2] {
 		return e.Searches, nil
 	}
 	return nil, &NotLoadedError{edge: "searches"}
@@ -298,16 +273,6 @@ func (_m *Indexer) Value(name string) (ent.Value, error) {
 // QueryState queries the "state" edge of the Indexer entity.
 func (_m *Indexer) QueryState() *IndexerStateQuery {
 	return NewIndexerClient(_m.config).QueryState(_m)
-}
-
-// QuerySchedule queries the "schedule" edge of the Indexer entity.
-func (_m *Indexer) QuerySchedule() *IndexerScheduleQuery {
-	return NewIndexerClient(_m.config).QuerySchedule(_m)
-}
-
-// QueryUsage queries the "usage" edge of the Indexer entity.
-func (_m *Indexer) QueryUsage() *IndexerUsageQuery {
-	return NewIndexerClient(_m.config).QueryUsage(_m)
 }
 
 // QueryReleases queries the "releases" edge of the Indexer entity.
