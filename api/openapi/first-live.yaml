@@ -1334,6 +1334,100 @@ paths:
               schema: {$ref: '#/components/schemas/TVWantedPage'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/wanted/missing:
+    get:
+      operationId: listWantedMissing
+      tags: [Wanted]
+      summary: List missing items per slot
+      description: >
+        Monitored, released (item, slot) pairs without complete coverage, from the unified catalog
+        (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot
+        (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by
+        hand on another title is not listed (DOM-054). Movies are released on their catalog release date,
+        shifted by the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the
+        caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
+      x-permission: library:read
+      parameters:
+        - $ref: '#/components/parameters/WantedMediaKind'
+        - $ref: '#/components/parameters/WantedSlot'
+        - $ref: '#/components/parameters/WantedTitleID'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of missing (item, slot) pairs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WantedPage'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/wanted/cutoff-unmet:
+    get:
+      operationId: listWantedCutoffUnmet
+      tags: [Wanted]
+      summary: List items whose files have not met the profile cutoff
+      description: >
+        Monitored, completely covered (item, slot) pairs with a present file below the title slot's quality
+        profile cutoff (`cutoff_unmet`) or below its custom-format cutoff score (`cf_below_cutoff`), evaluated per
+        file (DOM-088, 04-evaluation.md EVL-065). Ordered and paged like `listWantedMissing`.
+      x-permission: library:read
+      parameters:
+        - $ref: '#/components/parameters/WantedMediaKind'
+        - $ref: '#/components/parameters/WantedSlot'
+        - $ref: '#/components/parameters/WantedTitleID'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of cutoff-unmet (item, slot) pairs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WantedPage'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/availability:
+    get:
+      operationId: getLibraryAvailability
+      tags: [Wanted]
+      summary: Compute availability of a series or movie in one slot
+      description: >
+        `Availability(target, scope, slot)` of DOM-090. Name exactly one of `seriesId` and `itemId`; `seasonId`
+        narrows a series to those seasons. `total` counts the target's catalog members in scope (specials only
+        with include_specials: the parameter when given, else the title's flag), `released` those released,
+        `covered` those whose item slot has complete coverage. `status` is `none` (covered = 0), `complete`
+        (covered = total), `caught_up` (every released member covered) or `partial`. Neither or both targets,
+        or `seasonId` with `itemId`, returns 422 `validation_failed`; an unknown or out-of-scope target 404.
+      x-permission: library:read
+      parameters:
+        - name: slot
+          in: query
+          required: true
+          schema: {type: string, minLength: 1}
+        - name: seriesId
+          in: query
+          schema: {$ref: '#/components/schemas/TVCatalogID'}
+        - name: itemId
+          in: query
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: seasonId
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 100
+            items: {$ref: '#/components/schemas/TVCatalogID'}
+        - name: includeSpecials
+          in: query
+          schema: {type: boolean}
+      responses:
+        '200':
+          description: The availability.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Availability'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches:
     parameters:
       - $ref: '#/components/parameters/TVSeriesID'
@@ -5160,6 +5254,22 @@ components:
       in: header
       required: true
       schema: {type: string, minLength: 1, maxLength: 255, pattern: '^[ -~]+$'}
+    WantedMediaKind:
+      name: mediaKind
+      in: query
+      required: true
+      description: The media kind to list; the caller needs library:read for it.
+      schema: {type: string, enum: [tv, movie], x-enum-varnames: [WantedKindTv, WantedKindMovie]}
+    WantedSlot:
+      name: slot
+      in: query
+      description: Only this slot definition.
+      schema: {type: string, minLength: 1}
+    WantedTitleID:
+      name: titleId
+      in: query
+      description: Only this library title.
+      schema: {type: string, pattern: '^[1-9][0-9]*$'}
     Limit:
       name: limit
       in: query
@@ -6095,6 +6205,64 @@ components:
       required: [monitored]
       properties:
         monitored: {type: boolean}
+    WantedPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/WantedItem'}
+        nextCursor:
+          type: [string, 'null']
+    WantedItem:
+      type: object
+      required: [itemSlotId, itemId, titleId, slot, mediaKind, itemKind, title, coverage, reasons]
+      properties:
+        itemSlotId: {type: string}
+        itemId: {type: string}
+        titleId: {type: string}
+        slot: {type: string, description: The slot definition ID.}
+        mediaKind:
+          type: string
+          enum: [tv, movie, music, book, adult, comic]
+          x-enum-varnames: [WantedMediaTV, WantedMediaMovie, WantedMediaMusic, WantedMediaBook, WantedMediaAdult, WantedMediaComic]
+        itemKind:
+          type: string
+          enum: [episode, movie, album, book, scene, adult_movie, issue]
+          x-enum-varnames: [WantedItemEpisode, WantedItemMovie, WantedItemAlbum, WantedItemBook, WantedItemScene, WantedItemAdultMovie, WantedItemIssue]
+        title: {type: string}
+        releaseAt: {type: string, format: date-time, description: The catalog release instant.}
+        releasedAt:
+          type: string
+          format: date-time
+          description: When the item met its kind's release condition (an episode after its runtime).
+        coverage:
+          type: string
+          enum: [none, partial, complete]
+          x-enum-varnames: [WantedCoverageNone, WantedCoveragePartial, WantedCoverageComplete]
+        reasons:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [missing, cutoff_unmet, cf_below_cutoff]
+            x-enum-varnames: [WantedReasonMissing, WantedReasonCutoffUnmet, WantedReasonFormatBelowCutoff]
+        seriesId: {$ref: '#/components/schemas/TVCatalogID'}
+        seriesTitle: {type: string}
+        seasonNumber: {type: integer, minimum: 0}
+        episodeNumber: {type: integer, minimum: 0}
+        airDate: {type: string, format: date}
+    Availability:
+      type: object
+      required: [total, released, covered, status]
+      properties:
+        total: {type: integer, minimum: 0}
+        released: {type: integer, minimum: 0}
+        covered: {type: integer, minimum: 0}
+        status:
+          type: string
+          enum: [none, partial, caught_up, complete]
+          x-enum-varnames: [AvailabilityNone, AvailabilityPartial, AvailabilityCaughtUp, AvailabilityComplete]
     TVWantedPage:
       type: object
       required: [items, nextCursor]

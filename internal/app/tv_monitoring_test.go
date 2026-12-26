@@ -74,6 +74,33 @@ func checkTVMonitoringAndWanted(t *testing.T, database store.DatabaseConfig) {
 	if rows := wanted(); len(rows) != 1 || rows[0].Episode.Id != pilot.Id || rows[0].SeriesTitle != "Quiet Harbor" {
 		t.Fatalf("unexpected wanted list: %+v", rows)
 	}
+	// The cross-kind missing list and availability read the same query
+	// (DOM-088, DOM-090).
+	w := h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=tv", "", owner)
+	h.expect(w, http.StatusOK, "")
+	if rows := decode[gen.WantedPage](t, w).Items; len(rows) != 1 || rows[0].ItemId != pilot.Id ||
+		rows[0].Reasons[0] != gen.WantedReasonMissing || rows[0].SeriesTitle == nil || *rows[0].SeriesTitle != "Quiet Harbor" ||
+		rows[0].Slot != tvMonitoringSlotID || rows[0].MediaKind != gen.WantedMediaTV {
+		t.Fatalf("unexpected missing list: %+v", rows)
+	}
+	w = h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=movie", "", owner)
+	h.expect(w, http.StatusOK, "")
+	if rows := decode[gen.WantedPage](t, w).Items; len(rows) != 0 {
+		t.Fatalf("movie missing list = %+v", rows)
+	}
+	w = h.send(http.MethodGet, "/api/v1/wanted/cutoff-unmet?mediaKind=tv", "", owner)
+	h.expect(w, http.StatusOK, "")
+	w = h.send(http.MethodGet, "/api/v1/wanted/missing?mediaKind=tv&cursor=bm9wZQ", "", owner)
+	h.expect(w, http.StatusBadRequest, "cursor_mismatch")
+	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tvMonitoringSlotID+"&seriesId="+strconv.FormatInt(series.ID, 10), "", owner)
+	h.expect(w, http.StatusOK, "")
+	if got := decode[gen.Availability](t, w); got != (gen.Availability{Total: 2, Released: 1, Covered: 0, Status: gen.AvailabilityNone}) {
+		t.Fatalf("availability = %+v", got)
+	}
+	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tvMonitoringSlotID, "", owner)
+	h.expect(w, http.StatusUnprocessableEntity, "validation_failed")
+	w = h.send(http.MethodGet, "/api/v1/library/availability?slot="+tvMonitoringSlotID+"&seriesId=999999", "", owner)
+	h.expect(w, http.StatusNotFound, "not_found")
 	h.reopen()
 	if rows := wanted(); len(rows) != 1 || !rows[0].Episode.Monitored {
 		t.Fatalf("monitoring did not survive restart: %+v", rows)

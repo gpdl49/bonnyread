@@ -932,6 +932,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wanted/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List missing items per slot
+         * @description Monitored, released (item, slot) pairs without complete coverage, from the unified catalog (02-domain-model.md DOM-087, DOM-088). Monitoring requires both the item slot and its title slot (DOM-086). TV specials count only on a title with `includeSpecials` (DOM-053); a special monitored by hand on another title is not listed (DOM-054). Movies are released on their catalog release date, shifted by the movie availability delay (DOM-089). Rows are ordered by item slot and limited to the caller's library groups. A cursor is bound to its list and filter; another returns 400 `cursor_mismatch`.
+         */
+        get: operations["listWantedMissing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wanted/cutoff-unmet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List items whose files have not met the profile cutoff
+         * @description Monitored, completely covered (item, slot) pairs with a present file below the title slot's quality profile cutoff (`cutoff_unmet`) or below its custom-format cutoff score (`cf_below_cutoff`), evaluated per file (DOM-088, 04-evaluation.md EVL-065). Ordered and paged like `listWantedMissing`.
+         */
+        get: operations["listWantedCutoffUnmet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compute availability of a series or movie in one slot
+         * @description `Availability(target, scope, slot)` of DOM-090. Name exactly one of `seriesId` and `itemId`; `seasonId` narrows a series to those seasons. `total` counts the target's catalog members in scope (specials only with include_specials: the parameter when given, else the title's flag), `released` those released, `covered` those whose item slot has complete coverage. `status` is `none` (covered = 0), `complete` (covered = total), `caught_up` (every released member covered) or `partial`. Neither or both targets, or `seasonId` with `itemId`, returns 422 `validation_failed`; an unknown or out-of-scope target 404.
+         */
+        get: operations["getLibraryAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches": {
         parameters: {
             query?: never;
@@ -4055,6 +4115,48 @@ export interface components {
         SetTVEpisodeMonitoring: {
             monitored: boolean;
         };
+        WantedPage: {
+            items: components["schemas"]["WantedItem"][];
+            nextCursor: string | null;
+        };
+        WantedItem: {
+            itemSlotId: string;
+            itemId: string;
+            titleId: string;
+            /** @description The slot definition ID. */
+            slot: string;
+            /** @enum {string} */
+            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            /** @enum {string} */
+            itemKind: "episode" | "movie" | "album" | "book" | "scene" | "adult_movie" | "issue";
+            title: string;
+            /**
+             * Format: date-time
+             * @description The catalog release instant.
+             */
+            releaseAt?: string;
+            /**
+             * Format: date-time
+             * @description When the item met its kind's release condition (an episode after its runtime).
+             */
+            releasedAt?: string;
+            /** @enum {string} */
+            coverage: "none" | "partial" | "complete";
+            reasons: ("missing" | "cutoff_unmet" | "cf_below_cutoff")[];
+            seriesId?: components["schemas"]["TVCatalogID"];
+            seriesTitle?: string;
+            seasonNumber?: number;
+            episodeNumber?: number;
+            /** Format: date */
+            airDate?: string;
+        };
+        Availability: {
+            total: number;
+            released: number;
+            covered: number;
+            /** @enum {string} */
+            status: "none" | "partial" | "caught_up" | "complete";
+        };
         TVWantedPage: {
             items: components["schemas"]["TVWantedEpisode"][];
             nextCursor: string | null;
@@ -6589,6 +6691,12 @@ export interface components {
         IfMatch: string;
         IdempotencyKey: string;
         RequiredIdempotencyKey: string;
+        /** @description The media kind to list; the caller needs library:read for it. */
+        WantedMediaKind: "tv" | "movie";
+        /** @description Only this slot definition. */
+        WantedSlot: string;
+        /** @description Only this library title. */
+        WantedTitleID: string;
         Limit: number;
         Cursor: string;
     };
@@ -7944,6 +8052,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TVWantedPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWantedMissing: {
+        parameters: {
+            query: {
+                /** @description The media kind to list; the caller needs library:read for it. */
+                mediaKind: components["parameters"]["WantedMediaKind"];
+                /** @description Only this slot definition. */
+                slot?: components["parameters"]["WantedSlot"];
+                /** @description Only this library title. */
+                titleId?: components["parameters"]["WantedTitleID"];
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of missing (item, slot) pairs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WantedPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listWantedCutoffUnmet: {
+        parameters: {
+            query: {
+                /** @description The media kind to list; the caller needs library:read for it. */
+                mediaKind: components["parameters"]["WantedMediaKind"];
+                /** @description Only this slot definition. */
+                slot?: components["parameters"]["WantedSlot"];
+                /** @description Only this library title. */
+                titleId?: components["parameters"]["WantedTitleID"];
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of cutoff-unmet (item, slot) pairs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WantedPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getLibraryAvailability: {
+        parameters: {
+            query: {
+                slot: string;
+                seriesId?: components["schemas"]["TVCatalogID"];
+                itemId?: string;
+                seasonId?: components["schemas"]["TVCatalogID"][];
+                includeSpecials?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The availability. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
                 };
             };
             default: components["responses"]["Problem"];

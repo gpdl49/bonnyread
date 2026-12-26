@@ -2,11 +2,9 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/oapi-codegen/nullable"
@@ -25,7 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/wanted"
 )
 
 func tvCatalogID(value string) (int64, error) {
@@ -292,61 +290,35 @@ func tvEpisodeBody(now time.Time, row *ent.Item, info *ent.EpisodeInfo, slot *en
 	return episode
 }
 
+// listTVWanted lists missing episodes of the TV monitoring slot. It keeps
+// its contract and reads the shared missing query (DOM-088).
 func (app *App) listTVWanted(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	if err := authorizeTarget(ctx, "library:read", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
-	const scope = "tv-wanted\x00"
-	limit := call.Limit
-	if limit < 1 || limit > 500 {
-		limit = 50
+	roots, err := wantedRoots(ctx, app.store.Catalog, httpapi.KindTV)
+	if err != nil {
+		return httpapi.Reply{}, err
 	}
-	var after int64
-	if call.Cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(call.Cursor)
-		value, found := strings.CutPrefix(string(raw), scope)
-		id, parseErr := strconv.ParseInt(value, 10, 64)
-		if err != nil || !found || parseErr != nil || id <= 0 {
-			return httpapi.Reply{}, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this list.")
-		}
-		after = id
+	page, err := app.wantedQueries(app.store.Catalog).Missing(ctx, wanted.Filter{MediaKind: httpapi.KindTV,
+		SlotDefinitionID: tvMonitoringSlotID, RootFolderIDs: roots, Limit: call.Limit, Cursor: call.Cursor})
+	if errors.Is(err, wanted.ErrCursor) {
+		return httpapi.Reply{}, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this list.")
 	}
-	result := gen.TVWantedPage{Items: []gen.TVWantedEpisode{}, NextCursor: nullable.NewNullNullable[string]()}
-	now := app.clock()
-	var last int64
-	const batchSize = 100
-	for {
-		rows, err := app.store.Catalog.ItemSlot.Query().Where(itemslot.IDGT(after), itemslot.SlotDefinitionIDEQ(tvMonitoringSlotID),
-			itemslot.MonitoredEQ(true), itemslot.CoverageNEQ(itemslot.CoverageComplete), itemslot.HasTitleSlotWith(titleslot.MonitoredEQ(true)),
-			itemslot.HasItemWith(item.CatalogStateEQ(item.CatalogStateComplete), item.ReleaseAtLTE(now))).
-			WithTitleSlot(withTVTitle).WithItem(func(query *ent.ItemQuery) {
-			query.WithEpisodeInfo(func(info *ent.EpisodeInfoQuery) {
-				info.WithSeason(func(season *ent.EntityQuery) { season.WithParent() })
-			})
-		}).Order(itemslot.ByID()).Limit(batchSize).All(ctx)
-		if err != nil {
-			return httpapi.Reply{}, err
-		}
-		for _, slot := range rows {
-			after = slot.ID
-			row := slot.Edges.Item
-			info := row.Edges.EpisodeInfo
-			episode := tvEpisodeBody(now, row, info, slot)
-			if !episode.Wanted {
-				continue
-			}
-			if len(result.Items) == limit {
-				cursor := base64.RawURLEncoding.EncodeToString([]byte(scope + strconv.FormatInt(last, 10)))
-				result.NextCursor = nullable.NewNullableWithValue(cursor)
-				return response(http.StatusOK, result)
-			}
-			series := info.Edges.Season.Edges.Parent
-			result.Items = append(result.Items, gen.TVWantedEpisode{SeriesId: strconv.FormatInt(series.ID, 10),
-				SeriesTitle: series.Title, SeasonNumber: info.SeasonNumber, Episode: episode})
-			last = slot.ID
-		}
-		if len(rows) < batchSize {
-			return response(http.StatusOK, result)
-		}
+	if err != nil {
+		return httpapi.Reply{}, err
 	}
+	result := gen.TVWantedPage{Items: make([]gen.TVWantedEpisode, 0, len(page.Items)), NextCursor: nullable.NewNullNullable[string]()}
+	if page.NextCursor != "" {
+		result.NextCursor = nullable.NewNullableWithValue(page.NextCursor)
+	}
+	for _, row := range page.Items {
+		coverage := gen.TVEpisodeCoverage(row.Coverage)
+		result.Items = append(result.Items, gen.TVWantedEpisode{SeriesId: strconv.FormatInt(row.SeriesID, 10),
+			SeriesTitle: row.SeriesTitle, SeasonNumber: valueOf(row.SeasonNumber), Episode: gen.TVEpisode{
+				Id: strconv.FormatInt(row.ItemID, 10), Title: row.ItemTitle, Number: valueOf(row.EpisodeNumber),
+				AbsoluteNumber: row.AbsoluteNumber, AirDate: row.AirDate, ReleaseAt: row.ReleaseAt,
+				Monitored: row.Monitored, Coverage: &coverage, Wanted: true}})
+	}
+	return response(http.StatusOK, result)
 }

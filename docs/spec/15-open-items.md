@@ -801,6 +801,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-054 (design/library.md §4.1, reconciled with O2).
 - Used by: 02-domain-model.md.
+- Status (2026-12-26): implemented in the derived queries (`internal/wanted`): a season-0 episode counts in `missing` and availability only when `Title.include_specials` is set (DOM-053), so a hand-monitored special elsewhere is neither listed by `GET /api/v1/wanted/missing` nor a backlog candidate. Tests: `internal/wanted` on SQLite and PostgreSQL.
 
 **OPN-129** (MUST) Auto-unmonitor on delete default. The setting `library.unmonitor_on_delete` defaults to off; when on, deleting the last covering file of an ItemSlot unmonitors it, except for deletion reasons `upgrade`, `manual_override` and `missing_from_disk`.
 - Question: off by default?
@@ -813,6 +814,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-089 (O3; Radarr `Movie.cs`).
 - Used by: 02-domain-model.md.
+- Status (2026-12-26): partial. The movie `released` predicate (`internal/wanted`) takes the delay as a parameter, currently always 0 because the `library.movie_availability_delay_days` setting is not stored yet. `MovieInfo` (in-cinemas, digital and physical dates, status) and `TitleSlot.minimum_availability` are not modelled either, so a movie counts as released on the date of its catalog `release_at`, and one without a date counts as announced. DOM-089 is met only once those fields exist.
 
 #### 10.7 Metadata
 
