@@ -345,6 +345,18 @@ func (f EventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EventMutation", m)
 }
 
+// The ExclusionFunc type is an adapter to allow the use of ordinary
+// function as Exclusion mutator.
+type ExclusionFunc func(context.Context, *ent.ExclusionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ExclusionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ExclusionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExclusionMutation", m)
+}
+
 // The ExternalIDFunc type is an adapter to allow the use of ordinary
 // function as ExternalID mutator.
 type ExternalIDFunc func(context.Context, *ent.ExternalIDMutation) (ent.Value, error)
@@ -453,6 +465,18 @@ func (f IdentitySettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.V
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IdentitySettingsMutation", m)
 }
 
+// The ImportListFunc type is an adapter to allow the use of ordinary
+// function as ImportList mutator.
+type ImportListFunc func(context.Context, *ent.ImportListMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ImportListFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ImportListMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ImportListMutation", m)
+}
+
 // The IndexerFunc type is an adapter to allow the use of ordinary
 // function as Indexer mutator.
 type IndexerFunc func(context.Context, *ent.IndexerMutation) (ent.Value, error)
@@ -511,6 +535,30 @@ func (f IndexerStateFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerStateMutation", m)
+}
+
+// The IntentFunc type is an adapter to allow the use of ordinary
+// function as Intent mutator.
+type IntentFunc func(context.Context, *ent.IntentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IntentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IntentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IntentMutation", m)
+}
+
+// The IntentScopeFunc type is an adapter to allow the use of ordinary
+// function as IntentScope mutator.
+type IntentScopeFunc func(context.Context, *ent.IntentScopeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IntentScopeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IntentScopeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IntentScopeMutation", m)
 }
 
 // The IrcChannelFunc type is an adapter to allow the use of ordinary

@@ -70,6 +70,8 @@ type Tx struct {
 	EvaluationSettings *EvaluationSettingsClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
+	// Exclusion is the client for interacting with the Exclusion builders.
+	Exclusion *ExclusionClient
 	// ExternalID is the client for interacting with the ExternalID builders.
 	ExternalID *ExternalIDClient
 	// Follow is the client for interacting with the Follow builders.
@@ -88,6 +90,8 @@ type Tx struct {
 	Identity *IdentityClient
 	// IdentitySettings is the client for interacting with the IdentitySettings builders.
 	IdentitySettings *IdentitySettingsClient
+	// ImportList is the client for interacting with the ImportList builders.
+	ImportList *ImportListClient
 	// Indexer is the client for interacting with the Indexer builders.
 	Indexer *IndexerClient
 	// IndexerDiscoveredRelease is the client for interacting with the IndexerDiscoveredRelease builders.
@@ -98,6 +102,10 @@ type Tx struct {
 	IndexerSession *IndexerSessionClient
 	// IndexerState is the client for interacting with the IndexerState builders.
 	IndexerState *IndexerStateClient
+	// Intent is the client for interacting with the Intent builders.
+	Intent *IntentClient
+	// IntentScope is the client for interacting with the IntentScope builders.
+	IntentScope *IntentScopeClient
 	// IrcChannel is the client for interacting with the IrcChannel builders.
 	IrcChannel *IrcChannelClient
 	// IrcNetwork is the client for interacting with the IrcNetwork builders.
@@ -401,6 +409,7 @@ func (tx *Tx) init() {
 	tx.EpisodeInfo = NewEpisodeInfoClient(tx.config)
 	tx.EvaluationSettings = NewEvaluationSettingsClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
+	tx.Exclusion = NewExclusionClient(tx.config)
 	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
 	tx.ForwardAuthSettings = NewForwardAuthSettingsClient(tx.config)
@@ -410,11 +419,14 @@ func (tx *Tx) init() {
 	tx.HealthIssue = NewHealthIssueClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.IdentitySettings = NewIdentitySettingsClient(tx.config)
+	tx.ImportList = NewImportListClient(tx.config)
 	tx.Indexer = NewIndexerClient(tx.config)
 	tx.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(tx.config)
 	tx.IndexerSearch = NewIndexerSearchClient(tx.config)
 	tx.IndexerSession = NewIndexerSessionClient(tx.config)
 	tx.IndexerState = NewIndexerStateClient(tx.config)
+	tx.Intent = NewIntentClient(tx.config)
+	tx.IntentScope = NewIntentScopeClient(tx.config)
 	tx.IrcChannel = NewIrcChannelClient(tx.config)
 	tx.IrcNetwork = NewIrcNetworkClient(tx.config)
 	tx.Item = NewItemClient(tx.config)

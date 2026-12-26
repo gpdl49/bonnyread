@@ -40,6 +40,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
@@ -49,11 +50,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/importlist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intentscope"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
@@ -214,6 +218,7 @@ func checkColumn(t, c string) error {
 			episodeinfo.Table:              episodeinfo.ValidColumn,
 			evaluationsettings.Table:       evaluationsettings.ValidColumn,
 			event.Table:                    event.ValidColumn,
+			exclusion.Table:                exclusion.ValidColumn,
 			externalid.Table:               externalid.ValidColumn,
 			follow.Table:                   follow.ValidColumn,
 			forwardauthsettings.Table:      forwardauthsettings.ValidColumn,
@@ -223,11 +228,14 @@ func checkColumn(t, c string) error {
 			healthissue.Table:              healthissue.ValidColumn,
 			identity.Table:                 identity.ValidColumn,
 			identitysettings.Table:         identitysettings.ValidColumn,
+			importlist.Table:               importlist.ValidColumn,
 			indexer.Table:                  indexer.ValidColumn,
 			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
 			indexersearch.Table:            indexersearch.ValidColumn,
 			indexersession.Table:           indexersession.ValidColumn,
 			indexerstate.Table:             indexerstate.ValidColumn,
+			intent.Table:                   intent.ValidColumn,
+			intentscope.Table:              intentscope.ValidColumn,
 			ircchannel.Table:               ircchannel.ValidColumn,
 			ircnetwork.Table:               ircnetwork.ValidColumn,
 			item.Table:                     item.ValidColumn,

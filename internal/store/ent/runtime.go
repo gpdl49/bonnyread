@@ -33,6 +33,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
@@ -42,10 +43,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/importlist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
@@ -859,6 +862,22 @@ func init() {
 	eventDescOriginNode := eventFields[6].Descriptor()
 	// event.DefaultOriginNode holds the default value on creation for the origin_node field.
 	event.DefaultOriginNode = eventDescOriginNode.Default.(string)
+	exclusionFields := schema.Exclusion{}.Fields()
+	_ = exclusionFields
+	// exclusionDescCreatedAt is the schema descriptor for created_at field.
+	exclusionDescCreatedAt := exclusionFields[0].Descriptor()
+	// exclusion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	exclusion.DefaultCreatedAt = exclusionDescCreatedAt.Default.(func() time.Time)
+	// exclusionDescUpdatedAt is the schema descriptor for updated_at field.
+	exclusionDescUpdatedAt := exclusionFields[1].Descriptor()
+	// exclusion.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	exclusion.DefaultUpdatedAt = exclusionDescUpdatedAt.Default.(func() time.Time)
+	// exclusion.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	exclusion.UpdateDefaultUpdatedAt = exclusionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// exclusionDescNote is the schema descriptor for note field.
+	exclusionDescNote := exclusionFields[10].Descriptor()
+	// exclusion.NoteValidator is a validator for the "note" field. It is called by the builders before save.
+	exclusion.NoteValidator = exclusionDescNote.Validators[0].(func(string) error)
 	externalidFields := schema.ExternalID{}.Fields()
 	_ = externalidFields
 	// externalidDescCreatedAt is the schema descriptor for created_at field.
@@ -1131,6 +1150,64 @@ func init() {
 	identitysettingsDescID := identitysettingsFields[0].Descriptor()
 	// identitysettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	identitysettings.IDValidator = identitysettingsDescID.Validators[0].(func(string) error)
+	importlistFields := schema.ImportList{}.Fields()
+	_ = importlistFields
+	// importlistDescCreatedAt is the schema descriptor for created_at field.
+	importlistDescCreatedAt := importlistFields[0].Descriptor()
+	// importlist.DefaultCreatedAt holds the default value on creation for the created_at field.
+	importlist.DefaultCreatedAt = importlistDescCreatedAt.Default.(func() time.Time)
+	// importlistDescUpdatedAt is the schema descriptor for updated_at field.
+	importlistDescUpdatedAt := importlistFields[1].Descriptor()
+	// importlist.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	importlist.DefaultUpdatedAt = importlistDescUpdatedAt.Default.(func() time.Time)
+	// importlist.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	importlist.UpdateDefaultUpdatedAt = importlistDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// importlistDescName is the schema descriptor for name field.
+	importlistDescName := importlistFields[3].Descriptor()
+	// importlist.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	importlist.NameValidator = func() func(string) error {
+		validators := importlistDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// importlistDescProvider is the schema descriptor for provider field.
+	importlistDescProvider := importlistFields[4].Descriptor()
+	// importlist.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
+	importlist.ProviderValidator = importlistDescProvider.Validators[0].(func(string) error)
+	// importlistDescEnabled is the schema descriptor for enabled field.
+	importlistDescEnabled := importlistFields[7].Descriptor()
+	// importlist.DefaultEnabled holds the default value on creation for the enabled field.
+	importlist.DefaultEnabled = importlistDescEnabled.Default.(bool)
+	// importlistDescSyncIntervalS is the schema descriptor for sync_interval_s field.
+	importlistDescSyncIntervalS := importlistFields[8].Descriptor()
+	// importlist.DefaultSyncIntervalS holds the default value on creation for the sync_interval_s field.
+	importlist.DefaultSyncIntervalS = importlistDescSyncIntervalS.Default.(int)
+	// importlist.SyncIntervalSValidator is a validator for the "sync_interval_s" field. It is called by the builders before save.
+	importlist.SyncIntervalSValidator = importlistDescSyncIntervalS.Validators[0].(func(int) error)
+	// importlistDescSearchOnFulfil is the schema descriptor for search_on_fulfil field.
+	importlistDescSearchOnFulfil := importlistFields[11].Descriptor()
+	// importlist.DefaultSearchOnFulfil holds the default value on creation for the search_on_fulfil field.
+	importlist.DefaultSearchOnFulfil = importlistDescSearchOnFulfil.Default.(bool)
+	// importlistDescLastFetchOk is the schema descriptor for last_fetch_ok field.
+	importlistDescLastFetchOk := importlistFields[17].Descriptor()
+	// importlist.DefaultLastFetchOk holds the default value on creation for the last_fetch_ok field.
+	importlist.DefaultLastFetchOk = importlistDescLastFetchOk.Default.(bool)
+	// importlistDescLastFetchEntries is the schema descriptor for last_fetch_entries field.
+	importlistDescLastFetchEntries := importlistFields[19].Descriptor()
+	// importlist.DefaultLastFetchEntries holds the default value on creation for the last_fetch_entries field.
+	importlist.DefaultLastFetchEntries = importlistDescLastFetchEntries.Default.(int)
+	// importlist.LastFetchEntriesValidator is a validator for the "last_fetch_entries" field. It is called by the builders before save.
+	importlist.LastFetchEntriesValidator = importlistDescLastFetchEntries.Validators[0].(func(int) error)
 	indexerFields := schema.Indexer{}.Fields()
 	_ = indexerFields
 	// indexerDescName is the schema descriptor for name field.
@@ -1263,6 +1340,44 @@ func init() {
 	indexerstateDescDefinitionUsed := indexerstateFields[8].Descriptor()
 	// indexerstate.DefaultDefinitionUsed holds the default value on creation for the definition_used field.
 	indexerstate.DefaultDefinitionUsed = indexerstateDescDefinitionUsed.Default.(string)
+	intentFields := schema.Intent{}.Fields()
+	_ = intentFields
+	// intentDescCreatedAt is the schema descriptor for created_at field.
+	intentDescCreatedAt := intentFields[0].Descriptor()
+	// intent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	intent.DefaultCreatedAt = intentDescCreatedAt.Default.(func() time.Time)
+	// intentDescUpdatedAt is the schema descriptor for updated_at field.
+	intentDescUpdatedAt := intentFields[1].Descriptor()
+	// intent.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	intent.DefaultUpdatedAt = intentDescUpdatedAt.Default.(func() time.Time)
+	// intent.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	intent.UpdateDefaultUpdatedAt = intentDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// intentDescTargetKey is the schema descriptor for target_key field.
+	intentDescTargetKey := intentFields[5].Descriptor()
+	// intent.TargetKeyValidator is a validator for the "target_key" field. It is called by the builders before save.
+	intent.TargetKeyValidator = intentDescTargetKey.Validators[0].(func(string) error)
+	// intentDescIncludeSpecials is the schema descriptor for include_specials field.
+	intentDescIncludeSpecials := intentFields[10].Descriptor()
+	// intent.DefaultIncludeSpecials holds the default value on creation for the include_specials field.
+	intent.DefaultIncludeSpecials = intentDescIncludeSpecials.Default.(bool)
+	// intentDescSearchOnFulfil is the schema descriptor for search_on_fulfil field.
+	intentDescSearchOnFulfil := intentFields[12].Descriptor()
+	// intent.DefaultSearchOnFulfil holds the default value on creation for the search_on_fulfil field.
+	intent.DefaultSearchOnFulfil = intentDescSearchOnFulfil.Default.(bool)
+	// intentDescIgnoreQuota is the schema descriptor for ignore_quota field.
+	intentDescIgnoreQuota := intentFields[13].Descriptor()
+	// intent.DefaultIgnoreQuota holds the default value on creation for the ignore_quota field.
+	intent.DefaultIgnoreQuota = intentDescIgnoreQuota.Default.(bool)
+	// intentDescIsAuto is the schema descriptor for is_auto field.
+	intentDescIsAuto := intentFields[14].Descriptor()
+	// intent.DefaultIsAuto holds the default value on creation for the is_auto field.
+	intent.DefaultIsAuto = intentDescIsAuto.Default.(bool)
+	// intentDescQuotaUnits is the schema descriptor for quota_units field.
+	intentDescQuotaUnits := intentFields[15].Descriptor()
+	// intent.DefaultQuotaUnits holds the default value on creation for the quota_units field.
+	intent.DefaultQuotaUnits = intentDescQuotaUnits.Default.(int)
+	// intent.QuotaUnitsValidator is a validator for the "quota_units" field. It is called by the builders before save.
+	intent.QuotaUnitsValidator = intentDescQuotaUnits.Validators[0].(func(int) error)
 	ircchannelFields := schema.IrcChannel{}.Fields()
 	_ = ircchannelFields
 	// ircchannelDescName is the schema descriptor for name field.
