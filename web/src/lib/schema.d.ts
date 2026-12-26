@@ -1746,6 +1746,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/mapping-datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List mapping datasets
+         * @description Runtime-downloaded scene-mapping and anime id datasets (MET-025 to MET-028), their pins, sha256 and staleness. The datasets are never embedded in the binary.
+         */
+        get: operations["listMappingDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/mapping-datasets/{dataset}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a mapping dataset's repository, pin or refresh settings
+         * @description Saving queues an update when the dataset is enabled and has a repository. Turning follow off requires a pinned commit; pinnedSha256 optionally fixes the file's sha256 at that commit.
+         */
+        patch: operations["updateMappingDataset"];
+        trace?: never;
+    };
+    "/api/v1/settings/mapping-datasets/{dataset}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a mapping dataset update now */
+        post: operations["refreshMappingDataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/scene-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List scene mappings of a series
+         * @description Dataset and local mappings for one TVDB series. Local mappings are layered above the dataset (MET-032).
+         */
+        get: operations["listSceneMappings"];
+        put?: never;
+        /**
+         * Add a local scene mapping
+         * @description The mapping is projected into the series' alternate titles at once and wins over a dataset mapping with the same parse term and season. The response carries an upstream contribution link when the scene dataset has a repository.
+         */
+        post: operations["createSceneMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/scene-mappings/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mappingId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a local scene mapping
+         * @description Dataset mappings cannot be removed here; disable the dataset instead.
+         */
+        delete: operations["deleteSceneMapping"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/anime-ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the anime id mappings of a TVDB series
+         * @description AniDB, MyAnimeList, AniList and TMDb ids from the enabled anime id datasets (MET-027).
+         */
+        get: operations["listAnimeIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/proxies": {
         parameters: {
             query?: never;
@@ -4080,10 +4207,10 @@ export interface components {
              */
             suggested: "standard" | "daily" | "anime";
             /**
-             * @description Where a seeded suggestion came from. daily_heuristic means every regular TVDB season is numbered by year and one has more than 100 episodes. Omitted for the standard fallback.
+             * @description Where a seeded suggestion came from. daily_heuristic means every regular TVDB season is numbered by year and one has more than 100 episodes; daily_list means the series is on the scene-mapping dataset's daily list (MET-030). Omitted for the standard fallback.
              * @enum {string}
              */
-            suggestionOrigin?: "daily_heuristic";
+            suggestionOrigin?: "daily_heuristic" | "daily_list";
         };
         SetTVSeriesType: {
             /** @enum {string} */
@@ -4822,6 +4949,107 @@ export interface components {
             definitions: number;
             /** @description Files in the active set that passed validation. */
             validDefinitions: number;
+        };
+        MappingDataset: {
+            id: string;
+            /** @enum {string} */
+            format: "scene_mappings" | "anime_lists_fribb" | "anime_list_xml";
+            /** @description The GitHub repository; empty when none is configured (the community scene dataset has no default yet). */
+            repoUrl: string;
+            path: string;
+            ref: string;
+            enabled: boolean;
+            follow: boolean;
+            pinnedCommit: string;
+            pinnedSha256: string;
+            refreshIntervalMinutes: number;
+            /** @description Commit of the stored records; empty before the first successful update. */
+            commit: string;
+            /** @description Git blob ID of the stored file. */
+            blob: string;
+            /** @description sha256 of the stored file. */
+            sha256: string;
+            records: number;
+            /** @description TVDB ids on the scene dataset's daily list. */
+            dailySeries: number;
+            /**
+             * Format: date-time
+             * @description Last time the stored records were confirmed current.
+             */
+            fetchedAt?: string;
+            /** Format: date-time */
+            checkedAt?: string;
+            lastError: string;
+            /** @description An enabled dataset not confirmed for more than 7 days (MET-033). */
+            stale: boolean;
+            version: number;
+            /** @description GitHub editor link for proposing mappings upstream. */
+            contributionUrl?: string;
+        };
+        MappingDatasetUpdate: {
+            enabled?: boolean;
+            follow?: boolean;
+            /** @description https://github.com/<owner>/<repo>, or empty to unset. */
+            repoUrl?: string;
+            path?: string;
+            ref?: string;
+            pinnedCommit?: string;
+            pinnedSha256?: string;
+            refreshIntervalMinutes?: number;
+        };
+        /** @enum {string} */
+        SceneMappingSearchMode: "title" | "search_term" | "both";
+        SceneMapping: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            tvdbId: number;
+            title: string;
+            parseTerm: string;
+            searchTerm: string;
+            /** @description Absent for every season. */
+            season?: number;
+            sceneSeason?: number;
+            filterRegex: string;
+            searchMode?: components["schemas"]["SceneMappingSearchMode"];
+            /** @enum {string} */
+            origin: "dataset" | "seed_xem" | "seed_tvdb_alias" | "seed_heuristic" | "user";
+            datasetId?: string;
+            /** @description For a local mapping, the GitHub editor link of the scene dataset file. */
+            contributionUrl?: string;
+            /** @description For a local mapping, the record as JSON in the dataset's format, to paste into the contribution. */
+            contributionRecord?: string;
+        };
+        SceneMappingCreate: {
+            /** Format: int64 */
+            tvdbId: number;
+            title: string;
+            parseTerm?: string;
+            searchTerm?: string;
+            season?: number;
+            sceneSeason?: number;
+            filterRegex?: string;
+            searchMode?: components["schemas"]["SceneMappingSearchMode"];
+        };
+        AnimeIdMapping: {
+            datasetId: string;
+            /** Format: int64 */
+            tvdbId?: number;
+            tvdbSeason?: number;
+            episodeOffset?: number;
+            /** Format: int64 */
+            anidbId?: number;
+            /** Format: int64 */
+            malId?: number;
+            /** Format: int64 */
+            anilistId?: number;
+            /** Format: int64 */
+            tmdbId?: number;
+            /**
+             * @description Whether tmdbId names a TMDb show or a TMDb movie.
+             * @enum {string}
+             */
+            tmdbKind?: "show" | "movie";
         };
         OutboundSolver: {
             name: string;
@@ -9453,6 +9681,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DefinitionFeed"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMappingDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured mapping datasets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingDataset"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMappingDataset: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                dataset: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingDatasetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Dataset saved. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingDataset"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    refreshMappingDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Update queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingDataset"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSceneMappings: {
+        parameters: {
+            query: {
+                tvdbId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mappings, local first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneMapping"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createSceneMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneMappingCreate"];
+            };
+        };
+        responses: {
+            /** @description Mapping created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneMapping"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteSceneMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mappingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mapping removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAnimeIds: {
+        parameters: {
+            query: {
+                tvdbId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mappings by dataset and TVDB season. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeIdMapping"][];
                 };
             };
             default: components["responses"]["Problem"];

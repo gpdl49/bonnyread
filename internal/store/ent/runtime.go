@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
@@ -61,6 +62,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
@@ -93,6 +95,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
@@ -193,6 +196,32 @@ func init() {
 	alttitleDescSeasonScope := alttitleFields[8].Descriptor()
 	// alttitle.SeasonScopeValidator is a validator for the "season_scope" field. It is called by the builders before save.
 	alttitle.SeasonScopeValidator = alttitleDescSeasonScope.Validators[0].(func(int) error)
+	animeidmapFields := schema.AnimeIDMap{}.Fields()
+	_ = animeidmapFields
+	// animeidmapDescTvdbID is the schema descriptor for tvdb_id field.
+	animeidmapDescTvdbID := animeidmapFields[2].Descriptor()
+	// animeidmap.TvdbIDValidator is a validator for the "tvdb_id" field. It is called by the builders before save.
+	animeidmap.TvdbIDValidator = animeidmapDescTvdbID.Validators[0].(func(int64) error)
+	// animeidmapDescTvdbSeason is the schema descriptor for tvdb_season field.
+	animeidmapDescTvdbSeason := animeidmapFields[3].Descriptor()
+	// animeidmap.TvdbSeasonValidator is a validator for the "tvdb_season" field. It is called by the builders before save.
+	animeidmap.TvdbSeasonValidator = animeidmapDescTvdbSeason.Validators[0].(func(int) error)
+	// animeidmapDescAnidbID is the schema descriptor for anidb_id field.
+	animeidmapDescAnidbID := animeidmapFields[5].Descriptor()
+	// animeidmap.AnidbIDValidator is a validator for the "anidb_id" field. It is called by the builders before save.
+	animeidmap.AnidbIDValidator = animeidmapDescAnidbID.Validators[0].(func(int64) error)
+	// animeidmapDescMalID is the schema descriptor for mal_id field.
+	animeidmapDescMalID := animeidmapFields[6].Descriptor()
+	// animeidmap.MalIDValidator is a validator for the "mal_id" field. It is called by the builders before save.
+	animeidmap.MalIDValidator = animeidmapDescMalID.Validators[0].(func(int64) error)
+	// animeidmapDescAnilistID is the schema descriptor for anilist_id field.
+	animeidmapDescAnilistID := animeidmapFields[7].Descriptor()
+	// animeidmap.AnilistIDValidator is a validator for the "anilist_id" field. It is called by the builders before save.
+	animeidmap.AnilistIDValidator = animeidmapDescAnilistID.Validators[0].(func(int64) error)
+	// animeidmapDescTmdbID is the schema descriptor for tmdb_id field.
+	animeidmapDescTmdbID := animeidmapFields[8].Descriptor()
+	// animeidmap.TmdbIDValidator is a validator for the "tmdb_id" field. It is called by the builders before save.
+	animeidmap.TmdbIDValidator = animeidmapDescTmdbID.Validators[0].(func(int64) error)
 	auditeventFields := schema.AuditEvent{}.Fields()
 	_ = auditeventFields
 	// auditeventDescAt is the schema descriptor for at field.
@@ -1777,6 +1806,84 @@ func init() {
 	loginthrottleDescID := loginthrottleFields[0].Descriptor()
 	// loginthrottle.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	loginthrottle.IDValidator = loginthrottleDescID.Validators[0].(func(string) error)
+	mappingdatasetFields := schema.MappingDataset{}.Fields()
+	_ = mappingdatasetFields
+	// mappingdatasetDescCreatedAt is the schema descriptor for created_at field.
+	mappingdatasetDescCreatedAt := mappingdatasetFields[0].Descriptor()
+	// mappingdataset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	mappingdataset.DefaultCreatedAt = mappingdatasetDescCreatedAt.Default.(func() time.Time)
+	// mappingdatasetDescUpdatedAt is the schema descriptor for updated_at field.
+	mappingdatasetDescUpdatedAt := mappingdatasetFields[1].Descriptor()
+	// mappingdataset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	mappingdataset.DefaultUpdatedAt = mappingdatasetDescUpdatedAt.Default.(func() time.Time)
+	// mappingdataset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	mappingdataset.UpdateDefaultUpdatedAt = mappingdatasetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// mappingdatasetDescRepoURL is the schema descriptor for repo_url field.
+	mappingdatasetDescRepoURL := mappingdatasetFields[4].Descriptor()
+	// mappingdataset.DefaultRepoURL holds the default value on creation for the repo_url field.
+	mappingdataset.DefaultRepoURL = mappingdatasetDescRepoURL.Default.(string)
+	// mappingdatasetDescPath is the schema descriptor for path field.
+	mappingdatasetDescPath := mappingdatasetFields[5].Descriptor()
+	// mappingdataset.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	mappingdataset.PathValidator = mappingdatasetDescPath.Validators[0].(func(string) error)
+	// mappingdatasetDescRef is the schema descriptor for ref field.
+	mappingdatasetDescRef := mappingdatasetFields[6].Descriptor()
+	// mappingdataset.RefValidator is a validator for the "ref" field. It is called by the builders before save.
+	mappingdataset.RefValidator = mappingdatasetDescRef.Validators[0].(func(string) error)
+	// mappingdatasetDescFollow is the schema descriptor for follow field.
+	mappingdatasetDescFollow := mappingdatasetFields[7].Descriptor()
+	// mappingdataset.DefaultFollow holds the default value on creation for the follow field.
+	mappingdataset.DefaultFollow = mappingdatasetDescFollow.Default.(bool)
+	// mappingdatasetDescEnabled is the schema descriptor for enabled field.
+	mappingdatasetDescEnabled := mappingdatasetFields[8].Descriptor()
+	// mappingdataset.DefaultEnabled holds the default value on creation for the enabled field.
+	mappingdataset.DefaultEnabled = mappingdatasetDescEnabled.Default.(bool)
+	// mappingdatasetDescRefreshIntervalMin is the schema descriptor for refresh_interval_min field.
+	mappingdatasetDescRefreshIntervalMin := mappingdatasetFields[9].Descriptor()
+	// mappingdataset.DefaultRefreshIntervalMin holds the default value on creation for the refresh_interval_min field.
+	mappingdataset.DefaultRefreshIntervalMin = mappingdatasetDescRefreshIntervalMin.Default.(int)
+	// mappingdataset.RefreshIntervalMinValidator is a validator for the "refresh_interval_min" field. It is called by the builders before save.
+	mappingdataset.RefreshIntervalMinValidator = mappingdatasetDescRefreshIntervalMin.Validators[0].(func(int) error)
+	// mappingdatasetDescPinnedCommit is the schema descriptor for pinned_commit field.
+	mappingdatasetDescPinnedCommit := mappingdatasetFields[10].Descriptor()
+	// mappingdataset.DefaultPinnedCommit holds the default value on creation for the pinned_commit field.
+	mappingdataset.DefaultPinnedCommit = mappingdatasetDescPinnedCommit.Default.(string)
+	// mappingdatasetDescPinnedSha256 is the schema descriptor for pinned_sha256 field.
+	mappingdatasetDescPinnedSha256 := mappingdatasetFields[11].Descriptor()
+	// mappingdataset.DefaultPinnedSha256 holds the default value on creation for the pinned_sha256 field.
+	mappingdataset.DefaultPinnedSha256 = mappingdatasetDescPinnedSha256.Default.(string)
+	// mappingdatasetDescCommit is the schema descriptor for commit field.
+	mappingdatasetDescCommit := mappingdatasetFields[12].Descriptor()
+	// mappingdataset.DefaultCommit holds the default value on creation for the commit field.
+	mappingdataset.DefaultCommit = mappingdatasetDescCommit.Default.(string)
+	// mappingdatasetDescBlob is the schema descriptor for blob field.
+	mappingdatasetDescBlob := mappingdatasetFields[13].Descriptor()
+	// mappingdataset.DefaultBlob holds the default value on creation for the blob field.
+	mappingdataset.DefaultBlob = mappingdatasetDescBlob.Default.(string)
+	// mappingdatasetDescSha256 is the schema descriptor for sha256 field.
+	mappingdatasetDescSha256 := mappingdatasetFields[14].Descriptor()
+	// mappingdataset.DefaultSha256 holds the default value on creation for the sha256 field.
+	mappingdataset.DefaultSha256 = mappingdatasetDescSha256.Default.(string)
+	// mappingdatasetDescRecords is the schema descriptor for records field.
+	mappingdatasetDescRecords := mappingdatasetFields[15].Descriptor()
+	// mappingdataset.DefaultRecords holds the default value on creation for the records field.
+	mappingdataset.DefaultRecords = mappingdatasetDescRecords.Default.(int)
+	// mappingdataset.RecordsValidator is a validator for the "records" field. It is called by the builders before save.
+	mappingdataset.RecordsValidator = mappingdatasetDescRecords.Validators[0].(func(int) error)
+	// mappingdatasetDescLastError is the schema descriptor for last_error field.
+	mappingdatasetDescLastError := mappingdatasetFields[19].Descriptor()
+	// mappingdataset.DefaultLastError holds the default value on creation for the last_error field.
+	mappingdataset.DefaultLastError = mappingdatasetDescLastError.Default.(string)
+	// mappingdatasetDescVersion is the schema descriptor for version field.
+	mappingdatasetDescVersion := mappingdatasetFields[20].Descriptor()
+	// mappingdataset.DefaultVersion holds the default value on creation for the version field.
+	mappingdataset.DefaultVersion = mappingdatasetDescVersion.Default.(int)
+	// mappingdataset.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	mappingdataset.VersionValidator = mappingdatasetDescVersion.Validators[0].(func(int) error)
+	// mappingdatasetDescID is the schema descriptor for id field.
+	mappingdatasetDescID := mappingdatasetFields[2].Descriptor()
+	// mappingdataset.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	mappingdataset.IDValidator = mappingdatasetDescID.Validators[0].(func(string) error)
 	mediaserverFields := schema.MediaServer{}.Fields()
 	_ = mediaserverFields
 	// mediaserverDescName is the schema descriptor for name field.
@@ -2703,6 +2810,46 @@ func init() {
 	rootfolderDescID := rootfolderFields[0].Descriptor()
 	// rootfolder.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	rootfolder.IDValidator = rootfolderDescID.Validators[0].(func(string) error)
+	scenemappingFields := schema.SceneMapping{}.Fields()
+	_ = scenemappingFields
+	// scenemappingDescCreatedAt is the schema descriptor for created_at field.
+	scenemappingDescCreatedAt := scenemappingFields[0].Descriptor()
+	// scenemapping.DefaultCreatedAt holds the default value on creation for the created_at field.
+	scenemapping.DefaultCreatedAt = scenemappingDescCreatedAt.Default.(func() time.Time)
+	// scenemappingDescUpdatedAt is the schema descriptor for updated_at field.
+	scenemappingDescUpdatedAt := scenemappingFields[1].Descriptor()
+	// scenemapping.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	scenemapping.DefaultUpdatedAt = scenemappingDescUpdatedAt.Default.(func() time.Time)
+	// scenemapping.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	scenemapping.UpdateDefaultUpdatedAt = scenemappingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// scenemappingDescTvdbID is the schema descriptor for tvdb_id field.
+	scenemappingDescTvdbID := scenemappingFields[3].Descriptor()
+	// scenemapping.TvdbIDValidator is a validator for the "tvdb_id" field. It is called by the builders before save.
+	scenemapping.TvdbIDValidator = scenemappingDescTvdbID.Validators[0].(func(int64) error)
+	// scenemappingDescTitle is the schema descriptor for title field.
+	scenemappingDescTitle := scenemappingFields[4].Descriptor()
+	// scenemapping.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	scenemapping.TitleValidator = scenemappingDescTitle.Validators[0].(func(string) error)
+	// scenemappingDescParseTerm is the schema descriptor for parse_term field.
+	scenemappingDescParseTerm := scenemappingFields[5].Descriptor()
+	// scenemapping.ParseTermValidator is a validator for the "parse_term" field. It is called by the builders before save.
+	scenemapping.ParseTermValidator = scenemappingDescParseTerm.Validators[0].(func(string) error)
+	// scenemappingDescSearchTerm is the schema descriptor for search_term field.
+	scenemappingDescSearchTerm := scenemappingFields[6].Descriptor()
+	// scenemapping.DefaultSearchTerm holds the default value on creation for the search_term field.
+	scenemapping.DefaultSearchTerm = scenemappingDescSearchTerm.Default.(string)
+	// scenemappingDescSeason is the schema descriptor for season field.
+	scenemappingDescSeason := scenemappingFields[7].Descriptor()
+	// scenemapping.SeasonValidator is a validator for the "season" field. It is called by the builders before save.
+	scenemapping.SeasonValidator = scenemappingDescSeason.Validators[0].(func(int) error)
+	// scenemappingDescSceneSeason is the schema descriptor for scene_season field.
+	scenemappingDescSceneSeason := scenemappingFields[8].Descriptor()
+	// scenemapping.SceneSeasonValidator is a validator for the "scene_season" field. It is called by the builders before save.
+	scenemapping.SceneSeasonValidator = scenemappingDescSceneSeason.Validators[0].(func(int) error)
+	// scenemappingDescFilterRegex is the schema descriptor for filter_regex field.
+	scenemappingDescFilterRegex := scenemappingFields[9].Descriptor()
+	// scenemapping.DefaultFilterRegex holds the default value on creation for the filter_regex field.
+	scenemapping.DefaultFilterRegex = scenemappingDescFilterRegex.Default.(string)
 	scheduleFields := schema.Schedule{}.Fields()
 	_ = scheduleFields
 	// scheduleDescJobKind is the schema descriptor for job_kind field.

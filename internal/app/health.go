@@ -67,6 +67,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		ircHealthCheck{app: app},
 		upstreamsCheck{app: app},
 		definitionHealthCheck{app: app},
+		mappingHealthCheck{app: app},
 		libraryScanCheck{app: app},
 		metadataSourceCheck{app: app},
 		oidcHealthCheck{app: app},

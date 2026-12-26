@@ -276,3 +276,6 @@ func objectID(kind string, data []byte) []byte {
 	h.Write(data)
 	return h.Sum(nil)
 }
+
+// BlobID is the Git blob object ID of data.
+func BlobID(data []byte) string { return hex.EncodeToString(objectID("blob", data)) }

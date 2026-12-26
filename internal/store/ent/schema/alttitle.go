@@ -23,6 +23,12 @@ func (AltTitle) Fields() []ent.Field {
 		field.Int("season_scope").NonNegative().Optional().Nillable(),
 		field.Int64("entity_id").Optional().Nillable(),
 		field.Int64("item_id").Optional().Nillable(),
+		// The scene mapping this row is projected from (MET-030); null for
+		// rows written directly. Projected rows are replaced, never edited.
+		// It is not a foreign key (expand-only migrations cannot add one to
+		// an existing table); the projection deletes rows whose mapping is
+		// gone.
+		field.Int64("scene_mapping_id").Optional().Nillable(),
 	)
 }
 
@@ -38,6 +44,7 @@ func (AltTitle) Indexes() []ent.Index {
 		index.Fields("clean_title"),
 		index.Fields("entity_id", "season_scope"),
 		index.Fields("item_id"),
+		index.Fields("scene_mapping_id"),
 	}
 }
 

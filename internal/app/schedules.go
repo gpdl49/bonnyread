@@ -61,6 +61,8 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 		{Name: pcdDefaultsArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
 		{Name: definitionsUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
 		{Name: definitionsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
+		{Name: mappingUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
+		{Name: mappingsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
@@ -103,6 +105,7 @@ func (app *App) systemSchedules() []schedule.Def {
 		interval("system:pcd.schedule", pcdScheduleArgs{}.Kind(), nil, time.Minute, true),
 		ircFeedSchedule(),
 		definitionsFollowSchedule,
+		mappingsFollowSchedule,
 	}
 	// Seeding the default profile databases is idempotent; the daily run
 	// only matters when a first boot's seed failed (PRF-014).

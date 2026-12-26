@@ -39,6 +39,8 @@ type AltTitle struct {
 	EntityID *int64 `json:"entity_id,omitempty"`
 	// ItemID holds the value of the "item_id" field.
 	ItemID *int64 `json:"item_id,omitempty"`
+	// SceneMappingID holds the value of the "scene_mapping_id" field.
+	SceneMappingID *int64 `json:"scene_mapping_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the AltTitleQuery when eager-loading is set.
 	Edges        AltTitleEdges `json:"edges"`
@@ -83,7 +85,7 @@ func (*AltTitle) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case alttitle.FieldID, alttitle.FieldSeasonScope, alttitle.FieldEntityID, alttitle.FieldItemID:
+		case alttitle.FieldID, alttitle.FieldSeasonScope, alttitle.FieldEntityID, alttitle.FieldItemID, alttitle.FieldSceneMappingID:
 			values[i] = new(sql.NullInt64)
 		case alttitle.FieldTitle, alttitle.FieldCleanTitle, alttitle.FieldLanguage, alttitle.FieldSource, alttitle.FieldUsage:
 			values[i] = new(sql.NullString)
@@ -174,6 +176,13 @@ func (_m *AltTitle) assignValues(columns []string, values []any) error {
 				_m.ItemID = new(int64)
 				*_m.ItemID = value.Int64
 			}
+		case alttitle.FieldSceneMappingID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field scene_mapping_id", values[i])
+			} else if value.Valid {
+				_m.SceneMappingID = new(int64)
+				*_m.SceneMappingID = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -255,6 +264,11 @@ func (_m *AltTitle) String() string {
 	builder.WriteString(", ")
 	if v := _m.ItemID; v != nil {
 		builder.WriteString("item_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.SceneMappingID; v != nil {
+		builder.WriteString("scene_mapping_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteByte(')')

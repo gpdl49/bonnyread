@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
@@ -75,6 +76,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
@@ -109,6 +111,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
@@ -149,6 +152,7 @@ const (
 	// Node types.
 	TypeAPIKey                   = "APIKey"
 	TypeAltTitle                 = "AltTitle"
+	TypeAnimeIDMap               = "AnimeIDMap"
 	TypeAuditEvent               = "AuditEvent"
 	TypeBackupSettings           = "BackupSettings"
 	TypeBlackholeState           = "BlackholeState"
@@ -205,6 +209,7 @@ const (
 	TypeLocalOSIdentity          = "LocalOSIdentity"
 	TypeLoginChallenge           = "LoginChallenge"
 	TypeLoginThrottle            = "LoginThrottle"
+	TypeMappingDataset           = "MappingDataset"
 	TypeMediaServer              = "MediaServer"
 	TypeMetadataDoc              = "MetadataDoc"
 	TypeMetadataRefresh          = "MetadataRefresh"
@@ -239,6 +244,7 @@ const (
 	TypeRoleAssignment           = "RoleAssignment"
 	TypeRootFolder               = "RootFolder"
 	TypeRootFolderBootstrap      = "RootFolderBootstrap"
+	TypeSceneMapping             = "SceneMapping"
 	TypeSchedule                 = "Schedule"
 	TypeSearch                   = "Search"
 	TypeSeriesInfo               = "SeriesInfo"
@@ -1272,26 +1278,28 @@ func (m *APIKeyMutation) ResetEdge(name string) error {
 // AltTitleMutation represents an operation that mutates the AltTitle nodes in the graph.
 type AltTitleMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *int64
-	created_at      *time.Time
-	updated_at      *time.Time
-	title           *string
-	clean_title     *string
-	language        *string
-	source          *alttitle.Source
-	usage           *alttitle.Usage
-	season_scope    *int
-	addseason_scope *int
-	clearedFields   map[string]struct{}
-	entity          *int64
-	clearedentity   bool
-	item            *int64
-	cleareditem     bool
-	done            bool
-	oldValue        func(context.Context) (*AltTitle, error)
-	predicates      []predicate.AltTitle
+	op                  Op
+	typ                 string
+	id                  *int64
+	created_at          *time.Time
+	updated_at          *time.Time
+	title               *string
+	clean_title         *string
+	language            *string
+	source              *alttitle.Source
+	usage               *alttitle.Usage
+	season_scope        *int
+	addseason_scope     *int
+	scene_mapping_id    *int64
+	addscene_mapping_id *int64
+	clearedFields       map[string]struct{}
+	entity              *int64
+	clearedentity       bool
+	item                *int64
+	cleareditem         bool
+	done                bool
+	oldValue            func(context.Context) (*AltTitle, error)
+	predicates          []predicate.AltTitle
 }
 
 var _ ent.Mutation = (*AltTitleMutation)(nil)
@@ -1831,6 +1839,76 @@ func (m *AltTitleMutation) ResetItemID() {
 	delete(m.clearedFields, alttitle.FieldItemID)
 }
 
+// SetSceneMappingID sets the "scene_mapping_id" field.
+func (m *AltTitleMutation) SetSceneMappingID(i int64) {
+	m.scene_mapping_id = &i
+	m.addscene_mapping_id = nil
+}
+
+// SceneMappingID returns the value of the "scene_mapping_id" field in the mutation.
+func (m *AltTitleMutation) SceneMappingID() (r int64, exists bool) {
+	v := m.scene_mapping_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSceneMappingID returns the old "scene_mapping_id" field's value of the AltTitle entity.
+// If the AltTitle object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AltTitleMutation) OldSceneMappingID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSceneMappingID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSceneMappingID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSceneMappingID: %w", err)
+	}
+	return oldValue.SceneMappingID, nil
+}
+
+// AddSceneMappingID adds i to the "scene_mapping_id" field.
+func (m *AltTitleMutation) AddSceneMappingID(i int64) {
+	if m.addscene_mapping_id != nil {
+		*m.addscene_mapping_id += i
+	} else {
+		m.addscene_mapping_id = &i
+	}
+}
+
+// AddedSceneMappingID returns the value that was added to the "scene_mapping_id" field in this mutation.
+func (m *AltTitleMutation) AddedSceneMappingID() (r int64, exists bool) {
+	v := m.addscene_mapping_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSceneMappingID clears the value of the "scene_mapping_id" field.
+func (m *AltTitleMutation) ClearSceneMappingID() {
+	m.scene_mapping_id = nil
+	m.addscene_mapping_id = nil
+	m.clearedFields[alttitle.FieldSceneMappingID] = struct{}{}
+}
+
+// SceneMappingIDCleared returns if the "scene_mapping_id" field was cleared in this mutation.
+func (m *AltTitleMutation) SceneMappingIDCleared() bool {
+	_, ok := m.clearedFields[alttitle.FieldSceneMappingID]
+	return ok
+}
+
+// ResetSceneMappingID resets all changes to the "scene_mapping_id" field.
+func (m *AltTitleMutation) ResetSceneMappingID() {
+	m.scene_mapping_id = nil
+	m.addscene_mapping_id = nil
+	delete(m.clearedFields, alttitle.FieldSceneMappingID)
+}
+
 // ClearEntity clears the "entity" edge to the Entity entity.
 func (m *AltTitleMutation) ClearEntity() {
 	m.clearedentity = true
@@ -1919,7 +1997,7 @@ func (m *AltTitleMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AltTitleMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.created_at != nil {
 		fields = append(fields, alttitle.FieldCreatedAt)
 	}
@@ -1950,6 +2028,9 @@ func (m *AltTitleMutation) Fields() []string {
 	if m.item != nil {
 		fields = append(fields, alttitle.FieldItemID)
 	}
+	if m.scene_mapping_id != nil {
+		fields = append(fields, alttitle.FieldSceneMappingID)
+	}
 	return fields
 }
 
@@ -1978,6 +2059,8 @@ func (m *AltTitleMutation) Field(name string) (ent.Value, bool) {
 		return m.EntityID()
 	case alttitle.FieldItemID:
 		return m.ItemID()
+	case alttitle.FieldSceneMappingID:
+		return m.SceneMappingID()
 	}
 	return nil, false
 }
@@ -2007,6 +2090,8 @@ func (m *AltTitleMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldEntityID(ctx)
 	case alttitle.FieldItemID:
 		return m.OldItemID(ctx)
+	case alttitle.FieldSceneMappingID:
+		return m.OldSceneMappingID(ctx)
 	}
 	return nil, fmt.Errorf("unknown AltTitle field %s", name)
 }
@@ -2086,6 +2171,13 @@ func (m *AltTitleMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetItemID(v)
 		return nil
+	case alttitle.FieldSceneMappingID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSceneMappingID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown AltTitle field %s", name)
 }
@@ -2097,6 +2189,9 @@ func (m *AltTitleMutation) AddedFields() []string {
 	if m.addseason_scope != nil {
 		fields = append(fields, alttitle.FieldSeasonScope)
 	}
+	if m.addscene_mapping_id != nil {
+		fields = append(fields, alttitle.FieldSceneMappingID)
+	}
 	return fields
 }
 
@@ -2107,6 +2202,8 @@ func (m *AltTitleMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case alttitle.FieldSeasonScope:
 		return m.AddedSeasonScope()
+	case alttitle.FieldSceneMappingID:
+		return m.AddedSceneMappingID()
 	}
 	return nil, false
 }
@@ -2122,6 +2219,13 @@ func (m *AltTitleMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddSeasonScope(v)
+		return nil
+	case alttitle.FieldSceneMappingID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSceneMappingID(v)
 		return nil
 	}
 	return fmt.Errorf("unknown AltTitle numeric field %s", name)
@@ -2142,6 +2246,9 @@ func (m *AltTitleMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(alttitle.FieldItemID) {
 		fields = append(fields, alttitle.FieldItemID)
+	}
+	if m.FieldCleared(alttitle.FieldSceneMappingID) {
+		fields = append(fields, alttitle.FieldSceneMappingID)
 	}
 	return fields
 }
@@ -2168,6 +2275,9 @@ func (m *AltTitleMutation) ClearField(name string) error {
 		return nil
 	case alttitle.FieldItemID:
 		m.ClearItemID()
+		return nil
+	case alttitle.FieldSceneMappingID:
+		m.ClearSceneMappingID()
 		return nil
 	}
 	return fmt.Errorf("unknown AltTitle nullable field %s", name)
@@ -2206,6 +2316,9 @@ func (m *AltTitleMutation) ResetField(name string) error {
 		return nil
 	case alttitle.FieldItemID:
 		m.ResetItemID()
+		return nil
+	case alttitle.FieldSceneMappingID:
+		m.ResetSceneMappingID()
 		return nil
 	}
 	return fmt.Errorf("unknown AltTitle field %s", name)
@@ -2301,6 +2414,1220 @@ func (m *AltTitleMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown AltTitle edge %s", name)
+}
+
+// AnimeIDMapMutation represents an operation that mutates the AnimeIDMap nodes in the graph.
+type AnimeIDMapMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	tvdb_id           *int64
+	addtvdb_id        *int64
+	tvdb_season       *int
+	addtvdb_season    *int
+	episode_offset    *int
+	addepisode_offset *int
+	anidb_id          *int64
+	addanidb_id       *int64
+	mal_id            *int64
+	addmal_id         *int64
+	anilist_id        *int64
+	addanilist_id     *int64
+	tmdb_id           *int64
+	addtmdb_id        *int64
+	tmdb_kind         *animeidmap.TmdbKind
+	clearedFields     map[string]struct{}
+	dataset           *string
+	cleareddataset    bool
+	done              bool
+	oldValue          func(context.Context) (*AnimeIDMap, error)
+	predicates        []predicate.AnimeIDMap
+}
+
+var _ ent.Mutation = (*AnimeIDMapMutation)(nil)
+
+// animeidmapOption allows management of the mutation configuration using functional options.
+type animeidmapOption func(*AnimeIDMapMutation)
+
+// newAnimeIDMapMutation creates new mutation for the AnimeIDMap entity.
+func newAnimeIDMapMutation(c config, op Op, opts ...animeidmapOption) *AnimeIDMapMutation {
+	m := &AnimeIDMapMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAnimeIDMap,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAnimeIDMapID sets the ID field of the mutation.
+func withAnimeIDMapID(id int64) animeidmapOption {
+	return func(m *AnimeIDMapMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AnimeIDMap
+		)
+		m.oldValue = func(ctx context.Context) (*AnimeIDMap, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AnimeIDMap.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAnimeIDMap sets the old AnimeIDMap of the mutation.
+func withAnimeIDMap(node *AnimeIDMap) animeidmapOption {
+	return func(m *AnimeIDMapMutation) {
+		m.oldValue = func(context.Context) (*AnimeIDMap, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AnimeIDMapMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AnimeIDMapMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of AnimeIDMap entities.
+func (m *AnimeIDMapMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AnimeIDMapMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AnimeIDMapMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AnimeIDMap.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDatasetID sets the "dataset_id" field.
+func (m *AnimeIDMapMutation) SetDatasetID(s string) {
+	m.dataset = &s
+}
+
+// DatasetID returns the value of the "dataset_id" field in the mutation.
+func (m *AnimeIDMapMutation) DatasetID() (r string, exists bool) {
+	v := m.dataset
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDatasetID returns the old "dataset_id" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldDatasetID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDatasetID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDatasetID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDatasetID: %w", err)
+	}
+	return oldValue.DatasetID, nil
+}
+
+// ResetDatasetID resets all changes to the "dataset_id" field.
+func (m *AnimeIDMapMutation) ResetDatasetID() {
+	m.dataset = nil
+}
+
+// SetTvdbID sets the "tvdb_id" field.
+func (m *AnimeIDMapMutation) SetTvdbID(i int64) {
+	m.tvdb_id = &i
+	m.addtvdb_id = nil
+}
+
+// TvdbID returns the value of the "tvdb_id" field in the mutation.
+func (m *AnimeIDMapMutation) TvdbID() (r int64, exists bool) {
+	v := m.tvdb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTvdbID returns the old "tvdb_id" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldTvdbID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTvdbID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTvdbID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTvdbID: %w", err)
+	}
+	return oldValue.TvdbID, nil
+}
+
+// AddTvdbID adds i to the "tvdb_id" field.
+func (m *AnimeIDMapMutation) AddTvdbID(i int64) {
+	if m.addtvdb_id != nil {
+		*m.addtvdb_id += i
+	} else {
+		m.addtvdb_id = &i
+	}
+}
+
+// AddedTvdbID returns the value that was added to the "tvdb_id" field in this mutation.
+func (m *AnimeIDMapMutation) AddedTvdbID() (r int64, exists bool) {
+	v := m.addtvdb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTvdbID clears the value of the "tvdb_id" field.
+func (m *AnimeIDMapMutation) ClearTvdbID() {
+	m.tvdb_id = nil
+	m.addtvdb_id = nil
+	m.clearedFields[animeidmap.FieldTvdbID] = struct{}{}
+}
+
+// TvdbIDCleared returns if the "tvdb_id" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) TvdbIDCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldTvdbID]
+	return ok
+}
+
+// ResetTvdbID resets all changes to the "tvdb_id" field.
+func (m *AnimeIDMapMutation) ResetTvdbID() {
+	m.tvdb_id = nil
+	m.addtvdb_id = nil
+	delete(m.clearedFields, animeidmap.FieldTvdbID)
+}
+
+// SetTvdbSeason sets the "tvdb_season" field.
+func (m *AnimeIDMapMutation) SetTvdbSeason(i int) {
+	m.tvdb_season = &i
+	m.addtvdb_season = nil
+}
+
+// TvdbSeason returns the value of the "tvdb_season" field in the mutation.
+func (m *AnimeIDMapMutation) TvdbSeason() (r int, exists bool) {
+	v := m.tvdb_season
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTvdbSeason returns the old "tvdb_season" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldTvdbSeason(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTvdbSeason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTvdbSeason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTvdbSeason: %w", err)
+	}
+	return oldValue.TvdbSeason, nil
+}
+
+// AddTvdbSeason adds i to the "tvdb_season" field.
+func (m *AnimeIDMapMutation) AddTvdbSeason(i int) {
+	if m.addtvdb_season != nil {
+		*m.addtvdb_season += i
+	} else {
+		m.addtvdb_season = &i
+	}
+}
+
+// AddedTvdbSeason returns the value that was added to the "tvdb_season" field in this mutation.
+func (m *AnimeIDMapMutation) AddedTvdbSeason() (r int, exists bool) {
+	v := m.addtvdb_season
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTvdbSeason clears the value of the "tvdb_season" field.
+func (m *AnimeIDMapMutation) ClearTvdbSeason() {
+	m.tvdb_season = nil
+	m.addtvdb_season = nil
+	m.clearedFields[animeidmap.FieldTvdbSeason] = struct{}{}
+}
+
+// TvdbSeasonCleared returns if the "tvdb_season" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) TvdbSeasonCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldTvdbSeason]
+	return ok
+}
+
+// ResetTvdbSeason resets all changes to the "tvdb_season" field.
+func (m *AnimeIDMapMutation) ResetTvdbSeason() {
+	m.tvdb_season = nil
+	m.addtvdb_season = nil
+	delete(m.clearedFields, animeidmap.FieldTvdbSeason)
+}
+
+// SetEpisodeOffset sets the "episode_offset" field.
+func (m *AnimeIDMapMutation) SetEpisodeOffset(i int) {
+	m.episode_offset = &i
+	m.addepisode_offset = nil
+}
+
+// EpisodeOffset returns the value of the "episode_offset" field in the mutation.
+func (m *AnimeIDMapMutation) EpisodeOffset() (r int, exists bool) {
+	v := m.episode_offset
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEpisodeOffset returns the old "episode_offset" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldEpisodeOffset(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEpisodeOffset is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEpisodeOffset requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEpisodeOffset: %w", err)
+	}
+	return oldValue.EpisodeOffset, nil
+}
+
+// AddEpisodeOffset adds i to the "episode_offset" field.
+func (m *AnimeIDMapMutation) AddEpisodeOffset(i int) {
+	if m.addepisode_offset != nil {
+		*m.addepisode_offset += i
+	} else {
+		m.addepisode_offset = &i
+	}
+}
+
+// AddedEpisodeOffset returns the value that was added to the "episode_offset" field in this mutation.
+func (m *AnimeIDMapMutation) AddedEpisodeOffset() (r int, exists bool) {
+	v := m.addepisode_offset
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearEpisodeOffset clears the value of the "episode_offset" field.
+func (m *AnimeIDMapMutation) ClearEpisodeOffset() {
+	m.episode_offset = nil
+	m.addepisode_offset = nil
+	m.clearedFields[animeidmap.FieldEpisodeOffset] = struct{}{}
+}
+
+// EpisodeOffsetCleared returns if the "episode_offset" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) EpisodeOffsetCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldEpisodeOffset]
+	return ok
+}
+
+// ResetEpisodeOffset resets all changes to the "episode_offset" field.
+func (m *AnimeIDMapMutation) ResetEpisodeOffset() {
+	m.episode_offset = nil
+	m.addepisode_offset = nil
+	delete(m.clearedFields, animeidmap.FieldEpisodeOffset)
+}
+
+// SetAnidbID sets the "anidb_id" field.
+func (m *AnimeIDMapMutation) SetAnidbID(i int64) {
+	m.anidb_id = &i
+	m.addanidb_id = nil
+}
+
+// AnidbID returns the value of the "anidb_id" field in the mutation.
+func (m *AnimeIDMapMutation) AnidbID() (r int64, exists bool) {
+	v := m.anidb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnidbID returns the old "anidb_id" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldAnidbID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnidbID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnidbID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnidbID: %w", err)
+	}
+	return oldValue.AnidbID, nil
+}
+
+// AddAnidbID adds i to the "anidb_id" field.
+func (m *AnimeIDMapMutation) AddAnidbID(i int64) {
+	if m.addanidb_id != nil {
+		*m.addanidb_id += i
+	} else {
+		m.addanidb_id = &i
+	}
+}
+
+// AddedAnidbID returns the value that was added to the "anidb_id" field in this mutation.
+func (m *AnimeIDMapMutation) AddedAnidbID() (r int64, exists bool) {
+	v := m.addanidb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAnidbID clears the value of the "anidb_id" field.
+func (m *AnimeIDMapMutation) ClearAnidbID() {
+	m.anidb_id = nil
+	m.addanidb_id = nil
+	m.clearedFields[animeidmap.FieldAnidbID] = struct{}{}
+}
+
+// AnidbIDCleared returns if the "anidb_id" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) AnidbIDCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldAnidbID]
+	return ok
+}
+
+// ResetAnidbID resets all changes to the "anidb_id" field.
+func (m *AnimeIDMapMutation) ResetAnidbID() {
+	m.anidb_id = nil
+	m.addanidb_id = nil
+	delete(m.clearedFields, animeidmap.FieldAnidbID)
+}
+
+// SetMalID sets the "mal_id" field.
+func (m *AnimeIDMapMutation) SetMalID(i int64) {
+	m.mal_id = &i
+	m.addmal_id = nil
+}
+
+// MalID returns the value of the "mal_id" field in the mutation.
+func (m *AnimeIDMapMutation) MalID() (r int64, exists bool) {
+	v := m.mal_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMalID returns the old "mal_id" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldMalID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMalID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMalID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMalID: %w", err)
+	}
+	return oldValue.MalID, nil
+}
+
+// AddMalID adds i to the "mal_id" field.
+func (m *AnimeIDMapMutation) AddMalID(i int64) {
+	if m.addmal_id != nil {
+		*m.addmal_id += i
+	} else {
+		m.addmal_id = &i
+	}
+}
+
+// AddedMalID returns the value that was added to the "mal_id" field in this mutation.
+func (m *AnimeIDMapMutation) AddedMalID() (r int64, exists bool) {
+	v := m.addmal_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMalID clears the value of the "mal_id" field.
+func (m *AnimeIDMapMutation) ClearMalID() {
+	m.mal_id = nil
+	m.addmal_id = nil
+	m.clearedFields[animeidmap.FieldMalID] = struct{}{}
+}
+
+// MalIDCleared returns if the "mal_id" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) MalIDCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldMalID]
+	return ok
+}
+
+// ResetMalID resets all changes to the "mal_id" field.
+func (m *AnimeIDMapMutation) ResetMalID() {
+	m.mal_id = nil
+	m.addmal_id = nil
+	delete(m.clearedFields, animeidmap.FieldMalID)
+}
+
+// SetAnilistID sets the "anilist_id" field.
+func (m *AnimeIDMapMutation) SetAnilistID(i int64) {
+	m.anilist_id = &i
+	m.addanilist_id = nil
+}
+
+// AnilistID returns the value of the "anilist_id" field in the mutation.
+func (m *AnimeIDMapMutation) AnilistID() (r int64, exists bool) {
+	v := m.anilist_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnilistID returns the old "anilist_id" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldAnilistID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnilistID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnilistID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnilistID: %w", err)
+	}
+	return oldValue.AnilistID, nil
+}
+
+// AddAnilistID adds i to the "anilist_id" field.
+func (m *AnimeIDMapMutation) AddAnilistID(i int64) {
+	if m.addanilist_id != nil {
+		*m.addanilist_id += i
+	} else {
+		m.addanilist_id = &i
+	}
+}
+
+// AddedAnilistID returns the value that was added to the "anilist_id" field in this mutation.
+func (m *AnimeIDMapMutation) AddedAnilistID() (r int64, exists bool) {
+	v := m.addanilist_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAnilistID clears the value of the "anilist_id" field.
+func (m *AnimeIDMapMutation) ClearAnilistID() {
+	m.anilist_id = nil
+	m.addanilist_id = nil
+	m.clearedFields[animeidmap.FieldAnilistID] = struct{}{}
+}
+
+// AnilistIDCleared returns if the "anilist_id" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) AnilistIDCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldAnilistID]
+	return ok
+}
+
+// ResetAnilistID resets all changes to the "anilist_id" field.
+func (m *AnimeIDMapMutation) ResetAnilistID() {
+	m.anilist_id = nil
+	m.addanilist_id = nil
+	delete(m.clearedFields, animeidmap.FieldAnilistID)
+}
+
+// SetTmdbID sets the "tmdb_id" field.
+func (m *AnimeIDMapMutation) SetTmdbID(i int64) {
+	m.tmdb_id = &i
+	m.addtmdb_id = nil
+}
+
+// TmdbID returns the value of the "tmdb_id" field in the mutation.
+func (m *AnimeIDMapMutation) TmdbID() (r int64, exists bool) {
+	v := m.tmdb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTmdbID returns the old "tmdb_id" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldTmdbID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTmdbID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTmdbID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTmdbID: %w", err)
+	}
+	return oldValue.TmdbID, nil
+}
+
+// AddTmdbID adds i to the "tmdb_id" field.
+func (m *AnimeIDMapMutation) AddTmdbID(i int64) {
+	if m.addtmdb_id != nil {
+		*m.addtmdb_id += i
+	} else {
+		m.addtmdb_id = &i
+	}
+}
+
+// AddedTmdbID returns the value that was added to the "tmdb_id" field in this mutation.
+func (m *AnimeIDMapMutation) AddedTmdbID() (r int64, exists bool) {
+	v := m.addtmdb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTmdbID clears the value of the "tmdb_id" field.
+func (m *AnimeIDMapMutation) ClearTmdbID() {
+	m.tmdb_id = nil
+	m.addtmdb_id = nil
+	m.clearedFields[animeidmap.FieldTmdbID] = struct{}{}
+}
+
+// TmdbIDCleared returns if the "tmdb_id" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) TmdbIDCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldTmdbID]
+	return ok
+}
+
+// ResetTmdbID resets all changes to the "tmdb_id" field.
+func (m *AnimeIDMapMutation) ResetTmdbID() {
+	m.tmdb_id = nil
+	m.addtmdb_id = nil
+	delete(m.clearedFields, animeidmap.FieldTmdbID)
+}
+
+// SetTmdbKind sets the "tmdb_kind" field.
+func (m *AnimeIDMapMutation) SetTmdbKind(ak animeidmap.TmdbKind) {
+	m.tmdb_kind = &ak
+}
+
+// TmdbKind returns the value of the "tmdb_kind" field in the mutation.
+func (m *AnimeIDMapMutation) TmdbKind() (r animeidmap.TmdbKind, exists bool) {
+	v := m.tmdb_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTmdbKind returns the old "tmdb_kind" field's value of the AnimeIDMap entity.
+// If the AnimeIDMap object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnimeIDMapMutation) OldTmdbKind(ctx context.Context) (v *animeidmap.TmdbKind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTmdbKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTmdbKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTmdbKind: %w", err)
+	}
+	return oldValue.TmdbKind, nil
+}
+
+// ClearTmdbKind clears the value of the "tmdb_kind" field.
+func (m *AnimeIDMapMutation) ClearTmdbKind() {
+	m.tmdb_kind = nil
+	m.clearedFields[animeidmap.FieldTmdbKind] = struct{}{}
+}
+
+// TmdbKindCleared returns if the "tmdb_kind" field was cleared in this mutation.
+func (m *AnimeIDMapMutation) TmdbKindCleared() bool {
+	_, ok := m.clearedFields[animeidmap.FieldTmdbKind]
+	return ok
+}
+
+// ResetTmdbKind resets all changes to the "tmdb_kind" field.
+func (m *AnimeIDMapMutation) ResetTmdbKind() {
+	m.tmdb_kind = nil
+	delete(m.clearedFields, animeidmap.FieldTmdbKind)
+}
+
+// ClearDataset clears the "dataset" edge to the MappingDataset entity.
+func (m *AnimeIDMapMutation) ClearDataset() {
+	m.cleareddataset = true
+	m.clearedFields[animeidmap.FieldDatasetID] = struct{}{}
+}
+
+// DatasetCleared reports if the "dataset" edge to the MappingDataset entity was cleared.
+func (m *AnimeIDMapMutation) DatasetCleared() bool {
+	return m.cleareddataset
+}
+
+// DatasetIDs returns the "dataset" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DatasetID instead. It exists only for internal usage by the builders.
+func (m *AnimeIDMapMutation) DatasetIDs() (ids []string) {
+	if id := m.dataset; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDataset resets all changes to the "dataset" edge.
+func (m *AnimeIDMapMutation) ResetDataset() {
+	m.dataset = nil
+	m.cleareddataset = false
+}
+
+// Where appends a list predicates to the AnimeIDMapMutation builder.
+func (m *AnimeIDMapMutation) Where(ps ...predicate.AnimeIDMap) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AnimeIDMapMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AnimeIDMapMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AnimeIDMap, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AnimeIDMapMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AnimeIDMapMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AnimeIDMap).
+func (m *AnimeIDMapMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AnimeIDMapMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.dataset != nil {
+		fields = append(fields, animeidmap.FieldDatasetID)
+	}
+	if m.tvdb_id != nil {
+		fields = append(fields, animeidmap.FieldTvdbID)
+	}
+	if m.tvdb_season != nil {
+		fields = append(fields, animeidmap.FieldTvdbSeason)
+	}
+	if m.episode_offset != nil {
+		fields = append(fields, animeidmap.FieldEpisodeOffset)
+	}
+	if m.anidb_id != nil {
+		fields = append(fields, animeidmap.FieldAnidbID)
+	}
+	if m.mal_id != nil {
+		fields = append(fields, animeidmap.FieldMalID)
+	}
+	if m.anilist_id != nil {
+		fields = append(fields, animeidmap.FieldAnilistID)
+	}
+	if m.tmdb_id != nil {
+		fields = append(fields, animeidmap.FieldTmdbID)
+	}
+	if m.tmdb_kind != nil {
+		fields = append(fields, animeidmap.FieldTmdbKind)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AnimeIDMapMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case animeidmap.FieldDatasetID:
+		return m.DatasetID()
+	case animeidmap.FieldTvdbID:
+		return m.TvdbID()
+	case animeidmap.FieldTvdbSeason:
+		return m.TvdbSeason()
+	case animeidmap.FieldEpisodeOffset:
+		return m.EpisodeOffset()
+	case animeidmap.FieldAnidbID:
+		return m.AnidbID()
+	case animeidmap.FieldMalID:
+		return m.MalID()
+	case animeidmap.FieldAnilistID:
+		return m.AnilistID()
+	case animeidmap.FieldTmdbID:
+		return m.TmdbID()
+	case animeidmap.FieldTmdbKind:
+		return m.TmdbKind()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AnimeIDMapMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case animeidmap.FieldDatasetID:
+		return m.OldDatasetID(ctx)
+	case animeidmap.FieldTvdbID:
+		return m.OldTvdbID(ctx)
+	case animeidmap.FieldTvdbSeason:
+		return m.OldTvdbSeason(ctx)
+	case animeidmap.FieldEpisodeOffset:
+		return m.OldEpisodeOffset(ctx)
+	case animeidmap.FieldAnidbID:
+		return m.OldAnidbID(ctx)
+	case animeidmap.FieldMalID:
+		return m.OldMalID(ctx)
+	case animeidmap.FieldAnilistID:
+		return m.OldAnilistID(ctx)
+	case animeidmap.FieldTmdbID:
+		return m.OldTmdbID(ctx)
+	case animeidmap.FieldTmdbKind:
+		return m.OldTmdbKind(ctx)
+	}
+	return nil, fmt.Errorf("unknown AnimeIDMap field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AnimeIDMapMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case animeidmap.FieldDatasetID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDatasetID(v)
+		return nil
+	case animeidmap.FieldTvdbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTvdbID(v)
+		return nil
+	case animeidmap.FieldTvdbSeason:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTvdbSeason(v)
+		return nil
+	case animeidmap.FieldEpisodeOffset:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEpisodeOffset(v)
+		return nil
+	case animeidmap.FieldAnidbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnidbID(v)
+		return nil
+	case animeidmap.FieldMalID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMalID(v)
+		return nil
+	case animeidmap.FieldAnilistID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnilistID(v)
+		return nil
+	case animeidmap.FieldTmdbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTmdbID(v)
+		return nil
+	case animeidmap.FieldTmdbKind:
+		v, ok := value.(animeidmap.TmdbKind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTmdbKind(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AnimeIDMap field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AnimeIDMapMutation) AddedFields() []string {
+	var fields []string
+	if m.addtvdb_id != nil {
+		fields = append(fields, animeidmap.FieldTvdbID)
+	}
+	if m.addtvdb_season != nil {
+		fields = append(fields, animeidmap.FieldTvdbSeason)
+	}
+	if m.addepisode_offset != nil {
+		fields = append(fields, animeidmap.FieldEpisodeOffset)
+	}
+	if m.addanidb_id != nil {
+		fields = append(fields, animeidmap.FieldAnidbID)
+	}
+	if m.addmal_id != nil {
+		fields = append(fields, animeidmap.FieldMalID)
+	}
+	if m.addanilist_id != nil {
+		fields = append(fields, animeidmap.FieldAnilistID)
+	}
+	if m.addtmdb_id != nil {
+		fields = append(fields, animeidmap.FieldTmdbID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AnimeIDMapMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case animeidmap.FieldTvdbID:
+		return m.AddedTvdbID()
+	case animeidmap.FieldTvdbSeason:
+		return m.AddedTvdbSeason()
+	case animeidmap.FieldEpisodeOffset:
+		return m.AddedEpisodeOffset()
+	case animeidmap.FieldAnidbID:
+		return m.AddedAnidbID()
+	case animeidmap.FieldMalID:
+		return m.AddedMalID()
+	case animeidmap.FieldAnilistID:
+		return m.AddedAnilistID()
+	case animeidmap.FieldTmdbID:
+		return m.AddedTmdbID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AnimeIDMapMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case animeidmap.FieldTvdbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTvdbID(v)
+		return nil
+	case animeidmap.FieldTvdbSeason:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTvdbSeason(v)
+		return nil
+	case animeidmap.FieldEpisodeOffset:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEpisodeOffset(v)
+		return nil
+	case animeidmap.FieldAnidbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAnidbID(v)
+		return nil
+	case animeidmap.FieldMalID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMalID(v)
+		return nil
+	case animeidmap.FieldAnilistID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAnilistID(v)
+		return nil
+	case animeidmap.FieldTmdbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTmdbID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AnimeIDMap numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AnimeIDMapMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(animeidmap.FieldTvdbID) {
+		fields = append(fields, animeidmap.FieldTvdbID)
+	}
+	if m.FieldCleared(animeidmap.FieldTvdbSeason) {
+		fields = append(fields, animeidmap.FieldTvdbSeason)
+	}
+	if m.FieldCleared(animeidmap.FieldEpisodeOffset) {
+		fields = append(fields, animeidmap.FieldEpisodeOffset)
+	}
+	if m.FieldCleared(animeidmap.FieldAnidbID) {
+		fields = append(fields, animeidmap.FieldAnidbID)
+	}
+	if m.FieldCleared(animeidmap.FieldMalID) {
+		fields = append(fields, animeidmap.FieldMalID)
+	}
+	if m.FieldCleared(animeidmap.FieldAnilistID) {
+		fields = append(fields, animeidmap.FieldAnilistID)
+	}
+	if m.FieldCleared(animeidmap.FieldTmdbID) {
+		fields = append(fields, animeidmap.FieldTmdbID)
+	}
+	if m.FieldCleared(animeidmap.FieldTmdbKind) {
+		fields = append(fields, animeidmap.FieldTmdbKind)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AnimeIDMapMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AnimeIDMapMutation) ClearField(name string) error {
+	switch name {
+	case animeidmap.FieldTvdbID:
+		m.ClearTvdbID()
+		return nil
+	case animeidmap.FieldTvdbSeason:
+		m.ClearTvdbSeason()
+		return nil
+	case animeidmap.FieldEpisodeOffset:
+		m.ClearEpisodeOffset()
+		return nil
+	case animeidmap.FieldAnidbID:
+		m.ClearAnidbID()
+		return nil
+	case animeidmap.FieldMalID:
+		m.ClearMalID()
+		return nil
+	case animeidmap.FieldAnilistID:
+		m.ClearAnilistID()
+		return nil
+	case animeidmap.FieldTmdbID:
+		m.ClearTmdbID()
+		return nil
+	case animeidmap.FieldTmdbKind:
+		m.ClearTmdbKind()
+		return nil
+	}
+	return fmt.Errorf("unknown AnimeIDMap nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AnimeIDMapMutation) ResetField(name string) error {
+	switch name {
+	case animeidmap.FieldDatasetID:
+		m.ResetDatasetID()
+		return nil
+	case animeidmap.FieldTvdbID:
+		m.ResetTvdbID()
+		return nil
+	case animeidmap.FieldTvdbSeason:
+		m.ResetTvdbSeason()
+		return nil
+	case animeidmap.FieldEpisodeOffset:
+		m.ResetEpisodeOffset()
+		return nil
+	case animeidmap.FieldAnidbID:
+		m.ResetAnidbID()
+		return nil
+	case animeidmap.FieldMalID:
+		m.ResetMalID()
+		return nil
+	case animeidmap.FieldAnilistID:
+		m.ResetAnilistID()
+		return nil
+	case animeidmap.FieldTmdbID:
+		m.ResetTmdbID()
+		return nil
+	case animeidmap.FieldTmdbKind:
+		m.ResetTmdbKind()
+		return nil
+	}
+	return fmt.Errorf("unknown AnimeIDMap field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AnimeIDMapMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.dataset != nil {
+		edges = append(edges, animeidmap.EdgeDataset)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AnimeIDMapMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case animeidmap.EdgeDataset:
+		if id := m.dataset; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AnimeIDMapMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AnimeIDMapMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AnimeIDMapMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddataset {
+		edges = append(edges, animeidmap.EdgeDataset)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AnimeIDMapMutation) EdgeCleared(name string) bool {
+	switch name {
+	case animeidmap.EdgeDataset:
+		return m.cleareddataset
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AnimeIDMapMutation) ClearEdge(name string) error {
+	switch name {
+	case animeidmap.EdgeDataset:
+		m.ClearDataset()
+		return nil
+	}
+	return fmt.Errorf("unknown AnimeIDMap unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AnimeIDMapMutation) ResetEdge(name string) error {
+	switch name {
+	case animeidmap.EdgeDataset:
+		m.ResetDataset()
+		return nil
+	}
+	return fmt.Errorf("unknown AnimeIDMap edge %s", name)
 }
 
 // AuditEventMutation represents an operation that mutates the AuditEvent nodes in the graph.
@@ -56152,6 +57479,1543 @@ func (m *LoginThrottleMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown LoginThrottle edge %s", name)
 }
 
+// MappingDatasetMutation represents an operation that mutates the MappingDataset nodes in the graph.
+type MappingDatasetMutation struct {
+	config
+	op                      Op
+	typ                     string
+	id                      *string
+	created_at              *time.Time
+	updated_at              *time.Time
+	format                  *mappingdataset.Format
+	repo_url                *string
+	_path                   *string
+	ref                     *string
+	follow                  *bool
+	enabled                 *bool
+	refresh_interval_min    *int
+	addrefresh_interval_min *int
+	pinned_commit           *string
+	pinned_sha256           *string
+	commit                  *string
+	blob                    *string
+	sha256                  *string
+	records                 *int
+	addrecords              *int
+	daily                   *[]int64
+	appenddaily             []int64
+	fetched_at              *time.Time
+	checked_at              *time.Time
+	last_error              *string
+	version                 *int
+	addversion              *int
+	clearedFields           map[string]struct{}
+	done                    bool
+	oldValue                func(context.Context) (*MappingDataset, error)
+	predicates              []predicate.MappingDataset
+}
+
+var _ ent.Mutation = (*MappingDatasetMutation)(nil)
+
+// mappingdatasetOption allows management of the mutation configuration using functional options.
+type mappingdatasetOption func(*MappingDatasetMutation)
+
+// newMappingDatasetMutation creates new mutation for the MappingDataset entity.
+func newMappingDatasetMutation(c config, op Op, opts ...mappingdatasetOption) *MappingDatasetMutation {
+	m := &MappingDatasetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMappingDataset,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMappingDatasetID sets the ID field of the mutation.
+func withMappingDatasetID(id string) mappingdatasetOption {
+	return func(m *MappingDatasetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MappingDataset
+		)
+		m.oldValue = func(ctx context.Context) (*MappingDataset, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MappingDataset.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMappingDataset sets the old MappingDataset of the mutation.
+func withMappingDataset(node *MappingDataset) mappingdatasetOption {
+	return func(m *MappingDatasetMutation) {
+		m.oldValue = func(context.Context) (*MappingDataset, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MappingDatasetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MappingDatasetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MappingDataset entities.
+func (m *MappingDatasetMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MappingDatasetMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MappingDatasetMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MappingDataset.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MappingDatasetMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MappingDatasetMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MappingDatasetMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *MappingDatasetMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *MappingDatasetMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *MappingDatasetMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetFormat sets the "format" field.
+func (m *MappingDatasetMutation) SetFormat(value mappingdataset.Format) {
+	m.format = &value
+}
+
+// Format returns the value of the "format" field in the mutation.
+func (m *MappingDatasetMutation) Format() (r mappingdataset.Format, exists bool) {
+	v := m.format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFormat returns the old "format" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldFormat(ctx context.Context) (v mappingdataset.Format, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFormat: %w", err)
+	}
+	return oldValue.Format, nil
+}
+
+// ResetFormat resets all changes to the "format" field.
+func (m *MappingDatasetMutation) ResetFormat() {
+	m.format = nil
+}
+
+// SetRepoURL sets the "repo_url" field.
+func (m *MappingDatasetMutation) SetRepoURL(s string) {
+	m.repo_url = &s
+}
+
+// RepoURL returns the value of the "repo_url" field in the mutation.
+func (m *MappingDatasetMutation) RepoURL() (r string, exists bool) {
+	v := m.repo_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRepoURL returns the old "repo_url" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldRepoURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRepoURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRepoURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRepoURL: %w", err)
+	}
+	return oldValue.RepoURL, nil
+}
+
+// ResetRepoURL resets all changes to the "repo_url" field.
+func (m *MappingDatasetMutation) ResetRepoURL() {
+	m.repo_url = nil
+}
+
+// SetPath sets the "path" field.
+func (m *MappingDatasetMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *MappingDatasetMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *MappingDatasetMutation) ResetPath() {
+	m._path = nil
+}
+
+// SetRef sets the "ref" field.
+func (m *MappingDatasetMutation) SetRef(s string) {
+	m.ref = &s
+}
+
+// Ref returns the value of the "ref" field in the mutation.
+func (m *MappingDatasetMutation) Ref() (r string, exists bool) {
+	v := m.ref
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRef returns the old "ref" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldRef(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRef is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRef requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRef: %w", err)
+	}
+	return oldValue.Ref, nil
+}
+
+// ResetRef resets all changes to the "ref" field.
+func (m *MappingDatasetMutation) ResetRef() {
+	m.ref = nil
+}
+
+// SetFollow sets the "follow" field.
+func (m *MappingDatasetMutation) SetFollow(b bool) {
+	m.follow = &b
+}
+
+// Follow returns the value of the "follow" field in the mutation.
+func (m *MappingDatasetMutation) Follow() (r bool, exists bool) {
+	v := m.follow
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFollow returns the old "follow" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldFollow(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFollow is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFollow requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFollow: %w", err)
+	}
+	return oldValue.Follow, nil
+}
+
+// ResetFollow resets all changes to the "follow" field.
+func (m *MappingDatasetMutation) ResetFollow() {
+	m.follow = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *MappingDatasetMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *MappingDatasetMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *MappingDatasetMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetRefreshIntervalMin sets the "refresh_interval_min" field.
+func (m *MappingDatasetMutation) SetRefreshIntervalMin(i int) {
+	m.refresh_interval_min = &i
+	m.addrefresh_interval_min = nil
+}
+
+// RefreshIntervalMin returns the value of the "refresh_interval_min" field in the mutation.
+func (m *MappingDatasetMutation) RefreshIntervalMin() (r int, exists bool) {
+	v := m.refresh_interval_min
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefreshIntervalMin returns the old "refresh_interval_min" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldRefreshIntervalMin(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefreshIntervalMin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefreshIntervalMin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefreshIntervalMin: %w", err)
+	}
+	return oldValue.RefreshIntervalMin, nil
+}
+
+// AddRefreshIntervalMin adds i to the "refresh_interval_min" field.
+func (m *MappingDatasetMutation) AddRefreshIntervalMin(i int) {
+	if m.addrefresh_interval_min != nil {
+		*m.addrefresh_interval_min += i
+	} else {
+		m.addrefresh_interval_min = &i
+	}
+}
+
+// AddedRefreshIntervalMin returns the value that was added to the "refresh_interval_min" field in this mutation.
+func (m *MappingDatasetMutation) AddedRefreshIntervalMin() (r int, exists bool) {
+	v := m.addrefresh_interval_min
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRefreshIntervalMin resets all changes to the "refresh_interval_min" field.
+func (m *MappingDatasetMutation) ResetRefreshIntervalMin() {
+	m.refresh_interval_min = nil
+	m.addrefresh_interval_min = nil
+}
+
+// SetPinnedCommit sets the "pinned_commit" field.
+func (m *MappingDatasetMutation) SetPinnedCommit(s string) {
+	m.pinned_commit = &s
+}
+
+// PinnedCommit returns the value of the "pinned_commit" field in the mutation.
+func (m *MappingDatasetMutation) PinnedCommit() (r string, exists bool) {
+	v := m.pinned_commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPinnedCommit returns the old "pinned_commit" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldPinnedCommit(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPinnedCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPinnedCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPinnedCommit: %w", err)
+	}
+	return oldValue.PinnedCommit, nil
+}
+
+// ResetPinnedCommit resets all changes to the "pinned_commit" field.
+func (m *MappingDatasetMutation) ResetPinnedCommit() {
+	m.pinned_commit = nil
+}
+
+// SetPinnedSha256 sets the "pinned_sha256" field.
+func (m *MappingDatasetMutation) SetPinnedSha256(s string) {
+	m.pinned_sha256 = &s
+}
+
+// PinnedSha256 returns the value of the "pinned_sha256" field in the mutation.
+func (m *MappingDatasetMutation) PinnedSha256() (r string, exists bool) {
+	v := m.pinned_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPinnedSha256 returns the old "pinned_sha256" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldPinnedSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPinnedSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPinnedSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPinnedSha256: %w", err)
+	}
+	return oldValue.PinnedSha256, nil
+}
+
+// ResetPinnedSha256 resets all changes to the "pinned_sha256" field.
+func (m *MappingDatasetMutation) ResetPinnedSha256() {
+	m.pinned_sha256 = nil
+}
+
+// SetCommit sets the "commit" field.
+func (m *MappingDatasetMutation) SetCommit(s string) {
+	m.commit = &s
+}
+
+// Commit returns the value of the "commit" field in the mutation.
+func (m *MappingDatasetMutation) Commit() (r string, exists bool) {
+	v := m.commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCommit returns the old "commit" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldCommit(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCommit: %w", err)
+	}
+	return oldValue.Commit, nil
+}
+
+// ResetCommit resets all changes to the "commit" field.
+func (m *MappingDatasetMutation) ResetCommit() {
+	m.commit = nil
+}
+
+// SetBlob sets the "blob" field.
+func (m *MappingDatasetMutation) SetBlob(s string) {
+	m.blob = &s
+}
+
+// Blob returns the value of the "blob" field in the mutation.
+func (m *MappingDatasetMutation) Blob() (r string, exists bool) {
+	v := m.blob
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBlob returns the old "blob" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldBlob(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBlob is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBlob requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBlob: %w", err)
+	}
+	return oldValue.Blob, nil
+}
+
+// ResetBlob resets all changes to the "blob" field.
+func (m *MappingDatasetMutation) ResetBlob() {
+	m.blob = nil
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *MappingDatasetMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *MappingDatasetMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *MappingDatasetMutation) ResetSha256() {
+	m.sha256 = nil
+}
+
+// SetRecords sets the "records" field.
+func (m *MappingDatasetMutation) SetRecords(i int) {
+	m.records = &i
+	m.addrecords = nil
+}
+
+// Records returns the value of the "records" field in the mutation.
+func (m *MappingDatasetMutation) Records() (r int, exists bool) {
+	v := m.records
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecords returns the old "records" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldRecords(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecords is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecords requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecords: %w", err)
+	}
+	return oldValue.Records, nil
+}
+
+// AddRecords adds i to the "records" field.
+func (m *MappingDatasetMutation) AddRecords(i int) {
+	if m.addrecords != nil {
+		*m.addrecords += i
+	} else {
+		m.addrecords = &i
+	}
+}
+
+// AddedRecords returns the value that was added to the "records" field in this mutation.
+func (m *MappingDatasetMutation) AddedRecords() (r int, exists bool) {
+	v := m.addrecords
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRecords resets all changes to the "records" field.
+func (m *MappingDatasetMutation) ResetRecords() {
+	m.records = nil
+	m.addrecords = nil
+}
+
+// SetDaily sets the "daily" field.
+func (m *MappingDatasetMutation) SetDaily(i []int64) {
+	m.daily = &i
+	m.appenddaily = nil
+}
+
+// Daily returns the value of the "daily" field in the mutation.
+func (m *MappingDatasetMutation) Daily() (r []int64, exists bool) {
+	v := m.daily
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDaily returns the old "daily" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldDaily(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDaily is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDaily requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDaily: %w", err)
+	}
+	return oldValue.Daily, nil
+}
+
+// AppendDaily adds i to the "daily" field.
+func (m *MappingDatasetMutation) AppendDaily(i []int64) {
+	m.appenddaily = append(m.appenddaily, i...)
+}
+
+// AppendedDaily returns the list of values that were appended to the "daily" field in this mutation.
+func (m *MappingDatasetMutation) AppendedDaily() ([]int64, bool) {
+	if len(m.appenddaily) == 0 {
+		return nil, false
+	}
+	return m.appenddaily, true
+}
+
+// ClearDaily clears the value of the "daily" field.
+func (m *MappingDatasetMutation) ClearDaily() {
+	m.daily = nil
+	m.appenddaily = nil
+	m.clearedFields[mappingdataset.FieldDaily] = struct{}{}
+}
+
+// DailyCleared returns if the "daily" field was cleared in this mutation.
+func (m *MappingDatasetMutation) DailyCleared() bool {
+	_, ok := m.clearedFields[mappingdataset.FieldDaily]
+	return ok
+}
+
+// ResetDaily resets all changes to the "daily" field.
+func (m *MappingDatasetMutation) ResetDaily() {
+	m.daily = nil
+	m.appenddaily = nil
+	delete(m.clearedFields, mappingdataset.FieldDaily)
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (m *MappingDatasetMutation) SetFetchedAt(t time.Time) {
+	m.fetched_at = &t
+}
+
+// FetchedAt returns the value of the "fetched_at" field in the mutation.
+func (m *MappingDatasetMutation) FetchedAt() (r time.Time, exists bool) {
+	v := m.fetched_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFetchedAt returns the old "fetched_at" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldFetchedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFetchedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFetchedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFetchedAt: %w", err)
+	}
+	return oldValue.FetchedAt, nil
+}
+
+// ClearFetchedAt clears the value of the "fetched_at" field.
+func (m *MappingDatasetMutation) ClearFetchedAt() {
+	m.fetched_at = nil
+	m.clearedFields[mappingdataset.FieldFetchedAt] = struct{}{}
+}
+
+// FetchedAtCleared returns if the "fetched_at" field was cleared in this mutation.
+func (m *MappingDatasetMutation) FetchedAtCleared() bool {
+	_, ok := m.clearedFields[mappingdataset.FieldFetchedAt]
+	return ok
+}
+
+// ResetFetchedAt resets all changes to the "fetched_at" field.
+func (m *MappingDatasetMutation) ResetFetchedAt() {
+	m.fetched_at = nil
+	delete(m.clearedFields, mappingdataset.FieldFetchedAt)
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (m *MappingDatasetMutation) SetCheckedAt(t time.Time) {
+	m.checked_at = &t
+}
+
+// CheckedAt returns the value of the "checked_at" field in the mutation.
+func (m *MappingDatasetMutation) CheckedAt() (r time.Time, exists bool) {
+	v := m.checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckedAt returns the old "checked_at" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldCheckedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckedAt: %w", err)
+	}
+	return oldValue.CheckedAt, nil
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (m *MappingDatasetMutation) ClearCheckedAt() {
+	m.checked_at = nil
+	m.clearedFields[mappingdataset.FieldCheckedAt] = struct{}{}
+}
+
+// CheckedAtCleared returns if the "checked_at" field was cleared in this mutation.
+func (m *MappingDatasetMutation) CheckedAtCleared() bool {
+	_, ok := m.clearedFields[mappingdataset.FieldCheckedAt]
+	return ok
+}
+
+// ResetCheckedAt resets all changes to the "checked_at" field.
+func (m *MappingDatasetMutation) ResetCheckedAt() {
+	m.checked_at = nil
+	delete(m.clearedFields, mappingdataset.FieldCheckedAt)
+}
+
+// SetLastError sets the "last_error" field.
+func (m *MappingDatasetMutation) SetLastError(s string) {
+	m.last_error = &s
+}
+
+// LastError returns the value of the "last_error" field in the mutation.
+func (m *MappingDatasetMutation) LastError() (r string, exists bool) {
+	v := m.last_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastError returns the old "last_error" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldLastError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastError: %w", err)
+	}
+	return oldValue.LastError, nil
+}
+
+// ResetLastError resets all changes to the "last_error" field.
+func (m *MappingDatasetMutation) ResetLastError() {
+	m.last_error = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *MappingDatasetMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *MappingDatasetMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the MappingDataset entity.
+// If the MappingDataset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MappingDatasetMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *MappingDatasetMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *MappingDatasetMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *MappingDatasetMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the MappingDatasetMutation builder.
+func (m *MappingDatasetMutation) Where(ps ...predicate.MappingDataset) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MappingDatasetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MappingDatasetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MappingDataset, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MappingDatasetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MappingDatasetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MappingDataset).
+func (m *MappingDatasetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MappingDatasetMutation) Fields() []string {
+	fields := make([]string, 0, 20)
+	if m.created_at != nil {
+		fields = append(fields, mappingdataset.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, mappingdataset.FieldUpdatedAt)
+	}
+	if m.format != nil {
+		fields = append(fields, mappingdataset.FieldFormat)
+	}
+	if m.repo_url != nil {
+		fields = append(fields, mappingdataset.FieldRepoURL)
+	}
+	if m._path != nil {
+		fields = append(fields, mappingdataset.FieldPath)
+	}
+	if m.ref != nil {
+		fields = append(fields, mappingdataset.FieldRef)
+	}
+	if m.follow != nil {
+		fields = append(fields, mappingdataset.FieldFollow)
+	}
+	if m.enabled != nil {
+		fields = append(fields, mappingdataset.FieldEnabled)
+	}
+	if m.refresh_interval_min != nil {
+		fields = append(fields, mappingdataset.FieldRefreshIntervalMin)
+	}
+	if m.pinned_commit != nil {
+		fields = append(fields, mappingdataset.FieldPinnedCommit)
+	}
+	if m.pinned_sha256 != nil {
+		fields = append(fields, mappingdataset.FieldPinnedSha256)
+	}
+	if m.commit != nil {
+		fields = append(fields, mappingdataset.FieldCommit)
+	}
+	if m.blob != nil {
+		fields = append(fields, mappingdataset.FieldBlob)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, mappingdataset.FieldSha256)
+	}
+	if m.records != nil {
+		fields = append(fields, mappingdataset.FieldRecords)
+	}
+	if m.daily != nil {
+		fields = append(fields, mappingdataset.FieldDaily)
+	}
+	if m.fetched_at != nil {
+		fields = append(fields, mappingdataset.FieldFetchedAt)
+	}
+	if m.checked_at != nil {
+		fields = append(fields, mappingdataset.FieldCheckedAt)
+	}
+	if m.last_error != nil {
+		fields = append(fields, mappingdataset.FieldLastError)
+	}
+	if m.version != nil {
+		fields = append(fields, mappingdataset.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MappingDatasetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case mappingdataset.FieldCreatedAt:
+		return m.CreatedAt()
+	case mappingdataset.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case mappingdataset.FieldFormat:
+		return m.Format()
+	case mappingdataset.FieldRepoURL:
+		return m.RepoURL()
+	case mappingdataset.FieldPath:
+		return m.Path()
+	case mappingdataset.FieldRef:
+		return m.Ref()
+	case mappingdataset.FieldFollow:
+		return m.Follow()
+	case mappingdataset.FieldEnabled:
+		return m.Enabled()
+	case mappingdataset.FieldRefreshIntervalMin:
+		return m.RefreshIntervalMin()
+	case mappingdataset.FieldPinnedCommit:
+		return m.PinnedCommit()
+	case mappingdataset.FieldPinnedSha256:
+		return m.PinnedSha256()
+	case mappingdataset.FieldCommit:
+		return m.Commit()
+	case mappingdataset.FieldBlob:
+		return m.Blob()
+	case mappingdataset.FieldSha256:
+		return m.Sha256()
+	case mappingdataset.FieldRecords:
+		return m.Records()
+	case mappingdataset.FieldDaily:
+		return m.Daily()
+	case mappingdataset.FieldFetchedAt:
+		return m.FetchedAt()
+	case mappingdataset.FieldCheckedAt:
+		return m.CheckedAt()
+	case mappingdataset.FieldLastError:
+		return m.LastError()
+	case mappingdataset.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MappingDatasetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case mappingdataset.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case mappingdataset.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case mappingdataset.FieldFormat:
+		return m.OldFormat(ctx)
+	case mappingdataset.FieldRepoURL:
+		return m.OldRepoURL(ctx)
+	case mappingdataset.FieldPath:
+		return m.OldPath(ctx)
+	case mappingdataset.FieldRef:
+		return m.OldRef(ctx)
+	case mappingdataset.FieldFollow:
+		return m.OldFollow(ctx)
+	case mappingdataset.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case mappingdataset.FieldRefreshIntervalMin:
+		return m.OldRefreshIntervalMin(ctx)
+	case mappingdataset.FieldPinnedCommit:
+		return m.OldPinnedCommit(ctx)
+	case mappingdataset.FieldPinnedSha256:
+		return m.OldPinnedSha256(ctx)
+	case mappingdataset.FieldCommit:
+		return m.OldCommit(ctx)
+	case mappingdataset.FieldBlob:
+		return m.OldBlob(ctx)
+	case mappingdataset.FieldSha256:
+		return m.OldSha256(ctx)
+	case mappingdataset.FieldRecords:
+		return m.OldRecords(ctx)
+	case mappingdataset.FieldDaily:
+		return m.OldDaily(ctx)
+	case mappingdataset.FieldFetchedAt:
+		return m.OldFetchedAt(ctx)
+	case mappingdataset.FieldCheckedAt:
+		return m.OldCheckedAt(ctx)
+	case mappingdataset.FieldLastError:
+		return m.OldLastError(ctx)
+	case mappingdataset.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown MappingDataset field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MappingDatasetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case mappingdataset.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case mappingdataset.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case mappingdataset.FieldFormat:
+		v, ok := value.(mappingdataset.Format)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFormat(v)
+		return nil
+	case mappingdataset.FieldRepoURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRepoURL(v)
+		return nil
+	case mappingdataset.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case mappingdataset.FieldRef:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRef(v)
+		return nil
+	case mappingdataset.FieldFollow:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFollow(v)
+		return nil
+	case mappingdataset.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case mappingdataset.FieldRefreshIntervalMin:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefreshIntervalMin(v)
+		return nil
+	case mappingdataset.FieldPinnedCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPinnedCommit(v)
+		return nil
+	case mappingdataset.FieldPinnedSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPinnedSha256(v)
+		return nil
+	case mappingdataset.FieldCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCommit(v)
+		return nil
+	case mappingdataset.FieldBlob:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBlob(v)
+		return nil
+	case mappingdataset.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case mappingdataset.FieldRecords:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecords(v)
+		return nil
+	case mappingdataset.FieldDaily:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDaily(v)
+		return nil
+	case mappingdataset.FieldFetchedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFetchedAt(v)
+		return nil
+	case mappingdataset.FieldCheckedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckedAt(v)
+		return nil
+	case mappingdataset.FieldLastError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastError(v)
+		return nil
+	case mappingdataset.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MappingDataset field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MappingDatasetMutation) AddedFields() []string {
+	var fields []string
+	if m.addrefresh_interval_min != nil {
+		fields = append(fields, mappingdataset.FieldRefreshIntervalMin)
+	}
+	if m.addrecords != nil {
+		fields = append(fields, mappingdataset.FieldRecords)
+	}
+	if m.addversion != nil {
+		fields = append(fields, mappingdataset.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MappingDatasetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case mappingdataset.FieldRefreshIntervalMin:
+		return m.AddedRefreshIntervalMin()
+	case mappingdataset.FieldRecords:
+		return m.AddedRecords()
+	case mappingdataset.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MappingDatasetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case mappingdataset.FieldRefreshIntervalMin:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRefreshIntervalMin(v)
+		return nil
+	case mappingdataset.FieldRecords:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRecords(v)
+		return nil
+	case mappingdataset.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MappingDataset numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MappingDatasetMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(mappingdataset.FieldDaily) {
+		fields = append(fields, mappingdataset.FieldDaily)
+	}
+	if m.FieldCleared(mappingdataset.FieldFetchedAt) {
+		fields = append(fields, mappingdataset.FieldFetchedAt)
+	}
+	if m.FieldCleared(mappingdataset.FieldCheckedAt) {
+		fields = append(fields, mappingdataset.FieldCheckedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MappingDatasetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MappingDatasetMutation) ClearField(name string) error {
+	switch name {
+	case mappingdataset.FieldDaily:
+		m.ClearDaily()
+		return nil
+	case mappingdataset.FieldFetchedAt:
+		m.ClearFetchedAt()
+		return nil
+	case mappingdataset.FieldCheckedAt:
+		m.ClearCheckedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MappingDataset nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MappingDatasetMutation) ResetField(name string) error {
+	switch name {
+	case mappingdataset.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case mappingdataset.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case mappingdataset.FieldFormat:
+		m.ResetFormat()
+		return nil
+	case mappingdataset.FieldRepoURL:
+		m.ResetRepoURL()
+		return nil
+	case mappingdataset.FieldPath:
+		m.ResetPath()
+		return nil
+	case mappingdataset.FieldRef:
+		m.ResetRef()
+		return nil
+	case mappingdataset.FieldFollow:
+		m.ResetFollow()
+		return nil
+	case mappingdataset.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case mappingdataset.FieldRefreshIntervalMin:
+		m.ResetRefreshIntervalMin()
+		return nil
+	case mappingdataset.FieldPinnedCommit:
+		m.ResetPinnedCommit()
+		return nil
+	case mappingdataset.FieldPinnedSha256:
+		m.ResetPinnedSha256()
+		return nil
+	case mappingdataset.FieldCommit:
+		m.ResetCommit()
+		return nil
+	case mappingdataset.FieldBlob:
+		m.ResetBlob()
+		return nil
+	case mappingdataset.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case mappingdataset.FieldRecords:
+		m.ResetRecords()
+		return nil
+	case mappingdataset.FieldDaily:
+		m.ResetDaily()
+		return nil
+	case mappingdataset.FieldFetchedAt:
+		m.ResetFetchedAt()
+		return nil
+	case mappingdataset.FieldCheckedAt:
+		m.ResetCheckedAt()
+		return nil
+	case mappingdataset.FieldLastError:
+		m.ResetLastError()
+		return nil
+	case mappingdataset.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown MappingDataset field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MappingDatasetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MappingDatasetMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MappingDatasetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MappingDatasetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MappingDatasetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MappingDatasetMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MappingDatasetMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MappingDataset unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MappingDatasetMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MappingDataset edge %s", name)
+}
+
 // MediaServerMutation represents an operation that mutates the MediaServer nodes in the graph.
 type MediaServerMutation struct {
 	config
@@ -87606,6 +90470,1169 @@ func (m *RootFolderBootstrapMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *RootFolderBootstrapMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown RootFolderBootstrap edge %s", name)
+}
+
+// SceneMappingMutation represents an operation that mutates the SceneMapping nodes in the graph.
+type SceneMappingMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	created_at      *time.Time
+	updated_at      *time.Time
+	tvdb_id         *int64
+	addtvdb_id      *int64
+	title           *string
+	parse_term      *string
+	search_term     *string
+	season          *int
+	addseason       *int
+	scene_season    *int
+	addscene_season *int
+	filter_regex    *string
+	search_mode     *scenemapping.SearchMode
+	origin          *scenemapping.Origin
+	clearedFields   map[string]struct{}
+	dataset         *string
+	cleareddataset  bool
+	done            bool
+	oldValue        func(context.Context) (*SceneMapping, error)
+	predicates      []predicate.SceneMapping
+}
+
+var _ ent.Mutation = (*SceneMappingMutation)(nil)
+
+// scenemappingOption allows management of the mutation configuration using functional options.
+type scenemappingOption func(*SceneMappingMutation)
+
+// newSceneMappingMutation creates new mutation for the SceneMapping entity.
+func newSceneMappingMutation(c config, op Op, opts ...scenemappingOption) *SceneMappingMutation {
+	m := &SceneMappingMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSceneMapping,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSceneMappingID sets the ID field of the mutation.
+func withSceneMappingID(id int64) scenemappingOption {
+	return func(m *SceneMappingMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SceneMapping
+		)
+		m.oldValue = func(ctx context.Context) (*SceneMapping, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SceneMapping.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSceneMapping sets the old SceneMapping of the mutation.
+func withSceneMapping(node *SceneMapping) scenemappingOption {
+	return func(m *SceneMappingMutation) {
+		m.oldValue = func(context.Context) (*SceneMapping, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SceneMappingMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SceneMappingMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SceneMapping entities.
+func (m *SceneMappingMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SceneMappingMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SceneMappingMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SceneMapping.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SceneMappingMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SceneMappingMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SceneMappingMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *SceneMappingMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *SceneMappingMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *SceneMappingMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetTvdbID sets the "tvdb_id" field.
+func (m *SceneMappingMutation) SetTvdbID(i int64) {
+	m.tvdb_id = &i
+	m.addtvdb_id = nil
+}
+
+// TvdbID returns the value of the "tvdb_id" field in the mutation.
+func (m *SceneMappingMutation) TvdbID() (r int64, exists bool) {
+	v := m.tvdb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTvdbID returns the old "tvdb_id" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldTvdbID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTvdbID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTvdbID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTvdbID: %w", err)
+	}
+	return oldValue.TvdbID, nil
+}
+
+// AddTvdbID adds i to the "tvdb_id" field.
+func (m *SceneMappingMutation) AddTvdbID(i int64) {
+	if m.addtvdb_id != nil {
+		*m.addtvdb_id += i
+	} else {
+		m.addtvdb_id = &i
+	}
+}
+
+// AddedTvdbID returns the value that was added to the "tvdb_id" field in this mutation.
+func (m *SceneMappingMutation) AddedTvdbID() (r int64, exists bool) {
+	v := m.addtvdb_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTvdbID resets all changes to the "tvdb_id" field.
+func (m *SceneMappingMutation) ResetTvdbID() {
+	m.tvdb_id = nil
+	m.addtvdb_id = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *SceneMappingMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *SceneMappingMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *SceneMappingMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetParseTerm sets the "parse_term" field.
+func (m *SceneMappingMutation) SetParseTerm(s string) {
+	m.parse_term = &s
+}
+
+// ParseTerm returns the value of the "parse_term" field in the mutation.
+func (m *SceneMappingMutation) ParseTerm() (r string, exists bool) {
+	v := m.parse_term
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldParseTerm returns the old "parse_term" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldParseTerm(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldParseTerm is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldParseTerm requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldParseTerm: %w", err)
+	}
+	return oldValue.ParseTerm, nil
+}
+
+// ResetParseTerm resets all changes to the "parse_term" field.
+func (m *SceneMappingMutation) ResetParseTerm() {
+	m.parse_term = nil
+}
+
+// SetSearchTerm sets the "search_term" field.
+func (m *SceneMappingMutation) SetSearchTerm(s string) {
+	m.search_term = &s
+}
+
+// SearchTerm returns the value of the "search_term" field in the mutation.
+func (m *SceneMappingMutation) SearchTerm() (r string, exists bool) {
+	v := m.search_term
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSearchTerm returns the old "search_term" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldSearchTerm(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSearchTerm is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSearchTerm requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSearchTerm: %w", err)
+	}
+	return oldValue.SearchTerm, nil
+}
+
+// ResetSearchTerm resets all changes to the "search_term" field.
+func (m *SceneMappingMutation) ResetSearchTerm() {
+	m.search_term = nil
+}
+
+// SetSeason sets the "season" field.
+func (m *SceneMappingMutation) SetSeason(i int) {
+	m.season = &i
+	m.addseason = nil
+}
+
+// Season returns the value of the "season" field in the mutation.
+func (m *SceneMappingMutation) Season() (r int, exists bool) {
+	v := m.season
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeason returns the old "season" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldSeason(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeason: %w", err)
+	}
+	return oldValue.Season, nil
+}
+
+// AddSeason adds i to the "season" field.
+func (m *SceneMappingMutation) AddSeason(i int) {
+	if m.addseason != nil {
+		*m.addseason += i
+	} else {
+		m.addseason = &i
+	}
+}
+
+// AddedSeason returns the value that was added to the "season" field in this mutation.
+func (m *SceneMappingMutation) AddedSeason() (r int, exists bool) {
+	v := m.addseason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSeason clears the value of the "season" field.
+func (m *SceneMappingMutation) ClearSeason() {
+	m.season = nil
+	m.addseason = nil
+	m.clearedFields[scenemapping.FieldSeason] = struct{}{}
+}
+
+// SeasonCleared returns if the "season" field was cleared in this mutation.
+func (m *SceneMappingMutation) SeasonCleared() bool {
+	_, ok := m.clearedFields[scenemapping.FieldSeason]
+	return ok
+}
+
+// ResetSeason resets all changes to the "season" field.
+func (m *SceneMappingMutation) ResetSeason() {
+	m.season = nil
+	m.addseason = nil
+	delete(m.clearedFields, scenemapping.FieldSeason)
+}
+
+// SetSceneSeason sets the "scene_season" field.
+func (m *SceneMappingMutation) SetSceneSeason(i int) {
+	m.scene_season = &i
+	m.addscene_season = nil
+}
+
+// SceneSeason returns the value of the "scene_season" field in the mutation.
+func (m *SceneMappingMutation) SceneSeason() (r int, exists bool) {
+	v := m.scene_season
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSceneSeason returns the old "scene_season" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldSceneSeason(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSceneSeason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSceneSeason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSceneSeason: %w", err)
+	}
+	return oldValue.SceneSeason, nil
+}
+
+// AddSceneSeason adds i to the "scene_season" field.
+func (m *SceneMappingMutation) AddSceneSeason(i int) {
+	if m.addscene_season != nil {
+		*m.addscene_season += i
+	} else {
+		m.addscene_season = &i
+	}
+}
+
+// AddedSceneSeason returns the value that was added to the "scene_season" field in this mutation.
+func (m *SceneMappingMutation) AddedSceneSeason() (r int, exists bool) {
+	v := m.addscene_season
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSceneSeason clears the value of the "scene_season" field.
+func (m *SceneMappingMutation) ClearSceneSeason() {
+	m.scene_season = nil
+	m.addscene_season = nil
+	m.clearedFields[scenemapping.FieldSceneSeason] = struct{}{}
+}
+
+// SceneSeasonCleared returns if the "scene_season" field was cleared in this mutation.
+func (m *SceneMappingMutation) SceneSeasonCleared() bool {
+	_, ok := m.clearedFields[scenemapping.FieldSceneSeason]
+	return ok
+}
+
+// ResetSceneSeason resets all changes to the "scene_season" field.
+func (m *SceneMappingMutation) ResetSceneSeason() {
+	m.scene_season = nil
+	m.addscene_season = nil
+	delete(m.clearedFields, scenemapping.FieldSceneSeason)
+}
+
+// SetFilterRegex sets the "filter_regex" field.
+func (m *SceneMappingMutation) SetFilterRegex(s string) {
+	m.filter_regex = &s
+}
+
+// FilterRegex returns the value of the "filter_regex" field in the mutation.
+func (m *SceneMappingMutation) FilterRegex() (r string, exists bool) {
+	v := m.filter_regex
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFilterRegex returns the old "filter_regex" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldFilterRegex(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFilterRegex is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFilterRegex requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFilterRegex: %w", err)
+	}
+	return oldValue.FilterRegex, nil
+}
+
+// ResetFilterRegex resets all changes to the "filter_regex" field.
+func (m *SceneMappingMutation) ResetFilterRegex() {
+	m.filter_regex = nil
+}
+
+// SetSearchMode sets the "search_mode" field.
+func (m *SceneMappingMutation) SetSearchMode(sm scenemapping.SearchMode) {
+	m.search_mode = &sm
+}
+
+// SearchMode returns the value of the "search_mode" field in the mutation.
+func (m *SceneMappingMutation) SearchMode() (r scenemapping.SearchMode, exists bool) {
+	v := m.search_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSearchMode returns the old "search_mode" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldSearchMode(ctx context.Context) (v *scenemapping.SearchMode, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSearchMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSearchMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSearchMode: %w", err)
+	}
+	return oldValue.SearchMode, nil
+}
+
+// ClearSearchMode clears the value of the "search_mode" field.
+func (m *SceneMappingMutation) ClearSearchMode() {
+	m.search_mode = nil
+	m.clearedFields[scenemapping.FieldSearchMode] = struct{}{}
+}
+
+// SearchModeCleared returns if the "search_mode" field was cleared in this mutation.
+func (m *SceneMappingMutation) SearchModeCleared() bool {
+	_, ok := m.clearedFields[scenemapping.FieldSearchMode]
+	return ok
+}
+
+// ResetSearchMode resets all changes to the "search_mode" field.
+func (m *SceneMappingMutation) ResetSearchMode() {
+	m.search_mode = nil
+	delete(m.clearedFields, scenemapping.FieldSearchMode)
+}
+
+// SetOrigin sets the "origin" field.
+func (m *SceneMappingMutation) SetOrigin(s scenemapping.Origin) {
+	m.origin = &s
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *SceneMappingMutation) Origin() (r scenemapping.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldOrigin(ctx context.Context) (v scenemapping.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *SceneMappingMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetDatasetID sets the "dataset_id" field.
+func (m *SceneMappingMutation) SetDatasetID(s string) {
+	m.dataset = &s
+}
+
+// DatasetID returns the value of the "dataset_id" field in the mutation.
+func (m *SceneMappingMutation) DatasetID() (r string, exists bool) {
+	v := m.dataset
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDatasetID returns the old "dataset_id" field's value of the SceneMapping entity.
+// If the SceneMapping object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SceneMappingMutation) OldDatasetID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDatasetID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDatasetID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDatasetID: %w", err)
+	}
+	return oldValue.DatasetID, nil
+}
+
+// ClearDatasetID clears the value of the "dataset_id" field.
+func (m *SceneMappingMutation) ClearDatasetID() {
+	m.dataset = nil
+	m.clearedFields[scenemapping.FieldDatasetID] = struct{}{}
+}
+
+// DatasetIDCleared returns if the "dataset_id" field was cleared in this mutation.
+func (m *SceneMappingMutation) DatasetIDCleared() bool {
+	_, ok := m.clearedFields[scenemapping.FieldDatasetID]
+	return ok
+}
+
+// ResetDatasetID resets all changes to the "dataset_id" field.
+func (m *SceneMappingMutation) ResetDatasetID() {
+	m.dataset = nil
+	delete(m.clearedFields, scenemapping.FieldDatasetID)
+}
+
+// ClearDataset clears the "dataset" edge to the MappingDataset entity.
+func (m *SceneMappingMutation) ClearDataset() {
+	m.cleareddataset = true
+	m.clearedFields[scenemapping.FieldDatasetID] = struct{}{}
+}
+
+// DatasetCleared reports if the "dataset" edge to the MappingDataset entity was cleared.
+func (m *SceneMappingMutation) DatasetCleared() bool {
+	return m.DatasetIDCleared() || m.cleareddataset
+}
+
+// DatasetIDs returns the "dataset" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DatasetID instead. It exists only for internal usage by the builders.
+func (m *SceneMappingMutation) DatasetIDs() (ids []string) {
+	if id := m.dataset; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDataset resets all changes to the "dataset" edge.
+func (m *SceneMappingMutation) ResetDataset() {
+	m.dataset = nil
+	m.cleareddataset = false
+}
+
+// Where appends a list predicates to the SceneMappingMutation builder.
+func (m *SceneMappingMutation) Where(ps ...predicate.SceneMapping) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SceneMappingMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SceneMappingMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SceneMapping, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SceneMappingMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SceneMappingMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SceneMapping).
+func (m *SceneMappingMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SceneMappingMutation) Fields() []string {
+	fields := make([]string, 0, 12)
+	if m.created_at != nil {
+		fields = append(fields, scenemapping.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, scenemapping.FieldUpdatedAt)
+	}
+	if m.tvdb_id != nil {
+		fields = append(fields, scenemapping.FieldTvdbID)
+	}
+	if m.title != nil {
+		fields = append(fields, scenemapping.FieldTitle)
+	}
+	if m.parse_term != nil {
+		fields = append(fields, scenemapping.FieldParseTerm)
+	}
+	if m.search_term != nil {
+		fields = append(fields, scenemapping.FieldSearchTerm)
+	}
+	if m.season != nil {
+		fields = append(fields, scenemapping.FieldSeason)
+	}
+	if m.scene_season != nil {
+		fields = append(fields, scenemapping.FieldSceneSeason)
+	}
+	if m.filter_regex != nil {
+		fields = append(fields, scenemapping.FieldFilterRegex)
+	}
+	if m.search_mode != nil {
+		fields = append(fields, scenemapping.FieldSearchMode)
+	}
+	if m.origin != nil {
+		fields = append(fields, scenemapping.FieldOrigin)
+	}
+	if m.dataset != nil {
+		fields = append(fields, scenemapping.FieldDatasetID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SceneMappingMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case scenemapping.FieldCreatedAt:
+		return m.CreatedAt()
+	case scenemapping.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case scenemapping.FieldTvdbID:
+		return m.TvdbID()
+	case scenemapping.FieldTitle:
+		return m.Title()
+	case scenemapping.FieldParseTerm:
+		return m.ParseTerm()
+	case scenemapping.FieldSearchTerm:
+		return m.SearchTerm()
+	case scenemapping.FieldSeason:
+		return m.Season()
+	case scenemapping.FieldSceneSeason:
+		return m.SceneSeason()
+	case scenemapping.FieldFilterRegex:
+		return m.FilterRegex()
+	case scenemapping.FieldSearchMode:
+		return m.SearchMode()
+	case scenemapping.FieldOrigin:
+		return m.Origin()
+	case scenemapping.FieldDatasetID:
+		return m.DatasetID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SceneMappingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case scenemapping.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case scenemapping.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case scenemapping.FieldTvdbID:
+		return m.OldTvdbID(ctx)
+	case scenemapping.FieldTitle:
+		return m.OldTitle(ctx)
+	case scenemapping.FieldParseTerm:
+		return m.OldParseTerm(ctx)
+	case scenemapping.FieldSearchTerm:
+		return m.OldSearchTerm(ctx)
+	case scenemapping.FieldSeason:
+		return m.OldSeason(ctx)
+	case scenemapping.FieldSceneSeason:
+		return m.OldSceneSeason(ctx)
+	case scenemapping.FieldFilterRegex:
+		return m.OldFilterRegex(ctx)
+	case scenemapping.FieldSearchMode:
+		return m.OldSearchMode(ctx)
+	case scenemapping.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case scenemapping.FieldDatasetID:
+		return m.OldDatasetID(ctx)
+	}
+	return nil, fmt.Errorf("unknown SceneMapping field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SceneMappingMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case scenemapping.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case scenemapping.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case scenemapping.FieldTvdbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTvdbID(v)
+		return nil
+	case scenemapping.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case scenemapping.FieldParseTerm:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetParseTerm(v)
+		return nil
+	case scenemapping.FieldSearchTerm:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSearchTerm(v)
+		return nil
+	case scenemapping.FieldSeason:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeason(v)
+		return nil
+	case scenemapping.FieldSceneSeason:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSceneSeason(v)
+		return nil
+	case scenemapping.FieldFilterRegex:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFilterRegex(v)
+		return nil
+	case scenemapping.FieldSearchMode:
+		v, ok := value.(scenemapping.SearchMode)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSearchMode(v)
+		return nil
+	case scenemapping.FieldOrigin:
+		v, ok := value.(scenemapping.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case scenemapping.FieldDatasetID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDatasetID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SceneMapping field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SceneMappingMutation) AddedFields() []string {
+	var fields []string
+	if m.addtvdb_id != nil {
+		fields = append(fields, scenemapping.FieldTvdbID)
+	}
+	if m.addseason != nil {
+		fields = append(fields, scenemapping.FieldSeason)
+	}
+	if m.addscene_season != nil {
+		fields = append(fields, scenemapping.FieldSceneSeason)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SceneMappingMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case scenemapping.FieldTvdbID:
+		return m.AddedTvdbID()
+	case scenemapping.FieldSeason:
+		return m.AddedSeason()
+	case scenemapping.FieldSceneSeason:
+		return m.AddedSceneSeason()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SceneMappingMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case scenemapping.FieldTvdbID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTvdbID(v)
+		return nil
+	case scenemapping.FieldSeason:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSeason(v)
+		return nil
+	case scenemapping.FieldSceneSeason:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSceneSeason(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SceneMapping numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SceneMappingMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(scenemapping.FieldSeason) {
+		fields = append(fields, scenemapping.FieldSeason)
+	}
+	if m.FieldCleared(scenemapping.FieldSceneSeason) {
+		fields = append(fields, scenemapping.FieldSceneSeason)
+	}
+	if m.FieldCleared(scenemapping.FieldSearchMode) {
+		fields = append(fields, scenemapping.FieldSearchMode)
+	}
+	if m.FieldCleared(scenemapping.FieldDatasetID) {
+		fields = append(fields, scenemapping.FieldDatasetID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SceneMappingMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SceneMappingMutation) ClearField(name string) error {
+	switch name {
+	case scenemapping.FieldSeason:
+		m.ClearSeason()
+		return nil
+	case scenemapping.FieldSceneSeason:
+		m.ClearSceneSeason()
+		return nil
+	case scenemapping.FieldSearchMode:
+		m.ClearSearchMode()
+		return nil
+	case scenemapping.FieldDatasetID:
+		m.ClearDatasetID()
+		return nil
+	}
+	return fmt.Errorf("unknown SceneMapping nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SceneMappingMutation) ResetField(name string) error {
+	switch name {
+	case scenemapping.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case scenemapping.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case scenemapping.FieldTvdbID:
+		m.ResetTvdbID()
+		return nil
+	case scenemapping.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case scenemapping.FieldParseTerm:
+		m.ResetParseTerm()
+		return nil
+	case scenemapping.FieldSearchTerm:
+		m.ResetSearchTerm()
+		return nil
+	case scenemapping.FieldSeason:
+		m.ResetSeason()
+		return nil
+	case scenemapping.FieldSceneSeason:
+		m.ResetSceneSeason()
+		return nil
+	case scenemapping.FieldFilterRegex:
+		m.ResetFilterRegex()
+		return nil
+	case scenemapping.FieldSearchMode:
+		m.ResetSearchMode()
+		return nil
+	case scenemapping.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case scenemapping.FieldDatasetID:
+		m.ResetDatasetID()
+		return nil
+	}
+	return fmt.Errorf("unknown SceneMapping field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SceneMappingMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.dataset != nil {
+		edges = append(edges, scenemapping.EdgeDataset)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SceneMappingMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case scenemapping.EdgeDataset:
+		if id := m.dataset; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SceneMappingMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SceneMappingMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SceneMappingMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddataset {
+		edges = append(edges, scenemapping.EdgeDataset)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SceneMappingMutation) EdgeCleared(name string) bool {
+	switch name {
+	case scenemapping.EdgeDataset:
+		return m.cleareddataset
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SceneMappingMutation) ClearEdge(name string) error {
+	switch name {
+	case scenemapping.EdgeDataset:
+		m.ClearDataset()
+		return nil
+	}
+	return fmt.Errorf("unknown SceneMapping unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SceneMappingMutation) ResetEdge(name string) error {
+	switch name {
+	case scenemapping.EdgeDataset:
+		m.ResetDataset()
+		return nil
+	}
+	return fmt.Errorf("unknown SceneMapping edge %s", name)
 }
 
 // ScheduleMutation represents an operation that mutates the Schedule nodes in the graph.

@@ -27,6 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/metadata"
+	"github.com/gpdl49/bonnyread/internal/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
@@ -317,6 +318,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := definitions.EnsureDefaultFeeds(ctx, app.store.Catalog); err != nil {
 		return err
 	}
+	if err := mappings.EnsureDefaults(ctx, app.store.Catalog); err != nil {
+		return err
+	}
 	if err := app.importIRCBaseline(ctx); err != nil {
 		return err
 	}
@@ -341,6 +345,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
 	app.addDefinitionWorkers(workers)
+	app.addMappingWorkers(workers)
 	app.addProfileDatabaseWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)

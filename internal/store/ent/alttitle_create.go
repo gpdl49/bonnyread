@@ -130,6 +130,20 @@ func (_c *AltTitleCreate) SetNillableItemID(v *int64) *AltTitleCreate {
 	return _c
 }
 
+// SetSceneMappingID sets the "scene_mapping_id" field.
+func (_c *AltTitleCreate) SetSceneMappingID(v int64) *AltTitleCreate {
+	_c.mutation.SetSceneMappingID(v)
+	return _c
+}
+
+// SetNillableSceneMappingID sets the "scene_mapping_id" field if the given value is not nil.
+func (_c *AltTitleCreate) SetNillableSceneMappingID(v *int64) *AltTitleCreate {
+	if v != nil {
+		_c.SetSceneMappingID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *AltTitleCreate) SetID(v int64) *AltTitleCreate {
 	_c.mutation.SetID(v)
@@ -304,6 +318,10 @@ func (_c *AltTitleCreate) createSpec() (*AltTitle, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SeasonScope(); ok {
 		_spec.SetField(alttitle.FieldSeasonScope, field.TypeInt, value)
 		_node.SeasonScope = &value
+	}
+	if value, ok := _c.mutation.SceneMappingID(); ok {
+		_spec.SetField(alttitle.FieldSceneMappingID, field.TypeInt64, value)
+		_node.SceneMappingID = &value
 	}
 	if nodes := _c.mutation.EntityIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

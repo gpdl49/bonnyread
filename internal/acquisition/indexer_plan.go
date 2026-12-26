@@ -59,6 +59,9 @@ type TVEpisode struct {
 	// calendar date of first broadcast and never a UTC date.
 	Daily   bool
 	AirDate string
+	// Aliases are approved alternate search titles (scene mappings, XEM
+	// names), each searched in a title tier after the series title.
+	Aliases []string
 }
 
 // TVEpisodeQueries uses an advertised season and episode pair for tvsearch.
@@ -68,6 +71,25 @@ type TVEpisode struct {
 // Specials and absolute numbering need their own search criteria. A daily
 // episode is searched by air date instead (ACQ-079).
 func TVEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
+	queries := tvEpisodeQueries(episode, caps, overrides, categories)
+	seen := map[string]bool{}
+	for _, query := range queries {
+		seen[query.Encode()] = true
+	}
+	for _, alias := range episode.Aliases {
+		alt := episode
+		alt.Title, alt.TVDBID, alt.Aliases = alias, 0, nil
+		for _, query := range tvEpisodeQueries(alt, caps, overrides, categories) {
+			if key := query.Encode(); !seen[key] {
+				seen[key] = true
+				queries = append(queries, query)
+			}
+		}
+	}
+	return queries
+}
+
+func tvEpisodeQueries(episode TVEpisode, caps Caps, overrides map[string][]string, categories []int) []url.Values {
 	title := strings.TrimSpace(episode.Title)
 	if episode.Daily {
 		return tvDailyQueries(title, episode, caps, overrides, categories)

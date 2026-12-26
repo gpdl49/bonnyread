@@ -48,6 +48,7 @@ var (
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"metadata", "scene_mapping", "xem", "user"}},
 		{Name: "usage", Type: field.TypeEnum, Enums: []string{"display", "search", "parse", "all"}},
 		{Name: "season_scope", Type: field.TypeInt, Nullable: true},
+		{Name: "scene_mapping_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
 	}
@@ -59,13 +60,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "alt_titles_entities_entity",
-				Columns:    []*schema.Column{AltTitlesColumns[9]},
+				Columns:    []*schema.Column{AltTitlesColumns[10]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "alt_titles_items_item",
-				Columns:    []*schema.Column{AltTitlesColumns[10]},
+				Columns:    []*schema.Column{AltTitlesColumns[11]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -79,12 +80,71 @@ var (
 			{
 				Name:    "alttitle_entity_id_season_scope",
 				Unique:  false,
-				Columns: []*schema.Column{AltTitlesColumns[9], AltTitlesColumns[8]},
+				Columns: []*schema.Column{AltTitlesColumns[10], AltTitlesColumns[8]},
 			},
 			{
 				Name:    "alttitle_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{AltTitlesColumns[10]},
+				Columns: []*schema.Column{AltTitlesColumns[11]},
+			},
+			{
+				Name:    "alttitle_scene_mapping_id",
+				Unique:  false,
+				Columns: []*schema.Column{AltTitlesColumns[9]},
+			},
+		},
+	}
+	// AnimeIDMapsColumns holds the columns for the "anime_id_maps" table.
+	AnimeIDMapsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "tvdb_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "tvdb_season", Type: field.TypeInt, Nullable: true},
+		{Name: "episode_offset", Type: field.TypeInt, Nullable: true},
+		{Name: "anidb_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "mal_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "anilist_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "tmdb_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "tmdb_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"tv", "movie"}},
+		{Name: "dataset_id", Type: field.TypeString},
+	}
+	// AnimeIDMapsTable holds the schema information for the "anime_id_maps" table.
+	AnimeIDMapsTable = &schema.Table{
+		Name:       "anime_id_maps",
+		Columns:    AnimeIDMapsColumns,
+		PrimaryKey: []*schema.Column{AnimeIDMapsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "anime_id_maps_mapping_datasets_dataset",
+				Columns:    []*schema.Column{AnimeIDMapsColumns[9]},
+				RefColumns: []*schema.Column{MappingDatasetsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "animeidmap_dataset_id",
+				Unique:  false,
+				Columns: []*schema.Column{AnimeIDMapsColumns[9]},
+			},
+			{
+				Name:    "animeidmap_tvdb_id",
+				Unique:  false,
+				Columns: []*schema.Column{AnimeIDMapsColumns[1]},
+			},
+			{
+				Name:    "animeidmap_anidb_id",
+				Unique:  false,
+				Columns: []*schema.Column{AnimeIDMapsColumns[4]},
+			},
+			{
+				Name:    "animeidmap_mal_id",
+				Unique:  false,
+				Columns: []*schema.Column{AnimeIDMapsColumns[5]},
+			},
+			{
+				Name:    "animeidmap_anilist_id",
+				Unique:  false,
+				Columns: []*schema.Column{AnimeIDMapsColumns[6]},
 			},
 		},
 	}
@@ -2093,6 +2153,36 @@ var (
 			},
 		},
 	}
+	// MappingDatasetsColumns holds the columns for the "mapping_datasets" table.
+	MappingDatasetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "format", Type: field.TypeEnum, Enums: []string{"scene_mappings", "anime_lists_fribb", "anime_list_xml"}},
+		{Name: "repo_url", Type: field.TypeString, Default: ""},
+		{Name: "path", Type: field.TypeString},
+		{Name: "ref", Type: field.TypeString},
+		{Name: "follow", Type: field.TypeBool, Default: true},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "refresh_interval_min", Type: field.TypeInt, Default: 360},
+		{Name: "pinned_commit", Type: field.TypeString, Default: ""},
+		{Name: "pinned_sha256", Type: field.TypeString, Default: ""},
+		{Name: "commit", Type: field.TypeString, Default: ""},
+		{Name: "blob", Type: field.TypeString, Default: ""},
+		{Name: "sha256", Type: field.TypeString, Default: ""},
+		{Name: "records", Type: field.TypeInt, Default: 0},
+		{Name: "daily", Type: field.TypeJSON, Nullable: true},
+		{Name: "fetched_at", Type: field.TypeTime, Nullable: true},
+		{Name: "checked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// MappingDatasetsTable holds the schema information for the "mapping_datasets" table.
+	MappingDatasetsTable = &schema.Table{
+		Name:       "mapping_datasets",
+		Columns:    MappingDatasetsColumns,
+		PrimaryKey: []*schema.Column{MappingDatasetsColumns[0]},
+	}
 	// MediaServersColumns holds the columns for the "media_servers" table.
 	MediaServersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3193,6 +3283,53 @@ var (
 		Columns:    RootFolderBootstrapsColumns,
 		PrimaryKey: []*schema.Column{RootFolderBootstrapsColumns[0]},
 	}
+	// SceneMappingsColumns holds the columns for the "scene_mappings" table.
+	SceneMappingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "tvdb_id", Type: field.TypeInt64},
+		{Name: "title", Type: field.TypeString},
+		{Name: "parse_term", Type: field.TypeString},
+		{Name: "search_term", Type: field.TypeString, Default: ""},
+		{Name: "season", Type: field.TypeInt, Nullable: true},
+		{Name: "scene_season", Type: field.TypeInt, Nullable: true},
+		{Name: "filter_regex", Type: field.TypeString, Default: ""},
+		{Name: "search_mode", Type: field.TypeEnum, Nullable: true, Enums: []string{"title", "search_term", "both"}},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"dataset", "seed_xem", "seed_tvdb_alias", "seed_heuristic", "user"}},
+		{Name: "dataset_id", Type: field.TypeString, Nullable: true},
+	}
+	// SceneMappingsTable holds the schema information for the "scene_mappings" table.
+	SceneMappingsTable = &schema.Table{
+		Name:       "scene_mappings",
+		Columns:    SceneMappingsColumns,
+		PrimaryKey: []*schema.Column{SceneMappingsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "scene_mappings_mapping_datasets_dataset",
+				Columns:    []*schema.Column{SceneMappingsColumns[12]},
+				RefColumns: []*schema.Column{MappingDatasetsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "scenemapping_tvdb_id",
+				Unique:  false,
+				Columns: []*schema.Column{SceneMappingsColumns[3]},
+			},
+			{
+				Name:    "scenemapping_parse_term",
+				Unique:  false,
+				Columns: []*schema.Column{SceneMappingsColumns[5]},
+			},
+			{
+				Name:    "scenemapping_dataset_id",
+				Unique:  false,
+				Columns: []*schema.Column{SceneMappingsColumns[12]},
+			},
+		},
+	}
 	// SchedulesColumns holds the columns for the "schedules" table.
 	SchedulesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 255},
@@ -3257,7 +3394,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "original_language", Type: field.TypeString, Nullable: true},
 		{Name: "suggested_series_type", Type: field.TypeEnum, Enums: []string{"standard", "daily", "anime"}, Default: "standard"},
-		{Name: "suggested_series_type_origin", Type: field.TypeEnum, Nullable: true, Enums: []string{"daily_heuristic"}},
+		{Name: "suggested_series_type_origin", Type: field.TypeEnum, Nullable: true, Enums: []string{"daily_heuristic", "daily_list"}},
 	}
 	// SeriesInfosTable holds the schema information for the "series_infos" table.
 	SeriesInfosTable = &schema.Table{
@@ -4013,6 +4150,7 @@ var (
 	Tables = []*schema.Table{
 		APIKeysTable,
 		AltTitlesTable,
+		AnimeIDMapsTable,
 		AuditEventsTable,
 		BackupSettingsTable,
 		BlackholeStatesTable,
@@ -4069,6 +4207,7 @@ var (
 		LocalOsIdentitiesTable,
 		LoginChallengesTable,
 		LoginThrottlesTable,
+		MappingDatasetsTable,
 		MediaServersTable,
 		MetadataDocsTable,
 		MetadataRefreshesTable,
@@ -4103,6 +4242,7 @@ var (
 		RoleAssignmentsTable,
 		RootFoldersTable,
 		RootFolderBootstrapsTable,
+		SceneMappingsTable,
 		SchedulesTable,
 		SearchesTable,
 		SeriesInfosTable,
@@ -4139,6 +4279,7 @@ func init() {
 		"alt_title_owner":        "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
+	AnimeIDMapsTable.ForeignKeys[0].RefTable = MappingDatasetsTable
 	BlackholeStatesTable.ForeignKeys[0].RefTable = DownloadsTable
 	CatalogExtraFilesTable.ForeignKeys[0].RefTable = SubtitlesTable
 	CatalogFilesTable.ForeignKeys[0].RefTable = RootFoldersTable
@@ -4292,6 +4433,11 @@ func init() {
 		"quota_window":  "days BETWEEN 1 AND 106751",
 	}
 	RootFoldersTable.ForeignKeys[0].RefTable = NamingSchemesTable
+	SceneMappingsTable.ForeignKeys[0].RefTable = MappingDatasetsTable
+	SceneMappingsTable.Annotation = &entsql.Annotation{}
+	SceneMappingsTable.Annotation.Checks = map[string]string{
+		"scene_mapping_origin": "((origin = 'dataset') = (dataset_id IS NOT NULL))",
+	}
 	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
 	SlotProfilesTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	SubtitlesTable.ForeignKeys[0].RefTable = CatalogFilesTable

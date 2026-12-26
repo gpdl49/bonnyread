@@ -33,6 +33,18 @@ func (f AltTitleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AltTitleMutation", m)
 }
 
+// The AnimeIDMapFunc type is an adapter to allow the use of ordinary
+// function as AnimeIDMap mutator.
+type AnimeIDMapFunc func(context.Context, *ent.AnimeIDMapMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AnimeIDMapFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AnimeIDMapMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AnimeIDMapMutation", m)
+}
+
 // The AuditEventFunc type is an adapter to allow the use of ordinary
 // function as AuditEvent mutator.
 type AuditEventFunc func(context.Context, *ent.AuditEventMutation) (ent.Value, error)
@@ -705,6 +717,18 @@ func (f LoginThrottleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LoginThrottleMutation", m)
 }
 
+// The MappingDatasetFunc type is an adapter to allow the use of ordinary
+// function as MappingDataset mutator.
+type MappingDatasetFunc func(context.Context, *ent.MappingDatasetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MappingDatasetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MappingDatasetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MappingDatasetMutation", m)
+}
+
 // The MediaServerFunc type is an adapter to allow the use of ordinary
 // function as MediaServer mutator.
 type MediaServerFunc func(context.Context, *ent.MediaServerMutation) (ent.Value, error)
@@ -1111,6 +1135,18 @@ func (f RootFolderBootstrapFunc) Mutate(ctx context.Context, m ent.Mutation) (en
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RootFolderBootstrapMutation", m)
+}
+
+// The SceneMappingFunc type is an adapter to allow the use of ordinary
+// function as SceneMapping mutator.
+type SceneMappingFunc func(context.Context, *ent.SceneMappingMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SceneMappingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SceneMappingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SceneMappingMutation", m)
 }
 
 // The ScheduleFunc type is an adapter to allow the use of ordinary

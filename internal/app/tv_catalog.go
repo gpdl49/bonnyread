@@ -95,6 +95,9 @@ func (app *App) addTVSeries(ctx context.Context, id string) (httpapi.Reply, erro
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
+	if tvdbID, err := strconv.ParseInt(ref.ID, 10, 64); err == nil {
+		app.projectSceneMappings(ctx, tvdbID) // MET-030
+	}
 	return response(http.StatusOK, tvSeriesBody(series, ref.ID))
 }
 

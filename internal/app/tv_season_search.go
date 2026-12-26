@@ -193,7 +193,7 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 			continue
 		}
 		target.Season = nil
-		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Season: season.Season, Episode: episode.Episode}
+		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode}
 		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
 		target.Incumbents = episode.Incumbents
 		break
