@@ -67,8 +67,18 @@ type Definition struct {
 	siteCategories                map[string][]int // site id -> Newznab ids
 	newznabCategories             map[int][]string // Newznab id -> site ids
 	keywordFilters                []releaseFilter
-	defaultCategories             []string // site ids marked default
+	defaultCategories             []string         // site ids marked default
+	categoryDescs                 map[string][]int // lowercased desc -> Newznab ids
+	public                        bool
+	requestDelay                  time.Duration
 }
+
+// maxRequestDelay bounds a definition's requestDelay.
+const maxRequestDelay = 5 * time.Minute
+
+// RequestDelay is the definition's minimum spacing between requests to the
+// site (requestDelay), or zero.
+func (d *Definition) RequestDelay() time.Duration { return d.requestDelay }
 
 // Parse decodes and checks a definition body. It applies the same file
 // validation as the definition store, so only stored-valid bodies run.
@@ -84,7 +94,14 @@ func Parse(name string, body []byte) (*Definition, error) {
 	d := &Definition{
 		root: root, search: field(root, "search"), login: field(root, "login"), download: field(root, "download"),
 		ID: strings.TrimSuffix(name, ".yml"), encoding: stringValue(field(root, "encoding")),
-		siteCategories: map[string][]int{}, newznabCategories: map[int][]string{},
+		siteCategories: map[string][]int{}, newznabCategories: map[int][]string{}, categoryDescs: map[string][]int{},
+		public: strings.EqualFold(stringValue(field(root, "type")), "public"),
+	}
+	if delay := field(root, "requestDelay"); delay != nil {
+		var seconds float64
+		if delay.Decode(&seconds) == nil && seconds > 0 {
+			d.requestDelay = time.Duration(min(seconds, maxRequestDelay.Seconds()) * float64(time.Second))
+		}
 	}
 	for _, link := range field(root, "links").Content {
 		if u, err := url.Parse(link.Value); err == nil && isHTTP(u) {
@@ -174,6 +191,10 @@ func (d *Definition) parseCaps(caps *yaml.Node) error {
 			d.siteCategories[site] = append(d.siteCategories[site], id)
 			d.newznabCategories[id] = append(d.newznabCategories[id], site)
 			addCategory(id, name)
+			if desc := strings.ToLower(strings.TrimSpace(scalarString(field(m, "desc")))); desc != "" &&
+				!slices.Contains(d.categoryDescs[desc], id) {
+				d.categoryDescs[desc] = append(d.categoryDescs[desc], id)
+			}
 			if strings.EqualFold(scalarString(field(m, "default")), "true") {
 				d.defaultCategories = append(d.defaultCategories, site)
 			}
@@ -407,7 +428,7 @@ func (d *Definition) SearchRequests(base *url.URL, q Query, config map[string]st
 		if !isString(raw) {
 			return nil, definitionError("search-path")
 		}
-		rendered, err := renderText(raw.Value, values)
+		rendered, err := renderPath(raw.Value, values, d.encoding)
 		if err != nil {
 			return nil, definitionError("path-" + templateError(err))
 		}
@@ -495,10 +516,13 @@ func (d *Definition) encodeRaw(raw string) string {
 	return strings.Join(out, "&")
 }
 
-// encode converts request text to the site encoding. Text the encoding cannot
+// encode converts request text to the site encoding.
+func (d *Definition) encode(s string) string { return encodeText(d.encoding, s) }
+
+// encodeText converts text to the named encoding. Text the encoding cannot
 // represent is sent as UTF-8.
-func (d *Definition) encode(s string) string {
-	if e, err := htmlindex.Get(d.encoding); err == nil {
+func encodeText(encoding, s string) string {
+	if e, err := htmlindex.Get(encoding); err == nil {
 		if out, err := e.NewEncoder().String(s); err == nil {
 			return out
 		}
@@ -518,9 +542,13 @@ func (d *Definition) decode(body []byte) []byte {
 
 // Releases extracts the releases of one search response.
 func (d *Definition) Releases(req SearchRequest, responseURL string, body []byte, now time.Time) ([]acquisition.Release, error) {
-	body = d.decode(body)
+	if req.format == "xml" {
+		body = d.decodeXML(body)
+	} else {
+		body = d.decode(body)
+	}
 	var raw json.RawMessage
-	if req.format == "html" {
+	if req.format != "json" {
 		text, err := json.Marshal(string(body))
 		if err != nil {
 			return nil, definitionError("response-html")
@@ -530,7 +558,8 @@ func (d *Definition) Releases(req SearchRequest, responseURL string, body []byte
 		raw = body
 	}
 	c := goldenCase{PathIndex: req.Path, Values: req.values, ResponseURL: responseURL, Body: raw, Now: &now,
-		encoding: d.encoding, categories: d.siteCategories}
+		encoding: d.encoding, categories: d.siteCategories, categoryDescs: d.categoryDescs,
+		publicMagnets: d.public}
 	releases, kind := extractReleases(d.search, c, req.format)
 	if kind != "" {
 		return nil, definitionError(kind)
