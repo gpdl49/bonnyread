@@ -591,6 +591,17 @@ export class ProfileDatabases {
     });
   }
 
+  /** Queues the commit that adds the extension schema dependency (PRF-068). */
+  async addExtension(databaseId: number) {
+    await this.run(`extension:${databaseId}`, async () => {
+      this.notice = '';
+      const updated = await this.read(this.api.POST('/api/v1/profile-databases/{databaseId}/extension', {
+        params: { path: { databaseId } }, body: { acknowledge: true } }));
+      this.replace(updated);
+      this.notice = `Queued adding the extension schema to “${updated.name}”. Its pulls and events show the result.`;
+    });
+  }
+
   async pull(databaseId: number, commit?: string) {
     await this.run(`pull:${databaseId}`, async () => {
       this.notice = '';

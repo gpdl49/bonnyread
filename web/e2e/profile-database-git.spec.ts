@@ -57,6 +57,22 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
   // The pin is kept when a pull fails.
   await expect(repo).toContainText('aaaaaaaaaaaa');
 
+  // Adding the extension schema warns first (PRF-068). The seeded database
+  // already uses it, so it is made a writable, compatible one. It has no
+  // access token, so the server refuses before anything leaves this host.
+  await expect(repo.getByRole('button', { name: 'Add extension schema' })).toHaveCount(0);
+  withDatabase(stack, (db) => {
+    db.prepare("UPDATE pcd_databases SET extension_version = NULL, writable = 1 WHERE short_name = 'synremote'").run();
+  });
+  await repo.getByRole('button', { name: 'Refresh' }).click();
+  await repo.getByRole('button', { name: 'Add extension schema' }).click();
+  const confirmation = repo.getByRole('region', { name: 'Add the extension schema to Synthetic Remote?' });
+  await expect(confirmation).toContainText('not Profilarr-compatible');
+  await expect(confirmation).toContainText('pushed to the repository as a commit');
+  await expectAccessible(page, 'extension schema confirmation');
+  await confirmation.getByRole('button', { name: 'Add and push' }).click();
+  await expect(panel.getByRole('alert')).toContainText('access token');
+
   await panel.getByRole('button', { name: 'Link a repository' }).click();
   const form = panel.getByRole('form', { name: 'Link a profile database' });
   await form.getByLabel('Name', { exact: true }).fill('Synthetic Plain');
