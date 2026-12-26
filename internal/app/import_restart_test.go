@@ -112,7 +112,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err != nil {
+	if _, err := app.SetNamingAssignment(ctx, "", gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err != nil {
 		t.Fatal(err)
 	}
 	work := attempt{app: app}

@@ -1,5 +1,7 @@
-// Package tvimportplan matches a finished standard-TV payload listing to one
-// authorized release and plans its library placements in one TitleSlot.
+// Package tvimportplan matches a finished TV pack payload listing to one
+// authorized release and plans its library placements in one TitleSlot. Files
+// are matched by canonical season and episode claims; the series type and the
+// resolved naming scheme decide the destination names (IMP-097, DOM-044).
 package tvimportplan
 
 import (
@@ -37,6 +39,11 @@ type EpisodeRef struct {
 type Episode struct {
 	EpisodeRef
 	Title string
+	// Absolute is the canonical absolute number, used by anime templates.
+	Absolute *int
+	// AirDate is the network-local YYYY-MM-DD air date, required for a
+	// daily series (IMP-097, IMP-098).
+	AirDate string
 }
 
 // Authorization is the captured release decision for one TitleSlot. Covered
@@ -63,6 +70,14 @@ type Snapshot struct {
 	RootID       string
 	SeriesPath   string // Slash-separated path relative to RootID.
 	SeasonFolder bool   // Effective setting after resolving defaults.
+
+	// Templates and Options are the resolved naming scheme (DOM-044). Empty
+	// file templates select naming.BuiltInTVTemplates. Series.Type chooses
+	// the standard, daily or anime file template (IMP-097). KeepFilename is
+	// a scheme with rename off: the payload's file name is kept.
+	Templates    naming.TVTemplates
+	Options      naming.Options
+	KeepFilename bool
 
 	// Incumbents are files in this slot linked to episodes in the season.
 	// Each entry must carry all its links, including any outside the season.
@@ -128,10 +143,17 @@ func Build(auth Authorization, current Snapshot, payload []Entry) (Plan, error) 
 	return plan, nil
 }
 
+// knownSeriesType accepts the three series types. Payload matching reads
+// canonical season and episode claims for all of them; the type only picks
+// the file template (IMP-097).
+func knownSeriesType(kind naming.SeriesType) bool {
+	return kind == naming.SeriesStandard || kind == naming.SeriesDaily || kind == naming.SeriesAnime
+}
+
 func authorizedCoverage(auth Authorization, current Snapshot, titles []string) (map[int]Episode, map[int64]bool, error) {
 	if auth.TitleSlotID <= 0 || auth.TitleSlotID != current.TitleSlotID ||
 		auth.SeasonID <= 0 || auth.SeasonID != current.SeasonID ||
-		auth.Season <= 0 || auth.Season != current.Season || current.Series.Type != naming.SeriesStandard ||
+		auth.Season <= 0 || auth.Season != current.Season || !knownSeriesType(current.Series.Type) ||
 		strings.TrimSpace(current.Series.Title) == "" {
 		return nil, nil, ErrAuthorization
 	}

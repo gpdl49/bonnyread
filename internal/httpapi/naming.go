@@ -11,15 +11,15 @@ import (
 // NamingBackend handles the typed naming requests after contract validation
 // and authentication. Backends focused on other API areas can omit it.
 type NamingBackend interface {
-	ListNamingSchemes(context.Context) (gen.NamingSchemes, error)
+	ListNamingSchemes(ctx context.Context, kind string) (gen.NamingSchemes, error)
 	CreateNamingScheme(context.Context, gen.NamingSchemeInput) (gen.NamingScheme, error)
 	CreateNamingSchemeFromSettingsPreview(context.Context, gen.NamingSchemeFromPreview) (gen.NamingSchemeImport, error)
 	GetNamingScheme(context.Context, string) (gen.NamingScheme, error)
 	ReplaceNamingScheme(context.Context, string, string, gen.NamingSchemeInput) (gen.NamingScheme, error)
 	DeleteNamingScheme(context.Context, string) error
 	PreviewNaming(context.Context, gen.NamingPreviewRequest) (gen.NamingPreview, error)
-	GetNamingAssignment(context.Context) (gen.NamingAssignment, error)
-	SetNamingAssignment(context.Context, gen.NamingAssignmentInput) (gen.NamingAssignment, error)
+	GetNamingAssignment(ctx context.Context, kind string) (gen.NamingAssignment, error)
+	SetNamingAssignment(ctx context.Context, kind string, input gen.NamingAssignmentInput) (gen.NamingAssignment, error)
 	GetRenamePlan(context.Context) (gen.RenamePlan, error)
 }
 
@@ -35,12 +35,12 @@ func NamingETag(version int) string {
 	return strconv.Quote(strconv.Itoa(version))
 }
 
-func (s *server) ListNamingSchemes(ctx context.Context, _ gen.ListNamingSchemesRequestObject) (gen.ListNamingSchemesResponseObject, error) {
+func (s *server) ListNamingSchemes(ctx context.Context, req gen.ListNamingSchemesRequestObject) (gen.ListNamingSchemesResponseObject, error) {
 	backend, err := s.namingBackend()
 	if err != nil {
 		return nil, err
 	}
-	body, err := backend.ListNamingSchemes(ctx)
+	body, err := backend.ListNamingSchemes(ctx, namingKindParam(req.Params.Kind))
 	return gen.ListNamingSchemes200JSONResponse(body), err
 }
 
@@ -101,12 +101,12 @@ func (s *server) PreviewNaming(ctx context.Context, req gen.PreviewNamingRequest
 	return gen.PreviewNaming200JSONResponse(body), err
 }
 
-func (s *server) GetNamingAssignment(ctx context.Context, _ gen.GetNamingAssignmentRequestObject) (gen.GetNamingAssignmentResponseObject, error) {
+func (s *server) GetNamingAssignment(ctx context.Context, req gen.GetNamingAssignmentRequestObject) (gen.GetNamingAssignmentResponseObject, error) {
 	backend, err := s.namingBackend()
 	if err != nil {
 		return nil, err
 	}
-	body, err := backend.GetNamingAssignment(ctx)
+	body, err := backend.GetNamingAssignment(ctx, namingKindParam(req.Params.Kind))
 	return gen.GetNamingAssignment200JSONResponse(body), err
 }
 
@@ -115,7 +115,7 @@ func (s *server) SetNamingAssignment(ctx context.Context, req gen.SetNamingAssig
 	if err != nil {
 		return nil, err
 	}
-	body, err := backend.SetNamingAssignment(ctx, *req.Body)
+	body, err := backend.SetNamingAssignment(ctx, namingKindParam(req.Params.Kind), *req.Body)
 	return gen.SetNamingAssignment200JSONResponse(body), err
 }
 
@@ -126,4 +126,12 @@ func (s *server) GetRenamePlan(ctx context.Context, _ gen.GetRenamePlanRequestOb
 	}
 	body, err := backend.GetRenamePlan(ctx)
 	return gen.GetRenamePlan200JSONResponse(body), err
+}
+
+// namingKindParam reads the optional kind query parameter; empty means movie.
+func namingKindParam[T ~string](kind *T) string {
+	if kind == nil {
+		return ""
+	}
+	return string(*kind)
 }

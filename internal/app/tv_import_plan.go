@@ -16,6 +16,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/naming"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
@@ -25,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 )
@@ -40,15 +42,6 @@ var (
 	errTVImportRoot        = errors.New("the TV root folder is not a verified writable library")
 	errTVImportName        = errors.New("TV naming produced no usable library path")
 )
-
-// builtinTVTemplates is the fallback scheme of DOM-044. Stored schemes are
-// movie-only, so it is also the only TV scheme. TitleSlot.path is the series
-// folder; empty sub-folder templates select the renderer's defaults.
-var builtinTVTemplates = naming.TVTemplates{
-	FileStandard: "{Series Title} - S{season:00}E{episode:00} - {Episode Title}",
-	FileDaily:    "{Series Title} - {Air-Date} - {Episode Title}",
-	FileAnime:    "{Series Title} - S{season:00}E{episode:00} - {Episode Title}",
-}
 
 // inspectTVImport finds and fingerprints the one video of a finished download.
 // It reads only the TV download category. The effect has no destination yet.
@@ -144,8 +137,10 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 	if issue, _ := inspectRoot(root); issue != "" {
 		return none, fmt.Errorf("%w: %s", errTVImportRoot, issue)
 	}
-	if titleSlot.NamingSchemeID != nil || root.DefaultNamingSchemeID != nil {
-		return none, fmt.Errorf("%w: stored TV naming schemes are not supported", errTVImportName)
+	// The TitleSlot's scheme, else the root's, else the built-in (DOM-044).
+	scheme, err := resolveTVScheme(ctx, tx.Catalog, titleSlot)
+	if err != nil {
+		return none, fmt.Errorf("%w: %w", errTVImportName, err)
 	}
 
 	tv := naming.TV{
@@ -159,7 +154,7 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 	if info.AirDate != nil {
 		tv.Episodes[0].AirDate = *info.AirDate
 	}
-	destination, err := renderTVDestination(titleSlot, tv, strings.ToLower(extension))
+	destination, err := renderTVDestination(titleSlot, scheme, tv, filename)
 	if err != nil {
 		return none, err
 	}
@@ -186,20 +181,23 @@ func checkTVImportPlannable(row *ent.Download) error {
 	return nil
 }
 
-func renderTVDestination(titleSlot *ent.TitleSlot, tv naming.TV, extension string) (string, error) {
-	options := naming.Options{Colon: naming.ColonSmart, Illegal: naming.IllegalReplace}
-	parts := []string{titleSlot.Path}
+// renderTVDestination renders the library path of an episode file with the
+// resolved scheme. An invalid stored scheme or an empty component fails
+// planning rather than being rewritten.
+func renderTVDestination(titleSlot *ent.TitleSlot, scheme gen.NamingScheme, tv naming.TV, originalName string) (string, error) {
+	if hasNamingErrors(namingIssues(namingscheme.KindTv, scheme.Templates, scheme.Options)) {
+		return "", errTVImportName
+	}
 	// The same preference as Store.TVSeasonFolders, read in this Tx.
 	seasonFolder := titleSlot.SeasonFolder
 	if seasonFolder == nil {
 		seasonFolder = titleSlot.Edges.SlotDefinition.SeasonFolder
 	}
-	if seasonFolder == nil || *seasonFolder {
-		folder, _ := naming.RenderTVSubFolder(builtinTVTemplates, tv.Series, tv.Episodes[0].Season, options)
-		parts = append(parts, folder)
+	rest, _ := renderTVScheme(scheme, tv, seasonFolder == nil || *seasonFolder, originalName)
+	if rest == "" {
+		return "", errTVImportName
 	}
-	file, _ := naming.RenderTVFile(builtinTVTemplates, tv, options, extension)
-	parts = append(parts, file)
+	parts := append([]string{titleSlot.Path}, strings.Split(rest, "/")...)
 	for _, part := range parts {
 		if part == "." || strings.ContainsAny(part, "\\\x00") || !fs.ValidPath(part) {
 			return "", errTVImportName

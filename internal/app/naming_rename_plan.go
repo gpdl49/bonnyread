@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 )
 
 type renamePlanEntry = struct {
@@ -74,7 +75,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 				}
 			}
 		}
-		invalidScheme := hasNamingErrors(namingIssues(scheme.Templates, scheme.Options))
+		invalidScheme := hasNamingErrors(namingIssues(namingscheme.KindMovie, scheme.Templates, scheme.Options))
 		for _, file := range files {
 			entry := renamePlanEntry{MediaFileId: int(file.ID), MovieId: int(file.ItemID), CurrentPath: filepath.ToSlash(file.Path)}
 			movie := movieByID[file.ItemID]

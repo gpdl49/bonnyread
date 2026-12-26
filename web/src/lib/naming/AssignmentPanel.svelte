@@ -1,19 +1,18 @@
 <script lang="ts">
   import type { Naming } from '$lib/naming.svelte';
-  import { builtinSchemeId } from '$lib/naming-labels';
 
   let { naming }: { naming: Naming } = $props();
   const busy = $derived(Boolean(naming.busy));
 
   function label(id: string) {
     const name = naming.schemeName(id);
-    return id === builtinSchemeId && !/built-?in/i.test(name) ? `${name} (built-in)` : name;
+    return id === naming.builtinId && !/built-?in/i.test(name) ? `${name} (built-in)` : name;
   }
 </script>
 
 <section id="naming-assignment" class="panel" aria-labelledby="naming-assignment-title">
   <header class="panel-head">
-    <h2 id="naming-assignment-title">Library root</h2>
+    <h2 id="naming-assignment-title">{naming.kind === 'tv' ? 'TV library root' : 'Library root'}</h2>
   </header>
   <form class="panel-body" onsubmit={(event) => {
     event.preventDefault();
@@ -33,9 +32,10 @@
       <button class="button primary" disabled={busy || naming.selection === naming.assignedId}>Use scheme</button>
     </div>
     <div class="form-actions">
-      <button type="button" class="button secondary" disabled={busy || naming.assignedId === builtinSchemeId}
+      <button type="button" class="button secondary" disabled={busy || naming.assignedId === naming.builtinId}
         onclick={() => naming.saveAssignment(true)}>Reset to built-in</button>
     </div>
-    <p>A change applies to imports planned afterwards. Downloads already planned keep their destination.</p>
+    <p>A change applies to imports planned afterwards. Downloads already planned keep their destination.
+      {#if naming.kind === 'tv'}A series with its own scheme keeps it.{/if}</p>
   </form>
 </section>

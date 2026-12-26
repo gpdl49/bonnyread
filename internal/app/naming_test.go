@@ -275,12 +275,12 @@ func TestNamingConcurrentWrites(t *testing.T) {
 			t.Fatal(err)
 		}
 		results := race(func() error {
-			_, err := core.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(candidate.Id)})
+			_, err := core.SetNamingAssignment(ctx, "", gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(candidate.Id)})
 			return err
 		}, func() error {
 			return core.DeleteNamingScheme(ctx, candidate.Id)
 		})
-		selected, err := core.GetNamingAssignment(ctx)
+		selected, err := core.GetNamingAssignment(ctx, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -289,7 +289,7 @@ func TestNamingConcurrentWrites(t *testing.T) {
 			if selected.EffectiveSchemeId != candidate.Id {
 				t.Fatal("assignment winner was not persisted")
 			}
-			if _, err := core.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullNullable[string]()}); err != nil {
+			if _, err := core.SetNamingAssignment(ctx, "", gen.NamingAssignmentInput{SchemeId: nullable.NewNullNullable[string]()}); err != nil {
 				t.Fatal(err)
 			}
 			if err := core.DeleteNamingScheme(ctx, candidate.Id); err != nil {
@@ -400,7 +400,7 @@ func TestNamingWritesRollBackWhenOutboxFails(t *testing.T) {
 	if _, err := core.ReplaceNamingScheme(ctx, scheme.Id, `"1"`, namingInput("Do not replace")); err == nil {
 		t.Error("replace succeeded after an outbox error")
 	}
-	if _, err := core.SetNamingAssignment(ctx, gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err == nil {
+	if _, err := core.SetNamingAssignment(ctx, "", gen.NamingAssignmentInput{SchemeId: nullable.NewNullableWithValue(scheme.Id)}); err == nil {
 		t.Error("assignment succeeded after an outbox error")
 	}
 	if err := core.DeleteNamingScheme(ctx, scheme.Id); err == nil {
@@ -413,8 +413,66 @@ func TestNamingWritesRollBackWhenOutboxFails(t *testing.T) {
 	if err != nil || kept.Name != scheme.Name || kept.Version != scheme.Version {
 		t.Fatalf("outbox failure changed stored scheme: %+v, %v", kept, err)
 	}
-	assignment, err := core.GetNamingAssignment(ctx)
+	assignment, err := core.GetNamingAssignment(ctx, "")
 	if err != nil || !assignment.SchemeId.IsNull() {
 		t.Fatalf("outbox failure changed assignment: %+v, %v", assignment, err)
 	}
+}
+
+// TV schemes are listed, created, previewed and assigned through the kind
+// parameter; movie requests are unchanged (IMP-067, IMP-097).
+func TestTVNamingSchemesHTTP(t *testing.T) {
+	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
+	send := namingRequest(t, core, config)
+	listed := namingBody[gen.NamingSchemes](t, send("GET", "naming/schemes?kind=tv", nil, "", 200))
+	if len(listed.Schemes) != 1 || listed.Schemes[0].Id != builtinTVSchemeID || listed.Schemes[0].Kind != gen.NamingSchemeKindTV {
+		t.Fatalf("TV schemes = %+v", listed)
+	}
+	builtin := namingBody[gen.NamingScheme](t, send("GET", "naming/schemes/"+builtinTVSchemeID, nil, "", 200))
+	send("DELETE", "naming/schemes/"+builtinTVSchemeID, nil, "", 405)
+
+	tv := gen.NamingPreviewTV
+	preview := namingBody[gen.NamingPreview](t, send("POST", "naming/preview",
+		gen.NamingPreviewRequest{Kind: &tv, Templates: builtin.Templates, Options: builtin.Options}, "", 200))
+	want := []string{
+		"Lantern Harbor/Season 1/Lantern Harbor - S01E02 - The Pier.mkv",
+		"Lantern Harbor/Season 1/Lantern Harbor - S01E03-E04 - Low Tide.mkv",
+		"Evening Ledger/Season 2025/Evening Ledger - 2025-03-14 - Guest - A. Reader.mkv",
+		"Star Courier/Season 2/Star Courier - S02E01 - Departure.mkv",
+		"Lantern Harbor/Specials/Lantern Harbor - S00E01 - Behind the Lighthouse.mkv",
+	}
+	if len(preview.Issues) != 0 || len(preview.Samples) != len(want) {
+		t.Fatalf("TV preview = %+v", preview)
+	}
+	for i, sample := range preview.Samples {
+		if sample.Path != want[i] {
+			t.Errorf("TV sample %d = %q, want %q", i, sample.Path, want[i])
+		}
+	}
+	movieTemplates := namingInput("x").Templates
+	invalid := namingBody[gen.NamingPreview](t, send("POST", "naming/preview",
+		gen.NamingPreviewRequest{Kind: &tv, Templates: movieTemplates, Options: builtin.Options}, "", 200))
+	if !hasNamingErrors(invalid.Issues) {
+		t.Errorf("movie templates validated as TV: %+v", invalid.Issues)
+	}
+
+	kind := gen.NamingSchemeInputTV
+	anime := "{Series Title} - {absolute:000}"
+	input := gen.NamingSchemeInput{Name: "Anime", Kind: &kind, Options: builtin.Options,
+		Templates: gen.NamingTemplates{ContainerFolder: "{Series Title}", File: builtin.Templates.File, FileAnime: &anime}}
+	created := namingBody[gen.NamingScheme](t, send("POST", "naming/schemes", input, "", 201))
+	if created.Kind != gen.NamingSchemeKindTV || valueOf(created.Templates.FileAnime) != anime {
+		t.Fatalf("created = %+v", created)
+	}
+	// A TV scheme may share a movie scheme's name.
+	send("POST", "naming/schemes", namingInput("Anime"), "", 201)
+	if movies := namingBody[gen.NamingSchemes](t, send("GET", "naming/schemes", nil, "", 200)); len(movies.Schemes) != 2 {
+		t.Errorf("movie schemes = %+v", movies)
+	}
+	// The TV root is not configured in this fixture.
+	send("PUT", "naming/assignment?kind=tv", map[string]any{"schemeId": created.Id}, "", 404)
+	if got := namingBody[gen.NamingAssignment](t, send("GET", "naming/assignment?kind=tv", nil, "", 200)); got.EffectiveSchemeId != builtinTVSchemeID {
+		t.Errorf("TV assignment = %+v", got)
+	}
+	send("PUT", "naming/assignment", map[string]any{"schemeId": created.Id}, "", 422)
 }

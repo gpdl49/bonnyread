@@ -1,11 +1,14 @@
 import { APIError, createAPI, describe, type Schema } from './api';
-import { builtinSchemeId } from './naming-labels';
+import { builtinSchemeIds, type NamingKind } from './naming-labels';
 
 type Scheme = Schema['NamingScheme'];
 type Problem = Schema['Problem'];
 type Result<T> = { data?: T; error?: Problem; response: Response };
 
-export type IssueField = 'name' | 'containerFolder' | 'file' | 'options';
+export type IssueField = 'name' | 'containerFolder' | 'file' | 'seasonFolder' | 'specialsFolder' | 'fileDaily' | 'fileAnime' | 'options';
+
+/** Template fields only TV schemes have (IMP-097). */
+export const tvTemplateFields = ['seasonFolder', 'specialsFolder', 'fileDaily', 'fileAnime'] as const;
 export type FieldIssue = {
   code: string;
   severity: 'error' | 'warning';
@@ -29,7 +32,10 @@ export type FieldOutcome = Schema['NamingFieldOutcome'];
 export const namingEventTypes = ['scheme.created', 'scheme.updated', 'scheme.deleted', 'assignment.updated'];
 
 const previewDelay = 300;
-const fallbackTemplate = '{Movie Title} ({Release Year})';
+const fallbackTemplates: Record<NamingKind, string> = {
+  movie: '{Movie Title} ({Release Year})',
+  tv: '{Series Title} - S{season:00}E{episode:00} - {Episode Title}'
+};
 
 export const unavailableMessage = 'Naming is not available on this server yet.';
 
@@ -49,6 +55,7 @@ function quoted(name: string) {
 export function pointerField(pointer: string): IssueField | undefined {
   const path = pointer.toLowerCase().replaceAll('~1', '/').replaceAll('~0', '~');
   if (/container_?folder/.test(path)) return 'containerFolder';
+  for (const field of tvTemplateFields) if (path.endsWith(`/${field.toLowerCase()}`)) return field;
   if (/(^|\/)file$/.test(path)) return 'file';
   if (/options|colon|illegal|rename/.test(path)) return 'options';
   if (/(^|\/)name$/.test(path)) return 'name';
@@ -70,11 +77,25 @@ function etagOf(response: Response, scheme: Scheme) {
   return response.headers.get('ETag') ?? `"${scheme.version}"`;
 }
 
-function requestOptions(options: Schema['NamingOptions']): Schema['NamingOptions'] {
+function requestOptions(options: Schema['NamingOptions'], kind: NamingKind): Schema['NamingOptions'] {
   const { rename, colonMode, illegalMode } = options;
-  return colonMode === 'custom'
+  const result: Schema['NamingOptions'] = colonMode === 'custom'
     ? { rename, colonMode, illegalMode, colonCustom: options.colonCustom ?? '' }
     : { rename, colonMode, illegalMode };
+  if (kind === 'tv' && options.rangeStyle) result.rangeStyle = options.rangeStyle;
+  return result;
+}
+
+/** The templates a request sends: TV fields only for TV, and only when set. */
+function requestTemplates(templates: Schema['NamingTemplates'], kind: NamingKind): Schema['NamingTemplates'] {
+  const result: Schema['NamingTemplates'] = { containerFolder: templates.containerFolder, file: templates.file };
+  if (kind === 'tv') {
+    for (const field of tvTemplateFields) {
+      const value = templates[field]?.trim();
+      if (value) result[field] = templates[field];
+    }
+  }
+  return result;
 }
 
 /**
@@ -85,6 +106,8 @@ function requestOptions(options: Schema['NamingOptions']): Schema['NamingOptions
  */
 export class Naming {
   state = $state<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+  /** The media kind whose schemes and root selection the page shows. */
+  kind = $state<NamingKind>('movie');
   busy = $state('');
   notice = $state('');
   error = $state('');
@@ -92,7 +115,7 @@ export class Naming {
 
   schemes = $state<Scheme[]>([]);
   assignment = $state<Schema['NamingAssignment']>();
-  selection = $state(builtinSchemeId);
+  selection = $state(builtinSchemeIds.movie);
 
   draft = $state<Draft>();
   saveIssues = $state<FieldIssue[]>([]);
@@ -128,6 +151,27 @@ export class Naming {
     this.api = createAPI(base);
   }
 
+  get builtinId() {
+    return builtinSchemeIds[this.kind];
+  }
+
+  /** Switch between movie and TV schemes; an open editor is discarded. */
+  setKind(kind: NamingKind) {
+    if (kind === this.kind) return;
+    this.generation++;
+    this.resetEditor();
+    this.kind = kind;
+    this.schemes = [];
+    this.assignment = undefined;
+    this.selection = builtinSchemeIds[kind];
+    this.confirmingDelete = '';
+    this.deleteError = undefined;
+    if (this.state === 'ready') {
+      this.state = 'loading';
+      void this.refresh();
+    }
+  }
+
   get builtin() {
     return this.schemes.find((scheme) => scheme.builtin);
   }
@@ -137,12 +181,12 @@ export class Naming {
   }
 
   schemeName(id: string | null | undefined) {
-    const scheme = this.schemes.find((entry) => entry.id === (id ?? builtinSchemeId));
-    return scheme?.name ?? (id ?? builtinSchemeId);
+    const scheme = this.schemes.find((entry) => entry.id === (id ?? this.builtinId));
+    return scheme?.name ?? (id ?? this.builtinId);
   }
 
   get assignedId() {
-    return this.assignment?.schemeId ?? builtinSchemeId;
+    return this.assignment?.schemeId ?? this.builtinId;
   }
 
   /** Error and warning issues for one editor field, from the live preview and the last save. */
@@ -179,9 +223,10 @@ export class Naming {
   async refresh() {
     if (this.state === 'idle' || this.state === 'unavailable') return;
     const generation = this.generation;
+    const query = { kind: this.kind };
     const [schemes, assignment, plan] = await Promise.allSettled([
-      this.call(this.api.GET('/api/v1/naming/schemes')),
-      this.call(this.api.GET('/api/v1/naming/assignment')),
+      this.call(this.api.GET('/api/v1/naming/schemes', { params: { query } })),
+      this.call(this.api.GET('/api/v1/naming/assignment', { params: { query } })),
       this.plan || this.state === 'loading' ? this.call(this.api.GET('/api/v1/naming/rename-plan')) : Promise.resolve(undefined)
     ]);
     if (generation !== this.generation) return;
@@ -227,12 +272,14 @@ export class Naming {
   startCreate(source?: Scheme) {
     const base = source ?? this.builtin;
     this.resetEditor();
+    const fallback = fallbackTemplates[this.kind];
     this.draft = {
       mode: 'create',
       name: source ? `${source.name} copy`.slice(0, 64) : '',
       templates: {
-        containerFolder: base?.templates.containerFolder ?? fallbackTemplate,
-        file: base?.templates.file ?? fallbackTemplate
+        ...(base ? requestTemplates(base.templates, this.kind) : {}),
+        containerFolder: base?.templates.containerFolder ?? fallback,
+        file: base?.templates.file ?? fallback
       },
       options: base ? { ...base.options } : { rename: true, colonMode: 'smart', illegalMode: 'replace' }
     };
@@ -310,8 +357,9 @@ export class Naming {
     }
     const body: Schema['NamingSchemeInput'] = {
       name,
-      templates: { containerFolder: draft.templates.containerFolder, file: draft.templates.file },
-      options: requestOptions(draft.options)
+      kind: this.kind,
+      templates: requestTemplates(draft.templates, this.kind),
+      options: requestOptions(draft.options, this.kind)
     };
     this.busy = 'save';
     this.notice = '';
@@ -372,7 +420,7 @@ export class Naming {
       if (error instanceof APIError && error.status === 409) {
         this.deleteError = {
           id: scheme.id,
-          message: `${quoted(scheme.name)} is assigned to the library root, so it cannot be deleted. ` +
+          message: `${quoted(scheme.name)} is assigned to the library root or a series, so it cannot be deleted. ` +
             'Select another scheme or reset the library root to the built-in scheme first.'
         };
         return true;
@@ -382,9 +430,11 @@ export class Naming {
   }
 
   async saveAssignment(reset = false) {
-    const schemeId = reset || this.selection === builtinSchemeId ? null : this.selection;
+    const schemeId = reset || this.selection === this.builtinId ? null : this.selection;
     await this.run('assignment', async () => {
-      const { data } = await this.call(this.api.PUT('/api/v1/naming/assignment', { body: { schemeId } }));
+      const { data } = await this.call(this.api.PUT('/api/v1/naming/assignment', {
+        params: { query: { kind: this.kind } }, body: { schemeId }
+      }));
       this.assignment = data;
       this.selection = this.assignedId;
       this.notice = data.schemeId
@@ -462,7 +512,7 @@ export class Naming {
     this.loadErrors = [];
     this.schemes = [];
     this.assignment = undefined;
-    this.selection = builtinSchemeId;
+    this.selection = this.builtinId;
     this.confirmingDelete = '';
     this.deleteError = undefined;
     this.radarrResult = undefined;
@@ -520,8 +570,9 @@ export class Naming {
     this.previewAbort = abort;
     const sequence = ++this.previewSeq;
     const body: Schema['NamingPreviewRequest'] = {
-      templates: { containerFolder: draft.templates.containerFolder, file: draft.templates.file },
-      options: requestOptions(draft.options)
+      kind: this.kind,
+      templates: requestTemplates(draft.templates, this.kind),
+      options: requestOptions(draft.options, this.kind)
     };
     try {
       const { data } = await this.call(this.api.POST('/api/v1/naming/preview', { body, signal: abort.signal }));

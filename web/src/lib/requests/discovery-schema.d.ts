@@ -223,7 +223,7 @@ export interface components {
             /** @enum {string} */
             severity: "error" | "warning";
             /** @enum {string} */
-            field?: "containerFolder" | "file" | "options";
+            field?: "containerFolder" | "file" | "seasonFolder" | "specialsFolder" | "fileDaily" | "fileAnime" | "options";
             detail?: string;
         };
         NamingFieldOutcome: {

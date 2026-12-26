@@ -99,6 +99,12 @@ var tvEnumValueLocations = map[string]bool{
 	// (DOM-094, Flow 4.6).
 	"#/components/schemas/ImportList/properties/mediaKind/enum":      true,
 	"#/components/schemas/ImportListInput/properties/mediaKind/enum": true,
+	// Naming schemes have a movie or TV kind; TV schemes name episode
+	// files on the live TV import routes (IMP-067, IMP-097).
+	"#/components/parameters/NamingKind/schema/enum":                 true,
+	"#/components/schemas/NamingScheme/properties/kind/enum":         true,
+	"#/components/schemas/NamingSchemeInput/properties/kind/enum":    true,
+	"#/components/schemas/NamingPreviewRequest/properties/kind/enum": true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {

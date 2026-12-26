@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 )
 
 type namingSample = struct {
@@ -23,16 +25,28 @@ type namingSample = struct {
 	Year     int                            `json:"year"`
 }
 
+func warningCodes(warnings []naming.Warning) []string {
+	codes := make([]string, 0, len(warnings))
+	for _, warning := range warnings {
+		codes = append(codes, string(warning.Code))
+	}
+	return codes
+}
+
 func (app *App) PreviewNaming(ctx context.Context, input gen.NamingPreviewRequest) (gen.NamingPreview, error) {
-	result := gen.NamingPreview{Issues: namingIssues(input.Templates, input.Options), Samples: []namingSample{}}
+	kind, err := namingKind(string(valueOf(input.Kind)))
+	if err != nil {
+		return gen.NamingPreview{}, err
+	}
+	result := gen.NamingPreview{Issues: namingIssues(kind, input.Templates, input.Options), Samples: []namingSample{}}
 	scheme := gen.NamingScheme{Templates: input.Templates, Options: input.Options}
+	if kind == namingscheme.KindTv {
+		previewTVSamples(&result, scheme)
+		return result, nil
+	}
 	add := func(movie naming.Movie, originalName string, source gen.NamingPreviewSamplesSource) {
 		path, warnings := renderMovieScheme(scheme, movie, originalName)
-		codes := make([]string, 0, len(warnings))
-		for _, warning := range warnings {
-			codes = append(codes, string(warning.Code))
-		}
-		result.Samples = append(result.Samples, namingSample{Title: movie.Title, Year: movie.Year, Source: source, Path: path, Warnings: codes})
+		result.Samples = append(result.Samples, namingSample{Title: movie.Title, Year: movie.Year, Source: source, Path: path, Warnings: warningCodes(warnings)})
 	}
 	add(naming.Movie{
 		Title: "Lantern Harbor", Year: 2024, QualityTitle: "Bluray-1080p",
@@ -117,6 +131,81 @@ func namingMovie(row *store.Movie, releaseTitle string) naming.Movie {
 		}
 	}
 	return movie
+}
+
+// previewTVSamples renders built-in standard, daily, anime and multi-episode
+// samples with season folders on.
+func previewTVSamples(result *gen.NamingPreview, scheme gen.NamingScheme) {
+	absolute := func(n int) *int { return &n }
+	samples := []struct {
+		tv   naming.TV
+		name string
+	}{
+		{naming.TV{
+			Series:   naming.Series{Type: naming.SeriesStandard, Title: "Lantern Harbor", Year: 2024, TVDBID: 81189},
+			Episodes: []naming.Episode{{Season: 1, Number: 2, Title: "The Pier", AirDate: "2024-03-08"}},
+			File: naming.EpisodeFile{QualityTitle: "WEBDL-1080p", ReleaseGroup: "Example",
+				OriginalReleaseTitle: "Lantern.Harbor.S01E02.1080p.WEB-DL-Example"},
+		}, "Lantern.Harbor.S01E02.1080p.WEB-DL-Example.mkv"},
+		{naming.TV{
+			Series:   naming.Series{Type: naming.SeriesStandard, Title: "Lantern Harbor", Year: 2024},
+			Episodes: []naming.Episode{{Season: 1, Number: 3, Title: "Low Tide (1)"}, {Season: 1, Number: 4, Title: "Low Tide (2)"}},
+		}, "Lantern.Harbor.S01E03E04.mkv"},
+		{naming.TV{
+			Series:   naming.Series{Type: naming.SeriesDaily, Title: "Evening Ledger", Year: 2019},
+			Episodes: []naming.Episode{{Season: 2025, Number: 51, Title: "Guest: A. Reader", AirDate: "2025-03-14"}},
+		}, "Evening.Ledger.2025.03.14.mkv"},
+		{naming.TV{
+			Series:   naming.Series{Type: naming.SeriesAnime, Title: "Star Courier", Year: 2021},
+			Episodes: []naming.Episode{{Season: 2, Number: 1, Absolute: absolute(13), Title: "Departure"}},
+		}, "[Group] Star Courier - 13 [1080p].mkv"},
+		{naming.TV{
+			Series:   naming.Series{Type: naming.SeriesStandard, Title: "Lantern Harbor", Year: 2024},
+			Episodes: []naming.Episode{{Season: 0, Number: 1, Title: "Behind the Lighthouse"}},
+		}, "Lantern.Harbor.S00E01.mkv"},
+	}
+	for _, sample := range samples {
+		folder, warnings := naming.Render(tvSchemeTemplates(scheme).ContainerFolder,
+			naming.Context{Slot: naming.SlotContainerFolder, TV: &sample.tv, Options: rendererOptions(scheme.Options)})
+		rest, more := renderTVScheme(scheme, sample.tv, true, sample.name)
+		path := ""
+		if folder != "" && rest != "" {
+			path = folder + "/" + rest
+		}
+		result.Samples = append(result.Samples, namingSample{Title: sample.tv.Series.Title, Year: sample.tv.Series.Year,
+			Source: gen.Sample, Path: path, Warnings: warningCodes(append(warnings, more...))})
+	}
+}
+
+// renderTVScheme renders a TV file's path below its series folder: the
+// season sub-folder when seasonFolder is set, then the episode file chosen by
+// series type (IMP-097). With rename off the original file name is kept. It
+// returns "" when a component renders empty.
+func renderTVScheme(scheme gen.NamingScheme, tv naming.TV, seasonFolder bool, originalName string) (string, []naming.Warning) {
+	templates, options := tvSchemeTemplates(scheme), rendererOptions(scheme.Options)
+	var parts []string
+	var warnings []naming.Warning
+	if seasonFolder && len(tv.Episodes) != 0 {
+		season := tv.Episodes[0].Season
+		for _, episode := range tv.Episodes[1:] {
+			season = min(season, episode.Season)
+		}
+		folder, issues := naming.RenderTVSubFolder(templates, tv.Series, season, options)
+		parts, warnings = append(parts, folder), append(warnings, issues...)
+	}
+	file := path.Base(strings.ReplaceAll(originalName, "\\", "/"))
+	if scheme.Options.Rename {
+		var issues []naming.Warning
+		file, issues = naming.RenderTVFile(templates, tv, options, strings.ToLower(path.Ext(file)))
+		warnings = append(warnings, issues...)
+	}
+	parts = append(parts, file)
+	for _, part := range parts {
+		if part == "" || part == "." || part == "/" {
+			return "", warnings
+		}
+	}
+	return strings.Join(parts, "/"), warnings
 }
 
 func renderMovieScheme(scheme gen.NamingScheme, movie naming.Movie, originalName string) (string, []naming.Warning) {

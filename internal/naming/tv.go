@@ -108,6 +108,32 @@ type TVTemplates struct {
 	FileAnime       string
 }
 
+// BuiltInTVTemplates is the built-in TV scheme (DOM-044 fallback). Its
+// series folder is informational: a TitleSlot's path is the series folder.
+// Empty sub-folder templates select "Season {season}" and "Specials".
+var BuiltInTVTemplates = TVTemplates{
+	ContainerFolder: "{Series Title}",
+	FileStandard:    "{Series Title} - S{season:00}E{episode:00} - {Episode Title}",
+	FileDaily:       "{Series Title} - {Air-Date} - {Episode Title}",
+	FileAnime:       "{Series Title} - S{season:00}E{episode:00} - {Episode Title}",
+}
+
+// WithBuiltIn fills empty file and series folder templates from
+// BuiltInTVTemplates, so a stored scheme may omit its daily and anime
+// templates.
+func (templates TVTemplates) WithBuiltIn() TVTemplates {
+	fill := func(value *string, fallback string) {
+		if *value == "" {
+			*value = fallback
+		}
+	}
+	fill(&templates.ContainerFolder, BuiltInTVTemplates.ContainerFolder)
+	fill(&templates.FileStandard, BuiltInTVTemplates.FileStandard)
+	fill(&templates.FileDaily, BuiltInTVTemplates.FileDaily)
+	fill(&templates.FileAnime, BuiltInTVTemplates.FileAnime)
+	return templates
+}
+
 func (templates TVTemplates) fileTemplate(tv TV) (string, Slot) {
 	switch {
 	case tv.Series.Type == SeriesDaily && tv.Episodes[0].Season != 0:
