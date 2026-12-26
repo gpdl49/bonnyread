@@ -1,0 +1,137 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/store"
+)
+
+func TestDeployConfig(t *testing.T) {
+	t.Setenv("BONNYREAD_MIGRATE", "off")
+	database, err := deployConfig(store.DatabaseConfig{})
+	if err != nil || !database.MigrationsOff() {
+		t.Fatalf("MIGRATE=off: %v", err)
+	}
+	t.Setenv("BONNYREAD_MIGRATE", "")
+	t.Setenv("MIGRATE", "sometimes")
+	if _, err := deployConfig(store.DatabaseConfig{}); err == nil {
+		t.Fatal("accepted MIGRATE=sometimes")
+	}
+	t.Setenv("MIGRATE", "auto")
+	t.Setenv("BONNYREAD_DB_LISTEN_DSN", "postgres://listener@127.0.0.1/x")
+	if _, err := deployConfig(store.DatabaseConfig{}); err == nil {
+		t.Fatal("accepted DB_LISTEN_DSN with SQLite")
+	}
+	file := filepath.Join(t.TempDir(), "listen")
+	t.Setenv("BONNYREAD_DB_LISTEN_DSN_FILE", file)
+	if _, err := deployConfig(store.PostgreSQL("postgres://db@127.0.0.1/x")); err == nil {
+		t.Fatal("accepted both DB_LISTEN_DSN and DB_LISTEN_DSN_FILE")
+	}
+	t.Setenv("BONNYREAD_PPROF", "maybe")
+	if _, err := pprofEnabled(); err == nil {
+		t.Fatal("accepted PPROF=maybe")
+	}
+}
+
+type deniedBackend struct{ httpapi.Backend }
+
+func (deniedBackend) Authenticate(context.Context, httpapi.CredentialKind, string) (httpapi.Principal, error) {
+	return httpapi.Principal{}, nil
+}
+
+func TestAdminHandler(t *testing.T) {
+	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Api", r.URL.Path)
+		w.WriteHeader(http.StatusTeapot)
+	})
+	get := func(handler http.Handler, path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Authorization", "Bearer brk_unknown")
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	off := adminHandler(api, deniedBackend{}, false)
+	for _, path := range []string{"/metrics", "/metrics/cluster", "/livez", "/readyz"} {
+		if w := get(off, path); w.Code != http.StatusTeapot || w.Header().Get("X-Api") != path {
+			t.Fatalf("%s was not served by the API: %d", path, w.Code)
+		}
+	}
+	for _, path := range []string{"/", "/api/v1/meta", "/debug/pprof/"} {
+		if w := get(off, path); w.Code != http.StatusNotFound {
+			t.Fatalf("admin listener served %s: %d", path, w.Code)
+		}
+	}
+	on := adminHandler(api, deniedBackend{}, true)
+	if w := get(on, "/debug/pprof/"); w.Code != http.StatusUnauthorized {
+		t.Fatalf("pprof without a system:manage credential: %d", w.Code)
+	}
+}
+
+// A MIGRATE=off node is live and not ready until another process migrates.
+func TestWaitForSchemaSQLite(t *testing.T) {
+	previous := schemaPoll
+	schemaPoll = 50 * time.Millisecond
+	t.Cleanup(func() { schemaPoll = previous })
+	state := t.TempDir()
+	listen := freeLoopbackAddress(t)
+	database := store.DatabaseConfig{}.WithoutMigrations()
+	done := make(chan error, 1)
+	go func() { done <- waitForSchema(t.Context(), database, state, listen) }()
+
+	status := func(path string) int {
+		for range 100 {
+			response, err := http.Get("http://" + listen + path)
+			if err == nil {
+				_, _ = io.Copy(io.Discard, response.Body)
+				response.Body.Close()
+				return response.StatusCode
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("probe server never answered %s", path)
+		return 0
+	}
+	if got := status("/livez"); got != http.StatusNoContent {
+		t.Fatalf("/livez = %d", got)
+	}
+	if got := status("/readyz"); got != http.StatusServiceUnavailable {
+		t.Fatalf("/readyz = %d", got)
+	}
+	// The poller briefly takes the writer lock too.
+	var migrated *store.Store
+	var err error
+	for range 100 {
+		if migrated, err = store.Open(t.Context(), state); !errors.Is(err, storage.ErrWriterActive) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrated.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("waitForSchema did not return after migration")
+	}
+	// The temporary probe server released the address for the core.
+	if _, err := http.Get("http://" + listen + "/livez"); err == nil {
+		t.Fatal("the probe server still answers")
+	}
+}

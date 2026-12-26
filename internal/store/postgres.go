@@ -22,7 +22,14 @@ import (
 
 // DatabaseConfig is bootstrap-only. Its connection string is kept out of
 // formatting and serialization, including when embedded in the App config.
-type DatabaseConfig struct{ dsn string }
+// DatabaseConfig selects SQLite (empty) or PostgreSQL and how the node opens
+// it. listenDSN is DB_LISTEN_DSN (DEP-018); migrateOff is MIGRATE=off
+// (DEP-053, DEP-092).
+type DatabaseConfig struct {
+	dsn        string
+	listenDSN  string
+	migrateOff bool
+}
 
 func PostgreSQL(dsn string) DatabaseConfig     { return DatabaseConfig{dsn: dsn} }
 func (DatabaseConfig) String() string          { return "[database configuration]" }
@@ -43,9 +50,42 @@ func ParseDatabaseConfig(dsn string) (DatabaseConfig, error) {
 	}
 }
 
+// WithListenDSN sets DB_LISTEN_DSN: the connection for LISTEN sessions
+// (River's listener and the change doorbells). It must be a direct or
+// session-pooled PostgreSQL connection (DEP-018). Empty means DB_DSN.
+func (config DatabaseConfig) WithListenDSN(dsn string) (DatabaseConfig, error) {
+	if dsn == "" {
+		config.listenDSN = ""
+		return config, nil
+	}
+	if !config.IsPostgres() {
+		return DatabaseConfig{}, errors.New("DB_LISTEN_DSN requires a PostgreSQL DB_DSN")
+	}
+	parsed, err := ParseDatabaseConfig(dsn)
+	if err != nil || !parsed.IsPostgres() {
+		return DatabaseConfig{}, errors.New("DB_LISTEN_DSN must be a PostgreSQL URL")
+	}
+	config.listenDSN = dsn
+	return config, nil
+}
+
+// WithoutMigrations is MIGRATE=off: the node never applies migrations and
+// refuses to open a database that lacks a migration this binary needs.
+func (config DatabaseConfig) WithoutMigrations() DatabaseConfig {
+	config.migrateOff = true
+	return config
+}
+
+// MigrationsOff reports MIGRATE=off.
+func (config DatabaseConfig) MigrationsOff() bool { return config.migrateOff }
+
+// ErrMigrationsPending means MIGRATE=off and the database lacks migrations
+// this binary needs (DEP-092).
+var ErrMigrationsPending = errors.New("database migrations are pending and MIGRATE=off")
+
 func OpenConfigured(ctx context.Context, directory string, config DatabaseConfig, backups BackupOptions) (*Store, error) {
 	if !config.IsPostgres() {
-		return OpenWithBackups(ctx, directory, backups)
+		return openSQLite(ctx, directory, backups, !config.migrateOff)
 	}
 	if err := os.MkdirAll(directory, 0750); err != nil {
 		return nil, err
@@ -54,20 +94,61 @@ func OpenConfigured(ctx context.Context, directory string, config DatabaseConfig
 	if err != nil {
 		return nil, err
 	}
-	if err := migratePostgres(ctx, db, pool); err != nil {
+	if config.migrateOff {
+		var reason string
+		if reason, err = postgresPending(ctx, db); err == nil && reason != "" {
+			err = fmt.Errorf("%w: %s", ErrMigrationsPending, reason)
+		}
+	} else {
+		err = migratePostgres(ctx, db, pool)
+	}
+	if err != nil {
 		db.Close()
 		pool.Close()
 		return nil, err
+	}
+	listener := pool
+	if config.listenDSN != "" {
+		if listener, err = openListenPool(ctx, config.listenDSN); err != nil {
+			db.Close()
+			pool.Close()
+			return nil, err
+		}
 	}
 	return &Store{
 		State: &State{DB: db, close: func() error {
 			err := db.Close()
 			pool.Close()
+			if listener != pool {
+				listener.Close()
+			}
 			return err
 		}},
 		Catalog:  ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db))),
 		postgres: pool,
+		listener: listener,
 	}, nil
+}
+
+// openListenPool opens the DB_LISTEN_DSN pool. It holds only LISTEN sessions:
+// River's leader/notifier listener and the change doorbells.
+func openListenPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	config, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, errors.New("invalid DB_LISTEN_DSN")
+	}
+	config.MaxConns = 4
+	config.ConnConfig.RuntimeParams["timezone"] = "UTC"
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, errors.New("could not initialize the PostgreSQL LISTEN pool")
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		// pgx connection errors can contain credentials or DSN text.
+		return nil, errors.New("could not connect to PostgreSQL with DB_LISTEN_DSN")
+	}
+	return pool, nil
 }
 
 // OpenPostgresDB opens an existing PostgreSQL database without migrating it.

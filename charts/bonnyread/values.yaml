@@ -24,6 +24,9 @@ database:
   # Secret with the PostgreSQL DSN. Required for postgres unless cnpg.enabled.
   existingSecret: ""
   dsnKey: dsn
+  # Optional key in existingSecret with DB_LISTEN_DSN: a direct or session-pooled connection for
+  # LISTEN sessions when dsn goes through a transaction-pooling PgBouncer (DEP-018, DEP-052).
+  listenDsnKey: ""
   # Creates a CloudNativePG Cluster and uses its generated app secret (needs the CNPG operator).
   cnpg:
     enabled: false
@@ -33,9 +36,10 @@ database:
       storageClass: ""
     imageName: ""
 
-# Migrations run in a pre-install,pre-upgrade hook Job with `bonnyread migrate up` (DEP-053, PostgreSQL only).
+# Migrations run in a pre-install,pre-upgrade hook Job with `bonnyread migrate up` (DEP-053, PostgreSQL only),
+# and pods run with MIGRATE=off: they stay live but not ready while migrations they need are pending.
 # With cnpg.enabled the cluster does not exist before install, so the hook runs on upgrade only and
-# the first pod migrates at startup.
+# pods keep MIGRATE=auto so the first pod migrates at startup.
 migrations:
   enabled: true
   backoffLimit: 1
@@ -53,6 +57,21 @@ auth:
     # Username of the first Owner, created only when no Owner exists (DEP-064). The password is
     # the secret key named in secrets.keys.ownerPassword.
     username: ""
+    # OIDC group whose first member to sign in becomes Owner (BOOTSTRAP_OWNER_OIDC_GROUP, API-101).
+    oidcGroup: ""
+  oidc:
+    # Providers seeded into the database at first start (OIDC_SEED, DEP-060, DEP-064); later edits
+    # in the UI win. Each entry takes the fields of the OIDC provider API (slug, displayName, issuer,
+    # clientId, scopes, claims, groupRules, defaultRole, jit, ...) plus clientSecretRef, a secret
+    # mounted as a file and never placed in the environment. Example:
+    #   - slug: authentik
+    #     displayName: Authentik
+    #     issuer: https://auth.example.com/application/o/bonnyread/
+    #     clientId: bonnyread
+    #     clientSecretRef: {name: bonnyread-oidc, key: client-secret}
+    #     claims: {groups: groups}
+    #     groupRules: [{claimValue: media-admins, role: admin}]
+    providers: []
 
 # Secret with the indexer key, NZBFast key and bootstrap owner password, mounted as files
 # (BONNYREAD_*_FILE). When existingSecret is empty the chart creates one from secrets.values.
@@ -96,10 +115,12 @@ service:
   port: 7979
   annotations: {}
 
-# The admin listener (ADMIN_ADDR, DEP-011) is not implemented by the core yet; when enabled the
-# Service also exposes port 9979 and metrics scrape it.
+# The admin listener (ADMIN_ADDR, DEP-011) serves /metrics, /metrics/cluster, /livez and /readyz on its
+# own port; the Service exposes it and the monitors scrape it. The Ingress never routes to it.
+# pprof adds /debug/pprof (PPROF=true), which requires a system:manage credential.
 adminListener:
-  enabled: false
+  enabled: true
+  pprof: false
   port: 9979
 
 ingress:
@@ -119,11 +140,18 @@ ingress:
   tls: []
 
 metrics:
-  # Scrapes need an API key with metrics:read (a Metrics scraper service account, IAM-074),
-  # supplied as a secret. The chart cannot create one yet.
+  # Scrapes need an API key with metrics:read (a Metrics scraper service account, IAM-074).
+  # Name an existing secret here, or leave name empty with scraperKey.create to have the chart
+  # generate one.
   bearerTokenSecret:
     name: ""
     key: token
+  # Generates a key into the secret <fullname>-metrics-scraper (kept across upgrades) and registers
+  # it with a post-install,post-upgrade hook running
+  # `bonnyread admin create-service-account --preset metrics --key-file` (DEP-060). PostgreSQL
+  # only: with SQLite the running pod holds the database, so create the key in the UI instead.
+  scraperKey:
+    create: true
   # /metrics on every pod.
   podMonitor:
     enabled: false
@@ -185,8 +213,10 @@ probes:
     failureThreshold: 3
 
 terminationGracePeriodSeconds: 30
-# The load balancer stops routing before SSE streams close (DEP-056).
+# The load balancer stops routing before SSE streams close (DEP-056): after SIGTERM the core fails
+# /readyz for readinessDrain (READINESS_DRAIN) before it closes connections.
 preStopSleepSeconds: 5
+readinessDrain: 5s
 
 # Default when replicaCount > 1 and empty: spread pods across nodes.
 topologySpreadConstraints: []

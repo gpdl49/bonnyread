@@ -76,6 +76,7 @@ LOCATIONS
 	has "$name" 'runAsNonRoot: true'
 	has "$name" 'type: RuntimeDefault'
 	has "$name" 'terminationGracePeriodSeconds: 30'
+	has "$name" 'name: BONNYREAD_READINESS_DRAIN'
 	# DEP-058.
 	lacks "$name" 'sessionAffinity: ClientIP'
 	lacks "$name" 'affinity.*cookie'
@@ -102,10 +103,36 @@ has postgres-ha 'path: /metrics/cluster'
 has postgres-ha 'name: BONNYREAD_DB_DSN_FILE'
 has postgres-ha 'image: "ghcr.io/gpdl49/bonnyread@sha256:'
 
+# Pods leave migrations to the hook (MIGRATE=off, DEP-053); admin listener on :9979 (DEP-011).
+has postgres-ha 'name: BONNYREAD_MIGRATE'
+has postgres-ha 'value: "off"'
+has postgres-ha 'name: BONNYREAD_ADMIN_ADDR'
+has postgres-ha 'port: admin'
+lacks postgres-ha 'metrics-scraper'
+has sqlite 'name: BONNYREAD_ADMIN_ADDR'
+lacks sqlite 'name: BONNYREAD_MIGRATE'
+
+# Generated Metrics scraper key and its registration hook (DEP-060), DB_LISTEN_DSN (DEP-018), pprof.
+count postgres-scraper '^kind: Secret' 1
+has postgres-scraper 'name: bonnyread-metrics-scraper'
+has postgres-scraper 'helm.sh/hook: post-install,post-upgrade'
+has postgres-scraper 'args: \[admin, create-service-account, --preset, metrics, --key-file, /run/secrets/metrics-scraper/token\]'
+count postgres-scraper 'name: bonnyread-metrics-scraper$' 4
+has postgres-scraper 'name: BONNYREAD_DB_LISTEN_DSN_FILE'
+has postgres-scraper 'path: listen-dsn'
+has postgres-scraper 'name: BONNYREAD_PPROF'
+# OIDC seeding and the bootstrap OIDC group (DEP-060, API-101); the secret is a file.
+has postgres-scraper 'name: BOOTSTRAP_OWNER_OIDC_GROUP'
+has postgres-scraper 'name: OIDC_SEED'
+has postgres-scraper 'clientSecretFile\\":\\"/run/secrets/bonnyread-oidc/authentik'
+lacks postgres-scraper 'clientSecretRef'
+has postgres-scraper 'path: authentik'
+
 # CloudNativePG: the cluster exists only after install, so the hook runs on upgrade.
 count cnpg '^kind: Cluster' 1
 has cnpg 'helm.sh/hook: pre-upgrade$'
 has cnpg 'secretName: bonnyread-db-app'
+lacks cnpg 'name: BONNYREAD_MIGRATE'
 
 # Render-time guards (DEP-051, DEP-052).
 expect_failure() {
@@ -123,7 +150,9 @@ expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/c
 expect_failure 'database.driver must be sqlite or postgres' -f "$chart/ci/sqlite-values.yaml" --set database.driver=mysql
 expect_failure 'requires database.existingSecret' -f "$chart/ci/postgres-ha-values.yaml" --set database.existingSecret=
 expect_failure 'set image.tag' -f "$chart/ci/sqlite-values.yaml" --set image.tag=
-expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/postgres-ha-values.yaml" --set metrics.bearerTokenSecret.name=
+expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/postgres-ha-values.yaml" --set metrics.bearerTokenSecret.name= --set metrics.scraperKey.create=false
+expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/sqlite-values.yaml" --set metrics.podMonitor.enabled=true
+expect_failure 'never an inline clientSecret' -f "$chart/ci/postgres-scraper-values.yaml" --set 'auth.oidc.providers[0].clientSecret=x'
 
 if [ "$failures" -ne 0 ]; then
 	echo "check-chart: $failures check(s) failed" >&2

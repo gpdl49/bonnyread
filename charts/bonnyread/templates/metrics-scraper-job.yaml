@@ -1,0 +1,63 @@
+{{- if include "bonnyread.scraperKeyGenerated" . }}
+# Registers the generated Metrics scraper key as a service account with the
+# metrics preset (DEP-060, F2 step 3). Idempotent: a registered key is left
+# unchanged. It needs database credentials only, no Kubernetes RBAC (DEP-057).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "bonnyread.fullname" . }}-metrics-scraper
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    app.kubernetes.io/component: metrics-scraper
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "bonnyread.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: metrics-scraper
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: metrics-scraper
+          image: {{ include "bonnyread.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [admin, create-service-account, --preset, metrics, --key-file, /run/secrets/metrics-scraper/token]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: BONNYREAD_STATE_DIR
+              value: /tmp/state
+            {{- include "bonnyread.databaseEnv" . | nindent 12 }}
+            {{- if include "bonnyread.migrateOff" . }}
+            - name: BONNYREAD_MIGRATE
+              value: "off"
+            {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: metrics-scraper
+              mountPath: /run/secrets/metrics-scraper
+              readOnly: true
+            {{- include "bonnyread.databaseVolumeMount" . | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: metrics-scraper
+          secret:
+            secretName: {{ include "bonnyread.fullname" . }}-metrics-scraper
+            defaultMode: 0440
+        {{- include "bonnyread.databaseVolume" . | nindent 8 }}
+{{- end }}

@@ -68,6 +68,18 @@ spec:
             {{- if .Values.adminListener.enabled }}
             - name: BONNYREAD_ADMIN_ADDR
               value: {{ printf ":%v" .Values.adminListener.port | quote }}
+            {{- if .Values.adminListener.pprof }}
+            - name: BONNYREAD_PPROF
+              value: "true"
+            {{- end }}
+            {{- end }}
+            {{- with .Values.readinessDrain }}
+            - name: BONNYREAD_READINESS_DRAIN
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if include "bonnyread.migrateOff" . }}
+            - name: BONNYREAD_MIGRATE
+              value: "off"
             {{- end }}
             - name: BONNYREAD_DATA_DIR
               value: /data
@@ -101,6 +113,14 @@ spec:
             {{- with .Values.paths.tvLibrary }}
             - name: BONNYREAD_TV_LIBRARY_DIR
               value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.auth.bootstrapOwner.oidcGroup }}
+            - name: BOOTSTRAP_OWNER_OIDC_GROUP
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.auth.oidc.providers }}
+            - name: OIDC_SEED
+              value: {{ include "bonnyread.oidcSeed" $ | quote }}
             {{- end }}
             {{- with .Values.auth.bootstrapOwner.username }}
             - name: BOOTSTRAP_OWNER_USERNAME
@@ -143,6 +163,11 @@ spec:
               mountPath: /run/secrets/bonnyread
               readOnly: true
             {{- include "bonnyread.databaseVolumeMount" . | nindent 12 }}
+            {{- if .Values.auth.oidc.providers }}
+            - name: oidc-secrets
+              mountPath: /run/secrets/bonnyread-oidc
+              readOnly: true
+            {{- end }}
             {{- range .Values.media.volumes }}
             - name: media-{{ .name }}
               mountPath: {{ required "media.volumes[].mountPath is required" .mountPath }}
@@ -179,6 +204,19 @@ spec:
                 path: owner-password
               {{- end }}
         {{- include "bonnyread.databaseVolume" . | nindent 8 }}
+        {{- with .Values.auth.oidc.providers }}
+        - name: oidc-secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              {{- range . }}
+              - secret:
+                  name: {{ required "auth.oidc.providers[].clientSecretRef.name is required" .clientSecretRef.name }}
+                  items:
+                    - key: {{ required "auth.oidc.providers[].clientSecretRef.key is required" .clientSecretRef.key }}
+                      path: {{ .slug }}
+              {{- end }}
+        {{- end }}
         {{- range .Values.media.volumes }}
         - name: media-{{ required "media.volumes[].name is required" .name }}
           persistentVolumeClaim:

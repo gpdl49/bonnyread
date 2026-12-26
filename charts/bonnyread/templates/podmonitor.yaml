@@ -21,6 +21,6 @@ spec:
       authorization:
         type: Bearer
         credentials:
-          name: {{ .Values.metrics.bearerTokenSecret.name }}
-          key: {{ .Values.metrics.bearerTokenSecret.key }}
+          name: {{ include "bonnyread.metricsSecretName" . }}
+          key: {{ include "bonnyread.metricsSecretKey" . }}
 {{- end }}
