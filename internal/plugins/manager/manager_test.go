@@ -321,3 +321,23 @@ func TestHealthChecks(t *testing.T) {
 		t.Fatalf("re-enabled: %v", issues)
 	}
 }
+
+// Failures on different nodes add up to the auto-disable limit (PLT-151).
+func TestAutoDisableCountsAcrossNodes(t *testing.T) {
+	f := newFixture(t)
+	id := f.install(t, "1.0.0", true)
+	other := &Manager{Host: f.manager.Host, Registry: f.registry, Services: Services{Cache: plugins.NewNodeCache(0)}}
+	t.Cleanup(other.Close)
+	for i, m := range []*Manager{f.manager, other, f.manager, other, f.manager} {
+		if _, err := call(t, m, `{"op":"trap"}`); !isExecution(err) {
+			t.Fatalf("trap %d: %v", i, err)
+		}
+		got, err := f.registry.Get(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := i < 4; got.Enabled != want {
+			t.Fatalf("after %d traps on two nodes: enabled %v", i+1, got.Enabled)
+		}
+	}
+}

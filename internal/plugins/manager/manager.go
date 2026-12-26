@@ -435,21 +435,32 @@ func (m *Manager) recordFailure(ctx context.Context, v *version, cfg ConfigRef, 
 	}
 	recent = append(recent, now)
 	m.traps[v.id] = recent
-	trip := len(recent) >= limit && !v.retired
+	retired := v.retired
 	m.mu.Unlock()
+	// Failures count across the cluster (PLT-151). The node's own count is
+	// the fallback while the database is unreachable.
+	failures := len(recent)
+	if n, err := m.Registry.RecordTrap(ctx, v.id, window); err != nil {
+		m.logger().WarnContext(ctx, "Plug-in failure not recorded cluster-wide", "plugin", v.pluginID, "error", err)
+	} else {
+		failures = max(n, failures)
+	}
 	m.logger().WarnContext(ctx, "Plug-in execution failed", "plugin", v.pluginID, "version_id", v.id,
-		"failures", len(recent), "error", cause)
-	if !trip {
+		"failures", failures, "error", cause)
+	if failures < limit || retired {
 		return
 	}
 	if _, err := m.Registry.SetEnabled(ctx, v.id, false, registry.DisabledAuto); err != nil {
 		m.logger().ErrorContext(ctx, "Plug-in auto-disable failed", "plugin", v.pluginID, "error", err)
 		return
 	}
-	m.logger().WarnContext(ctx, "Plug-in auto-disabled", "plugin", v.pluginID, "version_id", v.id, "failures", len(recent))
+	m.logger().WarnContext(ctx, "Plug-in auto-disabled", "plugin", v.pluginID, "version_id", v.id, "failures", failures)
 	m.mu.Lock()
 	delete(m.traps, v.id)
 	m.mu.Unlock()
+	if err := m.Registry.ClearTraps(ctx, v.id); err != nil {
+		m.logger().WarnContext(ctx, "Plug-in failure records not cleared", "plugin", v.pluginID, "error", err)
+	}
 	_ = m.Reconcile(ctx)
 }
 
