@@ -40,7 +40,9 @@ type DelayProfile struct {
 	// Origin holds the value of the "origin" field.
 	Origin delayprofile.Origin `json:"origin,omitempty"`
 	// PcdEntityID holds the value of the "pcd_entity_id" field.
-	PcdEntityID  *int64 `json:"pcd_entity_id,omitempty"`
+	PcdEntityID *int64 `json:"pcd_entity_id,omitempty"`
+	// OnlyProtocol holds the value of the "only_protocol" field.
+	OnlyProtocol bool `json:"only_protocol,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -49,7 +51,7 @@ func (*DelayProfile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case delayprofile.FieldBypassIfHighestQuality, delayprofile.FieldBypassIfAboveScore:
+		case delayprofile.FieldBypassIfHighestQuality, delayprofile.FieldBypassIfAboveScore, delayprofile.FieldOnlyProtocol:
 			values[i] = new(sql.NullBool)
 		case delayprofile.FieldID, delayprofile.FieldUsenetDelaySeconds, delayprofile.FieldTorrentDelaySeconds, delayprofile.FieldBypassMinScore, delayprofile.FieldVersion, delayprofile.FieldPcdEntityID:
 			values[i] = new(sql.NullInt64)
@@ -151,6 +153,12 @@ func (_m *DelayProfile) assignValues(columns []string, values []any) error {
 				_m.PcdEntityID = new(int64)
 				*_m.PcdEntityID = value.Int64
 			}
+		case delayprofile.FieldOnlyProtocol:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field only_protocol", values[i])
+			} else if value.Valid {
+				_m.OnlyProtocol = value.Bool
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -224,6 +232,9 @@ func (_m *DelayProfile) String() string {
 		builder.WriteString("pcd_entity_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("only_protocol=")
+	builder.WriteString(fmt.Sprintf("%v", _m.OnlyProtocol))
 	builder.WriteByte(')')
 	return builder.String()
 }

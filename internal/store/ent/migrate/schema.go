@@ -645,6 +645,7 @@ var (
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local", "upstream", "detached"}, Default: "local"},
 		{Name: "pcd_entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "only_protocol", Type: field.TypeBool, Default: false},
 	}
 	// DelayProfilesTable holds the schema information for the "delay_profiles" table.
 	DelayProfilesTable = &schema.Table{

@@ -38,6 +38,8 @@ const (
 	FieldOrigin = "origin"
 	// FieldPcdEntityID holds the string denoting the pcd_entity_id field in the database.
 	FieldPcdEntityID = "pcd_entity_id"
+	// FieldOnlyProtocol holds the string denoting the only_protocol field in the database.
+	FieldOnlyProtocol = "only_protocol"
 	// Table holds the table name of the delayprofile in the database.
 	Table = "delay_profiles"
 )
@@ -57,6 +59,7 @@ var Columns = []string{
 	FieldVersion,
 	FieldOrigin,
 	FieldPcdEntityID,
+	FieldOnlyProtocol,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -96,6 +99,8 @@ var (
 	DefaultVersion int64
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	VersionValidator func(int64) error
+	// DefaultOnlyProtocol holds the default value on creation for the "only_protocol" field.
+	DefaultOnlyProtocol bool
 )
 
 // PreferredProtocol defines the type for the "preferred_protocol" enum field.
@@ -217,4 +222,9 @@ func ByOrigin(opts ...sql.OrderTermOption) OrderOption {
 // ByPcdEntityID orders the results by the pcd_entity_id field.
 func ByPcdEntityID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPcdEntityID, opts...).ToFunc()
+}
+
+// ByOnlyProtocol orders the results by the only_protocol field.
+func ByOnlyProtocol(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOnlyProtocol, opts...).ToFunc()
 }

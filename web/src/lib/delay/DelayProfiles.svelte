@@ -50,7 +50,7 @@
             <dl class="facts">
               <dt>Usenet delay</dt><dd>{duration(profile.usenetDelaySeconds)}</dd>
               <dt>Torrent delay</dt><dd>{duration(profile.torrentDelaySeconds)}</dd>
-              <dt>Preferred</dt><dd>{protocol(profile.preferredProtocol)}</dd>
+              <dt>Preferred</dt><dd>{protocol(profile.preferredProtocol)}{profile.onlyProtocol ? ' only' : ''}</dd>
               <dt>Bypass</dt>
               <dd>{[
                 profile.bypassIfHighestQuality ? 'highest allowed quality' : '',
@@ -98,6 +98,7 @@
           <option value="usenet">Usenet</option>
           <option value="torrent">Torrent</option>
         </select>
+        <label class="check"><input type="checkbox" bind:checked={draft.onlyProtocol} /> Only this protocol (reject releases of the other)</label>
         <div class="number-fields">
           <div>
             <label for="delay-usenet">Usenet delay (seconds)</label>

@@ -134,3 +134,25 @@ func TestWindowStart(t *testing.T) {
 		t.Fatal("published in the future")
 	}
 }
+
+func TestOnlyProtocolRejectsTheOtherProtocol(t *testing.T) {
+	c := compile(t, hdProfile())
+	policy := &DelayPolicy{PreferredProtocol: "torrent", OnlyProtocol: true}
+	usenet := release("u", "Lantern.Harbor.2024.1080p.WEB-DL.H264-Alpha")
+	torrent := release("t", "Lantern.Harbor.2024.1080p.WEB-DL.H264-Alpha")
+	torrent.Protocol = "torrent"
+	for _, mode := range []Mode{RSS, Interactive} {
+		d := timing(t, c, usenet, target(), policy, now, mode)
+		i := slices.IndexFunc(d.Findings, func(f Finding) bool { return f.Code == ProtocolNotAllowed })
+		if d.Verdict != Reject || i < 0 || d.Findings[i].Params["allowed"] != "torrent" {
+			t.Fatalf("%s: usenet under only_torrent = %s %+v", mode, d.Verdict, d.Findings)
+		}
+		if d := timing(t, c, torrent, target(), policy, now, mode); d.Verdict != Accept {
+			t.Fatalf("%s: torrent under only_torrent = %s %+v", mode, d.Verdict, d.Findings)
+		}
+	}
+	// only_usenet is the zero preferred protocol with OnlyProtocol set.
+	if d := timing(t, c, torrent, target(), &DelayPolicy{OnlyProtocol: true}, now, RSS); d.Verdict != Reject {
+		t.Fatalf("torrent under only_usenet = %s", d.Verdict)
+	}
+}

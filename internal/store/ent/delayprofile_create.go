@@ -180,6 +180,20 @@ func (_c *DelayProfileCreate) SetNillablePcdEntityID(v *int64) *DelayProfileCrea
 	return _c
 }
 
+// SetOnlyProtocol sets the "only_protocol" field.
+func (_c *DelayProfileCreate) SetOnlyProtocol(v bool) *DelayProfileCreate {
+	_c.mutation.SetOnlyProtocol(v)
+	return _c
+}
+
+// SetNillableOnlyProtocol sets the "only_protocol" field if the given value is not nil.
+func (_c *DelayProfileCreate) SetNillableOnlyProtocol(v *bool) *DelayProfileCreate {
+	if v != nil {
+		_c.SetOnlyProtocol(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *DelayProfileCreate) SetID(v int64) *DelayProfileCreate {
 	_c.mutation.SetID(v)
@@ -261,6 +275,10 @@ func (_c *DelayProfileCreate) defaults() {
 		v := delayprofile.DefaultOrigin
 		_c.mutation.SetOrigin(v)
 	}
+	if _, ok := _c.mutation.OnlyProtocol(); !ok {
+		v := delayprofile.DefaultOnlyProtocol
+		_c.mutation.SetOnlyProtocol(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -327,6 +345,9 @@ func (_c *DelayProfileCreate) check() error {
 		if err := delayprofile.OriginValidator(v); err != nil {
 			return &ValidationError{Name: "origin", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.origin": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.OnlyProtocol(); !ok {
+		return &ValidationError{Name: "only_protocol", err: errors.New(`ent: missing required field "DelayProfile.only_protocol"`)}
 	}
 	return nil
 }
@@ -407,6 +428,10 @@ func (_c *DelayProfileCreate) createSpec() (*DelayProfile, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.PcdEntityID(); ok {
 		_spec.SetField(delayprofile.FieldPcdEntityID, field.TypeInt64, value)
 		_node.PcdEntityID = &value
+	}
+	if value, ok := _c.mutation.OnlyProtocol(); ok {
+		_spec.SetField(delayprofile.FieldOnlyProtocol, field.TypeBool, value)
+		_node.OnlyProtocol = value
 	}
 	return _node, _spec
 }

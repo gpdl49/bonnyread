@@ -13906,6 +13906,10 @@ components:
           enum:
             - usenet
             - torrent
+        onlyProtocol:
+          type: boolean
+          default: false
+          description: Reject releases of the other protocol (PCD only_usenet and only_torrent).
         usenetDelaySeconds:
           type: integer
           format: int64

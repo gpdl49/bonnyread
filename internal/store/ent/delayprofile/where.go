@@ -104,6 +104,11 @@ func PcdEntityID(v int64) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldEQ(FieldPcdEntityID, v))
 }
 
+// OnlyProtocol applies equality check predicate on the "only_protocol" field. It's identical to OnlyProtocolEQ.
+func OnlyProtocol(v bool) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldEQ(FieldOnlyProtocol, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldEQ(FieldCreatedAt, v))
@@ -517,6 +522,16 @@ func PcdEntityIDIsNil() predicate.DelayProfile {
 // PcdEntityIDNotNil applies the NotNil predicate on the "pcd_entity_id" field.
 func PcdEntityIDNotNil() predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldNotNull(FieldPcdEntityID))
+}
+
+// OnlyProtocolEQ applies the EQ predicate on the "only_protocol" field.
+func OnlyProtocolEQ(v bool) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldEQ(FieldOnlyProtocol, v))
+}
+
+// OnlyProtocolNEQ applies the NEQ predicate on the "only_protocol" field.
+func OnlyProtocolNEQ(v bool) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNEQ(FieldOnlyProtocol, v))
 }
 
 // And groups predicates with the AND operator between them.

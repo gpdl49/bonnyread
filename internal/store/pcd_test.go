@@ -435,10 +435,22 @@ func TestPcdPatchStaleConcurrentWrites(t *testing.T) {
 			t.Fatalf("layers after draft = %+v", r)
 		}
 
-		// Unsupported entities are refused before any change.
-		f.store.Catalog.PcdEntity.UpdateOneID(f.peer).SetOrigin("detached").ExecX(t.Context())
-		if _, err := f.edit(t, PcdEdit{EntityID: f.peer, ExpectedRevision: 1, Layer: merge.LayerLocal, Candidate: read.Upstream}); !errors.Is(err, ErrPcdUnsupported) {
+		// A detached entity is refreshed into a local create (PRF-047) and
+		// edited as one; its revision guard still applies.
+		f.store.Catalog.PcdEntity.UpdateOneID(f.peer).SetOrigin("detached").SetUpstreamPresent(false).ExecX(t.Context())
+		peer := f.load(t, f.peer)
+		candidate := effective(t, peer)
+		candidate["min_cf_score"] = pcdValue(t, "42")
+		if _, err := f.edit(t, PcdEdit{EntityID: f.peer, ExpectedRevision: peer.Revision, Layer: merge.LayerLocal, Candidate: candidate}); err != nil {
 			t.Fatalf("detached entity: %v", err)
+		}
+		if p := f.load(t, f.peer); p.Create == nil || len(p.Patches) != 0 || p.Create.Doc["min_cf_score"] != pcdValue(t, "42") || p.Revision != peer.Revision+1 {
+			t.Fatalf("edited detached entity = %+v", p)
+		}
+		// A tombstoned entity is refused before any change.
+		f.store.Catalog.PcdEntity.UpdateOneID(f.profile).SetUpstreamPresent(false).ExecX(t.Context())
+		if _, err := f.edit(t, PcdEdit{EntityID: f.profile, ExpectedRevision: drafted.Revision, Layer: merge.LayerLocal, Candidate: read.Upstream}); !errors.Is(err, ErrPcdUnsupported) {
+			t.Fatalf("tombstoned entity: %v", err)
 		}
 	})
 }

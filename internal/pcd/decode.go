@@ -392,7 +392,7 @@ func decodeQualityProfiles(ctx context.Context, s *Scratch, tags map[string]map[
 		if err := r.Scan(&profile, &group, &quality); err != nil {
 			return err
 		}
-		if doc := docs[profile]; doc != nil && !pcdcodec.Quality(quality) {
+		if doc := docs[profile]; doc != nil && !pcdcodec.KnownQuality(quality) {
 			doc.problem("unknown_value", "items", "unknown quality %q", quality)
 		}
 		key := [2]string{profile, group}
@@ -414,7 +414,7 @@ func decodeQualityProfiles(ctx context.Context, s *Scratch, tags map[string]map[
 		item := map[string]any{"enabled": enabled != 0, "cutoff": cutoff != 0}
 		if quality.Valid {
 			item["quality"] = quality.String
-			if doc := docs[profile]; doc != nil && !pcdcodec.Quality(quality.String) {
+			if doc := docs[profile]; doc != nil && !pcdcodec.KnownQuality(quality.String) {
 				doc.problem("unknown_value", "items", "unknown quality %q", quality.String)
 			}
 		} else {

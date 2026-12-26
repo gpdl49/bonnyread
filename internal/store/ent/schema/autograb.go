@@ -35,6 +35,9 @@ func (DelayProfile) Fields() []ent.Field {
 		// (07-profiles §3.16).
 		field.Enum("origin").Values("local", "upstream", "detached").Default("local"),
 		field.Int64("pcd_entity_id").Optional().Nillable(),
+		// OnlyProtocol rejects releases of the other protocol (PCD
+		// only_usenet and only_torrent).
+		field.Bool("only_protocol").Default(false),
 	)
 }
 

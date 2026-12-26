@@ -343,10 +343,17 @@ func TestProfileEntityDenialsOverHTTP(t *testing.T) {
 	if err := f.h.core.store.Catalog.PcdEntity.UpdateOneID(f.other).SetOrigin(pcdentity.OriginDetached).Exec(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	// Detached entities are served; editing them is not (the refresh path
-	// is separate).
+	// Detached entities are served and edited as the local create they
+	// become (PRF-047); a tombstoned one is refused.
 	expectPcd(t, f.do(t, "GET", f.entityRoute(f.other, ""), "", "", manager), 200, "")
-	expectPcd(t, f.do(t, "PUT", f.entityRoute(f.other, ""), `"1"`, `{"doc":{"name":"\"Detached\""}}`, manager), 409, "profile_entity_unsupported")
+	expectPcd(t, f.do(t, "PUT", f.entityRoute(f.other, ""), `"1"`, `{"doc":{"name":"\"Detached\""}}`, manager), 200, "")
+	if e := f.entity(t, f.other, manager); e.Origin != "detached" || e.Name != `"Detached"` {
+		t.Fatalf("edited detached entity = %+v", e)
+	}
+	if err := f.h.core.store.Catalog.PcdEntity.UpdateOneID(f.other).SetOrigin(pcdentity.OriginUpstream).SetUpstreamPresent(false).Exec(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	expectPcd(t, f.do(t, "PUT", f.entityRoute(f.other, ""), `"2"`, `{"doc":{"name":"\"Again\""}}`, manager), 409, "profile_entity_unsupported")
 }
 
 func TestProfileEntityConflictResolutionAndResetOverHTTP(t *testing.T) {

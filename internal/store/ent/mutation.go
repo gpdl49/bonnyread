@@ -16434,6 +16434,7 @@ type DelayProfileMutation struct {
 	origin                    *delayprofile.Origin
 	pcd_entity_id             *int64
 	addpcd_entity_id          *int64
+	only_protocol             *bool
 	clearedFields             map[string]struct{}
 	done                      bool
 	oldValue                  func(context.Context) (*DelayProfile, error)
@@ -17090,6 +17091,42 @@ func (m *DelayProfileMutation) ResetPcdEntityID() {
 	delete(m.clearedFields, delayprofile.FieldPcdEntityID)
 }
 
+// SetOnlyProtocol sets the "only_protocol" field.
+func (m *DelayProfileMutation) SetOnlyProtocol(b bool) {
+	m.only_protocol = &b
+}
+
+// OnlyProtocol returns the value of the "only_protocol" field in the mutation.
+func (m *DelayProfileMutation) OnlyProtocol() (r bool, exists bool) {
+	v := m.only_protocol
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOnlyProtocol returns the old "only_protocol" field's value of the DelayProfile entity.
+// If the DelayProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelayProfileMutation) OldOnlyProtocol(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOnlyProtocol is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOnlyProtocol requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOnlyProtocol: %w", err)
+	}
+	return oldValue.OnlyProtocol, nil
+}
+
+// ResetOnlyProtocol resets all changes to the "only_protocol" field.
+func (m *DelayProfileMutation) ResetOnlyProtocol() {
+	m.only_protocol = nil
+}
+
 // Where appends a list predicates to the DelayProfileMutation builder.
 func (m *DelayProfileMutation) Where(ps ...predicate.DelayProfile) {
 	m.predicates = append(m.predicates, ps...)
@@ -17124,7 +17161,7 @@ func (m *DelayProfileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DelayProfileMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.created_at != nil {
 		fields = append(fields, delayprofile.FieldCreatedAt)
 	}
@@ -17161,6 +17198,9 @@ func (m *DelayProfileMutation) Fields() []string {
 	if m.pcd_entity_id != nil {
 		fields = append(fields, delayprofile.FieldPcdEntityID)
 	}
+	if m.only_protocol != nil {
+		fields = append(fields, delayprofile.FieldOnlyProtocol)
+	}
 	return fields
 }
 
@@ -17193,6 +17233,8 @@ func (m *DelayProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.Origin()
 	case delayprofile.FieldPcdEntityID:
 		return m.PcdEntityID()
+	case delayprofile.FieldOnlyProtocol:
+		return m.OnlyProtocol()
 	}
 	return nil, false
 }
@@ -17226,6 +17268,8 @@ func (m *DelayProfileMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldOrigin(ctx)
 	case delayprofile.FieldPcdEntityID:
 		return m.OldPcdEntityID(ctx)
+	case delayprofile.FieldOnlyProtocol:
+		return m.OldOnlyProtocol(ctx)
 	}
 	return nil, fmt.Errorf("unknown DelayProfile field %s", name)
 }
@@ -17318,6 +17362,13 @@ func (m *DelayProfileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPcdEntityID(v)
+		return nil
+	case delayprofile.FieldOnlyProtocol:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOnlyProtocol(v)
 		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile field %s", name)
@@ -17475,6 +17526,9 @@ func (m *DelayProfileMutation) ResetField(name string) error {
 		return nil
 	case delayprofile.FieldPcdEntityID:
 		m.ResetPcdEntityID()
+		return nil
+	case delayprofile.FieldOnlyProtocol:
+		m.ResetOnlyProtocol()
 		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile field %s", name)

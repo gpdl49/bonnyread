@@ -209,6 +209,12 @@ func (tx *Tx) EditPcdEntity(ctx context.Context, edit PcdEdit) (PcdWriteResult, 
 		return PcdWriteResult{}, err
 	} else if row.Origin == pcdentity.OriginLocal {
 		return tx.editPcdLocalEntity(ctx, edit)
+	} else if row.Origin == pcdentity.OriginDetached {
+		// A detached entity is edited as the local create it becomes.
+		if err := tx.refreshDetachedPcdEntityByID(ctx, edit.EntityID); err != nil {
+			return PcdWriteResult{}, err
+		}
+		return tx.editPcdLocalEntity(ctx, edit)
 	}
 	state, rows, err := tx.lockPcdEntity(ctx, edit.EntityID, edit.ExpectedRevision)
 	if err != nil {

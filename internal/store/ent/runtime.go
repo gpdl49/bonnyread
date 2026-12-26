@@ -536,6 +536,10 @@ func init() {
 	delayprofile.DefaultVersion = delayprofileDescVersion.Default.(int64)
 	// delayprofile.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	delayprofile.VersionValidator = delayprofileDescVersion.Validators[0].(func(int64) error)
+	// delayprofileDescOnlyProtocol is the schema descriptor for only_protocol field.
+	delayprofileDescOnlyProtocol := delayprofileFields[13].Descriptor()
+	// delayprofile.DefaultOnlyProtocol holds the default value on creation for the only_protocol field.
+	delayprofile.DefaultOnlyProtocol = delayprofileDescOnlyProtocol.Default.(bool)
 	delayslotFields := schema.DelaySlot{}.Fields()
 	_ = delayslotFields
 	// delayslotDescCreatedAt is the schema descriptor for created_at field.
