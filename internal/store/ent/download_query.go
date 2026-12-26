@@ -13,6 +13,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
@@ -25,6 +27,8 @@ type DownloadQuery struct {
 	inters      []Interceptor
 	predicates  []predicate.Download
 	withTargets *DownloadTargetQuery
+	withEvents  *DownloadEventQuery
+	withFiles   *DownloadFileQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -76,6 +80,50 @@ func (_q *DownloadQuery) QueryTargets() *DownloadTargetQuery {
 			sqlgraph.From(download.Table, download.FieldID, selector),
 			sqlgraph.To(downloadtarget.Table, downloadtarget.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, download.TargetsTable, download.TargetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEvents chains the current query on the "events" edge.
+func (_q *DownloadQuery) QueryEvents() *DownloadEventQuery {
+	query := (&DownloadEventClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(download.Table, download.FieldID, selector),
+			sqlgraph.To(downloadevent.Table, downloadevent.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, download.EventsTable, download.EventsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryFiles chains the current query on the "files" edge.
+func (_q *DownloadQuery) QueryFiles() *DownloadFileQuery {
+	query := (&DownloadFileClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(download.Table, download.FieldID, selector),
+			sqlgraph.To(downloadfile.Table, downloadfile.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, download.FilesTable, download.FilesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -276,6 +324,8 @@ func (_q *DownloadQuery) Clone() *DownloadQuery {
 		inters:      append([]Interceptor{}, _q.inters...),
 		predicates:  append([]predicate.Download{}, _q.predicates...),
 		withTargets: _q.withTargets.Clone(),
+		withEvents:  _q.withEvents.Clone(),
+		withFiles:   _q.withFiles.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -290,6 +340,28 @@ func (_q *DownloadQuery) WithTargets(opts ...func(*DownloadTargetQuery)) *Downlo
 		opt(query)
 	}
 	_q.withTargets = query
+	return _q
+}
+
+// WithEvents tells the query-builder to eager-load the nodes that are connected to
+// the "events" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DownloadQuery) WithEvents(opts ...func(*DownloadEventQuery)) *DownloadQuery {
+	query := (&DownloadEventClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEvents = query
+	return _q
+}
+
+// WithFiles tells the query-builder to eager-load the nodes that are connected to
+// the "files" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DownloadQuery) WithFiles(opts ...func(*DownloadFileQuery)) *DownloadQuery {
+	query := (&DownloadFileClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withFiles = query
 	return _q
 }
 
@@ -371,8 +443,10 @@ func (_q *DownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Dow
 	var (
 		nodes       = []*Download{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [3]bool{
 			_q.withTargets != nil,
+			_q.withEvents != nil,
+			_q.withFiles != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -400,6 +474,20 @@ func (_q *DownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Dow
 			return nil, err
 		}
 	}
+	if query := _q.withEvents; query != nil {
+		if err := _q.loadEvents(ctx, query, nodes,
+			func(n *Download) { n.Edges.Events = []*DownloadEvent{} },
+			func(n *Download, e *DownloadEvent) { n.Edges.Events = append(n.Edges.Events, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withFiles; query != nil {
+		if err := _q.loadFiles(ctx, query, nodes,
+			func(n *Download) { n.Edges.Files = []*DownloadFile{} },
+			func(n *Download, e *DownloadFile) { n.Edges.Files = append(n.Edges.Files, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -418,6 +506,66 @@ func (_q *DownloadQuery) loadTargets(ctx context.Context, query *DownloadTargetQ
 	}
 	query.Where(predicate.DownloadTarget(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(download.TargetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.DownloadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "download_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *DownloadQuery) loadEvents(ctx context.Context, query *DownloadEventQuery, nodes []*Download, init func(*Download), assign func(*Download, *DownloadEvent)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Download)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(downloadevent.FieldDownloadID)
+	}
+	query.Where(predicate.DownloadEvent(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(download.EventsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.DownloadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "download_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *DownloadQuery) loadFiles(ctx context.Context, query *DownloadFileQuery, nodes []*Download, init func(*Download), assign func(*Download, *DownloadFile)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Download)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(downloadfile.FieldDownloadID)
+	}
+	query.Where(predicate.DownloadFile(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(download.FilesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

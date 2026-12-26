@@ -38,7 +38,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
@@ -48,6 +52,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/filecontentpolicy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
@@ -200,8 +205,16 @@ type Client struct {
 	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// DownloadEvent is the client for interacting with the DownloadEvent builders.
+	DownloadEvent *DownloadEventClient
+	// DownloadFile is the client for interacting with the DownloadFile builders.
+	DownloadFile *DownloadFileClient
 	// DownloadPathMapping is the client for interacting with the DownloadPathMapping builders.
 	DownloadPathMapping *DownloadPathMappingClient
+	// DownloadPolicy is the client for interacting with the DownloadPolicy builders.
+	DownloadPolicy *DownloadPolicyClient
+	// DownloadPolicySettings is the client for interacting with the DownloadPolicySettings builders.
+	DownloadPolicySettings *DownloadPolicySettingsClient
 	// DownloadTarget is the client for interacting with the DownloadTarget builders.
 	DownloadTarget *DownloadTargetClient
 	// Edition is the client for interacting with the Edition builders.
@@ -220,6 +233,8 @@ type Client struct {
 	Exclusion *ExclusionClient
 	// ExternalID is the client for interacting with the ExternalID builders.
 	ExternalID *ExternalIDClient
+	// FileContentPolicy is the client for interacting with the FileContentPolicy builders.
+	FileContentPolicy *FileContentPolicyClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
 	// ForwardAuthSettings is the client for interacting with the ForwardAuthSettings builders.
@@ -451,7 +466,11 @@ func (c *Client) init() {
 	c.DelaySlot = NewDelaySlotClient(c.config)
 	c.DeviceCredential = NewDeviceCredentialClient(c.config)
 	c.Download = NewDownloadClient(c.config)
+	c.DownloadEvent = NewDownloadEventClient(c.config)
+	c.DownloadFile = NewDownloadFileClient(c.config)
 	c.DownloadPathMapping = NewDownloadPathMappingClient(c.config)
+	c.DownloadPolicy = NewDownloadPolicyClient(c.config)
+	c.DownloadPolicySettings = NewDownloadPolicySettingsClient(c.config)
 	c.DownloadTarget = NewDownloadTargetClient(c.config)
 	c.Edition = NewEditionClient(c.config)
 	c.EgressProxy = NewEgressProxyClient(c.config)
@@ -461,6 +480,7 @@ func (c *Client) init() {
 	c.Event = NewEventClient(c.config)
 	c.Exclusion = NewExclusionClient(c.config)
 	c.ExternalID = NewExternalIDClient(c.config)
+	c.FileContentPolicy = NewFileContentPolicyClient(c.config)
 	c.Follow = NewFollowClient(c.config)
 	c.ForwardAuthSettings = NewForwardAuthSettingsClient(c.config)
 	c.GrabDecision = NewGrabDecisionClient(c.config)
@@ -674,7 +694,11 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		DownloadEvent:            NewDownloadEventClient(cfg),
+		DownloadFile:             NewDownloadFileClient(cfg),
 		DownloadPathMapping:      NewDownloadPathMappingClient(cfg),
+		DownloadPolicy:           NewDownloadPolicyClient(cfg),
+		DownloadPolicySettings:   NewDownloadPolicySettingsClient(cfg),
 		DownloadTarget:           NewDownloadTargetClient(cfg),
 		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
@@ -684,6 +708,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Event:                    NewEventClient(cfg),
 		Exclusion:                NewExclusionClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
+		FileContentPolicy:        NewFileContentPolicyClient(cfg),
 		Follow:                   NewFollowClient(cfg),
 		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
@@ -824,7 +849,11 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		DownloadEvent:            NewDownloadEventClient(cfg),
+		DownloadFile:             NewDownloadFileClient(cfg),
 		DownloadPathMapping:      NewDownloadPathMappingClient(cfg),
+		DownloadPolicy:           NewDownloadPolicyClient(cfg),
+		DownloadPolicySettings:   NewDownloadPolicySettingsClient(cfg),
 		DownloadTarget:           NewDownloadTargetClient(cfg),
 		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
@@ -834,6 +863,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Event:                    NewEventClient(cfg),
 		Exclusion:                NewExclusionClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
+		FileContentPolicy:        NewFileContentPolicyClient(cfg),
 		Follow:                   NewFollowClient(cfg),
 		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
@@ -967,10 +997,11 @@ func (c *Client) Use(hooks ...Hook) {
 		c.CatalogFile, c.CatalogFileExtra, c.CatalogFileLink, c.Credential,
 		c.CustomFormat, c.CustomFormatCondition, c.Definition, c.DefinitionFeed,
 		c.DefinitionSet, c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
-		c.DownloadPathMapping, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
+		c.DownloadEvent, c.DownloadFile, c.DownloadPathMapping, c.DownloadPolicy,
+		c.DownloadPolicySettings, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID,
-		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
-		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
+		c.FileContentPolicy, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
+		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
 		c.ImportList, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch,
 		c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope, c.IrcChannel,
 		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
@@ -1005,10 +1036,11 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.CatalogFile, c.CatalogFileExtra, c.CatalogFileLink, c.Credential,
 		c.CustomFormat, c.CustomFormatCondition, c.Definition, c.DefinitionFeed,
 		c.DefinitionSet, c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
-		c.DownloadPathMapping, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
+		c.DownloadEvent, c.DownloadFile, c.DownloadPathMapping, c.DownloadPolicy,
+		c.DownloadPolicySettings, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID,
-		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
-		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
+		c.FileContentPolicy, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
+		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
 		c.ImportList, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch,
 		c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope, c.IrcChannel,
 		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
@@ -1081,8 +1113,16 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DeviceCredential.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
+	case *DownloadEventMutation:
+		return c.DownloadEvent.mutate(ctx, m)
+	case *DownloadFileMutation:
+		return c.DownloadFile.mutate(ctx, m)
 	case *DownloadPathMappingMutation:
 		return c.DownloadPathMapping.mutate(ctx, m)
+	case *DownloadPolicyMutation:
+		return c.DownloadPolicy.mutate(ctx, m)
+	case *DownloadPolicySettingsMutation:
+		return c.DownloadPolicySettings.mutate(ctx, m)
 	case *DownloadTargetMutation:
 		return c.DownloadTarget.mutate(ctx, m)
 	case *EditionMutation:
@@ -1101,6 +1141,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Exclusion.mutate(ctx, m)
 	case *ExternalIDMutation:
 		return c.ExternalID.mutate(ctx, m)
+	case *FileContentPolicyMutation:
+		return c.FileContentPolicy.mutate(ctx, m)
 	case *FollowMutation:
 		return c.Follow.mutate(ctx, m)
 	case *ForwardAuthSettingsMutation:
@@ -4509,6 +4551,38 @@ func (c *DownloadClient) QueryTargets(_m *Download) *DownloadTargetQuery {
 	return query
 }
 
+// QueryEvents queries the events edge of a Download.
+func (c *DownloadClient) QueryEvents(_m *Download) *DownloadEventQuery {
+	query := (&DownloadEventClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(download.Table, download.FieldID, id),
+			sqlgraph.To(downloadevent.Table, downloadevent.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, download.EventsTable, download.EventsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFiles queries the files edge of a Download.
+func (c *DownloadClient) QueryFiles(_m *Download) *DownloadFileQuery {
+	query := (&DownloadFileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(download.Table, download.FieldID, id),
+			sqlgraph.To(downloadfile.Table, downloadfile.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, download.FilesTable, download.FilesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DownloadClient) Hooks() []Hook {
 	return c.hooks.Download
@@ -4531,6 +4605,304 @@ func (c *DownloadClient) mutate(ctx context.Context, m *DownloadMutation) (Value
 		return (&DownloadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Download mutation op: %q", m.Op())
+	}
+}
+
+// DownloadEventClient is a client for the DownloadEvent schema.
+type DownloadEventClient struct {
+	config
+}
+
+// NewDownloadEventClient returns a client for the DownloadEvent from the given config.
+func NewDownloadEventClient(c config) *DownloadEventClient {
+	return &DownloadEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `downloadevent.Hooks(f(g(h())))`.
+func (c *DownloadEventClient) Use(hooks ...Hook) {
+	c.hooks.DownloadEvent = append(c.hooks.DownloadEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `downloadevent.Intercept(f(g(h())))`.
+func (c *DownloadEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DownloadEvent = append(c.inters.DownloadEvent, interceptors...)
+}
+
+// Create returns a builder for creating a DownloadEvent entity.
+func (c *DownloadEventClient) Create() *DownloadEventCreate {
+	mutation := newDownloadEventMutation(c.config, OpCreate)
+	return &DownloadEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DownloadEvent entities.
+func (c *DownloadEventClient) CreateBulk(builders ...*DownloadEventCreate) *DownloadEventCreateBulk {
+	return &DownloadEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DownloadEventClient) MapCreateBulk(slice any, setFunc func(*DownloadEventCreate, int)) *DownloadEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DownloadEventCreateBulk{err: fmt.Errorf("calling to DownloadEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DownloadEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DownloadEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DownloadEvent.
+func (c *DownloadEventClient) Update() *DownloadEventUpdate {
+	mutation := newDownloadEventMutation(c.config, OpUpdate)
+	return &DownloadEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DownloadEventClient) UpdateOne(_m *DownloadEvent) *DownloadEventUpdateOne {
+	mutation := newDownloadEventMutation(c.config, OpUpdateOne, withDownloadEvent(_m))
+	return &DownloadEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DownloadEventClient) UpdateOneID(id int64) *DownloadEventUpdateOne {
+	mutation := newDownloadEventMutation(c.config, OpUpdateOne, withDownloadEventID(id))
+	return &DownloadEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DownloadEvent.
+func (c *DownloadEventClient) Delete() *DownloadEventDelete {
+	mutation := newDownloadEventMutation(c.config, OpDelete)
+	return &DownloadEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DownloadEventClient) DeleteOne(_m *DownloadEvent) *DownloadEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DownloadEventClient) DeleteOneID(id int64) *DownloadEventDeleteOne {
+	builder := c.Delete().Where(downloadevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DownloadEventDeleteOne{builder}
+}
+
+// Query returns a query builder for DownloadEvent.
+func (c *DownloadEventClient) Query() *DownloadEventQuery {
+	return &DownloadEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDownloadEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DownloadEvent entity by its id.
+func (c *DownloadEventClient) Get(ctx context.Context, id int64) (*DownloadEvent, error) {
+	return c.Query().Where(downloadevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DownloadEventClient) GetX(ctx context.Context, id int64) *DownloadEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDownload queries the download edge of a DownloadEvent.
+func (c *DownloadEventClient) QueryDownload(_m *DownloadEvent) *DownloadQuery {
+	query := (&DownloadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadevent.Table, downloadevent.FieldID, id),
+			sqlgraph.To(download.Table, download.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, downloadevent.DownloadTable, downloadevent.DownloadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DownloadEventClient) Hooks() []Hook {
+	return c.hooks.DownloadEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *DownloadEventClient) Interceptors() []Interceptor {
+	return c.inters.DownloadEvent
+}
+
+func (c *DownloadEventClient) mutate(ctx context.Context, m *DownloadEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DownloadEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DownloadEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DownloadEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DownloadEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DownloadEvent mutation op: %q", m.Op())
+	}
+}
+
+// DownloadFileClient is a client for the DownloadFile schema.
+type DownloadFileClient struct {
+	config
+}
+
+// NewDownloadFileClient returns a client for the DownloadFile from the given config.
+func NewDownloadFileClient(c config) *DownloadFileClient {
+	return &DownloadFileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `downloadfile.Hooks(f(g(h())))`.
+func (c *DownloadFileClient) Use(hooks ...Hook) {
+	c.hooks.DownloadFile = append(c.hooks.DownloadFile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `downloadfile.Intercept(f(g(h())))`.
+func (c *DownloadFileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DownloadFile = append(c.inters.DownloadFile, interceptors...)
+}
+
+// Create returns a builder for creating a DownloadFile entity.
+func (c *DownloadFileClient) Create() *DownloadFileCreate {
+	mutation := newDownloadFileMutation(c.config, OpCreate)
+	return &DownloadFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DownloadFile entities.
+func (c *DownloadFileClient) CreateBulk(builders ...*DownloadFileCreate) *DownloadFileCreateBulk {
+	return &DownloadFileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DownloadFileClient) MapCreateBulk(slice any, setFunc func(*DownloadFileCreate, int)) *DownloadFileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DownloadFileCreateBulk{err: fmt.Errorf("calling to DownloadFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DownloadFileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DownloadFileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DownloadFile.
+func (c *DownloadFileClient) Update() *DownloadFileUpdate {
+	mutation := newDownloadFileMutation(c.config, OpUpdate)
+	return &DownloadFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DownloadFileClient) UpdateOne(_m *DownloadFile) *DownloadFileUpdateOne {
+	mutation := newDownloadFileMutation(c.config, OpUpdateOne, withDownloadFile(_m))
+	return &DownloadFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DownloadFileClient) UpdateOneID(id int64) *DownloadFileUpdateOne {
+	mutation := newDownloadFileMutation(c.config, OpUpdateOne, withDownloadFileID(id))
+	return &DownloadFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DownloadFile.
+func (c *DownloadFileClient) Delete() *DownloadFileDelete {
+	mutation := newDownloadFileMutation(c.config, OpDelete)
+	return &DownloadFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DownloadFileClient) DeleteOne(_m *DownloadFile) *DownloadFileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DownloadFileClient) DeleteOneID(id int64) *DownloadFileDeleteOne {
+	builder := c.Delete().Where(downloadfile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DownloadFileDeleteOne{builder}
+}
+
+// Query returns a query builder for DownloadFile.
+func (c *DownloadFileClient) Query() *DownloadFileQuery {
+	return &DownloadFileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDownloadFile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DownloadFile entity by its id.
+func (c *DownloadFileClient) Get(ctx context.Context, id int64) (*DownloadFile, error) {
+	return c.Query().Where(downloadfile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DownloadFileClient) GetX(ctx context.Context, id int64) *DownloadFile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDownload queries the download edge of a DownloadFile.
+func (c *DownloadFileClient) QueryDownload(_m *DownloadFile) *DownloadQuery {
+	query := (&DownloadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadfile.Table, downloadfile.FieldID, id),
+			sqlgraph.To(download.Table, download.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, downloadfile.DownloadTable, downloadfile.DownloadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DownloadFileClient) Hooks() []Hook {
+	return c.hooks.DownloadFile
+}
+
+// Interceptors returns the client interceptors.
+func (c *DownloadFileClient) Interceptors() []Interceptor {
+	return c.inters.DownloadFile
+}
+
+func (c *DownloadFileClient) mutate(ctx context.Context, m *DownloadFileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DownloadFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DownloadFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DownloadFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DownloadFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DownloadFile mutation op: %q", m.Op())
 	}
 }
 
@@ -4664,6 +5036,272 @@ func (c *DownloadPathMappingClient) mutate(ctx context.Context, m *DownloadPathM
 		return (&DownloadPathMappingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown DownloadPathMapping mutation op: %q", m.Op())
+	}
+}
+
+// DownloadPolicyClient is a client for the DownloadPolicy schema.
+type DownloadPolicyClient struct {
+	config
+}
+
+// NewDownloadPolicyClient returns a client for the DownloadPolicy from the given config.
+func NewDownloadPolicyClient(c config) *DownloadPolicyClient {
+	return &DownloadPolicyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `downloadpolicy.Hooks(f(g(h())))`.
+func (c *DownloadPolicyClient) Use(hooks ...Hook) {
+	c.hooks.DownloadPolicy = append(c.hooks.DownloadPolicy, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `downloadpolicy.Intercept(f(g(h())))`.
+func (c *DownloadPolicyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DownloadPolicy = append(c.inters.DownloadPolicy, interceptors...)
+}
+
+// Create returns a builder for creating a DownloadPolicy entity.
+func (c *DownloadPolicyClient) Create() *DownloadPolicyCreate {
+	mutation := newDownloadPolicyMutation(c.config, OpCreate)
+	return &DownloadPolicyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DownloadPolicy entities.
+func (c *DownloadPolicyClient) CreateBulk(builders ...*DownloadPolicyCreate) *DownloadPolicyCreateBulk {
+	return &DownloadPolicyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DownloadPolicyClient) MapCreateBulk(slice any, setFunc func(*DownloadPolicyCreate, int)) *DownloadPolicyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DownloadPolicyCreateBulk{err: fmt.Errorf("calling to DownloadPolicyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DownloadPolicyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DownloadPolicyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DownloadPolicy.
+func (c *DownloadPolicyClient) Update() *DownloadPolicyUpdate {
+	mutation := newDownloadPolicyMutation(c.config, OpUpdate)
+	return &DownloadPolicyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DownloadPolicyClient) UpdateOne(_m *DownloadPolicy) *DownloadPolicyUpdateOne {
+	mutation := newDownloadPolicyMutation(c.config, OpUpdateOne, withDownloadPolicy(_m))
+	return &DownloadPolicyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DownloadPolicyClient) UpdateOneID(id string) *DownloadPolicyUpdateOne {
+	mutation := newDownloadPolicyMutation(c.config, OpUpdateOne, withDownloadPolicyID(id))
+	return &DownloadPolicyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DownloadPolicy.
+func (c *DownloadPolicyClient) Delete() *DownloadPolicyDelete {
+	mutation := newDownloadPolicyMutation(c.config, OpDelete)
+	return &DownloadPolicyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DownloadPolicyClient) DeleteOne(_m *DownloadPolicy) *DownloadPolicyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DownloadPolicyClient) DeleteOneID(id string) *DownloadPolicyDeleteOne {
+	builder := c.Delete().Where(downloadpolicy.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DownloadPolicyDeleteOne{builder}
+}
+
+// Query returns a query builder for DownloadPolicy.
+func (c *DownloadPolicyClient) Query() *DownloadPolicyQuery {
+	return &DownloadPolicyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDownloadPolicy},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DownloadPolicy entity by its id.
+func (c *DownloadPolicyClient) Get(ctx context.Context, id string) (*DownloadPolicy, error) {
+	return c.Query().Where(downloadpolicy.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DownloadPolicyClient) GetX(ctx context.Context, id string) *DownloadPolicy {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DownloadPolicyClient) Hooks() []Hook {
+	return c.hooks.DownloadPolicy
+}
+
+// Interceptors returns the client interceptors.
+func (c *DownloadPolicyClient) Interceptors() []Interceptor {
+	return c.inters.DownloadPolicy
+}
+
+func (c *DownloadPolicyClient) mutate(ctx context.Context, m *DownloadPolicyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DownloadPolicyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DownloadPolicyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DownloadPolicyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DownloadPolicyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DownloadPolicy mutation op: %q", m.Op())
+	}
+}
+
+// DownloadPolicySettingsClient is a client for the DownloadPolicySettings schema.
+type DownloadPolicySettingsClient struct {
+	config
+}
+
+// NewDownloadPolicySettingsClient returns a client for the DownloadPolicySettings from the given config.
+func NewDownloadPolicySettingsClient(c config) *DownloadPolicySettingsClient {
+	return &DownloadPolicySettingsClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `downloadpolicysettings.Hooks(f(g(h())))`.
+func (c *DownloadPolicySettingsClient) Use(hooks ...Hook) {
+	c.hooks.DownloadPolicySettings = append(c.hooks.DownloadPolicySettings, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `downloadpolicysettings.Intercept(f(g(h())))`.
+func (c *DownloadPolicySettingsClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DownloadPolicySettings = append(c.inters.DownloadPolicySettings, interceptors...)
+}
+
+// Create returns a builder for creating a DownloadPolicySettings entity.
+func (c *DownloadPolicySettingsClient) Create() *DownloadPolicySettingsCreate {
+	mutation := newDownloadPolicySettingsMutation(c.config, OpCreate)
+	return &DownloadPolicySettingsCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DownloadPolicySettings entities.
+func (c *DownloadPolicySettingsClient) CreateBulk(builders ...*DownloadPolicySettingsCreate) *DownloadPolicySettingsCreateBulk {
+	return &DownloadPolicySettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DownloadPolicySettingsClient) MapCreateBulk(slice any, setFunc func(*DownloadPolicySettingsCreate, int)) *DownloadPolicySettingsCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DownloadPolicySettingsCreateBulk{err: fmt.Errorf("calling to DownloadPolicySettingsClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DownloadPolicySettingsCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DownloadPolicySettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DownloadPolicySettings.
+func (c *DownloadPolicySettingsClient) Update() *DownloadPolicySettingsUpdate {
+	mutation := newDownloadPolicySettingsMutation(c.config, OpUpdate)
+	return &DownloadPolicySettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DownloadPolicySettingsClient) UpdateOne(_m *DownloadPolicySettings) *DownloadPolicySettingsUpdateOne {
+	mutation := newDownloadPolicySettingsMutation(c.config, OpUpdateOne, withDownloadPolicySettings(_m))
+	return &DownloadPolicySettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DownloadPolicySettingsClient) UpdateOneID(id string) *DownloadPolicySettingsUpdateOne {
+	mutation := newDownloadPolicySettingsMutation(c.config, OpUpdateOne, withDownloadPolicySettingsID(id))
+	return &DownloadPolicySettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DownloadPolicySettings.
+func (c *DownloadPolicySettingsClient) Delete() *DownloadPolicySettingsDelete {
+	mutation := newDownloadPolicySettingsMutation(c.config, OpDelete)
+	return &DownloadPolicySettingsDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DownloadPolicySettingsClient) DeleteOne(_m *DownloadPolicySettings) *DownloadPolicySettingsDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DownloadPolicySettingsClient) DeleteOneID(id string) *DownloadPolicySettingsDeleteOne {
+	builder := c.Delete().Where(downloadpolicysettings.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DownloadPolicySettingsDeleteOne{builder}
+}
+
+// Query returns a query builder for DownloadPolicySettings.
+func (c *DownloadPolicySettingsClient) Query() *DownloadPolicySettingsQuery {
+	return &DownloadPolicySettingsQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDownloadPolicySettings},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DownloadPolicySettings entity by its id.
+func (c *DownloadPolicySettingsClient) Get(ctx context.Context, id string) (*DownloadPolicySettings, error) {
+	return c.Query().Where(downloadpolicysettings.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DownloadPolicySettingsClient) GetX(ctx context.Context, id string) *DownloadPolicySettings {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DownloadPolicySettingsClient) Hooks() []Hook {
+	return c.hooks.DownloadPolicySettings
+}
+
+// Interceptors returns the client interceptors.
+func (c *DownloadPolicySettingsClient) Interceptors() []Interceptor {
+	return c.inters.DownloadPolicySettings
+}
+
+func (c *DownloadPolicySettingsClient) mutate(ctx context.Context, m *DownloadPolicySettingsMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DownloadPolicySettingsCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DownloadPolicySettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DownloadPolicySettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DownloadPolicySettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DownloadPolicySettings mutation op: %q", m.Op())
 	}
 }
 
@@ -6117,6 +6755,139 @@ func (c *ExternalIDClient) mutate(ctx context.Context, m *ExternalIDMutation) (V
 		return (&ExternalIDDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ExternalID mutation op: %q", m.Op())
+	}
+}
+
+// FileContentPolicyClient is a client for the FileContentPolicy schema.
+type FileContentPolicyClient struct {
+	config
+}
+
+// NewFileContentPolicyClient returns a client for the FileContentPolicy from the given config.
+func NewFileContentPolicyClient(c config) *FileContentPolicyClient {
+	return &FileContentPolicyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `filecontentpolicy.Hooks(f(g(h())))`.
+func (c *FileContentPolicyClient) Use(hooks ...Hook) {
+	c.hooks.FileContentPolicy = append(c.hooks.FileContentPolicy, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `filecontentpolicy.Intercept(f(g(h())))`.
+func (c *FileContentPolicyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.FileContentPolicy = append(c.inters.FileContentPolicy, interceptors...)
+}
+
+// Create returns a builder for creating a FileContentPolicy entity.
+func (c *FileContentPolicyClient) Create() *FileContentPolicyCreate {
+	mutation := newFileContentPolicyMutation(c.config, OpCreate)
+	return &FileContentPolicyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of FileContentPolicy entities.
+func (c *FileContentPolicyClient) CreateBulk(builders ...*FileContentPolicyCreate) *FileContentPolicyCreateBulk {
+	return &FileContentPolicyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FileContentPolicyClient) MapCreateBulk(slice any, setFunc func(*FileContentPolicyCreate, int)) *FileContentPolicyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FileContentPolicyCreateBulk{err: fmt.Errorf("calling to FileContentPolicyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FileContentPolicyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FileContentPolicyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for FileContentPolicy.
+func (c *FileContentPolicyClient) Update() *FileContentPolicyUpdate {
+	mutation := newFileContentPolicyMutation(c.config, OpUpdate)
+	return &FileContentPolicyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FileContentPolicyClient) UpdateOne(_m *FileContentPolicy) *FileContentPolicyUpdateOne {
+	mutation := newFileContentPolicyMutation(c.config, OpUpdateOne, withFileContentPolicy(_m))
+	return &FileContentPolicyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FileContentPolicyClient) UpdateOneID(id string) *FileContentPolicyUpdateOne {
+	mutation := newFileContentPolicyMutation(c.config, OpUpdateOne, withFileContentPolicyID(id))
+	return &FileContentPolicyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for FileContentPolicy.
+func (c *FileContentPolicyClient) Delete() *FileContentPolicyDelete {
+	mutation := newFileContentPolicyMutation(c.config, OpDelete)
+	return &FileContentPolicyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FileContentPolicyClient) DeleteOne(_m *FileContentPolicy) *FileContentPolicyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FileContentPolicyClient) DeleteOneID(id string) *FileContentPolicyDeleteOne {
+	builder := c.Delete().Where(filecontentpolicy.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FileContentPolicyDeleteOne{builder}
+}
+
+// Query returns a query builder for FileContentPolicy.
+func (c *FileContentPolicyClient) Query() *FileContentPolicyQuery {
+	return &FileContentPolicyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFileContentPolicy},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a FileContentPolicy entity by its id.
+func (c *FileContentPolicyClient) Get(ctx context.Context, id string) (*FileContentPolicy, error) {
+	return c.Query().Where(filecontentpolicy.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FileContentPolicyClient) GetX(ctx context.Context, id string) *FileContentPolicy {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *FileContentPolicyClient) Hooks() []Hook {
+	return c.hooks.FileContentPolicy
+}
+
+// Interceptors returns the client interceptors.
+func (c *FileContentPolicyClient) Interceptors() []Interceptor {
+	return c.inters.FileContentPolicy
+}
+
+func (c *FileContentPolicyClient) mutate(ctx context.Context, m *FileContentPolicyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FileContentPolicyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FileContentPolicyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FileContentPolicyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FileContentPolicyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown FileContentPolicy mutation op: %q", m.Op())
 	}
 }
 
@@ -20782,54 +21553,56 @@ type (
 		BlackholeState, Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra,
 		CatalogFileLink, Credential, CustomFormat, CustomFormatCondition, Definition,
 		DefinitionFeed, DefinitionSet, DelayProfile, DelaySlot, DeviceCredential,
-		Download, DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity,
-		EpisodeInfo, EvaluationSettings, Event, Exclusion, ExternalID, Follow,
-		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
-		Identity, IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease,
-		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
-		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
-		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MappingDataset, MediaServer, MediaSettings, MediaSettingsPreset,
-		MetadataDoc, MetadataRefresh, MetadataSourceState, MetadataWriterSettings,
-		NamingPreset, NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
-		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
-		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
-		QualityProfile, QualitySize, QualitySizePreset, RateLimitKey, RateLimitUsage,
-		RecycleBinSettings, RecycleEntry, ReleaseDecision, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
-		Search, SearchIntent, SearchLedger, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		WatcherNode []ent.Hook
+		Download, DownloadEvent, DownloadFile, DownloadPathMapping, DownloadPolicy,
+		DownloadPolicySettings, DownloadTarget, Edition, EgressProxy, Entity,
+		EpisodeInfo, EvaluationSettings, Event, Exclusion, ExternalID,
+		FileContentPolicy, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
+		GroupMappingRule, HealthIssue, Identity, IdentitySettings, ImportList, Indexer,
+		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Intent,
+		IntentScope, IrcChannel, IrcNetwork, Issue, IssueComment, Item, ItemSlot,
+		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
+		LocalOSIdentity, LoginChallenge, LoginThrottle, MappingDataset, MediaServer,
+		MediaSettings, MediaSettingsPreset, MetadataDoc, MetadataRefresh,
+		MetadataSourceState, MetadataWriterSettings, NamingPreset, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		QualitySizePreset, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
 		BlackholeState, Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra,
 		CatalogFileLink, Credential, CustomFormat, CustomFormatCondition, Definition,
 		DefinitionFeed, DefinitionSet, DelayProfile, DelaySlot, DeviceCredential,
-		Download, DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity,
-		EpisodeInfo, EvaluationSettings, Event, Exclusion, ExternalID, Follow,
-		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
-		Identity, IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease,
-		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
-		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
-		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MappingDataset, MediaServer, MediaSettings, MediaSettingsPreset,
-		MetadataDoc, MetadataRefresh, MetadataSourceState, MetadataWriterSettings,
-		NamingPreset, NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
-		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
-		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
-		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
-		QualityProfile, QualitySize, QualitySizePreset, RateLimitKey, RateLimitUsage,
-		RecycleBinSettings, RecycleEntry, ReleaseDecision, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
-		Search, SearchIntent, SearchLedger, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		WatcherNode []ent.Interceptor
+		Download, DownloadEvent, DownloadFile, DownloadPathMapping, DownloadPolicy,
+		DownloadPolicySettings, DownloadTarget, Edition, EgressProxy, Entity,
+		EpisodeInfo, EvaluationSettings, Event, Exclusion, ExternalID,
+		FileContentPolicy, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
+		GroupMappingRule, HealthIssue, Identity, IdentitySettings, ImportList, Indexer,
+		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Intent,
+		IntentScope, IrcChannel, IrcNetwork, Issue, IssueComment, Item, ItemSlot,
+		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
+		LocalOSIdentity, LoginChallenge, LoginThrottle, MappingDataset, MediaServer,
+		MediaSettings, MediaSettingsPreset, MetadataDoc, MetadataRefresh,
+		MetadataSourceState, MetadataWriterSettings, NamingPreset, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		QualitySizePreset, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Interceptor
 	}
 )
 

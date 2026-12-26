@@ -27,7 +27,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
@@ -37,6 +41,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/filecontentpolicy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
@@ -750,10 +755,114 @@ func init() {
 	download.DefaultAbsentPolls = downloadDescAbsentPolls.Default.(int64)
 	// download.AbsentPollsValidator is a validator for the "absent_polls" field. It is called by the builders before save.
 	download.AbsentPollsValidator = downloadDescAbsentPolls.Validators[0].(func(int64) error)
+	// downloadDescMetadataSeconds is the schema descriptor for metadata_seconds field.
+	downloadDescMetadataSeconds := downloadFields[33].Descriptor()
+	// download.DefaultMetadataSeconds holds the default value on creation for the metadata_seconds field.
+	download.DefaultMetadataSeconds = downloadDescMetadataSeconds.Default.(int64)
+	// download.MetadataSecondsValidator is a validator for the "metadata_seconds" field. It is called by the builders before save.
+	download.MetadataSecondsValidator = downloadDescMetadataSeconds.Validators[0].(func(int64) error)
+	// downloadDescSlowSeconds is the schema descriptor for slow_seconds field.
+	downloadDescSlowSeconds := downloadFields[34].Descriptor()
+	// download.DefaultSlowSeconds holds the default value on creation for the slow_seconds field.
+	download.DefaultSlowSeconds = downloadDescSlowSeconds.Default.(int64)
+	// download.SlowSecondsValidator is a validator for the "slow_seconds" field. It is called by the builders before save.
+	download.SlowSecondsValidator = downloadDescSlowSeconds.Validators[0].(func(int64) error)
+	// downloadDescSlowEtaSeconds is the schema descriptor for slow_eta_seconds field.
+	downloadDescSlowEtaSeconds := downloadFields[35].Descriptor()
+	// download.DefaultSlowEtaSeconds holds the default value on creation for the slow_eta_seconds field.
+	download.DefaultSlowEtaSeconds = downloadDescSlowEtaSeconds.Default.(int64)
+	// download.SlowEtaSecondsValidator is a validator for the "slow_eta_seconds" field. It is called by the builders before save.
+	download.SlowEtaSecondsValidator = downloadDescSlowEtaSeconds.Validators[0].(func(int64) error)
+	// downloadDescUnregisteredSeconds is the schema descriptor for unregistered_seconds field.
+	downloadDescUnregisteredSeconds := downloadFields[36].Descriptor()
+	// download.DefaultUnregisteredSeconds holds the default value on creation for the unregistered_seconds field.
+	download.DefaultUnregisteredSeconds = downloadDescUnregisteredSeconds.Default.(int64)
+	// download.UnregisteredSecondsValidator is a validator for the "unregistered_seconds" field. It is called by the builders before save.
+	download.UnregisteredSecondsValidator = downloadDescUnregisteredSeconds.Validators[0].(func(int64) error)
+	// downloadDescNoSeedersSeconds is the schema descriptor for no_seeders_seconds field.
+	downloadDescNoSeedersSeconds := downloadFields[37].Descriptor()
+	// download.DefaultNoSeedersSeconds holds the default value on creation for the no_seeders_seconds field.
+	download.DefaultNoSeedersSeconds = downloadDescNoSeedersSeconds.Default.(int64)
+	// download.NoSeedersSecondsValidator is a validator for the "no_seeders_seconds" field. It is called by the builders before save.
+	download.NoSeedersSecondsValidator = downloadDescNoSeedersSeconds.Validators[0].(func(int64) error)
+	// downloadDescStoppedByPolicy is the schema descriptor for stopped_by_policy field.
+	downloadDescStoppedByPolicy := downloadFields[40].Descriptor()
+	// download.DefaultStoppedByPolicy holds the default value on creation for the stopped_by_policy field.
+	download.DefaultStoppedByPolicy = downloadDescStoppedByPolicy.Default.(bool)
 	// downloadDescID is the schema descriptor for id field.
 	downloadDescID := downloadFields[2].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	download.IDValidator = downloadDescID.Validators[0].(func(string) error)
+	downloadeventFields := schema.DownloadEvent{}.Fields()
+	_ = downloadeventFields
+	// downloadeventDescDownloadID is the schema descriptor for download_id field.
+	downloadeventDescDownloadID := downloadeventFields[1].Descriptor()
+	// downloadevent.DownloadIDValidator is a validator for the "download_id" field. It is called by the builders before save.
+	downloadevent.DownloadIDValidator = downloadeventDescDownloadID.Validators[0].(func(string) error)
+	// downloadeventDescAt is the schema descriptor for at field.
+	downloadeventDescAt := downloadeventFields[2].Descriptor()
+	// downloadevent.DefaultAt holds the default value on creation for the at field.
+	downloadevent.DefaultAt = downloadeventDescAt.Default.(func() time.Time)
+	// downloadeventDescType is the schema descriptor for type field.
+	downloadeventDescType := downloadeventFields[3].Descriptor()
+	// downloadevent.TypeValidator is a validator for the "type" field. It is called by the builders before save.
+	downloadevent.TypeValidator = func() func(string) error {
+		validators := downloadeventDescType.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(_type string) error {
+			for _, fn := range fns {
+				if err := fn(_type); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// downloadeventDescReason is the schema descriptor for reason field.
+	downloadeventDescReason := downloadeventFields[4].Descriptor()
+	// downloadevent.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	downloadevent.ReasonValidator = downloadeventDescReason.Validators[0].(func(string) error)
+	// downloadeventDescDetail is the schema descriptor for detail field.
+	downloadeventDescDetail := downloadeventFields[5].Descriptor()
+	// downloadevent.DetailValidator is a validator for the "detail" field. It is called by the builders before save.
+	downloadevent.DetailValidator = downloadeventDescDetail.Validators[0].(func(string) error)
+	downloadfileFields := schema.DownloadFile{}.Fields()
+	_ = downloadfileFields
+	// downloadfileDescDownloadID is the schema descriptor for download_id field.
+	downloadfileDescDownloadID := downloadfileFields[1].Descriptor()
+	// downloadfile.DownloadIDValidator is a validator for the "download_id" field. It is called by the builders before save.
+	downloadfile.DownloadIDValidator = downloadfileDescDownloadID.Validators[0].(func(string) error)
+	// downloadfileDescIdx is the schema descriptor for idx field.
+	downloadfileDescIdx := downloadfileFields[2].Descriptor()
+	// downloadfile.IdxValidator is a validator for the "idx" field. It is called by the builders before save.
+	downloadfile.IdxValidator = downloadfileDescIdx.Validators[0].(func(int) error)
+	// downloadfileDescPath is the schema descriptor for path field.
+	downloadfileDescPath := downloadfileFields[3].Descriptor()
+	// downloadfile.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	downloadfile.PathValidator = func() func(string) error {
+		validators := downloadfileDescPath.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(_path string) error {
+			for _, fn := range fns {
+				if err := fn(_path); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// downloadfileDescSize is the schema descriptor for size field.
+	downloadfileDescSize := downloadfileFields[4].Descriptor()
+	// downloadfile.DefaultSize holds the default value on creation for the size field.
+	downloadfile.DefaultSize = downloadfileDescSize.Default.(int64)
+	// downloadfile.SizeValidator is a validator for the "size" field. It is called by the builders before save.
+	downloadfile.SizeValidator = downloadfileDescSize.Validators[0].(func(int64) error)
 	downloadpathmappingFields := schema.DownloadPathMapping{}.Fields()
 	_ = downloadpathmappingFields
 	// downloadpathmappingDescPosition is the schema descriptor for position field.
@@ -800,6 +909,92 @@ func init() {
 	downloadpathmappingDescID := downloadpathmappingFields[0].Descriptor()
 	// downloadpathmapping.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	downloadpathmapping.IDValidator = downloadpathmappingDescID.Validators[0].(func(string) error)
+	downloadpolicyFields := schema.DownloadPolicy{}.Fields()
+	_ = downloadpolicyFields
+	// downloadpolicyDescName is the schema descriptor for name field.
+	downloadpolicyDescName := downloadpolicyFields[1].Descriptor()
+	// downloadpolicy.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	downloadpolicy.NameValidator = func() func(string) error {
+		validators := downloadpolicyDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// downloadpolicyDescEnabled is the schema descriptor for enabled field.
+	downloadpolicyDescEnabled := downloadpolicyFields[2].Descriptor()
+	// downloadpolicy.DefaultEnabled holds the default value on creation for the enabled field.
+	downloadpolicy.DefaultEnabled = downloadpolicyDescEnabled.Default.(bool)
+	// downloadpolicyDescPriority is the schema descriptor for priority field.
+	downloadpolicyDescPriority := downloadpolicyFields[3].Descriptor()
+	// downloadpolicy.DefaultPriority holds the default value on creation for the priority field.
+	downloadpolicy.DefaultPriority = downloadpolicyDescPriority.Default.(int)
+	// downloadpolicyDescAfterSeconds is the schema descriptor for after_seconds field.
+	downloadpolicyDescAfterSeconds := downloadpolicyFields[6].Descriptor()
+	// downloadpolicy.AfterSecondsValidator is a validator for the "after_seconds" field. It is called by the builders before save.
+	downloadpolicy.AfterSecondsValidator = downloadpolicyDescAfterSeconds.Validators[0].(func(int64) error)
+	// downloadpolicyDescSimulate is the schema descriptor for simulate field.
+	downloadpolicyDescSimulate := downloadpolicyFields[10].Descriptor()
+	// downloadpolicy.DefaultSimulate holds the default value on creation for the simulate field.
+	downloadpolicy.DefaultSimulate = downloadpolicyDescSimulate.Default.(bool)
+	// downloadpolicyDescPosition is the schema descriptor for position field.
+	downloadpolicyDescPosition := downloadpolicyFields[11].Descriptor()
+	// downloadpolicy.DefaultPosition holds the default value on creation for the position field.
+	downloadpolicy.DefaultPosition = downloadpolicyDescPosition.Default.(int)
+	// downloadpolicy.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	downloadpolicy.PositionValidator = downloadpolicyDescPosition.Validators[0].(func(int) error)
+	// downloadpolicyDescCreatedAt is the schema descriptor for created_at field.
+	downloadpolicyDescCreatedAt := downloadpolicyFields[12].Descriptor()
+	// downloadpolicy.DefaultCreatedAt holds the default value on creation for the created_at field.
+	downloadpolicy.DefaultCreatedAt = downloadpolicyDescCreatedAt.Default.(func() time.Time)
+	// downloadpolicyDescUpdatedAt is the schema descriptor for updated_at field.
+	downloadpolicyDescUpdatedAt := downloadpolicyFields[13].Descriptor()
+	// downloadpolicy.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	downloadpolicy.DefaultUpdatedAt = downloadpolicyDescUpdatedAt.Default.(func() time.Time)
+	// downloadpolicy.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	downloadpolicy.UpdateDefaultUpdatedAt = downloadpolicyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// downloadpolicyDescID is the schema descriptor for id field.
+	downloadpolicyDescID := downloadpolicyFields[0].Descriptor()
+	// downloadpolicy.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	downloadpolicy.IDValidator = func() func(string) error {
+		validators := downloadpolicyDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	downloadpolicysettingsFields := schema.DownloadPolicySettings{}.Fields()
+	_ = downloadpolicysettingsFields
+	// downloadpolicysettingsDescSimulate is the schema descriptor for simulate field.
+	downloadpolicysettingsDescSimulate := downloadpolicysettingsFields[1].Descriptor()
+	// downloadpolicysettings.DefaultSimulate holds the default value on creation for the simulate field.
+	downloadpolicysettings.DefaultSimulate = downloadpolicysettingsDescSimulate.Default.(bool)
+	// downloadpolicysettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	downloadpolicysettingsDescUpdatedAt := downloadpolicysettingsFields[2].Descriptor()
+	// downloadpolicysettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	downloadpolicysettings.DefaultUpdatedAt = downloadpolicysettingsDescUpdatedAt.Default.(func() time.Time)
+	// downloadpolicysettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	downloadpolicysettings.UpdateDefaultUpdatedAt = downloadpolicysettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// downloadpolicysettingsDescID is the schema descriptor for id field.
+	downloadpolicysettingsDescID := downloadpolicysettingsFields[0].Descriptor()
+	// downloadpolicysettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	downloadpolicysettings.IDValidator = downloadpolicysettingsDescID.Validators[0].(func(string) error)
 	downloadtargetFields := schema.DownloadTarget{}.Fields()
 	_ = downloadtargetFields
 	// downloadtargetDescDownloadID is the schema descriptor for download_id field.
@@ -1040,6 +1235,46 @@ func init() {
 	externalidDescMergedIntoValue := externalidFields[7].Descriptor()
 	// externalid.MergedIntoValueValidator is a validator for the "merged_into_value" field. It is called by the builders before save.
 	externalid.MergedIntoValueValidator = externalidDescMergedIntoValue.Validators[0].(func(string) error)
+	filecontentpolicyFields := schema.FileContentPolicy{}.Fields()
+	_ = filecontentpolicyFields
+	// filecontentpolicyDescSourceURL is the schema descriptor for source_url field.
+	filecontentpolicyDescSourceURL := filecontentpolicyFields[3].Descriptor()
+	// filecontentpolicy.SourceURLValidator is a validator for the "source_url" field. It is called by the builders before save.
+	filecontentpolicy.SourceURLValidator = filecontentpolicyDescSourceURL.Validators[0].(func(string) error)
+	// filecontentpolicyDescRefreshSeconds is the schema descriptor for refresh_seconds field.
+	filecontentpolicyDescRefreshSeconds := filecontentpolicyFields[4].Descriptor()
+	// filecontentpolicy.DefaultRefreshSeconds holds the default value on creation for the refresh_seconds field.
+	filecontentpolicy.DefaultRefreshSeconds = filecontentpolicyDescRefreshSeconds.Default.(int64)
+	// filecontentpolicy.RefreshSecondsValidator is a validator for the "refresh_seconds" field. It is called by the builders before save.
+	filecontentpolicy.RefreshSecondsValidator = filecontentpolicyDescRefreshSeconds.Validators[0].(func(int64) error)
+	// filecontentpolicyDescPushToClient is the schema descriptor for push_to_client field.
+	filecontentpolicyDescPushToClient := filecontentpolicyFields[6].Descriptor()
+	// filecontentpolicy.DefaultPushToClient holds the default value on creation for the push_to_client field.
+	filecontentpolicy.DefaultPushToClient = filecontentpolicyDescPushToClient.Default.(bool)
+	// filecontentpolicyDescUpdatedAt is the schema descriptor for updated_at field.
+	filecontentpolicyDescUpdatedAt := filecontentpolicyFields[7].Descriptor()
+	// filecontentpolicy.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	filecontentpolicy.DefaultUpdatedAt = filecontentpolicyDescUpdatedAt.Default.(func() time.Time)
+	// filecontentpolicy.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	filecontentpolicy.UpdateDefaultUpdatedAt = filecontentpolicyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// filecontentpolicyDescID is the schema descriptor for id field.
+	filecontentpolicyDescID := filecontentpolicyFields[0].Descriptor()
+	// filecontentpolicy.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	filecontentpolicy.IDValidator = func() func(string) error {
+		validators := filecontentpolicyDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	followFields := schema.Follow{}.Fields()
 	_ = followFields
 	// followDescCreatedAt is the schema descriptor for created_at field.

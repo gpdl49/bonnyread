@@ -4,14 +4,18 @@ package ent
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -507,6 +511,181 @@ func (_u *DownloadUpdate) ClearAbsentSince() *DownloadUpdate {
 	return _u
 }
 
+// SetMetadataSeconds sets the "metadata_seconds" field.
+func (_u *DownloadUpdate) SetMetadataSeconds(v int64) *DownloadUpdate {
+	_u.mutation.ResetMetadataSeconds()
+	_u.mutation.SetMetadataSeconds(v)
+	return _u
+}
+
+// SetNillableMetadataSeconds sets the "metadata_seconds" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableMetadataSeconds(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetMetadataSeconds(*v)
+	}
+	return _u
+}
+
+// AddMetadataSeconds adds value to the "metadata_seconds" field.
+func (_u *DownloadUpdate) AddMetadataSeconds(v int64) *DownloadUpdate {
+	_u.mutation.AddMetadataSeconds(v)
+	return _u
+}
+
+// SetSlowSeconds sets the "slow_seconds" field.
+func (_u *DownloadUpdate) SetSlowSeconds(v int64) *DownloadUpdate {
+	_u.mutation.ResetSlowSeconds()
+	_u.mutation.SetSlowSeconds(v)
+	return _u
+}
+
+// SetNillableSlowSeconds sets the "slow_seconds" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableSlowSeconds(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetSlowSeconds(*v)
+	}
+	return _u
+}
+
+// AddSlowSeconds adds value to the "slow_seconds" field.
+func (_u *DownloadUpdate) AddSlowSeconds(v int64) *DownloadUpdate {
+	_u.mutation.AddSlowSeconds(v)
+	return _u
+}
+
+// SetSlowEtaSeconds sets the "slow_eta_seconds" field.
+func (_u *DownloadUpdate) SetSlowEtaSeconds(v int64) *DownloadUpdate {
+	_u.mutation.ResetSlowEtaSeconds()
+	_u.mutation.SetSlowEtaSeconds(v)
+	return _u
+}
+
+// SetNillableSlowEtaSeconds sets the "slow_eta_seconds" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableSlowEtaSeconds(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetSlowEtaSeconds(*v)
+	}
+	return _u
+}
+
+// AddSlowEtaSeconds adds value to the "slow_eta_seconds" field.
+func (_u *DownloadUpdate) AddSlowEtaSeconds(v int64) *DownloadUpdate {
+	_u.mutation.AddSlowEtaSeconds(v)
+	return _u
+}
+
+// SetUnregisteredSeconds sets the "unregistered_seconds" field.
+func (_u *DownloadUpdate) SetUnregisteredSeconds(v int64) *DownloadUpdate {
+	_u.mutation.ResetUnregisteredSeconds()
+	_u.mutation.SetUnregisteredSeconds(v)
+	return _u
+}
+
+// SetNillableUnregisteredSeconds sets the "unregistered_seconds" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableUnregisteredSeconds(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetUnregisteredSeconds(*v)
+	}
+	return _u
+}
+
+// AddUnregisteredSeconds adds value to the "unregistered_seconds" field.
+func (_u *DownloadUpdate) AddUnregisteredSeconds(v int64) *DownloadUpdate {
+	_u.mutation.AddUnregisteredSeconds(v)
+	return _u
+}
+
+// SetNoSeedersSeconds sets the "no_seeders_seconds" field.
+func (_u *DownloadUpdate) SetNoSeedersSeconds(v int64) *DownloadUpdate {
+	_u.mutation.ResetNoSeedersSeconds()
+	_u.mutation.SetNoSeedersSeconds(v)
+	return _u
+}
+
+// SetNillableNoSeedersSeconds sets the "no_seeders_seconds" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableNoSeedersSeconds(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetNoSeedersSeconds(*v)
+	}
+	return _u
+}
+
+// AddNoSeedersSeconds adds value to the "no_seeders_seconds" field.
+func (_u *DownloadUpdate) AddNoSeedersSeconds(v int64) *DownloadUpdate {
+	_u.mutation.AddNoSeedersSeconds(v)
+	return _u
+}
+
+// SetSpeedWindow sets the "speed_window" field.
+func (_u *DownloadUpdate) SetSpeedWindow(v jsontext.Value) *DownloadUpdate {
+	_u.mutation.SetSpeedWindow(v)
+	return _u
+}
+
+// AppendSpeedWindow appends value to the "speed_window" field.
+func (_u *DownloadUpdate) AppendSpeedWindow(v jsontext.Value) *DownloadUpdate {
+	_u.mutation.AppendSpeedWindow(v)
+	return _u
+}
+
+// ClearSpeedWindow clears the value of the "speed_window" field.
+func (_u *DownloadUpdate) ClearSpeedWindow() *DownloadUpdate {
+	_u.mutation.ClearSpeedWindow()
+	return _u
+}
+
+// SetPolicyEpisodes sets the "policy_episodes" field.
+func (_u *DownloadUpdate) SetPolicyEpisodes(v []string) *DownloadUpdate {
+	_u.mutation.SetPolicyEpisodes(v)
+	return _u
+}
+
+// AppendPolicyEpisodes appends value to the "policy_episodes" field.
+func (_u *DownloadUpdate) AppendPolicyEpisodes(v []string) *DownloadUpdate {
+	_u.mutation.AppendPolicyEpisodes(v)
+	return _u
+}
+
+// ClearPolicyEpisodes clears the value of the "policy_episodes" field.
+func (_u *DownloadUpdate) ClearPolicyEpisodes() *DownloadUpdate {
+	_u.mutation.ClearPolicyEpisodes()
+	return _u
+}
+
+// SetStoppedByPolicy sets the "stopped_by_policy" field.
+func (_u *DownloadUpdate) SetStoppedByPolicy(v bool) *DownloadUpdate {
+	_u.mutation.SetStoppedByPolicy(v)
+	return _u
+}
+
+// SetNillableStoppedByPolicy sets the "stopped_by_policy" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableStoppedByPolicy(v *bool) *DownloadUpdate {
+	if v != nil {
+		_u.SetStoppedByPolicy(*v)
+	}
+	return _u
+}
+
+// SetBlockedSince sets the "blocked_since" field.
+func (_u *DownloadUpdate) SetBlockedSince(v time.Time) *DownloadUpdate {
+	_u.mutation.SetBlockedSince(v)
+	return _u
+}
+
+// SetNillableBlockedSince sets the "blocked_since" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableBlockedSince(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetBlockedSince(*v)
+	}
+	return _u
+}
+
+// ClearBlockedSince clears the value of the "blocked_since" field.
+func (_u *DownloadUpdate) ClearBlockedSince() *DownloadUpdate {
+	_u.mutation.ClearBlockedSince()
+	return _u
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
 func (_u *DownloadUpdate) AddTargetIDs(ids ...int64) *DownloadUpdate {
 	_u.mutation.AddTargetIDs(ids...)
@@ -520,6 +699,36 @@ func (_u *DownloadUpdate) AddTargets(v ...*DownloadTarget) *DownloadUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddTargetIDs(ids...)
+}
+
+// AddEventIDs adds the "events" edge to the DownloadEvent entity by IDs.
+func (_u *DownloadUpdate) AddEventIDs(ids ...int64) *DownloadUpdate {
+	_u.mutation.AddEventIDs(ids...)
+	return _u
+}
+
+// AddEvents adds the "events" edges to the DownloadEvent entity.
+func (_u *DownloadUpdate) AddEvents(v ...*DownloadEvent) *DownloadUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEventIDs(ids...)
+}
+
+// AddFileIDs adds the "files" edge to the DownloadFile entity by IDs.
+func (_u *DownloadUpdate) AddFileIDs(ids ...int64) *DownloadUpdate {
+	_u.mutation.AddFileIDs(ids...)
+	return _u
+}
+
+// AddFiles adds the "files" edges to the DownloadFile entity.
+func (_u *DownloadUpdate) AddFiles(v ...*DownloadFile) *DownloadUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddFileIDs(ids...)
 }
 
 // Mutation returns the DownloadMutation object of the builder.
@@ -546,6 +755,48 @@ func (_u *DownloadUpdate) RemoveTargets(v ...*DownloadTarget) *DownloadUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveTargetIDs(ids...)
+}
+
+// ClearEvents clears all "events" edges to the DownloadEvent entity.
+func (_u *DownloadUpdate) ClearEvents() *DownloadUpdate {
+	_u.mutation.ClearEvents()
+	return _u
+}
+
+// RemoveEventIDs removes the "events" edge to DownloadEvent entities by IDs.
+func (_u *DownloadUpdate) RemoveEventIDs(ids ...int64) *DownloadUpdate {
+	_u.mutation.RemoveEventIDs(ids...)
+	return _u
+}
+
+// RemoveEvents removes "events" edges to DownloadEvent entities.
+func (_u *DownloadUpdate) RemoveEvents(v ...*DownloadEvent) *DownloadUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEventIDs(ids...)
+}
+
+// ClearFiles clears all "files" edges to the DownloadFile entity.
+func (_u *DownloadUpdate) ClearFiles() *DownloadUpdate {
+	_u.mutation.ClearFiles()
+	return _u
+}
+
+// RemoveFileIDs removes the "files" edge to DownloadFile entities by IDs.
+func (_u *DownloadUpdate) RemoveFileIDs(ids ...int64) *DownloadUpdate {
+	_u.mutation.RemoveFileIDs(ids...)
+	return _u
+}
+
+// RemoveFiles removes "files" edges to DownloadFile entities.
+func (_u *DownloadUpdate) RemoveFiles(v ...*DownloadFile) *DownloadUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveFileIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -629,6 +880,31 @@ func (_u *DownloadUpdate) check() error {
 	if v, ok := _u.mutation.AbsentPolls(); ok {
 		if err := download.AbsentPollsValidator(v); err != nil {
 			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MetadataSeconds(); ok {
+		if err := download.MetadataSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "metadata_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.metadata_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SlowSeconds(); ok {
+		if err := download.SlowSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "slow_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.slow_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SlowEtaSeconds(); ok {
+		if err := download.SlowEtaSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "slow_eta_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.slow_eta_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.UnregisteredSeconds(); ok {
+		if err := download.UnregisteredSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "unregistered_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.unregistered_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.NoSeedersSeconds(); ok {
+		if err := download.NoSeedersSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "no_seeders_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.no_seeders_seconds": %w`, err)}
 		}
 	}
 	return nil
@@ -799,6 +1075,67 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.AbsentSinceCleared() {
 		_spec.ClearField(download.FieldAbsentSince, field.TypeTime)
 	}
+	if value, ok := _u.mutation.MetadataSeconds(); ok {
+		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetadataSeconds(); ok {
+		_spec.AddField(download.FieldMetadataSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SlowSeconds(); ok {
+		_spec.SetField(download.FieldSlowSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSlowSeconds(); ok {
+		_spec.AddField(download.FieldSlowSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SlowEtaSeconds(); ok {
+		_spec.SetField(download.FieldSlowEtaSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSlowEtaSeconds(); ok {
+		_spec.AddField(download.FieldSlowEtaSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.UnregisteredSeconds(); ok {
+		_spec.SetField(download.FieldUnregisteredSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedUnregisteredSeconds(); ok {
+		_spec.AddField(download.FieldUnregisteredSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.NoSeedersSeconds(); ok {
+		_spec.SetField(download.FieldNoSeedersSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedNoSeedersSeconds(); ok {
+		_spec.AddField(download.FieldNoSeedersSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SpeedWindow(); ok {
+		_spec.SetField(download.FieldSpeedWindow, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedSpeedWindow(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, download.FieldSpeedWindow, value)
+		})
+	}
+	if _u.mutation.SpeedWindowCleared() {
+		_spec.ClearField(download.FieldSpeedWindow, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PolicyEpisodes(); ok {
+		_spec.SetField(download.FieldPolicyEpisodes, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedPolicyEpisodes(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, download.FieldPolicyEpisodes, value)
+		})
+	}
+	if _u.mutation.PolicyEpisodesCleared() {
+		_spec.ClearField(download.FieldPolicyEpisodes, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.StoppedByPolicy(); ok {
+		_spec.SetField(download.FieldStoppedByPolicy, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.BlockedSince(); ok {
+		_spec.SetField(download.FieldBlockedSince, field.TypeTime, value)
+	}
+	if _u.mutation.BlockedSinceCleared() {
+		_spec.ClearField(download.FieldBlockedSince, field.TypeTime)
+	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -837,6 +1174,96 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.EventsTable,
+			Columns: []string{download.EventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadevent.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEventsIDs(); len(nodes) > 0 && !_u.mutation.EventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.EventsTable,
+			Columns: []string{download.EventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadevent.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EventsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.EventsTable,
+			Columns: []string{download.EventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadevent.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FilesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.FilesTable,
+			Columns: []string{download.FilesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadfile.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedFilesIDs(); len(nodes) > 0 && !_u.mutation.FilesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.FilesTable,
+			Columns: []string{download.FilesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadfile.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FilesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.FilesTable,
+			Columns: []string{download.FilesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1341,6 +1768,181 @@ func (_u *DownloadUpdateOne) ClearAbsentSince() *DownloadUpdateOne {
 	return _u
 }
 
+// SetMetadataSeconds sets the "metadata_seconds" field.
+func (_u *DownloadUpdateOne) SetMetadataSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetMetadataSeconds()
+	_u.mutation.SetMetadataSeconds(v)
+	return _u
+}
+
+// SetNillableMetadataSeconds sets the "metadata_seconds" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableMetadataSeconds(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetMetadataSeconds(*v)
+	}
+	return _u
+}
+
+// AddMetadataSeconds adds value to the "metadata_seconds" field.
+func (_u *DownloadUpdateOne) AddMetadataSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.AddMetadataSeconds(v)
+	return _u
+}
+
+// SetSlowSeconds sets the "slow_seconds" field.
+func (_u *DownloadUpdateOne) SetSlowSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetSlowSeconds()
+	_u.mutation.SetSlowSeconds(v)
+	return _u
+}
+
+// SetNillableSlowSeconds sets the "slow_seconds" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableSlowSeconds(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetSlowSeconds(*v)
+	}
+	return _u
+}
+
+// AddSlowSeconds adds value to the "slow_seconds" field.
+func (_u *DownloadUpdateOne) AddSlowSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.AddSlowSeconds(v)
+	return _u
+}
+
+// SetSlowEtaSeconds sets the "slow_eta_seconds" field.
+func (_u *DownloadUpdateOne) SetSlowEtaSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetSlowEtaSeconds()
+	_u.mutation.SetSlowEtaSeconds(v)
+	return _u
+}
+
+// SetNillableSlowEtaSeconds sets the "slow_eta_seconds" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableSlowEtaSeconds(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetSlowEtaSeconds(*v)
+	}
+	return _u
+}
+
+// AddSlowEtaSeconds adds value to the "slow_eta_seconds" field.
+func (_u *DownloadUpdateOne) AddSlowEtaSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.AddSlowEtaSeconds(v)
+	return _u
+}
+
+// SetUnregisteredSeconds sets the "unregistered_seconds" field.
+func (_u *DownloadUpdateOne) SetUnregisteredSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetUnregisteredSeconds()
+	_u.mutation.SetUnregisteredSeconds(v)
+	return _u
+}
+
+// SetNillableUnregisteredSeconds sets the "unregistered_seconds" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableUnregisteredSeconds(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetUnregisteredSeconds(*v)
+	}
+	return _u
+}
+
+// AddUnregisteredSeconds adds value to the "unregistered_seconds" field.
+func (_u *DownloadUpdateOne) AddUnregisteredSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.AddUnregisteredSeconds(v)
+	return _u
+}
+
+// SetNoSeedersSeconds sets the "no_seeders_seconds" field.
+func (_u *DownloadUpdateOne) SetNoSeedersSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetNoSeedersSeconds()
+	_u.mutation.SetNoSeedersSeconds(v)
+	return _u
+}
+
+// SetNillableNoSeedersSeconds sets the "no_seeders_seconds" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableNoSeedersSeconds(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetNoSeedersSeconds(*v)
+	}
+	return _u
+}
+
+// AddNoSeedersSeconds adds value to the "no_seeders_seconds" field.
+func (_u *DownloadUpdateOne) AddNoSeedersSeconds(v int64) *DownloadUpdateOne {
+	_u.mutation.AddNoSeedersSeconds(v)
+	return _u
+}
+
+// SetSpeedWindow sets the "speed_window" field.
+func (_u *DownloadUpdateOne) SetSpeedWindow(v jsontext.Value) *DownloadUpdateOne {
+	_u.mutation.SetSpeedWindow(v)
+	return _u
+}
+
+// AppendSpeedWindow appends value to the "speed_window" field.
+func (_u *DownloadUpdateOne) AppendSpeedWindow(v jsontext.Value) *DownloadUpdateOne {
+	_u.mutation.AppendSpeedWindow(v)
+	return _u
+}
+
+// ClearSpeedWindow clears the value of the "speed_window" field.
+func (_u *DownloadUpdateOne) ClearSpeedWindow() *DownloadUpdateOne {
+	_u.mutation.ClearSpeedWindow()
+	return _u
+}
+
+// SetPolicyEpisodes sets the "policy_episodes" field.
+func (_u *DownloadUpdateOne) SetPolicyEpisodes(v []string) *DownloadUpdateOne {
+	_u.mutation.SetPolicyEpisodes(v)
+	return _u
+}
+
+// AppendPolicyEpisodes appends value to the "policy_episodes" field.
+func (_u *DownloadUpdateOne) AppendPolicyEpisodes(v []string) *DownloadUpdateOne {
+	_u.mutation.AppendPolicyEpisodes(v)
+	return _u
+}
+
+// ClearPolicyEpisodes clears the value of the "policy_episodes" field.
+func (_u *DownloadUpdateOne) ClearPolicyEpisodes() *DownloadUpdateOne {
+	_u.mutation.ClearPolicyEpisodes()
+	return _u
+}
+
+// SetStoppedByPolicy sets the "stopped_by_policy" field.
+func (_u *DownloadUpdateOne) SetStoppedByPolicy(v bool) *DownloadUpdateOne {
+	_u.mutation.SetStoppedByPolicy(v)
+	return _u
+}
+
+// SetNillableStoppedByPolicy sets the "stopped_by_policy" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableStoppedByPolicy(v *bool) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetStoppedByPolicy(*v)
+	}
+	return _u
+}
+
+// SetBlockedSince sets the "blocked_since" field.
+func (_u *DownloadUpdateOne) SetBlockedSince(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetBlockedSince(v)
+	return _u
+}
+
+// SetNillableBlockedSince sets the "blocked_since" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableBlockedSince(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetBlockedSince(*v)
+	}
+	return _u
+}
+
+// ClearBlockedSince clears the value of the "blocked_since" field.
+func (_u *DownloadUpdateOne) ClearBlockedSince() *DownloadUpdateOne {
+	_u.mutation.ClearBlockedSince()
+	return _u
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
 func (_u *DownloadUpdateOne) AddTargetIDs(ids ...int64) *DownloadUpdateOne {
 	_u.mutation.AddTargetIDs(ids...)
@@ -1354,6 +1956,36 @@ func (_u *DownloadUpdateOne) AddTargets(v ...*DownloadTarget) *DownloadUpdateOne
 		ids[i] = v[i].ID
 	}
 	return _u.AddTargetIDs(ids...)
+}
+
+// AddEventIDs adds the "events" edge to the DownloadEvent entity by IDs.
+func (_u *DownloadUpdateOne) AddEventIDs(ids ...int64) *DownloadUpdateOne {
+	_u.mutation.AddEventIDs(ids...)
+	return _u
+}
+
+// AddEvents adds the "events" edges to the DownloadEvent entity.
+func (_u *DownloadUpdateOne) AddEvents(v ...*DownloadEvent) *DownloadUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEventIDs(ids...)
+}
+
+// AddFileIDs adds the "files" edge to the DownloadFile entity by IDs.
+func (_u *DownloadUpdateOne) AddFileIDs(ids ...int64) *DownloadUpdateOne {
+	_u.mutation.AddFileIDs(ids...)
+	return _u
+}
+
+// AddFiles adds the "files" edges to the DownloadFile entity.
+func (_u *DownloadUpdateOne) AddFiles(v ...*DownloadFile) *DownloadUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddFileIDs(ids...)
 }
 
 // Mutation returns the DownloadMutation object of the builder.
@@ -1380,6 +2012,48 @@ func (_u *DownloadUpdateOne) RemoveTargets(v ...*DownloadTarget) *DownloadUpdate
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveTargetIDs(ids...)
+}
+
+// ClearEvents clears all "events" edges to the DownloadEvent entity.
+func (_u *DownloadUpdateOne) ClearEvents() *DownloadUpdateOne {
+	_u.mutation.ClearEvents()
+	return _u
+}
+
+// RemoveEventIDs removes the "events" edge to DownloadEvent entities by IDs.
+func (_u *DownloadUpdateOne) RemoveEventIDs(ids ...int64) *DownloadUpdateOne {
+	_u.mutation.RemoveEventIDs(ids...)
+	return _u
+}
+
+// RemoveEvents removes "events" edges to DownloadEvent entities.
+func (_u *DownloadUpdateOne) RemoveEvents(v ...*DownloadEvent) *DownloadUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEventIDs(ids...)
+}
+
+// ClearFiles clears all "files" edges to the DownloadFile entity.
+func (_u *DownloadUpdateOne) ClearFiles() *DownloadUpdateOne {
+	_u.mutation.ClearFiles()
+	return _u
+}
+
+// RemoveFileIDs removes the "files" edge to DownloadFile entities by IDs.
+func (_u *DownloadUpdateOne) RemoveFileIDs(ids ...int64) *DownloadUpdateOne {
+	_u.mutation.RemoveFileIDs(ids...)
+	return _u
+}
+
+// RemoveFiles removes "files" edges to DownloadFile entities.
+func (_u *DownloadUpdateOne) RemoveFiles(v ...*DownloadFile) *DownloadUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveFileIDs(ids...)
 }
 
 // Where appends a list predicates to the DownloadUpdate builder.
@@ -1476,6 +2150,31 @@ func (_u *DownloadUpdateOne) check() error {
 	if v, ok := _u.mutation.AbsentPolls(); ok {
 		if err := download.AbsentPollsValidator(v); err != nil {
 			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MetadataSeconds(); ok {
+		if err := download.MetadataSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "metadata_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.metadata_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SlowSeconds(); ok {
+		if err := download.SlowSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "slow_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.slow_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SlowEtaSeconds(); ok {
+		if err := download.SlowEtaSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "slow_eta_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.slow_eta_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.UnregisteredSeconds(); ok {
+		if err := download.UnregisteredSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "unregistered_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.unregistered_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.NoSeedersSeconds(); ok {
+		if err := download.NoSeedersSecondsValidator(v); err != nil {
+			return &ValidationError{Name: "no_seeders_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.no_seeders_seconds": %w`, err)}
 		}
 	}
 	return nil
@@ -1663,6 +2362,67 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	if _u.mutation.AbsentSinceCleared() {
 		_spec.ClearField(download.FieldAbsentSince, field.TypeTime)
 	}
+	if value, ok := _u.mutation.MetadataSeconds(); ok {
+		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMetadataSeconds(); ok {
+		_spec.AddField(download.FieldMetadataSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SlowSeconds(); ok {
+		_spec.SetField(download.FieldSlowSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSlowSeconds(); ok {
+		_spec.AddField(download.FieldSlowSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SlowEtaSeconds(); ok {
+		_spec.SetField(download.FieldSlowEtaSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSlowEtaSeconds(); ok {
+		_spec.AddField(download.FieldSlowEtaSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.UnregisteredSeconds(); ok {
+		_spec.SetField(download.FieldUnregisteredSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedUnregisteredSeconds(); ok {
+		_spec.AddField(download.FieldUnregisteredSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.NoSeedersSeconds(); ok {
+		_spec.SetField(download.FieldNoSeedersSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedNoSeedersSeconds(); ok {
+		_spec.AddField(download.FieldNoSeedersSeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SpeedWindow(); ok {
+		_spec.SetField(download.FieldSpeedWindow, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedSpeedWindow(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, download.FieldSpeedWindow, value)
+		})
+	}
+	if _u.mutation.SpeedWindowCleared() {
+		_spec.ClearField(download.FieldSpeedWindow, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PolicyEpisodes(); ok {
+		_spec.SetField(download.FieldPolicyEpisodes, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedPolicyEpisodes(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, download.FieldPolicyEpisodes, value)
+		})
+	}
+	if _u.mutation.PolicyEpisodesCleared() {
+		_spec.ClearField(download.FieldPolicyEpisodes, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.StoppedByPolicy(); ok {
+		_spec.SetField(download.FieldStoppedByPolicy, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.BlockedSince(); ok {
+		_spec.SetField(download.FieldBlockedSince, field.TypeTime, value)
+	}
+	if _u.mutation.BlockedSinceCleared() {
+		_spec.ClearField(download.FieldBlockedSince, field.TypeTime)
+	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1701,6 +2461,96 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.EventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.EventsTable,
+			Columns: []string{download.EventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadevent.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEventsIDs(); len(nodes) > 0 && !_u.mutation.EventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.EventsTable,
+			Columns: []string{download.EventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadevent.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EventsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.EventsTable,
+			Columns: []string{download.EventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadevent.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FilesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.FilesTable,
+			Columns: []string{download.FilesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadfile.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedFilesIDs(); len(nodes) > 0 && !_u.mutation.FilesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.FilesTable,
+			Columns: []string{download.FilesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadfile.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FilesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.FilesTable,
+			Columns: []string{download.FilesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

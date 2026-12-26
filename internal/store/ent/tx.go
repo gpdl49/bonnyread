@@ -58,8 +58,16 @@ type Tx struct {
 	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// DownloadEvent is the client for interacting with the DownloadEvent builders.
+	DownloadEvent *DownloadEventClient
+	// DownloadFile is the client for interacting with the DownloadFile builders.
+	DownloadFile *DownloadFileClient
 	// DownloadPathMapping is the client for interacting with the DownloadPathMapping builders.
 	DownloadPathMapping *DownloadPathMappingClient
+	// DownloadPolicy is the client for interacting with the DownloadPolicy builders.
+	DownloadPolicy *DownloadPolicyClient
+	// DownloadPolicySettings is the client for interacting with the DownloadPolicySettings builders.
+	DownloadPolicySettings *DownloadPolicySettingsClient
 	// DownloadTarget is the client for interacting with the DownloadTarget builders.
 	DownloadTarget *DownloadTargetClient
 	// Edition is the client for interacting with the Edition builders.
@@ -78,6 +86,8 @@ type Tx struct {
 	Exclusion *ExclusionClient
 	// ExternalID is the client for interacting with the ExternalID builders.
 	ExternalID *ExternalIDClient
+	// FileContentPolicy is the client for interacting with the FileContentPolicy builders.
+	FileContentPolicy *FileContentPolicyClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
 	// ForwardAuthSettings is the client for interacting with the ForwardAuthSettings builders.
@@ -429,7 +439,11 @@ func (tx *Tx) init() {
 	tx.DelaySlot = NewDelaySlotClient(tx.config)
 	tx.DeviceCredential = NewDeviceCredentialClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
+	tx.DownloadEvent = NewDownloadEventClient(tx.config)
+	tx.DownloadFile = NewDownloadFileClient(tx.config)
 	tx.DownloadPathMapping = NewDownloadPathMappingClient(tx.config)
+	tx.DownloadPolicy = NewDownloadPolicyClient(tx.config)
+	tx.DownloadPolicySettings = NewDownloadPolicySettingsClient(tx.config)
 	tx.DownloadTarget = NewDownloadTargetClient(tx.config)
 	tx.Edition = NewEditionClient(tx.config)
 	tx.EgressProxy = NewEgressProxyClient(tx.config)
@@ -439,6 +453,7 @@ func (tx *Tx) init() {
 	tx.Event = NewEventClient(tx.config)
 	tx.Exclusion = NewExclusionClient(tx.config)
 	tx.ExternalID = NewExternalIDClient(tx.config)
+	tx.FileContentPolicy = NewFileContentPolicyClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
 	tx.ForwardAuthSettings = NewForwardAuthSettingsClient(tx.config)
 	tx.GrabDecision = NewGrabDecisionClient(tx.config)

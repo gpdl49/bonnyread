@@ -799,6 +799,15 @@ var (
 		{Name: "failed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "absent_polls", Type: field.TypeInt64, Default: 0},
 		{Name: "absent_since", Type: field.TypeTime, Nullable: true},
+		{Name: "metadata_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "slow_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "slow_eta_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "unregistered_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "no_seeders_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "speed_window", Type: field.TypeJSON, Nullable: true},
+		{Name: "policy_episodes", Type: field.TypeJSON, Nullable: true},
+		{Name: "stopped_by_policy", Type: field.TypeBool, Default: false},
+		{Name: "blocked_since", Type: field.TypeTime, Nullable: true},
 	}
 	// DownloadsTable holds the schema information for the "downloads" table.
 	DownloadsTable = &schema.Table{
@@ -820,6 +829,70 @@ var (
 				Name:    "download_root_folder_id",
 				Unique:  false,
 				Columns: []*schema.Column{DownloadsColumns[8]},
+			},
+		},
+	}
+	// DownloadEventsColumns holds the columns for the "download_events" table.
+	DownloadEventsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "at", Type: field.TypeTime},
+		{Name: "type", Type: field.TypeString, Size: 64},
+		{Name: "reason", Type: field.TypeString, Nullable: true, Size: 64},
+		{Name: "detail", Type: field.TypeString, Nullable: true, Size: 2048},
+		{Name: "actor", Type: field.TypeEnum, Enums: []string{"system", "user"}, Default: "system"},
+		{Name: "user_id", Type: field.TypeString, Nullable: true},
+		{Name: "data", Type: field.TypeJSON, Nullable: true},
+		{Name: "download_id", Type: field.TypeString},
+	}
+	// DownloadEventsTable holds the schema information for the "download_events" table.
+	DownloadEventsTable = &schema.Table{
+		Name:       "download_events",
+		Columns:    DownloadEventsColumns,
+		PrimaryKey: []*schema.Column{DownloadEventsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "download_events_downloads_events",
+				Columns:    []*schema.Column{DownloadEventsColumns[8]},
+				RefColumns: []*schema.Column{DownloadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "downloadevent_download_id_at",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadEventsColumns[8], DownloadEventsColumns[1]},
+			},
+		},
+	}
+	// DownloadFilesColumns holds the columns for the "download_files" table.
+	DownloadFilesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "idx", Type: field.TypeInt},
+		{Name: "path", Type: field.TypeString, Size: 4096},
+		{Name: "size", Type: field.TypeInt64, Default: 0},
+		{Name: "verdict", Type: field.TypeEnum, Enums: []string{"allow", "skip", "deny"}, Default: "allow"},
+		{Name: "class", Type: field.TypeEnum, Enums: []string{"media", "extra", "archive", "sample", "executable", "dangerous", "other"}, Default: "other"},
+		{Name: "download_id", Type: field.TypeString},
+	}
+	// DownloadFilesTable holds the schema information for the "download_files" table.
+	DownloadFilesTable = &schema.Table{
+		Name:       "download_files",
+		Columns:    DownloadFilesColumns,
+		PrimaryKey: []*schema.Column{DownloadFilesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "download_files_downloads_files",
+				Columns:    []*schema.Column{DownloadFilesColumns[6]},
+				RefColumns: []*schema.Column{DownloadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "downloadfile_download_id_idx",
+				Unique:  true,
+				Columns: []*schema.Column{DownloadFilesColumns[6], DownloadFilesColumns[1]},
 			},
 		},
 	}
@@ -853,6 +926,48 @@ var (
 				Columns: []*schema.Column{DownloadPathMappingsColumns[1], DownloadPathMappingsColumns[4]},
 			},
 		},
+	}
+	// DownloadPoliciesColumns holds the columns for the "download_policies" table.
+	DownloadPoliciesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 64},
+		{Name: "name", Type: field.TypeString, Size: 200},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "priority", Type: field.TypeInt, Default: 0},
+		{Name: "condition", Type: field.TypeEnum, Enums: []string{"no_progress", "metadata", "slow_speed", "slow_eta", "unregistered", "no_seeders", "max_age", "import_blocked", "extract_failed"}},
+		{Name: "scope", Type: field.TypeJSON, Nullable: true},
+		{Name: "after_seconds", Type: field.TypeInt64},
+		{Name: "params", Type: field.TypeJSON, Nullable: true},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"fail", "notify", "stop", "relabel"}},
+		{Name: "action_params", Type: field.TypeJSON, Nullable: true},
+		{Name: "simulate", Type: field.TypeBool, Default: false},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// DownloadPoliciesTable holds the schema information for the "download_policies" table.
+	DownloadPoliciesTable = &schema.Table{
+		Name:       "download_policies",
+		Columns:    DownloadPoliciesColumns,
+		PrimaryKey: []*schema.Column{DownloadPoliciesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "downloadpolicy_condition_enabled",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadPoliciesColumns[4], DownloadPoliciesColumns[2]},
+			},
+		},
+	}
+	// DownloadPolicySettingsColumns holds the columns for the "download_policy_settings" table.
+	DownloadPolicySettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "simulate", Type: field.TypeBool, Default: false},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// DownloadPolicySettingsTable holds the schema information for the "download_policy_settings" table.
+	DownloadPolicySettingsTable = &schema.Table{
+		Name:       "download_policy_settings",
+		Columns:    DownloadPolicySettingsColumns,
+		PrimaryKey: []*schema.Column{DownloadPolicySettingsColumns[0]},
 	}
 	// DownloadTargetsColumns holds the columns for the "download_targets" table.
 	DownloadTargetsColumns = []*schema.Column{
@@ -1275,6 +1390,23 @@ var (
 				Columns: []*schema.Column{ExternalIdsColumns[10]},
 			},
 		},
+	}
+	// FileContentPoliciesColumns holds the columns for the "file_content_policies" table.
+	FileContentPoliciesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 32},
+		{Name: "mode", Type: field.TypeEnum, Enums: []string{"denylist", "allowlist"}, Default: "denylist"},
+		{Name: "rules", Type: field.TypeJSON, Nullable: true},
+		{Name: "source_url", Type: field.TypeString, Nullable: true, Size: 2048},
+		{Name: "refresh_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "on_blocked", Type: field.TypeEnum, Enums: []string{"skip_files", "fail_if_all", "fail_if_any"}, Default: "skip_files"},
+		{Name: "push_to_client", Type: field.TypeBool, Default: false},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// FileContentPoliciesTable holds the schema information for the "file_content_policies" table.
+	FileContentPoliciesTable = &schema.Table{
+		Name:       "file_content_policies",
+		Columns:    FileContentPoliciesColumns,
+		PrimaryKey: []*schema.Column{FileContentPoliciesColumns[0]},
 	}
 	// FollowsColumns holds the columns for the "follows" table.
 	FollowsColumns = []*schema.Column{
@@ -4566,7 +4698,11 @@ var (
 		DelaySlotsTable,
 		DeviceCredentialsTable,
 		DownloadsTable,
+		DownloadEventsTable,
+		DownloadFilesTable,
 		DownloadPathMappingsTable,
+		DownloadPoliciesTable,
+		DownloadPolicySettingsTable,
 		DownloadTargetsTable,
 		EditionsTable,
 		EgressProxiesTable,
@@ -4576,6 +4712,7 @@ var (
 		EventsTable,
 		ExclusionsTable,
 		ExternalIdsTable,
+		FileContentPoliciesTable,
 		FollowsTable,
 		ForwardAuthSettingsTable,
 		GrabDecisionsTable,
@@ -4711,6 +4848,8 @@ func init() {
 	DefinitionsTable.ForeignKeys[0].RefTable = DefinitionSetsTable
 	DefinitionFeedsTable.ForeignKeys[0].RefTable = DefinitionSetsTable
 	DelaySlotsTable.ForeignKeys[0].RefTable = DelayProfilesTable
+	DownloadEventsTable.ForeignKeys[0].RefTable = DownloadsTable
+	DownloadFilesTable.ForeignKeys[0].RefTable = DownloadsTable
 	DownloadTargetsTable.ForeignKeys[0].RefTable = DownloadsTable
 	DownloadTargetsTable.ForeignKeys[1].RefTable = ItemsTable
 	DownloadTargetsTable.ForeignKeys[2].RefTable = SlotDefinitionsTable
