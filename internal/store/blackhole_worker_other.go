@@ -33,3 +33,7 @@ func (*BlackholeWorker) Submit(context.Context, []byte, time.Duration) error {
 func (*BlackholeWorker) Poll(context.Context) (string, error) {
 	return "", blackhole.ErrUnsupportedPlatform
 }
+
+func (*BlackholeWorker) SubmitMagnet(context.Context, string, time.Duration) error {
+	return blackhole.ErrUnsupportedPlatform
+}
