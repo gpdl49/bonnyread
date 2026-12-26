@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -209,6 +210,22 @@ func pluginVersion(p registry.Plugin) gen.PluginVersion {
 	out.DisabledAt = p.DisabledAt
 	if p.Granted != nil {
 		out.ApprovedAt, out.ApprovedBy, out.Unverified = &p.Granted.ApprovedAt, &p.Granted.ApprovedBy, p.Granted.Unverified
+	}
+	for _, q := range m.Quotas {
+		if q.LimitFromSetting == "" {
+			continue
+		}
+		setting := gen.PluginQuotaSetting{Setting: q.LimitFromSetting, Quota: q.Name, Per: q.Per}
+		if p.Granted != nil {
+			if v, ok := p.Granted.QuotaSettings[q.LimitFromSetting]; ok && v > 0 {
+				value := int(min(v, math.MaxInt32))
+				setting.Value = &value
+			}
+		}
+		if out.QuotaSettings == nil {
+			out.QuotaSettings = &[]gen.PluginQuotaSetting{}
+		}
+		*out.QuotaSettings = append(*out.QuotaSettings, setting)
 	}
 	if p.Pending != nil {
 		pending := gen.PluginPendingGrants{PrivateNetworksWarning: p.Pending.PrivateNetworksWarning, Changes: []gen.PluginGrantChange{}}

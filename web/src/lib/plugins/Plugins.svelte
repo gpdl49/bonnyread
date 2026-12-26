@@ -23,6 +23,8 @@
   let publicKey = $state('');
   // Id of the version or trust key whose deletion awaits confirmation.
   let confirming = $state('');
+  // Entered limit_from_setting values, keyed by version id and setting.
+  let quotaValues = $state<Record<string, Record<string, number | undefined>>>({});
   let busy = $state(false);
   let error = $state('');
   let status = $state('');
@@ -70,7 +72,13 @@
   async function change(plugin: Plugin, action: 'approve' | 'enable' | 'disable') {
     const params = { path: { pluginVersionId: plugin.id } };
     if (action === 'approve') {
-      await read(api.POST('/api/v1/plugins/{pluginVersionId}/approve', { params, body: {} }));
+      const entered = quotaValues[plugin.id] ?? {};
+      const quotaSettings: Record<string, number> = {};
+      for (const { setting } of plugin.quotaSettings ?? []) {
+        const value = entered[setting];
+        if (value !== undefined) quotaSettings[setting] = value;
+      }
+      await read(api.POST('/api/v1/plugins/{pluginVersionId}/approve', { params, body: { quotaSettings } }));
     } else if (action === 'enable') {
       await read(api.POST('/api/v1/plugins/{pluginVersionId}/enable', { params }));
     } else {
@@ -103,6 +111,15 @@
   }
 
   const held = (plugin: Plugin) => Boolean(plugin.pending) || !plugin.approved;
+
+  function quotaValue(plugin: Plugin, setting: string) {
+    return quotaValues[plugin.id]?.[setting];
+  }
+
+  function setQuotaValue(plugin: Plugin, setting: string, raw: string) {
+    const value = Number.parseInt(raw, 10);
+    quotaValues[plugin.id] = { ...quotaValues[plugin.id], [setting]: value > 0 ? value : undefined };
+  }
 
   function stateLabel(plugin: Plugin) {
     if (held(plugin)) return 'Held for approval';
@@ -183,6 +200,18 @@
                   {#if plugin.privateNetworks || plugin.pending?.privateNetworksWarning}
                     <p class="private-warning"><strong>Warning:</strong> {label} requests access to private networks.</p>
                   {/if}
+                  {#if plugin.quotaSettings?.length}
+                    <fieldset class="quotas">
+                      <legend>Quota limits for {label}</legend>
+                      {#each plugin.quotaSettings as quota (quota.setting)}
+                        <label>{quota.quota} per {quota.per}
+                          <input type="number" min="1" step="1" inputmode="numeric" placeholder={quota.value ? String(quota.value) : ''}
+                            value={quotaValue(plugin, quota.setting) ?? ''}
+                            oninput={(event) => setQuotaValue(plugin, quota.setting, event.currentTarget.value)} />
+                        </label>
+                      {/each}
+                    </fieldset>
+                  {/if}
                   {#if plugin.pending}
                     <ul aria-label={`Pending changes for ${label}`}>
                       {#each plugin.pending.changes as item (`${item.reason}:${item.field}:${item.name ?? ''}`)}
@@ -249,5 +278,7 @@
   textarea { display: block; width: 100%; border: 1px solid #b9c8c3; border-radius: 6px; padding: 8px 10px; font-family: ui-monospace, monospace; color: #1c292d; background: white; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .quotas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0 0 0.6rem; border: 1px solid #b9c8c3; border-radius: 6px; padding: 8px 10px; }
+  .quotas label { display: grid; gap: 0.25rem; }
   .private-warning { margin: 0; padding: 8px 10px; border: 2px solid #a3431f; border-radius: 6px; background: #fff0e8; color: #772f18; }
 </style>
