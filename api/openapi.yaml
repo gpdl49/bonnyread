@@ -6244,7 +6244,7 @@ paths:
               $ref: '#/components/schemas/CreateUserRequest'
       responses:
         '201':
-          $ref: '#/components/responses/Created'
+          $ref: '#/components/responses/UserRequestCreated'
         '400':
           $ref: '#/components/responses/MissingKey'
         '403':
@@ -6273,6 +6273,8 @@ paths:
             type: string
             enum:
               - totalCount
+            x-enum-varnames:
+              - ListUserRequestsParamsIncludeTotalCount
       responses:
         '200':
           description: One page visible to this principal.
@@ -6347,7 +6349,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/RequestConflict'
         '412':
           $ref: '#/components/responses/StaleVersion'
         '422':
@@ -6380,7 +6382,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/RequestConflict'
         '412':
           $ref: '#/components/responses/StaleVersion'
         '422':
@@ -6418,7 +6420,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/RequestConflict'
         '412':
           $ref: '#/components/responses/StaleVersion'
         '422':
@@ -6451,7 +6453,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/RequestConflict'
         '412':
           $ref: '#/components/responses/StaleVersion'
         '422':
@@ -6674,6 +6676,10 @@ paths:
               - trending
               - popular
               - upcoming
+            x-enum-varnames:
+              - ListMovieDiscoveryParamsListTrending
+              - ListMovieDiscoveryParamsListPopular
+              - ListMovieDiscoveryParamsListUpcoming
         - $ref: '#/components/parameters/DiscoveryPageNumber'
       responses:
         '200':
@@ -6702,6 +6708,10 @@ paths:
               - trending
               - popular
               - upcoming
+            x-enum-varnames:
+              - ListTVDiscoveryParamsListTrending
+              - ListTVDiscoveryParamsListPopular
+              - ListTVDiscoveryParamsListUpcoming
         - $ref: '#/components/parameters/DiscoveryPageNumber'
       responses:
         '200':
@@ -6771,6 +6781,13 @@ paths:
               - vote_average.asc
               - primary_release_date.desc
               - primary_release_date.asc
+            x-enum-varnames:
+              - DiscoverMoviesParamsSortByPopularityDesc
+              - DiscoverMoviesParamsSortByPopularityAsc
+              - DiscoverMoviesParamsSortByVoteAverageDesc
+              - DiscoverMoviesParamsSortByVoteAverageAsc
+              - DiscoverMoviesParamsSortByPrimaryReleaseDateDesc
+              - DiscoverMoviesParamsSortByPrimaryReleaseDateAsc
         - $ref: '#/components/parameters/DiscoveryPageNumber'
       responses:
         '200':
@@ -6840,6 +6857,13 @@ paths:
               - vote_average.asc
               - first_air_date.desc
               - first_air_date.asc
+            x-enum-varnames:
+              - DiscoverTVParamsSortByPopularityDesc
+              - DiscoverTVParamsSortByPopularityAsc
+              - DiscoverTVParamsSortByVoteAverageDesc
+              - DiscoverTVParamsSortByVoteAverageAsc
+              - DiscoverTVParamsSortByFirstAirDateDesc
+              - DiscoverTVParamsSortByFirstAirDateAsc
         - $ref: '#/components/parameters/DiscoveryPageNumber'
       responses:
         '200':
@@ -6872,6 +6896,9 @@ paths:
             enum:
               - recommendations
               - similar
+            x-enum-varnames:
+              - ListRelatedMoviesParamsRelationRecommendations
+              - ListRelatedMoviesParamsRelationSimilar
         - $ref: '#/components/parameters/DiscoveryPageNumber'
       responses:
         '200':
@@ -6904,6 +6931,9 @@ paths:
             enum:
               - recommendations
               - similar
+            x-enum-varnames:
+              - ListRelatedTVParamsRelationRecommendations
+              - ListRelatedTVParamsRelationSimilar
         - $ref: '#/components/parameters/DiscoveryPageNumber'
       responses:
         '200':
@@ -7593,6 +7623,15 @@ components:
           - requester
           - viewer
           - service
+        x-enum-varnames:
+          - QuotaDefaultSubjectGlobal
+          - QuotaDefaultSubjectOwner
+          - QuotaDefaultSubjectAdmin
+          - QuotaDefaultSubjectManager
+          - QuotaDefaultSubjectMember
+          - QuotaDefaultSubjectRequester
+          - QuotaDefaultSubjectViewer
+          - QuotaDefaultSubjectService
     QuotaUserId:
       name: id
       in: path
@@ -7613,6 +7652,13 @@ components:
           - book
           - adult
           - comic
+        x-enum-varnames:
+          - QuotaPolicyKindMovie
+          - QuotaPolicyKindTv
+          - QuotaPolicyKindMusic
+          - QuotaPolicyKindBook
+          - QuotaPolicyKindAdult
+          - QuotaPolicyKindComic
     DiscoveryPageNumber:
       name: page
       in: query
@@ -7648,7 +7694,7 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Job'
-    Created:
+    UserRequestCreated:
       description: Committed request, with the same replay rule as Written.
       headers:
         Location:
@@ -7683,7 +7729,7 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    Conflict:
+    RequestConflict:
       description: Illegal lifecycle transition or idempotency_in_progress.
       content:
         application/problem+json:
@@ -18407,6 +18453,9 @@ components:
           enum:
             - tmdb
             - tvdb
+          x-enum-varnames:
+            - RequestExternalTargetProviderTmdb
+            - RequestExternalTargetProviderTvdb
         id:
           type: string
           pattern: ^[1-9][0-9]{0,18}$
@@ -18415,6 +18464,9 @@ components:
           enum:
             - movie
             - tv
+          x-enum-varnames:
+            - RequestExternalTargetMediaKindMovie
+            - RequestExternalTargetMediaKindTv
         seasonNumbers:
           type: array
           uniqueItems: true
@@ -18520,6 +18572,13 @@ components:
             - book
             - adult
             - comic
+          x-enum-varnames:
+            - UserRequestMediaKindTv
+            - UserRequestMediaKindMovie
+            - UserRequestMediaKindMusic
+            - UserRequestMediaKindBook
+            - UserRequestMediaKindAdult
+            - UserRequestMediaKindComic
         includeSpecials:
           type: boolean
         status:
@@ -18529,6 +18588,11 @@ components:
             - approved
             - declined
             - withdrawn
+          x-enum-varnames:
+            - UserRequestStatusPending
+            - UserRequestStatusApproved
+            - UserRequestStatusDeclined
+            - UserRequestStatusWithdrawn
         quotaUnits:
           type: integer
           format: int64
@@ -18584,6 +18648,11 @@ components:
         - waiting
         - blocked
         - stopped
+      x-enum-varnames:
+        - RequestFulfilmentFulfilled
+        - RequestFulfilmentWaiting
+        - RequestFulfilmentBlocked
+        - RequestFulfilmentStopped
     RequestFulfilmentReason:
       type: string
       description: 'Set in every state except fulfilled. waiting: queued (not checked yet), metadata_incomplete, storage_unavailable, temporary_error. blocked: catalog_removed, unsupported_series, monitoring_conflict, placement_paused, placement_changed (the series left the approved root), placement_invalid, unsupported_request. stopped: job_discarded, job_missing.'
@@ -18601,6 +18670,20 @@ components:
         - unsupported_request
         - job_discarded
         - job_missing
+      x-enum-varnames:
+        - RequestFulfilmentReasonQueued
+        - RequestFulfilmentReasonMetadataIncomplete
+        - RequestFulfilmentReasonStorageUnavailable
+        - RequestFulfilmentReasonTemporaryError
+        - RequestFulfilmentReasonCatalogRemoved
+        - RequestFulfilmentReasonUnsupportedSeries
+        - RequestFulfilmentReasonMonitoringConflict
+        - RequestFulfilmentReasonPlacementPaused
+        - RequestFulfilmentReasonPlacementChanged
+        - RequestFulfilmentReasonPlacementInvalid
+        - RequestFulfilmentReasonUnsupportedRequest
+        - RequestFulfilmentReasonJobDiscarded
+        - RequestFulfilmentReasonJobMissing
     NotificationRequestFulfilmentData:
       type: object
       description: Sent once when the job of an approved request first finds it blocked, and once if the job is discarded. state is blocked or stopped.
@@ -18660,7 +18743,10 @@ components:
           type: string
           enum:
             - slot_not_requestable
+          x-enum-varnames:
+            - SlotDeniedCodeSlotNotRequestable
     QuotaExceeded:
+      x-go-name: QuotaExceededProblem
       type: object
       required:
         - type
@@ -18691,6 +18777,8 @@ components:
           type: string
           enum:
             - quota_exceeded
+          x-enum-varnames:
+            - QuotaExceededCodeQuotaExceeded
         limit:
           type: integer
           minimum: 0
@@ -18707,6 +18795,7 @@ components:
           format: date-time
           description: When the oldest counted request leaves the window. Null if no units are counted, because waiting cannot make this request fit.
     RequestOverlap:
+      x-go-name: RequestOverlapProblem
       type: object
       required:
         - type
@@ -18734,6 +18823,8 @@ components:
           type: string
           enum:
             - request_overlap
+          x-enum-varnames:
+            - RequestOverlapCodeRequestOverlap
         requestIds:
           type: array
           uniqueItems: true
@@ -18842,6 +18933,14 @@ components:
         - requester
         - viewer
         - service
+      x-enum-varnames:
+        - SlotRequestRoleOwner
+        - SlotRequestRoleAdmin
+        - SlotRequestRoleManager
+        - SlotRequestRoleMember
+        - SlotRequestRoleRequester
+        - SlotRequestRoleViewer
+        - SlotRequestRoleService
     SlotRequestRightsSetting:
       type: object
       additionalProperties: false
@@ -18962,6 +19061,10 @@ components:
             - none
             - partial
             - complete
+          x-enum-varnames:
+            - DiscoverySlotStatusStatusNone
+            - DiscoverySlotStatusStatusPartial
+            - DiscoverySlotStatusStatusComplete
     TVDiscoveryResults:
       type: object
       additionalProperties: false
@@ -19007,6 +19110,11 @@ components:
             - slot_not_requestable
             - not_in_catalog
             - selection_required
+          x-enum-varnames:
+            - TVRequestTargetStatusRequestable
+            - TVRequestTargetStatusSlotNotRequestable
+            - TVRequestTargetStatusNotInCatalog
+            - TVRequestTargetStatusSelectionRequired
         target:
           $ref: '#/components/schemas/TVRequestableSeries'
     TVRequestableSeries:

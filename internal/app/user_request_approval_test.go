@@ -8,7 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -35,8 +35,8 @@ func TestStagedRequestApproval(t *testing.T) {
 		moderator.CredentialKind = httpapi.CredentialSession
 		acting := httpapi.WithPrincipal(ctx, moderator)
 		id := func(row *ent.Intent) string { return strconv.FormatInt(row.ID, 10) }
-		ap := wire.ApproveUserRequestParams{IfMatch: requestTag(a), IdempotencyKey: "approve-a"}
-		bp := wire.ApproveUserRequestParams{IfMatch: requestTag(b), IdempotencyKey: "approve-b"}
+		ap := gen.ApproveUserRequestParams{IfMatch: requestTag(a), IdempotencyKey: "approve-a"}
+		bp := gen.ApproveUserRequestParams{IfMatch: requestTag(b), IdempotencyKey: "approve-b"}
 		c.ItemSlot.UpdateOneID(f.slot.ID).SetMonitored(false).SetCoverage("partial").SaveX(ctx)
 		countChanges := func() int { return c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx) }
 		before := countChanges()
@@ -75,7 +75,7 @@ func TestStagedRequestApproval(t *testing.T) {
 		noEffects()
 
 		first, err := app.ApproveUserRequest(acting, id(a), ap, nil)
-		if err != nil || first.Body == nil || first.Body.Status != wire.Approved || first.Replayed {
+		if err != nil || first.Body == nil || first.Body.Status != gen.UserRequestStatusApproved || first.Replayed {
 			t.Fatalf("approval: %+v %v", first, err)
 		}
 		s := c.ItemSlot.GetX(ctx, f.slot.ID)
@@ -92,11 +92,11 @@ func TestStagedRequestApproval(t *testing.T) {
 				t.Fatalf("missing fulfilment: %+v", saved)
 			}
 		}
-		if _, err := app.WithdrawUserRequest(acting, id(a), wire.WithdrawUserRequestParams{IdempotencyKey: "withdraw-a", IfMatch: first.ETag}); err != nil {
+		if _, err := app.WithdrawUserRequest(acting, id(a), gen.WithdrawUserRequestParams{IdempotencyKey: "withdraw-a", IfMatch: first.ETag}); err != nil {
 			t.Fatal(err)
 		}
 		replay, err := app.ApproveUserRequest(acting, id(a), ap, nil)
-		if err != nil || !replay.Replayed || replay.ETag != first.ETag || replay.Body.Status != wire.Approved || c.Intent.GetX(ctx, a.ID).Status != "withdrawn" {
+		if err != nil || !replay.Replayed || replay.ETag != first.ETag || replay.Body.Status != gen.UserRequestStatusApproved || c.Intent.GetX(ctx, a.ID).Status != "withdrawn" {
 			t.Fatalf("replay: %+v %v", replay, err)
 		}
 		if got, err := app.ApproveUserRequest(httpapi.WithPrincipal(ctx, hidden), id(a), ap, nil); requestProblemCode(t, err) != "not_found" || got.Body != nil {

@@ -4,8 +4,8 @@ import type { Page, Route } from '@playwright/test';
 import type { DiscoverySchema, KindQuota, RequestQuotas, RequestSchema, UserRequest } from '../../src/lib/requests/requests';
 import { repo } from './stack';
 
-// A contract-shaped stand-in for the request API (api/openapi/p1-requests.yaml
-// and p1-request-quotas.yaml), for browser tests that need states the real
+// A contract-shaped stand-in for the request API (the request, quota and
+// discovery operations of api/openapi/first-live.yaml), for browser tests that need states the real
 // server cannot reach quickly. It replaces every request operation the server
 // advertises with its own subset and routes those paths. Responses are typed
 // with the generated request types.
@@ -37,8 +37,7 @@ type Discovery = { tv: DiscoverySchema['TVDiscoveryResult'][]; movies: Discovery
 
 /** Fails if an operation this fake advertises is not in the request contract at that path. */
 export async function assertAdvertisedMatchesDrafts() {
-  const drafts = (await Promise.all(['p1-requests.yaml', 'p1-request-quotas.yaml', 'p1-request-discovery.yaml'].map((name) =>
-    readFile(join(repo, 'api/openapi', name), 'utf8')))).join('\n');
+  const drafts = await readFile(join(repo, 'api/openapi/first-live.yaml'), 'utf8');
   for (const [path, methods] of Object.entries({ ...advertised, ...discoveryAdvertised })) {
     const start = drafts.indexOf(`\n  ${path}:\n`);
     if (start < 0) throw new Error(`${path} is not in the request contract`);

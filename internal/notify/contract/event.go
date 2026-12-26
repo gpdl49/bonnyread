@@ -84,7 +84,7 @@ var Types = []EventType{
 }
 
 // staged types belong to the request and issue contracts. The server lists them
-// with Types through internal/requestapi (api/openapi/p1-request-notifications.yaml);
+// with Types through internal/requestapi (app.StagedNotificationBackend);
 // a catalog without the request contract omits them.
 var staged = []EventType{
 	{RequestFulfilmentFailed, "An approved request cannot be fulfilled until someone acts.", "NotificationRequestFulfilmentData", "request:read", false},

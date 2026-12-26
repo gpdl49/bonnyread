@@ -6,7 +6,7 @@ import (
 	"reflect"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -100,19 +100,19 @@ func resolveRequestTVPlacement(ctx context.Context, tx *store.Tx, plan *tvReques
 	switch {
 	case err == nil:
 		if current.RootFolderID != authorizedRoot {
-			return input, &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, wire.PlacementChanged}
+			return input, &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, gen.RequestFulfilmentReasonPlacementChanged}
 		}
 		if !current.Monitored {
-			return input, blockFulfilment(wire.PlacementPaused, "The series placement is paused.")
+			return input, blockFulfilment(gen.RequestFulfilmentReasonPlacementPaused, "The series placement is paused.")
 		}
 		input.RootFolderID, input.QualityProfileID, input.Path = current.RootFolderID, current.QualityProfileID, current.Path
 	case ent.IsNotFound(err):
 		if authorizedRoot != tvMonitoringRootID {
-			return input, &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, wire.PlacementChanged}
+			return input, &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, gen.RequestFulfilmentReasonPlacementChanged}
 		}
 		// Reuse the configured P1 monitoring policy for a new placement.
 		if plan.SlotID != tvMonitoringSlotID {
-			return input, blockFulfilment(wire.PlacementInvalid, "The series has no placement in this slot, and the slot has no placement defaults.")
+			return input, blockFulfilment(gen.RequestFulfilmentReasonPlacementInvalid, "The series has no placement in this slot, and the slot has no placement defaults.")
 		}
 		record, err := tvSeriesRecord(ctx, tx.Catalog, plan.SeriesID)
 		if err != nil {
@@ -138,7 +138,7 @@ func resolveRequestTVPlacement(ctx context.Context, tx *store.Tx, plan *tvReques
 		return input, err
 	}
 	if issue, _ := inspectRoot(root); issue != "" {
-		return input, deferFulfilment(wire.StorageUnavailable, "The series root is unavailable.")
+		return input, deferFulfilment(gen.RequestFulfilmentReasonStorageUnavailable, "The series root is unavailable.")
 	}
 	return input, nil
 }

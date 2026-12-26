@@ -115,7 +115,7 @@ func TestLogoutCookieScopeAndFailure(t *testing.T) {
 func TestLogoutClosesSessionStreams(t *testing.T) {
 	b := &fakeBackend{}
 	// A long heartbeat proves the stream closes on revocation, not on its session recheck.
-	h, err := newHandler(b, testOrigin, 10*time.Millisecond, time.Hour)
+	h, err := newHandler(b, testOrigin, 10*time.Millisecond, time.Hour, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

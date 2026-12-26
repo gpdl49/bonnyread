@@ -437,7 +437,7 @@ _Source: design/import.md §3.1; design/metadata-and-subtitles.md §A1; design/e
 
 **DOM-117** (MUST) Request lifecycle changes **MUST** publish `request.created` (a pending request), `request.approved` (including auto-approval), `request.declined` and `request.withdrawn` in the transaction that makes them, with the request as subject and the requester as owner; a connection receives them only while its owner may read the request. _Source: Seerr MEDIA_PENDING, MEDIA_APPROVED, MEDIA_AUTO_APPROVED, MEDIA_DECLINED; PLT-074 `request.*`._
 
-**Status (2026-12-26).** DOM-112 to DOM-117 are implemented: tables `issues` and `issue_comments`; the staged contract `api/openapi/p1-issues.yaml` (`/api/v1/issues`, comments, resolve and reopen); and the eight event types in the notification catalog, with default templates. Requesters and Viewers read only their own issues (`issue:read` own). A request withdrawn by the system, such as by Title removal or a list retraction, publishes no `request.withdrawn` event yet. Only user withdrawals do.
+**Status (2026-12-26).** DOM-112 to DOM-117 are implemented: tables `issues` and `issue_comments`; the issue operations of the API contract (`/api/v1/issues`, comments, resolve and reopen); and the eight event types in the notification catalog, with default templates. Requesters and Viewers read only their own issues (`issue:read` own). A request withdrawn by the system, such as by Title removal or a list retraction, publishes no `request.withdrawn` event yet. Only user withdrawals do.
 
 ---
 

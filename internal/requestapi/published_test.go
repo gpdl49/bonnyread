@@ -17,9 +17,8 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
-	"gopkg.in/yaml.v3"
 
-	"github.com/gpdl49/bonnyread/api/openapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
@@ -62,7 +61,7 @@ var requestCalls = map[string]struct{ method, path, body string }{
 }
 
 // The server that cmd/bonnyread composes serves exactly the published contract
-// (api/openapi.yaml): every request operation as joined, under the same
+// (api/openapi.yaml): every request operation, under the same
 // credential and permission rules as the first-live ones, and the request
 // event in the notification catalogs.
 func TestPublishedRequestSurfaceOverHTTP(t *testing.T) {
@@ -82,38 +81,22 @@ func TestPublishedRequestSurfaceOverHTTP(t *testing.T) {
 		t.Fatal("GET /api/v1/openapi.json differs from api/openapi.yaml: run ./scripts/check-api --write")
 	}
 
-	// Every joined operation is served as written, with its permission and scope.
-	var joined struct {
-		Paths    map[string]map[string]any `yaml:"paths"`
-		Webhooks map[string]any            `yaml:"webhooks"`
-	}
-	s.must(yaml.Unmarshal(openapi.Staged, &joined))
+	// Every operation that httpapi does not implement itself is a request
+	// operation with an authorization case below.
 	var operations []string
-	for path, item := range joined.Paths {
-		for method, raw := range item {
-			op, ok := raw.(map[string]any)
-			if !ok || method == "parameters" {
+	for _, item := range spec.Paths.Map() {
+		for _, op := range item.Operations() {
+			if httpapi.ServesOperation(strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]) {
 				continue
 			}
-			id := op["operationId"].(string)
-			operations = append(operations, id)
-			served := spec.Paths.Value(path).GetOperation(strings.ToUpper(method))
-			if served == nil || served.OperationID != id || served.Extensions["x-permission"] != op["x-permission"] ||
-				!reflect.DeepEqual(normalize(served.Extensions["x-scope"]), normalize(op["x-scope"])) {
-				t.Fatalf("%s %s is not served as joined", method, path)
-			}
-			if _, ok := requestCalls[id]; !ok {
-				t.Fatalf("no authorization case for %s", id)
+			operations = append(operations, op.OperationID)
+			if _, ok := requestCalls[op.OperationID]; !ok {
+				t.Fatalf("no authorization case for %s", op.OperationID)
 			}
 		}
 	}
 	if len(operations) != len(requestCalls) {
-		t.Fatalf("joined operations %v, want %d", operations, len(requestCalls))
-	}
-	for name := range joined.Webhooks {
-		if spec.Webhooks[name] == nil {
-			t.Fatalf("webhook %s is not published", name)
-		}
+		t.Fatalf("request operations %v, want %d", operations, len(requestCalls))
 	}
 
 	// The Owner reaches the handlers: reads answer and conform.
@@ -216,12 +199,4 @@ func (s *requestServer) servedJSON(who caller, path string, out any) {
 		s.Fatalf("%s does not match the served document: %v", path, err)
 	}
 	s.must(json.Unmarshal(res.body, out))
-}
-
-// normalize makes YAML and JSON decodings of an extension comparable.
-func normalize(v any) any {
-	raw, _ := json.Marshal(v)
-	var out any
-	_ = json.Unmarshal(raw, &out)
-	return out
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -47,7 +47,7 @@ func (h *fulfilHarness) failures(id int64) []string {
 		}
 		var data map[string]string
 		h.must(json.Unmarshal(source.Data, &data))
-		reason := wire.RequestFulfilmentReason(data["reason"])
+		reason := gen.RequestFulfilmentReason(data["reason"])
 		if len(data) != 3 || data["requestId"] != source.Subject.ID || data["state"] != string(reasonState(reason)) || source.Subject.Kind != "request" ||
 			source.Subject.Slot != tvMonitoringSlotID || source.OwnerID != "alice" || source.Actor != (contract.Actor{Type: "system", ID: "request_fulfil"}) {
 			h.t.Fatalf("event: %s", row.Data)
@@ -88,7 +88,7 @@ func TestRequestFulfilmentNotification(t *testing.T) {
 		h.online()
 		c.Entity.UpdateOneID(one[1]).SetCatalogState(entity.CatalogStateStub).ExecX(ctx)
 		job = h.run(job, rivertype.JobStateScheduled)
-		h.reports(id, wire.Waiting, wire.MetadataIncomplete)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonMetadataIncomplete)
 		c.Entity.UpdateOneID(one[1]).SetCatalogState(entity.CatalogStateComplete).ExecX(ctx)
 		h.notified(id)
 
@@ -102,7 +102,7 @@ func TestRequestFulfilmentNotification(t *testing.T) {
 		h.sql("UPDATE river_job SET state = 'running', attempt = attempt + 1, attempted_at = CURRENT_TIMESTAMP WHERE id = ?", job.ID)
 		running, err := h.core.store.Queue.JobGet(ctx, job.ID)
 		h.must(err)
-		if err := h.core.notifyBlockedFulfilment(ctx, running, id, wire.MonitoringConflict); err == nil {
+		if err := h.core.notifyBlockedFulfilment(ctx, running, id, gen.RequestFulfilmentReasonMonitoringConflict); err == nil {
 			t.Fatal("expected the outbox failure")
 		}
 		h.notified(id)
@@ -113,27 +113,27 @@ func TestRequestFulfilmentNotification(t *testing.T) {
 		// A worker that lost its job publishes nothing.
 		stale := *running
 		stale.Attempt--
-		if err := h.core.notifyBlockedFulfilment(ctx, &stale, id, wire.MonitoringConflict); !errors.Is(err, store.ErrStaleClaim) {
+		if err := h.core.notifyBlockedFulfilment(ctx, &stale, id, gen.RequestFulfilmentReasonMonitoringConflict); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatalf("stale worker: %v", err)
 		}
 		h.notified(id)
 		// A crash after the commit does not repeat the event.
-		h.must(h.core.notifyBlockedFulfilment(ctx, running, id, wire.MonitoringConflict))
+		h.must(h.core.notifyBlockedFulfilment(ctx, running, id, gen.RequestFulfilmentReasonMonitoringConflict))
 		h.notified(id, "monitoring_conflict")
 		h.sql("UPDATE river_job SET state = 'scheduled' WHERE id = ?", job.ID)
 		h.reopen()
 		c = h.catalog()
 		h.start()
 		job = h.run(job, rivertype.JobStateScheduled)
-		h.reports(id, wire.Blocked, wire.MonitoringConflict)
+		h.reports(id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonMonitoringConflict)
 		// Neither do later checks, a wait in between, or another reason.
 		h.offline()
 		job = h.run(job, rivertype.JobStateScheduled)
-		h.reports(id, wire.Waiting, wire.StorageUnavailable)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable)
 		h.online()
 		c.Entity.UpdateOneID(one[1]).SetCatalogState(entity.CatalogStateTombstoned).ExecX(ctx)
 		job = h.run(job, rivertype.JobStateScheduled)
-		h.reports(id, wire.Blocked, wire.CatalogRemoved)
+		h.reports(id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonCatalogRemoved)
 		h.notified(id, "monitoring_conflict")
 		c.Entity.UpdateOneID(one[1]).SetCatalogState(entity.CatalogStateComplete).ExecX(ctx)
 		c.Follow.DeleteOneID(follow.ID).ExecX(ctx)

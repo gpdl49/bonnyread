@@ -4284,6 +4284,521 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visible requests
+         * @description Apply kind (including adult opt-in), library-group and ownership scope inside the query before pagination. Bind the opaque cursor to the filtered query (API-024–027).
+         */
+        get: operations["listUserRequests"];
+        put?: never;
+        /**
+         * Request a catalog target in one slot
+         * @description The authenticated principal is the requester. Resolve the catalog target, child membership and slot. A target may instead name a discovery result by provider id (RequestExternalTarget): a TMDb or TVDB series is resolved to TVDB and its catalog is ingested (MET-103, DOM-072), and a TMDb movie gets a catalog item, before the checks below; a TMDb series that maps to several TVDB series returns 409 metadata_selection_required with candidates, and the requester sends the chosen tvdb id. Provider lookups need request:create for the kind, and a provider outage returns 503 provider_unavailable. In order, check request:create in scope, the slot's requestableBy roles, a matching earlier submission, the target's support, exclusions, overlap, then quota. A slot denial returns 403 slot_not_requestable. An Exclusion with appliesTo user_requests or both on the target, its series or one of their external ids returns 409 request_excluded (DOM-097). Overlap means that the requester already has a pending or approved request for the same movie, or for one of the same seasons, in the same slot. It returns 409 request_overlap, and a quota bypass does not lift it. A movie that is already monitored in the slot returns 409 already_in_library. Movies, complete standard-numbered TV series and seasons can be requested. TV requests state preset and searchOnFulfil explicitly; a movie request takes no preset, and searchOnFulfil defaults to true. Other targets (single episodes) or a missing TV preset or searchOnFulfil return 422 validation_failed, and a catalog target that is not complete returns 409 conflict. If the principal holds one of the slot's autoApproveFor roles in the target's scope, the request is approved and fulfilled in the same transaction, with the requester as decidedBy; otherwise it is pending. If the library root is unavailable, an auto-approved request is stored as approved without fulfilledAt, and a durable job fulfils it later. If fulfilment is refused for another reason, 409 conflict is returned and nothing is stored, so the same Idempotency-Key can be sent again. The server computes quota units per DOM-070 and resolves limits per IAM-080–083. Usage sums the requester's pending and approved units for the kind in the rolling window, excluding bypassed requests. Over quota returns 403 quota_exceeded. A quota bypass requires request:approve in scope and an audit entry. Missing Idempotency-Key returns 400 validation_failed.
+         */
+        post: operations["createUserRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a scoped request
+         * @description Missing permission returns 403. Missing or out-of-scope requests return 404.
+         */
+        get: operations["getUserRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a scoped request
+         * @description Approve a pending request and, in the same transaction, apply its stored preset and record fulfilledAt. If a series or season in scope is known but not complete, or its library root is unavailable, the request is approved without fulfilledAt, and a durable job fulfils it later unless it is withdrawn first. Any other request that cannot be fulfilled stays pending and returns 409 conflict; so does a series or season request stored without a preset or searchOnFulfil. The first implementation returns 409 conflict for a slot change. A slot change must resolve to a compatible slot within scope. Quota bypass requires scoped request:approve and an audit entry. Resolve target scope before reporting version or state conflicts.
+         */
+        post: operations["approveUserRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue the stopped fulfilment of a request again
+         * @description Queue one replacement job for an approved request whose fulfilment state is stopped. The caller needs request:read and request:approve for the request where it is now, and request:approve for the library root that it was approved for; otherwise it looks absent. The request keeps its status, decision, root, preset and quota units. Nothing is monitored until the job runs. Returns 409 conflict if the request is not approved, is fulfilled or still has a job, or if something that waiting cannot resolve blocks it, and then queues nothing. Resolve target scope before reporting version or state conflicts.
+         */
+        post: operations["retryUserRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a scoped request
+         * @description Decline a pending request, recording the deciding principal and an optional reason. The reason is trimmed, and a blank one is stored as absent. More than 512 characters returns 400 validation_failed, like any body that does not match its schema. Resolve target scope before reporting version or state conflicts.
+         */
+        post: operations["declineUserRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a scoped request
+         * @description Withdraw a pending or approved request. Preserve the original requester, scope and any prior approval attribution. Resolve target scope before reporting version or state conflicts.
+         */
+        post: operations["withdrawUserRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the caller's request quotas */
+        get: operations["getMyRequestQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a user's request quotas */
+        get: operations["getUserRequestQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/request-quota-defaults/{subject}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: components["parameters"]["QuotaDefaultSubject"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        /** Read the configured quota for the global fallback or a built-in role. */
+        get: operations["getRequestQuotaDefault"];
+        /**
+         * Replace the configured quota for the global fallback or a built-in role.
+         * @description Requires user:update across all library groups for this media kind. Only
+         *     Owners can change the Owner default. For any pair of roles that can
+         *     grant request creation for the kind, one rolling policy must admit every
+         *     request the other would admit. If both admit the same requests, their
+         *     reporting windows must agree. Ambiguous defaults return 409.
+         */
+        put: operations["putRequestQuotaDefault"];
+        post?: never;
+        /**
+         * Remove the configured quota for the global fallback or a built-in role and restore inheritance.
+         * @description Returns 409 if restoring the built-in default would leave an ambiguous role window.
+         */
+        delete: operations["deleteRequestQuotaDefault"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/quota-overrides/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuotaUserId"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        /** Read the configured quota for a user. */
+        get: operations["getUserQuotaOverride"];
+        /** Replace the configured quota for a user. */
+        put: operations["putUserQuotaOverride"];
+        post?: never;
+        /** Remove the configured quota for a user and restore inheritance. */
+        delete: operations["deleteUserQuotaOverride"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot-definitions/{id}/request-rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read configured and effective request rights for a slot. */
+        get: operations["getSlotRequestRights"];
+        /**
+         * Replace both request-rights settings for a slot.
+         * @description Requires library:update for the slot's media kind across all library groups.
+         */
+        put: operations["putSlotRequestRights"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/tv/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find TV series to request
+         * @description Returns the first page of TMDb matches in rank order. Results carry only TMDb data and never library status, so the same answer is given whatever the caller's library scope. A principal whose discover:read grant does not cover tv receives 403.
+         */
+        get: operations["searchRequestableTV"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/tv/{tmdbId}/request-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve a discovered TV series to a request target
+         * @description Resolves the TMDb series to TVDB (MET-103) and finds its catalog series. The answer is requestable, with the entity IDs that createUserRequest takes, only if creating a request for it in the slot would pass the same scope check; slot_not_requestable if that check passes but no role of the caller is in the slot's requestableBy (IAM-069). Every other catalog state is not_in_catalog. selection_required means TMDb names no unique TVDB series; an administrator must pick one, and nothing is stored. Requires request:create for tv in some scope (403 otherwise). An unknown slot, or one of another media kind, returns 404.
+         */
+        get: operations["getTVRequestTarget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/lists/movie/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse a TMDb list of movies
+         * @description One page of TMDb's trending (this week), popular or upcoming movies (MET-100). Pages are cached in memory on each node for 15 minutes and never stored (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listMovieDiscovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/lists/tv/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse a TMDb list of TV series
+         * @description One page of TMDb's trending (this week), popular or upcoming series (airing in the next seven days) (MET-100). Pages are cached in memory on each node for 15 minutes and never stored (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listTVDiscovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/movie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter TMDb movies
+         * @description TMDb /discover/movie with the given filters (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["discoverMovies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/tv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter TMDb TV series
+         * @description TMDb /discover/tv with the given filters (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["discoverTV"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/movie/{tmdbId}/related/{relation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TMDb recommendations or similar movies
+         * @description TMDb's recommendations for, or titles similar to, one movie (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listRelatedMovies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/tv/{tmdbId}/related/{relation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TMDb recommendations or similar series
+         * @description TMDb's recommendations for, or titles similar to, one series (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listRelatedTV"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visible issues
+         * @description Newest first. Kind (including adult opt-in) and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
+         */
+        get: operations["listIssues"];
+        put?: never;
+        /**
+         * Report a problem with a library Title
+         * @description The authenticated principal is the reporter. The Title must be in the library and in the principal's issue:create scope; entityId names a season of a series Title and itemId an episode or the movie of the Title. Publishes issue.created (DOM-115).
+         */
+        post: operations["createIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issues/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        /** Read an issue */
+        get: operations["getIssue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issues/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        /** List an issue's comments, oldest first */
+        get: operations["listIssueComments"];
+        put?: never;
+        /**
+         * Comment on an issue
+         * @description Anyone who may read the issue may comment (DOM-114). Publishes issue.commented.
+         */
+        post: operations["createIssueComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issues/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve an open issue
+         * @description Publishes issue.resolved. An issue that is already resolved returns 409 conflict.
+         */
+        post: operations["resolveIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issues/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a resolved issue
+         * @description Publishes issue.reopened. An open issue returns 409 conflict.
+         */
+        post: operations["reopenIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     notificationEvent: {
@@ -4302,6 +4817,186 @@ export interface webhooks {
          *     Reject timestamps older than five minutes. Respond with 2xx on success or 410 to disable the connection.
          */
         post: operations["receiveNotificationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    requestFulfilmentFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a request.fulfilment_failed event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The catalogs list it as request.fulfilment_failed with this data schema. The subject is the request. An owned connection receives it only while its owner can read the request.
+         */
+        post: operations["receiveRequestFulfilmentFailed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    issueCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a issue.created event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+         */
+        post: operations["receiveIssueCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    issueCommented: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a issue.commented event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+         */
+        post: operations["receiveIssueCommented"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    issueResolved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a issue.resolved event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+         */
+        post: operations["receiveIssueResolved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    issueReopened: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a issue.reopened event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+         */
+        post: operations["receiveIssueReopened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    requestCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a request.created event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+         */
+        post: operations["receiveRequestCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    requestApproved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a request.approved event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+         */
+        post: operations["receiveRequestApproved"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    requestDeclined: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a request.declined event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+         */
+        post: operations["receiveRequestDeclined"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    requestWithdrawn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a request.withdrawn event
+         * @description An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+         */
+        post: operations["receiveRequestWithdrawn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8127,7 +8822,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "request.fulfilment_failed" | "issue.created" | "issue.commented" | "issue.resolved" | "issue.reopened" | "request.created" | "request.approved" | "request.declined" | "request.withdrawn";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -8292,6 +8987,326 @@ export interface components {
             slot?: string;
         };
         NotificationTestData: Record<string, never>;
+        /** @description A problem other than those with their own schema below. */
+        PlainProblem: components["schemas"]["Problem"];
+        LocalID: components["schemas"]["TVCatalogID"];
+        /** @description Local catalog target. Empty or absent childEntityIds means the whole entity. Creation also accepts a provider target (RequestExternalTarget); a stored request always names its catalog node. */
+        RequestTarget: components["schemas"]["RequestEntityTarget"] | components["schemas"]["RequestItemTarget"] | components["schemas"]["RequestExternalTarget"];
+        /** @description A discovery result by provider id: a TMDb movie, or a TMDb or TVDB series. Empty or absent seasonNumbers means the whole series. */
+        RequestExternalTarget: {
+            /** @enum {string} */
+            provider: "tmdb" | "tvdb";
+            id: string;
+            /** @enum {string} */
+            mediaKind: "movie" | "tv";
+            seasonNumbers?: number[];
+        };
+        RequestEntityTarget: {
+            entityId: components["schemas"]["LocalID"];
+            childEntityIds?: components["schemas"]["LocalID"][];
+        };
+        RequestItemTarget: {
+            itemId: components["schemas"]["LocalID"];
+        };
+        CreateUserRequest: {
+            target: components["schemas"]["RequestTarget"];
+            slotId: string;
+            /** @description Applies only to TV requests. */
+            includeSpecials?: boolean;
+            bypassQuota?: boolean;
+            preset?: components["schemas"]["RequestPreset"];
+            /** @description Queue exact episode searches for eligible episodes in scope when the request is fulfilled. */
+            searchOnFulfil?: boolean;
+        };
+        /**
+         * @description One-shot monitoring selection applied at fulfilment (DOM-082). TV requests must state it.
+         * @enum {string}
+         */
+        RequestPreset: "all";
+        ApproveRequest: {
+            slotId?: string;
+            bypassQuota?: boolean;
+        };
+        DeclineRequest: {
+            declineReason?: string;
+        };
+        UserRequest: {
+            id: components["schemas"]["LocalID"];
+            requestedBy: string;
+            target: components["schemas"]["RequestTarget"];
+            slotId: string;
+            /** @enum {string} */
+            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            includeSpecials: boolean;
+            /** @enum {string} */
+            status: "pending" | "approved" | "declined" | "withdrawn";
+            /** Format: int64 */
+            quotaUnits: number;
+            /** Format: date-time */
+            createdAt: string;
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            declineReason?: string;
+            preset?: components["schemas"]["RequestPreset"];
+            /** @description Absent, like preset, on requests that predate stored fulfilment choices. */
+            searchOnFulfil?: boolean;
+            /** @description An authorized quota bypass; quotaUnits are not counted. */
+            ignoreQuota?: boolean;
+            /**
+             * Format: date-time
+             * @description When the preset and monitoring were applied. Absent on an approved request that is waiting to be fulfilled.
+             */
+            fulfilledAt?: string;
+            fulfilment?: components["schemas"]["RequestFulfilment"];
+            withdrawnBy?: string;
+            /** Format: date-time */
+            withdrawnAt?: string;
+        };
+        /** @description Progress of an approved request; absent in every other status. It never changes the status, and it is part of the ETag. fulfilled means that fulfilledAt is set. waiting ends without a decision, and blocked needs a change to the library or catalog, or a withdrawal; the job checks both again. stopped means that no job will fulfil the request unless retryUserRequest queues another. */
+        RequestFulfilment: {
+            state: components["schemas"]["RequestFulfilmentState"];
+            reason?: components["schemas"]["RequestFulfilmentReason"];
+            /** @description The job to read with getJob, while its record is kept. */
+            jobId?: string;
+        };
+        /** @enum {string} */
+        RequestFulfilmentState: "fulfilled" | "waiting" | "blocked" | "stopped";
+        /**
+         * @description Set in every state except fulfilled. waiting: queued (not checked yet), metadata_incomplete, storage_unavailable, temporary_error. blocked: catalog_removed, unsupported_series, monitoring_conflict, placement_paused, placement_changed (the series left the approved root), placement_invalid, unsupported_request. stopped: job_discarded, job_missing.
+         * @enum {string}
+         */
+        RequestFulfilmentReason: "queued" | "metadata_incomplete" | "storage_unavailable" | "temporary_error" | "catalog_removed" | "unsupported_series" | "monitoring_conflict" | "placement_paused" | "placement_changed" | "placement_invalid" | "unsupported_request" | "job_discarded" | "job_missing";
+        /** @description Sent once when the job of an approved request first finds it blocked, and once if the job is discarded. state is blocked or stopped. */
+        NotificationRequestFulfilmentData: {
+            requestId: string;
+            state: components["schemas"]["RequestFulfilmentState"];
+            reason: components["schemas"]["RequestFulfilmentReason"];
+        };
+        RequestPage: {
+            items: components["schemas"]["UserRequest"][];
+            nextCursor: string | null;
+            /** @description Scoped count returned only when requested. */
+            totalCount?: number;
+        };
+        SlotDenied: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @enum {integer} */
+            status: 403;
+            detail: string;
+            instance: string;
+            /** @enum {string} */
+            code: "slot_not_requestable";
+        };
+        QuotaExceeded: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @enum {integer} */
+            status: 403;
+            detail: string;
+            instance: string;
+            /** @enum {string} */
+            code: "quota_exceeded";
+            limit: number;
+            used: number;
+            remaining: number;
+            /**
+             * Format: date-time
+             * @description When the oldest counted request leaves the window. Null if no units are counted, because waiting cannot make this request fit.
+             */
+            resetsAt: string | null;
+        };
+        RequestOverlap: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @enum {integer} */
+            status: 409;
+            detail: string;
+            instance: string;
+            /** @enum {string} */
+            code: "request_overlap";
+            /** @description The requester's overlapping requests in ascending order. Requests outside the principal's current request:read scope are left out, so the list can be empty. */
+            requestIds: components["schemas"]["LocalID"][];
+        };
+        /** @description Only kinds for which the subject can create requests and the caller may read the entire aggregate are included. */
+        RequestQuotas: {
+            [key: string]: components["schemas"]["KindQuota"];
+        };
+        KindQuota: {
+            /** Format: int64 */
+            limit: number | null;
+            days: number;
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            remaining: number | null;
+            /** Format: date-time */
+            resetsAt: string | null;
+        };
+        RequestQuotaSetting: {
+            /**
+             * Format: int64
+             * @description Null explicitly grants unlimited quota.
+             */
+            limit: number | null;
+            days: number;
+        };
+        ConfiguredRequestQuota: {
+            configured: components["schemas"]["NullableRequestQuotaSetting"];
+        };
+        NullableRequestQuotaSetting: {
+            /** Format: int64 */
+            limit: number | null;
+            days: number;
+        } | null;
+        /** @enum {string} */
+        SlotRequestRole: "owner" | "admin" | "manager" | "member" | "requester" | "viewer" | "service";
+        SlotRequestRightsSetting: {
+            /** @description Null inherits the built-in list. An empty array grants no roles. */
+            requestableBy: components["schemas"]["SlotRequestRole"][] | null;
+            /** @description Null inherits the built-in list. An empty array grants no roles. */
+            autoApproveFor: components["schemas"]["SlotRequestRole"][] | null;
+        };
+        EffectiveSlotRequestRights: {
+            requestableBy: components["schemas"]["SlotRequestRole"][];
+            autoApproveFor: components["schemas"]["SlotRequestRole"][];
+        };
+        SlotRequestRights: {
+            configured: components["schemas"]["SlotRequestRightsSetting"];
+            effective: components["schemas"]["EffectiveSlotRequestRights"];
+        };
+        TMDbSeriesID: string;
+        /** @description Results carry TMDb IDs. Library status per slot comes from joining them against the catalog's TMDb external IDs (MET-102), and is given only to principals whose library:read for the media kind covers every library group: then libraryStatus is included and each result has a library array, empty when the title is not in the library. For every other principal libraryStatus is withheld and no result has a library array, so the answer does not depend on their library scope (IAM-064); they use the request-target operations instead. */
+        DiscoveryPage: {
+            page: number;
+            totalPages: number;
+            /** @enum {string} */
+            libraryStatus: "included" | "withheld";
+            results: components["schemas"]["DiscoveryResult"][];
+        };
+        DiscoveryResult: {
+            tmdbId: components["schemas"]["TMDbSeriesID"];
+            title: string;
+            year?: number;
+            overview?: string;
+            library?: components["schemas"]["DiscoverySlotStatus"][];
+        };
+        /** @description The title in one slot. status counts the title's item slots in that slot: none when no item is covered, complete when every item is, partial otherwise (02-domain-model DOM-090, without the released-items refinement). */
+        DiscoverySlotStatus: {
+            slotId: string;
+            monitored: boolean;
+            /** @enum {string} */
+            status: "none" | "partial" | "complete";
+        };
+        TVDiscoveryResults: {
+            results: components["schemas"]["TVDiscoveryResult"][];
+        };
+        TVDiscoveryResult: {
+            tmdbId: components["schemas"]["TMDbSeriesID"];
+            title: string;
+            year?: number;
+        };
+        TVRequestTarget: {
+            tmdbId: components["schemas"]["TMDbSeriesID"];
+            slotId: string;
+            /** @enum {string} */
+            status: "requestable" | "slot_not_requestable" | "not_in_catalog" | "selection_required";
+            target?: components["schemas"]["TVRequestableSeries"];
+        };
+        /** @description Pass entityId as target.entityId of createUserRequest, with chosen season entity IDs as target.childEntityIds, and the same slotId. Creation authorizes again. */
+        TVRequestableSeries: {
+            entityId: components["schemas"]["TVCatalogID"];
+            title: string;
+            year?: number;
+            seasons: components["schemas"]["TVRequestableSeason"][];
+        };
+        TVRequestableSeason: {
+            entityId: components["schemas"]["TVCatalogID"];
+            number: number;
+            title: string;
+        };
+        IssueLocalID: components["schemas"]["TVCatalogID"];
+        /** @enum {string} */
+        IssueKind: "video" | "audio" | "subtitles" | "other";
+        /** @enum {string} */
+        IssueStatus: "open" | "resolved";
+        CreateIssue: {
+            titleId: components["schemas"]["IssueLocalID"];
+            entityId?: components["schemas"]["IssueLocalID"];
+            itemId?: components["schemas"]["IssueLocalID"];
+            slotId?: string;
+            kind: components["schemas"]["IssueKind"];
+            message: string;
+        };
+        Issue: {
+            id: components["schemas"]["IssueLocalID"];
+            titleId: components["schemas"]["IssueLocalID"];
+            titleName: string;
+            /** @enum {string} */
+            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            entityId?: components["schemas"]["IssueLocalID"];
+            seasonNumber?: number;
+            itemId?: components["schemas"]["IssueLocalID"];
+            episodeNumber?: number;
+            slotId?: string;
+            kind: components["schemas"]["IssueKind"];
+            message: string;
+            status: components["schemas"]["IssueStatus"];
+            /** @description The reporter's user id; empty once the user is deleted. */
+            reportedBy: string;
+            reporterName?: string;
+            resolvedBy?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            commentCount: number;
+        };
+        IssuePage: {
+            items: components["schemas"]["Issue"][];
+            nextCursor: string | null;
+        };
+        CreateIssueComment: {
+            message: string;
+        };
+        IssueComment: {
+            id: components["schemas"]["IssueLocalID"];
+            issueId: components["schemas"]["IssueLocalID"];
+            /** @description Empty once the user is deleted. */
+            authorId: string;
+            authorName?: string;
+            message: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IssueCommentList: {
+            items: components["schemas"]["IssueComment"][];
+        };
+        /** @description The issue an issue.* event is about. It carries no message text (DOM-115). */
+        NotificationIssueData: {
+            issueId: string;
+            titleId: string;
+            kind: components["schemas"]["IssueKind"];
+            status: components["schemas"]["IssueStatus"];
+            /** @description Set on issue.commented. */
+            commentId?: string;
+        };
+        /** @description The request a request lifecycle event is about (DOM-117). */
+        NotificationRequestData: {
+            requestId: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "declined" | "withdrawn";
+            /** @enum {string} */
+            mediaKind: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            slotId: string;
+            autoApproved?: boolean;
+        };
     };
     responses: {
         /** @description Request could not be completed. */
@@ -8312,6 +9327,112 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Job"];
+            };
+        };
+        /** @description Committed request, with the same replay rule as Written. */
+        UserRequestCreated: {
+            headers: {
+                /** @description Path of the request, including the public mount path. */
+                Location: string;
+                ETag: components["headers"]["ETag"];
+                "Idempotent-Replayed"?: boolean;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["UserRequest"];
+            };
+        };
+        /** @description Committed request and its new version. Replay the stored response for a matching submission by the same user within 24 hours (API-041). */
+        Written: {
+            headers: {
+                ETag: components["headers"]["ETag"];
+                "Idempotent-Replayed"?: boolean;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["UserRequest"];
+            };
+        };
+        /** @description Missing required Idempotency-Key (validation_failed). */
+        MissingKey: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Illegal lifecycle transition or idempotency_in_progress. */
+        RequestConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The request overlaps the requester's active requests, the target cannot be requested in its current catalog state, or idempotency_in_progress. */
+        CreateConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["RequestOverlap"];
+            };
+        };
+        /** @description Missing required If-Match (precondition_required). */
+        MissingVersion: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description precondition_failed with the current ETag. */
+        StaleVersion: {
+            headers: {
+                ETag: components["headers"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Access denied, slot not requestable or quota exceeded. */
+        RequestDenied: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["SlotDenied"] | components["schemas"]["QuotaExceeded"];
+            };
+        };
+        /** @description Request quotas by media kind for the subject. */
+        Quotas: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["RequestQuotas"];
+            };
+        };
+        /** @description Explicit configuration. A null configured value means inheritance. */
+        ConfiguredQuotaResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ConfiguredRequestQuota"];
+            };
+        };
+        /** @description Configured overrides and effective rights, including inherited defaults. */
+        SlotRequestRightsResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SlotRequestRights"];
             };
         };
     };
@@ -8341,9 +9462,20 @@ export interface components {
         WantedTitleID: string;
         Limit: number;
         Cursor: string;
+        RequestID: components["schemas"]["LocalID"];
+        /** @description Required, the current ETag. It is not marked as required, because the shared validation would then return 400 instead of 428 when it is missing. */
+        RequestIfMatch: string;
+        QuotaDefaultSubject: "global" | "owner" | "admin" | "manager" | "member" | "requester" | "viewer" | "service";
+        QuotaUserId: string;
+        QuotaPolicyKind: "movie" | "tv" | "music" | "book" | "adult" | "comic";
+        DiscoveryPageNumber: number;
+        IssueID: components["schemas"]["IssueLocalID"];
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Quoted opaque row version (API-035). */
+        ETag: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -15381,6 +16513,777 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listUserRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                include?: "totalCount";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page visible to this principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createUserRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            201: components["responses"]["UserRequestCreated"];
+            400: components["responses"]["MissingKey"];
+            403: components["responses"]["RequestDenied"];
+            409: components["responses"]["CreateConflict"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUserRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current request. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRequest"];
+                };
+            };
+            /** @description The visible request matches the supplied ETag. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    approveUserRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+                /** @description Required, the current ETag. It is not marked as required, because the shared validation would then return 400 instead of 428 when it is missing. */
+                "If-Match"?: components["parameters"]["RequestIfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Written"];
+            400: components["responses"]["MissingKey"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["RequestConflict"];
+            412: components["responses"]["StaleVersion"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["MissingVersion"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    retryUserRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+                /** @description Required, the current ETag. It is not marked as required, because the shared validation would then return 400 instead of 428 when it is missing. */
+                "If-Match"?: components["parameters"]["RequestIfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Written"];
+            400: components["responses"]["MissingKey"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["RequestConflict"];
+            412: components["responses"]["StaleVersion"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["MissingVersion"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    declineUserRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+                /** @description Required, the current ETag. It is not marked as required, because the shared validation would then return 400 instead of 428 when it is missing. */
+                "If-Match"?: components["parameters"]["RequestIfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeclineRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Written"];
+            400: components["responses"]["MissingKey"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["RequestConflict"];
+            412: components["responses"]["StaleVersion"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["MissingVersion"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    withdrawUserRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+                /** @description Required, the current ETag. It is not marked as required, because the shared validation would then return 400 instead of 428 when it is missing. */
+                "If-Match"?: components["parameters"]["RequestIfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RequestID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Written"];
+            400: components["responses"]["MissingKey"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["RequestConflict"];
+            412: components["responses"]["StaleVersion"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["MissingVersion"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMyRequestQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Quotas"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUserRequestQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Quotas"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRequestQuotaDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: components["parameters"]["QuotaDefaultSubject"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ConfiguredQuotaResponse"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putRequestQuotaDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: components["parameters"]["QuotaDefaultSubject"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestQuotaSetting"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ConfiguredQuotaResponse"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRequestQuotaDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: components["parameters"]["QuotaDefaultSubject"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quota is inherited. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUserQuotaOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuotaUserId"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ConfiguredQuotaResponse"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putUserQuotaOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuotaUserId"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestQuotaSetting"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ConfiguredQuotaResponse"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteUserQuotaOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuotaUserId"];
+                kind: components["parameters"]["QuotaPolicyKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quota is inherited. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSlotRequestRights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["SlotRequestRightsResponse"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putSlotRequestRights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotRequestRightsSetting"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SlotRequestRightsResponse"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    searchRequestableTV: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching TMDb series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVDiscoveryResults"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTVRequestTarget: {
+        parameters: {
+            query: {
+                slotId: string;
+            };
+            header?: never;
+            path: {
+                tmdbId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request handoff for this series and slot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVRequestTarget"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMovieDiscovery: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                list: "trending" | "popular" | "upcoming";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVDiscovery: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                list: "trending" | "popular" | "upcoming";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    discoverMovies: {
+        parameters: {
+            query?: {
+                /** @description TMDb genre IDs; a title in any of them matches. */
+                genres?: number[];
+                /** @description TMDb keyword IDs; a title with any of them matches. */
+                keywords?: number[];
+                /** @description Production company IDs; a title matching any of them matches. */
+                companies?: number[];
+                year?: number;
+                sortBy?: "popularity.desc" | "popularity.asc" | "vote_average.desc" | "vote_average.asc" | "primary_release_date.desc" | "primary_release_date.asc";
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    discoverTV: {
+        parameters: {
+            query?: {
+                /** @description TMDb genre IDs; a title in any of them matches. */
+                genres?: number[];
+                /** @description TMDb keyword IDs; a title with any of them matches. */
+                keywords?: number[];
+                /** @description TV network IDs; a series on any of them matches. */
+                networks?: number[];
+                year?: number;
+                sortBy?: "popularity.desc" | "popularity.asc" | "vote_average.desc" | "vote_average.asc" | "first_air_date.desc" | "first_air_date.asc";
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRelatedMovies: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                tmdbId: components["schemas"]["TMDbSeriesID"];
+                relation: "recommendations" | "similar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRelatedTV: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                tmdbId: components["schemas"]["TMDbSeriesID"];
+                relation: "recommendations" | "similar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIssues: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                status?: components["schemas"]["IssueStatus"];
+                titleId?: components["schemas"]["IssueLocalID"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page visible to this principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuePage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createIssue: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIssue"];
+            };
+        };
+        responses: {
+            /** @description The stored issue. */
+            201: {
+                headers: {
+                    /** @description Path of the issue, including the public mount path. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIssueComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every comment of the issue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCommentList"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createIssueComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIssueComment"];
+            };
+        };
+        responses: {
+            /** @description The stored comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueComment"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    resolveIssue: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved issue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    reopenIssue: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["IssueID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reopened issue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     receiveNotificationEvent: {
         parameters: {
             query?: never;
@@ -15409,6 +17312,366 @@ export interface operations {
             };
             /** @description Delivery accepted. */
             "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveRequestFulfilmentFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "request.fulfilment_failed";
+                    data: components["schemas"]["NotificationRequestFulfilmentData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveIssueCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "issue.created";
+                    data: components["schemas"]["NotificationIssueData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveIssueCommented: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "issue.commented";
+                    data: components["schemas"]["NotificationIssueData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveIssueResolved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "issue.resolved";
+                    data: components["schemas"]["NotificationIssueData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveIssueReopened: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "issue.reopened";
+                    data: components["schemas"]["NotificationIssueData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveRequestCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "request.created";
+                    data: components["schemas"]["NotificationRequestData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveRequestApproved: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "request.approved";
+                    data: components["schemas"]["NotificationRequestData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveRequestDeclined: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "request.declined";
+                    data: components["schemas"]["NotificationRequestData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    receiveRequestWithdrawn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    type: "request.withdrawn";
+                    data: components["schemas"]["NotificationRequestData"];
+                };
+            };
+        };
+        responses: {
+            /** @description Receiver removed. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery accepted. */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery failed. */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

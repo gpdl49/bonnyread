@@ -5,7 +5,7 @@ import type { Stack } from './support/stack';
 import { region } from './support/workflow';
 
 // Request quota and slot rights administration against the real
-// adapter (internal/requestapi, p1-request-policy.yaml) in the shipped
+// adapter (internal/requestapi) in the shipped
 // build, with real roles, ambiguous-default conflicts (409), restored
 // inheritance and server refusals (403).
 test.use({ tvMonitoring: true });

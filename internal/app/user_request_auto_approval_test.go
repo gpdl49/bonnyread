@@ -9,7 +9,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -52,17 +52,17 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		}
 		create := func(p httpapi.Principal, key string, target int64) (RequestResult, error) {
 			t.Helper()
-			no, all := false, wire.RequestPresetAll
-			body := wire.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
-			if err := body.Target.FromRequestEntityTarget(wire.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}); err != nil {
+			no, all := false, gen.RequestPresetAll
+			body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
+			if err := body.Target.FromRequestEntityTarget(gen.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}); err != nil {
 				t.Fatal(err)
 			}
-			return app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), wire.CreateUserRequestParams{IdempotencyKey: key}, body)
+			return app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), gen.CreateUserRequestParams{IdempotencyKey: key}, body)
 		}
-		status := func(p httpapi.Principal, key string, target int64, want wire.UserRequestStatus) RequestResult {
+		status := func(p httpapi.Principal, key string, target int64, want gen.UserRequestStatus) RequestResult {
 			t.Helper()
 			res, err := create(p, key, target)
-			if err != nil || res.Body.Status != want || (res.Body.FulfilledAt != nil) != (want == wire.Approved) {
+			if err != nil || res.Body.Status != want || (res.Body.FulfilledAt != nil) != (want == gen.UserRequestStatusApproved) {
 				t.Fatalf("%s: %+v %v, want %s", key, res.Body, err, want)
 			}
 			return res
@@ -98,7 +98,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		}
 		idle := state()
 		waiting, err := create(member, "offline", ingest()[2])
-		if err != nil || waiting.Body.Status != wire.Approved || waiting.Body.FulfilledAt != nil || *waiting.Body.DecidedBy != "alice" {
+		if err != nil || waiting.Body.Status != gen.UserRequestStatusApproved || waiting.Body.FulfilledAt != nil || *waiting.Body.DecidedBy != "alice" {
 			t.Fatalf("deferred auto-approval: %+v %v", waiting.Body, err)
 		}
 		if got := state(); got != [8]int{idle[0] + 1, idle[1] + 1, idle[2], idle[3], idle[4], idle[5], idle[6], idle[7] + 1} {
@@ -115,7 +115,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := state()
-		first := status(member, "one", one[2], wire.Approved)
+		first := status(member, "one", one[2], gen.UserRequestStatusApproved)
 		want := before
 		for i, added := range [8]int{1, 1, 1, 1, 2, 1, 2, 1} {
 			want[i] += added
@@ -138,11 +138,11 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 
 		// Withdrawing keeps the monitoring (DOM-071), and a new request then
 		// repeats neither the monitoring nor its events.
-		if _, err := app.WithdrawUserRequest(httpapi.WithPrincipal(ctx, member), first.Body.Id, wire.WithdrawUserRequestParams{IdempotencyKey: "w", IfMatch: first.ETag}); err != nil {
+		if _, err := app.WithdrawUserRequest(httpapi.WithPrincipal(ctx, member), first.Body.Id, gen.WithdrawUserRequestParams{IdempotencyKey: "w", IfMatch: first.ETag}); err != nil {
 			t.Fatal(err)
 		}
 		monitored := state()
-		status(member, "after", one[2], wire.Approved)
+		status(member, "after", one[2], gen.UserRequestStatusApproved)
 		if got := state(); got[4] != monitored[4] || got[5] != monitored[5] || got[6] != monitored[6] {
 			t.Fatalf("repeated monitoring: %v, was %v", got, monitored)
 		}
@@ -152,7 +152,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		conflict := c.Follow.Create().SetEntityID(two[3]).SetSlotDefinitionID(tvMonitoringSlotID).SetAdmission("all").SetMonitor("none").SetSearchOnAdd(false).SaveX(ctx)
 		refused(member, "two", two[0], "conflict")
 		c.Follow.DeleteOne(conflict).ExecX(ctx)
-		if res := status(member, "two", two[0], wire.Approved); res.Body.QuotaUnits != 2 {
+		if res := status(member, "two", two[0], gen.UserRequestStatusApproved); res.Body.QuotaUnits != 2 {
 			t.Fatalf("whole series: %+v", res.Body)
 		}
 		stub := ingest()
@@ -161,17 +161,17 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 
 		// The slot policy uses roles whose own scope contains the target. A mask
 		// limits the credential's permissions, not the roles of its user.
-		status(as(grant("requester")), "requester", ingest()[2], wire.Pending)
+		status(as(grant("requester")), "requester", ingest()[2], gen.UserRequestStatusPending)
 		masked := member
 		masked.Cap = []string{"request:create"}
-		status(masked, "masked", ingest()[2], wire.Approved)
+		status(masked, "masked", ingest()[2], gen.UserRequestStatusApproved)
 		c.LibraryGroup.Create().SetID("tv").SetName("TV").SetNameFolded("tv").SaveX(ctx)
 		c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").SaveX(ctx)
-		status(as(grant("requester", "tv"), grant("member", "other")), "role elsewhere", one[3], wire.Pending)
+		status(as(grant("requester", "tv"), grant("member", "other")), "role elsewhere", one[3], gen.UserRequestStatusPending)
 		if err := c.Intent.Update().Where(intent.OriginEQ(intent.OriginUserRequest)).Where(intent.StatusEQ("pending")).SetStatus("declined").SetDecidedBy("alice").SetDecidedAt(app.clock()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		status(as(grant("requester", "other"), grant("member", "tv")), "role here", one[3], wire.Approved)
+		status(as(grant("requester", "other"), grant("member", "tv")), "role here", one[3], gen.UserRequestStatusApproved)
 		// A series without a placement stays hidden from a library-scoped role.
 		refused(as(grant("member", "tv")), "unplaced", ingest()[2], "not_found")
 
@@ -183,7 +183,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		}
 		three := ingest()
 		refused(member, "three", three[2], "slot_not_requestable")
-		status(as(grant("manager")), "three", three[2], wire.Approved)
+		status(as(grant("manager")), "three", three[2], gen.UserRequestStatusApproved)
 
 		if c.TVSearch.Query().CountX(ctx) != 0 || c.Download.Query().CountX(ctx) != 0 {
 			t.Fatal("auto-approval started acquisition")

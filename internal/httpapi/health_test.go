@@ -189,7 +189,7 @@ func TestEventStreamDeliversHealthEvents(t *testing.T) {
 
 func streamEventTypes(t *testing.T, b Backend, path string, want int) []string {
 	t.Helper()
-	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond)
+	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestEventStreamScopesPrincipalChanged(t *testing.T) {
 		{ID: 6, Topic: "system", Type: "principal.changed", Data: json.RawMessage(`{"type":"principal.changed","userId":"owner","principalVersion":3}`)},
 		{ID: 7, Topic: "health", Type: "health.restored", Data: json.RawMessage(`{"type":"health.restored","id":"1","checkId":"roots","code":"platform.root_missing","severity":"error","subject":"library"}`)},
 	}}
-	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond)
+	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

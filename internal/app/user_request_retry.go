@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -21,7 +21,7 @@ import (
 // in the library, and nothing on the request except its version. The job uses
 // the root that the request was approved for, so the caller must be authorized
 // there as well as where the series is now.
-func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.RetryUserRequestParams) (RequestResult, error) {
+func (app *App) RetryUserRequest(ctx context.Context, id string, params gen.RetryUserRequestParams) (RequestResult, error) {
 	const op = "retryUserRequest"
 	var result RequestResult
 	var staleTag string
@@ -69,7 +69,7 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 			switch {
 			case row.Status != intent.StatusApproved || row.FulfilledAt != nil:
 				return problem(409, "conflict", "Only an approved request that is not fulfilled can be retried.")
-			case view.fulfilment.State != wire.Stopped:
+			case view.fulfilment.State != gen.RequestFulfilmentStopped:
 				return live
 			case row.FulfilmentRootID == nil || (row.EntityID == nil && !isMovieRequest(row)):
 				return problem(409, "conflict", "This request has no stored fulfilment plan. Withdraw it and request again.")
@@ -128,8 +128,8 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 // checkRequestRetry reads whether a job could fulfil the request now or by
 // waiting, and returns the reason to report until it runs. It refuses what only
 // a change to the library or catalog resolves. The job checks everything again.
-func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.Intent) (wire.RequestFulfilmentReason, error) {
-	reason := wire.Queued
+func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.Intent) (gen.RequestFulfilmentReason, error) {
+	reason := gen.RequestFulfilmentReasonQueued
 	var waiting *deferredFulfilment
 	if isMovieRequest(row) {
 		plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
@@ -137,16 +137,16 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.Intent) (wire
 		case err != nil:
 			return "", movieFulfilmentProblem(err)
 		case plan.RootFolderID != *row.FulfilmentRootID:
-			return "", blockFulfilment(wire.PlacementChanged, "The movie is no longer in the library root that this request was approved for.")
+			return "", blockFulfilment(gen.RequestFulfilmentReasonPlacementChanged, "The movie is no longer in the library root that this request was approved for.")
 		case plan.Paused:
-			return "", blockFulfilment(wire.PlacementPaused, "The movie placement is paused.")
+			return "", blockFulfilment(gen.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
 		}
 		folder, err := tx.Catalog.RootFolder.Get(ctx, plan.RootFolderID)
 		if err != nil {
 			return "", err
 		}
 		if issue, _ := inspectRoot(folder); issue != "" {
-			reason = wire.StorageUnavailable
+			reason = gen.RequestFulfilmentReasonStorageUnavailable
 		}
 		return reason, nil
 	}
@@ -167,8 +167,8 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.Intent) (wire
 	switch {
 	case errors.As(err, &waiting):
 		reason = waiting.reason
-	case errors.As(err, &blocked) && blocked.reason == wire.PlacementChanged:
-		return "", blockFulfilment(wire.PlacementChanged, "The series is no longer in the library root that this request was approved for.")
+	case errors.As(err, &blocked) && blocked.reason == gen.RequestFulfilmentReasonPlacementChanged:
+		return "", blockFulfilment(gen.RequestFulfilmentReasonPlacementChanged, "The series is no longer in the library root that this request was approved for.")
 	case err != nil:
 		return "", requestFulfilmentProblem(err)
 	}

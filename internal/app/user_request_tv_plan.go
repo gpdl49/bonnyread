@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -82,7 +82,7 @@ func planTVRequest(ctx context.Context, tx *store.Tx, intent request.Intent, pre
 func checkStandardRequestSeries(ctx context.Context, c *ent.Client, seriesID int64) error {
 	series, err := c.Entity.Query().Where(entity.IDEQ(seriesID), entity.KindEQ(entity.KindSeries), entity.ParentIDIsNil()).WithSeriesInfo().Only(ctx)
 	if ent.IsNotFound(err) {
-		return blockFulfilment(wire.CatalogRemoved, "The series metadata is incomplete.")
+		return blockFulfilment(gen.RequestFulfilmentReasonCatalogRemoved, "The series metadata is incomplete.")
 	}
 	if err != nil {
 		return err
@@ -91,16 +91,16 @@ func checkStandardRequestSeries(ctx context.Context, c *ent.Client, seriesID int
 	switch series.CatalogState {
 	case entity.CatalogStateComplete:
 	case entity.CatalogStateStub:
-		return deferFulfilment(wire.MetadataIncomplete, incomplete)
+		return deferFulfilment(gen.RequestFulfilmentReasonMetadataIncomplete, incomplete)
 	default:
-		return blockFulfilment(wire.CatalogRemoved, incomplete)
+		return blockFulfilment(gen.RequestFulfilmentReasonCatalogRemoved, incomplete)
 	}
 	identities, err := c.ExternalID.Query().Where(externalid.EntityIDEQ(seriesID), externalid.ProviderEQ("tvdb"), externalid.NamespaceEQ("series"), externalid.StateEQ(externalid.StateActive)).Count(ctx)
 	if err != nil {
 		return err
 	}
 	if identities != 1 || series.Edges.SeriesInfo == nil {
-		return blockFulfilment(wire.UnsupportedSeries, "The series needs one active TVDB identity.")
+		return blockFulfilment(gen.RequestFulfilmentReasonUnsupportedSeries, "The series needs one active TVDB identity.")
 	}
 	standard := series.Edges.SeriesInfo.SuggestedSeriesType == "standard"
 	libraryTitle, err := c.Title.Query().Where(title.EntityIDEQ(seriesID)).Only(ctx)
@@ -111,7 +111,7 @@ func checkStandardRequestSeries(ctx context.Context, c *ent.Client, seriesID int
 		standard = libraryTitle.Kind == title.KindSeries && libraryTitle.MediaKind == title.MediaKindTv && libraryTitle.SeriesType != nil && *libraryTitle.SeriesType == title.SeriesTypeStandard && (libraryTitle.UseSceneNumbering == nil || !*libraryTitle.UseSceneNumbering)
 	}
 	if !standard {
-		return blockFulfilment(wire.UnsupportedSeries, "Only series with standard numbering can be requested.")
+		return blockFulfilment(gen.RequestFulfilmentReasonUnsupportedSeries, "Only series with standard numbering can be requested.")
 	}
 
 	return nil
@@ -149,9 +149,9 @@ func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, child
 		switch s.CatalogState {
 		case entity.CatalogStateComplete:
 		case entity.CatalogStateStub:
-			waiting = deferFulfilment(wire.MetadataIncomplete, incomplete)
+			waiting = deferFulfilment(gen.RequestFulfilmentReasonMetadataIncomplete, incomplete)
 		default:
-			return blockFulfilment(wire.CatalogRemoved, incomplete)
+			return blockFulfilment(gen.RequestFulfilmentReasonCatalogRemoved, incomplete)
 		}
 		indices[s.ID] = len(plan.Seasons)
 		seasonNumbers[s.ID] = *s.Number
@@ -173,14 +173,14 @@ func (plan *tvRequestPlan) loadSeasons(ctx context.Context, c *ent.Client, child
 		switch ep.CatalogState {
 		case item.CatalogStateComplete:
 		case item.CatalogStateStub:
-			waiting = deferFulfilment(wire.MetadataIncomplete, incomplete)
+			waiting = deferFulfilment(gen.RequestFulfilmentReasonMetadataIncomplete, incomplete)
 			continue
 		default:
-			return blockFulfilment(wire.CatalogRemoved, incomplete)
+			return blockFulfilment(gen.RequestFulfilmentReasonCatalogRemoved, incomplete)
 		}
 		info := ep.Edges.EpisodeInfo
 		if ep.ContainerID == nil || ep.Kind != item.KindEpisode || info == nil || info.SeasonID != *ep.ContainerID || info.UnverifiedScene || info.EpisodeNumber <= 0 || seasonNumbers[info.SeasonID] != info.SeasonNumber {
-			return blockFulfilment(wire.UnsupportedSeries, incomplete)
+			return blockFulfilment(gen.RequestFulfilmentReasonUnsupportedSeries, incomplete)
 		}
 		season := &plan.Seasons[indices[info.SeasonID]]
 		season.EpisodeIDs = append(season.EpisodeIDs, ep.ID)

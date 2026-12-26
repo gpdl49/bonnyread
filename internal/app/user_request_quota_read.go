@@ -6,22 +6,22 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
-func (app *App) GetMyRequestQuota(ctx context.Context) (wire.RequestQuotas, error) {
+func (app *App) GetMyRequestQuota(ctx context.Context) (gen.RequestQuotas, error) {
 	p := httpapi.RequestMetaFrom(ctx).Principal
 	return app.readRequestQuota(ctx, p, p.UserID, false)
 }
 
-func (app *App) GetUserRequestQuota(ctx context.Context, subjectID string) (wire.RequestQuotas, error) {
+func (app *App) GetUserRequestQuota(ctx context.Context, subjectID string) (gen.RequestQuotas, error) {
 	return app.readRequestQuota(ctx, httpapi.RequestMetaFrom(ctx).Principal, subjectID, true)
 }
 
-func (app *App) readRequestQuota(ctx context.Context, actor httpapi.Principal, subjectID string, named bool) (wire.RequestQuotas, error) {
+func (app *App) readRequestQuota(ctx context.Context, actor httpapi.Principal, subjectID string, named bool) (gen.RequestQuotas, error) {
 	kinds, err := httpapi.RequestQuotaReadKinds(actor, subjectID, named)
 	if err != nil {
 		op := "getMyRequestQuota"
@@ -30,7 +30,7 @@ func (app *App) readRequestQuota(ctx context.Context, actor httpapi.Principal, s
 		}
 		return nil, app.recordRequestDenied(ctx, op, err)
 	}
-	out := wire.RequestQuotas{}
+	out := gen.RequestQuotas{}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		u, err := tx.Catalog.User.Get(ctx, subjectID)
 		if ent.IsNotFound(err) {
@@ -61,7 +61,7 @@ func (app *App) readRequestQuota(ctx context.Context, actor httpapi.Principal, s
 			if err != nil {
 				return err
 			}
-			out[k] = wire.KindQuota{Days: usage.Days, Used: usage.Used, Limit: quotaNullable(usage.Limit), Remaining: quotaNullable(usage.Remaining), ResetsAt: quotaNullable(usage.ResetsAt)}
+			out[k] = gen.KindQuota{Days: usage.Days, Used: usage.Used, Limit: quotaNullable(usage.Limit), Remaining: quotaNullable(usage.Remaining), ResetsAt: quotaNullable(usage.ResetsAt)}
 		}
 		return nil
 	})

@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -81,49 +81,49 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	}
 
 	limit := 1
-	include := wire.ListUserRequestsParamsInclude("totalCount")
-	page, err := app.ListUserRequests(manager, wire.ListUserRequestsParams{Limit: &limit, Include: &include})
+	include := gen.ListUserRequestsParamsInclude("totalCount")
+	page, err := app.ListUserRequests(manager, gen.ListUserRequestsParams{Limit: &limit, Include: &include})
 	if err != nil || len(page.Items) != 1 || page.Items[0].Id != first || page.TotalCount == nil || *page.TotalCount != 2 {
 		t.Fatalf("first page %+v %v", page, err)
 	}
 	cursor := page.NextCursor.MustGet()
-	page, err = app.ListUserRequests(manager, wire.ListUserRequestsParams{Limit: &limit, Cursor: &cursor})
+	page, err = app.ListUserRequests(manager, gen.ListUserRequestsParams{Limit: &limit, Cursor: &cursor})
 	if err != nil || len(page.Items) != 1 || page.Items[0].Id != third || !page.NextCursor.IsNull() || page.TotalCount != nil {
 		t.Fatalf("next page %+v %v", page, err)
 	}
-	_, err = app.ListUserRequests(requester, wire.ListUserRequestsParams{Cursor: &cursor})
+	_, err = app.ListUserRequests(requester, gen.ListUserRequestsParams{Cursor: &cursor})
 	code(err, "cursor_mismatch")
-	page, err = app.ListUserRequests(requester, wire.ListUserRequestsParams{})
+	page, err = app.ListUserRequests(requester, gen.ListUserRequestsParams{})
 	if err != nil || len(page.Items) != 1 || page.Items[0].Id != first {
 		t.Fatalf("own page %+v %v", page, err)
 	}
 	for _, id := range []string{hidden, unplaced, "999999"} {
-		got, err := app.GetUserRequest(manager, id, wire.GetUserRequestParams{})
+		got, err := app.GetUserRequest(manager, id, gen.GetUserRequestParams{})
 		code(err, "not_found")
 		if got.ETag != "" || got.Body != nil {
 			t.Fatal("hidden request disclosed")
 		}
 	}
-	pending, err := app.GetUserRequest(manager, third, wire.GetUserRequestParams{})
+	pending, err := app.GetUserRequest(manager, third, gen.GetUserRequestParams{})
 	code(err, "")
-	unchanged, err := app.GetUserRequest(manager, third, wire.GetUserRequestParams{IfNoneMatch: &pending.ETag})
+	unchanged, err := app.GetUserRequest(manager, third, gen.GetUserRequestParams{IfNoneMatch: &pending.ETag})
 	code(err, "")
 	if !unchanged.NotModified || unchanged.Body != nil {
 		t.Fatal("conditional read returned body")
 	}
-	params := wire.DeclineUserRequestParams{IdempotencyKey: "decision", IfMatch: `"stale"`}
+	params := gen.DeclineUserRequestParams{IdempotencyKey: "decision", IfMatch: `"stale"`}
 	res, err := app.DeclineUserRequest(manager, third, params, nil)
 	code(err, "precondition_failed")
 	if res.ETag != pending.ETag || res.Body != nil {
 		t.Fatal("incorrect precondition response")
 	}
 	for _, reason := range []string{"a\x00b", strings.Repeat("界", 513)} {
-		_, err := app.DeclineUserRequest(manager, third, wire.DeclineUserRequestParams{IdempotencyKey: "reason", IfMatch: pending.ETag}, &wire.DeclineRequest{DeclineReason: &reason})
+		_, err := app.DeclineUserRequest(manager, third, gen.DeclineUserRequestParams{IdempotencyKey: "reason", IfMatch: pending.ETag}, &gen.DeclineRequest{DeclineReason: &reason})
 		code(err, "validation_failed")
 	}
 	params.IfMatch = pending.ETag
 	reason := " " + strings.Repeat("界", 510) + " "
-	declined := &wire.DeclineRequest{DeclineReason: &reason}
+	declined := &gen.DeclineRequest{DeclineReason: &reason}
 	res, err = app.DeclineUserRequest(manager, third, params, declined)
 	code(err, "")
 	if res.Body.DeclineReason == nil || *res.Body.DeclineReason != strings.TrimSpace(reason) {
@@ -139,12 +139,12 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 			t.Fatal("receipt holds the decline reason")
 		}
 	}
-	if res.Body.Status != wire.Declined || res.Body.RequestedBy != "bob" || *res.Body.DecidedBy != "alice" || res.ETag == pending.ETag || res.Replayed {
+	if res.Body.Status != gen.UserRequestStatusDeclined || res.Body.RequestedBy != "bob" || *res.Body.DecidedBy != "alice" || res.ETag == pending.ETag || res.Replayed {
 		t.Fatalf("decision: %+v", res)
 	}
 	replayed, err := app.DeclineUserRequest(manager, third, params, declined)
 	code(err, "")
-	if !replayed.Replayed || replayed.ETag != res.ETag || replayed.Body.Status != wire.Declined || *replayed.Body.DeclineReason != *res.Body.DeclineReason {
+	if !replayed.Replayed || replayed.ETag != res.ETag || replayed.Body.Status != gen.UserRequestStatusDeclined || *replayed.Body.DeclineReason != *res.Body.DeclineReason {
 		t.Fatal("decision replay differs")
 	}
 	replayed, err = app.DeclineUserRequest(httpapi.WithPrincipal(ctx, principal("manager", "B")), third, params, declined)
@@ -154,14 +154,14 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	}
 	_, err = app.DeclineUserRequest(manager, first, params, nil)
 	code(err, "idempotency_key_reused")
-	get, err := app.GetUserRequest(requester, first, wire.GetUserRequestParams{})
+	get, err := app.GetUserRequest(requester, first, gen.GetUserRequestParams{})
 	code(err, "")
-	withdraw := wire.WithdrawUserRequestParams{IdempotencyKey: "withdraw", IfMatch: get.ETag}
+	withdraw := gen.WithdrawUserRequestParams{IdempotencyKey: "withdraw", IfMatch: get.ETag}
 	_, err = app.WithdrawUserRequest(requester, third, withdraw)
 	code(err, "not_found")
 	res, err = app.WithdrawUserRequest(requester, first, withdraw)
 	code(err, "")
-	if res.Body.Status != wire.Withdrawn || *res.Body.WithdrawnBy != "alice" || res.Body.DecidedBy != nil {
+	if res.Body.Status != gen.UserRequestStatusWithdrawn || *res.Body.WithdrawnBy != "alice" || res.Body.DecidedBy != nil {
 		t.Fatalf("withdrawal %+v", res)
 	}
 	res, err = app.WithdrawUserRequest(requester, first, withdraw)
@@ -174,9 +174,9 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	}
 
 	// Fail after CAS in audit insertion; the old tag and key must still work.
-	pre, err := app.GetUserRequest(owner, unplaced, wire.GetUserRequestParams{})
+	pre, err := app.GetUserRequest(owner, unplaced, gen.GetUserRequestParams{})
 	code(err, "")
-	withdraw = wire.WithdrawUserRequestParams{IdempotencyKey: "rollback", IfMatch: pre.ETag}
+	withdraw = gen.WithdrawUserRequestParams{IdempotencyKey: "rollback", IfMatch: pre.ETag}
 	broken := principal("owner", "")
 	broken.CredentialKind = "invalid"
 	if _, err := app.WithdrawUserRequest(httpapi.WithPrincipal(ctx, broken), unplaced, withdraw); err == nil {
@@ -184,7 +184,7 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	}
 	res, err = app.WithdrawUserRequest(owner, unplaced, withdraw)
 	code(err, "")
-	if res.Replayed || res.Body.Status != wire.Withdrawn {
+	if res.Replayed || res.Body.Status != gen.UserRequestStatusWithdrawn {
 		t.Fatal("rollback left receipt or mutation")
 	}
 	if c.AuditEvent.Query().CountX(ctx) != 3 || c.Operation.Query().CountX(ctx) != 3 {
@@ -211,18 +211,18 @@ func testStagedRequestHandlers(t *testing.T, config store.DatabaseConfig) {
 	}
 	mixed := draftRequestPrincipal(&ent.RoleAssignment{Role: "requester", LibraryGroups: []string{"A"}}, &ent.RoleAssignment{Role: "manager", LibraryGroups: []string{"B"}})
 	mixedCtx := httpapi.WithPrincipal(ctx, mixed)
-	out, err := app.GetUserRequest(mixedCtx, seasonRequest, wire.GetUserRequestParams{})
+	out, err := app.GetUserRequest(mixedCtx, seasonRequest, gen.GetUserRequestParams{})
 	code(err, "")
 	target, err := out.Body.Target.AsRequestEntityTarget()
 	if err != nil || target.EntityId != strconv.FormatInt(season.ID, 10) {
 		t.Fatalf("season target: %+v %v", target, err)
 	}
-	page, err = app.ListUserRequests(mixedCtx, wire.ListUserRequestsParams{})
+	page, err = app.ListUserRequests(mixedCtx, gen.ListUserRequestsParams{})
 	code(err, "")
 	if len(page.Items) != 3 || page.Items[0].Id != first || page.Items[1].Id != hidden || page.Items[2].Id != seasonRequest {
 		t.Fatalf("cross-assignment visibility: %+v", page.Items)
 	}
-	_, err = app.GetUserRequest(manager, seasonRequest, wire.GetUserRequestParams{})
+	_, err = app.GetUserRequest(manager, seasonRequest, gen.GetUserRequestParams{})
 	code(err, "not_found")
 
 }

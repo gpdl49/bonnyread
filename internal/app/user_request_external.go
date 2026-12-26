@@ -11,7 +11,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
@@ -175,7 +174,7 @@ func movieFulfilmentProblem(err error) error {
 	case errors.Is(err, store.ErrRequestedMovieNotComplete):
 		return problem(409, "conflict", "The movie is not complete in the catalog.")
 	case errors.Is(err, store.ErrMovieHasNoSlot):
-		return blockFulfilment(wire.PlacementInvalid, "The movie placement needs a default movie root folder and a movie quality profile.")
+		return blockFulfilment(gen.RequestFulfilmentReasonPlacementInvalid, "The movie placement needs a default movie root folder and a movie quality profile.")
 	}
 	return err
 }
@@ -189,17 +188,17 @@ func (app *App) fulfilRequestedMovie(ctx context.Context, tx *store.Tx, row *ent
 		return movieFulfilmentProblem(err)
 	}
 	if plan.RootFolderID != root {
-		return &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, wire.PlacementChanged}
+		return &blockedFulfilment{&httpapi.Problem{Status: 404, Code: "not_found", Detail: "Not found."}, gen.RequestFulfilmentReasonPlacementChanged}
 	}
 	if plan.Paused {
-		return blockFulfilment(wire.PlacementPaused, "The movie placement is paused.")
+		return blockFulfilment(gen.RequestFulfilmentReasonPlacementPaused, "The movie placement is paused.")
 	}
 	folder, err := tx.Catalog.RootFolder.Get(ctx, root)
 	if err != nil {
 		return err
 	}
 	if issue, _ := inspectRoot(folder); issue != "" {
-		return deferFulfilment(wire.StorageUnavailable, "The movie root is unavailable.")
+		return deferFulfilment(gen.RequestFulfilmentReasonStorageUnavailable, "The movie root is unavailable.")
 	}
 	slot, changed, err := store.EnsureRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID, plan)
 	if err != nil {

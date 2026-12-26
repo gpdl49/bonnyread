@@ -13,7 +13,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -22,7 +22,7 @@ import (
 )
 
 func (h *fulfilHarness) retry(p httpapi.Principal, id int64, key, tag string) (RequestResult, error) {
-	return h.core.RetryUserRequest(httpapi.WithPrincipal(h.t.Context(), p), strconv.FormatInt(id, 10), wire.RetryUserRequestParams{IdempotencyKey: key, IfMatch: tag})
+	return h.core.RetryUserRequest(httpapi.WithPrincipal(h.t.Context(), p), strconv.FormatInt(id, 10), gen.RetryUserRequestParams{IdempotencyKey: key, IfMatch: tag})
 }
 
 func (h *fulfilHarness) sql(query string, args ...any) {
@@ -42,7 +42,7 @@ func (h *fulfilHarness) stopped(target int64) (int64, *rivertype.JobRow) {
 	job := h.deferred(target)
 	h.discard(job.ID)
 	id := jobRequest(h.t, job)
-	h.reports(id, wire.Stopped, wire.JobDiscarded)
+	h.reports(id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded)
 	return id, job
 }
 
@@ -115,7 +115,7 @@ func TestRequestRetry(t *testing.T) {
 			t.Fatalf("winner %d, %d jobs", winner, len(h.jobs(id)))
 		}
 		h.unchanged(effects)
-		h.reports(id, wire.Waiting, wire.Queued)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonQueued)
 		second, err := strconv.ParseInt(*results[winner].Body.Fulfilment.JobId, 10, 64)
 		h.must(err)
 		after := h.row(id)
@@ -135,13 +135,13 @@ func TestRequestRetry(t *testing.T) {
 
 		// The replacement stops for the same reason, but the version is new.
 		h.discard(second)
-		h.reports(id, wire.Stopped, wire.JobDiscarded)
+		h.reports(id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded)
 		if _, err := h.retry(h.mod, id, "aba", stoppedTag); requestProblemCode(t, err) != "precondition_failed" {
 			t.Fatalf("retry with an earlier version: %v", err)
 		}
 		// An operator can revive the older job, which then is the live one.
 		h.sql("UPDATE river_job SET state = 'scheduled', finalized_at = NULL, scheduled_at = ? WHERE id = ?", first.ScheduledAt.Add(time.Hour).UTC().Format("2006-01-02 15:04:05.000"), first.ID)
-		h.reports(id, wire.Waiting, wire.StorageUnavailable)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable)
 		h.notRetried(h.mod, id, "conflict")
 		h.discard(first.ID)
 
@@ -151,12 +151,12 @@ func TestRequestRetry(t *testing.T) {
 		h.must(err)
 		h.sql("DELETE FROM river_job WHERE id = ?", first.ID)
 		h.sql("DELETE FROM river_job WHERE id = ?", second)
-		h.reports(id, wire.Stopped, wire.JobMissing)
+		h.reports(id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobMissing)
 		h.offline()
 		third, err := h.retry(h.mod, id, "missing", h.read(id).ETag)
 		h.online()
 		h.must(err)
-		h.reports(id, wire.Waiting, wire.StorageUnavailable)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable)
 		if err := (&requestFulfilWorker{app: h.core}).Work(ctx, &river.Job[requestFulfilArgs]{JobRow: dead, Args: requestFulfilArgs{Version: 1, RequestID: id}}); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatalf("late attempt: %v", err)
 		}
@@ -178,7 +178,7 @@ func TestRequestRetry(t *testing.T) {
 			tag := h.read(id).ETag
 			var retryErr, withdrawErr error
 			parallel(func() { _, retryErr = h.retry(h.mod, id, fmt.Sprint("against-", id), tag) }, func() {
-				_, withdrawErr = h.core.WithdrawUserRequest(httpapi.WithPrincipal(ctx, h.alice), strconv.FormatInt(id, 10), wire.WithdrawUserRequestParams{IdempotencyKey: fmt.Sprint("w", id), IfMatch: tag})
+				_, withdrawErr = h.core.WithdrawUserRequest(httpapi.WithPrincipal(ctx, h.alice), strconv.FormatInt(id, 10), gen.WithdrawUserRequestParams{IdempotencyKey: fmt.Sprint("w", id), IfMatch: tag})
 			})
 			if (retryErr == nil) == (withdrawErr == nil) || (retryErr == nil) != (len(h.jobs(id)) == 2) {
 				t.Fatalf("retry %v, withdrawal %v, %d jobs", retryErr, withdrawErr, len(h.jobs(id)))
@@ -197,7 +197,7 @@ func TestRequestRetry(t *testing.T) {
 		c.Entity.UpdateOneID(two[2]).SetCatalogState(entity.CatalogStateStub).ExecX(ctx)
 		_, err = h.retry(h.mod, id, "stub", h.read(id).ETag)
 		h.must(err)
-		h.reports(id, wire.Waiting, wire.MetadataIncomplete)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonMetadataIncomplete)
 
 		// The series moves to a root of another group. The original root still
 		// needs authority, and the retry does not follow the series.
@@ -230,13 +230,13 @@ func TestRequestRetry(t *testing.T) {
 		h.stop()
 		h.reopen()
 		h.start()
-		h.reports(id, wire.Stopped, wire.JobDiscarded)
+		h.reports(id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded)
 		if jobs := h.jobs(id); len(jobs) != 1 {
 			t.Fatalf("%d jobs after a restart", len(jobs))
 		}
 		_, err = h.retry(scoped["original"], id, "scoped", h.read(id).ETag)
 		h.must(err)
-		h.reports(id, wire.Waiting, wire.Queued)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonQueued)
 		h.stop()
 	})
 }

@@ -60,10 +60,10 @@ current browser tab.
 
 ## Requests
 
-`src/lib/requests/` holds the TV season and series request workflow. Its types come from the
-request contracts `../api/openapi/p1-requests.yaml`, `p1-request-quotas.yaml`,
-`p1-request-discovery.yaml` and `p1-request-policy.yaml`, which `../api/openapi.yaml` publishes
-(`npm run generate` writes them; the check rejects stale ones). The UI reads the live
+`src/lib/requests/` holds the TV season and series request workflow. Its types come from
+`src/lib/schema.d.ts`, which `npm run generate` writes from the one API contract
+`../api/openapi/first-live.yaml` (published as `../api/openapi.yaml`); the check rejects stale
+types. The UI reads the live
 `/api/v1/openapi.json` and shows a control only when the server advertises its operation and the
 principal holds the permission, so a server without the operations shows no request controls and
 receives no request calls.

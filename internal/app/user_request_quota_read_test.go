@@ -8,11 +8,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 
-	"github.com/getkin/kin-openapi/openapi3"
-
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 )
@@ -41,7 +38,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	charge("bob", time.Hour, 9, false)
 	alice := httpapi.Principal{UserID: "alice", CredentialKind: httpapi.CredentialSession}
 	self := httpapi.WithPrincipal(ctx, alice)
-	read := func() wire.RequestQuotas {
+	read := func() gen.RequestQuotas {
 		t.Helper()
 		q, err := app.GetMyRequestQuota(self)
 		if err != nil {
@@ -81,7 +78,7 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 
 	// The inspecting credential may read user quotas but cannot create requests.
 	reader := httpapi.Principal{UserID: "bob", CredentialKind: httpapi.CredentialAPIKey, Grants: []string{"*"}, Cap: []string{"user:read"}, Assignments: []httpapi.Assignment{{Role: "admin", Grants: []string{"user:read"}, Kinds: []string{"tv"}}}}
-	get := func(p httpapi.Principal, id string) (wire.RequestQuotas, error) {
+	get := func(p httpapi.Principal, id string) (gen.RequestQuotas, error) {
 		return app.GetUserRequestQuota(httpapi.WithPrincipal(ctx, p), id)
 	}
 	q, err = get(reader, "alice")
@@ -123,27 +120,18 @@ func testDraftRequestQuotaRead(t *testing.T, db store.DatabaseConfig) {
 	}
 }
 
-func TestDraftRequestQuotaContract(t *testing.T) {
-	loader := openapi3.NewLoader()
-	loader.IsExternalRefsAllowed = true
-	doc, err := loader.LoadFromFile("../../api/openapi/p1-request-quotas.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := doc.Validate(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	live, err := gen.GetSwagger()
+func TestRequestQuotaContract(t *testing.T) {
+	doc, err := gen.GetSwagger()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for path, perm := range map[string]string{"/api/v1/users/me/quota": "authenticated", "/api/v1/users/{id}/quota": "user:read"} {
 		op := doc.Paths.Value(path).Get
-		if op.Extensions["x-permission"] != perm || live.Paths.Find(path) != nil {
+		if op.Extensions["x-permission"] != perm {
 			t.Fatalf("unexpected route or permission %s", path)
 		}
 	}
-	got := wire.RequestQuotas{"tv": {Days: 7, Limit: quotaNullable[int64](nil), Remaining: quotaNullable[int64](nil), ResetsAt: quotaNullable[time.Time](nil)}}
+	got := gen.RequestQuotas{"tv": {Days: 7, Limit: quotaNullable[int64](nil), Remaining: quotaNullable[int64](nil), ResetsAt: quotaNullable[time.Time](nil)}}
 	raw, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)

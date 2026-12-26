@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -36,14 +36,14 @@ type DiscoveryQuery struct {
 // library status (MET-102). Status is given only when the principal's
 // library:read covers every library group of the kind; otherwise it is
 // withheld for every result, so the answer does not depend on scope (IAM-064).
-func (app *App) Discover(ctx context.Context, operation string, query DiscoveryQuery) (wire.DiscoveryPage, error) {
+func (app *App) Discover(ctx context.Context, operation string, query DiscoveryQuery) (gen.DiscoveryPage, error) {
 	kind := httpapi.KindMovie
 	if query.Kind == metadata.Series {
 		kind = httpapi.KindTV
 	}
 	p := requestPrincipal(ctx)
 	if err := httpapi.AuthorizeDiscover(p, kind); err != nil {
-		return wire.DiscoveryPage{}, app.recordRequestDenied(ctx, operation, err)
+		return gen.DiscoveryPage{}, app.recordRequestDenied(ctx, operation, err)
 	}
 	if query.Page == 0 {
 		query.Page = 1
@@ -58,7 +58,7 @@ func (app *App) Discover(ctx context.Context, operation string, query DiscoveryQ
 	case query.Related != "":
 		id, parseErr := strconv.ParseInt(query.Related, 10, 64)
 		if parseErr != nil || id <= 0 {
-			return wire.DiscoveryPage{}, problem(http.StatusBadRequest, "validation_failed", "Choose a valid TMDb ID.")
+			return gen.DiscoveryPage{}, problem(http.StatusBadRequest, "validation_failed", "Choose a valid TMDb ID.")
 		}
 		ref := metadata.Ref{Source: tmdb.SourceID, Kind: query.Kind, ID: query.Related}
 		page, err = app.discoverer.Related(ctx, ref, query.Relation, query.Page)
@@ -66,13 +66,13 @@ func (app *App) Discover(ctx context.Context, operation string, query DiscoveryQ
 		page, err = app.discoverer.List(ctx, query.Kind, query.List, query.Page)
 	}
 	if err != nil {
-		return wire.DiscoveryPage{}, discoveryProblem(err)
+		return gen.DiscoveryPage{}, discoveryProblem(err)
 	}
-	out := wire.DiscoveryPage{Page: max(page.Page, 1), TotalPages: page.TotalPages, LibraryStatus: wire.Withheld,
-		Results: make([]wire.DiscoveryResult, 0, len(page.Items))}
+	out := gen.DiscoveryPage{Page: max(page.Page, 1), TotalPages: page.TotalPages, LibraryStatus: gen.Withheld,
+		Results: make([]gen.DiscoveryResult, 0, len(page.Items))}
 	ids := make([]string, 0, len(page.Items))
 	for _, item := range page.Items {
-		result := wire.DiscoveryResult{TmdbId: item.Ref.ID, Title: item.Title}
+		result := gen.DiscoveryResult{TmdbId: item.Ref.ID, Title: item.Title}
 		if item.Year > 0 {
 			year := item.Year
 			result.Year = &year
@@ -89,13 +89,13 @@ func (app *App) Discover(ctx context.Context, operation string, query DiscoveryQ
 	}
 	statuses, err := libraryStatus(ctx, app.store.Catalog, query.Kind, ids)
 	if err != nil {
-		return wire.DiscoveryPage{}, err
+		return gen.DiscoveryPage{}, err
 	}
-	out.LibraryStatus = wire.Included
+	out.LibraryStatus = gen.Included
 	for i := range out.Results {
 		slots := statuses[out.Results[i].TmdbId]
 		if slots == nil {
-			slots = []wire.DiscoverySlotStatus{}
+			slots = []gen.DiscoverySlotStatus{}
 		}
 		out.Results[i].Library = &slots
 	}
@@ -119,8 +119,8 @@ func discoveryProblem(err error) error {
 // join is ExternalID(provider tmdb) → item (movie) or entity (series) →
 // Title → TitleSlot, with each slot's status counted over its ItemSlots
 // (DOM-090 without the released refinement). No status is stored (MET-102).
-func libraryStatus(ctx context.Context, client *ent.Client, kind metadata.EntityKind, ids []string) (map[string][]wire.DiscoverySlotStatus, error) {
-	out := map[string][]wire.DiscoverySlotStatus{}
+func libraryStatus(ctx context.Context, client *ent.Client, kind metadata.EntityKind, ids []string) (map[string][]gen.DiscoverySlotStatus, error) {
+	out := map[string][]gen.DiscoverySlotStatus{}
 	if len(ids) == 0 {
 		return out, nil
 	}
@@ -190,15 +190,15 @@ func libraryStatus(ctx context.Context, client *ent.Client, kind metadata.Entity
 				monitored = true
 			}
 		}
-		status := wire.Partial
+		status := gen.DiscoverySlotStatusStatusPartial
 		switch {
 		case covered == 0:
-			status = wire.None
+			status = gen.DiscoverySlotStatusStatusNone
 		case covered == len(items):
-			status = wire.Complete
+			status = gen.DiscoverySlotStatusStatusComplete
 		}
 		tmdbID := byTitle[slot.TitleID]
-		out[tmdbID] = append(out[tmdbID], wire.DiscoverySlotStatus{SlotId: slot.SlotDefinitionID, Monitored: monitored, Status: status})
+		out[tmdbID] = append(out[tmdbID], gen.DiscoverySlotStatus{SlotId: slot.SlotDefinitionID, Monitored: monitored, Status: status})
 	}
 	return out, nil
 }

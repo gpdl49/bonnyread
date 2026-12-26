@@ -18,7 +18,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -26,16 +25,16 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 )
 
-func submitSearchRequest(h *fulfilHarness, p httpapi.Principal, key string, target int64, seasons ...wire.LocalID) (RequestResult, error) {
+func submitSearchRequest(h *fulfilHarness, p httpapi.Principal, key string, target int64, seasons ...gen.LocalID) (RequestResult, error) {
 	h.t.Helper()
-	search, all := true, wire.RequestPresetAll
-	body := wire.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &search}
-	entityTarget := wire.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}
+	search, all := true, gen.RequestPresetAll
+	body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &search}
+	entityTarget := gen.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}
 	if len(seasons) != 0 {
 		entityTarget.ChildEntityIds = &seasons
 	}
 	h.must(body.Target.FromRequestEntityTarget(entityTarget))
-	return h.core.CreateUserRequest(httpapi.WithPrincipal(h.t.Context(), p), wire.CreateUserRequestParams{IdempotencyKey: key}, body)
+	return h.core.CreateUserRequest(httpapi.WithPrincipal(h.t.Context(), p), gen.CreateUserRequestParams{IdempotencyKey: key}, body)
 }
 
 func searchRequestID(h *fulfilHarness, res RequestResult, err error) int64 {
@@ -77,7 +76,7 @@ func TestRequestTVSearchImmediate(t *testing.T) {
 		season := strconv.FormatInt(series[1], 10)
 		res, err := submitSearchRequest(h, h.alice, "create-search", series[0], season)
 		id := searchRequestID(h, res, err)
-		if res.Body.Status != wire.Pending || !valueOf(res.Body.SearchOnFulfil) {
+		if res.Body.Status != gen.UserRequestStatusPending || !valueOf(res.Body.SearchOnFulfil) {
 			t.Fatalf("created request = %+v", res.Body)
 		}
 		replay, err := submitSearchRequest(h, h.alice, "create-search", series[0], season)
@@ -226,7 +225,7 @@ func TestRequestTVSearchDeferred(t *testing.T) {
 		before := h.effects()
 		h.run(withdrawnJob, rivertype.JobStateCancelled)
 		deferredJob = h.run(deferredJob, rivertype.JobStateScheduled)
-		h.reports(pending, wire.Waiting, wire.MetadataIncomplete)
+		h.reports(pending, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonMetadataIncomplete)
 		h.unchanged(before)
 		requestTVSearchJobs(h, 0)
 

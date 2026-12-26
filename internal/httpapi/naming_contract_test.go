@@ -56,7 +56,7 @@ func TestEventStreamDeliversNamingEvents(t *testing.T) {
 		{ID: 4, Topic: "naming", Type: "scheme.created", Data: json.RawMessage(`{"type":"scheme.created","schemeId":"ns_1","version":1}`)},
 		{ID: 5, Topic: "naming", Type: "assignment.updated", Data: json.RawMessage(`{"type":"assignment.updated","schemeId":"builtin:movie","version":1}`)},
 	}}
-	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond)
+	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

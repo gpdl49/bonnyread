@@ -6,7 +6,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -51,7 +51,7 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 	assertQuota := func(kind string, days int, limit string) {
 		t.Helper()
 		res := check(alice, "GET", mine, "", 200, "")
-		var quotas wire.RequestQuotas
+		var quotas gen.RequestQuotas
 		s.must(json.Unmarshal(res.body, &quotas))
 		actual, err := json.Marshal(quotas[kind].Limit)
 		s.must(err)
@@ -145,12 +145,12 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 	}
 	s.fails(s.send(alice, "POST", requests, target(s.series[0][1])), 403, "slot_not_requestable")
 	check(owner, "PUT", slot, `{"requestableBy":["requester"],"autoApproveFor":["requester"]}`, 200, "")
-	if created := s.ok(s.send(alice, "POST", requests, target(s.series[0][1])), 201); created.Status != wire.Approved {
+	if created := s.ok(s.send(alice, "POST", requests, target(s.series[0][1])), 201); created.Status != gen.UserRequestStatusApproved {
 		t.Fatalf("expected auto-approval, got %s", created.Status)
 	}
 	check(owner, "PUT", slot, reset, 200, defaultRights)
 	check(key, "GET", slot, "", 200, defaultRights)
-	if created := s.ok(s.send(alice, "POST", requests, target(s.series[1][1])), 201); created.Status != wire.Pending {
+	if created := s.ok(s.send(alice, "POST", requests, target(s.series[1][1])), 201); created.Status != gen.UserRequestStatusPending {
 		t.Fatalf("expected default pending status, got %s", created.Status)
 	}
 }
