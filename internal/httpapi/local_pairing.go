@@ -58,7 +58,11 @@ type LocalSetupURL struct {
 func NewLocalPairingHandler(backend LocalPairingBackend) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := rand.Text()
-		ctx := context.WithValue(r.Context(), requestIDKey, id)
+		// A pairing step runs to completion once read. net/http cancels the
+		// request context when its background read of the connection fails,
+		// which happens on the Windows named pipe while the client is still
+		// waiting for the answer. The backend bounds each call itself.
+		ctx := context.WithValue(context.WithoutCancel(r.Context()), requestIDKey, id)
 		w.Header().Set("X-Request-Id", id)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
