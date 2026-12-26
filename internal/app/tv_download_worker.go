@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -14,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 )
 
 // TV jobs use workArgs with a TVDownload ID as the target and no movie ID.
@@ -277,6 +279,9 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.Download
 			if err := notifyTVObservation(ctx, tx, updated, work.job.Args.Requester); err != nil {
 				return err
 			}
+			if err := work.app.tvGrabEnded(ctx, tx, updated); err != nil {
+				return err
+			}
 		}
 	}
 	if action == "" {
@@ -286,6 +291,42 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.Download
 	args.Action = action
 	_, err = work.app.enqueue(ctx, tx, args, delay)
 	return err
+}
+
+// tvGrabEnded handles a TV Download that just failed or was abandoned. A
+// failed grab blocklists its release (EVL-058), unless the failure is a
+// configuration gap rather than a bad release, and either way the season's
+// holds covering its episodes are re-evaluated at once, so a Fallback hold
+// replaces it without a new search (EVL-079).
+func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Download) error {
+	if after.Phase != download.PhaseFailed && after.Phase != download.PhaseAbandoned {
+		return nil
+	}
+	if after.Phase == download.PhaseFailed && !slices.Contains(tvConfigurationFailures, after.Detail) {
+		if err := blocklistDownload(ctx, tx, after, after.Detail, after.TorrentTarget != ""); err != nil {
+			return err
+		}
+	}
+	return app.resolveDownloadHolds(ctx, tx, after.ID)
+}
+
+// tvConfigurationFailures are failure details that say nothing about the
+// release: a missing or misconfigured client, or an unreachable indexer.
+var tvConfigurationFailures = []string{"protocol_unsupported", "nzb_fetch_unavailable", "torrent_fetch_unavailable",
+	"downloader_settings_unverified"}
+
+// resolveDownloadHolds re-evaluates the TV holds covering a Download's
+// target ItemSlots (EVL-079).
+func (app *App) resolveDownloadHolds(ctx context.Context, tx *store.Tx, id string) error {
+	targets, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(id)).All(ctx)
+	if err != nil {
+		return err
+	}
+	slots := make([]int64, 0, len(targets))
+	for _, target := range targets {
+		slots = append(slots, target.ItemSlotID)
+	}
+	return app.resolveTVItemSlotHolds(ctx, tx, slots...)
 }
 
 func publishTVDownload(ctx context.Context, tx *store.Tx, row *ent.Download, action string) error {

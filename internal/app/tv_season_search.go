@@ -206,7 +206,13 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 	if len(unaired) > 0 {
 		rejectTVSeasonCandidate(&decision, "EpisodeNotAired", map[string]any{"episodes": unaired})
 	}
-	if _, err := safeTVNZBURL(row, release.Download); err != nil {
+	// A torrent's link is a magnet or the indexer's own URL; the torrent
+	// client's availability is checked when the grab commits.
+	check := safeTVNZBURL
+	if release.Protocol == model.ProtocolTorrent {
+		check = safeTVTorrentURL
+	}
+	if _, err := check(row, release.Download); err != nil {
 		rejectTVSeasonCandidate(&decision, "untrusted_nzb_origin", nil)
 	}
 	return decision
