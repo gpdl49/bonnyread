@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -89,6 +90,9 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *store.M
 		return nil, err
 	}
 	e.profileGen = max(e.profileGen, e.profile.Version)
+	if e.options.Propers, err = loadPropers(ctx, client, mediasettings.MediaKindMovie); err != nil {
+		return nil, err
+	}
 	if e.compiled, err = compileProfile(ctx, client, e.profile); err != nil {
 		return nil, err
 	}

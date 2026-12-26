@@ -198,6 +198,9 @@ type MappingDataset func(*sql.Selector)
 // MediaServer is the predicate function for mediaserver builders.
 type MediaServer func(*sql.Selector)
 
+// MediaSettings is the predicate function for mediasettings builders.
+type MediaSettings func(*sql.Selector)
+
 // MediaSettingsPreset is the predicate function for mediasettingspreset builders.
 type MediaSettingsPreset func(*sql.Selector)
 

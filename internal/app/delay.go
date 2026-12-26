@@ -41,15 +41,7 @@ func loadDelayPolicy(ctx context.Context, client *ent.Client, slot string) (*eva
 	if err != nil {
 		return nil, err
 	}
-	p := link.Edges.DelayProfile
-	return &evaluate.DelayPolicy{
-		PreferredProtocol:      string(p.PreferredProtocol),
-		OnlyProtocol:           p.OnlyProtocol,
-		UsenetDelay:            time.Duration(p.UsenetDelaySeconds) * time.Second,
-		TorrentDelay:           time.Duration(p.TorrentDelaySeconds) * time.Second,
-		BypassIfHighestQuality: p.BypassIfHighestQuality, BypassIfAboveScore: p.BypassIfAboveScore,
-		BypassMinScore: p.BypassMinScore,
-	}, nil
+	return delayPolicyOf(link.Edges.DelayProfile), nil
 }
 
 func (app *App) ListDelayProfiles(ctx context.Context) (gen.DelayProfiles, error) {

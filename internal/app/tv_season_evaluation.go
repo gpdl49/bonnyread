@@ -108,8 +108,10 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled,
 		offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
 			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},
-		target:  evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, Aliases: aliases, Season: number, Pack: pack}},
-		options: evaluate.Options{Mode: evaluate.Interactive, Explain: true, Propers: evaluate.PreferAndUpgrade, Now: now},
+		target: evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, Aliases: aliases, Season: number, Pack: pack}},
+	}
+	if snapshot.options, err = tvEvaluationOptions(ctx, catalog, placement, now); err != nil {
+		return nil, err
 	}
 	snapshot.target.SizeDefinitions, err = movieSizeDefinitions(ctx, catalog)
 	if err != nil {

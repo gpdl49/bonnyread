@@ -76,6 +76,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
@@ -266,6 +267,7 @@ func checkColumn(t, c string) error {
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mappingdataset.Table:           mappingdataset.ValidColumn,
 			mediaserver.Table:              mediaserver.ValidColumn,
+			mediasettings.Table:            mediasettings.ValidColumn,
 			mediasettingspreset.Table:      mediasettingspreset.ValidColumn,
 			metadatadoc.Table:              metadatadoc.ValidColumn,
 			metadatarefresh.Table:          metadatarefresh.ValidColumn,

@@ -1,4 +1,4 @@
-h1:lOfogC19A9WvelJzD1lYioJnFoqlaev4Jqt9JGTnxng=
+h1:gk+bM1kxE9ua3pX3V0f4ZjHrmXsR56qLaCqmM6gXb+U=
 20261212161723_first_live.sql h1:67uEXS7OJ+pdLtchrJYnI0CF/x2qdm25KnQQTDI9upU=
 20261212165440_library_adoption.sql h1:RH/ZCPwsqiQIvlk8aaO9JRi68lNOzfKP2r2mKTRpGNU=
 20261214082653_naming_schemes.sql h1:LHt0sLAvICvASzVna6WAta6KJboFXaySNCd+NeE6Z4A=
@@ -94,3 +94,4 @@ h1:lOfogC19A9WvelJzD1lYioJnFoqlaev4Jqt9JGTnxng=
 20261229180000_pcd_extension_version.sql h1:8burMnnDsOSgUuZ7fnMAO5meOdp6+I0CS+2ktMISXJQ=
 20261229200000_pcd_presets.sql h1:dZZaa2ljU4J7HSnubfTuJdqf1zcZBtO5ye63inIrK8g=
 20261229210000_metadata_refresh_planner.sql h1:ZLJ0Ip1A54tzK8aysqH5Vw4B8r/GrOzrVTFoU5MNUUQ=
+20261229220000_media_settings.sql h1:D9f+/BWXI6DfuQ9lFxavD6Xw9OsTbp9iSsmDk3ivvVc=

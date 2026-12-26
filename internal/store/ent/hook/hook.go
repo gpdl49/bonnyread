@@ -777,6 +777,18 @@ func (f MediaServerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MediaServerMutation", m)
 }
 
+// The MediaSettingsFunc type is an adapter to allow the use of ordinary
+// function as MediaSettings mutator.
+type MediaSettingsFunc func(context.Context, *ent.MediaSettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MediaSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MediaSettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MediaSettingsMutation", m)
+}
+
 // The MediaSettingsPresetFunc type is an adapter to allow the use of ordinary
 // function as MediaSettingsPreset mutator.
 type MediaSettingsPresetFunc func(context.Context, *ent.MediaSettingsPresetMutation) (ent.Value, error)

@@ -67,6 +67,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
@@ -2053,6 +2054,24 @@ func init() {
 	mediaserverDescID := mediaserverFields[0].Descriptor()
 	// mediaserver.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	mediaserver.IDValidator = mediaserverDescID.Validators[0].(func(string) error)
+	mediasettingsFields := schema.MediaSettings{}.Fields()
+	_ = mediasettingsFields
+	// mediasettingsDescCreatedAt is the schema descriptor for created_at field.
+	mediasettingsDescCreatedAt := mediasettingsFields[0].Descriptor()
+	// mediasettings.DefaultCreatedAt holds the default value on creation for the created_at field.
+	mediasettings.DefaultCreatedAt = mediasettingsDescCreatedAt.Default.(func() time.Time)
+	// mediasettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	mediasettingsDescUpdatedAt := mediasettingsFields[1].Descriptor()
+	// mediasettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	mediasettings.DefaultUpdatedAt = mediasettingsDescUpdatedAt.Default.(func() time.Time)
+	// mediasettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	mediasettings.UpdateDefaultUpdatedAt = mediasettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// mediasettingsDescVersion is the schema descriptor for version field.
+	mediasettingsDescVersion := mediasettingsFields[4].Descriptor()
+	// mediasettings.DefaultVersion holds the default value on creation for the version field.
+	mediasettings.DefaultVersion = mediasettingsDescVersion.Default.(int64)
+	// mediasettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	mediasettings.VersionValidator = mediasettingsDescVersion.Validators[0].(func(int64) error)
 	mediasettingspresetFields := schema.MediaSettingsPreset{}.Fields()
 	_ = mediasettingspresetFields
 	// mediasettingspresetDescCreatedAt is the schema descriptor for created_at field.
