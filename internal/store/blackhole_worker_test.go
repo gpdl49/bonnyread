@@ -69,8 +69,8 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 			t.Fatal("foreign node constructed worker")
 		}
 		data := []byte("original")
-		bhCheck(t, w.submit(ctx, data, time.Minute))
-		if err := w.submit(ctx, data, time.Minute); !ent.IsConstraintError(err) {
+		bhCheck(t, w.submit(ctx, data, blackhole.Torrent, time.Minute))
+		if err := w.submit(ctx, data, blackhole.Torrent, time.Minute); !ent.IsConstraintError(err) {
 			t.Fatal("repeated submit", err)
 		}
 		ref := filepath.Join(config.watch.path, b.id.String()+".torrent")
@@ -283,7 +283,7 @@ func TestBlackholeWorkerProtocol(t *testing.T) {
 			if state.Phase != want || state.Baseline != (blackhole.Baseline{}) || calls != 2 {
 				t.Fatal(receipt, state, calls)
 			}
-			if err := w.submit(ctx, data, time.Minute); !ent.IsConstraintError(err) {
+			if err := w.submit(ctx, data, blackhole.Torrent, time.Minute); !ent.IsConstraintError(err) {
 				t.Fatal(err)
 			}
 			if _, err := os.Stat(filepath.Join(config.watch.path, b.id.String()+".torrent")); !errors.Is(err, os.ErrNotExist) {

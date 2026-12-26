@@ -207,6 +207,15 @@ type BlackholeClient struct {
 	Namespace     uuid.UUID `json:"namespace"`
 	WatchPin      FileID    `json:"watchPin"`
 	CompletedPin  FileID    `json:"completedPin"`
+	// MaxAgeSeconds is the max_age policy threshold (DLD-054, DLD-059):
+	// wall time since the grab. Nil means the default of 7 days; zero turns
+	// the policy off.
+	MaxAgeSeconds *int64 `json:"maxAgeSeconds,omitempty"`
+	// MaxAgeAction is notify (the default when empty) or fail.
+	MaxAgeAction string `json:"maxAgeAction,omitempty"`
+	// SaveMagnetFiles writes a magnet as <UUID>.magnet instead of
+	// rejecting it.
+	SaveMagnetFiles bool `json:"saveMagnetFiles,omitempty"`
 }
 
 // FileID is a device and inode pair.

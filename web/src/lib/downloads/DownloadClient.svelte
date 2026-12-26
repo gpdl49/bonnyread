@@ -41,6 +41,10 @@
   let watchDir = $state('');
   let completedDir = $state('');
   let settleSeconds = $state(60);
+  // The max_age threshold in hours; 0 turns it off.
+  let maxAgeHours = $state(168);
+  let maxAgeAction = $state<NonNullable<Schema['TorrentBlackholeSettings']['maxAgeAction']>>('notify');
+  let saveMagnetFiles = $state(false);
   let busy = $state(false);
   let error = $state('');
   let status = $state('');
@@ -71,6 +75,9 @@
     watchDir = value?.watchDir ?? '';
     completedDir = value?.completedDir ?? '';
     settleSeconds = value?.settleSeconds ?? 60;
+    maxAgeHours = (value?.maxAgeSeconds ?? 604800) / 3600;
+    maxAgeAction = value?.maxAgeAction ?? 'notify';
+    saveMagnetFiles = value?.saveMagnetFiles ?? false;
   }
 
   async function run(work: () => Promise<void>) {
@@ -92,7 +99,7 @@
       ? {}
       : { secret, ...(usernameLabels[mode] ? { username } : {}) };
     const connection = mode === 'blackhole'
-      ? { blackhole: { watchDir, completedDir, settleSeconds } }
+      ? { blackhole: { watchDir, completedDir, settleSeconds, maxAgeSeconds: Math.round(maxAgeHours * 3600), maxAgeAction, saveMagnetFiles } }
       : { url, ...credentials };
     settings = await read(api.PUT(endpoint, { body: { mode, seeding: body, ...connection } }));
     url = settings.url ?? '';
@@ -142,10 +149,19 @@
           </select>
         </label>
         {#if mode === 'blackhole'}
-          <p>Bonnyread writes each torrent into the watch folder as <code>&lt;download ID&gt;.torrent</code>. Your client must put the finished download into the completed folder named with that ID, as a folder or a file with an extension. The completed folder must be inside the download folder. Only this node can run the blackhole, and it needs a blackhole identity (<code>BONNYREAD_BLACKHOLE_NODE_ID</code>, <code>BONNYREAD_BLACKHOLE_NAMESPACE_ID</code>). Bonnyread never removes anything from either folder.</p>
+          <p>Bonnyread writes each torrent into the watch folder as <code>&lt;download ID&gt;.torrent</code>. Your client must put the finished download into the completed folder named with that ID, as a folder or a file with an extension. The completed folder must be inside the download folder. Only the node that saves the blackhole runs it. Bonnyread never removes anything from either folder.</p>
           <label>Watch folder <input bind:value={watchDir} required /></label>
           <label>Completed folder <input bind:value={completedDir} required /></label>
           <label>Settle time (seconds) <input type="number" min="1" max="86400" step="1" bind:value={settleSeconds} required /></label>
+          <label>Maximum age (hours, 0 for none) <input type="number" min="0" max="8760" step="any" bind:value={maxAgeHours} required /></label>
+          <label>At the maximum age
+            <select bind:value={maxAgeAction}>
+              <option value="notify">Notify once and keep waiting</option>
+              <option value="fail">Fail the download and search again</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" bind:checked={saveMagnetFiles} />
+            Save magnet links as <code>&lt;download ID&gt;.magnet</code> files</label>
         {:else}
         <label>{urlLabels[mode] ?? 'Base URL'}
           <input type="url" bind:value={url} required />

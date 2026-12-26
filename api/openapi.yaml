@@ -11989,7 +11989,7 @@ components:
     TorrentBlackholeSettings:
       type: object
       additionalProperties: false
-      description: Torrent blackhole folders (05-downloads DLD-030). Both are canonical absolute directories on the node that saves the client, which needs a provisioned blackhole identity. The completed folder must be inside the download root, and the two folders must not overlap.
+      description: Torrent blackhole folders (05-downloads DLD-030). Both are canonical absolute directories on the node that saves the client; only that node runs the blackhole. The completed folder must be inside the download root, and the two folders must not overlap.
       required:
         - watchDir
         - completedDir
@@ -12011,6 +12011,24 @@ components:
           maximum: 86400
           default: 60
           description: How long a completed entry must stay unchanged before import.
+        maxAgeSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 31536000
+          default: 604800
+          description: The `max_age` policy (05-downloads DLD-054, DLD-059). Once this long has passed since the grab without a settled entry, `maxAgeAction` applies. Zero turns the policy off.
+        maxAgeAction:
+          type: string
+          enum:
+            - notify
+            - fail
+          default: notify
+          description: '`notify` sends one "manual interaction required" notification and keeps waiting; `fail` fails the download, blocklists the release and searches again for automatic grabs. Nothing is removed from either folder.'
+        saveMagnetFiles:
+          type: boolean
+          default: false
+          description: Write a magnet release as `<Download UUID>.magnet`, a file holding the magnet URI, instead of rejecting it. The client must be set up to load magnet files from the watch folder.
     TorrentSeedingSettings:
       type: object
       additionalProperties: false

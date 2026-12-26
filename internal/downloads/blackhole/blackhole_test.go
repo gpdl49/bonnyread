@@ -290,3 +290,28 @@ func TestObserveSameSizeRewriteWithRestoredMtime(t *testing.T) {
 		t.Fatal(state)
 	}
 }
+
+func TestPublishMagnetFile(t *testing.T) {
+	root, id := tempRoot(t), uuid.New()
+	uri := []byte("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567")
+	ref, err := publishBytes(root, id, uri, Magnet)
+	must(t, err)
+	if ref != id.String()+".magnet" {
+		t.Fatal(ref)
+	}
+	got, err := root.ReadFile(ref)
+	must(t, err)
+	if !bytes.Equal(got, uri) {
+		t.Fatalf("published %q", got)
+	}
+	if _, err := root.Stat(id.String() + ".torrent"); err == nil {
+		t.Fatal("a magnet also published a torrent")
+	}
+	// A replay of the same bytes confirms the receipt.
+	if again, err := publishBytes(root, id, uri, Magnet); err != nil || again != ref {
+		t.Fatalf("replay = %q, %v", again, err)
+	}
+	if _, err := publishBytes(root, uuid.New(), uri, Kind(".nzb")); err == nil {
+		t.Fatal("published an unsupported kind")
+	}
+}

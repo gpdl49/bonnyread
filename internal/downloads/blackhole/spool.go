@@ -41,11 +41,23 @@ func Publish(watch *os.Root, id uuid.UUID, torrent io.Reader) (string, error) {
 	if len(data) == 0 || len(data) > MaxTorrentBytes {
 		return "", errors.New("torrent outside supported size")
 	}
-	return publishBytes(watch, id, data)
+	return publishBytes(watch, id, data, Torrent)
 }
 
-func publishBytes(watch *os.Root, id uuid.UUID, data []byte) (clientRef string, err error) {
-	ref := id.String() + ".torrent"
+// Kind selects the published file's extension. A magnet file holds one
+// magnet URI, for clients that watch for them.
+type Kind string
+
+const (
+	Torrent Kind = ".torrent"
+	Magnet  Kind = ".magnet"
+)
+
+func publishBytes(watch *os.Root, id uuid.UUID, data []byte, kind Kind) (clientRef string, err error) {
+	if kind != Torrent && kind != Magnet {
+		return "", errors.New("unsupported blackhole file kind")
+	}
+	ref := id.String() + string(kind)
 	claim := claimName(id)
 	receipt := receiptName(sha256.Sum256(data))
 	if err := watch.Mkdir(claim, 0700); err != nil {
