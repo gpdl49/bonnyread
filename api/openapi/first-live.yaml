@@ -90,7 +90,11 @@ paths:
         `POST /api/v1/auth/login/totp`. When TOTP is mandatory for the user
         (IAM-024) and not enrolled, returns 200 `{step: enrol-totp}` with a
         session cookie that only reaches operations marked
-        `x-allowed-before-totp` until enrolment is confirmed.
+        `x-allowed-before-totp` until enrolment is confirmed. With
+        `client: native` and a `device` (API-102), a completed sign-in returns
+        200 `{step: device, deviceCredential}` instead of a cookie; the TOTP
+        step stays the same, and a user who must first enrol TOTP gets 403
+        `totp_enrolment_required` (enrol in the browser, then sign in again).
       x-permission: public
       security: []
       requestBody:
@@ -125,6 +129,8 @@ paths:
         the current 30-second step and one step either side, and never twice.
         A recovery code is single-use. A challenge expires after five minutes
         or five failed attempts. Failures return 401 `invalid_credentials`.
+        With `client: native` and a `device` (API-102) it returns 200 with a
+        device credential instead of a cookie.
       x-permission: public
       security: []
       requestBody:
@@ -134,6 +140,12 @@ paths:
             schema:
               $ref: '#/components/schemas/LoginTotp'
       responses:
+        '200':
+          description: Signed in as a native client; the device credential is returned only here.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingClaimed'
         '204':
           description: Signed in. Sets the HttpOnly session cookie.
           headers:
@@ -408,6 +420,34 @@ paths:
                 $ref: '#/components/schemas/PairingClaimed'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/auth/native/exchange:
+    post:
+      operationId: exchangeNativeCode
+      summary: Exchange a native sign-in code for a device credential
+      description: >-
+        Completes a native OIDC sign-in (API-102). The code from the
+        `bonnyread://auth` (or loopback) redirect is single-use and valid 60
+        seconds; `codeVerifier` must match the S256 `codeChallenge` sent to
+        `start`. A wrong, used or expired code returns 401
+        `invalid_credentials` and counts against the sign-in limiter
+        (IAM-058).
+      x-permission: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NativeExchange'
+      responses:
+        '200':
+          description: The device credential, returned only here.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairingClaimed'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/auth/oidc/{slug}/start:
     get:
       operationId: startOidcSignIn
@@ -417,11 +457,24 @@ paths:
         `state` and `nonce` (IAM-031). The verifier, state and nonce travel in
         a 10-minute signed HttpOnly cookie. An unknown provider returns 404;
         a provider whose discovery fails returns 503 `provider_unavailable`
-        (IAM-032).
+        (IAM-032). Native apps (API-102, RFC 8252) add `client=native`, a
+        `redirect` of `bonnyread://auth` or a loopback
+        `http://127.0.0.1:<port>/…` URI, and an S256 `codeChallenge`. The
+        callback then redirects to `redirect` with a one-time `code` (60
+        seconds) for `POST /api/v1/auth/native/exchange`, or with `error`.
       x-permission: public
       security: []
       parameters:
         - $ref: '#/components/parameters/OidcSlug'
+        - name: client
+          in: query
+          schema: {type: string, enum: [web, native]}
+        - name: redirect
+          in: query
+          schema: {type: string, maxLength: 512}
+        - name: codeChallenge
+          in: query
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
       responses:
         '302':
           description: Redirect to the provider.
@@ -4431,14 +4484,31 @@ components:
       properties:
         username: {type: string, minLength: 1, maxLength: 128}
         password: {type: string, minLength: 1, maxLength: 1024, writeOnly: true}
+        client: {$ref: '#/components/schemas/SignInClient'}
+        device: {$ref: '#/components/schemas/PairingDevice'}
+    SignInClient:
+      type: string
+      enum: [web, native]
+      description: '`native` (with `device`) returns a device credential instead of a session cookie (API-102).'
+    NativeExchange:
+      type: object
+      additionalProperties: false
+      required: [code, codeVerifier, device]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 512, writeOnly: true}
+        codeVerifier: {type: string, pattern: '^[A-Za-z0-9._~-]{43,128}$', writeOnly: true}
+        device: {$ref: '#/components/schemas/PairingDevice'}
     LoginStep:
       type: object
       required: [step]
       properties:
-        step: {type: string, enum: [totp, enrol-totp]}
+        step: {type: string, enum: [totp, enrol-totp, device]}
         challenge:
           type: string
           description: Present with `totp`. Single-use, valid five minutes; it grants nothing else.
+        deviceCredential:
+          type: string
+          description: Present with `device` (native clients). The device bearer `brd_<id>_<secret>`, returned only here.
     LoginTotp:
       type: object
       additionalProperties: false
@@ -4447,6 +4517,8 @@ components:
         challenge: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
         code: {type: string, pattern: '^[0-9]{6}$', writeOnly: true}
         recoveryCode: {type: string, minLength: 1, maxLength: 32, writeOnly: true}
+        client: {$ref: '#/components/schemas/SignInClient'}
+        device: {$ref: '#/components/schemas/PairingDevice'}
     TotpCode:
       type: object
       additionalProperties: false

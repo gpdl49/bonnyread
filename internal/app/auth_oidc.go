@@ -123,6 +123,9 @@ type oidcLogin struct {
 	Nonce    string `json:"n"`
 	Verifier string `json:"v"`
 	Expires  int64  `json:"e"`
+	// A native sign-in's redirect URI and S256 code challenge (API-102).
+	Redirect  string `json:"r,omitempty"`
+	Challenge string `json:"c,omitempty"`
 }
 
 // oidcStateKey returns the catalog-wide HMAC key for state cookies, creating
@@ -203,6 +206,10 @@ func (app *App) oidcProviderBySlug(ctx context.Context, slug string) (*ent.OIDCP
 
 // StartOIDC begins a sign-in (F2 step 1).
 func (app *App) StartOIDC(ctx context.Context, slug string) (httpapi.OIDCStart, error) {
+	return app.startOIDC(ctx, slug, "", "")
+}
+
+func (app *App) startOIDC(ctx context.Context, slug, redirect, challenge string) (httpapi.OIDCStart, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
 	row, err := app.oidcProviderBySlug(ctx, slug)
@@ -232,7 +239,7 @@ func (app *App) StartOIDC(ctx context.Context, slug string) (httpapi.OIDCStart, 
 	}
 	expires := app.now().Add(oidcStateLifetime)
 	cookie, err := signOIDCLogin(key, oidcLogin{Provider: row.ID, State: login.State, Nonce: login.Nonce,
-		Verifier: login.Verifier, Expires: expires.Unix()})
+		Verifier: login.Verifier, Expires: expires.Unix(), Redirect: redirect, Challenge: challenge})
 	if err != nil {
 		return httpapi.OIDCStart{}, err
 	}

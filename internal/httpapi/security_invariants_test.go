@@ -52,6 +52,7 @@ var newEntryPoints = []struct{ path, body string }{
 	{"/api/v1/setup/complete", `{"username":"owner","password":"fixture testing password"}`},
 	{"/api/v1/pairing/claim", `{"secret":"pairing-secret","device":{"name":"laptop"}}`},
 	{"/api/v1/pairing/secrets", `{}`},
+	{"/api/v1/auth/native/exchange", `{"code":"c","codeVerifier":"vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv","device":{"name":"laptop"}}`},
 }
 
 func TestNewEntryPointsRejectQueryCredentials(t *testing.T) {

@@ -246,6 +246,16 @@ func (s *server) deny(ctx context.Context, operation, permission, detail string)
 // Login delegates throttling to the backend, which keeps the IAM-058
 // counters in the database and returns a Throttled error while refusing.
 func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginResponseObject, error) {
+	device, native, err := nativeDevice(req.Body.Client, req.Body.Device)
+	if err != nil {
+		return nil, err
+	}
+	var backend NativeSignInBackend
+	if native {
+		if backend, err = s.native(); err != nil {
+			return nil, err
+		}
+	}
 	session, err := s.backend.Login(ctx, req.Body.Username, deref(req.Body.Password))
 	if err != nil {
 		return nil, invalidCredentials(err)
@@ -254,14 +264,27 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 		if session.Challenge == "" || session.Token != "" {
 			return nil, errors.New("backend returned an invalid TOTP challenge")
 		}
-		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.Totp, Challenge: &session.Challenge}}, nil
+		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.LoginStepStepTotp, Challenge: &session.Challenge}}, nil
+	}
+	if native {
+		// API-102: a device credential instead of a cookie. A session
+		// limited to TOTP enrolment is not converted.
+		if session.Step == LoginStepEnrolTOTP {
+			_ = s.backend.Logout(ctx, session.Token)
+			return nil, &Problem{Status: 403, Code: "totp_enrolment_required", Detail: "Set up two-factor authentication in the browser, then sign in again."}
+		}
+		credential, err := backend.NativeDevice(ctx, session.Token, device, "password")
+		if err != nil {
+			return nil, err
+		}
+		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.LoginStepStepDevice, DeviceCredential: &credential}}, nil
 	}
 	value, err := s.sessionCookie(ctx, session)
 	if err != nil {
 		return nil, err
 	}
 	if session.Step == LoginStepEnrolTOTP {
-		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.EnrolTotp}, Headers: gen.Login200ResponseHeaders{SetCookie: &value}}, nil
+		return gen.Login200JSONResponse{Body: gen.LoginStep{Step: gen.LoginStepStepEnrolTotp}, Headers: gen.Login200ResponseHeaders{SetCookie: &value}}, nil
 	}
 	return gen.Login204Response{Headers: gen.Login204ResponseHeaders{SetCookie: &value}}, nil
 }
@@ -273,9 +296,26 @@ func (s *server) LoginTotp(ctx context.Context, req gen.LoginTotpRequestObject) 
 	if (code == "") == (recovery == "") {
 		return nil, &Problem{Status: 400, Code: "validation_failed", Detail: "Send either a code or a recovery code."}
 	}
+	device, native, err := nativeDevice(req.Body.Client, req.Body.Device)
+	if err != nil {
+		return nil, err
+	}
+	var backend NativeSignInBackend
+	if native {
+		if backend, err = s.native(); err != nil {
+			return nil, err
+		}
+	}
 	session, err := s.backend.LoginTOTP(ctx, deref(req.Body.Challenge), code, recovery)
 	if err != nil {
 		return nil, invalidCredentials(err)
+	}
+	if native {
+		credential, err := backend.NativeDevice(ctx, session.Token, device, "password")
+		if err != nil {
+			return nil, err
+		}
+		return gen.LoginTotp200JSONResponse{DeviceCredential: credential}, nil
 	}
 	value, err := s.sessionCookie(ctx, session)
 	if err != nil {

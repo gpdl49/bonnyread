@@ -83,9 +83,28 @@ func (s *server) StartOidcSignIn(ctx context.Context, req gen.StartOidcSignInReq
 	if err != nil {
 		return nil, err
 	}
-	start, err := backend.StartOIDC(ctx, req.Slug)
-	if err != nil {
-		return nil, err
+	var start OIDCStart
+	if req.Params.Client != nil && *req.Params.Client == gen.StartOidcSignInParamsClientNative {
+		// API-102: the app's redirect URI and S256 challenge.
+		native, err := s.native()
+		if err != nil {
+			return nil, err
+		}
+		redirect, ok := nativeRedirect(deref(req.Params.Redirect))
+		if !ok || !codeChallengePattern.MatchString(deref(req.Params.CodeChallenge)) {
+			return nil, &Problem{Status: 422, Code: "validation_failed", Detail: "A native sign-in needs redirect bonnyread://auth or a loopback URI, and an S256 codeChallenge."}
+		}
+		start, err = native.StartNativeOIDC(ctx, req.Slug, redirect, *req.Params.CodeChallenge)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		if req.Params.Redirect != nil || req.Params.CodeChallenge != nil {
+			return nil, &Problem{Status: 422, Code: "validation_failed", Detail: "redirect and codeChallenge are sent only with client native."}
+		}
+		if start, err = backend.StartOIDC(ctx, req.Slug); err != nil {
+			return nil, err
+		}
 	}
 	target, err := url.Parse(start.URL)
 	if err != nil || (target.Scheme != "https" && target.Scheme != "http") || target.Host == "" {
@@ -118,6 +137,11 @@ func (s *server) CompleteOidcSignIn(ctx context.Context, req gen.CompleteOidcSig
 	home := mountPath(ctx) + "/"
 	cookies := []string{s.expiredOIDCCookie(ctx)}
 	state, _ := ctx.Value(oidcCookieKey{}).(string)
+	if native, ok := s.backend.(NativeSignInBackend); ok {
+		if redirect, challenge := native.NativeOIDCRedirect(ctx, state); redirect != "" {
+			return s.completeNativeOIDC(ctx, backend, native, req, state, redirect, challenge, cookies)
+		}
+	}
 	session, err := backend.CompleteOIDC(ctx, req.Slug, state, req.Params)
 	if err == nil {
 		var value string
@@ -138,6 +162,32 @@ func (s *server) CompleteOidcSignIn(ctx context.Context, req gen.CompleteOidcSig
 		code = "invalid_credentials"
 	}
 	return oidcRedirect{location: home + "#signin-error=" + code, cookies: cookies}, nil
+}
+
+// completeNativeOIDC answers a native sign-in's callback with a redirect to
+// the app: `code` on success, `error` with a sign-in error code otherwise.
+func (s *server) completeNativeOIDC(ctx context.Context, backend OIDCBackend, native NativeSignInBackend,
+	req gen.CompleteOidcSignInRequestObject, state, redirect, challenge string, cookies []string) (gen.CompleteOidcSignInResponseObject, error) {
+	session, err := backend.CompleteOIDC(ctx, req.Slug, state, req.Params)
+	if err == nil {
+		var code string
+		if code, err = native.NativeExchangeCode(ctx, session.Token, challenge); err == nil {
+			return oidcRedirect{location: withQuery(redirect, "code", code), cookies: cookies}, nil
+		}
+	}
+	var throttled *throttledError
+	if errors.As(err, &throttled) {
+		return oidcRedirect{location: withQuery(redirect, "error", "login_throttled"), cookies: cookies}, nil
+	}
+	var p *Problem
+	if !errors.As(err, &p) || p == nil || p.Status >= 500 && p.Code != "provider_unavailable" {
+		return nil, err
+	}
+	code := p.Code
+	if !signInErrors[code] {
+		code = "invalid_credentials"
+	}
+	return oidcRedirect{location: withQuery(redirect, "error", code), cookies: cookies}, nil
 }
 
 func (s *server) ListOidcProviders(ctx context.Context, _ gen.ListOidcProvidersRequestObject) (gen.ListOidcProvidersResponseObject, error) {
