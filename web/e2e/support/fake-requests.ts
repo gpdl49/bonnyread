@@ -22,15 +22,15 @@ const advertised = {
   },
   '/api/v1/requests/{id}': { get: { operationId: 'getUserRequest', responses: { 200: {}, 304: {} } } },
   '/api/v1/requests/{id}/withdraw': { post: { operationId: 'withdrawUserRequest', responses: { 200: {} } } },
-  '/api/v1/users/me/quota': { get: { operationId: 'getMyRequestQuota', responses: { 200: {} } } }
+  '/api/v1/users/me/quota': { get: { operationId: 'getMyRequestQuota', responses: { 200: {} } } },
+  '/api/v1/users/me/request-slots/{kind}': { get: { operationId: 'listMyRequestSlots', responses: { 200: {} } } }
 } as const;
 
 /** Advertised only when `discovery` is set, so other specs see no discovery panels. */
 const discoveryAdvertised = {
   '/api/v1/discover/tv/search': { get: { operationId: 'searchRequestableTV', responses: { 200: {} } } },
   '/api/v1/discover/tv/{tmdbId}/request-target': { get: { operationId: 'getTVRequestTarget', responses: { 200: {} } } },
-  '/api/v1/discover/lists/movie/{list}': { get: { operationId: 'listMovieDiscovery', responses: { 200: {} } } },
-  '/api/v1/users/me/request-slots/{kind}': { get: { operationId: 'listMyRequestSlots', responses: { 200: {} } } }
+  '/api/v1/discover/lists/movie/{list}': { get: { operationId: 'listMovieDiscovery', responses: { 200: {} } } }
 } as const;
 
 /** TMDb answers for the discovery routes; every TV match is outside the catalog. */
@@ -73,6 +73,11 @@ export class FakeRequests {
     { id: 'movie-1080p', name: '1080p', default: true, autoApprove: false },
     { id: 'movie-2160p', name: '2160p', default: false, autoApprove: false }
   ];
+  /** The TV slots the principal may request in, default first. */
+  tvSlots: RequestSlot[] = [
+    { id: 'tv-hd', name: 'HD', default: true, autoApprove: false },
+    { id: 'tv-uhd', name: 'UHD', default: false, autoApprove: false }
+  ];
   /** The bodies of accepted and refused creates. */
   readonly createBodies: RequestSchema['CreateUserRequest'][] = [];
   private readonly versions = new Map<string, number>();
@@ -92,9 +97,14 @@ export class FakeRequests {
     });
     await page.route((url) => url.pathname.endsWith('/api/v1/users/me/quota') || /\/api\/v1\/requests(\/|$)/.test(url.pathname),
       (route) => this.handle(route));
+    await page.route((url) => /\/api\/v1\/users\/me\/request-slots\/(movie|tv)$/.test(url.pathname), (route) => {
+      const path = new URL(route.request().url()).pathname.replace(/^.*(\/api\/v1\/)/, '$1');
+      this.calls.push(`GET ${path}`);
+      const items = path.endsWith('/movie') ? this.movieSlots : this.tvSlots;
+      return route.fulfill({ json: { items } satisfies RequestSchema['RequestSlotList'] });
+    });
     if (this.discovery) {
-      await page.route((url) => url.pathname.includes('/api/v1/discover/') || url.pathname.endsWith('/api/v1/users/me/request-slots/movie'),
-        (route) => this.discover(route));
+      await page.route((url) => url.pathname.includes('/api/v1/discover/'), (route) => this.discover(route));
     }
   }
 
@@ -108,11 +118,11 @@ export class FakeRequests {
     }
     const target = path.match(/^\/api\/v1\/discover\/tv\/(\d+)\/request-target$/);
     if (target) {
-      const body: DiscoverySchema['TVRequestTarget'] = { tmdbId: target[1]!, slotId: 'tv-hd', status: 'not_in_catalog' };
+      const slotId = new URL(route.request().url()).searchParams.get('slotId') ?? '';
+      const body: DiscoverySchema['TVRequestTarget'] = this.tvSlots.some(({ id }) => id === slotId)
+        ? { tmdbId: target[1]!, slotId, status: 'not_in_catalog' }
+        : { tmdbId: target[1]!, slotId, status: 'slot_not_requestable' };
       return route.fulfill({ json: body });
-    }
-    if (path === '/api/v1/users/me/request-slots/movie') {
-      return route.fulfill({ json: { items: this.movieSlots } satisfies RequestSchema['RequestSlotList'] });
     }
     if (path.startsWith('/api/v1/discover/lists/movie/')) {
       const body: DiscoverySchema['DiscoveryPage'] = { page: 1, totalPages: 1, libraryStatus: 'withheld', results: movies };
@@ -195,7 +205,7 @@ export class FakeRequests {
     }
     this.createBodies.push(body);
     if ('provider' in body.target) return this.createExternal(route, key, raw, body, body.target);
-    if (body.preset !== 'all' || typeof body.searchOnFulfil !== 'boolean' || !('entityId' in body.target) || body.slotId !== 'tv-hd') {
+    if (body.preset !== 'all' || typeof body.searchOnFulfil !== 'boolean' || !('entityId' in body.target) || !this.tvSlots.some(({ id }) => id === body.slotId)) {
       return this.problem(route, { status: 422, code: 'validation_failed', detail: 'Only complete TV series and seasons can be requested.' });
     }
     const candidate = { target: body.target, includeSpecials: body.includeSpecials ?? false };
@@ -237,7 +247,7 @@ export class FakeRequests {
     const movie = target.mediaKind === 'movie';
     const valid = movie
       ? this.movieSlots.some(({ id }) => id === body.slotId) && body.preset === undefined && body.includeSpecials === undefined
-      : body.slotId === 'tv-hd' && body.preset === 'all' && typeof body.searchOnFulfil === 'boolean';
+      : this.tvSlots.some(({ id }) => id === body.slotId) && body.preset === 'all' && typeof body.searchOnFulfil === 'boolean';
     if (!valid) return this.problem(route, { status: 422, code: 'validation_failed', detail: 'Invalid provider request.' });
     const created: UserRequest = {
       id: String(this.nextId++), requestedBy: this.userId, target: movie ? { itemId: `9${target.id}` } : { entityId: `9${target.id}` },

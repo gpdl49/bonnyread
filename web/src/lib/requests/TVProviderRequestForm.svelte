@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RequestBook } from './requests.svelte';
   import { quotaSummary } from './requests';
+  import TVSlotPicker from './TVSlotPicker.svelte';
 
   // A series outside the TV library, requested by its TMDb id. Its seasons are
   // not known here, so only the whole series can be asked for.
@@ -21,6 +22,7 @@
   <header class="panel-head"><h2 id="tv-provider-request-title">Request {title}</h2></header>
   <form class="lookup" onsubmit={submit}>
     <p class="detail">The whole series is requested.</p>
+    <TVSlotPicker {book} fixed />
     <label><input type="checkbox" bind:checked={includeSpecials} /> Include specials</label>
     <div>
       <label><input type="checkbox" bind:checked={searchOnFulfil} aria-describedby="tv-provider-search-scope" /> Search when fulfilled</label>
@@ -31,7 +33,7 @@
     </div>
     {#if book.quota}<p class="detail">{quotaSummary(book.quota)}.</p>{/if}
     <div class="field-row">
-      <button class="button primary" disabled={book.busy !== ''}>
+      <button class="button primary" disabled={book.busy !== '' || !book.tvSlot}>
         {book.busy === `create:tmdb:tv:${tmdbId}` ? 'Submitting…' : 'Submit request'}
       </button>
     </div>

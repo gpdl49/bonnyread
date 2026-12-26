@@ -214,7 +214,7 @@ A grant without a facet includes all facets.
 
 **IAM-069** (MUST) Defaults: for the default slot of each media kind, `requestableBy = {Owner, Admin, Manager, Member, Requester}` and `autoApproveFor = {Owner, Admin, Manager, Member}`; for every other slot, `requestableBy = autoApproveFor = {Owner, Admin, Manager}`. A request is accepted only if the principal holds `request:create` in scope for the kind and holds at least one role in the slot's `requestableBy`; it is auto-approved if the principal holds a role in `autoApproveFor`. Custom roles are added to these lists explicitly.
 
-**Status (2026-12-26).** `GET /api/v1/users/me/request-slots/{kind}` lists the slots of a media kind that the caller may request (IAM-068, IAM-069), the default first, each marked `autoApprove` when the caller's roles skip approval. The web movie request picker offers those slots instead of the built-in `movie-1080p`. TV requests in the web UI still use the default `tv-hd` slot.
+**Status (2026-12-26).** `GET /api/v1/users/me/request-slots/{kind}` lists the slots of a media kind that the caller may request (IAM-068, IAM-069), the default first, each marked `autoApprove` when the caller's roles skip approval. The web movie and TV request pickers offer those slots, the default preselected, instead of the built-in `movie-1080p` and `tv-hd`; a TV discovery check answers for the chosen slot.
 
 ### Default roles
 

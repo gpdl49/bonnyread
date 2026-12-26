@@ -1,6 +1,7 @@
 <script lang="ts">
   import TVProviderRequestForm from './TVProviderRequestForm.svelte';
   import TVRequestForm from './TVRequestForm.svelte';
+  import TVSlotPicker from './TVSlotPicker.svelte';
   import type { TVDiscovery } from './discovery.svelte';
   import type { RequestBook } from './requests.svelte';
   import type { TVDiscoveryResult } from './requests';
@@ -27,6 +28,12 @@
     return result.year ? `${result.title} (${result.year})` : result.title;
   }
 
+  /** A check answers for one slot, so choosing another discards it. */
+  function slotChanged() {
+    discovery.target = undefined;
+    discovery.chosen = undefined;
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     void discovery.search(query);
@@ -37,6 +44,7 @@
   <header class="panel-head"><h2 id="tv-discovery-title">Find TV series to request</h2></header>
   <form class="lookup" onsubmit={submit}>
     <label>Series title <input type="search" bind:value={query} maxlength="200" required autocomplete="off" /></label>
+    <TVSlotPicker {book} onchange={slotChanged} />
     <div class="field-row">
       <button class="button primary" disabled={discovery.busy !== '' || !query.trim()}>
         {discovery.busy === 'search' ? 'Searching…' : 'Search TMDb'}
@@ -50,8 +58,8 @@
         {#each discovery.results as result (result.tmdbId)}
           <li class="record release" data-chosen={discovery.chosen?.tmdbId === result.tmdbId ? 'true' : undefined}>
             <div><strong>{label(result)}</strong><p class="detail">TMDb {result.tmdbId}</p></div>
-            <button type="button" class="button secondary" disabled={discovery.busy !== ''}
-              aria-label={`Check ${label(result)}`} onclick={() => discovery.check(result)}>
+            <button type="button" class="button secondary" disabled={discovery.busy !== '' || !book.tvSlot}
+              aria-label={`Check ${label(result)}`} onclick={() => book.tvSlot && discovery.check(result, book.tvSlot.id)}>
               {discovery.busy === `check:${result.tmdbId}` ? 'Checking…' : 'Check'}
             </button>
           </li>
@@ -68,7 +76,7 @@
 
 {#if details}
   {#key details.series.id}
-    <TVRequestForm {book} {details} />
+    <TVRequestForm {book} {details} fixedSlot />
   {/key}
 {:else if discovery.target?.status === 'not_in_catalog' && discovery.chosen}
   {#key discovery.chosen.tmdbId}
