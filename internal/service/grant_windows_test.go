@@ -54,9 +54,16 @@ func TestRestrictDataDir(t *testing.T) {
 	if !strings.HasPrefix(root, "O:BAD:P") {
 		t.Errorf("root %s: want owner Administrators and a protected DACL", root)
 	}
+	// SDDL abbreviates well-known SIDs (the runner may be the built-in
+	// Administrator, "LA"), so format the expected ACE the same way.
+	want, err := windows.SecurityDescriptorFromString("D:(A;OICI;" + modifyRights + ";;;" + service.String() + ")")
+	if err != nil {
+		t.Fatal(err)
+	}
+	serviceACE := strings.TrimPrefix(want.String(), "D:")
 	aces := regexp.MustCompile(`\([^)]*\)`).FindAllString(root, -1)
 	if len(aces) != 3 || !strings.Contains(root, "(A;OICI;FA;;;SY)") || !strings.Contains(root, "(A;OICI;FA;;;BA)") ||
-		!strings.Contains(root, ";;;"+service.String()+")") {
+		!strings.Contains(root, serviceACE) {
 		t.Errorf("root DACL %s", root)
 	}
 	for _, path := range []string{filepath.Dir(child), child} {
