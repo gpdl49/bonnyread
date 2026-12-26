@@ -184,20 +184,8 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 			}}}
 		}
 	}
-	target := snapshot.target
-	season := target.Season
-	// The season evaluator handles packs and ranges. Route an exact single
-	// through the strict episode evaluator with the same profile and holders.
-	for _, episode := range season.Episodes {
-		if !tv.MatchesSingleEpisode(release.Title, season.SeriesTitle, season.Season, episode.Episode) {
-			continue
-		}
-		target.Season = nil
-		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode}
-		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
-		target.Incumbents = episode.Incumbents
-		break
-	}
+	season := snapshot.target.Season
+	target := snapshot.releaseTarget(release.Title)
 	decision := snapshot.compiled.Evaluate(ctx, evaluateRelease(id, row.ID, release), target, snapshot.options)
 	if decision.Verdict != evaluate.Accept {
 		return decision
@@ -222,6 +210,27 @@ func (snapshot *tvSeasonEvaluation) evaluate(ctx context.Context, row *ent.Index
 		rejectTVSeasonCandidate(&decision, "untrusted_nzb_origin", nil)
 	}
 	return decision
+}
+
+// releaseTarget is the evaluation target of one release title. The season
+// evaluator handles packs and ranges. An exact single is routed through the
+// strict episode evaluator with the same profile and holders.
+func (snapshot *tvSeasonEvaluation) releaseTarget(releaseTitle string) evaluate.Target {
+	target := snapshot.target
+	season := target.Season
+	for _, episode := range season.Episodes {
+		if !tv.MatchesSingleEpisode(releaseTitle, season.SeriesTitle, season.Season, episode.Episode) {
+			continue
+		}
+		target.Season = nil
+		target.Episode = &evaluate.EpisodeTarget{SeriesTitle: season.SeriesTitle, Aliases: season.Aliases, Season: season.Season, Episode: episode.Episode}
+		target.RuntimeMinutes = snapshot.runtime[episode.Episode]
+		target.Incumbents = episode.Incumbents
+		// The NotMonitored gate (EVL-057) applies to automatic runs.
+		target.Monitored = episode.Monitored
+		break
+	}
+	return target
 }
 
 func rejectTVSeasonCandidate(decision *evaluate.Decision, code evaluate.Code, params map[string]any) {

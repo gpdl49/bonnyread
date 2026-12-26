@@ -37,6 +37,8 @@ type tvSeasonEvaluation struct {
 	runtime      map[int]int
 	offer        model.TVPackOffer
 	slotByNumber map[int]int64
+	itemByNumber map[int]int64 // Episode number to Item ID.
+	placement    *ent.TitleSlot
 }
 
 func loadTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time) (*tvSeasonEvaluation, error) {
@@ -105,7 +107,7 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 		return nil, err
 	}
 	snapshot := &tvSeasonEvaluation{
-		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled,
+		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled, placement: placement,
 		offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
 			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},
 		target: evaluate.Target{Season: &evaluate.SeasonTarget{SeriesTitle: series.Edges.Entity.Title, Aliases: aliases, Season: number, Pack: pack}},
@@ -126,6 +128,9 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 }
 
 func authorizeTVSeasonPlacement(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot) error {
+	if automaticTVEvaluation(ctx) {
+		return nil // The server's own grab transaction has no principal.
+	}
 	groups, err := rootLibraryGroups(ctx, catalog, []string{placement.RootFolderID})
 	if err != nil {
 		return err
@@ -185,6 +190,7 @@ func (snapshot *tvSeasonEvaluation) loadEpisodes(ctx context.Context, catalog *e
 	snapshot.runtime = make(map[int]int, len(rows))
 	slotEpisodes := make(map[int64]int, len(slots))
 	snapshot.slotByNumber = make(map[int]int64, len(slots))
+	snapshot.itemByNumber = make(map[int]int64, len(rows))
 	var eligible bool
 	var totalRuntime, knownRuntimes int
 	for _, row := range rows {
@@ -211,6 +217,7 @@ func (snapshot *tvSeasonEvaluation) loadEpisodes(ctx context.Context, catalog *e
 		}
 		eligible = eligible || episode.Monitored && episode.Aired
 		snapshot.runtime[number] = runtime
+		snapshot.itemByNumber[number] = row.ID
 		snapshot.byNumber[number] = len(season.Episodes)
 		season.Episodes = append(season.Episodes, episode)
 	}

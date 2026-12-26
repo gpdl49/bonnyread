@@ -200,6 +200,32 @@ func (_c *GrabDecisionCreate) SetNillableCreatedAt(v *time.Time) *GrabDecisionCr
 	return _c
 }
 
+// SetTitleSlotID sets the "title_slot_id" field.
+func (_c *GrabDecisionCreate) SetTitleSlotID(v int64) *GrabDecisionCreate {
+	_c.mutation.SetTitleSlotID(v)
+	return _c
+}
+
+// SetNillableTitleSlotID sets the "title_slot_id" field if the given value is not nil.
+func (_c *GrabDecisionCreate) SetNillableTitleSlotID(v *int64) *GrabDecisionCreate {
+	if v != nil {
+		_c.SetTitleSlotID(*v)
+	}
+	return _c
+}
+
+// SetItemSlotIds sets the "item_slot_ids" field.
+func (_c *GrabDecisionCreate) SetItemSlotIds(v []int64) *GrabDecisionCreate {
+	_c.mutation.SetItemSlotIds(v)
+	return _c
+}
+
+// SetGainItemSlotIds sets the "gain_item_slot_ids" field.
+func (_c *GrabDecisionCreate) SetGainItemSlotIds(v []int64) *GrabDecisionCreate {
+	_c.mutation.SetGainItemSlotIds(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *GrabDecisionCreate) SetID(v int64) *GrabDecisionCreate {
 	_c.mutation.SetID(v)
@@ -445,6 +471,18 @@ func (_c *GrabDecisionCreate) createSpec() (*GrabDecision, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(grabdecision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.TitleSlotID(); ok {
+		_spec.SetField(grabdecision.FieldTitleSlotID, field.TypeInt64, value)
+		_node.TitleSlotID = &value
+	}
+	if value, ok := _c.mutation.ItemSlotIds(); ok {
+		_spec.SetField(grabdecision.FieldItemSlotIds, field.TypeJSON, value)
+		_node.ItemSlotIds = value
+	}
+	if value, ok := _c.mutation.GainItemSlotIds(); ok {
+		_spec.SetField(grabdecision.FieldGainItemSlotIds, field.TypeJSON, value)
+		_node.GainItemSlotIds = value
 	}
 	if nodes := _c.mutation.ItemIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

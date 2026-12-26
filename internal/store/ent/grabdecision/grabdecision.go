@@ -53,6 +53,12 @@ const (
 	FieldDownloadID = "download_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldTitleSlotID holds the string denoting the title_slot_id field in the database.
+	FieldTitleSlotID = "title_slot_id"
+	// FieldItemSlotIds holds the string denoting the item_slot_ids field in the database.
+	FieldItemSlotIds = "item_slot_ids"
+	// FieldGainItemSlotIds holds the string denoting the gain_item_slot_ids field in the database.
+	FieldGainItemSlotIds = "gain_item_slot_ids"
 	// EdgeItem holds the string denoting the item edge name in mutations.
 	EdgeItem = "item"
 	// Table holds the table name of the grabdecision in the database.
@@ -88,6 +94,9 @@ var Columns = []string{
 	FieldUntil,
 	FieldDownloadID,
 	FieldCreatedAt,
+	FieldTitleSlotID,
+	FieldItemSlotIds,
+	FieldGainItemSlotIds,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -254,6 +263,11 @@ func ByDownloadID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByTitleSlotID orders the results by the title_slot_id field.
+func ByTitleSlotID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTitleSlotID, opts...).ToFunc()
 }
 
 // ByItemField orders the results by item field.

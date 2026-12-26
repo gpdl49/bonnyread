@@ -121,6 +121,14 @@ func (PendingGrab) Fields() []ent.Field {
 		field.Time("expires_at").Optional().Nillable(),
 		field.Time("created_at").Default(domainNow).Immutable(),
 		field.Time("updated_at").Default(domainNow).UpdateDefault(domainNow),
+		// A TV hold belongs to one TitleSlot and season (04-evaluation §4
+		// PendingGrab title, item_ids). item_id is then the anchor episode:
+		// the first Item of the release's payload, so (item_id, slot,
+		// release_key) stays unique per TitleSlot and release. item_ids are
+		// the ItemSlots of the payload, for invalidation (EVL-079).
+		field.Int64("title_slot_id").Optional().Nillable().Immutable(),
+		field.Int64("season_id").Optional().Nillable().Immutable(),
+		field.JSON("item_slot_ids", []int64{}).Optional(),
 	}
 }
 
@@ -135,6 +143,7 @@ func (PendingGrab) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("item_id", "slot", "release_key").Unique(),
 		index.Fields("due_at"),
+		index.Fields("title_slot_id", "season_id"),
 	}
 }
 
@@ -167,6 +176,12 @@ func (GrabDecision) Fields() []ent.Field {
 		field.Time("until").Optional().Nillable().Immutable(),
 		field.String("download_id").Optional().Nillable().Immutable(),
 		field.Time("created_at").Default(domainNow).Immutable(),
+		// TV decisions name their TitleSlot and the ItemSlots of the
+		// release's payload and gain; item_id is the anchor episode, as on
+		// PendingGrab.
+		field.Int64("title_slot_id").Optional().Nillable().Immutable(),
+		field.JSON("item_slot_ids", []int64{}).Optional().Immutable(),
+		field.JSON("gain_item_slot_ids", []int64{}).Optional().Immutable(),
 	}
 }
 
@@ -180,6 +195,7 @@ func (GrabDecision) Edges() []ent.Edge {
 func (GrabDecision) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("item_id", "slot", "created_at"),
+		index.Fields("title_slot_id", "created_at"),
 		index.Fields("release_key"),
 		index.Fields("created_at"),
 	}

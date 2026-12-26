@@ -124,7 +124,7 @@ func (app *App) resolveKindHolds(ctx context.Context, tx *store.Tx, kind mediase
 	if kind == mediasettings.MediaKindTv {
 		return app.resolveTVHolds(ctx, tx, query)
 	}
-	return app.resolveMovieHolds(ctx, tx, query)
+	return app.resolveMovieHolds(ctx, tx, query.Where(pendinggrab.TitleSlotIDIsNil()))
 }
 
 // resolveMovieHolds schedules the movie resolve job of each matching hold.
@@ -256,10 +256,4 @@ func (app *App) ReplaceTVDelaySlot(ctx context.Context, slotDefinitionID string,
 		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slotDefinitionId": slotDefinitionID})
 	})
 	return body, err
-}
-
-// resolveTVHolds schedules the TV resolve job of each matching hold. TV
-// holds are written by the TV grab transaction (tv_autograb.go).
-func (app *App) resolveTVHolds(ctx context.Context, tx *store.Tx, query *ent.PendingGrabQuery) error {
-	return nil
 }

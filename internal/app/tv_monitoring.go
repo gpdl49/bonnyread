@@ -281,6 +281,10 @@ func (app *App) setTVEpisodeMonitoring(ctx context.Context, series, episode stri
 		if !changed {
 			return nil
 		}
+		// Holds covering the episode are re-evaluated (EVL-079).
+		if err := app.resolveTVItemSlotHolds(ctx, tx, slot.ID); err != nil {
+			return err
+		}
 		return tx.Publish(ctx, "tv", "item_slot.monitoring_changed", map[string]any{
 			"type": "item_slot.monitoring_changed", "item": result.Id, "slot": slot.SlotDefinitionID,
 			"old": !result.Monitored, "new": result.Monitored, "cause": "manual", "version": slot.Version,

@@ -34839,39 +34839,45 @@ func (m *ForwardAuthSettingsMutation) ResetEdge(name string) error {
 // GrabDecisionMutation represents an operation that mutates the GrabDecision nodes in the graph.
 type GrabDecisionMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *int64
-	slot               *string
-	release_key        *string
-	indexer_id         *string
-	title              *string
-	protocol           *string
-	source             *grabdecision.Source
-	verdict            *grabdecision.Verdict
-	codes              *[]string
-	appendcodes        []string
-	findings           *[]model.EvaluationFinding
-	appendfindings     []model.EvaluationFinding
-	quality            *string
-	score              *int
-	addscore           *int
-	rank_key           *model.RankKey
-	profile_id         *int64
-	addprofile_id      *int64
-	profile_version    *int64
-	addprofile_version *int64
-	slot_version       *int64
-	addslot_version    *int64
-	until              *time.Time
-	download_id        *string
-	created_at         *time.Time
-	clearedFields      map[string]struct{}
-	item               *int64
-	cleareditem        bool
-	done               bool
-	oldValue           func(context.Context) (*GrabDecision, error)
-	predicates         []predicate.GrabDecision
+	op                       Op
+	typ                      string
+	id                       *int64
+	slot                     *string
+	release_key              *string
+	indexer_id               *string
+	title                    *string
+	protocol                 *string
+	source                   *grabdecision.Source
+	verdict                  *grabdecision.Verdict
+	codes                    *[]string
+	appendcodes              []string
+	findings                 *[]model.EvaluationFinding
+	appendfindings           []model.EvaluationFinding
+	quality                  *string
+	score                    *int
+	addscore                 *int
+	rank_key                 *model.RankKey
+	profile_id               *int64
+	addprofile_id            *int64
+	profile_version          *int64
+	addprofile_version       *int64
+	slot_version             *int64
+	addslot_version          *int64
+	until                    *time.Time
+	download_id              *string
+	created_at               *time.Time
+	title_slot_id            *int64
+	addtitle_slot_id         *int64
+	item_slot_ids            *[]int64
+	appenditem_slot_ids      []int64
+	gain_item_slot_ids       *[]int64
+	appendgain_item_slot_ids []int64
+	clearedFields            map[string]struct{}
+	item                     *int64
+	cleareditem              bool
+	done                     bool
+	oldValue                 func(context.Context) (*GrabDecision, error)
+	predicates               []predicate.GrabDecision
 }
 
 var _ ent.Mutation = (*GrabDecisionMutation)(nil)
@@ -35839,6 +35845,206 @@ func (m *GrabDecisionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// SetTitleSlotID sets the "title_slot_id" field.
+func (m *GrabDecisionMutation) SetTitleSlotID(i int64) {
+	m.title_slot_id = &i
+	m.addtitle_slot_id = nil
+}
+
+// TitleSlotID returns the value of the "title_slot_id" field in the mutation.
+func (m *GrabDecisionMutation) TitleSlotID() (r int64, exists bool) {
+	v := m.title_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitleSlotID returns the old "title_slot_id" field's value of the GrabDecision entity.
+// If the GrabDecision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GrabDecisionMutation) OldTitleSlotID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitleSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitleSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitleSlotID: %w", err)
+	}
+	return oldValue.TitleSlotID, nil
+}
+
+// AddTitleSlotID adds i to the "title_slot_id" field.
+func (m *GrabDecisionMutation) AddTitleSlotID(i int64) {
+	if m.addtitle_slot_id != nil {
+		*m.addtitle_slot_id += i
+	} else {
+		m.addtitle_slot_id = &i
+	}
+}
+
+// AddedTitleSlotID returns the value that was added to the "title_slot_id" field in this mutation.
+func (m *GrabDecisionMutation) AddedTitleSlotID() (r int64, exists bool) {
+	v := m.addtitle_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTitleSlotID clears the value of the "title_slot_id" field.
+func (m *GrabDecisionMutation) ClearTitleSlotID() {
+	m.title_slot_id = nil
+	m.addtitle_slot_id = nil
+	m.clearedFields[grabdecision.FieldTitleSlotID] = struct{}{}
+}
+
+// TitleSlotIDCleared returns if the "title_slot_id" field was cleared in this mutation.
+func (m *GrabDecisionMutation) TitleSlotIDCleared() bool {
+	_, ok := m.clearedFields[grabdecision.FieldTitleSlotID]
+	return ok
+}
+
+// ResetTitleSlotID resets all changes to the "title_slot_id" field.
+func (m *GrabDecisionMutation) ResetTitleSlotID() {
+	m.title_slot_id = nil
+	m.addtitle_slot_id = nil
+	delete(m.clearedFields, grabdecision.FieldTitleSlotID)
+}
+
+// SetItemSlotIds sets the "item_slot_ids" field.
+func (m *GrabDecisionMutation) SetItemSlotIds(i []int64) {
+	m.item_slot_ids = &i
+	m.appenditem_slot_ids = nil
+}
+
+// ItemSlotIds returns the value of the "item_slot_ids" field in the mutation.
+func (m *GrabDecisionMutation) ItemSlotIds() (r []int64, exists bool) {
+	v := m.item_slot_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemSlotIds returns the old "item_slot_ids" field's value of the GrabDecision entity.
+// If the GrabDecision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GrabDecisionMutation) OldItemSlotIds(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemSlotIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemSlotIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemSlotIds: %w", err)
+	}
+	return oldValue.ItemSlotIds, nil
+}
+
+// AppendItemSlotIds adds i to the "item_slot_ids" field.
+func (m *GrabDecisionMutation) AppendItemSlotIds(i []int64) {
+	m.appenditem_slot_ids = append(m.appenditem_slot_ids, i...)
+}
+
+// AppendedItemSlotIds returns the list of values that were appended to the "item_slot_ids" field in this mutation.
+func (m *GrabDecisionMutation) AppendedItemSlotIds() ([]int64, bool) {
+	if len(m.appenditem_slot_ids) == 0 {
+		return nil, false
+	}
+	return m.appenditem_slot_ids, true
+}
+
+// ClearItemSlotIds clears the value of the "item_slot_ids" field.
+func (m *GrabDecisionMutation) ClearItemSlotIds() {
+	m.item_slot_ids = nil
+	m.appenditem_slot_ids = nil
+	m.clearedFields[grabdecision.FieldItemSlotIds] = struct{}{}
+}
+
+// ItemSlotIdsCleared returns if the "item_slot_ids" field was cleared in this mutation.
+func (m *GrabDecisionMutation) ItemSlotIdsCleared() bool {
+	_, ok := m.clearedFields[grabdecision.FieldItemSlotIds]
+	return ok
+}
+
+// ResetItemSlotIds resets all changes to the "item_slot_ids" field.
+func (m *GrabDecisionMutation) ResetItemSlotIds() {
+	m.item_slot_ids = nil
+	m.appenditem_slot_ids = nil
+	delete(m.clearedFields, grabdecision.FieldItemSlotIds)
+}
+
+// SetGainItemSlotIds sets the "gain_item_slot_ids" field.
+func (m *GrabDecisionMutation) SetGainItemSlotIds(i []int64) {
+	m.gain_item_slot_ids = &i
+	m.appendgain_item_slot_ids = nil
+}
+
+// GainItemSlotIds returns the value of the "gain_item_slot_ids" field in the mutation.
+func (m *GrabDecisionMutation) GainItemSlotIds() (r []int64, exists bool) {
+	v := m.gain_item_slot_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGainItemSlotIds returns the old "gain_item_slot_ids" field's value of the GrabDecision entity.
+// If the GrabDecision object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GrabDecisionMutation) OldGainItemSlotIds(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGainItemSlotIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGainItemSlotIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGainItemSlotIds: %w", err)
+	}
+	return oldValue.GainItemSlotIds, nil
+}
+
+// AppendGainItemSlotIds adds i to the "gain_item_slot_ids" field.
+func (m *GrabDecisionMutation) AppendGainItemSlotIds(i []int64) {
+	m.appendgain_item_slot_ids = append(m.appendgain_item_slot_ids, i...)
+}
+
+// AppendedGainItemSlotIds returns the list of values that were appended to the "gain_item_slot_ids" field in this mutation.
+func (m *GrabDecisionMutation) AppendedGainItemSlotIds() ([]int64, bool) {
+	if len(m.appendgain_item_slot_ids) == 0 {
+		return nil, false
+	}
+	return m.appendgain_item_slot_ids, true
+}
+
+// ClearGainItemSlotIds clears the value of the "gain_item_slot_ids" field.
+func (m *GrabDecisionMutation) ClearGainItemSlotIds() {
+	m.gain_item_slot_ids = nil
+	m.appendgain_item_slot_ids = nil
+	m.clearedFields[grabdecision.FieldGainItemSlotIds] = struct{}{}
+}
+
+// GainItemSlotIdsCleared returns if the "gain_item_slot_ids" field was cleared in this mutation.
+func (m *GrabDecisionMutation) GainItemSlotIdsCleared() bool {
+	_, ok := m.clearedFields[grabdecision.FieldGainItemSlotIds]
+	return ok
+}
+
+// ResetGainItemSlotIds resets all changes to the "gain_item_slot_ids" field.
+func (m *GrabDecisionMutation) ResetGainItemSlotIds() {
+	m.gain_item_slot_ids = nil
+	m.appendgain_item_slot_ids = nil
+	delete(m.clearedFields, grabdecision.FieldGainItemSlotIds)
+}
+
 // ClearItem clears the "item" edge to the Item entity.
 func (m *GrabDecisionMutation) ClearItem() {
 	m.cleareditem = true
@@ -35900,7 +36106,7 @@ func (m *GrabDecisionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GrabDecisionMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 22)
 	if m.item != nil {
 		fields = append(fields, grabdecision.FieldItemID)
 	}
@@ -35958,6 +36164,15 @@ func (m *GrabDecisionMutation) Fields() []string {
 	if m.created_at != nil {
 		fields = append(fields, grabdecision.FieldCreatedAt)
 	}
+	if m.title_slot_id != nil {
+		fields = append(fields, grabdecision.FieldTitleSlotID)
+	}
+	if m.item_slot_ids != nil {
+		fields = append(fields, grabdecision.FieldItemSlotIds)
+	}
+	if m.gain_item_slot_ids != nil {
+		fields = append(fields, grabdecision.FieldGainItemSlotIds)
+	}
 	return fields
 }
 
@@ -36004,6 +36219,12 @@ func (m *GrabDecisionMutation) Field(name string) (ent.Value, bool) {
 		return m.DownloadID()
 	case grabdecision.FieldCreatedAt:
 		return m.CreatedAt()
+	case grabdecision.FieldTitleSlotID:
+		return m.TitleSlotID()
+	case grabdecision.FieldItemSlotIds:
+		return m.ItemSlotIds()
+	case grabdecision.FieldGainItemSlotIds:
+		return m.GainItemSlotIds()
 	}
 	return nil, false
 }
@@ -36051,6 +36272,12 @@ func (m *GrabDecisionMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldDownloadID(ctx)
 	case grabdecision.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case grabdecision.FieldTitleSlotID:
+		return m.OldTitleSlotID(ctx)
+	case grabdecision.FieldItemSlotIds:
+		return m.OldItemSlotIds(ctx)
+	case grabdecision.FieldGainItemSlotIds:
+		return m.OldGainItemSlotIds(ctx)
 	}
 	return nil, fmt.Errorf("unknown GrabDecision field %s", name)
 }
@@ -36193,6 +36420,27 @@ func (m *GrabDecisionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCreatedAt(v)
 		return nil
+	case grabdecision.FieldTitleSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitleSlotID(v)
+		return nil
+	case grabdecision.FieldItemSlotIds:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemSlotIds(v)
+		return nil
+	case grabdecision.FieldGainItemSlotIds:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGainItemSlotIds(v)
+		return nil
 	}
 	return fmt.Errorf("unknown GrabDecision field %s", name)
 }
@@ -36213,6 +36461,9 @@ func (m *GrabDecisionMutation) AddedFields() []string {
 	if m.addslot_version != nil {
 		fields = append(fields, grabdecision.FieldSlotVersion)
 	}
+	if m.addtitle_slot_id != nil {
+		fields = append(fields, grabdecision.FieldTitleSlotID)
+	}
 	return fields
 }
 
@@ -36229,6 +36480,8 @@ func (m *GrabDecisionMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedProfileVersion()
 	case grabdecision.FieldSlotVersion:
 		return m.AddedSlotVersion()
+	case grabdecision.FieldTitleSlotID:
+		return m.AddedTitleSlotID()
 	}
 	return nil, false
 }
@@ -36266,6 +36519,13 @@ func (m *GrabDecisionMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddSlotVersion(v)
 		return nil
+	case grabdecision.FieldTitleSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTitleSlotID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown GrabDecision numeric field %s", name)
 }
@@ -36288,6 +36548,15 @@ func (m *GrabDecisionMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(grabdecision.FieldDownloadID) {
 		fields = append(fields, grabdecision.FieldDownloadID)
+	}
+	if m.FieldCleared(grabdecision.FieldTitleSlotID) {
+		fields = append(fields, grabdecision.FieldTitleSlotID)
+	}
+	if m.FieldCleared(grabdecision.FieldItemSlotIds) {
+		fields = append(fields, grabdecision.FieldItemSlotIds)
+	}
+	if m.FieldCleared(grabdecision.FieldGainItemSlotIds) {
+		fields = append(fields, grabdecision.FieldGainItemSlotIds)
 	}
 	return fields
 }
@@ -36317,6 +36586,15 @@ func (m *GrabDecisionMutation) ClearField(name string) error {
 		return nil
 	case grabdecision.FieldDownloadID:
 		m.ClearDownloadID()
+		return nil
+	case grabdecision.FieldTitleSlotID:
+		m.ClearTitleSlotID()
+		return nil
+	case grabdecision.FieldItemSlotIds:
+		m.ClearItemSlotIds()
+		return nil
+	case grabdecision.FieldGainItemSlotIds:
+		m.ClearGainItemSlotIds()
 		return nil
 	}
 	return fmt.Errorf("unknown GrabDecision nullable field %s", name)
@@ -36382,6 +36660,15 @@ func (m *GrabDecisionMutation) ResetField(name string) error {
 		return nil
 	case grabdecision.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case grabdecision.FieldTitleSlotID:
+		m.ResetTitleSlotID()
+		return nil
+	case grabdecision.FieldItemSlotIds:
+		m.ResetItemSlotIds()
+		return nil
+	case grabdecision.FieldGainItemSlotIds:
+		m.ResetGainItemSlotIds()
 		return nil
 	}
 	return fmt.Errorf("unknown GrabDecision field %s", name)
@@ -85741,29 +86028,35 @@ func (m *PcdTreeFileMutation) ResetEdge(name string) error {
 // PendingGrabMutation represents an operation that mutates the PendingGrab nodes in the graph.
 type PendingGrabMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *int64
-	slot          *string
-	release_key   *string
-	indexer_id    *string
-	title         *string
-	release       *acquisition.Release
-	source        *pendinggrab.Source
-	reason        *pendinggrab.Reason
-	reason_params *map[string]interface{}
-	first_seen_at *time.Time
-	window_start  *time.Time
-	due_at        *time.Time
-	expires_at    *time.Time
-	created_at    *time.Time
-	updated_at    *time.Time
-	clearedFields map[string]struct{}
-	item          *int64
-	cleareditem   bool
-	done          bool
-	oldValue      func(context.Context) (*PendingGrab, error)
-	predicates    []predicate.PendingGrab
+	op                  Op
+	typ                 string
+	id                  *int64
+	slot                *string
+	release_key         *string
+	indexer_id          *string
+	title               *string
+	release             *acquisition.Release
+	source              *pendinggrab.Source
+	reason              *pendinggrab.Reason
+	reason_params       *map[string]interface{}
+	first_seen_at       *time.Time
+	window_start        *time.Time
+	due_at              *time.Time
+	expires_at          *time.Time
+	created_at          *time.Time
+	updated_at          *time.Time
+	title_slot_id       *int64
+	addtitle_slot_id    *int64
+	season_id           *int64
+	addseason_id        *int64
+	item_slot_ids       *[]int64
+	appenditem_slot_ids []int64
+	clearedFields       map[string]struct{}
+	item                *int64
+	cleareditem         bool
+	done                bool
+	oldValue            func(context.Context) (*PendingGrab, error)
+	predicates          []predicate.PendingGrab
 }
 
 var _ ent.Mutation = (*PendingGrabMutation)(nil)
@@ -86436,6 +86729,211 @@ func (m *PendingGrabMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// SetTitleSlotID sets the "title_slot_id" field.
+func (m *PendingGrabMutation) SetTitleSlotID(i int64) {
+	m.title_slot_id = &i
+	m.addtitle_slot_id = nil
+}
+
+// TitleSlotID returns the value of the "title_slot_id" field in the mutation.
+func (m *PendingGrabMutation) TitleSlotID() (r int64, exists bool) {
+	v := m.title_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitleSlotID returns the old "title_slot_id" field's value of the PendingGrab entity.
+// If the PendingGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PendingGrabMutation) OldTitleSlotID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitleSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitleSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitleSlotID: %w", err)
+	}
+	return oldValue.TitleSlotID, nil
+}
+
+// AddTitleSlotID adds i to the "title_slot_id" field.
+func (m *PendingGrabMutation) AddTitleSlotID(i int64) {
+	if m.addtitle_slot_id != nil {
+		*m.addtitle_slot_id += i
+	} else {
+		m.addtitle_slot_id = &i
+	}
+}
+
+// AddedTitleSlotID returns the value that was added to the "title_slot_id" field in this mutation.
+func (m *PendingGrabMutation) AddedTitleSlotID() (r int64, exists bool) {
+	v := m.addtitle_slot_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTitleSlotID clears the value of the "title_slot_id" field.
+func (m *PendingGrabMutation) ClearTitleSlotID() {
+	m.title_slot_id = nil
+	m.addtitle_slot_id = nil
+	m.clearedFields[pendinggrab.FieldTitleSlotID] = struct{}{}
+}
+
+// TitleSlotIDCleared returns if the "title_slot_id" field was cleared in this mutation.
+func (m *PendingGrabMutation) TitleSlotIDCleared() bool {
+	_, ok := m.clearedFields[pendinggrab.FieldTitleSlotID]
+	return ok
+}
+
+// ResetTitleSlotID resets all changes to the "title_slot_id" field.
+func (m *PendingGrabMutation) ResetTitleSlotID() {
+	m.title_slot_id = nil
+	m.addtitle_slot_id = nil
+	delete(m.clearedFields, pendinggrab.FieldTitleSlotID)
+}
+
+// SetSeasonID sets the "season_id" field.
+func (m *PendingGrabMutation) SetSeasonID(i int64) {
+	m.season_id = &i
+	m.addseason_id = nil
+}
+
+// SeasonID returns the value of the "season_id" field in the mutation.
+func (m *PendingGrabMutation) SeasonID() (r int64, exists bool) {
+	v := m.season_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeasonID returns the old "season_id" field's value of the PendingGrab entity.
+// If the PendingGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PendingGrabMutation) OldSeasonID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeasonID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeasonID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeasonID: %w", err)
+	}
+	return oldValue.SeasonID, nil
+}
+
+// AddSeasonID adds i to the "season_id" field.
+func (m *PendingGrabMutation) AddSeasonID(i int64) {
+	if m.addseason_id != nil {
+		*m.addseason_id += i
+	} else {
+		m.addseason_id = &i
+	}
+}
+
+// AddedSeasonID returns the value that was added to the "season_id" field in this mutation.
+func (m *PendingGrabMutation) AddedSeasonID() (r int64, exists bool) {
+	v := m.addseason_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSeasonID clears the value of the "season_id" field.
+func (m *PendingGrabMutation) ClearSeasonID() {
+	m.season_id = nil
+	m.addseason_id = nil
+	m.clearedFields[pendinggrab.FieldSeasonID] = struct{}{}
+}
+
+// SeasonIDCleared returns if the "season_id" field was cleared in this mutation.
+func (m *PendingGrabMutation) SeasonIDCleared() bool {
+	_, ok := m.clearedFields[pendinggrab.FieldSeasonID]
+	return ok
+}
+
+// ResetSeasonID resets all changes to the "season_id" field.
+func (m *PendingGrabMutation) ResetSeasonID() {
+	m.season_id = nil
+	m.addseason_id = nil
+	delete(m.clearedFields, pendinggrab.FieldSeasonID)
+}
+
+// SetItemSlotIds sets the "item_slot_ids" field.
+func (m *PendingGrabMutation) SetItemSlotIds(i []int64) {
+	m.item_slot_ids = &i
+	m.appenditem_slot_ids = nil
+}
+
+// ItemSlotIds returns the value of the "item_slot_ids" field in the mutation.
+func (m *PendingGrabMutation) ItemSlotIds() (r []int64, exists bool) {
+	v := m.item_slot_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemSlotIds returns the old "item_slot_ids" field's value of the PendingGrab entity.
+// If the PendingGrab object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PendingGrabMutation) OldItemSlotIds(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemSlotIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemSlotIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemSlotIds: %w", err)
+	}
+	return oldValue.ItemSlotIds, nil
+}
+
+// AppendItemSlotIds adds i to the "item_slot_ids" field.
+func (m *PendingGrabMutation) AppendItemSlotIds(i []int64) {
+	m.appenditem_slot_ids = append(m.appenditem_slot_ids, i...)
+}
+
+// AppendedItemSlotIds returns the list of values that were appended to the "item_slot_ids" field in this mutation.
+func (m *PendingGrabMutation) AppendedItemSlotIds() ([]int64, bool) {
+	if len(m.appenditem_slot_ids) == 0 {
+		return nil, false
+	}
+	return m.appenditem_slot_ids, true
+}
+
+// ClearItemSlotIds clears the value of the "item_slot_ids" field.
+func (m *PendingGrabMutation) ClearItemSlotIds() {
+	m.item_slot_ids = nil
+	m.appenditem_slot_ids = nil
+	m.clearedFields[pendinggrab.FieldItemSlotIds] = struct{}{}
+}
+
+// ItemSlotIdsCleared returns if the "item_slot_ids" field was cleared in this mutation.
+func (m *PendingGrabMutation) ItemSlotIdsCleared() bool {
+	_, ok := m.clearedFields[pendinggrab.FieldItemSlotIds]
+	return ok
+}
+
+// ResetItemSlotIds resets all changes to the "item_slot_ids" field.
+func (m *PendingGrabMutation) ResetItemSlotIds() {
+	m.item_slot_ids = nil
+	m.appenditem_slot_ids = nil
+	delete(m.clearedFields, pendinggrab.FieldItemSlotIds)
+}
+
 // ClearItem clears the "item" edge to the Item entity.
 func (m *PendingGrabMutation) ClearItem() {
 	m.cleareditem = true
@@ -86497,7 +86995,7 @@ func (m *PendingGrabMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PendingGrabMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 18)
 	if m.item != nil {
 		fields = append(fields, pendinggrab.FieldItemID)
 	}
@@ -86543,6 +87041,15 @@ func (m *PendingGrabMutation) Fields() []string {
 	if m.updated_at != nil {
 		fields = append(fields, pendinggrab.FieldUpdatedAt)
 	}
+	if m.title_slot_id != nil {
+		fields = append(fields, pendinggrab.FieldTitleSlotID)
+	}
+	if m.season_id != nil {
+		fields = append(fields, pendinggrab.FieldSeasonID)
+	}
+	if m.item_slot_ids != nil {
+		fields = append(fields, pendinggrab.FieldItemSlotIds)
+	}
 	return fields
 }
 
@@ -86581,6 +87088,12 @@ func (m *PendingGrabMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case pendinggrab.FieldUpdatedAt:
 		return m.UpdatedAt()
+	case pendinggrab.FieldTitleSlotID:
+		return m.TitleSlotID()
+	case pendinggrab.FieldSeasonID:
+		return m.SeasonID()
+	case pendinggrab.FieldItemSlotIds:
+		return m.ItemSlotIds()
 	}
 	return nil, false
 }
@@ -86620,6 +87133,12 @@ func (m *PendingGrabMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldCreatedAt(ctx)
 	case pendinggrab.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
+	case pendinggrab.FieldTitleSlotID:
+		return m.OldTitleSlotID(ctx)
+	case pendinggrab.FieldSeasonID:
+		return m.OldSeasonID(ctx)
+	case pendinggrab.FieldItemSlotIds:
+		return m.OldItemSlotIds(ctx)
 	}
 	return nil, fmt.Errorf("unknown PendingGrab field %s", name)
 }
@@ -86734,6 +87253,27 @@ func (m *PendingGrabMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetUpdatedAt(v)
 		return nil
+	case pendinggrab.FieldTitleSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitleSlotID(v)
+		return nil
+	case pendinggrab.FieldSeasonID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeasonID(v)
+		return nil
+	case pendinggrab.FieldItemSlotIds:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemSlotIds(v)
+		return nil
 	}
 	return fmt.Errorf("unknown PendingGrab field %s", name)
 }
@@ -86742,6 +87282,12 @@ func (m *PendingGrabMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *PendingGrabMutation) AddedFields() []string {
 	var fields []string
+	if m.addtitle_slot_id != nil {
+		fields = append(fields, pendinggrab.FieldTitleSlotID)
+	}
+	if m.addseason_id != nil {
+		fields = append(fields, pendinggrab.FieldSeasonID)
+	}
 	return fields
 }
 
@@ -86750,6 +87296,10 @@ func (m *PendingGrabMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *PendingGrabMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case pendinggrab.FieldTitleSlotID:
+		return m.AddedTitleSlotID()
+	case pendinggrab.FieldSeasonID:
+		return m.AddedSeasonID()
 	}
 	return nil, false
 }
@@ -86759,6 +87309,20 @@ func (m *PendingGrabMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *PendingGrabMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case pendinggrab.FieldTitleSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTitleSlotID(v)
+		return nil
+	case pendinggrab.FieldSeasonID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSeasonID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown PendingGrab numeric field %s", name)
 }
@@ -86772,6 +87336,15 @@ func (m *PendingGrabMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(pendinggrab.FieldExpiresAt) {
 		fields = append(fields, pendinggrab.FieldExpiresAt)
+	}
+	if m.FieldCleared(pendinggrab.FieldTitleSlotID) {
+		fields = append(fields, pendinggrab.FieldTitleSlotID)
+	}
+	if m.FieldCleared(pendinggrab.FieldSeasonID) {
+		fields = append(fields, pendinggrab.FieldSeasonID)
+	}
+	if m.FieldCleared(pendinggrab.FieldItemSlotIds) {
+		fields = append(fields, pendinggrab.FieldItemSlotIds)
 	}
 	return fields
 }
@@ -86792,6 +87365,15 @@ func (m *PendingGrabMutation) ClearField(name string) error {
 		return nil
 	case pendinggrab.FieldExpiresAt:
 		m.ClearExpiresAt()
+		return nil
+	case pendinggrab.FieldTitleSlotID:
+		m.ClearTitleSlotID()
+		return nil
+	case pendinggrab.FieldSeasonID:
+		m.ClearSeasonID()
+		return nil
+	case pendinggrab.FieldItemSlotIds:
+		m.ClearItemSlotIds()
 		return nil
 	}
 	return fmt.Errorf("unknown PendingGrab nullable field %s", name)
@@ -86845,6 +87427,15 @@ func (m *PendingGrabMutation) ResetField(name string) error {
 		return nil
 	case pendinggrab.FieldUpdatedAt:
 		m.ResetUpdatedAt()
+		return nil
+	case pendinggrab.FieldTitleSlotID:
+		m.ResetTitleSlotID()
+		return nil
+	case pendinggrab.FieldSeasonID:
+		m.ResetSeasonID()
+		return nil
+	case pendinggrab.FieldItemSlotIds:
+		m.ResetItemSlotIds()
 		return nil
 	}
 	return fmt.Errorf("unknown PendingGrab field %s", name)

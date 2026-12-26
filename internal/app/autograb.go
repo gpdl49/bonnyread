@@ -434,6 +434,7 @@ type pendingResolveWorker struct {
 
 func (app *App) addAutograbWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &pendingResolveWorker{app: app})
+	river.AddWorker(workers, &tvPendingResolveWorker{app: app})
 }
 
 // Work re-evaluates the slot's holds on the current state and commits the
