@@ -58,7 +58,9 @@ const (
 	scanTriggerSchedule = "schedule"
 	scanTriggerWatcher  = "watcher"
 	scanTriggerTakeover = "watcher_takeover"
-	scanModeSchedule    = "schedule"
+	// scanTriggerLibraryImport rescans a folder a library import adopted.
+	scanTriggerLibraryImport = "library_import"
+	scanModeSchedule         = "schedule"
 )
 
 type scanArgs struct {

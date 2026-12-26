@@ -22,6 +22,7 @@
   import Plugins from '$lib/plugins/Plugins.svelte';
   import HealthPanel from '$lib/health/HealthPanel.svelte';
   import LibraryScans from '$lib/library/LibraryScans.svelte';
+  import TVLibraryImport from '$lib/library/TVLibraryImport.svelte';
   import NamingPage from '$lib/naming/NamingPage.svelte';
   import ProfilesPage from '$lib/profiles/ProfilesPage.svelte';
   import ReleaseEvaluation from '$lib/profiles/ReleaseEvaluation.svelte';
@@ -679,6 +680,7 @@
           <ForwardAuthSettings principal={security.principal} />
           <MediaServers principal={security.principal} />
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
+          {#if can(security.principal, 'library:read')}<TVLibraryImport principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">
             <header class="panel-head"><h2 id="jobs-title">Jobs</h2></header>

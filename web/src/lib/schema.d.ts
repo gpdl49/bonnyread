@@ -1666,6 +1666,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/library-import/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List TV library import proposals for unmapped folders
+         * @description One proposal per folder of a TV root that the last scan found outside every series folder (06-import.md IMP-084). Each proposal carries the series title and year parsed from the folder name and the ids declared in a `tvshow.nfo` or `.plexmatch` in the folder. A proposal with an id (`external_id`) is pre-selected; a title-only proposal must be confirmed by choosing a series from the TV metadata search. Reading a proposal never writes to the root.
+         */
+        get: operations["listTVLibraryImportProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv/library-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adopt an existing TV series folder in place
+         * @description Adds the chosen series to the catalog if needed and places it in the existing folder without moving anything (IMP-084, IMP-085): the series' TitleSlot path is set to the folder, and every video whose name identifies episodes of the series is recorded with `source=library_import` and `transfer=in_place`. Subtitles are adopted as managed extras, NFO and images as unmanaged extras (IMP-086). Videos that identify no episode, or episodes that already have a file, stay unmapped. Adoption records a `disk_import` Intent and never changes episode monitoring; newly linked episodes get unmonitored slots. Renaming to the naming scheme is a separate, explicit rename plan. Repeating a confirmation for the same folder and series returns the current result. A series already placed in another folder returns 409 `tv_series_placed`.
+         */
+        post: operations["confirmTVLibraryImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library-groups": {
         parameters: {
             query?: never;
@@ -6252,6 +6292,55 @@ export interface components {
              */
             deleteAfter: string;
         };
+        TVLibraryImportProposal: {
+            rootId: string;
+            /** @description The root-relative folder that would become the series folder. */
+            folder: string;
+            /** @description The series title from the folder's metadata, else from its name. */
+            title: string;
+            year?: number;
+            /**
+             * @description `external_id`: the folder declares a TVDB or TMDb id, pre-selected as `metadataId`. `title_only`: only a title is known; confirm a series chosen from the TV metadata search. `ambiguous`: the metadata declares conflicting ids. `unmatched`: nothing usable.
+             * @enum {string}
+             */
+            match: "external_id" | "title_only" | "ambiguous" | "unmatched";
+            /** @description The pre-selected series, `tvdb:<id>` or `tmdb:<id>`. */
+            metadataId?: string;
+            /** @description The catalog series with that id, when it is already in the catalog. */
+            seriesId?: string;
+            externalIds?: string[];
+            videoFiles: number;
+            /** @description Problems reading the folder's metadata, for example `invalid_metadata`. */
+            issues?: string[];
+        };
+        TVLibraryImportProposals: {
+            proposals: components["schemas"]["TVLibraryImportProposal"][];
+        };
+        TVLibraryImportConfirmation: {
+            rootId: string;
+            folder: string;
+            /** @description The confirmed series, `tvdb:<id>` or `tmdb:<id>`. */
+            metadataId: string;
+        };
+        TVLibraryImportFile: {
+            path: string;
+            mediaFileId?: string;
+            /** @description The canonical episode numbers, for example `S01E02`; empty for an unmatched file. */
+            episodes: string;
+            /**
+             * @description `unidentified`: the name identifies nothing in the series. `covered`: what it names already has a file, or another file in the folder names the same.
+             * @enum {string}
+             */
+            reason?: "unidentified" | "covered";
+        };
+        TVLibraryImportResult: {
+            seriesId: string;
+            rootId: string;
+            folder: string;
+            adopted: components["schemas"]["TVLibraryImportFile"][];
+            unmatched: components["schemas"]["TVLibraryImportFile"][];
+            extrasAdded: number;
+        };
         /**
          * @description The media kind of a scanned root folder.
          * @enum {string}
@@ -10376,6 +10465,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnmappedFileList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVLibraryImportProposals: {
+        parameters: {
+            query?: {
+                rootId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals in the caller's scope, ordered by root and folder. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVLibraryImportProposals"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmTVLibraryImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TVLibraryImportConfirmation"];
+            };
+        };
+        responses: {
+            /** @description The adopted series and what was recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVLibraryImportResult"];
                 };
             };
             default: components["responses"]["Problem"];

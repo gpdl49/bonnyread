@@ -38,6 +38,9 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	// TV slot profile links (07-profiles PRF-085).
 	"/api/v1/tv-slot-profiles":                    {"GET"},
 	"/api/v1/tv-slot-profiles/{slotDefinitionId}": {"PUT"},
+	// TV library import of existing folders (06-import IMP-084).
+	"/api/v1/tv/library-import/proposals": {"GET"},
+	"/api/v1/tv/library-import":           {"POST"},
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
@@ -48,6 +51,8 @@ var tvCatalogOpenAPIFields = map[string]string{
 	"#/components/schemas/TVWantedEpisode":   "episode",
 	// A missing TV file names the episodes it held (IMP-080).
 	"#/components/schemas/MissingFile": "episodes",
+	// An adopted or unmatched file names the episodes it holds (IMP-084).
+	"#/components/schemas/TVLibraryImportFile": "episodes",
 }
 
 func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
