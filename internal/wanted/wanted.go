@@ -67,6 +67,9 @@ type Row struct {
 	AirDate        *string
 	// Reasons is non-empty for every returned row.
 	Reasons []Reason
+	// Score is the lowest custom-format score of the present files of a
+	// cutoff row (Cutoff.Score).
+	Score *int
 
 	releasedFlag    bool
 	includeSpecials bool
@@ -76,6 +79,9 @@ type Row struct {
 type Cutoff struct {
 	Quality bool // some file is below the quality cutoff
 	Format  bool // some file's custom-format score is below the cutoff score
+	// Score is the lowest custom-format score of the present files, nil
+	// when there are none or no profile.
+	Score *int
 }
 
 // CutoffFunc evaluates a completely covered pair against its slot's profile
@@ -259,6 +265,7 @@ func (q *Queries) list(ctx context.Context, f Filter, scope string, missing, cut
 				if state.Format {
 					row.Reasons = append(row.Reasons, FormatBelowCutoff)
 				}
+				row.Score = state.Score
 			}
 			if len(row.Reasons) == 0 {
 				continue

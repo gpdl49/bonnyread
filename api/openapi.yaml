@@ -1298,6 +1298,151 @@ paths:
                 $ref: '#/components/schemas/Availability'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/backlog-rules:
+    get:
+      operationId: listBacklogRules
+      tags:
+        - Search queue
+      summary: List backlog rules
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: Every backlog rule, by ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacklogRuleList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createBacklogRule
+      tags:
+        - Search queue
+      summary: Create a backlog rule
+      description: |
+        A backlog rule chooses which wanted (item, slot) pairs the backlog lane of the search queue searches, and how fast (05-downloads.md DLD-113 to DLD-117). Omitted fields take the defaults: every reason, selector `balanced_weighted`, batch 1, interval 600 s, minimum cycle 7 days, post-release grace 6 h, active download cap 3. An invalid filter returns 422 `invalid_filter` with the failing node path; a taken name returns 409 `conflict`.
+      x-permission: indexer:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BacklogRuleInput'
+      responses:
+        '201':
+          description: The created rule.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacklogRule'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/backlog-rules/preview:
+    post:
+      operationId: previewBacklogRule
+      tags:
+        - Search queue
+      summary: Preview a backlog rule's candidates
+      description: |
+        Builds the candidate set for an unsaved rule with the evaluator the scheduler uses (DLD-114): wanted pairs with one of the rule's reasons, without a non-terminal download, past the post-release grace, outside the recurrence guard (DLD-093) and matching the filter. Returns the first `limit` candidates in ID order, with whether each is still eligible in a new cycle, and the counts of excluded pairs by cause. Rows are not limited to library groups: rules act on the whole library.
+      x-permission: indexer:read
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BacklogRuleInput'
+      responses:
+        '200':
+          description: The candidates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacklogPreview'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/backlog-rules/{ruleId}:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      operationId: getBacklogRule
+      tags:
+        - Search queue
+      summary: Read a backlog rule
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: The rule.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacklogRule'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceBacklogRule
+      tags:
+        - Search queue
+      summary: Replace a backlog rule
+      description: Changing the interval reschedules the rule. The current cycle is kept.
+      x-permission: indexer:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BacklogRuleInput'
+      responses:
+        '200':
+          description: The updated rule.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BacklogRule'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteBacklogRule
+      tags:
+        - Search queue
+      summary: Delete a backlog rule
+      description: Deletes the rule and its schedule. Its queued backlog intents are dropped.
+      x-permission: indexer:delete
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches:
     parameters:
       - $ref: '#/components/parameters/TVSeriesID'
@@ -8136,6 +8281,243 @@ components:
       properties:
         monitored:
           type: boolean
+    BacklogFilterNode:
+      type: object
+      description: |
+        A node of Profilarr's upgrade filter shape: a `group` combines `children` with `match` all (AND) or any (OR); a `rule` compares `field` with `operator` and `value`. Fields: media_kind, slot, item_kind, title, series_title, series_status, coverage (strings: is, is_not, in, not_in, contains, not_contains, starts_with, ends_with); monitored, special (is, is_not); reason, quality, release_group (contains, not_contains, is_empty, is_not_empty); quality_profile, year, season_number, episode_number, size (eq, neq, gt, gte, lt, lte, between, in, not_in); release_date, last_searched (before, after, in_last and not_in_last in days, between, is_empty, is_not_empty). Groups nest at most 8 deep and a filter has at most 200 nodes.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - group
+            - rule
+          x-enum-varnames:
+            - BacklogFilterGroup
+            - BacklogFilterRule
+        match:
+          type: string
+          enum:
+            - all
+            - any
+          x-enum-varnames:
+            - BacklogFilterAll
+            - BacklogFilterAny
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/BacklogFilterNode'
+        field:
+          type: string
+        operator:
+          type: string
+        value: {}
+    BacklogRuleInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        enabled:
+          type: boolean
+          default: true
+        mediaKind:
+          type: string
+          enum:
+            - tv
+            - movie
+            - music
+            - book
+            - adult
+            - comic
+          x-enum-varnames:
+            - BacklogKindTV
+            - BacklogKindMovie
+            - BacklogKindMusic
+            - BacklogKindBook
+            - BacklogKindAdult
+            - BacklogKindComic
+        slot:
+          type: string
+          minLength: 1
+          description: Only this slot definition.
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - missing
+              - cutoff_unmet
+              - cf_below_cutoff
+            x-enum-varnames:
+              - BacklogReasonMissing
+              - BacklogReasonCutoffUnmet
+              - BacklogReasonFormatBelowCutoff
+        filter:
+          $ref: '#/components/schemas/BacklogFilterNode'
+        selector:
+          type: string
+          enum:
+            - balanced_weighted
+            - oldest_search_first
+            - newest_first
+            - lowest_score
+            - random
+          x-enum-varnames:
+            - BacklogBalancedWeighted
+            - BacklogOldestSearchFirst
+            - BacklogNewestFirst
+            - BacklogLowestScore
+            - BacklogRandom
+        batch:
+          type: integer
+          minimum: 1
+          maximum: 100
+        intervalSeconds:
+          type: integer
+          minimum: 60
+          maximum: 604800
+        minCycleSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31536000
+        postReleaseGraceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 2592000
+        activeDownloadCap:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: 0 turns the cap off.
+    BacklogRule:
+      type: object
+      required:
+        - id
+        - name
+        - enabled
+        - reasons
+        - selector
+        - batch
+        - intervalSeconds
+        - minCycleSeconds
+        - postReleaseGraceSeconds
+        - activeDownloadCap
+        - cycle
+        - cycleStartedAt
+        - version
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        enabled:
+          type: boolean
+        mediaKind:
+          type: string
+        slot:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        filter:
+          $ref: '#/components/schemas/BacklogFilterNode'
+        selector:
+          type: string
+        batch:
+          type: integer
+        intervalSeconds:
+          type: integer
+        minCycleSeconds:
+          type: integer
+        postReleaseGraceSeconds:
+          type: integer
+        activeDownloadCap:
+          type: integer
+        cycle:
+          type: integer
+          format: int64
+          description: The current cycle; each pair is searched at most once per cycle.
+        cycleStartedAt:
+          type: string
+          format: date-time
+        lastRunAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+    BacklogRuleList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BacklogRule'
+    BacklogPreview:
+      type: object
+      required:
+        - candidates
+        - total
+        - eligible
+        - excluded
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/BacklogCandidate'
+        total:
+          type: integer
+          description: Candidates in the set.
+        eligible:
+          type: integer
+          description: Candidates not yet searched in a cycle starting now.
+        excluded:
+          type: object
+          required:
+            - wanted
+            - reason
+            - inFlight
+            - grace
+            - recurrence
+            - filter
+          properties:
+            wanted:
+              type: integer
+              description: Wanted pairs considered.
+            reason:
+              type: integer
+            inFlight:
+              type: integer
+            grace:
+              type: integer
+            recurrence:
+              type: integer
+            filter:
+              type: integer
+    BacklogCandidate:
+      type: object
+      required:
+        - item
+        - eligible
+      properties:
+        item:
+          $ref: '#/components/schemas/WantedItem'
+        lastSearchedAt:
+          type: string
+          format: date-time
+        eligible:
+          type: boolean
     WantedPage:
       type: object
       required:
@@ -9417,6 +9799,7 @@ components:
             - publish_unknown
             - publish_failed
             - profile_database_in_use
+            - invalid_filter
             - internal_error
         errors:
           type: array

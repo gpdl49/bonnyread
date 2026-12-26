@@ -57,6 +57,18 @@ func (f AuditEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AuditEventMutation", m)
 }
 
+// The BacklogRuleFunc type is an adapter to allow the use of ordinary
+// function as BacklogRule mutator.
+type BacklogRuleFunc func(context.Context, *ent.BacklogRuleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BacklogRuleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BacklogRuleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BacklogRuleMutation", m)
+}
+
 // The BackupSettingsFunc type is an adapter to allow the use of ordinary
 // function as BackupSettings mutator.
 type BackupSettingsFunc func(context.Context, *ent.BackupSettingsMutation) (ent.Value, error)
@@ -1171,6 +1183,30 @@ func (f SearchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SearchMutation", m)
+}
+
+// The SearchIntentFunc type is an adapter to allow the use of ordinary
+// function as SearchIntent mutator.
+type SearchIntentFunc func(context.Context, *ent.SearchIntentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SearchIntentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SearchIntentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SearchIntentMutation", m)
+}
+
+// The SearchLedgerFunc type is an adapter to allow the use of ordinary
+// function as SearchLedger mutator.
+type SearchLedgerFunc func(context.Context, *ent.SearchLedgerMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SearchLedgerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SearchLedgerMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SearchLedgerMutation", m)
 }
 
 // The SeriesInfoFunc type is an adapter to allow the use of ordinary

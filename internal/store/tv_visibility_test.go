@@ -81,6 +81,8 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/parameters/WantedMediaKind/schema/enum":       true,
 	"#/components/schemas/WantedItem/properties/mediaKind/enum": true,
 	"#/components/schemas/WantedItem/properties/itemKind/enum":  true,
+	// Backlog rules search the same wanted rows of every media kind.
+	"#/components/schemas/BacklogRuleInput/properties/mediaKind/enum": true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {

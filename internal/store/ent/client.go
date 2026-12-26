@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/backlogrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
@@ -113,6 +114,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -153,6 +156,8 @@ type Client struct {
 	AnimeIDMap *AnimeIDMapClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// BacklogRule is the client for interacting with the BacklogRule builders.
+	BacklogRule *BacklogRuleClient
 	// BackupSettings is the client for interacting with the BackupSettings builders.
 	BackupSettings *BackupSettingsClient
 	// BlackholeState is the client for interacting with the BlackholeState builders.
@@ -339,6 +344,10 @@ type Client struct {
 	Schedule *ScheduleClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
+	// SearchIntent is the client for interacting with the SearchIntent builders.
+	SearchIntent *SearchIntentClient
+	// SearchLedger is the client for interacting with the SearchLedger builders.
+	SearchLedger *SearchLedgerClient
 	// SeriesInfo is the client for interacting with the SeriesInfo builders.
 	SeriesInfo *SeriesInfoClient
 	// Server is the client for interacting with the Server builders.
@@ -400,6 +409,7 @@ func (c *Client) init() {
 	c.AltTitle = NewAltTitleClient(c.config)
 	c.AnimeIDMap = NewAnimeIDMapClient(c.config)
 	c.AuditEvent = NewAuditEventClient(c.config)
+	c.BacklogRule = NewBacklogRuleClient(c.config)
 	c.BackupSettings = NewBackupSettingsClient(c.config)
 	c.BlackholeState = NewBlackholeStateClient(c.config)
 	c.Blocklist = NewBlocklistClient(c.config)
@@ -493,6 +503,8 @@ func (c *Client) init() {
 	c.SceneMapping = NewSceneMappingClient(c.config)
 	c.Schedule = NewScheduleClient(c.config)
 	c.Search = NewSearchClient(c.config)
+	c.SearchIntent = NewSearchIntentClient(c.config)
+	c.SearchLedger = NewSearchLedgerClient(c.config)
 	c.SeriesInfo = NewSeriesInfoClient(c.config)
 	c.Server = NewServerClient(c.config)
 	c.Session = NewSessionClient(c.config)
@@ -612,6 +624,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AltTitle:                 NewAltTitleClient(cfg),
 		AnimeIDMap:               NewAnimeIDMapClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
+		BacklogRule:              NewBacklogRuleClient(cfg),
 		BackupSettings:           NewBackupSettingsClient(cfg),
 		BlackholeState:           NewBlackholeStateClient(cfg),
 		Blocklist:                NewBlocklistClient(cfg),
@@ -705,6 +718,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		SceneMapping:             NewSceneMappingClient(cfg),
 		Schedule:                 NewScheduleClient(cfg),
 		Search:                   NewSearchClient(cfg),
+		SearchIntent:             NewSearchIntentClient(cfg),
+		SearchLedger:             NewSearchLedgerClient(cfg),
 		SeriesInfo:               NewSeriesInfoClient(cfg),
 		Server:                   NewServerClient(cfg),
 		Session:                  NewSessionClient(cfg),
@@ -751,6 +766,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AltTitle:                 NewAltTitleClient(cfg),
 		AnimeIDMap:               NewAnimeIDMapClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
+		BacklogRule:              NewBacklogRuleClient(cfg),
 		BackupSettings:           NewBackupSettingsClient(cfg),
 		BlackholeState:           NewBlackholeStateClient(cfg),
 		Blocklist:                NewBlocklistClient(cfg),
@@ -844,6 +860,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		SceneMapping:             NewSceneMappingClient(cfg),
 		Schedule:                 NewScheduleClient(cfg),
 		Search:                   NewSearchClient(cfg),
+		SearchIntent:             NewSearchIntentClient(cfg),
+		SearchLedger:             NewSearchLedgerClient(cfg),
 		SeriesInfo:               NewSeriesInfoClient(cfg),
 		Server:                   NewServerClient(cfg),
 		Session:                  NewSessionClient(cfg),
@@ -896,11 +914,11 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BackupSettings,
-		c.BlackholeState, c.Blocklist, c.CatalogExtraFile, c.CatalogFile,
-		c.CatalogFileExtra, c.CatalogFileLink, c.Credential, c.CustomFormat,
-		c.CustomFormatCondition, c.Definition, c.DefinitionFeed, c.DefinitionSet,
-		c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
+		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BacklogRule,
+		c.BackupSettings, c.BlackholeState, c.Blocklist, c.CatalogExtraFile,
+		c.CatalogFile, c.CatalogFileExtra, c.CatalogFileLink, c.Credential,
+		c.CustomFormat, c.CustomFormatCondition, c.Definition, c.DefinitionFeed,
+		c.DefinitionSet, c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
 		c.DownloadPathMapping, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID,
 		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
@@ -917,12 +935,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
 		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
 		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
+		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
+		c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -932,11 +950,11 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BackupSettings,
-		c.BlackholeState, c.Blocklist, c.CatalogExtraFile, c.CatalogFile,
-		c.CatalogFileExtra, c.CatalogFileLink, c.Credential, c.CustomFormat,
-		c.CustomFormatCondition, c.Definition, c.DefinitionFeed, c.DefinitionSet,
-		c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
+		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BacklogRule,
+		c.BackupSettings, c.BlackholeState, c.Blocklist, c.CatalogExtraFile,
+		c.CatalogFile, c.CatalogFileExtra, c.CatalogFileLink, c.Credential,
+		c.CustomFormat, c.CustomFormatCondition, c.Definition, c.DefinitionFeed,
+		c.DefinitionSet, c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
 		c.DownloadPathMapping, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID,
 		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
@@ -953,12 +971,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
 		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
 		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.UserRequest, c.WatcherNode,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
+		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
+		c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -975,6 +993,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AnimeIDMap.mutate(ctx, m)
 	case *AuditEventMutation:
 		return c.AuditEvent.mutate(ctx, m)
+	case *BacklogRuleMutation:
+		return c.BacklogRule.mutate(ctx, m)
 	case *BackupSettingsMutation:
 		return c.BackupSettings.mutate(ctx, m)
 	case *BlackholeStateMutation:
@@ -1161,6 +1181,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Schedule.mutate(ctx, m)
 	case *SearchMutation:
 		return c.Search.mutate(ctx, m)
+	case *SearchIntentMutation:
+		return c.SearchIntent.mutate(ctx, m)
+	case *SearchLedgerMutation:
+		return c.SearchLedger.mutate(ctx, m)
 	case *SeriesInfoMutation:
 		return c.SeriesInfo.mutate(ctx, m)
 	case *ServerMutation:
@@ -1789,6 +1813,155 @@ func (c *AuditEventClient) mutate(ctx context.Context, m *AuditEventMutation) (V
 		return (&AuditEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AuditEvent mutation op: %q", m.Op())
+	}
+}
+
+// BacklogRuleClient is a client for the BacklogRule schema.
+type BacklogRuleClient struct {
+	config
+}
+
+// NewBacklogRuleClient returns a client for the BacklogRule from the given config.
+func NewBacklogRuleClient(c config) *BacklogRuleClient {
+	return &BacklogRuleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `backlogrule.Hooks(f(g(h())))`.
+func (c *BacklogRuleClient) Use(hooks ...Hook) {
+	c.hooks.BacklogRule = append(c.hooks.BacklogRule, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `backlogrule.Intercept(f(g(h())))`.
+func (c *BacklogRuleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.BacklogRule = append(c.inters.BacklogRule, interceptors...)
+}
+
+// Create returns a builder for creating a BacklogRule entity.
+func (c *BacklogRuleClient) Create() *BacklogRuleCreate {
+	mutation := newBacklogRuleMutation(c.config, OpCreate)
+	return &BacklogRuleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of BacklogRule entities.
+func (c *BacklogRuleClient) CreateBulk(builders ...*BacklogRuleCreate) *BacklogRuleCreateBulk {
+	return &BacklogRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BacklogRuleClient) MapCreateBulk(slice any, setFunc func(*BacklogRuleCreate, int)) *BacklogRuleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BacklogRuleCreateBulk{err: fmt.Errorf("calling to BacklogRuleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BacklogRuleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BacklogRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for BacklogRule.
+func (c *BacklogRuleClient) Update() *BacklogRuleUpdate {
+	mutation := newBacklogRuleMutation(c.config, OpUpdate)
+	return &BacklogRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BacklogRuleClient) UpdateOne(_m *BacklogRule) *BacklogRuleUpdateOne {
+	mutation := newBacklogRuleMutation(c.config, OpUpdateOne, withBacklogRule(_m))
+	return &BacklogRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BacklogRuleClient) UpdateOneID(id int64) *BacklogRuleUpdateOne {
+	mutation := newBacklogRuleMutation(c.config, OpUpdateOne, withBacklogRuleID(id))
+	return &BacklogRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for BacklogRule.
+func (c *BacklogRuleClient) Delete() *BacklogRuleDelete {
+	mutation := newBacklogRuleMutation(c.config, OpDelete)
+	return &BacklogRuleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BacklogRuleClient) DeleteOne(_m *BacklogRule) *BacklogRuleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BacklogRuleClient) DeleteOneID(id int64) *BacklogRuleDeleteOne {
+	builder := c.Delete().Where(backlogrule.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BacklogRuleDeleteOne{builder}
+}
+
+// Query returns a query builder for BacklogRule.
+func (c *BacklogRuleClient) Query() *BacklogRuleQuery {
+	return &BacklogRuleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBacklogRule},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a BacklogRule entity by its id.
+func (c *BacklogRuleClient) Get(ctx context.Context, id int64) (*BacklogRule, error) {
+	return c.Query().Where(backlogrule.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BacklogRuleClient) GetX(ctx context.Context, id int64) *BacklogRule {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a BacklogRule.
+func (c *BacklogRuleClient) QuerySlotDefinition(_m *BacklogRule) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(backlogrule.Table, backlogrule.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, backlogrule.SlotDefinitionTable, backlogrule.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *BacklogRuleClient) Hooks() []Hook {
+	return c.hooks.BacklogRule
+}
+
+// Interceptors returns the client interceptors.
+func (c *BacklogRuleClient) Interceptors() []Interceptor {
+	return c.inters.BacklogRule
+}
+
+func (c *BacklogRuleClient) mutate(ctx context.Context, m *BacklogRuleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BacklogRuleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BacklogRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BacklogRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BacklogRuleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown BacklogRule mutation op: %q", m.Op())
 	}
 }
 
@@ -15585,6 +15758,384 @@ func (c *SearchClient) mutate(ctx context.Context, m *SearchMutation) (Value, er
 	}
 }
 
+// SearchIntentClient is a client for the SearchIntent schema.
+type SearchIntentClient struct {
+	config
+}
+
+// NewSearchIntentClient returns a client for the SearchIntent from the given config.
+func NewSearchIntentClient(c config) *SearchIntentClient {
+	return &SearchIntentClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `searchintent.Hooks(f(g(h())))`.
+func (c *SearchIntentClient) Use(hooks ...Hook) {
+	c.hooks.SearchIntent = append(c.hooks.SearchIntent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `searchintent.Intercept(f(g(h())))`.
+func (c *SearchIntentClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SearchIntent = append(c.inters.SearchIntent, interceptors...)
+}
+
+// Create returns a builder for creating a SearchIntent entity.
+func (c *SearchIntentClient) Create() *SearchIntentCreate {
+	mutation := newSearchIntentMutation(c.config, OpCreate)
+	return &SearchIntentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SearchIntent entities.
+func (c *SearchIntentClient) CreateBulk(builders ...*SearchIntentCreate) *SearchIntentCreateBulk {
+	return &SearchIntentCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SearchIntentClient) MapCreateBulk(slice any, setFunc func(*SearchIntentCreate, int)) *SearchIntentCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SearchIntentCreateBulk{err: fmt.Errorf("calling to SearchIntentClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SearchIntentCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SearchIntentCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SearchIntent.
+func (c *SearchIntentClient) Update() *SearchIntentUpdate {
+	mutation := newSearchIntentMutation(c.config, OpUpdate)
+	return &SearchIntentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SearchIntentClient) UpdateOne(_m *SearchIntent) *SearchIntentUpdateOne {
+	mutation := newSearchIntentMutation(c.config, OpUpdateOne, withSearchIntent(_m))
+	return &SearchIntentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SearchIntentClient) UpdateOneID(id int64) *SearchIntentUpdateOne {
+	mutation := newSearchIntentMutation(c.config, OpUpdateOne, withSearchIntentID(id))
+	return &SearchIntentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SearchIntent.
+func (c *SearchIntentClient) Delete() *SearchIntentDelete {
+	mutation := newSearchIntentMutation(c.config, OpDelete)
+	return &SearchIntentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SearchIntentClient) DeleteOne(_m *SearchIntent) *SearchIntentDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SearchIntentClient) DeleteOneID(id int64) *SearchIntentDeleteOne {
+	builder := c.Delete().Where(searchintent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SearchIntentDeleteOne{builder}
+}
+
+// Query returns a query builder for SearchIntent.
+func (c *SearchIntentClient) Query() *SearchIntentQuery {
+	return &SearchIntentQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSearchIntent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SearchIntent entity by its id.
+func (c *SearchIntentClient) Get(ctx context.Context, id int64) (*SearchIntent, error) {
+	return c.Query().Where(searchintent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SearchIntentClient) GetX(ctx context.Context, id int64) *SearchIntent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItem queries the item edge of a SearchIntent.
+func (c *SearchIntentClient) QueryItem(_m *SearchIntent) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(searchintent.Table, searchintent.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, searchintent.ItemTable, searchintent.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a SearchIntent.
+func (c *SearchIntentClient) QuerySlotDefinition(_m *SearchIntent) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(searchintent.Table, searchintent.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, searchintent.SlotDefinitionTable, searchintent.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCreator queries the creator edge of a SearchIntent.
+func (c *SearchIntentClient) QueryCreator(_m *SearchIntent) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(searchintent.Table, searchintent.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, searchintent.CreatorTable, searchintent.CreatorColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRule queries the rule edge of a SearchIntent.
+func (c *SearchIntentClient) QueryRule(_m *SearchIntent) *BacklogRuleQuery {
+	query := (&BacklogRuleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(searchintent.Table, searchintent.FieldID, id),
+			sqlgraph.To(backlogrule.Table, backlogrule.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, searchintent.RuleTable, searchintent.RuleColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SearchIntentClient) Hooks() []Hook {
+	return c.hooks.SearchIntent
+}
+
+// Interceptors returns the client interceptors.
+func (c *SearchIntentClient) Interceptors() []Interceptor {
+	return c.inters.SearchIntent
+}
+
+func (c *SearchIntentClient) mutate(ctx context.Context, m *SearchIntentMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SearchIntentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SearchIntentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SearchIntentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SearchIntentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SearchIntent mutation op: %q", m.Op())
+	}
+}
+
+// SearchLedgerClient is a client for the SearchLedger schema.
+type SearchLedgerClient struct {
+	config
+}
+
+// NewSearchLedgerClient returns a client for the SearchLedger from the given config.
+func NewSearchLedgerClient(c config) *SearchLedgerClient {
+	return &SearchLedgerClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `searchledger.Hooks(f(g(h())))`.
+func (c *SearchLedgerClient) Use(hooks ...Hook) {
+	c.hooks.SearchLedger = append(c.hooks.SearchLedger, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `searchledger.Intercept(f(g(h())))`.
+func (c *SearchLedgerClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SearchLedger = append(c.inters.SearchLedger, interceptors...)
+}
+
+// Create returns a builder for creating a SearchLedger entity.
+func (c *SearchLedgerClient) Create() *SearchLedgerCreate {
+	mutation := newSearchLedgerMutation(c.config, OpCreate)
+	return &SearchLedgerCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SearchLedger entities.
+func (c *SearchLedgerClient) CreateBulk(builders ...*SearchLedgerCreate) *SearchLedgerCreateBulk {
+	return &SearchLedgerCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SearchLedgerClient) MapCreateBulk(slice any, setFunc func(*SearchLedgerCreate, int)) *SearchLedgerCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SearchLedgerCreateBulk{err: fmt.Errorf("calling to SearchLedgerClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SearchLedgerCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SearchLedgerCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SearchLedger.
+func (c *SearchLedgerClient) Update() *SearchLedgerUpdate {
+	mutation := newSearchLedgerMutation(c.config, OpUpdate)
+	return &SearchLedgerUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SearchLedgerClient) UpdateOne(_m *SearchLedger) *SearchLedgerUpdateOne {
+	mutation := newSearchLedgerMutation(c.config, OpUpdateOne, withSearchLedger(_m))
+	return &SearchLedgerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SearchLedgerClient) UpdateOneID(id int64) *SearchLedgerUpdateOne {
+	mutation := newSearchLedgerMutation(c.config, OpUpdateOne, withSearchLedgerID(id))
+	return &SearchLedgerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SearchLedger.
+func (c *SearchLedgerClient) Delete() *SearchLedgerDelete {
+	mutation := newSearchLedgerMutation(c.config, OpDelete)
+	return &SearchLedgerDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SearchLedgerClient) DeleteOne(_m *SearchLedger) *SearchLedgerDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SearchLedgerClient) DeleteOneID(id int64) *SearchLedgerDeleteOne {
+	builder := c.Delete().Where(searchledger.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SearchLedgerDeleteOne{builder}
+}
+
+// Query returns a query builder for SearchLedger.
+func (c *SearchLedgerClient) Query() *SearchLedgerQuery {
+	return &SearchLedgerQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSearchLedger},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SearchLedger entity by its id.
+func (c *SearchLedgerClient) Get(ctx context.Context, id int64) (*SearchLedger, error) {
+	return c.Query().Where(searchledger.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SearchLedgerClient) GetX(ctx context.Context, id int64) *SearchLedger {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItem queries the item edge of a SearchLedger.
+func (c *SearchLedgerClient) QueryItem(_m *SearchLedger) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(searchledger.Table, searchledger.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, searchledger.ItemTable, searchledger.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a SearchLedger.
+func (c *SearchLedgerClient) QuerySlotDefinition(_m *SearchLedger) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(searchledger.Table, searchledger.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, searchledger.SlotDefinitionTable, searchledger.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRule queries the rule edge of a SearchLedger.
+func (c *SearchLedgerClient) QueryRule(_m *SearchLedger) *BacklogRuleQuery {
+	query := (&BacklogRuleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(searchledger.Table, searchledger.FieldID, id),
+			sqlgraph.To(backlogrule.Table, backlogrule.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, searchledger.RuleTable, searchledger.RuleColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SearchLedgerClient) Hooks() []Hook {
+	return c.hooks.SearchLedger
+}
+
+// Interceptors returns the client interceptors.
+func (c *SearchLedgerClient) Interceptors() []Interceptor {
+	return c.inters.SearchLedger
+}
+
+func (c *SearchLedgerClient) mutate(ctx context.Context, m *SearchLedgerMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SearchLedgerCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SearchLedgerUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SearchLedgerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SearchLedgerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SearchLedger mutation op: %q", m.Op())
+	}
+}
+
 // SeriesInfoClient is a client for the SeriesInfo schema.
 type SeriesInfoClient struct {
 	config
@@ -19079,53 +19630,54 @@ func (c *WatcherNodeClient) mutate(ctx context.Context, m *WatcherNodeMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, AltTitle, AnimeIDMap, AuditEvent, BackupSettings, BlackholeState,
-		Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink,
-		Credential, CustomFormat, CustomFormatCondition, Definition, DefinitionFeed,
-		DefinitionSet, DelayProfile, DelaySlot, DeviceCredential, Download,
-		DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo,
-		EvaluationSettings, Event, Exclusion, ExternalID, Follow, ForwardAuthSettings,
-		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch,
-		IndexerSession, IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork,
-		Item, ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MappingDataset,
-		MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
-		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
-		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
-		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
-		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
+		BlackholeState, Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra,
+		CatalogFileLink, Credential, CustomFormat, CustomFormatCondition, Definition,
+		DefinitionFeed, DefinitionSet, DelayProfile, DelaySlot, DeviceCredential,
+		Download, DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity,
+		EpisodeInfo, EvaluationSettings, Event, Exclusion, ExternalID, Follow,
+		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
+		Identity, IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease,
+		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
+		IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
+		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
+		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
+		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
+		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision,
+		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
-		APIKey, AltTitle, AnimeIDMap, AuditEvent, BackupSettings, BlackholeState,
-		Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink,
-		Credential, CustomFormat, CustomFormatCondition, Definition, DefinitionFeed,
-		DefinitionSet, DelayProfile, DelaySlot, DeviceCredential, Download,
-		DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo,
-		EvaluationSettings, Event, Exclusion, ExternalID, Follow, ForwardAuthSettings,
-		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch,
-		IndexerSession, IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork,
-		Item, ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember,
-		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MappingDataset,
-		MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
-		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
-		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
-		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
-		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
+		BlackholeState, Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra,
+		CatalogFileLink, Credential, CustomFormat, CustomFormatCondition, Definition,
+		DefinitionFeed, DefinitionSet, DelayProfile, DelaySlot, DeviceCredential,
+		Download, DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity,
+		EpisodeInfo, EvaluationSettings, Event, Exclusion, ExternalID, Follow,
+		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
+		Identity, IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease,
+		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
+		IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
+		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
+		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
+		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
+		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision,
+		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 
