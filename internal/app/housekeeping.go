@@ -71,6 +71,12 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	}); err != nil {
 		return nil, err
 	}
+	if err := register("profiles.pcd_objects", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		result, err := db.CollectPcdGarbage(ctx)
+		return housekeeping.Result{Deleted: result.TreeFiles + result.Blobs}, err
+	}); err != nil {
+		return nil, err
+	}
 	if err := register("platform.rate_limit_usage", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		deleted, err := app.rateLimiter().Prune(ctx, time.Time{})
 		return housekeeping.Result{Deleted: int(deleted)}, err
