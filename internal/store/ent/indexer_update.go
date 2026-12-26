@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
@@ -317,6 +318,46 @@ func (_u *IndexerUpdate) SetNillableDefinitionPin(v *string) *IndexerUpdate {
 	return _u
 }
 
+// SetIrcDefinitionID sets the "irc_definition_id" field.
+func (_u *IndexerUpdate) SetIrcDefinitionID(v string) *IndexerUpdate {
+	_u.mutation.SetIrcDefinitionID(v)
+	return _u
+}
+
+// SetNillableIrcDefinitionID sets the "irc_definition_id" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableIrcDefinitionID(v *string) *IndexerUpdate {
+	if v != nil {
+		_u.SetIrcDefinitionID(*v)
+	}
+	return _u
+}
+
+// SetEnableIrc sets the "enable_irc" field.
+func (_u *IndexerUpdate) SetEnableIrc(v bool) *IndexerUpdate {
+	_u.mutation.SetEnableIrc(v)
+	return _u
+}
+
+// SetNillableEnableIrc sets the "enable_irc" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableEnableIrc(v *bool) *IndexerUpdate {
+	if v != nil {
+		_u.SetEnableIrc(*v)
+	}
+	return _u
+}
+
+// SetIrcSettings sets the "irc_settings" field.
+func (_u *IndexerUpdate) SetIrcSettings(v map[string]string) *IndexerUpdate {
+	_u.mutation.SetIrcSettings(v)
+	return _u
+}
+
+// ClearIrcSettings clears the value of the "irc_settings" field.
+func (_u *IndexerUpdate) ClearIrcSettings() *IndexerUpdate {
+	_u.mutation.ClearIrcSettings()
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdate) SetStateID(id int) *IndexerUpdate {
 	_u.mutation.SetStateID(id)
@@ -364,6 +405,21 @@ func (_u *IndexerUpdate) AddSearches(v ...*IndexerSearch) *IndexerUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddSearchIDs(ids...)
+}
+
+// AddIrcChannelIDs adds the "irc_channels" edge to the IrcChannel entity by IDs.
+func (_u *IndexerUpdate) AddIrcChannelIDs(ids ...int) *IndexerUpdate {
+	_u.mutation.AddIrcChannelIDs(ids...)
+	return _u
+}
+
+// AddIrcChannels adds the "irc_channels" edges to the IrcChannel entity.
+func (_u *IndexerUpdate) AddIrcChannels(v ...*IrcChannel) *IndexerUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddIrcChannelIDs(ids...)
 }
 
 // Mutation returns the IndexerMutation object of the builder.
@@ -417,6 +473,27 @@ func (_u *IndexerUpdate) RemoveSearches(v ...*IndexerSearch) *IndexerUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSearchIDs(ids...)
+}
+
+// ClearIrcChannels clears all "irc_channels" edges to the IrcChannel entity.
+func (_u *IndexerUpdate) ClearIrcChannels() *IndexerUpdate {
+	_u.mutation.ClearIrcChannels()
+	return _u
+}
+
+// RemoveIrcChannelIDs removes the "irc_channels" edge to IrcChannel entities by IDs.
+func (_u *IndexerUpdate) RemoveIrcChannelIDs(ids ...int) *IndexerUpdate {
+	_u.mutation.RemoveIrcChannelIDs(ids...)
+	return _u
+}
+
+// RemoveIrcChannels removes "irc_channels" edges to IrcChannel entities.
+func (_u *IndexerUpdate) RemoveIrcChannels(v ...*IrcChannel) *IndexerUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveIrcChannelIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -578,6 +655,18 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.DefinitionPin(); ok {
 		_spec.SetField(indexer.FieldDefinitionPin, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.IrcDefinitionID(); ok {
+		_spec.SetField(indexer.FieldIrcDefinitionID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EnableIrc(); ok {
+		_spec.SetField(indexer.FieldEnableIrc, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.IrcSettings(); ok {
+		_spec.SetField(indexer.FieldIrcSettings, field.TypeJSON, value)
+	}
+	if _u.mutation.IrcSettingsCleared() {
+		_spec.ClearField(indexer.FieldIrcSettings, field.TypeJSON)
+	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -690,6 +779,51 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexersearch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.IrcChannelsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   indexer.IrcChannelsTable,
+			Columns: []string{indexer.IrcChannelsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(ircchannel.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedIrcChannelsIDs(); len(nodes) > 0 && !_u.mutation.IrcChannelsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   indexer.IrcChannelsTable,
+			Columns: []string{indexer.IrcChannelsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(ircchannel.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.IrcChannelsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   indexer.IrcChannelsTable,
+			Columns: []string{indexer.IrcChannelsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(ircchannel.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1002,6 +1136,46 @@ func (_u *IndexerUpdateOne) SetNillableDefinitionPin(v *string) *IndexerUpdateOn
 	return _u
 }
 
+// SetIrcDefinitionID sets the "irc_definition_id" field.
+func (_u *IndexerUpdateOne) SetIrcDefinitionID(v string) *IndexerUpdateOne {
+	_u.mutation.SetIrcDefinitionID(v)
+	return _u
+}
+
+// SetNillableIrcDefinitionID sets the "irc_definition_id" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableIrcDefinitionID(v *string) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetIrcDefinitionID(*v)
+	}
+	return _u
+}
+
+// SetEnableIrc sets the "enable_irc" field.
+func (_u *IndexerUpdateOne) SetEnableIrc(v bool) *IndexerUpdateOne {
+	_u.mutation.SetEnableIrc(v)
+	return _u
+}
+
+// SetNillableEnableIrc sets the "enable_irc" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableEnableIrc(v *bool) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetEnableIrc(*v)
+	}
+	return _u
+}
+
+// SetIrcSettings sets the "irc_settings" field.
+func (_u *IndexerUpdateOne) SetIrcSettings(v map[string]string) *IndexerUpdateOne {
+	_u.mutation.SetIrcSettings(v)
+	return _u
+}
+
+// ClearIrcSettings clears the value of the "irc_settings" field.
+func (_u *IndexerUpdateOne) ClearIrcSettings() *IndexerUpdateOne {
+	_u.mutation.ClearIrcSettings()
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdateOne) SetStateID(id int) *IndexerUpdateOne {
 	_u.mutation.SetStateID(id)
@@ -1049,6 +1223,21 @@ func (_u *IndexerUpdateOne) AddSearches(v ...*IndexerSearch) *IndexerUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddSearchIDs(ids...)
+}
+
+// AddIrcChannelIDs adds the "irc_channels" edge to the IrcChannel entity by IDs.
+func (_u *IndexerUpdateOne) AddIrcChannelIDs(ids ...int) *IndexerUpdateOne {
+	_u.mutation.AddIrcChannelIDs(ids...)
+	return _u
+}
+
+// AddIrcChannels adds the "irc_channels" edges to the IrcChannel entity.
+func (_u *IndexerUpdateOne) AddIrcChannels(v ...*IrcChannel) *IndexerUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddIrcChannelIDs(ids...)
 }
 
 // Mutation returns the IndexerMutation object of the builder.
@@ -1102,6 +1291,27 @@ func (_u *IndexerUpdateOne) RemoveSearches(v ...*IndexerSearch) *IndexerUpdateOn
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSearchIDs(ids...)
+}
+
+// ClearIrcChannels clears all "irc_channels" edges to the IrcChannel entity.
+func (_u *IndexerUpdateOne) ClearIrcChannels() *IndexerUpdateOne {
+	_u.mutation.ClearIrcChannels()
+	return _u
+}
+
+// RemoveIrcChannelIDs removes the "irc_channels" edge to IrcChannel entities by IDs.
+func (_u *IndexerUpdateOne) RemoveIrcChannelIDs(ids ...int) *IndexerUpdateOne {
+	_u.mutation.RemoveIrcChannelIDs(ids...)
+	return _u
+}
+
+// RemoveIrcChannels removes "irc_channels" edges to IrcChannel entities.
+func (_u *IndexerUpdateOne) RemoveIrcChannels(v ...*IrcChannel) *IndexerUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveIrcChannelIDs(ids...)
 }
 
 // Where appends a list predicates to the IndexerUpdate builder.
@@ -1293,6 +1503,18 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 	if value, ok := _u.mutation.DefinitionPin(); ok {
 		_spec.SetField(indexer.FieldDefinitionPin, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.IrcDefinitionID(); ok {
+		_spec.SetField(indexer.FieldIrcDefinitionID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EnableIrc(); ok {
+		_spec.SetField(indexer.FieldEnableIrc, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.IrcSettings(); ok {
+		_spec.SetField(indexer.FieldIrcSettings, field.TypeJSON, value)
+	}
+	if _u.mutation.IrcSettingsCleared() {
+		_spec.ClearField(indexer.FieldIrcSettings, field.TypeJSON)
+	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -1405,6 +1627,51 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexersearch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.IrcChannelsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   indexer.IrcChannelsTable,
+			Columns: []string{indexer.IrcChannelsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(ircchannel.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedIrcChannelsIDs(); len(nodes) > 0 && !_u.mutation.IrcChannelsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   indexer.IrcChannelsTable,
+			Columns: []string{indexer.IrcChannelsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(ircchannel.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.IrcChannelsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   indexer.IrcChannelsTable,
+			Columns: []string{indexer.IrcChannelsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(ircchannel.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

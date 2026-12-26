@@ -44,6 +44,14 @@ func (Indexer) Fields() []ent.Field {
 		field.JSON("settings", map[string]string{}).Sensitive().Optional(),
 		// definition_pin is a body sha256; empty follows the active set (ACQ-053).
 		field.String("definition_pin").Default(""),
+		// irc_definition_id is the autobrr identifier of the indexer's IRC
+		// definition; set means the IRC facet is available (03-acquisition
+		// §18). irc_settings holds that definition's settings that the
+		// Cardigann settings do not already provide (passkey, rsskey, ...);
+		// announce templates read both (ACQ-005).
+		field.String("irc_definition_id").Default(""),
+		field.Bool("enable_irc").Default(false),
+		field.JSON("irc_settings", map[string]string{}).Sensitive().Optional(),
 	}
 }
 
@@ -53,6 +61,7 @@ func (Indexer) Edges() []ent.Edge {
 		edge.To("state", IndexerState.Type).Unique().Annotations(cascade),
 		edge.To("releases", IndexerDiscoveredRelease.Type).Annotations(cascade),
 		edge.To("searches", IndexerSearch.Type).Annotations(cascade),
+		edge.To("irc_channels", IrcChannel.Type).Annotations(cascade),
 	}
 }
 

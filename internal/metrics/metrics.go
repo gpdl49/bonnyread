@@ -28,6 +28,7 @@ type Process struct {
 	duration                    *prometheus.HistogramVec
 	evaluationRejections        *prometheus.CounterVec
 	evaluationSelectionFallback prometheus.Counter
+	irc                         ircMetrics
 }
 
 // NewProcess builds a registry with Go runtime and process collectors and the
@@ -53,6 +54,7 @@ func NewProcess() *Process {
 	registerRegexMetrics(p.registry)
 	p.evaluationRejections, p.evaluationSelectionFallback = registerEvaluationMetrics(p.registry)
 	registerHousekeepingMetrics(p.registry)
+	p.irc = registerIRCMetrics(p.registry)
 	return p
 }
 

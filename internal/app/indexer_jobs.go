@@ -199,6 +199,7 @@ func (app *App) storeIndexerRSS(ctx context.Context, tx *store.Tx, row *ent.Inde
 				update.SetRssPublishedAt(release.PublishedAt.UTC())
 			}
 		}
+		release.Key = rssReleaseKey(row, release)
 		key := managedResultID(row.ID, release.Key)
 		seen, err := tx.Catalog.IndexerDiscoveredRelease.Query().Where(indexerdiscoveredrelease.IndexerIDEQ(row.ID),
 			indexerdiscoveredrelease.ReleaseKeyEQ(key)).Exist(ctx)

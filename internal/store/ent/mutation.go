@@ -59,6 +59,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -184,6 +186,8 @@ const (
 	TypeIndexerSearch            = "IndexerSearch"
 	TypeIndexerSession           = "IndexerSession"
 	TypeIndexerState             = "IndexerState"
+	TypeIrcChannel               = "IrcChannel"
+	TypeIrcNetwork               = "IrcNetwork"
 	TypeItem                     = "Item"
 	TypeItemSlot                 = "ItemSlot"
 	TypeLease                    = "Lease"
@@ -35175,6 +35179,9 @@ type IndexerMutation struct {
 	definition_id             *string
 	settings                  *map[string]string
 	definition_pin            *string
+	irc_definition_id         *string
+	enable_irc                *bool
+	irc_settings              *map[string]string
 	clearedFields             map[string]struct{}
 	state                     *int
 	clearedstate              bool
@@ -35184,6 +35191,9 @@ type IndexerMutation struct {
 	searches                  map[int]struct{}
 	removedsearches           map[int]struct{}
 	clearedsearches           bool
+	irc_channels              map[int]struct{}
+	removedirc_channels       map[int]struct{}
+	clearedirc_channels       bool
 	done                      bool
 	oldValue                  func(context.Context) (*Indexer, error)
 	predicates                []predicate.Indexer
@@ -36106,6 +36116,127 @@ func (m *IndexerMutation) ResetDefinitionPin() {
 	m.definition_pin = nil
 }
 
+// SetIrcDefinitionID sets the "irc_definition_id" field.
+func (m *IndexerMutation) SetIrcDefinitionID(s string) {
+	m.irc_definition_id = &s
+}
+
+// IrcDefinitionID returns the value of the "irc_definition_id" field in the mutation.
+func (m *IndexerMutation) IrcDefinitionID() (r string, exists bool) {
+	v := m.irc_definition_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIrcDefinitionID returns the old "irc_definition_id" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldIrcDefinitionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIrcDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIrcDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIrcDefinitionID: %w", err)
+	}
+	return oldValue.IrcDefinitionID, nil
+}
+
+// ResetIrcDefinitionID resets all changes to the "irc_definition_id" field.
+func (m *IndexerMutation) ResetIrcDefinitionID() {
+	m.irc_definition_id = nil
+}
+
+// SetEnableIrc sets the "enable_irc" field.
+func (m *IndexerMutation) SetEnableIrc(b bool) {
+	m.enable_irc = &b
+}
+
+// EnableIrc returns the value of the "enable_irc" field in the mutation.
+func (m *IndexerMutation) EnableIrc() (r bool, exists bool) {
+	v := m.enable_irc
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnableIrc returns the old "enable_irc" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldEnableIrc(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnableIrc is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnableIrc requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnableIrc: %w", err)
+	}
+	return oldValue.EnableIrc, nil
+}
+
+// ResetEnableIrc resets all changes to the "enable_irc" field.
+func (m *IndexerMutation) ResetEnableIrc() {
+	m.enable_irc = nil
+}
+
+// SetIrcSettings sets the "irc_settings" field.
+func (m *IndexerMutation) SetIrcSettings(value map[string]string) {
+	m.irc_settings = &value
+}
+
+// IrcSettings returns the value of the "irc_settings" field in the mutation.
+func (m *IndexerMutation) IrcSettings() (r map[string]string, exists bool) {
+	v := m.irc_settings
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIrcSettings returns the old "irc_settings" field's value of the Indexer entity.
+// If the Indexer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IndexerMutation) OldIrcSettings(ctx context.Context) (v map[string]string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIrcSettings is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIrcSettings requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIrcSettings: %w", err)
+	}
+	return oldValue.IrcSettings, nil
+}
+
+// ClearIrcSettings clears the value of the "irc_settings" field.
+func (m *IndexerMutation) ClearIrcSettings() {
+	m.irc_settings = nil
+	m.clearedFields[indexer.FieldIrcSettings] = struct{}{}
+}
+
+// IrcSettingsCleared returns if the "irc_settings" field was cleared in this mutation.
+func (m *IndexerMutation) IrcSettingsCleared() bool {
+	_, ok := m.clearedFields[indexer.FieldIrcSettings]
+	return ok
+}
+
+// ResetIrcSettings resets all changes to the "irc_settings" field.
+func (m *IndexerMutation) ResetIrcSettings() {
+	m.irc_settings = nil
+	delete(m.clearedFields, indexer.FieldIrcSettings)
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by id.
 func (m *IndexerMutation) SetStateID(id int) {
 	m.state = &id
@@ -36253,6 +36384,60 @@ func (m *IndexerMutation) ResetSearches() {
 	m.removedsearches = nil
 }
 
+// AddIrcChannelIDs adds the "irc_channels" edge to the IrcChannel entity by ids.
+func (m *IndexerMutation) AddIrcChannelIDs(ids ...int) {
+	if m.irc_channels == nil {
+		m.irc_channels = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.irc_channels[ids[i]] = struct{}{}
+	}
+}
+
+// ClearIrcChannels clears the "irc_channels" edge to the IrcChannel entity.
+func (m *IndexerMutation) ClearIrcChannels() {
+	m.clearedirc_channels = true
+}
+
+// IrcChannelsCleared reports if the "irc_channels" edge to the IrcChannel entity was cleared.
+func (m *IndexerMutation) IrcChannelsCleared() bool {
+	return m.clearedirc_channels
+}
+
+// RemoveIrcChannelIDs removes the "irc_channels" edge to the IrcChannel entity by IDs.
+func (m *IndexerMutation) RemoveIrcChannelIDs(ids ...int) {
+	if m.removedirc_channels == nil {
+		m.removedirc_channels = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.irc_channels, ids[i])
+		m.removedirc_channels[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedIrcChannels returns the removed IDs of the "irc_channels" edge to the IrcChannel entity.
+func (m *IndexerMutation) RemovedIrcChannelsIDs() (ids []int) {
+	for id := range m.removedirc_channels {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// IrcChannelsIDs returns the "irc_channels" edge IDs in the mutation.
+func (m *IndexerMutation) IrcChannelsIDs() (ids []int) {
+	for id := range m.irc_channels {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetIrcChannels resets all changes to the "irc_channels" edge.
+func (m *IndexerMutation) ResetIrcChannels() {
+	m.irc_channels = nil
+	m.clearedirc_channels = false
+	m.removedirc_channels = nil
+}
+
 // Where appends a list predicates to the IndexerMutation builder.
 func (m *IndexerMutation) Where(ps ...predicate.Indexer) {
 	m.predicates = append(m.predicates, ps...)
@@ -36287,7 +36472,7 @@ func (m *IndexerMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexerMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 22)
 	if m.name != nil {
 		fields = append(fields, indexer.FieldName)
 	}
@@ -36345,6 +36530,15 @@ func (m *IndexerMutation) Fields() []string {
 	if m.definition_pin != nil {
 		fields = append(fields, indexer.FieldDefinitionPin)
 	}
+	if m.irc_definition_id != nil {
+		fields = append(fields, indexer.FieldIrcDefinitionID)
+	}
+	if m.enable_irc != nil {
+		fields = append(fields, indexer.FieldEnableIrc)
+	}
+	if m.irc_settings != nil {
+		fields = append(fields, indexer.FieldIrcSettings)
+	}
 	return fields
 }
 
@@ -36391,6 +36585,12 @@ func (m *IndexerMutation) Field(name string) (ent.Value, bool) {
 		return m.Settings()
 	case indexer.FieldDefinitionPin:
 		return m.DefinitionPin()
+	case indexer.FieldIrcDefinitionID:
+		return m.IrcDefinitionID()
+	case indexer.FieldEnableIrc:
+		return m.EnableIrc()
+	case indexer.FieldIrcSettings:
+		return m.IrcSettings()
 	}
 	return nil, false
 }
@@ -36438,6 +36638,12 @@ func (m *IndexerMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldSettings(ctx)
 	case indexer.FieldDefinitionPin:
 		return m.OldDefinitionPin(ctx)
+	case indexer.FieldIrcDefinitionID:
+		return m.OldIrcDefinitionID(ctx)
+	case indexer.FieldEnableIrc:
+		return m.OldEnableIrc(ctx)
+	case indexer.FieldIrcSettings:
+		return m.OldIrcSettings(ctx)
 	}
 	return nil, fmt.Errorf("unknown Indexer field %s", name)
 }
@@ -36580,6 +36786,27 @@ func (m *IndexerMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDefinitionPin(v)
 		return nil
+	case indexer.FieldIrcDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIrcDefinitionID(v)
+		return nil
+	case indexer.FieldEnableIrc:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnableIrc(v)
+		return nil
+	case indexer.FieldIrcSettings:
+		v, ok := value.(map[string]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIrcSettings(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)
 }
@@ -36658,6 +36885,9 @@ func (m *IndexerMutation) ClearedFields() []string {
 	if m.FieldCleared(indexer.FieldSettings) {
 		fields = append(fields, indexer.FieldSettings)
 	}
+	if m.FieldCleared(indexer.FieldIrcSettings) {
+		fields = append(fields, indexer.FieldIrcSettings)
+	}
 	return fields
 }
 
@@ -36680,6 +36910,9 @@ func (m *IndexerMutation) ClearField(name string) error {
 		return nil
 	case indexer.FieldSettings:
 		m.ClearSettings()
+		return nil
+	case indexer.FieldIrcSettings:
+		m.ClearIrcSettings()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer nullable field %s", name)
@@ -36746,13 +36979,22 @@ func (m *IndexerMutation) ResetField(name string) error {
 	case indexer.FieldDefinitionPin:
 		m.ResetDefinitionPin()
 		return nil
+	case indexer.FieldIrcDefinitionID:
+		m.ResetIrcDefinitionID()
+		return nil
+	case indexer.FieldEnableIrc:
+		m.ResetEnableIrc()
+		return nil
+	case indexer.FieldIrcSettings:
+		m.ResetIrcSettings()
+		return nil
 	}
 	return fmt.Errorf("unknown Indexer field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *IndexerMutation) AddedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.state != nil {
 		edges = append(edges, indexer.EdgeState)
 	}
@@ -36761,6 +37003,9 @@ func (m *IndexerMutation) AddedEdges() []string {
 	}
 	if m.searches != nil {
 		edges = append(edges, indexer.EdgeSearches)
+	}
+	if m.irc_channels != nil {
+		edges = append(edges, indexer.EdgeIrcChannels)
 	}
 	return edges
 }
@@ -36785,18 +37030,27 @@ func (m *IndexerMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case indexer.EdgeIrcChannels:
+		ids := make([]ent.Value, 0, len(m.irc_channels))
+		for id := range m.irc_channels {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *IndexerMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.removedreleases != nil {
 		edges = append(edges, indexer.EdgeReleases)
 	}
 	if m.removedsearches != nil {
 		edges = append(edges, indexer.EdgeSearches)
+	}
+	if m.removedirc_channels != nil {
+		edges = append(edges, indexer.EdgeIrcChannels)
 	}
 	return edges
 }
@@ -36817,13 +37071,19 @@ func (m *IndexerMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case indexer.EdgeIrcChannels:
+		ids := make([]ent.Value, 0, len(m.removedirc_channels))
+		for id := range m.removedirc_channels {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *IndexerMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.clearedstate {
 		edges = append(edges, indexer.EdgeState)
 	}
@@ -36832,6 +37092,9 @@ func (m *IndexerMutation) ClearedEdges() []string {
 	}
 	if m.clearedsearches {
 		edges = append(edges, indexer.EdgeSearches)
+	}
+	if m.clearedirc_channels {
+		edges = append(edges, indexer.EdgeIrcChannels)
 	}
 	return edges
 }
@@ -36846,6 +37109,8 @@ func (m *IndexerMutation) EdgeCleared(name string) bool {
 		return m.clearedreleases
 	case indexer.EdgeSearches:
 		return m.clearedsearches
+	case indexer.EdgeIrcChannels:
+		return m.clearedirc_channels
 	}
 	return false
 }
@@ -36873,6 +37138,9 @@ func (m *IndexerMutation) ResetEdge(name string) error {
 		return nil
 	case indexer.EdgeSearches:
 		m.ResetSearches()
+		return nil
+	case indexer.EdgeIrcChannels:
+		m.ResetIrcChannels()
 		return nil
 	}
 	return fmt.Errorf("unknown Indexer edge %s", name)
@@ -40151,6 +40419,2389 @@ func (m *IndexerStateMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown IndexerState edge %s", name)
+}
+
+// IrcChannelMutation represents an operation that mutates the IrcChannel nodes in the graph.
+type IrcChannelMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	name             *string
+	key              *string
+	announcers       *[]string
+	appendannouncers []string
+	enabled          *bool
+	clearedFields    map[string]struct{}
+	network          *string
+	clearednetwork   bool
+	indexer          *string
+	clearedindexer   bool
+	done             bool
+	oldValue         func(context.Context) (*IrcChannel, error)
+	predicates       []predicate.IrcChannel
+}
+
+var _ ent.Mutation = (*IrcChannelMutation)(nil)
+
+// ircchannelOption allows management of the mutation configuration using functional options.
+type ircchannelOption func(*IrcChannelMutation)
+
+// newIrcChannelMutation creates new mutation for the IrcChannel entity.
+func newIrcChannelMutation(c config, op Op, opts ...ircchannelOption) *IrcChannelMutation {
+	m := &IrcChannelMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeIrcChannel,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withIrcChannelID sets the ID field of the mutation.
+func withIrcChannelID(id int) ircchannelOption {
+	return func(m *IrcChannelMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *IrcChannel
+		)
+		m.oldValue = func(ctx context.Context) (*IrcChannel, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().IrcChannel.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withIrcChannel sets the old IrcChannel of the mutation.
+func withIrcChannel(node *IrcChannel) ircchannelOption {
+	return func(m *IrcChannelMutation) {
+		m.oldValue = func(context.Context) (*IrcChannel, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m IrcChannelMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m IrcChannelMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *IrcChannelMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *IrcChannelMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().IrcChannel.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetNetworkID sets the "network_id" field.
+func (m *IrcChannelMutation) SetNetworkID(s string) {
+	m.network = &s
+}
+
+// NetworkID returns the value of the "network_id" field in the mutation.
+func (m *IrcChannelMutation) NetworkID() (r string, exists bool) {
+	v := m.network
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNetworkID returns the old "network_id" field's value of the IrcChannel entity.
+// If the IrcChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcChannelMutation) OldNetworkID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNetworkID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNetworkID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNetworkID: %w", err)
+	}
+	return oldValue.NetworkID, nil
+}
+
+// ResetNetworkID resets all changes to the "network_id" field.
+func (m *IrcChannelMutation) ResetNetworkID() {
+	m.network = nil
+}
+
+// SetName sets the "name" field.
+func (m *IrcChannelMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *IrcChannelMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the IrcChannel entity.
+// If the IrcChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcChannelMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *IrcChannelMutation) ResetName() {
+	m.name = nil
+}
+
+// SetKey sets the "key" field.
+func (m *IrcChannelMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *IrcChannelMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the IrcChannel entity.
+// If the IrcChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcChannelMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *IrcChannelMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetIndexerID sets the "indexer_id" field.
+func (m *IrcChannelMutation) SetIndexerID(s string) {
+	m.indexer = &s
+}
+
+// IndexerID returns the value of the "indexer_id" field in the mutation.
+func (m *IrcChannelMutation) IndexerID() (r string, exists bool) {
+	v := m.indexer
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIndexerID returns the old "indexer_id" field's value of the IrcChannel entity.
+// If the IrcChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcChannelMutation) OldIndexerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIndexerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIndexerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIndexerID: %w", err)
+	}
+	return oldValue.IndexerID, nil
+}
+
+// ResetIndexerID resets all changes to the "indexer_id" field.
+func (m *IrcChannelMutation) ResetIndexerID() {
+	m.indexer = nil
+}
+
+// SetAnnouncers sets the "announcers" field.
+func (m *IrcChannelMutation) SetAnnouncers(s []string) {
+	m.announcers = &s
+	m.appendannouncers = nil
+}
+
+// Announcers returns the value of the "announcers" field in the mutation.
+func (m *IrcChannelMutation) Announcers() (r []string, exists bool) {
+	v := m.announcers
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnnouncers returns the old "announcers" field's value of the IrcChannel entity.
+// If the IrcChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcChannelMutation) OldAnnouncers(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnnouncers is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnnouncers requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnnouncers: %w", err)
+	}
+	return oldValue.Announcers, nil
+}
+
+// AppendAnnouncers adds s to the "announcers" field.
+func (m *IrcChannelMutation) AppendAnnouncers(s []string) {
+	m.appendannouncers = append(m.appendannouncers, s...)
+}
+
+// AppendedAnnouncers returns the list of values that were appended to the "announcers" field in this mutation.
+func (m *IrcChannelMutation) AppendedAnnouncers() ([]string, bool) {
+	if len(m.appendannouncers) == 0 {
+		return nil, false
+	}
+	return m.appendannouncers, true
+}
+
+// ClearAnnouncers clears the value of the "announcers" field.
+func (m *IrcChannelMutation) ClearAnnouncers() {
+	m.announcers = nil
+	m.appendannouncers = nil
+	m.clearedFields[ircchannel.FieldAnnouncers] = struct{}{}
+}
+
+// AnnouncersCleared returns if the "announcers" field was cleared in this mutation.
+func (m *IrcChannelMutation) AnnouncersCleared() bool {
+	_, ok := m.clearedFields[ircchannel.FieldAnnouncers]
+	return ok
+}
+
+// ResetAnnouncers resets all changes to the "announcers" field.
+func (m *IrcChannelMutation) ResetAnnouncers() {
+	m.announcers = nil
+	m.appendannouncers = nil
+	delete(m.clearedFields, ircchannel.FieldAnnouncers)
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *IrcChannelMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *IrcChannelMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the IrcChannel entity.
+// If the IrcChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcChannelMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *IrcChannelMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// ClearNetwork clears the "network" edge to the IrcNetwork entity.
+func (m *IrcChannelMutation) ClearNetwork() {
+	m.clearednetwork = true
+	m.clearedFields[ircchannel.FieldNetworkID] = struct{}{}
+}
+
+// NetworkCleared reports if the "network" edge to the IrcNetwork entity was cleared.
+func (m *IrcChannelMutation) NetworkCleared() bool {
+	return m.clearednetwork
+}
+
+// NetworkIDs returns the "network" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// NetworkID instead. It exists only for internal usage by the builders.
+func (m *IrcChannelMutation) NetworkIDs() (ids []string) {
+	if id := m.network; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetNetwork resets all changes to the "network" edge.
+func (m *IrcChannelMutation) ResetNetwork() {
+	m.network = nil
+	m.clearednetwork = false
+}
+
+// ClearIndexer clears the "indexer" edge to the Indexer entity.
+func (m *IrcChannelMutation) ClearIndexer() {
+	m.clearedindexer = true
+	m.clearedFields[ircchannel.FieldIndexerID] = struct{}{}
+}
+
+// IndexerCleared reports if the "indexer" edge to the Indexer entity was cleared.
+func (m *IrcChannelMutation) IndexerCleared() bool {
+	return m.clearedindexer
+}
+
+// IndexerIDs returns the "indexer" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// IndexerID instead. It exists only for internal usage by the builders.
+func (m *IrcChannelMutation) IndexerIDs() (ids []string) {
+	if id := m.indexer; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetIndexer resets all changes to the "indexer" edge.
+func (m *IrcChannelMutation) ResetIndexer() {
+	m.indexer = nil
+	m.clearedindexer = false
+}
+
+// Where appends a list predicates to the IrcChannelMutation builder.
+func (m *IrcChannelMutation) Where(ps ...predicate.IrcChannel) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the IrcChannelMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *IrcChannelMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.IrcChannel, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *IrcChannelMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *IrcChannelMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (IrcChannel).
+func (m *IrcChannelMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *IrcChannelMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.network != nil {
+		fields = append(fields, ircchannel.FieldNetworkID)
+	}
+	if m.name != nil {
+		fields = append(fields, ircchannel.FieldName)
+	}
+	if m.key != nil {
+		fields = append(fields, ircchannel.FieldKey)
+	}
+	if m.indexer != nil {
+		fields = append(fields, ircchannel.FieldIndexerID)
+	}
+	if m.announcers != nil {
+		fields = append(fields, ircchannel.FieldAnnouncers)
+	}
+	if m.enabled != nil {
+		fields = append(fields, ircchannel.FieldEnabled)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *IrcChannelMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case ircchannel.FieldNetworkID:
+		return m.NetworkID()
+	case ircchannel.FieldName:
+		return m.Name()
+	case ircchannel.FieldKey:
+		return m.Key()
+	case ircchannel.FieldIndexerID:
+		return m.IndexerID()
+	case ircchannel.FieldAnnouncers:
+		return m.Announcers()
+	case ircchannel.FieldEnabled:
+		return m.Enabled()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *IrcChannelMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case ircchannel.FieldNetworkID:
+		return m.OldNetworkID(ctx)
+	case ircchannel.FieldName:
+		return m.OldName(ctx)
+	case ircchannel.FieldKey:
+		return m.OldKey(ctx)
+	case ircchannel.FieldIndexerID:
+		return m.OldIndexerID(ctx)
+	case ircchannel.FieldAnnouncers:
+		return m.OldAnnouncers(ctx)
+	case ircchannel.FieldEnabled:
+		return m.OldEnabled(ctx)
+	}
+	return nil, fmt.Errorf("unknown IrcChannel field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IrcChannelMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case ircchannel.FieldNetworkID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNetworkID(v)
+		return nil
+	case ircchannel.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case ircchannel.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case ircchannel.FieldIndexerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIndexerID(v)
+		return nil
+	case ircchannel.FieldAnnouncers:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnnouncers(v)
+		return nil
+	case ircchannel.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	}
+	return fmt.Errorf("unknown IrcChannel field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *IrcChannelMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *IrcChannelMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IrcChannelMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown IrcChannel numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *IrcChannelMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(ircchannel.FieldAnnouncers) {
+		fields = append(fields, ircchannel.FieldAnnouncers)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *IrcChannelMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *IrcChannelMutation) ClearField(name string) error {
+	switch name {
+	case ircchannel.FieldAnnouncers:
+		m.ClearAnnouncers()
+		return nil
+	}
+	return fmt.Errorf("unknown IrcChannel nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *IrcChannelMutation) ResetField(name string) error {
+	switch name {
+	case ircchannel.FieldNetworkID:
+		m.ResetNetworkID()
+		return nil
+	case ircchannel.FieldName:
+		m.ResetName()
+		return nil
+	case ircchannel.FieldKey:
+		m.ResetKey()
+		return nil
+	case ircchannel.FieldIndexerID:
+		m.ResetIndexerID()
+		return nil
+	case ircchannel.FieldAnnouncers:
+		m.ResetAnnouncers()
+		return nil
+	case ircchannel.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	}
+	return fmt.Errorf("unknown IrcChannel field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *IrcChannelMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.network != nil {
+		edges = append(edges, ircchannel.EdgeNetwork)
+	}
+	if m.indexer != nil {
+		edges = append(edges, ircchannel.EdgeIndexer)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *IrcChannelMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case ircchannel.EdgeNetwork:
+		if id := m.network; id != nil {
+			return []ent.Value{*id}
+		}
+	case ircchannel.EdgeIndexer:
+		if id := m.indexer; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *IrcChannelMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *IrcChannelMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *IrcChannelMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearednetwork {
+		edges = append(edges, ircchannel.EdgeNetwork)
+	}
+	if m.clearedindexer {
+		edges = append(edges, ircchannel.EdgeIndexer)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *IrcChannelMutation) EdgeCleared(name string) bool {
+	switch name {
+	case ircchannel.EdgeNetwork:
+		return m.clearednetwork
+	case ircchannel.EdgeIndexer:
+		return m.clearedindexer
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *IrcChannelMutation) ClearEdge(name string) error {
+	switch name {
+	case ircchannel.EdgeNetwork:
+		m.ClearNetwork()
+		return nil
+	case ircchannel.EdgeIndexer:
+		m.ClearIndexer()
+		return nil
+	}
+	return fmt.Errorf("unknown IrcChannel unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *IrcChannelMutation) ResetEdge(name string) error {
+	switch name {
+	case ircchannel.EdgeNetwork:
+		m.ResetNetwork()
+		return nil
+	case ircchannel.EdgeIndexer:
+		m.ResetIndexer()
+		return nil
+	}
+	return fmt.Errorf("unknown IrcChannel edge %s", name)
+}
+
+// IrcNetworkMutation represents an operation that mutates the IrcNetwork nodes in the graph.
+type IrcNetworkMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	name              *string
+	server            *string
+	port              *int
+	addport           *int
+	tls               *bool
+	tls_pin           *string
+	pass              *string
+	nick              *string
+	auth_mechanism    *ircnetwork.AuthMechanism
+	auth_account      *string
+	auth_password     *string
+	invite_command    *string
+	bouncer_addr      *string
+	bot_mode          *bool
+	enabled           *bool
+	proxy_id          *string
+	version           *int
+	addversion        *int
+	holder_node       *string
+	state             *string
+	state_error       *string
+	state_since_ms    *int64
+	addstate_since_ms *int64
+	channel_states    *map[string]string
+	clearedFields     map[string]struct{}
+	channels          map[int]struct{}
+	removedchannels   map[int]struct{}
+	clearedchannels   bool
+	done              bool
+	oldValue          func(context.Context) (*IrcNetwork, error)
+	predicates        []predicate.IrcNetwork
+}
+
+var _ ent.Mutation = (*IrcNetworkMutation)(nil)
+
+// ircnetworkOption allows management of the mutation configuration using functional options.
+type ircnetworkOption func(*IrcNetworkMutation)
+
+// newIrcNetworkMutation creates new mutation for the IrcNetwork entity.
+func newIrcNetworkMutation(c config, op Op, opts ...ircnetworkOption) *IrcNetworkMutation {
+	m := &IrcNetworkMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeIrcNetwork,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withIrcNetworkID sets the ID field of the mutation.
+func withIrcNetworkID(id string) ircnetworkOption {
+	return func(m *IrcNetworkMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *IrcNetwork
+		)
+		m.oldValue = func(ctx context.Context) (*IrcNetwork, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().IrcNetwork.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withIrcNetwork sets the old IrcNetwork of the mutation.
+func withIrcNetwork(node *IrcNetwork) ircnetworkOption {
+	return func(m *IrcNetworkMutation) {
+		m.oldValue = func(context.Context) (*IrcNetwork, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m IrcNetworkMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m IrcNetworkMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of IrcNetwork entities.
+func (m *IrcNetworkMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *IrcNetworkMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *IrcNetworkMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().IrcNetwork.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *IrcNetworkMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *IrcNetworkMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *IrcNetworkMutation) ResetName() {
+	m.name = nil
+}
+
+// SetServer sets the "server" field.
+func (m *IrcNetworkMutation) SetServer(s string) {
+	m.server = &s
+}
+
+// Server returns the value of the "server" field in the mutation.
+func (m *IrcNetworkMutation) Server() (r string, exists bool) {
+	v := m.server
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldServer returns the old "server" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldServer(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldServer is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldServer requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldServer: %w", err)
+	}
+	return oldValue.Server, nil
+}
+
+// ResetServer resets all changes to the "server" field.
+func (m *IrcNetworkMutation) ResetServer() {
+	m.server = nil
+}
+
+// SetPort sets the "port" field.
+func (m *IrcNetworkMutation) SetPort(i int) {
+	m.port = &i
+	m.addport = nil
+}
+
+// Port returns the value of the "port" field in the mutation.
+func (m *IrcNetworkMutation) Port() (r int, exists bool) {
+	v := m.port
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPort returns the old "port" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldPort(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPort is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPort requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPort: %w", err)
+	}
+	return oldValue.Port, nil
+}
+
+// AddPort adds i to the "port" field.
+func (m *IrcNetworkMutation) AddPort(i int) {
+	if m.addport != nil {
+		*m.addport += i
+	} else {
+		m.addport = &i
+	}
+}
+
+// AddedPort returns the value that was added to the "port" field in this mutation.
+func (m *IrcNetworkMutation) AddedPort() (r int, exists bool) {
+	v := m.addport
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPort resets all changes to the "port" field.
+func (m *IrcNetworkMutation) ResetPort() {
+	m.port = nil
+	m.addport = nil
+}
+
+// SetTLS sets the "tls" field.
+func (m *IrcNetworkMutation) SetTLS(b bool) {
+	m.tls = &b
+}
+
+// TLS returns the value of the "tls" field in the mutation.
+func (m *IrcNetworkMutation) TLS() (r bool, exists bool) {
+	v := m.tls
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTLS returns the old "tls" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldTLS(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTLS is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTLS requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTLS: %w", err)
+	}
+	return oldValue.TLS, nil
+}
+
+// ResetTLS resets all changes to the "tls" field.
+func (m *IrcNetworkMutation) ResetTLS() {
+	m.tls = nil
+}
+
+// SetTLSPin sets the "tls_pin" field.
+func (m *IrcNetworkMutation) SetTLSPin(s string) {
+	m.tls_pin = &s
+}
+
+// TLSPin returns the value of the "tls_pin" field in the mutation.
+func (m *IrcNetworkMutation) TLSPin() (r string, exists bool) {
+	v := m.tls_pin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTLSPin returns the old "tls_pin" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldTLSPin(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTLSPin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTLSPin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTLSPin: %w", err)
+	}
+	return oldValue.TLSPin, nil
+}
+
+// ResetTLSPin resets all changes to the "tls_pin" field.
+func (m *IrcNetworkMutation) ResetTLSPin() {
+	m.tls_pin = nil
+}
+
+// SetPass sets the "pass" field.
+func (m *IrcNetworkMutation) SetPass(s string) {
+	m.pass = &s
+}
+
+// Pass returns the value of the "pass" field in the mutation.
+func (m *IrcNetworkMutation) Pass() (r string, exists bool) {
+	v := m.pass
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPass returns the old "pass" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldPass(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPass is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPass requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPass: %w", err)
+	}
+	return oldValue.Pass, nil
+}
+
+// ResetPass resets all changes to the "pass" field.
+func (m *IrcNetworkMutation) ResetPass() {
+	m.pass = nil
+}
+
+// SetNick sets the "nick" field.
+func (m *IrcNetworkMutation) SetNick(s string) {
+	m.nick = &s
+}
+
+// Nick returns the value of the "nick" field in the mutation.
+func (m *IrcNetworkMutation) Nick() (r string, exists bool) {
+	v := m.nick
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNick returns the old "nick" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldNick(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNick is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNick requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNick: %w", err)
+	}
+	return oldValue.Nick, nil
+}
+
+// ResetNick resets all changes to the "nick" field.
+func (m *IrcNetworkMutation) ResetNick() {
+	m.nick = nil
+}
+
+// SetAuthMechanism sets the "auth_mechanism" field.
+func (m *IrcNetworkMutation) SetAuthMechanism(im ircnetwork.AuthMechanism) {
+	m.auth_mechanism = &im
+}
+
+// AuthMechanism returns the value of the "auth_mechanism" field in the mutation.
+func (m *IrcNetworkMutation) AuthMechanism() (r ircnetwork.AuthMechanism, exists bool) {
+	v := m.auth_mechanism
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthMechanism returns the old "auth_mechanism" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldAuthMechanism(ctx context.Context) (v ircnetwork.AuthMechanism, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthMechanism is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthMechanism requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthMechanism: %w", err)
+	}
+	return oldValue.AuthMechanism, nil
+}
+
+// ResetAuthMechanism resets all changes to the "auth_mechanism" field.
+func (m *IrcNetworkMutation) ResetAuthMechanism() {
+	m.auth_mechanism = nil
+}
+
+// SetAuthAccount sets the "auth_account" field.
+func (m *IrcNetworkMutation) SetAuthAccount(s string) {
+	m.auth_account = &s
+}
+
+// AuthAccount returns the value of the "auth_account" field in the mutation.
+func (m *IrcNetworkMutation) AuthAccount() (r string, exists bool) {
+	v := m.auth_account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthAccount returns the old "auth_account" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldAuthAccount(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthAccount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthAccount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthAccount: %w", err)
+	}
+	return oldValue.AuthAccount, nil
+}
+
+// ResetAuthAccount resets all changes to the "auth_account" field.
+func (m *IrcNetworkMutation) ResetAuthAccount() {
+	m.auth_account = nil
+}
+
+// SetAuthPassword sets the "auth_password" field.
+func (m *IrcNetworkMutation) SetAuthPassword(s string) {
+	m.auth_password = &s
+}
+
+// AuthPassword returns the value of the "auth_password" field in the mutation.
+func (m *IrcNetworkMutation) AuthPassword() (r string, exists bool) {
+	v := m.auth_password
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthPassword returns the old "auth_password" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldAuthPassword(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthPassword is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthPassword requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthPassword: %w", err)
+	}
+	return oldValue.AuthPassword, nil
+}
+
+// ResetAuthPassword resets all changes to the "auth_password" field.
+func (m *IrcNetworkMutation) ResetAuthPassword() {
+	m.auth_password = nil
+}
+
+// SetInviteCommand sets the "invite_command" field.
+func (m *IrcNetworkMutation) SetInviteCommand(s string) {
+	m.invite_command = &s
+}
+
+// InviteCommand returns the value of the "invite_command" field in the mutation.
+func (m *IrcNetworkMutation) InviteCommand() (r string, exists bool) {
+	v := m.invite_command
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInviteCommand returns the old "invite_command" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldInviteCommand(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInviteCommand is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInviteCommand requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInviteCommand: %w", err)
+	}
+	return oldValue.InviteCommand, nil
+}
+
+// ResetInviteCommand resets all changes to the "invite_command" field.
+func (m *IrcNetworkMutation) ResetInviteCommand() {
+	m.invite_command = nil
+}
+
+// SetBouncerAddr sets the "bouncer_addr" field.
+func (m *IrcNetworkMutation) SetBouncerAddr(s string) {
+	m.bouncer_addr = &s
+}
+
+// BouncerAddr returns the value of the "bouncer_addr" field in the mutation.
+func (m *IrcNetworkMutation) BouncerAddr() (r string, exists bool) {
+	v := m.bouncer_addr
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBouncerAddr returns the old "bouncer_addr" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldBouncerAddr(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBouncerAddr is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBouncerAddr requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBouncerAddr: %w", err)
+	}
+	return oldValue.BouncerAddr, nil
+}
+
+// ResetBouncerAddr resets all changes to the "bouncer_addr" field.
+func (m *IrcNetworkMutation) ResetBouncerAddr() {
+	m.bouncer_addr = nil
+}
+
+// SetBotMode sets the "bot_mode" field.
+func (m *IrcNetworkMutation) SetBotMode(b bool) {
+	m.bot_mode = &b
+}
+
+// BotMode returns the value of the "bot_mode" field in the mutation.
+func (m *IrcNetworkMutation) BotMode() (r bool, exists bool) {
+	v := m.bot_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBotMode returns the old "bot_mode" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldBotMode(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBotMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBotMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBotMode: %w", err)
+	}
+	return oldValue.BotMode, nil
+}
+
+// ResetBotMode resets all changes to the "bot_mode" field.
+func (m *IrcNetworkMutation) ResetBotMode() {
+	m.bot_mode = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *IrcNetworkMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *IrcNetworkMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *IrcNetworkMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetProxyID sets the "proxy_id" field.
+func (m *IrcNetworkMutation) SetProxyID(s string) {
+	m.proxy_id = &s
+}
+
+// ProxyID returns the value of the "proxy_id" field in the mutation.
+func (m *IrcNetworkMutation) ProxyID() (r string, exists bool) {
+	v := m.proxy_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProxyID returns the old "proxy_id" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldProxyID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProxyID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProxyID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProxyID: %w", err)
+	}
+	return oldValue.ProxyID, nil
+}
+
+// ClearProxyID clears the value of the "proxy_id" field.
+func (m *IrcNetworkMutation) ClearProxyID() {
+	m.proxy_id = nil
+	m.clearedFields[ircnetwork.FieldProxyID] = struct{}{}
+}
+
+// ProxyIDCleared returns if the "proxy_id" field was cleared in this mutation.
+func (m *IrcNetworkMutation) ProxyIDCleared() bool {
+	_, ok := m.clearedFields[ircnetwork.FieldProxyID]
+	return ok
+}
+
+// ResetProxyID resets all changes to the "proxy_id" field.
+func (m *IrcNetworkMutation) ResetProxyID() {
+	m.proxy_id = nil
+	delete(m.clearedFields, ircnetwork.FieldProxyID)
+}
+
+// SetVersion sets the "version" field.
+func (m *IrcNetworkMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *IrcNetworkMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *IrcNetworkMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *IrcNetworkMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *IrcNetworkMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetHolderNode sets the "holder_node" field.
+func (m *IrcNetworkMutation) SetHolderNode(s string) {
+	m.holder_node = &s
+}
+
+// HolderNode returns the value of the "holder_node" field in the mutation.
+func (m *IrcNetworkMutation) HolderNode() (r string, exists bool) {
+	v := m.holder_node
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHolderNode returns the old "holder_node" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldHolderNode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHolderNode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHolderNode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHolderNode: %w", err)
+	}
+	return oldValue.HolderNode, nil
+}
+
+// ResetHolderNode resets all changes to the "holder_node" field.
+func (m *IrcNetworkMutation) ResetHolderNode() {
+	m.holder_node = nil
+}
+
+// SetState sets the "state" field.
+func (m *IrcNetworkMutation) SetState(s string) {
+	m.state = &s
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *IrcNetworkMutation) State() (r string, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldState(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *IrcNetworkMutation) ResetState() {
+	m.state = nil
+}
+
+// SetStateError sets the "state_error" field.
+func (m *IrcNetworkMutation) SetStateError(s string) {
+	m.state_error = &s
+}
+
+// StateError returns the value of the "state_error" field in the mutation.
+func (m *IrcNetworkMutation) StateError() (r string, exists bool) {
+	v := m.state_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStateError returns the old "state_error" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldStateError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStateError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStateError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStateError: %w", err)
+	}
+	return oldValue.StateError, nil
+}
+
+// ResetStateError resets all changes to the "state_error" field.
+func (m *IrcNetworkMutation) ResetStateError() {
+	m.state_error = nil
+}
+
+// SetStateSinceMs sets the "state_since_ms" field.
+func (m *IrcNetworkMutation) SetStateSinceMs(i int64) {
+	m.state_since_ms = &i
+	m.addstate_since_ms = nil
+}
+
+// StateSinceMs returns the value of the "state_since_ms" field in the mutation.
+func (m *IrcNetworkMutation) StateSinceMs() (r int64, exists bool) {
+	v := m.state_since_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStateSinceMs returns the old "state_since_ms" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldStateSinceMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStateSinceMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStateSinceMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStateSinceMs: %w", err)
+	}
+	return oldValue.StateSinceMs, nil
+}
+
+// AddStateSinceMs adds i to the "state_since_ms" field.
+func (m *IrcNetworkMutation) AddStateSinceMs(i int64) {
+	if m.addstate_since_ms != nil {
+		*m.addstate_since_ms += i
+	} else {
+		m.addstate_since_ms = &i
+	}
+}
+
+// AddedStateSinceMs returns the value that was added to the "state_since_ms" field in this mutation.
+func (m *IrcNetworkMutation) AddedStateSinceMs() (r int64, exists bool) {
+	v := m.addstate_since_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStateSinceMs resets all changes to the "state_since_ms" field.
+func (m *IrcNetworkMutation) ResetStateSinceMs() {
+	m.state_since_ms = nil
+	m.addstate_since_ms = nil
+}
+
+// SetChannelStates sets the "channel_states" field.
+func (m *IrcNetworkMutation) SetChannelStates(value map[string]string) {
+	m.channel_states = &value
+}
+
+// ChannelStates returns the value of the "channel_states" field in the mutation.
+func (m *IrcNetworkMutation) ChannelStates() (r map[string]string, exists bool) {
+	v := m.channel_states
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChannelStates returns the old "channel_states" field's value of the IrcNetwork entity.
+// If the IrcNetwork object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IrcNetworkMutation) OldChannelStates(ctx context.Context) (v map[string]string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChannelStates is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChannelStates requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChannelStates: %w", err)
+	}
+	return oldValue.ChannelStates, nil
+}
+
+// ClearChannelStates clears the value of the "channel_states" field.
+func (m *IrcNetworkMutation) ClearChannelStates() {
+	m.channel_states = nil
+	m.clearedFields[ircnetwork.FieldChannelStates] = struct{}{}
+}
+
+// ChannelStatesCleared returns if the "channel_states" field was cleared in this mutation.
+func (m *IrcNetworkMutation) ChannelStatesCleared() bool {
+	_, ok := m.clearedFields[ircnetwork.FieldChannelStates]
+	return ok
+}
+
+// ResetChannelStates resets all changes to the "channel_states" field.
+func (m *IrcNetworkMutation) ResetChannelStates() {
+	m.channel_states = nil
+	delete(m.clearedFields, ircnetwork.FieldChannelStates)
+}
+
+// AddChannelIDs adds the "channels" edge to the IrcChannel entity by ids.
+func (m *IrcNetworkMutation) AddChannelIDs(ids ...int) {
+	if m.channels == nil {
+		m.channels = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.channels[ids[i]] = struct{}{}
+	}
+}
+
+// ClearChannels clears the "channels" edge to the IrcChannel entity.
+func (m *IrcNetworkMutation) ClearChannels() {
+	m.clearedchannels = true
+}
+
+// ChannelsCleared reports if the "channels" edge to the IrcChannel entity was cleared.
+func (m *IrcNetworkMutation) ChannelsCleared() bool {
+	return m.clearedchannels
+}
+
+// RemoveChannelIDs removes the "channels" edge to the IrcChannel entity by IDs.
+func (m *IrcNetworkMutation) RemoveChannelIDs(ids ...int) {
+	if m.removedchannels == nil {
+		m.removedchannels = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.channels, ids[i])
+		m.removedchannels[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedChannels returns the removed IDs of the "channels" edge to the IrcChannel entity.
+func (m *IrcNetworkMutation) RemovedChannelsIDs() (ids []int) {
+	for id := range m.removedchannels {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ChannelsIDs returns the "channels" edge IDs in the mutation.
+func (m *IrcNetworkMutation) ChannelsIDs() (ids []int) {
+	for id := range m.channels {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetChannels resets all changes to the "channels" edge.
+func (m *IrcNetworkMutation) ResetChannels() {
+	m.channels = nil
+	m.clearedchannels = false
+	m.removedchannels = nil
+}
+
+// Where appends a list predicates to the IrcNetworkMutation builder.
+func (m *IrcNetworkMutation) Where(ps ...predicate.IrcNetwork) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the IrcNetworkMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *IrcNetworkMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.IrcNetwork, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *IrcNetworkMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *IrcNetworkMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (IrcNetwork).
+func (m *IrcNetworkMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *IrcNetworkMutation) Fields() []string {
+	fields := make([]string, 0, 21)
+	if m.name != nil {
+		fields = append(fields, ircnetwork.FieldName)
+	}
+	if m.server != nil {
+		fields = append(fields, ircnetwork.FieldServer)
+	}
+	if m.port != nil {
+		fields = append(fields, ircnetwork.FieldPort)
+	}
+	if m.tls != nil {
+		fields = append(fields, ircnetwork.FieldTLS)
+	}
+	if m.tls_pin != nil {
+		fields = append(fields, ircnetwork.FieldTLSPin)
+	}
+	if m.pass != nil {
+		fields = append(fields, ircnetwork.FieldPass)
+	}
+	if m.nick != nil {
+		fields = append(fields, ircnetwork.FieldNick)
+	}
+	if m.auth_mechanism != nil {
+		fields = append(fields, ircnetwork.FieldAuthMechanism)
+	}
+	if m.auth_account != nil {
+		fields = append(fields, ircnetwork.FieldAuthAccount)
+	}
+	if m.auth_password != nil {
+		fields = append(fields, ircnetwork.FieldAuthPassword)
+	}
+	if m.invite_command != nil {
+		fields = append(fields, ircnetwork.FieldInviteCommand)
+	}
+	if m.bouncer_addr != nil {
+		fields = append(fields, ircnetwork.FieldBouncerAddr)
+	}
+	if m.bot_mode != nil {
+		fields = append(fields, ircnetwork.FieldBotMode)
+	}
+	if m.enabled != nil {
+		fields = append(fields, ircnetwork.FieldEnabled)
+	}
+	if m.proxy_id != nil {
+		fields = append(fields, ircnetwork.FieldProxyID)
+	}
+	if m.version != nil {
+		fields = append(fields, ircnetwork.FieldVersion)
+	}
+	if m.holder_node != nil {
+		fields = append(fields, ircnetwork.FieldHolderNode)
+	}
+	if m.state != nil {
+		fields = append(fields, ircnetwork.FieldState)
+	}
+	if m.state_error != nil {
+		fields = append(fields, ircnetwork.FieldStateError)
+	}
+	if m.state_since_ms != nil {
+		fields = append(fields, ircnetwork.FieldStateSinceMs)
+	}
+	if m.channel_states != nil {
+		fields = append(fields, ircnetwork.FieldChannelStates)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *IrcNetworkMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case ircnetwork.FieldName:
+		return m.Name()
+	case ircnetwork.FieldServer:
+		return m.Server()
+	case ircnetwork.FieldPort:
+		return m.Port()
+	case ircnetwork.FieldTLS:
+		return m.TLS()
+	case ircnetwork.FieldTLSPin:
+		return m.TLSPin()
+	case ircnetwork.FieldPass:
+		return m.Pass()
+	case ircnetwork.FieldNick:
+		return m.Nick()
+	case ircnetwork.FieldAuthMechanism:
+		return m.AuthMechanism()
+	case ircnetwork.FieldAuthAccount:
+		return m.AuthAccount()
+	case ircnetwork.FieldAuthPassword:
+		return m.AuthPassword()
+	case ircnetwork.FieldInviteCommand:
+		return m.InviteCommand()
+	case ircnetwork.FieldBouncerAddr:
+		return m.BouncerAddr()
+	case ircnetwork.FieldBotMode:
+		return m.BotMode()
+	case ircnetwork.FieldEnabled:
+		return m.Enabled()
+	case ircnetwork.FieldProxyID:
+		return m.ProxyID()
+	case ircnetwork.FieldVersion:
+		return m.Version()
+	case ircnetwork.FieldHolderNode:
+		return m.HolderNode()
+	case ircnetwork.FieldState:
+		return m.State()
+	case ircnetwork.FieldStateError:
+		return m.StateError()
+	case ircnetwork.FieldStateSinceMs:
+		return m.StateSinceMs()
+	case ircnetwork.FieldChannelStates:
+		return m.ChannelStates()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *IrcNetworkMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case ircnetwork.FieldName:
+		return m.OldName(ctx)
+	case ircnetwork.FieldServer:
+		return m.OldServer(ctx)
+	case ircnetwork.FieldPort:
+		return m.OldPort(ctx)
+	case ircnetwork.FieldTLS:
+		return m.OldTLS(ctx)
+	case ircnetwork.FieldTLSPin:
+		return m.OldTLSPin(ctx)
+	case ircnetwork.FieldPass:
+		return m.OldPass(ctx)
+	case ircnetwork.FieldNick:
+		return m.OldNick(ctx)
+	case ircnetwork.FieldAuthMechanism:
+		return m.OldAuthMechanism(ctx)
+	case ircnetwork.FieldAuthAccount:
+		return m.OldAuthAccount(ctx)
+	case ircnetwork.FieldAuthPassword:
+		return m.OldAuthPassword(ctx)
+	case ircnetwork.FieldInviteCommand:
+		return m.OldInviteCommand(ctx)
+	case ircnetwork.FieldBouncerAddr:
+		return m.OldBouncerAddr(ctx)
+	case ircnetwork.FieldBotMode:
+		return m.OldBotMode(ctx)
+	case ircnetwork.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case ircnetwork.FieldProxyID:
+		return m.OldProxyID(ctx)
+	case ircnetwork.FieldVersion:
+		return m.OldVersion(ctx)
+	case ircnetwork.FieldHolderNode:
+		return m.OldHolderNode(ctx)
+	case ircnetwork.FieldState:
+		return m.OldState(ctx)
+	case ircnetwork.FieldStateError:
+		return m.OldStateError(ctx)
+	case ircnetwork.FieldStateSinceMs:
+		return m.OldStateSinceMs(ctx)
+	case ircnetwork.FieldChannelStates:
+		return m.OldChannelStates(ctx)
+	}
+	return nil, fmt.Errorf("unknown IrcNetwork field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IrcNetworkMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case ircnetwork.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case ircnetwork.FieldServer:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetServer(v)
+		return nil
+	case ircnetwork.FieldPort:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPort(v)
+		return nil
+	case ircnetwork.FieldTLS:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTLS(v)
+		return nil
+	case ircnetwork.FieldTLSPin:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTLSPin(v)
+		return nil
+	case ircnetwork.FieldPass:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPass(v)
+		return nil
+	case ircnetwork.FieldNick:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNick(v)
+		return nil
+	case ircnetwork.FieldAuthMechanism:
+		v, ok := value.(ircnetwork.AuthMechanism)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthMechanism(v)
+		return nil
+	case ircnetwork.FieldAuthAccount:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthAccount(v)
+		return nil
+	case ircnetwork.FieldAuthPassword:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthPassword(v)
+		return nil
+	case ircnetwork.FieldInviteCommand:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInviteCommand(v)
+		return nil
+	case ircnetwork.FieldBouncerAddr:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBouncerAddr(v)
+		return nil
+	case ircnetwork.FieldBotMode:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBotMode(v)
+		return nil
+	case ircnetwork.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case ircnetwork.FieldProxyID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProxyID(v)
+		return nil
+	case ircnetwork.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case ircnetwork.FieldHolderNode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHolderNode(v)
+		return nil
+	case ircnetwork.FieldState:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case ircnetwork.FieldStateError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStateError(v)
+		return nil
+	case ircnetwork.FieldStateSinceMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStateSinceMs(v)
+		return nil
+	case ircnetwork.FieldChannelStates:
+		v, ok := value.(map[string]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChannelStates(v)
+		return nil
+	}
+	return fmt.Errorf("unknown IrcNetwork field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *IrcNetworkMutation) AddedFields() []string {
+	var fields []string
+	if m.addport != nil {
+		fields = append(fields, ircnetwork.FieldPort)
+	}
+	if m.addversion != nil {
+		fields = append(fields, ircnetwork.FieldVersion)
+	}
+	if m.addstate_since_ms != nil {
+		fields = append(fields, ircnetwork.FieldStateSinceMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *IrcNetworkMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case ircnetwork.FieldPort:
+		return m.AddedPort()
+	case ircnetwork.FieldVersion:
+		return m.AddedVersion()
+	case ircnetwork.FieldStateSinceMs:
+		return m.AddedStateSinceMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IrcNetworkMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case ircnetwork.FieldPort:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPort(v)
+		return nil
+	case ircnetwork.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	case ircnetwork.FieldStateSinceMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStateSinceMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown IrcNetwork numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *IrcNetworkMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(ircnetwork.FieldProxyID) {
+		fields = append(fields, ircnetwork.FieldProxyID)
+	}
+	if m.FieldCleared(ircnetwork.FieldChannelStates) {
+		fields = append(fields, ircnetwork.FieldChannelStates)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *IrcNetworkMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *IrcNetworkMutation) ClearField(name string) error {
+	switch name {
+	case ircnetwork.FieldProxyID:
+		m.ClearProxyID()
+		return nil
+	case ircnetwork.FieldChannelStates:
+		m.ClearChannelStates()
+		return nil
+	}
+	return fmt.Errorf("unknown IrcNetwork nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *IrcNetworkMutation) ResetField(name string) error {
+	switch name {
+	case ircnetwork.FieldName:
+		m.ResetName()
+		return nil
+	case ircnetwork.FieldServer:
+		m.ResetServer()
+		return nil
+	case ircnetwork.FieldPort:
+		m.ResetPort()
+		return nil
+	case ircnetwork.FieldTLS:
+		m.ResetTLS()
+		return nil
+	case ircnetwork.FieldTLSPin:
+		m.ResetTLSPin()
+		return nil
+	case ircnetwork.FieldPass:
+		m.ResetPass()
+		return nil
+	case ircnetwork.FieldNick:
+		m.ResetNick()
+		return nil
+	case ircnetwork.FieldAuthMechanism:
+		m.ResetAuthMechanism()
+		return nil
+	case ircnetwork.FieldAuthAccount:
+		m.ResetAuthAccount()
+		return nil
+	case ircnetwork.FieldAuthPassword:
+		m.ResetAuthPassword()
+		return nil
+	case ircnetwork.FieldInviteCommand:
+		m.ResetInviteCommand()
+		return nil
+	case ircnetwork.FieldBouncerAddr:
+		m.ResetBouncerAddr()
+		return nil
+	case ircnetwork.FieldBotMode:
+		m.ResetBotMode()
+		return nil
+	case ircnetwork.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case ircnetwork.FieldProxyID:
+		m.ResetProxyID()
+		return nil
+	case ircnetwork.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case ircnetwork.FieldHolderNode:
+		m.ResetHolderNode()
+		return nil
+	case ircnetwork.FieldState:
+		m.ResetState()
+		return nil
+	case ircnetwork.FieldStateError:
+		m.ResetStateError()
+		return nil
+	case ircnetwork.FieldStateSinceMs:
+		m.ResetStateSinceMs()
+		return nil
+	case ircnetwork.FieldChannelStates:
+		m.ResetChannelStates()
+		return nil
+	}
+	return fmt.Errorf("unknown IrcNetwork field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *IrcNetworkMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.channels != nil {
+		edges = append(edges, ircnetwork.EdgeChannels)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *IrcNetworkMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case ircnetwork.EdgeChannels:
+		ids := make([]ent.Value, 0, len(m.channels))
+		for id := range m.channels {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *IrcNetworkMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedchannels != nil {
+		edges = append(edges, ircnetwork.EdgeChannels)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *IrcNetworkMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case ircnetwork.EdgeChannels:
+		ids := make([]ent.Value, 0, len(m.removedchannels))
+		for id := range m.removedchannels {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *IrcNetworkMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedchannels {
+		edges = append(edges, ircnetwork.EdgeChannels)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *IrcNetworkMutation) EdgeCleared(name string) bool {
+	switch name {
+	case ircnetwork.EdgeChannels:
+		return m.clearedchannels
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *IrcNetworkMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown IrcNetwork unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *IrcNetworkMutation) ResetEdge(name string) error {
+	switch name {
+	case ircnetwork.EdgeChannels:
+		m.ResetChannels()
+		return nil
+	}
+	return fmt.Errorf("unknown IrcNetwork edge %s", name)
 }
 
 // ItemMutation represents an operation that mutates the Item nodes in the graph.

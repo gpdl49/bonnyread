@@ -1359,6 +1359,9 @@ var (
 		{Name: "definition_id", Type: field.TypeString, Default: ""},
 		{Name: "settings", Type: field.TypeJSON, Nullable: true},
 		{Name: "definition_pin", Type: field.TypeString, Default: ""},
+		{Name: "irc_definition_id", Type: field.TypeString, Default: ""},
+		{Name: "enable_irc", Type: field.TypeBool, Default: false},
+		{Name: "irc_settings", Type: field.TypeJSON, Nullable: true},
 	}
 	// IndexersTable holds the schema information for the "indexers" table.
 	IndexersTable = &schema.Table{
@@ -1491,6 +1494,79 @@ var (
 				OnDelete:   schema.Cascade,
 			},
 		},
+	}
+	// IrcChannelsColumns holds the columns for the "irc_channels" table.
+	IrcChannelsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "name", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString, Default: ""},
+		{Name: "announcers", Type: field.TypeJSON, Nullable: true},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "indexer_id", Type: field.TypeString},
+		{Name: "network_id", Type: field.TypeString},
+	}
+	// IrcChannelsTable holds the schema information for the "irc_channels" table.
+	IrcChannelsTable = &schema.Table{
+		Name:       "irc_channels",
+		Columns:    IrcChannelsColumns,
+		PrimaryKey: []*schema.Column{IrcChannelsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "irc_channels_indexers_irc_channels",
+				Columns:    []*schema.Column{IrcChannelsColumns[5]},
+				RefColumns: []*schema.Column{IndexersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "irc_channels_irc_networks_channels",
+				Columns:    []*schema.Column{IrcChannelsColumns[6]},
+				RefColumns: []*schema.Column{IrcNetworksColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "ircchannel_network_id_name_indexer_id",
+				Unique:  true,
+				Columns: []*schema.Column{IrcChannelsColumns[6], IrcChannelsColumns[1], IrcChannelsColumns[5]},
+			},
+			{
+				Name:    "ircchannel_indexer_id",
+				Unique:  false,
+				Columns: []*schema.Column{IrcChannelsColumns[5]},
+			},
+		},
+	}
+	// IrcNetworksColumns holds the columns for the "irc_networks" table.
+	IrcNetworksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "server", Type: field.TypeString},
+		{Name: "port", Type: field.TypeInt, Default: 6697},
+		{Name: "tls", Type: field.TypeBool, Default: true},
+		{Name: "tls_pin", Type: field.TypeString, Default: ""},
+		{Name: "pass", Type: field.TypeString, Default: ""},
+		{Name: "nick", Type: field.TypeString},
+		{Name: "auth_mechanism", Type: field.TypeEnum, Enums: []string{"none", "sasl", "nickserv"}, Default: "none"},
+		{Name: "auth_account", Type: field.TypeString, Default: ""},
+		{Name: "auth_password", Type: field.TypeString, Default: ""},
+		{Name: "invite_command", Type: field.TypeString, Default: ""},
+		{Name: "bouncer_addr", Type: field.TypeString, Default: ""},
+		{Name: "bot_mode", Type: field.TypeBool, Default: false},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "holder_node", Type: field.TypeString, Default: ""},
+		{Name: "state", Type: field.TypeString, Default: ""},
+		{Name: "state_error", Type: field.TypeString, Default: ""},
+		{Name: "state_since_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "channel_states", Type: field.TypeJSON, Nullable: true},
+	}
+	// IrcNetworksTable holds the schema information for the "irc_networks" table.
+	IrcNetworksTable = &schema.Table{
+		Name:       "irc_networks",
+		Columns:    IrcNetworksColumns,
+		PrimaryKey: []*schema.Column{IrcNetworksColumns[0]},
 	}
 	// ItemsColumns holds the columns for the "items" table.
 	ItemsColumns = []*schema.Column{
@@ -3775,6 +3851,8 @@ var (
 		IndexerSearchesTable,
 		IndexerSessionsTable,
 		IndexerStatesTable,
+		IrcChannelsTable,
+		IrcNetworksTable,
 		ItemsTable,
 		ItemSlotsTable,
 		LeasesTable,
@@ -3916,6 +3994,8 @@ func init() {
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable
+	IrcChannelsTable.ForeignKeys[0].RefTable = IndexersTable
+	IrcChannelsTable.ForeignKeys[1].RefTable = IrcNetworksTable
 	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
 	ItemsTable.Annotation = &entsql.Annotation{}
 	ItemsTable.Annotation.Checks = map[string]string{

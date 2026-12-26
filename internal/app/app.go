@@ -162,6 +162,7 @@ type App struct {
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
 	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
 	scans              *scanService     // library scan and watch (scan.go)
+	irc                *ircService      // IRC announce ingest (irc.go)
 	limits             appLimiter       // indexer_rate.go
 	queryMemo          indexerQueryMemo // indexer_memo.go
 	// Metadata sources (metadata_sources.go).
@@ -343,6 +344,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addProfileDatabaseWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)
+	app.addIRC(config.NodeID)
 	river.AddWorker(workers, &requestFulfilWorker{app: app})
 	nodeQueues, err := app.setupNode(ctx, config)
 	if err != nil {
@@ -375,6 +377,7 @@ func (app *App) Start(ctx context.Context) error {
 	app.startPlugins(ctx)
 	if app.isWorker() {
 		app.startScans(ctx)
+		app.startIRC(ctx)
 		app.startScheduler(ctx)
 	}
 	return app.startSetupURL(ctx)
@@ -385,6 +388,7 @@ func (app *App) Stop(ctx context.Context) error {
 	app.stopHealth()
 	app.stopChangeTailer()
 	app.stopScans()
+	app.stopIRC()
 	app.stopScheduler(ctx, true)
 	defer app.stopNode()
 	app.stopPlugins()
@@ -396,6 +400,7 @@ func (app *App) Stop(ctx context.Context) error {
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
+	app.stopIRC()
 	app.stopScheduler(context.Background(), false)
 	app.closePlugins()
 	app.stopChangeTailer()

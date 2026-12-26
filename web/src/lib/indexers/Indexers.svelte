@@ -41,6 +41,11 @@
   let nativeDrivers = $state<Schema['NativeIndexerDriver'][]>([]);
   let nativeValues = $state<Record<string, string>>({});
   const nativeDriver = $derived(nativeDrivers.find((candidate) => candidate.id === definitionId));
+  // IRC announce facet (03-acquisition §14).
+  let ircDefinitionId = $state('');
+  let enableIrc = $state(false);
+  let ircSettings = $state<{ name: string; value: string }[]>([]);
+  let replaceIrcSettings = $state(false);
 
   // The Cardigann login captcha being answered (ACQ-122).
   let captchaFor = $state<Schema['Indexer']>();
@@ -97,6 +102,10 @@
     settings = [];
     nativeValues = {};
     replaceSettings = !row;
+    ircDefinitionId = row?.ircDefinitionId ?? '';
+    enableIrc = row?.enableIrc ?? false;
+    ircSettings = [];
+    replaceIrcSettings = !row;
     editing = true;
     confirming = false;
   }
@@ -122,7 +131,11 @@
       movieCategories: [...new Set(movieCategories)],
       tags: [...new Set(tags.split(',').map((value) => value.trim()).filter(Boolean))],
       ...(definition ? { definitionId } : clearKey ? { apiKey: null } : key ? { apiKey: key } : {}),
-      ...(definition && replaceSettings ? { settings: values } : {})
+      ...(definition && replaceSettings ? { settings: values } : {}),
+      ircDefinitionId: ircDefinitionId.trim(), enableIrc: enableIrc && ircDefinitionId.trim() !== '',
+      ...(replaceIrcSettings ? {
+        ircSettings: Object.fromEntries(ircSettings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]))
+      } : {})
     };
     if (selected) {
       await read(api.PATCH('/api/v1/indexers/{indexerId}', {
@@ -135,6 +148,7 @@
     key = '';
     settings = [];
     nativeValues = {};
+    ircSettings = [];
     editing = false;
     await refresh();
     notice = 'Indexer saved.';
@@ -300,6 +314,31 @@
       {#if rss}
         <label>RSS interval (minutes) <input type="number" min="10" max="1440" bind:value={interval} required /></label>
       {/if}
+      <details open={!!ircDefinitionId}>
+        <summary>IRC announces</summary>
+        <label>IRC definition <input bind:value={ircDefinitionId} maxlength="128" pattern="[A-Za-z0-9_.\-]*" placeholder="autobrr identifier, for example torrentleech" /></label>
+        <label class="check"><input type="checkbox" bind:checked={enableIrc} disabled={!ircDefinitionId.trim()} /> Take announces from IRC</label>
+        {#if selected?.ircSettingsSet?.length}
+          <p class="subtle">Stored IRC settings: {selected.ircSettingsSet.join(', ')}. Values are never shown.</p>
+        {/if}
+        {#if selected}
+          <label class="check"><input type="checkbox" bind:checked={replaceIrcSettings} /> Replace stored IRC settings</label>
+        {/if}
+        {#if replaceIrcSettings}
+          <fieldset class="settings">
+            <legend>IRC definition settings</legend>
+            {#each ircSettings as entry, index (index)}
+              <div class="setting">
+                <label>IRC setting name <input bind:value={entry.name} required /></label>
+                <label>IRC setting value <input type="password" autocomplete="new-password" bind:value={entry.value} /></label>
+                <button class="button secondary" type="button" onclick={() => { ircSettings = ircSettings.filter((_, other) => other !== index); }}>Remove IRC setting</button>
+              </div>
+            {/each}
+            <button class="button secondary" type="button" onclick={() => { ircSettings = [...ircSettings, { name: '', value: '' }]; }}>Add IRC setting</button>
+          </fieldset>
+        {/if}
+        <p class="subtle">Channels are bound to this indexer under IRC networks. While IRC is healthy, RSS polls four times less often.</p>
+      </details>
       <details>
         <summary>Request limits</summary>
         <label>Query limit <input type="number" min="0" max="1000000" bind:value={limits.queryLimit} required /></label>
@@ -343,6 +382,9 @@
         <li class="record">
           <strong>{row.name}</strong>
           <p class="subtle">{driverNames[row.driver ?? 'newznab']}{row.definitionId ? ` (${row.definitionId})` : ''} · Priority {row.priority}</p>
+          {#if row.ircDefinitionId}
+            <p class="subtle">IRC: {row.ircDefinitionId}{row.enableIrc ? '' : ' (off)'}{row.ircFacet ? ` · ${row.ircFacet.state}` : ''}</p>
+          {/if}
           {#if row.capabilities}
             <p class="subtle">Categories advertised: {row.capabilities.categories.map((category) => category.name).join(', ') || 'None'}</p>
           {/if}

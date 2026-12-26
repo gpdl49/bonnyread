@@ -57,6 +57,12 @@ type Indexer struct {
 	Settings map[string]string `json:"-"`
 	// DefinitionPin holds the value of the "definition_pin" field.
 	DefinitionPin string `json:"definition_pin,omitempty"`
+	// IrcDefinitionID holds the value of the "irc_definition_id" field.
+	IrcDefinitionID string `json:"irc_definition_id,omitempty"`
+	// EnableIrc holds the value of the "enable_irc" field.
+	EnableIrc bool `json:"enable_irc,omitempty"`
+	// IrcSettings holds the value of the "irc_settings" field.
+	IrcSettings map[string]string `json:"-"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the IndexerQuery when eager-loading is set.
 	Edges        IndexerEdges `json:"edges"`
@@ -71,9 +77,11 @@ type IndexerEdges struct {
 	Releases []*IndexerDiscoveredRelease `json:"releases,omitempty"`
 	// Searches holds the value of the searches edge.
 	Searches []*IndexerSearch `json:"searches,omitempty"`
+	// IrcChannels holds the value of the irc_channels edge.
+	IrcChannels []*IrcChannel `json:"irc_channels,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // StateOrErr returns the State value or an error if the edge
@@ -105,18 +113,27 @@ func (e IndexerEdges) SearchesOrErr() ([]*IndexerSearch, error) {
 	return nil, &NotLoadedError{edge: "searches"}
 }
 
+// IrcChannelsOrErr returns the IrcChannels value or an error if the edge
+// was not loaded in eager-loading.
+func (e IndexerEdges) IrcChannelsOrErr() ([]*IrcChannel, error) {
+	if e.loadedTypes[3] {
+		return e.IrcChannels, nil
+	}
+	return nil, &NotLoadedError{edge: "irc_channels"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Indexer) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case indexer.FieldMovieCategories, indexer.FieldTags, indexer.FieldSearchParameters, indexer.FieldLimits, indexer.FieldSettings:
+		case indexer.FieldMovieCategories, indexer.FieldTags, indexer.FieldSearchParameters, indexer.FieldLimits, indexer.FieldSettings, indexer.FieldIrcSettings:
 			values[i] = new([]byte)
-		case indexer.FieldEnableInteractiveSearch, indexer.FieldEnableAutoSearch, indexer.FieldEnableRss:
+		case indexer.FieldEnableInteractiveSearch, indexer.FieldEnableAutoSearch, indexer.FieldEnableRss, indexer.FieldEnableIrc:
 			values[i] = new(sql.NullBool)
 		case indexer.FieldPriority, indexer.FieldRssIntervalMinutes, indexer.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case indexer.FieldID, indexer.FieldName, indexer.FieldProxyID, indexer.FieldSolverID, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey, indexer.FieldDefinitionID, indexer.FieldDefinitionPin:
+		case indexer.FieldID, indexer.FieldName, indexer.FieldProxyID, indexer.FieldSolverID, indexer.FieldDriver, indexer.FieldBaseURL, indexer.FieldAPIKey, indexer.FieldDefinitionID, indexer.FieldDefinitionPin, indexer.FieldIrcDefinitionID:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -265,6 +282,26 @@ func (_m *Indexer) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DefinitionPin = value.String
 			}
+		case indexer.FieldIrcDefinitionID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field irc_definition_id", values[i])
+			} else if value.Valid {
+				_m.IrcDefinitionID = value.String
+			}
+		case indexer.FieldEnableIrc:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field enable_irc", values[i])
+			} else if value.Valid {
+				_m.EnableIrc = value.Bool
+			}
+		case indexer.FieldIrcSettings:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field irc_settings", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.IrcSettings); err != nil {
+					return fmt.Errorf("unmarshal field irc_settings: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -291,6 +328,11 @@ func (_m *Indexer) QueryReleases() *IndexerDiscoveredReleaseQuery {
 // QuerySearches queries the "searches" edge of the Indexer entity.
 func (_m *Indexer) QuerySearches() *IndexerSearchQuery {
 	return NewIndexerClient(_m.config).QuerySearches(_m)
+}
+
+// QueryIrcChannels queries the "irc_channels" edge of the Indexer entity.
+func (_m *Indexer) QueryIrcChannels() *IrcChannelQuery {
+	return NewIndexerClient(_m.config).QueryIrcChannels(_m)
 }
 
 // Update returns a builder for updating this Indexer.
@@ -374,6 +416,14 @@ func (_m *Indexer) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("definition_pin=")
 	builder.WriteString(_m.DefinitionPin)
+	builder.WriteString(", ")
+	builder.WriteString("irc_definition_id=")
+	builder.WriteString(_m.IrcDefinitionID)
+	builder.WriteString(", ")
+	builder.WriteString("enable_irc=")
+	builder.WriteString(fmt.Sprintf("%v", _m.EnableIrc))
+	builder.WriteString(", ")
+	builder.WriteString("irc_settings=<sensitive>")
 	builder.WriteByte(')')
 	return builder.String()
 }

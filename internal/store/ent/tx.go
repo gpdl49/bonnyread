@@ -98,6 +98,10 @@ type Tx struct {
 	IndexerSession *IndexerSessionClient
 	// IndexerState is the client for interacting with the IndexerState builders.
 	IndexerState *IndexerStateClient
+	// IrcChannel is the client for interacting with the IrcChannel builders.
+	IrcChannel *IrcChannelClient
+	// IrcNetwork is the client for interacting with the IrcNetwork builders.
+	IrcNetwork *IrcNetworkClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
 	// ItemSlot is the client for interacting with the ItemSlot builders.
@@ -411,6 +415,8 @@ func (tx *Tx) init() {
 	tx.IndexerSearch = NewIndexerSearchClient(tx.config)
 	tx.IndexerSession = NewIndexerSessionClient(tx.config)
 	tx.IndexerState = NewIndexerStateClient(tx.config)
+	tx.IrcChannel = NewIrcChannelClient(tx.config)
+	tx.IrcNetwork = NewIrcNetworkClient(tx.config)
 	tx.Item = NewItemClient(tx.config)
 	tx.ItemSlot = NewItemSlotClient(tx.config)
 	tx.Lease = NewLeaseClient(tx.config)

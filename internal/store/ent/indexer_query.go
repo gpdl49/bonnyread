@@ -16,19 +16,21 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
 // IndexerQuery is the builder for querying Indexer entities.
 type IndexerQuery struct {
 	config
-	ctx          *QueryContext
-	order        []indexer.OrderOption
-	inters       []Interceptor
-	predicates   []predicate.Indexer
-	withState    *IndexerStateQuery
-	withReleases *IndexerDiscoveredReleaseQuery
-	withSearches *IndexerSearchQuery
+	ctx             *QueryContext
+	order           []indexer.OrderOption
+	inters          []Interceptor
+	predicates      []predicate.Indexer
+	withState       *IndexerStateQuery
+	withReleases    *IndexerDiscoveredReleaseQuery
+	withSearches    *IndexerSearchQuery
+	withIrcChannels *IrcChannelQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -124,6 +126,28 @@ func (_q *IndexerQuery) QuerySearches() *IndexerSearchQuery {
 			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
 			sqlgraph.To(indexersearch.Table, indexersearch.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, indexer.SearchesTable, indexer.SearchesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryIrcChannels chains the current query on the "irc_channels" edge.
+func (_q *IndexerQuery) QueryIrcChannels() *IrcChannelQuery {
+	query := (&IrcChannelClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
+			sqlgraph.To(ircchannel.Table, ircchannel.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, indexer.IrcChannelsTable, indexer.IrcChannelsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -318,14 +342,15 @@ func (_q *IndexerQuery) Clone() *IndexerQuery {
 		return nil
 	}
 	return &IndexerQuery{
-		config:       _q.config,
-		ctx:          _q.ctx.Clone(),
-		order:        append([]indexer.OrderOption{}, _q.order...),
-		inters:       append([]Interceptor{}, _q.inters...),
-		predicates:   append([]predicate.Indexer{}, _q.predicates...),
-		withState:    _q.withState.Clone(),
-		withReleases: _q.withReleases.Clone(),
-		withSearches: _q.withSearches.Clone(),
+		config:          _q.config,
+		ctx:             _q.ctx.Clone(),
+		order:           append([]indexer.OrderOption{}, _q.order...),
+		inters:          append([]Interceptor{}, _q.inters...),
+		predicates:      append([]predicate.Indexer{}, _q.predicates...),
+		withState:       _q.withState.Clone(),
+		withReleases:    _q.withReleases.Clone(),
+		withSearches:    _q.withSearches.Clone(),
+		withIrcChannels: _q.withIrcChannels.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -362,6 +387,17 @@ func (_q *IndexerQuery) WithSearches(opts ...func(*IndexerSearchQuery)) *Indexer
 		opt(query)
 	}
 	_q.withSearches = query
+	return _q
+}
+
+// WithIrcChannels tells the query-builder to eager-load the nodes that are connected to
+// the "irc_channels" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *IndexerQuery) WithIrcChannels(opts ...func(*IrcChannelQuery)) *IndexerQuery {
+	query := (&IrcChannelClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withIrcChannels = query
 	return _q
 }
 
@@ -443,10 +479,11 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 	var (
 		nodes       = []*Indexer{}
 		_spec       = _q.querySpec()
-		loadedTypes = [3]bool{
+		loadedTypes = [4]bool{
 			_q.withState != nil,
 			_q.withReleases != nil,
 			_q.withSearches != nil,
+			_q.withIrcChannels != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -484,6 +521,13 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 		if err := _q.loadSearches(ctx, query, nodes,
 			func(n *Indexer) { n.Edges.Searches = []*IndexerSearch{} },
 			func(n *Indexer, e *IndexerSearch) { n.Edges.Searches = append(n.Edges.Searches, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withIrcChannels; query != nil {
+		if err := _q.loadIrcChannels(ctx, query, nodes,
+			func(n *Indexer) { n.Edges.IrcChannels = []*IrcChannel{} },
+			func(n *Indexer, e *IrcChannel) { n.Edges.IrcChannels = append(n.Edges.IrcChannels, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -562,6 +606,36 @@ func (_q *IndexerQuery) loadSearches(ctx context.Context, query *IndexerSearchQu
 	}
 	query.Where(predicate.IndexerSearch(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(indexer.SearchesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.IndexerID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "indexer_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *IndexerQuery) loadIrcChannels(ctx context.Context, query *IrcChannelQuery, nodes []*Indexer, init func(*Indexer), assign func(*Indexer, *IrcChannel)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Indexer)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(ircchannel.FieldIndexerID)
+	}
+	query.Where(predicate.IrcChannel(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(indexer.IrcChannelsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

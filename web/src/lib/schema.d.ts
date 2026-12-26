@@ -2063,6 +2063,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indexers/{indexerId}/announce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inject raw IRC announce lines
+         * @description Runs announce lines through the indexer's IRC definition exactly as if they arrived on the
+         *     channel (ACQ-145): parsing, mappings, templated URLs, release keys, deduplication against
+         *     RSS and IRC, and the hand-off to evaluation. With dryRun the announces are parsed and
+         *     returned without being stored or evaluated.
+         */
+        post: operations["injectIndexerAnnounce"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/irc/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the active IRC announce definitions
+         * @description Valid definitions of the autobrr feed's active set, with their channels and settings (ACQ-137) and tracker aliases (ACQ-057).
+         */
+        get: operations["listIrcDefinitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/irc/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List IRC networks */
+        get: operations["listIrcNetworks"];
+        put?: never;
+        /** Add an IRC network */
+        post: operations["createIrcNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/irc/networks/{networkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: string;
+            };
+            cookie?: never;
+        };
+        /** Read an IRC network */
+        get: operations["getIrcNetwork"];
+        put?: never;
+        post?: never;
+        /** Delete an IRC network and its channels */
+        delete: operations["deleteIrcNetwork"];
+        options?: never;
+        head?: never;
+        /** Update an IRC network */
+        patch: operations["updateIrcNetwork"];
+        trace?: never;
+    };
     "/api/v1/naming/schemes": {
         parameters: {
             query?: never;
@@ -4661,6 +4745,10 @@ export interface components {
             definitionId?: string;
             /** @description Body sha256 to stay on; empty follows the active set. Use definitionUsed to pin the current body. */
             definitionPin?: string;
+            /** @description autobrr IRC definition identifier. Set means the IRC facet is available (ACQ-003); empty removes it. */
+            ircDefinitionId?: string;
+            /** @description Take announces from the indexer's IRC channels. */
+            enableIrc?: boolean;
         };
         /** @enum {string} */
         IndexerDriver: "newznab" | "torznab" | "cardigann" | "native";
@@ -4707,12 +4795,20 @@ export interface components {
             settings?: {
                 [key: string]: string;
             };
+            /** @description Settings of the IRC definition that announce URLs use (for example a passkey). Values are never returned; see ircSettingsSet. */
+            ircSettings?: {
+                [key: string]: string;
+            };
         };
         IndexerUpdate: components["schemas"]["IndexerFields"] & {
             /** @description Omit to keep the stored key or send null to clear it. */
             apiKey?: string | null;
             /** @description Cardigann definition or native driver settings. Replaces the stored settings when sent. Values are never returned; see settingsSet. */
             settings?: {
+                [key: string]: string;
+            };
+            /** @description IRC definition settings. Replaces the stored IRC settings when sent. Values are never returned; see ircSettingsSet. */
+            ircSettings?: {
                 [key: string]: string;
             };
         };
@@ -4730,6 +4826,19 @@ export interface components {
             settingsSet?: string[];
             /** @description sha256 of the Cardigann body in use. */
             readonly definitionUsed?: string;
+            /** @description Names of the stored IRC definition settings, without their values. */
+            ircSettingsSet?: string[];
+            ircFacet?: components["schemas"]["IndexerFacet"];
+        };
+        /** @description Health of one indexer facet (ACQ-003, ACQ-139). */
+        IndexerFacet: {
+            /** @description ok, backoff, disabled, auth_failed, definition_error, or for IRC: connecting, disconnected, waiting_invite. */
+            state: string;
+            class?: string;
+            /** Format: date-time */
+            lastSuccess?: string;
+            /** Format: date-time */
+            failingSince?: string;
         };
         IndexerCategory: {
             id: number;
@@ -4747,6 +4856,149 @@ export interface components {
             items: components["schemas"]["Indexer"][];
             nextCursor: string | null;
             totalCount?: number;
+        };
+        /** @enum {string} */
+        IrcAuthMechanism: "none" | "sasl" | "nickserv";
+        IrcChannelInput: {
+            name: string;
+            /** Format: uuid */
+            indexerId: string;
+            /** @description Channel key. On update, omit to keep the stored key or send null to clear it. */
+            key?: string | null;
+            /** @description Overrides the definition's announcer nicks for this channel (ACQ-137). */
+            announcers?: string[];
+            enabled?: boolean;
+        };
+        IrcChannel: {
+            name: string;
+            /** Format: uuid */
+            indexerId: string;
+            keySet: boolean;
+            announcers?: string[];
+            enabled: boolean;
+            /** @description joined, joining, waiting_invite, failed, parted, or empty when not connected. */
+            state: string;
+        };
+        IrcNetworkFields: {
+            name?: string;
+            server?: string;
+            port?: number;
+            tls?: boolean;
+            /** @description Optional SHA-256 of the server's public key (hex or base64). Certificate verification is never disabled. */
+            tlsPin?: string;
+            nick?: string;
+            authMechanism?: components["schemas"]["IrcAuthMechanism"];
+            authAccount?: string;
+            /** @description host:port of a bouncer to connect to instead of the server. */
+            bouncerAddr?: string;
+            botMode?: boolean;
+            enabled?: boolean;
+            /**
+             * Format: uuid
+             * @description Outbound proxy for this network; null uses the default egress (ACQ-116).
+             */
+            proxyId?: string | null;
+        };
+        IrcNetworkSecrets: {
+            /** @description Server password. On update, omit to keep or send null to clear. */
+            pass?: string | null;
+            /** @description SASL or NickServ password. On update, omit to keep or send null to clear. */
+            authPassword?: string | null;
+            /** @description "<bot> <message>" sent after identifying, for example to request an invite. On update, omit to keep or send null to clear. */
+            inviteCommand?: string | null;
+        };
+        IrcNetworkCreate: components["schemas"]["IrcNetworkFields"] & components["schemas"]["IrcNetworkSecrets"] & {
+            channels?: components["schemas"]["IrcChannelInput"][];
+        };
+        IrcNetworkUpdate: components["schemas"]["IrcNetworkFields"] & components["schemas"]["IrcNetworkSecrets"] & {
+            /** @description Replaces the channel list when sent. A channel keeps its stored key unless key is sent. */
+            channels?: components["schemas"]["IrcChannelInput"][];
+        };
+        /** @description Connection status reported by the node holding the network's lease (ACQ-138, ACQ-139). */
+        IrcNetworkStatus: {
+            /** @description connected, connecting, registering, identifying, disconnected, auth_failed, stopped, or empty before the first connection. */
+            state: string;
+            holderNode?: string;
+            error?: string;
+            /** Format: date-time */
+            since?: string;
+        };
+        IrcNetwork: components["schemas"]["IrcNetworkFields"] & {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            passSet: boolean;
+            authPasswordSet: boolean;
+            inviteCommandSet: boolean;
+            channels: components["schemas"]["IrcChannel"][];
+            status: components["schemas"]["IrcNetworkStatus"];
+        };
+        IrcNetworkList: {
+            items: components["schemas"]["IrcNetwork"][];
+        };
+        IrcDefinitionSetting: {
+            name: string;
+            type: string;
+            required: boolean;
+            label?: string;
+            help?: string;
+            default?: string;
+        };
+        IrcDefinitionChannel: {
+            name: string;
+            announcers: string[];
+        };
+        IrcDefinition: {
+            id: string;
+            name: string;
+            description?: string;
+            privacy?: string;
+            urls?: string[];
+            network: string;
+            server: string;
+            port: number;
+            tls: boolean;
+            authMechanism?: string;
+            channels: components["schemas"]["IrcDefinitionChannel"][];
+            /** @description Indexer settings the announce URLs use. */
+            settings: components["schemas"]["IrcDefinitionSetting"][];
+            /** @description Network settings (nick, account, invite command) for the IRC network form. */
+            networkSettings: components["schemas"]["IrcDefinitionSetting"][];
+            /** @description Linked Cardigann definition id from the tracker alias map. */
+            cardigannId?: string;
+            nativeId?: string;
+        };
+        IrcDefinitionList: {
+            feedCommit?: string;
+            items: components["schemas"]["IrcDefinition"][];
+        };
+        IrcAnnounceInject: {
+            lines: string[];
+            /** @description Definition channel to parse with; defaults to the definition's first channel. */
+            channel?: string;
+            dryRun?: boolean;
+        };
+        IrcAnnounce: {
+            title: string;
+            key: string;
+            torrentId?: string;
+            /** Format: int64 */
+            size?: number;
+            category?: string;
+            uploader?: string;
+            announceType?: string;
+            origin?: string;
+            tags?: string[];
+            downloadFactor?: number;
+            uploadFactor?: number;
+            infoUrl?: string;
+            /** @description False when RSS or an earlier announce already saw the release key (ACQ-141). Always false for a dry run. */
+            new: boolean;
+        };
+        IrcAnnounceResult: {
+            announces: components["schemas"]["IrcAnnounce"][];
+            /** @description Lines or line groups that produced no announce. */
+            incomplete: number;
         };
         NamingTemplates: {
             /** @description Movie folder template. File-scoped tokens are rejected (IMP-065). */
@@ -9734,6 +9986,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Indexer"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    injectIndexerAnnounce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IrcAnnounceInject"];
+            };
+        };
+        responses: {
+            /** @description Parsed announces and whether each was new. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrcAnnounceResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIrcDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Definitions ordered by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrcDefinitionList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIrcNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Networks ordered by name, with their channels and connection status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrcNetworkList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createIrcNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IrcNetworkCreate"];
+            };
+        };
+        responses: {
+            /** @description Network created. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrcNetwork"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIrcNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The network, its channels and connection status. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrcNetwork"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteIrcNetwork: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The current ETag. Required by the server. */
+                "If-Match"?: string;
+            };
+            path: {
+                networkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateIrcNetwork: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The current ETag. Required by the server. */
+                "If-Match"?: string;
+            };
+            path: {
+                networkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["IrcNetworkUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated network. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IrcNetwork"];
                 };
             };
             default: components["responses"]["Problem"];

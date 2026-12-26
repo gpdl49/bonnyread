@@ -58,6 +58,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -221,6 +223,10 @@ type Client struct {
 	IndexerSession *IndexerSessionClient
 	// IndexerState is the client for interacting with the IndexerState builders.
 	IndexerState *IndexerStateClient
+	// IrcChannel is the client for interacting with the IrcChannel builders.
+	IrcChannel *IrcChannelClient
+	// IrcNetwork is the client for interacting with the IrcNetwork builders.
+	IrcNetwork *IrcNetworkClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
 	// ItemSlot is the client for interacting with the ItemSlot builders.
@@ -414,6 +420,8 @@ func (c *Client) init() {
 	c.IndexerSearch = NewIndexerSearchClient(c.config)
 	c.IndexerSession = NewIndexerSessionClient(c.config)
 	c.IndexerState = NewIndexerStateClient(c.config)
+	c.IrcChannel = NewIrcChannelClient(c.config)
+	c.IrcNetwork = NewIrcNetworkClient(c.config)
 	c.Item = NewItemClient(c.config)
 	c.ItemSlot = NewItemSlotClient(c.config)
 	c.Lease = NewLeaseClient(c.config)
@@ -618,6 +626,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		IndexerSearch:            NewIndexerSearchClient(cfg),
 		IndexerSession:           NewIndexerSessionClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
+		IrcChannel:               NewIrcChannelClient(cfg),
+		IrcNetwork:               NewIrcNetworkClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
@@ -749,6 +759,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		IndexerSearch:            NewIndexerSearchClient(cfg),
 		IndexerSession:           NewIndexerSessionClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
+		IrcChannel:               NewIrcChannelClient(cfg),
+		IrcNetwork:               NewIrcNetworkClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
@@ -857,21 +869,22 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Event, c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
 		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession,
-		c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaServer, c.MetadataDoc, c.MetadataRefresh,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
-		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.IndexerState, c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease,
+		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
+		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MediaServer,
+		c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -890,21 +903,22 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Event, c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
 		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession,
-		c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaServer, c.MetadataDoc, c.MetadataRefresh,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
-		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.IndexerState, c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease,
+		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
+		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MediaServer,
+		c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
+		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
+		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -997,6 +1011,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IndexerSession.mutate(ctx, m)
 	case *IndexerStateMutation:
 		return c.IndexerState.mutate(ctx, m)
+	case *IrcChannelMutation:
+		return c.IrcChannel.mutate(ctx, m)
+	case *IrcNetworkMutation:
+		return c.IrcNetwork.mutate(ctx, m)
 	case *ItemMutation:
 		return c.Item.mutate(ctx, m)
 	case *ItemSlotMutation:
@@ -6763,6 +6781,22 @@ func (c *IndexerClient) QuerySearches(_m *Indexer) *IndexerSearchQuery {
 	return query
 }
 
+// QueryIrcChannels queries the irc_channels edge of a Indexer.
+func (c *IndexerClient) QueryIrcChannels(_m *Indexer) *IrcChannelQuery {
+	query := (&IrcChannelClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(indexer.Table, indexer.FieldID, id),
+			sqlgraph.To(ircchannel.Table, ircchannel.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, indexer.IrcChannelsTable, indexer.IrcChannelsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *IndexerClient) Hooks() []Hook {
 	return c.hooks.Indexer
@@ -7365,6 +7399,320 @@ func (c *IndexerStateClient) mutate(ctx context.Context, m *IndexerStateMutation
 		return (&IndexerStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown IndexerState mutation op: %q", m.Op())
+	}
+}
+
+// IrcChannelClient is a client for the IrcChannel schema.
+type IrcChannelClient struct {
+	config
+}
+
+// NewIrcChannelClient returns a client for the IrcChannel from the given config.
+func NewIrcChannelClient(c config) *IrcChannelClient {
+	return &IrcChannelClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `ircchannel.Hooks(f(g(h())))`.
+func (c *IrcChannelClient) Use(hooks ...Hook) {
+	c.hooks.IrcChannel = append(c.hooks.IrcChannel, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `ircchannel.Intercept(f(g(h())))`.
+func (c *IrcChannelClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IrcChannel = append(c.inters.IrcChannel, interceptors...)
+}
+
+// Create returns a builder for creating a IrcChannel entity.
+func (c *IrcChannelClient) Create() *IrcChannelCreate {
+	mutation := newIrcChannelMutation(c.config, OpCreate)
+	return &IrcChannelCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IrcChannel entities.
+func (c *IrcChannelClient) CreateBulk(builders ...*IrcChannelCreate) *IrcChannelCreateBulk {
+	return &IrcChannelCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IrcChannelClient) MapCreateBulk(slice any, setFunc func(*IrcChannelCreate, int)) *IrcChannelCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IrcChannelCreateBulk{err: fmt.Errorf("calling to IrcChannelClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IrcChannelCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IrcChannelCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IrcChannel.
+func (c *IrcChannelClient) Update() *IrcChannelUpdate {
+	mutation := newIrcChannelMutation(c.config, OpUpdate)
+	return &IrcChannelUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IrcChannelClient) UpdateOne(_m *IrcChannel) *IrcChannelUpdateOne {
+	mutation := newIrcChannelMutation(c.config, OpUpdateOne, withIrcChannel(_m))
+	return &IrcChannelUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IrcChannelClient) UpdateOneID(id int) *IrcChannelUpdateOne {
+	mutation := newIrcChannelMutation(c.config, OpUpdateOne, withIrcChannelID(id))
+	return &IrcChannelUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IrcChannel.
+func (c *IrcChannelClient) Delete() *IrcChannelDelete {
+	mutation := newIrcChannelMutation(c.config, OpDelete)
+	return &IrcChannelDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IrcChannelClient) DeleteOne(_m *IrcChannel) *IrcChannelDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IrcChannelClient) DeleteOneID(id int) *IrcChannelDeleteOne {
+	builder := c.Delete().Where(ircchannel.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IrcChannelDeleteOne{builder}
+}
+
+// Query returns a query builder for IrcChannel.
+func (c *IrcChannelClient) Query() *IrcChannelQuery {
+	return &IrcChannelQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIrcChannel},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IrcChannel entity by its id.
+func (c *IrcChannelClient) Get(ctx context.Context, id int) (*IrcChannel, error) {
+	return c.Query().Where(ircchannel.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IrcChannelClient) GetX(ctx context.Context, id int) *IrcChannel {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryNetwork queries the network edge of a IrcChannel.
+func (c *IrcChannelClient) QueryNetwork(_m *IrcChannel) *IrcNetworkQuery {
+	query := (&IrcNetworkClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(ircchannel.Table, ircchannel.FieldID, id),
+			sqlgraph.To(ircnetwork.Table, ircnetwork.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ircchannel.NetworkTable, ircchannel.NetworkColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryIndexer queries the indexer edge of a IrcChannel.
+func (c *IrcChannelClient) QueryIndexer(_m *IrcChannel) *IndexerQuery {
+	query := (&IndexerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(ircchannel.Table, ircchannel.FieldID, id),
+			sqlgraph.To(indexer.Table, indexer.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ircchannel.IndexerTable, ircchannel.IndexerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IrcChannelClient) Hooks() []Hook {
+	return c.hooks.IrcChannel
+}
+
+// Interceptors returns the client interceptors.
+func (c *IrcChannelClient) Interceptors() []Interceptor {
+	return c.inters.IrcChannel
+}
+
+func (c *IrcChannelClient) mutate(ctx context.Context, m *IrcChannelMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IrcChannelCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IrcChannelUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IrcChannelUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IrcChannelDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IrcChannel mutation op: %q", m.Op())
+	}
+}
+
+// IrcNetworkClient is a client for the IrcNetwork schema.
+type IrcNetworkClient struct {
+	config
+}
+
+// NewIrcNetworkClient returns a client for the IrcNetwork from the given config.
+func NewIrcNetworkClient(c config) *IrcNetworkClient {
+	return &IrcNetworkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `ircnetwork.Hooks(f(g(h())))`.
+func (c *IrcNetworkClient) Use(hooks ...Hook) {
+	c.hooks.IrcNetwork = append(c.hooks.IrcNetwork, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `ircnetwork.Intercept(f(g(h())))`.
+func (c *IrcNetworkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IrcNetwork = append(c.inters.IrcNetwork, interceptors...)
+}
+
+// Create returns a builder for creating a IrcNetwork entity.
+func (c *IrcNetworkClient) Create() *IrcNetworkCreate {
+	mutation := newIrcNetworkMutation(c.config, OpCreate)
+	return &IrcNetworkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IrcNetwork entities.
+func (c *IrcNetworkClient) CreateBulk(builders ...*IrcNetworkCreate) *IrcNetworkCreateBulk {
+	return &IrcNetworkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IrcNetworkClient) MapCreateBulk(slice any, setFunc func(*IrcNetworkCreate, int)) *IrcNetworkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IrcNetworkCreateBulk{err: fmt.Errorf("calling to IrcNetworkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IrcNetworkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IrcNetworkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IrcNetwork.
+func (c *IrcNetworkClient) Update() *IrcNetworkUpdate {
+	mutation := newIrcNetworkMutation(c.config, OpUpdate)
+	return &IrcNetworkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IrcNetworkClient) UpdateOne(_m *IrcNetwork) *IrcNetworkUpdateOne {
+	mutation := newIrcNetworkMutation(c.config, OpUpdateOne, withIrcNetwork(_m))
+	return &IrcNetworkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IrcNetworkClient) UpdateOneID(id string) *IrcNetworkUpdateOne {
+	mutation := newIrcNetworkMutation(c.config, OpUpdateOne, withIrcNetworkID(id))
+	return &IrcNetworkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IrcNetwork.
+func (c *IrcNetworkClient) Delete() *IrcNetworkDelete {
+	mutation := newIrcNetworkMutation(c.config, OpDelete)
+	return &IrcNetworkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IrcNetworkClient) DeleteOne(_m *IrcNetwork) *IrcNetworkDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IrcNetworkClient) DeleteOneID(id string) *IrcNetworkDeleteOne {
+	builder := c.Delete().Where(ircnetwork.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IrcNetworkDeleteOne{builder}
+}
+
+// Query returns a query builder for IrcNetwork.
+func (c *IrcNetworkClient) Query() *IrcNetworkQuery {
+	return &IrcNetworkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIrcNetwork},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IrcNetwork entity by its id.
+func (c *IrcNetworkClient) Get(ctx context.Context, id string) (*IrcNetwork, error) {
+	return c.Query().Where(ircnetwork.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IrcNetworkClient) GetX(ctx context.Context, id string) *IrcNetwork {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryChannels queries the channels edge of a IrcNetwork.
+func (c *IrcNetworkClient) QueryChannels(_m *IrcNetwork) *IrcChannelQuery {
+	query := (&IrcChannelClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(ircnetwork.Table, ircnetwork.FieldID, id),
+			sqlgraph.To(ircchannel.Table, ircchannel.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ircnetwork.ChannelsTable, ircnetwork.ChannelsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IrcNetworkClient) Hooks() []Hook {
+	return c.hooks.IrcNetwork
+}
+
+// Interceptors returns the client interceptors.
+func (c *IrcNetworkClient) Interceptors() []Interceptor {
+	return c.inters.IrcNetwork
+}
+
+func (c *IrcNetworkClient) mutate(ctx context.Context, m *IrcNetworkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IrcNetworkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IrcNetworkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IrcNetworkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IrcNetworkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IrcNetwork mutation op: %q", m.Op())
 	}
 }
 
@@ -17648,20 +17996,20 @@ type (
 		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
 		Event, ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
 		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Item,
-		ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
-		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
-		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
-		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Hook
+		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState,
+		IrcChannel, IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
+		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
+		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -17671,20 +18019,20 @@ type (
 		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
 		Event, ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
 		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Item,
-		ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
-		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
-		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
-		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Interceptor
+		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState,
+		IrcChannel, IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
+		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
+		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 
