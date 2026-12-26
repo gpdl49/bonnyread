@@ -43,6 +43,8 @@ func newTransmissionHarness(t *testing.T, db store.DatabaseConfig, prepare func(
 	config := indexerTestConfig(t)
 	config.Database = db
 	h := newAutograbHarnessFor(t, openTestApp(t, config))
+	// The retention checks need a library hardlink; seeding imports try reflink first (IMP-049).
+	linkImports(h.app)
 	fake := trtest.New(config.DownloadDir)
 	t.Cleanup(fake.Close)
 	fake.Set(otherHash, trtest.Torrent{"name": "other.mp4", "labels": []string{qbittorrent.Category}, "status": 6,

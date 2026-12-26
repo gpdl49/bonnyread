@@ -234,6 +234,8 @@ func TestTransmissionDaemonLifecycle(t *testing.T) {
 		config := indexerTestConfig(t)
 		config.Database, config.DownloadDir = db, daemon.dir
 		h := newAutograbHarnessFor(t, openTestApp(t, config))
+		// The retention checks need a library hardlink; seeding imports try reflink first (IMP-049).
+		linkImports(h.app)
 		seeding := defaultSeedingSettings()
 		seeding.Removal, seeding.SeedPollSeconds = gen.TorrentSeedingSettingsRemovalRemoveData, 1
 		if _, err := h.app.ReplaceTorrentClient(t.Context(), gen.TorrentClientInput{Url: ptr(daemon.url), Mode: gen.Transmission,
