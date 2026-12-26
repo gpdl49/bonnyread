@@ -2418,6 +2418,53 @@ paths:
                 $ref: '#/components/schemas/UnmappedFileList'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/library-import/proposals:
+    get:
+      operationId: listTVLibraryImportProposals
+      summary: List TV library import proposals for unmapped folders
+      description: One proposal per folder of a TV root that the last scan found outside every series folder (06-import.md IMP-084). Each proposal carries the series title and year parsed from the folder name and the ids declared in a `tvshow.nfo` or `.plexmatch` in the folder. A proposal with an id (`external_id`) is pre-selected; a title-only proposal must be confirmed by choosing a series from the TV metadata search. Reading a proposal never writes to the root.
+      x-permission: library:read
+      x-scope:
+        kind: tv
+      parameters:
+        - name: rootId
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+      responses:
+        '200':
+          description: Proposals in the caller's scope, ordered by root and folder.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVLibraryImportProposals'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv/library-import:
+    post:
+      operationId: confirmTVLibraryImport
+      summary: Adopt an existing TV series folder in place
+      description: 'Adds the chosen series to the catalog if needed and places it in the existing folder without moving anything (IMP-084, IMP-085): the series'' TitleSlot path is set to the folder, and every video whose name identifies episodes of the series is recorded with `source=library_import` and `transfer=in_place`. Subtitles are adopted as managed extras, NFO and images as unmanaged extras (IMP-086). Videos that identify no episode, or episodes that already have a file, stay unmapped. Adoption records a `disk_import` Intent and never changes episode monitoring; newly linked episodes get unmonitored slots. Renaming to the naming scheme is a separate, explicit rename plan. Repeating a confirmation for the same folder and series returns the current result. A series already placed in another folder returns 409 `tv_series_placed`.'
+      x-permission: library:create
+      x-scope:
+        kind: tv
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TVLibraryImportConfirmation'
+      responses:
+        '200':
+          description: The adopted series and what was recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVLibraryImportResult'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/library-groups:
     get:
       operationId: listLibraryGroups
@@ -13406,6 +13453,135 @@ components:
           type: string
           format: date-time
           description: When a scan removes the row if the file has not reappeared.
+    TVLibraryImportProposal:
+      type: object
+      required:
+        - rootId
+        - folder
+        - title
+        - match
+        - videoFiles
+      properties:
+        rootId:
+          type: string
+        folder:
+          type: string
+          description: The root-relative folder that would become the series folder.
+        title:
+          type: string
+          description: The series title from the folder's metadata, else from its name.
+        year:
+          type: integer
+        match:
+          type: string
+          description: '`external_id`: the folder declares a TVDB or TMDb id, pre-selected as `metadataId`. `title_only`: only a title is known; confirm a series chosen from the TV metadata search. `ambiguous`: the metadata declares conflicting ids. `unmatched`: nothing usable.'
+          enum:
+            - external_id
+            - title_only
+            - ambiguous
+            - unmatched
+          x-enum-varnames:
+            - TVImportMatchExternalID
+            - TVImportMatchTitleOnly
+            - TVImportMatchAmbiguous
+            - TVImportMatchUnmatched
+        metadataId:
+          type: string
+          description: The pre-selected series, `tvdb:<id>` or `tmdb:<id>`.
+        seriesId:
+          type: string
+          description: The catalog series with that id, when it is already in the catalog.
+        externalIds:
+          type: array
+          items:
+            type: string
+        videoFiles:
+          type: integer
+          minimum: 0
+        issues:
+          type: array
+          description: Problems reading the folder's metadata, for example `invalid_metadata`.
+          items:
+            type: string
+    TVLibraryImportProposals:
+      type: object
+      required:
+        - proposals
+      properties:
+        proposals:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVLibraryImportProposal'
+    TVLibraryImportConfirmation:
+      type: object
+      additionalProperties: false
+      required:
+        - rootId
+        - folder
+        - metadataId
+      properties:
+        rootId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        folder:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        metadataId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The confirmed series, `tvdb:<id>` or `tmdb:<id>`.
+    TVLibraryImportFile:
+      type: object
+      required:
+        - path
+        - episodes
+      properties:
+        path:
+          type: string
+        mediaFileId:
+          type: string
+        episodes:
+          type: string
+          description: The canonical episode numbers, for example `S01E02`; empty for an unmatched file.
+        reason:
+          type: string
+          description: '`unidentified`: the name identifies nothing in the series. `covered`: what it names already has a file, or another file in the folder names the same.'
+          enum:
+            - unidentified
+            - covered
+          x-enum-varnames:
+            - TVImportFileUnidentified
+            - TVImportFileCovered
+    TVLibraryImportResult:
+      type: object
+      required:
+        - seriesId
+        - rootId
+        - folder
+        - adopted
+        - unmatched
+        - extrasAdded
+      properties:
+        seriesId:
+          type: string
+        rootId:
+          type: string
+        folder:
+          type: string
+        adopted:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVLibraryImportFile'
+        unmatched:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVLibraryImportFile'
+        extrasAdded:
+          type: integer
+          minimum: 0
     LibraryMediaKind:
       type: string
       description: The media kind of a scanned root folder.

@@ -56,11 +56,22 @@ func (app *App) addTVSeries(ctx context.Context, id string) (httpapi.Reply, erro
 	if err := authorizeTarget(ctx, "library:create", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
+	series, tvdbID, err := app.ingestTVSeries(ctx, id)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(http.StatusOK, tvSeriesBody(series, tvdbID))
+}
+
+// ingestTVSeries resolves a `tmdb:` or `tvdb:` series id to TVDB, assembles
+// its snapshot and ingests it into the catalog. It returns the series and its
+// TVDB id. The caller authorizes.
+func (app *App) ingestTVSeries(ctx context.Context, id string) (*ent.Entity, string, error) {
 	source, value, _ := strings.Cut(id, ":")
 	ref := metadata.Ref{Source: metadata.SourceID(source), Kind: metadata.Series, ID: value}
 	numericID, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || numericID <= 0 || strconv.FormatInt(numericID, 10) != value || (ref.Source != tmdb.SourceID && ref.Source != tvdb.SourceID) {
-		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a valid TMDb or TVDB series ID.")
+		return nil, "", problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a valid TMDb or TVDB series ID.")
 	}
 	var imdbID string
 	if ref.Source == tmdb.SourceID {
@@ -75,30 +86,30 @@ func (app *App) addTVSeries(ctx context.Context, id string) (httpapi.Reply, erro
 				}
 				candidates = append(candidates, gen.TVMetadataCandidate{MetadataId: id, Title: title})
 			}
-			return httpapi.Reply{}, &httpapi.Problem{Status: http.StatusConflict, Code: "metadata_selection_required",
+			return nil, "", &httpapi.Problem{Status: http.StatusConflict, Code: "metadata_selection_required",
 				Detail: "Choose a TVDB series to add.", Candidates: candidates}
 		}
 		if err != nil {
-			return httpapi.Reply{}, tvProviderProblem(err)
+			return nil, "", tvProviderProblem(err)
 		}
 		ref, imdbID = resolved.Ref, resolved.IMDbID
 	}
 	snapshot, err := app.tvAssembler.Assemble(ctx, ref)
 	if err != nil {
-		return httpapi.Reply{}, tvProviderProblem(err)
+		return nil, "", tvProviderProblem(err)
 	}
 	snapshot.Series.IMDbID = imdbID
 	series, _, err := tvassemble.Ingest(ctx, app.store, snapshot)
 	if errors.Is(err, store.ErrTVCatalogDiffers) {
-		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This series already exists with different catalog metadata.")
+		return nil, "", problem(http.StatusConflict, "conflict", "This series already exists with different catalog metadata.")
 	}
 	if err != nil {
-		return httpapi.Reply{}, err
+		return nil, "", err
 	}
 	if tvdbID, err := strconv.ParseInt(ref.ID, 10, 64); err == nil {
 		app.projectSceneMappings(ctx, tvdbID) // MET-030
 	}
-	return response(http.StatusOK, tvSeriesBody(series, ref.ID))
+	return series, ref.ID, nil
 }
 
 func (app *App) listTVSeries(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {

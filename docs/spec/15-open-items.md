@@ -382,7 +382,7 @@ Status of the P1 writers (IMP-074, IMP-075): the Kodi writer (movie and episode 
 - Source: design/import.md §3.2 (rejection table), §6.2 Q8.
 - Used by: 06-import.md.
 
-**OPN-036** (MUST) Library-import rename default. Importing an existing library (unmanaged folders) keeps existing paths by default; renaming to the naming scheme is an explicit option.
+**OPN-036** (MUST) Library-import rename default. Importing an existing library (unmanaged folders) keeps existing paths by default; renaming to the naming scheme is an explicit option. **Status:** implemented for TV (`POST /api/v1/tv/library-import`, IMP-084 to IMP-086): an unmapped series folder is adopted in place with its TitleSlot path set to the folder, files recorded with `source=library_import` and `transfer=in_place`, and a `disk_import` Intent; renaming stays a separate rename plan. Locally tested on SQLite and PostgreSQL. Proposals read ids from `tvshow.nfo` and `.plexmatch`; embedded tags are not read for TV.
 - Question: keep paths or rename?
 - Phase: P1.
 - Source: design/import.md §4.4, §6.2 Q9.
