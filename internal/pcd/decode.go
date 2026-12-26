@@ -23,10 +23,10 @@ import (
 // an added entity has no id before then.
 //
 // Decoded aggregates: regexes, custom formats (conditions and tests),
-// quality profiles (items, scores, language, tags) and delay profiles.
-// Naming, media-settings and quality-definition tables are counted but not
-// decoded yet: their aggregates have no path table (merge.AggregateNaming),
-// and bonnyread's naming and size settings are its own (IMP-064, EVL-063).
+// quality profiles (items, scores, language, tags), delay profiles and the
+// naming, media-settings and quality-size presets (decode_presets.go).
+// Test entities are counted but not decoded yet. Decoded presets change no
+// naming or size setting of bonnyread's own (IMP-064, EVL-063).
 //
 // Doc conventions, shared with the materialiser:
 //   - items are best first, as PCD positions are: each is
@@ -137,7 +137,8 @@ func Decode(ctx context.Context, s *Scratch) (*Decoded, error) {
 		return nil, err
 	}
 	steps := []func(context.Context, *Scratch, map[string]map[string][]string, *Decoded) error{
-		decodeRegexes, decodeCustomFormats, decodeQualityProfiles, decodeDelayProfiles, countUndecoded,
+		decodeRegexes, decodeCustomFormats, decodeQualityProfiles, decodeDelayProfiles,
+		decodeNaming, decodeMediaSettings, decodeQualitySizes, countUndecoded,
 	}
 	for _, step := range steps {
 		if err := step(ctx, s, tags, out); err != nil {
@@ -526,8 +527,7 @@ func decodeDelayProfiles(ctx context.Context, s *Scratch, _ map[string]map[strin
 
 // countUndecoded records the tables whose aggregates are not decoded yet.
 func countUndecoded(ctx context.Context, s *Scratch, _ map[string]map[string][]string, out *Decoded) error {
-	for _, table := range []string{"radarr_naming", "sonarr_naming", "radarr_media_settings", "sonarr_media_settings",
-		"radarr_quality_definitions", "sonarr_quality_definitions", "test_entities"} {
+	for _, table := range []string{"test_entities"} {
 		var n int64
 		err := scan(ctx, s, "SELECT count(*) FROM "+table, func(r *sql.Rows) error { return r.Scan(&n) })
 		if err != nil {

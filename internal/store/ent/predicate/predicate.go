@@ -198,6 +198,9 @@ type MappingDataset func(*sql.Selector)
 // MediaServer is the predicate function for mediaserver builders.
 type MediaServer func(*sql.Selector)
 
+// MediaSettingsPreset is the predicate function for mediasettingspreset builders.
+type MediaSettingsPreset func(*sql.Selector)
+
 // MetadataDoc is the predicate function for metadatadoc builders.
 type MetadataDoc func(*sql.Selector)
 
@@ -206,6 +209,9 @@ type MetadataRefresh func(*sql.Selector)
 
 // MetadataWriterSettings is the predicate function for metadatawritersettings builders.
 type MetadataWriterSettings func(*sql.Selector)
+
+// NamingPreset is the predicate function for namingpreset builders.
+type NamingPreset func(*sql.Selector)
 
 // NamingScheme is the predicate function for namingscheme builders.
 type NamingScheme func(*sql.Selector)
@@ -275,6 +281,9 @@ type QualityProfile func(*sql.Selector)
 
 // QualitySize is the predicate function for qualitysize builders.
 type QualitySize func(*sql.Selector)
+
+// QualitySizePreset is the predicate function for qualitysizepreset builders.
+type QualitySizePreset func(*sql.Selector)
 
 // RateLimitKey is the predicate function for ratelimitkey builders.
 type RateLimitKey func(*sql.Selector)

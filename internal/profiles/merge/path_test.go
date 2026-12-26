@@ -56,7 +56,7 @@ func TestParsePathRejects(t *testing.T) {
 			"conditions[]", "tests[title]", "tests[title|]", "tests[|movie]", "tests[title|*]", "tests[title|radarr]",
 			"tests[title][movie]", "tests[title|movie ]", "scores[7][*]",
 		},
-		AggregateNaming: {"movie_format"},
+		AggregateNaming: {"rows[SDTV]", "movie_format[x]"},
 		"profile":       {"name"},
 	}
 	for aggregate, texts := range tests {
@@ -91,7 +91,11 @@ func TestFields(t *testing.T) {
 		AggregateQualityProfile: {"upgrades_allowed", "min_cf_score", "upgrade_until_score", "upgrade_score_increment", "language", "delay_profile", "items", "scores"},
 		AggregateDelayProfile:   {"protocol", "usenet_delay", "torrent_delay", "bypass"},
 		AggregateQualitySize:    {"rows"},
-		AggregateAutograbRule:   {"scope", "profile", "identity", "upgrade", "delay_profile", "priority", "action_ref", "conditions", "limits"},
+		AggregateNaming: {"rename", "replace_illegal_characters", "colon_replacement_format", "custom_colon_replacement_format",
+			"movie_format", "movie_folder_format", "standard_episode_format", "daily_episode_format", "anime_episode_format",
+			"series_folder_format", "season_folder_format", "multi_episode_style"},
+		AggregateMediaSettings: {"propers_repacks", "enable_media_info"},
+		AggregateAutograbRule:  {"scope", "profile", "identity", "upgrade", "delay_profile", "priority", "action_ref", "conditions", "limits"},
 	}
 	for _, aggregate := range aggregates {
 		want := slices.Sorted(slices.Values(append([]string{"name", "description", "tags", "create", "delete"}, own[aggregate]...)))

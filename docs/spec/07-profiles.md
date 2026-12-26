@@ -443,6 +443,8 @@ QualityProfile { description; upgrades_allowed; min_cf_score; upgrade_until_scor
 DelayProfile   { preferred_protocol; only_protocol?; usenet_delay_s; torrent_delay_s; ddl_delay_s
                  bypass_if_highest_quality; bypass_min_score?; tags []string }
 NamingPreset / MediaSettingsPreset / QualitySizePreset { kind; typed fields }
+                             // upstream keys the radarr_* and sonarr_* tables apart, so the PcdEntity name is
+                             // movie/<name> or tv/<name>; the effective row name is <short name>/<name>
 TestEntity     { kind; external_ids json; title; year?; poster? }
   TestRelease  { test_entity -> TestEntity; title; size; languages; indexers; flags }
 AutograbRule   { scope json; conditions json; profile -> QualityProfile?; identity enum

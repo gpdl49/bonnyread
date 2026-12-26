@@ -80,9 +80,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -106,6 +108,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysizepreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
@@ -279,12 +282,16 @@ type Client struct {
 	MappingDataset *MappingDatasetClient
 	// MediaServer is the client for interacting with the MediaServer builders.
 	MediaServer *MediaServerClient
+	// MediaSettingsPreset is the client for interacting with the MediaSettingsPreset builders.
+	MediaSettingsPreset *MediaSettingsPresetClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
 	MetadataRefresh *MetadataRefreshClient
 	// MetadataWriterSettings is the client for interacting with the MetadataWriterSettings builders.
 	MetadataWriterSettings *MetadataWriterSettingsClient
+	// NamingPreset is the client for interacting with the NamingPreset builders.
+	NamingPreset *NamingPresetClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// Node is the client for interacting with the Node builders.
@@ -331,6 +338,8 @@ type Client struct {
 	QualityProfile *QualityProfileClient
 	// QualitySize is the client for interacting with the QualitySize builders.
 	QualitySize *QualitySizeClient
+	// QualitySizePreset is the client for interacting with the QualitySizePreset builders.
+	QualitySizePreset *QualitySizePresetClient
 	// RateLimitKey is the client for interacting with the RateLimitKey builders.
 	RateLimitKey *RateLimitKeyClient
 	// RateLimitUsage is the client for interacting with the RateLimitUsage builders.
@@ -478,9 +487,11 @@ func (c *Client) init() {
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MappingDataset = NewMappingDatasetClient(c.config)
 	c.MediaServer = NewMediaServerClient(c.config)
+	c.MediaSettingsPreset = NewMediaSettingsPresetClient(c.config)
 	c.MetadataDoc = NewMetadataDocClient(c.config)
 	c.MetadataRefresh = NewMetadataRefreshClient(c.config)
 	c.MetadataWriterSettings = NewMetadataWriterSettingsClient(c.config)
+	c.NamingPreset = NewNamingPresetClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Node = NewNodeClient(c.config)
 	c.NotificationDelivery = NewNotificationDeliveryClient(c.config)
@@ -504,6 +515,7 @@ func (c *Client) init() {
 	c.ProfileScore = NewProfileScoreClient(c.config)
 	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.QualitySize = NewQualitySizeClient(c.config)
+	c.QualitySizePreset = NewQualitySizePresetClient(c.config)
 	c.RateLimitKey = NewRateLimitKeyClient(c.config)
 	c.RateLimitUsage = NewRateLimitUsageClient(c.config)
 	c.RecycleBinSettings = NewRecycleBinSettingsClient(c.config)
@@ -696,9 +708,11 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MappingDataset:           NewMappingDatasetClient(cfg),
 		MediaServer:              NewMediaServerClient(cfg),
+		MediaSettingsPreset:      NewMediaSettingsPresetClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
 		MetadataWriterSettings:   NewMetadataWriterSettingsClient(cfg),
+		NamingPreset:             NewNamingPresetClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
@@ -722,6 +736,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
+		QualitySizePreset:        NewQualitySizePresetClient(cfg),
 		RateLimitKey:             NewRateLimitKeyClient(cfg),
 		RateLimitUsage:           NewRateLimitUsageClient(cfg),
 		RecycleBinSettings:       NewRecycleBinSettingsClient(cfg),
@@ -841,9 +856,11 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MappingDataset:           NewMappingDatasetClient(cfg),
 		MediaServer:              NewMediaServerClient(cfg),
+		MediaSettingsPreset:      NewMediaSettingsPresetClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
 		MetadataWriterSettings:   NewMetadataWriterSettingsClient(cfg),
+		NamingPreset:             NewNamingPresetClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
@@ -867,6 +884,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
+		QualitySizePreset:        NewQualitySizePresetClient(cfg),
 		RateLimitKey:             NewRateLimitKeyClient(cfg),
 		RateLimitUsage:           NewRateLimitUsageClient(cfg),
 		RecycleBinSettings:       NewRecycleBinSettingsClient(cfg),
@@ -946,20 +964,21 @@ func (c *Client) Use(hooks ...Hook) {
 		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
 		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
 		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
-		c.MediaServer, c.MetadataDoc, c.MetadataRefresh, c.MetadataWriterSettings,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
-		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
-		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.MediaServer, c.MediaSettingsPreset, c.MetadataDoc, c.MetadataRefresh,
+		c.MetadataWriterSettings, c.NamingPreset, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.QualitySizePreset, c.RateLimitKey,
+		c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.SceneMapping, c.Schedule, c.Search, c.SearchIntent, c.SearchLedger,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -983,20 +1002,21 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
 		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
 		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
-		c.MediaServer, c.MetadataDoc, c.MetadataRefresh, c.MetadataWriterSettings,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
-		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
-		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.MediaServer, c.MediaSettingsPreset, c.MetadataDoc, c.MetadataRefresh,
+		c.MetadataWriterSettings, c.NamingPreset, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
+		c.QualityProfile, c.QualitySize, c.QualitySizePreset, c.RateLimitKey,
+		c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.SceneMapping, c.Schedule, c.Search, c.SearchIntent, c.SearchLedger,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1133,12 +1153,16 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MappingDataset.mutate(ctx, m)
 	case *MediaServerMutation:
 		return c.MediaServer.mutate(ctx, m)
+	case *MediaSettingsPresetMutation:
+		return c.MediaSettingsPreset.mutate(ctx, m)
 	case *MetadataDocMutation:
 		return c.MetadataDoc.mutate(ctx, m)
 	case *MetadataRefreshMutation:
 		return c.MetadataRefresh.mutate(ctx, m)
 	case *MetadataWriterSettingsMutation:
 		return c.MetadataWriterSettings.mutate(ctx, m)
+	case *NamingPresetMutation:
+		return c.NamingPreset.mutate(ctx, m)
 	case *NamingSchemeMutation:
 		return c.NamingScheme.mutate(ctx, m)
 	case *NodeMutation:
@@ -1185,6 +1209,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.QualityProfile.mutate(ctx, m)
 	case *QualitySizeMutation:
 		return c.QualitySize.mutate(ctx, m)
+	case *QualitySizePresetMutation:
+		return c.QualitySizePreset.mutate(ctx, m)
 	case *RateLimitKeyMutation:
 		return c.RateLimitKey.mutate(ctx, m)
 	case *RateLimitUsageMutation:
@@ -11022,6 +11048,139 @@ func (c *MediaServerClient) mutate(ctx context.Context, m *MediaServerMutation) 
 	}
 }
 
+// MediaSettingsPresetClient is a client for the MediaSettingsPreset schema.
+type MediaSettingsPresetClient struct {
+	config
+}
+
+// NewMediaSettingsPresetClient returns a client for the MediaSettingsPreset from the given config.
+func NewMediaSettingsPresetClient(c config) *MediaSettingsPresetClient {
+	return &MediaSettingsPresetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mediasettingspreset.Hooks(f(g(h())))`.
+func (c *MediaSettingsPresetClient) Use(hooks ...Hook) {
+	c.hooks.MediaSettingsPreset = append(c.hooks.MediaSettingsPreset, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mediasettingspreset.Intercept(f(g(h())))`.
+func (c *MediaSettingsPresetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MediaSettingsPreset = append(c.inters.MediaSettingsPreset, interceptors...)
+}
+
+// Create returns a builder for creating a MediaSettingsPreset entity.
+func (c *MediaSettingsPresetClient) Create() *MediaSettingsPresetCreate {
+	mutation := newMediaSettingsPresetMutation(c.config, OpCreate)
+	return &MediaSettingsPresetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MediaSettingsPreset entities.
+func (c *MediaSettingsPresetClient) CreateBulk(builders ...*MediaSettingsPresetCreate) *MediaSettingsPresetCreateBulk {
+	return &MediaSettingsPresetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MediaSettingsPresetClient) MapCreateBulk(slice any, setFunc func(*MediaSettingsPresetCreate, int)) *MediaSettingsPresetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MediaSettingsPresetCreateBulk{err: fmt.Errorf("calling to MediaSettingsPresetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MediaSettingsPresetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MediaSettingsPresetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MediaSettingsPreset.
+func (c *MediaSettingsPresetClient) Update() *MediaSettingsPresetUpdate {
+	mutation := newMediaSettingsPresetMutation(c.config, OpUpdate)
+	return &MediaSettingsPresetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MediaSettingsPresetClient) UpdateOne(_m *MediaSettingsPreset) *MediaSettingsPresetUpdateOne {
+	mutation := newMediaSettingsPresetMutation(c.config, OpUpdateOne, withMediaSettingsPreset(_m))
+	return &MediaSettingsPresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MediaSettingsPresetClient) UpdateOneID(id int64) *MediaSettingsPresetUpdateOne {
+	mutation := newMediaSettingsPresetMutation(c.config, OpUpdateOne, withMediaSettingsPresetID(id))
+	return &MediaSettingsPresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MediaSettingsPreset.
+func (c *MediaSettingsPresetClient) Delete() *MediaSettingsPresetDelete {
+	mutation := newMediaSettingsPresetMutation(c.config, OpDelete)
+	return &MediaSettingsPresetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MediaSettingsPresetClient) DeleteOne(_m *MediaSettingsPreset) *MediaSettingsPresetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MediaSettingsPresetClient) DeleteOneID(id int64) *MediaSettingsPresetDeleteOne {
+	builder := c.Delete().Where(mediasettingspreset.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MediaSettingsPresetDeleteOne{builder}
+}
+
+// Query returns a query builder for MediaSettingsPreset.
+func (c *MediaSettingsPresetClient) Query() *MediaSettingsPresetQuery {
+	return &MediaSettingsPresetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMediaSettingsPreset},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MediaSettingsPreset entity by its id.
+func (c *MediaSettingsPresetClient) Get(ctx context.Context, id int64) (*MediaSettingsPreset, error) {
+	return c.Query().Where(mediasettingspreset.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MediaSettingsPresetClient) GetX(ctx context.Context, id int64) *MediaSettingsPreset {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MediaSettingsPresetClient) Hooks() []Hook {
+	return c.hooks.MediaSettingsPreset
+}
+
+// Interceptors returns the client interceptors.
+func (c *MediaSettingsPresetClient) Interceptors() []Interceptor {
+	return c.inters.MediaSettingsPreset
+}
+
+func (c *MediaSettingsPresetClient) mutate(ctx context.Context, m *MediaSettingsPresetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MediaSettingsPresetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MediaSettingsPresetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MediaSettingsPresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MediaSettingsPresetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MediaSettingsPreset mutation op: %q", m.Op())
+	}
+}
+
 // MetadataDocClient is a client for the MetadataDoc schema.
 type MetadataDocClient struct {
 	config
@@ -11450,6 +11609,139 @@ func (c *MetadataWriterSettingsClient) mutate(ctx context.Context, m *MetadataWr
 		return (&MetadataWriterSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown MetadataWriterSettings mutation op: %q", m.Op())
+	}
+}
+
+// NamingPresetClient is a client for the NamingPreset schema.
+type NamingPresetClient struct {
+	config
+}
+
+// NewNamingPresetClient returns a client for the NamingPreset from the given config.
+func NewNamingPresetClient(c config) *NamingPresetClient {
+	return &NamingPresetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `namingpreset.Hooks(f(g(h())))`.
+func (c *NamingPresetClient) Use(hooks ...Hook) {
+	c.hooks.NamingPreset = append(c.hooks.NamingPreset, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `namingpreset.Intercept(f(g(h())))`.
+func (c *NamingPresetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NamingPreset = append(c.inters.NamingPreset, interceptors...)
+}
+
+// Create returns a builder for creating a NamingPreset entity.
+func (c *NamingPresetClient) Create() *NamingPresetCreate {
+	mutation := newNamingPresetMutation(c.config, OpCreate)
+	return &NamingPresetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NamingPreset entities.
+func (c *NamingPresetClient) CreateBulk(builders ...*NamingPresetCreate) *NamingPresetCreateBulk {
+	return &NamingPresetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NamingPresetClient) MapCreateBulk(slice any, setFunc func(*NamingPresetCreate, int)) *NamingPresetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NamingPresetCreateBulk{err: fmt.Errorf("calling to NamingPresetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NamingPresetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NamingPresetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NamingPreset.
+func (c *NamingPresetClient) Update() *NamingPresetUpdate {
+	mutation := newNamingPresetMutation(c.config, OpUpdate)
+	return &NamingPresetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NamingPresetClient) UpdateOne(_m *NamingPreset) *NamingPresetUpdateOne {
+	mutation := newNamingPresetMutation(c.config, OpUpdateOne, withNamingPreset(_m))
+	return &NamingPresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NamingPresetClient) UpdateOneID(id int64) *NamingPresetUpdateOne {
+	mutation := newNamingPresetMutation(c.config, OpUpdateOne, withNamingPresetID(id))
+	return &NamingPresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NamingPreset.
+func (c *NamingPresetClient) Delete() *NamingPresetDelete {
+	mutation := newNamingPresetMutation(c.config, OpDelete)
+	return &NamingPresetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NamingPresetClient) DeleteOne(_m *NamingPreset) *NamingPresetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NamingPresetClient) DeleteOneID(id int64) *NamingPresetDeleteOne {
+	builder := c.Delete().Where(namingpreset.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NamingPresetDeleteOne{builder}
+}
+
+// Query returns a query builder for NamingPreset.
+func (c *NamingPresetClient) Query() *NamingPresetQuery {
+	return &NamingPresetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNamingPreset},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NamingPreset entity by its id.
+func (c *NamingPresetClient) Get(ctx context.Context, id int64) (*NamingPreset, error) {
+	return c.Query().Where(namingpreset.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NamingPresetClient) GetX(ctx context.Context, id int64) *NamingPreset {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NamingPresetClient) Hooks() []Hook {
+	return c.hooks.NamingPreset
+}
+
+// Interceptors returns the client interceptors.
+func (c *NamingPresetClient) Interceptors() []Interceptor {
+	return c.inters.NamingPreset
+}
+
+func (c *NamingPresetClient) mutate(ctx context.Context, m *NamingPresetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NamingPresetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NamingPresetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NamingPresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NamingPresetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown NamingPreset mutation op: %q", m.Op())
 	}
 }
 
@@ -14765,6 +15057,139 @@ func (c *QualitySizeClient) mutate(ctx context.Context, m *QualitySizeMutation) 
 		return (&QualitySizeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown QualitySize mutation op: %q", m.Op())
+	}
+}
+
+// QualitySizePresetClient is a client for the QualitySizePreset schema.
+type QualitySizePresetClient struct {
+	config
+}
+
+// NewQualitySizePresetClient returns a client for the QualitySizePreset from the given config.
+func NewQualitySizePresetClient(c config) *QualitySizePresetClient {
+	return &QualitySizePresetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `qualitysizepreset.Hooks(f(g(h())))`.
+func (c *QualitySizePresetClient) Use(hooks ...Hook) {
+	c.hooks.QualitySizePreset = append(c.hooks.QualitySizePreset, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `qualitysizepreset.Intercept(f(g(h())))`.
+func (c *QualitySizePresetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.QualitySizePreset = append(c.inters.QualitySizePreset, interceptors...)
+}
+
+// Create returns a builder for creating a QualitySizePreset entity.
+func (c *QualitySizePresetClient) Create() *QualitySizePresetCreate {
+	mutation := newQualitySizePresetMutation(c.config, OpCreate)
+	return &QualitySizePresetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of QualitySizePreset entities.
+func (c *QualitySizePresetClient) CreateBulk(builders ...*QualitySizePresetCreate) *QualitySizePresetCreateBulk {
+	return &QualitySizePresetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *QualitySizePresetClient) MapCreateBulk(slice any, setFunc func(*QualitySizePresetCreate, int)) *QualitySizePresetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &QualitySizePresetCreateBulk{err: fmt.Errorf("calling to QualitySizePresetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*QualitySizePresetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &QualitySizePresetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for QualitySizePreset.
+func (c *QualitySizePresetClient) Update() *QualitySizePresetUpdate {
+	mutation := newQualitySizePresetMutation(c.config, OpUpdate)
+	return &QualitySizePresetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *QualitySizePresetClient) UpdateOne(_m *QualitySizePreset) *QualitySizePresetUpdateOne {
+	mutation := newQualitySizePresetMutation(c.config, OpUpdateOne, withQualitySizePreset(_m))
+	return &QualitySizePresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *QualitySizePresetClient) UpdateOneID(id int64) *QualitySizePresetUpdateOne {
+	mutation := newQualitySizePresetMutation(c.config, OpUpdateOne, withQualitySizePresetID(id))
+	return &QualitySizePresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for QualitySizePreset.
+func (c *QualitySizePresetClient) Delete() *QualitySizePresetDelete {
+	mutation := newQualitySizePresetMutation(c.config, OpDelete)
+	return &QualitySizePresetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *QualitySizePresetClient) DeleteOne(_m *QualitySizePreset) *QualitySizePresetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *QualitySizePresetClient) DeleteOneID(id int64) *QualitySizePresetDeleteOne {
+	builder := c.Delete().Where(qualitysizepreset.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &QualitySizePresetDeleteOne{builder}
+}
+
+// Query returns a query builder for QualitySizePreset.
+func (c *QualitySizePresetClient) Query() *QualitySizePresetQuery {
+	return &QualitySizePresetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeQualitySizePreset},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a QualitySizePreset entity by its id.
+func (c *QualitySizePresetClient) Get(ctx context.Context, id int64) (*QualitySizePreset, error) {
+	return c.Query().Where(qualitysizepreset.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *QualitySizePresetClient) GetX(ctx context.Context, id int64) *QualitySizePreset {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *QualitySizePresetClient) Hooks() []Hook {
+	return c.hooks.QualitySizePreset
+}
+
+// Interceptors returns the client interceptors.
+func (c *QualitySizePresetClient) Interceptors() []Interceptor {
+	return c.inters.QualitySizePreset
+}
+
+func (c *QualitySizePresetClient) mutate(ctx context.Context, m *QualitySizePresetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&QualitySizePresetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&QualitySizePresetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&QualitySizePresetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&QualitySizePresetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown QualitySizePreset mutation op: %q", m.Op())
 	}
 }
 
@@ -20082,19 +20507,19 @@ type (
 		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
 		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
 		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
-		MetadataWriterSettings, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
-		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, RecycleBinSettings, RecycleEntry, ReleaseDecision,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping,
-		Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		WatcherNode []ent.Hook
+		LoginThrottle, MappingDataset, MediaServer, MediaSettingsPreset, MetadataDoc,
+		MetadataRefresh, MetadataWriterSettings, NamingPreset, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		QualitySizePreset, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
@@ -20108,19 +20533,19 @@ type (
 		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
 		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
 		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
-		MetadataWriterSettings, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
-		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, RecycleBinSettings, RecycleEntry, ReleaseDecision,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping,
-		Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		WatcherNode []ent.Interceptor
+		LoginThrottle, MappingDataset, MediaServer, MediaSettingsPreset, MetadataDoc,
+		MetadataRefresh, MetadataWriterSettings, NamingPreset, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		QualitySizePreset, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestQuota, RoleAssignment, RootFolder,
+		RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Interceptor
 	}
 )
 

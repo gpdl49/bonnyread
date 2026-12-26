@@ -102,3 +102,12 @@ type PcdPreviewProfileSlot struct {
 	BecomeMet   int    `json:"becomeMet"`
 	BecomeUnmet int    `json:"becomeUnmet"`
 }
+
+// QualitySize is the size limits of one quality in a quality-size preset, in
+// MB per minute as PCD stores them; a zero maximum means unlimited.
+type QualitySize struct {
+	Quality   string  `json:"quality"`
+	Min       float64 `json:"min"`
+	Max       float64 `json:"max"`
+	Preferred float64 `json:"preferred"`
+}

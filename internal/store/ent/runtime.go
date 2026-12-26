@@ -67,9 +67,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -93,6 +95,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysizepreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
@@ -2049,6 +2052,36 @@ func init() {
 	mediaserverDescID := mediaserverFields[0].Descriptor()
 	// mediaserver.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	mediaserver.IDValidator = mediaserverDescID.Validators[0].(func(string) error)
+	mediasettingspresetFields := schema.MediaSettingsPreset{}.Fields()
+	_ = mediasettingspresetFields
+	// mediasettingspresetDescCreatedAt is the schema descriptor for created_at field.
+	mediasettingspresetDescCreatedAt := mediasettingspresetFields[0].Descriptor()
+	// mediasettingspreset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	mediasettingspreset.DefaultCreatedAt = mediasettingspresetDescCreatedAt.Default.(func() time.Time)
+	// mediasettingspresetDescUpdatedAt is the schema descriptor for updated_at field.
+	mediasettingspresetDescUpdatedAt := mediasettingspresetFields[1].Descriptor()
+	// mediasettingspreset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	mediasettingspreset.DefaultUpdatedAt = mediasettingspresetDescUpdatedAt.Default.(func() time.Time)
+	// mediasettingspreset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	mediasettingspreset.UpdateDefaultUpdatedAt = mediasettingspresetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// mediasettingspresetDescName is the schema descriptor for name field.
+	mediasettingspresetDescName := mediasettingspresetFields[4].Descriptor()
+	// mediasettingspreset.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	mediasettingspreset.NameValidator = mediasettingspresetDescName.Validators[0].(func(string) error)
+	// mediasettingspresetDescVersion is the schema descriptor for version field.
+	mediasettingspresetDescVersion := mediasettingspresetFields[7].Descriptor()
+	// mediasettingspreset.DefaultVersion holds the default value on creation for the version field.
+	mediasettingspreset.DefaultVersion = mediasettingspresetDescVersion.Default.(int64)
+	// mediasettingspreset.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	mediasettingspreset.VersionValidator = mediasettingspresetDescVersion.Validators[0].(func(int64) error)
+	// mediasettingspresetDescPropersRepacks is the schema descriptor for propers_repacks field.
+	mediasettingspresetDescPropersRepacks := mediasettingspresetFields[8].Descriptor()
+	// mediasettingspreset.DefaultPropersRepacks holds the default value on creation for the propers_repacks field.
+	mediasettingspreset.DefaultPropersRepacks = mediasettingspresetDescPropersRepacks.Default.(string)
+	// mediasettingspresetDescEnableMediaInfo is the schema descriptor for enable_media_info field.
+	mediasettingspresetDescEnableMediaInfo := mediasettingspresetFields[9].Descriptor()
+	// mediasettingspreset.DefaultEnableMediaInfo holds the default value on creation for the enable_media_info field.
+	mediasettingspreset.DefaultEnableMediaInfo = mediasettingspresetDescEnableMediaInfo.Default.(bool)
 	metadatadocFields := schema.MetadataDoc{}.Fields()
 	_ = metadatadocFields
 	// metadatadocDescCreatedAt is the schema descriptor for created_at field.
@@ -2137,6 +2170,76 @@ func init() {
 	metadatawritersettingsDescID := metadatawritersettingsFields[0].Descriptor()
 	// metadatawritersettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	metadatawritersettings.IDValidator = metadatawritersettingsDescID.Validators[0].(func(string) error)
+	namingpresetFields := schema.NamingPreset{}.Fields()
+	_ = namingpresetFields
+	// namingpresetDescCreatedAt is the schema descriptor for created_at field.
+	namingpresetDescCreatedAt := namingpresetFields[0].Descriptor()
+	// namingpreset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	namingpreset.DefaultCreatedAt = namingpresetDescCreatedAt.Default.(func() time.Time)
+	// namingpresetDescUpdatedAt is the schema descriptor for updated_at field.
+	namingpresetDescUpdatedAt := namingpresetFields[1].Descriptor()
+	// namingpreset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	namingpreset.DefaultUpdatedAt = namingpresetDescUpdatedAt.Default.(func() time.Time)
+	// namingpreset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	namingpreset.UpdateDefaultUpdatedAt = namingpresetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// namingpresetDescName is the schema descriptor for name field.
+	namingpresetDescName := namingpresetFields[4].Descriptor()
+	// namingpreset.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	namingpreset.NameValidator = namingpresetDescName.Validators[0].(func(string) error)
+	// namingpresetDescVersion is the schema descriptor for version field.
+	namingpresetDescVersion := namingpresetFields[7].Descriptor()
+	// namingpreset.DefaultVersion holds the default value on creation for the version field.
+	namingpreset.DefaultVersion = namingpresetDescVersion.Default.(int64)
+	// namingpreset.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	namingpreset.VersionValidator = namingpresetDescVersion.Validators[0].(func(int64) error)
+	// namingpresetDescRename is the schema descriptor for rename field.
+	namingpresetDescRename := namingpresetFields[8].Descriptor()
+	// namingpreset.DefaultRename holds the default value on creation for the rename field.
+	namingpreset.DefaultRename = namingpresetDescRename.Default.(bool)
+	// namingpresetDescReplaceIllegalCharacters is the schema descriptor for replace_illegal_characters field.
+	namingpresetDescReplaceIllegalCharacters := namingpresetFields[9].Descriptor()
+	// namingpreset.DefaultReplaceIllegalCharacters holds the default value on creation for the replace_illegal_characters field.
+	namingpreset.DefaultReplaceIllegalCharacters = namingpresetDescReplaceIllegalCharacters.Default.(bool)
+	// namingpresetDescColonReplacementFormat is the schema descriptor for colon_replacement_format field.
+	namingpresetDescColonReplacementFormat := namingpresetFields[10].Descriptor()
+	// namingpreset.DefaultColonReplacementFormat holds the default value on creation for the colon_replacement_format field.
+	namingpreset.DefaultColonReplacementFormat = namingpresetDescColonReplacementFormat.Default.(string)
+	// namingpresetDescCustomColonReplacementFormat is the schema descriptor for custom_colon_replacement_format field.
+	namingpresetDescCustomColonReplacementFormat := namingpresetFields[11].Descriptor()
+	// namingpreset.DefaultCustomColonReplacementFormat holds the default value on creation for the custom_colon_replacement_format field.
+	namingpreset.DefaultCustomColonReplacementFormat = namingpresetDescCustomColonReplacementFormat.Default.(string)
+	// namingpresetDescMovieFormat is the schema descriptor for movie_format field.
+	namingpresetDescMovieFormat := namingpresetFields[12].Descriptor()
+	// namingpreset.DefaultMovieFormat holds the default value on creation for the movie_format field.
+	namingpreset.DefaultMovieFormat = namingpresetDescMovieFormat.Default.(string)
+	// namingpresetDescMovieFolderFormat is the schema descriptor for movie_folder_format field.
+	namingpresetDescMovieFolderFormat := namingpresetFields[13].Descriptor()
+	// namingpreset.DefaultMovieFolderFormat holds the default value on creation for the movie_folder_format field.
+	namingpreset.DefaultMovieFolderFormat = namingpresetDescMovieFolderFormat.Default.(string)
+	// namingpresetDescStandardEpisodeFormat is the schema descriptor for standard_episode_format field.
+	namingpresetDescStandardEpisodeFormat := namingpresetFields[14].Descriptor()
+	// namingpreset.DefaultStandardEpisodeFormat holds the default value on creation for the standard_episode_format field.
+	namingpreset.DefaultStandardEpisodeFormat = namingpresetDescStandardEpisodeFormat.Default.(string)
+	// namingpresetDescDailyEpisodeFormat is the schema descriptor for daily_episode_format field.
+	namingpresetDescDailyEpisodeFormat := namingpresetFields[15].Descriptor()
+	// namingpreset.DefaultDailyEpisodeFormat holds the default value on creation for the daily_episode_format field.
+	namingpreset.DefaultDailyEpisodeFormat = namingpresetDescDailyEpisodeFormat.Default.(string)
+	// namingpresetDescAnimeEpisodeFormat is the schema descriptor for anime_episode_format field.
+	namingpresetDescAnimeEpisodeFormat := namingpresetFields[16].Descriptor()
+	// namingpreset.DefaultAnimeEpisodeFormat holds the default value on creation for the anime_episode_format field.
+	namingpreset.DefaultAnimeEpisodeFormat = namingpresetDescAnimeEpisodeFormat.Default.(string)
+	// namingpresetDescSeriesFolderFormat is the schema descriptor for series_folder_format field.
+	namingpresetDescSeriesFolderFormat := namingpresetFields[17].Descriptor()
+	// namingpreset.DefaultSeriesFolderFormat holds the default value on creation for the series_folder_format field.
+	namingpreset.DefaultSeriesFolderFormat = namingpresetDescSeriesFolderFormat.Default.(string)
+	// namingpresetDescSeasonFolderFormat is the schema descriptor for season_folder_format field.
+	namingpresetDescSeasonFolderFormat := namingpresetFields[18].Descriptor()
+	// namingpreset.DefaultSeasonFolderFormat holds the default value on creation for the season_folder_format field.
+	namingpreset.DefaultSeasonFolderFormat = namingpresetDescSeasonFolderFormat.Default.(string)
+	// namingpresetDescMultiEpisodeStyle is the schema descriptor for multi_episode_style field.
+	namingpresetDescMultiEpisodeStyle := namingpresetFields[19].Descriptor()
+	// namingpreset.DefaultMultiEpisodeStyle holds the default value on creation for the multi_episode_style field.
+	namingpreset.DefaultMultiEpisodeStyle = namingpresetDescMultiEpisodeStyle.Default.(string)
 	namingschemeFields := schema.NamingScheme{}.Fields()
 	_ = namingschemeFields
 	// namingschemeDescName is the schema descriptor for name field.
@@ -2777,6 +2880,28 @@ func init() {
 	qualitysizeDescID := qualitysizeFields[0].Descriptor()
 	// qualitysize.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	qualitysize.IDValidator = qualitysizeDescID.Validators[0].(func(string) error)
+	qualitysizepresetFields := schema.QualitySizePreset{}.Fields()
+	_ = qualitysizepresetFields
+	// qualitysizepresetDescCreatedAt is the schema descriptor for created_at field.
+	qualitysizepresetDescCreatedAt := qualitysizepresetFields[0].Descriptor()
+	// qualitysizepreset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	qualitysizepreset.DefaultCreatedAt = qualitysizepresetDescCreatedAt.Default.(func() time.Time)
+	// qualitysizepresetDescUpdatedAt is the schema descriptor for updated_at field.
+	qualitysizepresetDescUpdatedAt := qualitysizepresetFields[1].Descriptor()
+	// qualitysizepreset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	qualitysizepreset.DefaultUpdatedAt = qualitysizepresetDescUpdatedAt.Default.(func() time.Time)
+	// qualitysizepreset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	qualitysizepreset.UpdateDefaultUpdatedAt = qualitysizepresetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// qualitysizepresetDescName is the schema descriptor for name field.
+	qualitysizepresetDescName := qualitysizepresetFields[4].Descriptor()
+	// qualitysizepreset.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	qualitysizepreset.NameValidator = qualitysizepresetDescName.Validators[0].(func(string) error)
+	// qualitysizepresetDescVersion is the schema descriptor for version field.
+	qualitysizepresetDescVersion := qualitysizepresetFields[7].Descriptor()
+	// qualitysizepreset.DefaultVersion holds the default value on creation for the version field.
+	qualitysizepreset.DefaultVersion = qualitysizepresetDescVersion.Default.(int64)
+	// qualitysizepreset.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	qualitysizepreset.VersionValidator = qualitysizepresetDescVersion.Validators[0].(func(int64) error)
 	ratelimitkeyFields := schema.RateLimitKey{}.Fields()
 	_ = ratelimitkeyFields
 	// ratelimitkeyDescIntervalMs is the schema descriptor for interval_ms field.

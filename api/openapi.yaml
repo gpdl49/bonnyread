@@ -5330,6 +5330,57 @@ paths:
           description: Removed entry; the release can be grabbed again.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/naming-presets:
+    get:
+      operationId: listNamingPresets
+      summary: List naming presets
+      description: Naming presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+      x-permission: profile:read
+      parameters:
+        - $ref: '#/components/parameters/PresetMediaKind'
+      responses:
+        '200':
+          description: Presets ordered by media kind and name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamingPresets'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/media-settings-presets:
+    get:
+      operationId: listMediaSettingsPresets
+      summary: List media-settings presets
+      description: Media-settings presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+      x-permission: profile:read
+      parameters:
+        - $ref: '#/components/parameters/PresetMediaKind'
+      responses:
+        '200':
+          description: Presets ordered by media kind and name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaSettingsPresets'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/quality-size-presets:
+    get:
+      operationId: listQualitySizePresets
+      summary: List quality-size presets
+      description: Quality-size definition sets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+      x-permission: profile:read
+      parameters:
+        - $ref: '#/components/parameters/PresetMediaKind'
+      responses:
+        '200':
+          description: Presets ordered by media kind and name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualitySizePresets'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/delay-profiles:
     get:
       operationId: listDelayProfiles
@@ -7337,6 +7388,14 @@ components:
         type: integer
         format: int64
         minimum: 1
+    PresetMediaKind:
+      name: mediaKind
+      in: query
+      required: false
+      description: Only presets of this media kind.
+      schema:
+        type: string
+        pattern: ^(movie|tv)$
     ProfileAggregateFilter:
       name: kind
       in: query
@@ -16655,6 +16714,180 @@ components:
             updatedAt:
               type: string
               format: date-time
+    PresetIdentity:
+      type: object
+      required:
+        - id
+        - mediaKind
+        - name
+        - origin
+        - entityId
+        - version
+      properties:
+        id:
+          type: integer
+          format: int64
+        mediaKind:
+          type: string
+          pattern: ^(movie|tv)$
+        name:
+          type: string
+          description: Qualified as <database short name>/<preset name>.
+        origin:
+          type: string
+          enum:
+            - upstream
+            - detached
+        entityId:
+          type: integer
+          format: int64
+          description: The profile database entity this preset comes from.
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    NamingPreset:
+      description: Formats that belong to the other media kind are null, as is a value upstream states that is not known.
+      allOf:
+        - $ref: '#/components/schemas/PresetIdentity'
+        - type: object
+          required:
+            - rename
+            - replaceIllegalCharacters
+            - colonReplacement
+            - customColonReplacement
+            - movieFormat
+            - movieFolderFormat
+            - standardFormat
+            - dailyFormat
+            - animeFormat
+            - titleFolderFormat
+            - seasonFolderFormat
+            - multiStyle
+          properties:
+            rename:
+              type: boolean
+            replaceIllegalCharacters:
+              type: boolean
+            colonReplacement:
+              type:
+                - string
+                - 'null'
+              description: delete, dash, space_dash, space_dash_space, smart or custom.
+            customColonReplacement:
+              type:
+                - string
+                - 'null'
+            movieFormat:
+              type:
+                - string
+                - 'null'
+            movieFolderFormat:
+              type:
+                - string
+                - 'null'
+            standardFormat:
+              type:
+                - string
+                - 'null'
+            dailyFormat:
+              type:
+                - string
+                - 'null'
+            animeFormat:
+              type:
+                - string
+                - 'null'
+            titleFolderFormat:
+              type:
+                - string
+                - 'null'
+            seasonFolderFormat:
+              type:
+                - string
+                - 'null'
+            multiStyle:
+              type:
+                - string
+                - 'null'
+              description: extend, duplicate, repeat, scene, range or prefixed_range.
+    NamingPresets:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamingPreset'
+    MediaSettingsPreset:
+      description: Media-management settings of one preset.
+      allOf:
+        - $ref: '#/components/schemas/PresetIdentity'
+        - type: object
+          required:
+            - propersRepacks
+            - enableMediaInfo
+          properties:
+            propersRepacks:
+              type:
+                - string
+                - 'null'
+              description: PreferAndUpgrade, DoNotUpgrade or DoNotPrefer.
+            enableMediaInfo:
+              type: boolean
+    MediaSettingsPresets:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaSettingsPreset'
+    QualitySizeLimits:
+      type: object
+      required:
+        - quality
+        - min
+        - max
+        - preferred
+      properties:
+        quality:
+          type: string
+        min:
+          type: number
+          format: double
+          description: MB per minute.
+        max:
+          type: number
+          format: double
+          description: MB per minute; 0 means unlimited.
+        preferred:
+          type: number
+          format: double
+          description: MB per minute.
+    QualitySizePreset:
+      description: Size limits per quality.
+      allOf:
+        - $ref: '#/components/schemas/PresetIdentity'
+        - type: object
+          required:
+            - qualities
+          properties:
+            qualities:
+              type: array
+              items:
+                $ref: '#/components/schemas/QualitySizeLimits'
+    QualitySizePresets:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QualitySizePreset'
     DelayProfiles:
       type: object
       required:

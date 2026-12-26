@@ -142,12 +142,16 @@ type Tx struct {
 	MappingDataset *MappingDatasetClient
 	// MediaServer is the client for interacting with the MediaServer builders.
 	MediaServer *MediaServerClient
+	// MediaSettingsPreset is the client for interacting with the MediaSettingsPreset builders.
+	MediaSettingsPreset *MediaSettingsPresetClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
 	MetadataRefresh *MetadataRefreshClient
 	// MetadataWriterSettings is the client for interacting with the MetadataWriterSettings builders.
 	MetadataWriterSettings *MetadataWriterSettingsClient
+	// NamingPreset is the client for interacting with the NamingPreset builders.
+	NamingPreset *NamingPresetClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
 	// Node is the client for interacting with the Node builders.
@@ -194,6 +198,8 @@ type Tx struct {
 	QualityProfile *QualityProfileClient
 	// QualitySize is the client for interacting with the QualitySize builders.
 	QualitySize *QualitySizeClient
+	// QualitySizePreset is the client for interacting with the QualitySizePreset builders.
+	QualitySizePreset *QualitySizePresetClient
 	// RateLimitKey is the client for interacting with the RateLimitKey builders.
 	RateLimitKey *RateLimitKeyClient
 	// RateLimitUsage is the client for interacting with the RateLimitUsage builders.
@@ -461,9 +467,11 @@ func (tx *Tx) init() {
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MappingDataset = NewMappingDatasetClient(tx.config)
 	tx.MediaServer = NewMediaServerClient(tx.config)
+	tx.MediaSettingsPreset = NewMediaSettingsPresetClient(tx.config)
 	tx.MetadataDoc = NewMetadataDocClient(tx.config)
 	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)
 	tx.MetadataWriterSettings = NewMetadataWriterSettingsClient(tx.config)
+	tx.NamingPreset = NewNamingPresetClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.Node = NewNodeClient(tx.config)
 	tx.NotificationDelivery = NewNotificationDeliveryClient(tx.config)
@@ -487,6 +495,7 @@ func (tx *Tx) init() {
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.QualitySize = NewQualitySizeClient(tx.config)
+	tx.QualitySizePreset = NewQualitySizePresetClient(tx.config)
 	tx.RateLimitKey = NewRateLimitKeyClient(tx.config)
 	tx.RateLimitUsage = NewRateLimitUsageClient(tx.config)
 	tx.RecycleBinSettings = NewRecycleBinSettingsClient(tx.config)

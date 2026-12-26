@@ -169,6 +169,12 @@ func Validate(db *Database, self int64, a merge.Aggregate, doc map[string]merge.
 		v.qualityProfile()
 	case merge.AggregateDelayProfile:
 		v.delayProfile()
+	case merge.AggregateNaming:
+		v.naming()
+	case merge.AggregateMediaSettings:
+		v.mediaSettings()
+	case merge.AggregateQualitySize:
+		v.qualitySize()
 	case merge.AggregateAutograbRule:
 		v.reference("profile", merge.AggregateQualityProfile)
 		v.reference("delay_profile", merge.AggregateDelayProfile)

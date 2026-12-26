@@ -777,6 +777,18 @@ func (f MediaServerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MediaServerMutation", m)
 }
 
+// The MediaSettingsPresetFunc type is an adapter to allow the use of ordinary
+// function as MediaSettingsPreset mutator.
+type MediaSettingsPresetFunc func(context.Context, *ent.MediaSettingsPresetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MediaSettingsPresetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MediaSettingsPresetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MediaSettingsPresetMutation", m)
+}
+
 // The MetadataDocFunc type is an adapter to allow the use of ordinary
 // function as MetadataDoc mutator.
 type MetadataDocFunc func(context.Context, *ent.MetadataDocMutation) (ent.Value, error)
@@ -811,6 +823,18 @@ func (f MetadataWriterSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MetadataWriterSettingsMutation", m)
+}
+
+// The NamingPresetFunc type is an adapter to allow the use of ordinary
+// function as NamingPreset mutator.
+type NamingPresetFunc func(context.Context, *ent.NamingPresetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NamingPresetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.NamingPresetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NamingPresetMutation", m)
 }
 
 // The NamingSchemeFunc type is an adapter to allow the use of ordinary
@@ -1087,6 +1111,18 @@ func (f QualitySizeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualitySizeMutation", m)
+}
+
+// The QualitySizePresetFunc type is an adapter to allow the use of ordinary
+// function as QualitySizePreset mutator.
+type QualitySizePresetFunc func(context.Context, *ent.QualitySizePresetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f QualitySizePresetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.QualitySizePresetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.QualitySizePresetMutation", m)
 }
 
 // The RateLimitKeyFunc type is an adapter to allow the use of ordinary

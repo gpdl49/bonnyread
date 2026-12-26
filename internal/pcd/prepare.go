@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/profiles/pcdcodec"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -209,13 +210,23 @@ func Hash(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// tableKinds maps journaled tables to their aggregate kinds. Renames in
-// tables whose aggregates are not decoded are ignored.
-var tableKinds = map[string]merge.Aggregate{
-	"regular_expressions": merge.AggregateRegex,
-	"custom_formats":      merge.AggregateCustomFormat,
-	"quality_profiles":    merge.AggregateQualityProfile,
-	"delay_profiles":      merge.AggregateDelayProfile,
+// tableKinds maps journaled tables to their aggregate kinds and, for the
+// preset tables, their media kind. Renames in tables whose aggregates are
+// not decoded are ignored.
+var tableKinds = map[string]struct {
+	aggregate merge.Aggregate
+	preset    string
+}{
+	"regular_expressions":        {aggregate: merge.AggregateRegex},
+	"custom_formats":             {aggregate: merge.AggregateCustomFormat},
+	"quality_profiles":           {aggregate: merge.AggregateQualityProfile},
+	"delay_profiles":             {aggregate: merge.AggregateDelayProfile},
+	"radarr_naming":              {merge.AggregateNaming, pcdcodec.KindMovie},
+	"sonarr_naming":              {merge.AggregateNaming, pcdcodec.KindTV},
+	"radarr_media_settings":      {merge.AggregateMediaSettings, pcdcodec.KindMovie},
+	"sonarr_media_settings":      {merge.AggregateMediaSettings, pcdcodec.KindTV},
+	"radarr_quality_definitions": {merge.AggregateQualitySize, pcdcodec.KindMovie},
+	"sonarr_quality_definitions": {merge.AggregateQualitySize, pcdcodec.KindTV},
 }
 
 // selectRenames keeps renames journaled in the database's own files that are
@@ -235,18 +246,27 @@ func selectRenames(journal []Rename, previous []model.PcdAppliedOp, files map[st
 	origin := map[key]string{}
 	var order []key
 	for _, r := range journal {
-		kind, ok := tableKinds[r.Table]
+		table, ok := tableKinds[r.Table]
 		content, own := files[r.File]
 		if !ok || !own || applied[model.PcdAppliedOp{Path: r.File, SHA256: Hash(content)}] {
 			continue
 		}
-		from := key{kind, r.OldName}
+		kind, oldName, newName := table.aggregate, r.OldName, r.NewName
+		if table.preset != "" {
+			oldName, newName = pcdcodec.PresetName(table.preset, oldName), pcdcodec.PresetName(table.preset, newName)
+		}
+		from := key{kind, oldName}
 		start, chained := origin[from]
 		if !chained {
-			start = r.OldName
+			// Renaming a quality-definition set journals one row per
+			// quality; only the first of them moves the name.
+			if _, done := origin[key{kind, newName}]; done && kind == merge.AggregateQualitySize {
+				continue
+			}
+			start = oldName
 		}
 		delete(origin, from)
-		to := key{kind, r.NewName}
+		to := key{kind, newName}
 		origin[to] = start
 		order = append(order, to)
 	}

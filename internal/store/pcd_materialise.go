@@ -28,8 +28,8 @@ import (
 
 // The PCD materialiser (07-profiles §3.16, PRF-026, PRF-087) projects the
 // effective state of one database into the rows evaluation reads: custom
-// formats with their conditions, quality profiles with their scores, and
-// delay profiles. It reconciles the whole database against the stored rows
+// formats with their conditions, quality profiles with their scores, delay
+// profiles and the media-management presets. It reconciles the whole database against the stored rows
 // and writes only what differs, so it runs after every pull and every user
 // write of the database's entities and publishes profiles.changed only
 // when an effective row changed (PRF-045).
@@ -178,6 +178,9 @@ func (tx *Tx) MaterialisePcd(ctx context.Context, databaseID int64) (PcdMaterial
 		return out, err
 	}
 	if err := m.profiles(ctx); err != nil {
+		return out, err
+	}
+	if err := m.presets(ctx); err != nil {
 		return out, err
 	}
 	if err := m.storeProblems(ctx); err != nil {
