@@ -15,10 +15,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysizepreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 )
@@ -123,6 +126,15 @@ func (tx *Tx) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool)
 		},
 		func() (bool, error) {
 			return tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityIDIn(ids...)).Exist(ctx)
+		},
+		func() (bool, error) {
+			return tx.Catalog.NamingPreset.Query().Where(namingpreset.PcdEntityIDIn(ids...)).Exist(ctx)
+		},
+		func() (bool, error) {
+			return tx.Catalog.MediaSettingsPreset.Query().Where(mediasettingspreset.PcdEntityIDIn(ids...)).Exist(ctx)
+		},
+		func() (bool, error) {
+			return tx.Catalog.QualitySizePreset.Query().Where(qualitysizepreset.PcdEntityIDIn(ids...)).Exist(ctx)
 		},
 	} {
 		if left, err := check(); err != nil {

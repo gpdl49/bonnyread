@@ -137,8 +137,8 @@ var commonFields = map[string]fieldSpec{
 	"delete":      member(kindEntity, object),
 }
 
-// aggregateFields is the path table of PRF-033. Naming and media settings
-// have only the common fields until the specification lists their own.
+// aggregateFields is the path table of PRF-033. A naming preset holds the
+// fields of its media kind, so each is optional.
 var aggregateFields = map[Aggregate]map[string]fieldSpec{
 	AggregateRegex: {
 		"pattern":     text,
@@ -166,10 +166,26 @@ var aggregateFields = map[Aggregate]map[string]fieldSpec{
 		"usenet_delay":  integer,
 		"torrent_delay": integer,
 	},
-	AggregateNaming:        {},
-	AggregateMediaSettings: {},
-	AggregateQualitySize:   {"rows": member(kindMember, object)},
-	AggregateTestEntity:    {},
+	AggregateNaming: {
+		"rename":                          boolean,
+		"replace_illegal_characters":      boolean,
+		"colon_replacement_format":        text,
+		"custom_colon_replacement_format": optional(text),
+		"movie_format":                    text,
+		"movie_folder_format":             text,
+		"standard_episode_format":         text,
+		"daily_episode_format":            text,
+		"anime_episode_format":            text,
+		"series_folder_format":            text,
+		"season_folder_format":            text,
+		"multi_episode_style":             text,
+	},
+	AggregateMediaSettings: {
+		"propers_repacks":   text,
+		"enable_media_info": boolean,
+	},
+	AggregateQualitySize: {"rows": member(kindMember, object)},
+	AggregateTestEntity:  {},
 	AggregateAutograbRule: {
 		"scope":         object,
 		"profile":       optional(reference),

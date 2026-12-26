@@ -3633,6 +3633,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/naming-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List naming presets
+         * @description Naming presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+         */
+        get: operations["listNamingPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media-settings-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List media-settings presets
+         * @description Media-settings presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+         */
+        get: operations["listMediaSettingsPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-size-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List quality-size presets
+         * @description Quality-size definition sets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+         */
+        get: operations["listQualitySizePresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delay-profiles": {
         parameters: {
             query?: never;
@@ -7576,6 +7636,76 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        PresetIdentity: {
+            /** Format: int64 */
+            id: number;
+            mediaKind: string;
+            /** @description Qualified as <database short name>/<preset name>. */
+            name: string;
+            /** @enum {string} */
+            origin: "upstream" | "detached";
+            /**
+             * Format: int64
+             * @description The profile database entity this preset comes from.
+             */
+            entityId: number;
+            /** Format: int64 */
+            version: number;
+        };
+        /** @description Formats that belong to the other media kind are null, as is a value upstream states that is not known. */
+        NamingPreset: components["schemas"]["PresetIdentity"] & {
+            rename: boolean;
+            replaceIllegalCharacters: boolean;
+            /** @description delete, dash, space_dash, space_dash_space, smart or custom. */
+            colonReplacement: string | null;
+            customColonReplacement: string | null;
+            movieFormat: string | null;
+            movieFolderFormat: string | null;
+            standardFormat: string | null;
+            dailyFormat: string | null;
+            animeFormat: string | null;
+            titleFolderFormat: string | null;
+            seasonFolderFormat: string | null;
+            /** @description extend, duplicate, repeat, scene, range or prefixed_range. */
+            multiStyle: string | null;
+        };
+        NamingPresets: {
+            items: components["schemas"]["NamingPreset"][];
+        };
+        /** @description Media-management settings of one preset. */
+        MediaSettingsPreset: components["schemas"]["PresetIdentity"] & {
+            /** @description PreferAndUpgrade, DoNotUpgrade or DoNotPrefer. */
+            propersRepacks: string | null;
+            enableMediaInfo: boolean;
+        };
+        MediaSettingsPresets: {
+            items: components["schemas"]["MediaSettingsPreset"][];
+        };
+        QualitySizeLimits: {
+            quality: string;
+            /**
+             * Format: double
+             * @description MB per minute.
+             */
+            min: number;
+            /**
+             * Format: double
+             * @description MB per minute; 0 means unlimited.
+             */
+            max: number;
+            /**
+             * Format: double
+             * @description MB per minute.
+             */
+            preferred: number;
+        };
+        /** @description Size limits per quality. */
+        QualitySizePreset: components["schemas"]["PresetIdentity"] & {
+            qualities: components["schemas"]["QualitySizeLimits"][];
+        };
+        QualitySizePresets: {
+            items: components["schemas"]["QualitySizePreset"][];
+        };
         DelayProfiles: {
             items: components["schemas"]["DelayProfile"][];
         };
@@ -8028,6 +8158,8 @@ export interface components {
         TVSeriesID: components["schemas"]["TVCatalogID"];
         TVEpisodeID: components["schemas"]["TVCatalogID"];
         ProfileDatabaseId: number;
+        /** @description Only presets of this media kind. */
+        PresetMediaKind: string;
         /** @description Aggregate kinds to include; repeat to match any of them. */
         ProfileAggregateFilter: components["schemas"]["ProfileAggregate"][];
         ProfileEntityId: number;
@@ -14028,6 +14160,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNamingPresets: {
+        parameters: {
+            query?: {
+                /** @description Only presets of this media kind. */
+                mediaKind?: components["parameters"]["PresetMediaKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Presets ordered by media kind and name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingPresets"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMediaSettingsPresets: {
+        parameters: {
+            query?: {
+                /** @description Only presets of this media kind. */
+                mediaKind?: components["parameters"]["PresetMediaKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Presets ordered by media kind and name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSettingsPresets"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listQualitySizePresets: {
+        parameters: {
+            query?: {
+                /** @description Only presets of this media kind. */
+                mediaKind?: components["parameters"]["PresetMediaKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Presets ordered by media kind and name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySizePresets"];
+                };
             };
             default: components["responses"]["Problem"];
         };

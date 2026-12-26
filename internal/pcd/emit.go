@@ -45,7 +45,8 @@ type EmitNames func(id int64) (string, bool)
 
 // kindOrder is the order creates and updates are written in; deletes go in
 // reverse, so references always resolve.
-var kindOrder = []merge.Aggregate{merge.AggregateRegex, merge.AggregateCustomFormat, merge.AggregateDelayProfile, merge.AggregateQualityProfile}
+var kindOrder = []merge.Aggregate{merge.AggregateRegex, merge.AggregateCustomFormat, merge.AggregateDelayProfile, merge.AggregateQualityProfile,
+	merge.AggregateNaming, merge.AggregateMediaSettings, merge.AggregateQualitySize}
 
 // EmitOps returns the op file for changes. title is recorded in the header.
 func EmitOps(title string, changes []EmitChange, names EmitNames) ([]byte, error) {
@@ -62,6 +63,21 @@ func EmitOps(title string, changes []EmitChange, names EmitNames) ([]byte, error
 	for _, c := range sorted {
 		if order(c.Kind) < 0 {
 			return nil, fmt.Errorf("%w: %s aggregates are not published yet", ErrNotPublishable, c.Kind)
+		}
+		if isPreset(c.Kind) && (c.Before != nil || c.After != nil) {
+			stmts, err := e.preset(c)
+			if err != nil {
+				return nil, err
+			}
+			switch {
+			case c.Before == nil:
+				creates = append(creates, stmts)
+			case c.After == nil:
+				deletes = append([][]string{stmts}, deletes...)
+			case len(stmts) > 0:
+				updates = append(updates, stmts)
+			}
+			continue
 		}
 		table := tableOf(c.Kind)
 		switch {

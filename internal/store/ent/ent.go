@@ -76,9 +76,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -102,6 +104,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysizepreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
@@ -262,9 +265,11 @@ func checkColumn(t, c string) error {
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mappingdataset.Table:           mappingdataset.ValidColumn,
 			mediaserver.Table:              mediaserver.ValidColumn,
+			mediasettingspreset.Table:      mediasettingspreset.ValidColumn,
 			metadatadoc.Table:              metadatadoc.ValidColumn,
 			metadatarefresh.Table:          metadatarefresh.ValidColumn,
 			metadatawritersettings.Table:   metadatawritersettings.ValidColumn,
+			namingpreset.Table:             namingpreset.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
 			node.Table:                     node.ValidColumn,
 			notificationdelivery.Table:     notificationdelivery.ValidColumn,
@@ -288,6 +293,7 @@ func checkColumn(t, c string) error {
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,
 			qualitysize.Table:              qualitysize.ValidColumn,
+			qualitysizepreset.Table:        qualitysizepreset.ValidColumn,
 			ratelimitkey.Table:             ratelimitkey.ValidColumn,
 			ratelimitusage.Table:           ratelimitusage.ValidColumn,
 			recyclebinsettings.Table:       recyclebinsettings.ValidColumn,

@@ -81,9 +81,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -108,6 +110,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
+	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysizepreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
@@ -220,9 +223,11 @@ const (
 	TypeLoginThrottle            = "LoginThrottle"
 	TypeMappingDataset           = "MappingDataset"
 	TypeMediaServer              = "MediaServer"
+	TypeMediaSettingsPreset      = "MediaSettingsPreset"
 	TypeMetadataDoc              = "MetadataDoc"
 	TypeMetadataRefresh          = "MetadataRefresh"
 	TypeMetadataWriterSettings   = "MetadataWriterSettings"
+	TypeNamingPreset             = "NamingPreset"
 	TypeNamingScheme             = "NamingScheme"
 	TypeNode                     = "Node"
 	TypeNotificationDelivery     = "NotificationDelivery"
@@ -246,6 +251,7 @@ const (
 	TypeProfileScore             = "ProfileScore"
 	TypeQualityProfile           = "QualityProfile"
 	TypeQualitySize              = "QualitySize"
+	TypeQualitySizePreset        = "QualitySizePreset"
 	TypeRateLimitKey             = "RateLimitKey"
 	TypeRateLimitUsage           = "RateLimitUsage"
 	TypeRecycleBinSettings       = "RecycleBinSettings"
@@ -64063,6 +64069,839 @@ func (m *MediaServerMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown MediaServer edge %s", name)
 }
 
+// MediaSettingsPresetMutation represents an operation that mutates the MediaSettingsPreset nodes in the graph.
+type MediaSettingsPresetMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	created_at        *time.Time
+	updated_at        *time.Time
+	kind              *mediasettingspreset.Kind
+	name              *string
+	origin            *mediasettingspreset.Origin
+	pcd_entity_id     *int64
+	addpcd_entity_id  *int64
+	version           *int64
+	addversion        *int64
+	propers_repacks   *string
+	enable_media_info *bool
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*MediaSettingsPreset, error)
+	predicates        []predicate.MediaSettingsPreset
+}
+
+var _ ent.Mutation = (*MediaSettingsPresetMutation)(nil)
+
+// mediasettingspresetOption allows management of the mutation configuration using functional options.
+type mediasettingspresetOption func(*MediaSettingsPresetMutation)
+
+// newMediaSettingsPresetMutation creates new mutation for the MediaSettingsPreset entity.
+func newMediaSettingsPresetMutation(c config, op Op, opts ...mediasettingspresetOption) *MediaSettingsPresetMutation {
+	m := &MediaSettingsPresetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMediaSettingsPreset,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMediaSettingsPresetID sets the ID field of the mutation.
+func withMediaSettingsPresetID(id int64) mediasettingspresetOption {
+	return func(m *MediaSettingsPresetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MediaSettingsPreset
+		)
+		m.oldValue = func(ctx context.Context) (*MediaSettingsPreset, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MediaSettingsPreset.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMediaSettingsPreset sets the old MediaSettingsPreset of the mutation.
+func withMediaSettingsPreset(node *MediaSettingsPreset) mediasettingspresetOption {
+	return func(m *MediaSettingsPresetMutation) {
+		m.oldValue = func(context.Context) (*MediaSettingsPreset, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MediaSettingsPresetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MediaSettingsPresetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MediaSettingsPreset entities.
+func (m *MediaSettingsPresetMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MediaSettingsPresetMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MediaSettingsPresetMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MediaSettingsPreset.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MediaSettingsPresetMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MediaSettingsPresetMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MediaSettingsPresetMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *MediaSettingsPresetMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *MediaSettingsPresetMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *MediaSettingsPresetMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *MediaSettingsPresetMutation) SetKind(value mediasettingspreset.Kind) {
+	m.kind = &value
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *MediaSettingsPresetMutation) Kind() (r mediasettingspreset.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldKind(ctx context.Context) (v mediasettingspreset.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *MediaSettingsPresetMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetName sets the "name" field.
+func (m *MediaSettingsPresetMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *MediaSettingsPresetMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *MediaSettingsPresetMutation) ResetName() {
+	m.name = nil
+}
+
+// SetOrigin sets the "origin" field.
+func (m *MediaSettingsPresetMutation) SetOrigin(value mediasettingspreset.Origin) {
+	m.origin = &value
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *MediaSettingsPresetMutation) Origin() (r mediasettingspreset.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldOrigin(ctx context.Context) (v mediasettingspreset.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *MediaSettingsPresetMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (m *MediaSettingsPresetMutation) SetPcdEntityID(i int64) {
+	m.pcd_entity_id = &i
+	m.addpcd_entity_id = nil
+}
+
+// PcdEntityID returns the value of the "pcd_entity_id" field in the mutation.
+func (m *MediaSettingsPresetMutation) PcdEntityID() (r int64, exists bool) {
+	v := m.pcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPcdEntityID returns the old "pcd_entity_id" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldPcdEntityID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPcdEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPcdEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPcdEntityID: %w", err)
+	}
+	return oldValue.PcdEntityID, nil
+}
+
+// AddPcdEntityID adds i to the "pcd_entity_id" field.
+func (m *MediaSettingsPresetMutation) AddPcdEntityID(i int64) {
+	if m.addpcd_entity_id != nil {
+		*m.addpcd_entity_id += i
+	} else {
+		m.addpcd_entity_id = &i
+	}
+}
+
+// AddedPcdEntityID returns the value that was added to the "pcd_entity_id" field in this mutation.
+func (m *MediaSettingsPresetMutation) AddedPcdEntityID() (r int64, exists bool) {
+	v := m.addpcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPcdEntityID resets all changes to the "pcd_entity_id" field.
+func (m *MediaSettingsPresetMutation) ResetPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *MediaSettingsPresetMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *MediaSettingsPresetMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *MediaSettingsPresetMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *MediaSettingsPresetMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *MediaSettingsPresetMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetPropersRepacks sets the "propers_repacks" field.
+func (m *MediaSettingsPresetMutation) SetPropersRepacks(s string) {
+	m.propers_repacks = &s
+}
+
+// PropersRepacks returns the value of the "propers_repacks" field in the mutation.
+func (m *MediaSettingsPresetMutation) PropersRepacks() (r string, exists bool) {
+	v := m.propers_repacks
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPropersRepacks returns the old "propers_repacks" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldPropersRepacks(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPropersRepacks is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPropersRepacks requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPropersRepacks: %w", err)
+	}
+	return oldValue.PropersRepacks, nil
+}
+
+// ResetPropersRepacks resets all changes to the "propers_repacks" field.
+func (m *MediaSettingsPresetMutation) ResetPropersRepacks() {
+	m.propers_repacks = nil
+}
+
+// SetEnableMediaInfo sets the "enable_media_info" field.
+func (m *MediaSettingsPresetMutation) SetEnableMediaInfo(b bool) {
+	m.enable_media_info = &b
+}
+
+// EnableMediaInfo returns the value of the "enable_media_info" field in the mutation.
+func (m *MediaSettingsPresetMutation) EnableMediaInfo() (r bool, exists bool) {
+	v := m.enable_media_info
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnableMediaInfo returns the old "enable_media_info" field's value of the MediaSettingsPreset entity.
+// If the MediaSettingsPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaSettingsPresetMutation) OldEnableMediaInfo(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnableMediaInfo is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnableMediaInfo requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnableMediaInfo: %w", err)
+	}
+	return oldValue.EnableMediaInfo, nil
+}
+
+// ResetEnableMediaInfo resets all changes to the "enable_media_info" field.
+func (m *MediaSettingsPresetMutation) ResetEnableMediaInfo() {
+	m.enable_media_info = nil
+}
+
+// Where appends a list predicates to the MediaSettingsPresetMutation builder.
+func (m *MediaSettingsPresetMutation) Where(ps ...predicate.MediaSettingsPreset) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MediaSettingsPresetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MediaSettingsPresetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MediaSettingsPreset, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MediaSettingsPresetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MediaSettingsPresetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MediaSettingsPreset).
+func (m *MediaSettingsPresetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MediaSettingsPresetMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.created_at != nil {
+		fields = append(fields, mediasettingspreset.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, mediasettingspreset.FieldUpdatedAt)
+	}
+	if m.kind != nil {
+		fields = append(fields, mediasettingspreset.FieldKind)
+	}
+	if m.name != nil {
+		fields = append(fields, mediasettingspreset.FieldName)
+	}
+	if m.origin != nil {
+		fields = append(fields, mediasettingspreset.FieldOrigin)
+	}
+	if m.pcd_entity_id != nil {
+		fields = append(fields, mediasettingspreset.FieldPcdEntityID)
+	}
+	if m.version != nil {
+		fields = append(fields, mediasettingspreset.FieldVersion)
+	}
+	if m.propers_repacks != nil {
+		fields = append(fields, mediasettingspreset.FieldPropersRepacks)
+	}
+	if m.enable_media_info != nil {
+		fields = append(fields, mediasettingspreset.FieldEnableMediaInfo)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MediaSettingsPresetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case mediasettingspreset.FieldCreatedAt:
+		return m.CreatedAt()
+	case mediasettingspreset.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case mediasettingspreset.FieldKind:
+		return m.Kind()
+	case mediasettingspreset.FieldName:
+		return m.Name()
+	case mediasettingspreset.FieldOrigin:
+		return m.Origin()
+	case mediasettingspreset.FieldPcdEntityID:
+		return m.PcdEntityID()
+	case mediasettingspreset.FieldVersion:
+		return m.Version()
+	case mediasettingspreset.FieldPropersRepacks:
+		return m.PropersRepacks()
+	case mediasettingspreset.FieldEnableMediaInfo:
+		return m.EnableMediaInfo()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MediaSettingsPresetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case mediasettingspreset.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case mediasettingspreset.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case mediasettingspreset.FieldKind:
+		return m.OldKind(ctx)
+	case mediasettingspreset.FieldName:
+		return m.OldName(ctx)
+	case mediasettingspreset.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case mediasettingspreset.FieldPcdEntityID:
+		return m.OldPcdEntityID(ctx)
+	case mediasettingspreset.FieldVersion:
+		return m.OldVersion(ctx)
+	case mediasettingspreset.FieldPropersRepacks:
+		return m.OldPropersRepacks(ctx)
+	case mediasettingspreset.FieldEnableMediaInfo:
+		return m.OldEnableMediaInfo(ctx)
+	}
+	return nil, fmt.Errorf("unknown MediaSettingsPreset field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MediaSettingsPresetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case mediasettingspreset.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case mediasettingspreset.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case mediasettingspreset.FieldKind:
+		v, ok := value.(mediasettingspreset.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case mediasettingspreset.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case mediasettingspreset.FieldOrigin:
+		v, ok := value.(mediasettingspreset.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case mediasettingspreset.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPcdEntityID(v)
+		return nil
+	case mediasettingspreset.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case mediasettingspreset.FieldPropersRepacks:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPropersRepacks(v)
+		return nil
+	case mediasettingspreset.FieldEnableMediaInfo:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnableMediaInfo(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MediaSettingsPreset field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MediaSettingsPresetMutation) AddedFields() []string {
+	var fields []string
+	if m.addpcd_entity_id != nil {
+		fields = append(fields, mediasettingspreset.FieldPcdEntityID)
+	}
+	if m.addversion != nil {
+		fields = append(fields, mediasettingspreset.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MediaSettingsPresetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case mediasettingspreset.FieldPcdEntityID:
+		return m.AddedPcdEntityID()
+	case mediasettingspreset.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MediaSettingsPresetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case mediasettingspreset.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPcdEntityID(v)
+		return nil
+	case mediasettingspreset.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MediaSettingsPreset numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MediaSettingsPresetMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MediaSettingsPresetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MediaSettingsPresetMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown MediaSettingsPreset nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MediaSettingsPresetMutation) ResetField(name string) error {
+	switch name {
+	case mediasettingspreset.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case mediasettingspreset.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case mediasettingspreset.FieldKind:
+		m.ResetKind()
+		return nil
+	case mediasettingspreset.FieldName:
+		m.ResetName()
+		return nil
+	case mediasettingspreset.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case mediasettingspreset.FieldPcdEntityID:
+		m.ResetPcdEntityID()
+		return nil
+	case mediasettingspreset.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case mediasettingspreset.FieldPropersRepacks:
+		m.ResetPropersRepacks()
+		return nil
+	case mediasettingspreset.FieldEnableMediaInfo:
+		m.ResetEnableMediaInfo()
+		return nil
+	}
+	return fmt.Errorf("unknown MediaSettingsPreset field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MediaSettingsPresetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MediaSettingsPresetMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MediaSettingsPresetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MediaSettingsPresetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MediaSettingsPresetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MediaSettingsPresetMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MediaSettingsPresetMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MediaSettingsPreset unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MediaSettingsPresetMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MediaSettingsPreset edge %s", name)
+}
+
 // MetadataDocMutation represents an operation that mutates the MetadataDoc nodes in the graph.
 type MetadataDocMutation struct {
 	config
@@ -67047,6 +67886,1379 @@ func (m *MetadataWriterSettingsMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *MetadataWriterSettingsMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown MetadataWriterSettings edge %s", name)
+}
+
+// NamingPresetMutation represents an operation that mutates the NamingPreset nodes in the graph.
+type NamingPresetMutation struct {
+	config
+	op                              Op
+	typ                             string
+	id                              *int64
+	created_at                      *time.Time
+	updated_at                      *time.Time
+	kind                            *namingpreset.Kind
+	name                            *string
+	origin                          *namingpreset.Origin
+	pcd_entity_id                   *int64
+	addpcd_entity_id                *int64
+	version                         *int64
+	addversion                      *int64
+	rename                          *bool
+	replace_illegal_characters      *bool
+	colon_replacement_format        *string
+	custom_colon_replacement_format *string
+	movie_format                    *string
+	movie_folder_format             *string
+	standard_episode_format         *string
+	daily_episode_format            *string
+	anime_episode_format            *string
+	series_folder_format            *string
+	season_folder_format            *string
+	multi_episode_style             *string
+	clearedFields                   map[string]struct{}
+	done                            bool
+	oldValue                        func(context.Context) (*NamingPreset, error)
+	predicates                      []predicate.NamingPreset
+}
+
+var _ ent.Mutation = (*NamingPresetMutation)(nil)
+
+// namingpresetOption allows management of the mutation configuration using functional options.
+type namingpresetOption func(*NamingPresetMutation)
+
+// newNamingPresetMutation creates new mutation for the NamingPreset entity.
+func newNamingPresetMutation(c config, op Op, opts ...namingpresetOption) *NamingPresetMutation {
+	m := &NamingPresetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeNamingPreset,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withNamingPresetID sets the ID field of the mutation.
+func withNamingPresetID(id int64) namingpresetOption {
+	return func(m *NamingPresetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *NamingPreset
+		)
+		m.oldValue = func(ctx context.Context) (*NamingPreset, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().NamingPreset.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withNamingPreset sets the old NamingPreset of the mutation.
+func withNamingPreset(node *NamingPreset) namingpresetOption {
+	return func(m *NamingPresetMutation) {
+		m.oldValue = func(context.Context) (*NamingPreset, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m NamingPresetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m NamingPresetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of NamingPreset entities.
+func (m *NamingPresetMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *NamingPresetMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *NamingPresetMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().NamingPreset.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *NamingPresetMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *NamingPresetMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *NamingPresetMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *NamingPresetMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *NamingPresetMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *NamingPresetMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *NamingPresetMutation) SetKind(n namingpreset.Kind) {
+	m.kind = &n
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *NamingPresetMutation) Kind() (r namingpreset.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldKind(ctx context.Context) (v namingpreset.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *NamingPresetMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetName sets the "name" field.
+func (m *NamingPresetMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *NamingPresetMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *NamingPresetMutation) ResetName() {
+	m.name = nil
+}
+
+// SetOrigin sets the "origin" field.
+func (m *NamingPresetMutation) SetOrigin(n namingpreset.Origin) {
+	m.origin = &n
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *NamingPresetMutation) Origin() (r namingpreset.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldOrigin(ctx context.Context) (v namingpreset.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *NamingPresetMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (m *NamingPresetMutation) SetPcdEntityID(i int64) {
+	m.pcd_entity_id = &i
+	m.addpcd_entity_id = nil
+}
+
+// PcdEntityID returns the value of the "pcd_entity_id" field in the mutation.
+func (m *NamingPresetMutation) PcdEntityID() (r int64, exists bool) {
+	v := m.pcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPcdEntityID returns the old "pcd_entity_id" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldPcdEntityID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPcdEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPcdEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPcdEntityID: %w", err)
+	}
+	return oldValue.PcdEntityID, nil
+}
+
+// AddPcdEntityID adds i to the "pcd_entity_id" field.
+func (m *NamingPresetMutation) AddPcdEntityID(i int64) {
+	if m.addpcd_entity_id != nil {
+		*m.addpcd_entity_id += i
+	} else {
+		m.addpcd_entity_id = &i
+	}
+}
+
+// AddedPcdEntityID returns the value that was added to the "pcd_entity_id" field in this mutation.
+func (m *NamingPresetMutation) AddedPcdEntityID() (r int64, exists bool) {
+	v := m.addpcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPcdEntityID resets all changes to the "pcd_entity_id" field.
+func (m *NamingPresetMutation) ResetPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *NamingPresetMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *NamingPresetMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *NamingPresetMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *NamingPresetMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *NamingPresetMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetRename sets the "rename" field.
+func (m *NamingPresetMutation) SetRename(b bool) {
+	m.rename = &b
+}
+
+// Rename returns the value of the "rename" field in the mutation.
+func (m *NamingPresetMutation) Rename() (r bool, exists bool) {
+	v := m.rename
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRename returns the old "rename" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldRename(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRename is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRename requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRename: %w", err)
+	}
+	return oldValue.Rename, nil
+}
+
+// ResetRename resets all changes to the "rename" field.
+func (m *NamingPresetMutation) ResetRename() {
+	m.rename = nil
+}
+
+// SetReplaceIllegalCharacters sets the "replace_illegal_characters" field.
+func (m *NamingPresetMutation) SetReplaceIllegalCharacters(b bool) {
+	m.replace_illegal_characters = &b
+}
+
+// ReplaceIllegalCharacters returns the value of the "replace_illegal_characters" field in the mutation.
+func (m *NamingPresetMutation) ReplaceIllegalCharacters() (r bool, exists bool) {
+	v := m.replace_illegal_characters
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReplaceIllegalCharacters returns the old "replace_illegal_characters" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldReplaceIllegalCharacters(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReplaceIllegalCharacters is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReplaceIllegalCharacters requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReplaceIllegalCharacters: %w", err)
+	}
+	return oldValue.ReplaceIllegalCharacters, nil
+}
+
+// ResetReplaceIllegalCharacters resets all changes to the "replace_illegal_characters" field.
+func (m *NamingPresetMutation) ResetReplaceIllegalCharacters() {
+	m.replace_illegal_characters = nil
+}
+
+// SetColonReplacementFormat sets the "colon_replacement_format" field.
+func (m *NamingPresetMutation) SetColonReplacementFormat(s string) {
+	m.colon_replacement_format = &s
+}
+
+// ColonReplacementFormat returns the value of the "colon_replacement_format" field in the mutation.
+func (m *NamingPresetMutation) ColonReplacementFormat() (r string, exists bool) {
+	v := m.colon_replacement_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldColonReplacementFormat returns the old "colon_replacement_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldColonReplacementFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldColonReplacementFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldColonReplacementFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldColonReplacementFormat: %w", err)
+	}
+	return oldValue.ColonReplacementFormat, nil
+}
+
+// ResetColonReplacementFormat resets all changes to the "colon_replacement_format" field.
+func (m *NamingPresetMutation) ResetColonReplacementFormat() {
+	m.colon_replacement_format = nil
+}
+
+// SetCustomColonReplacementFormat sets the "custom_colon_replacement_format" field.
+func (m *NamingPresetMutation) SetCustomColonReplacementFormat(s string) {
+	m.custom_colon_replacement_format = &s
+}
+
+// CustomColonReplacementFormat returns the value of the "custom_colon_replacement_format" field in the mutation.
+func (m *NamingPresetMutation) CustomColonReplacementFormat() (r string, exists bool) {
+	v := m.custom_colon_replacement_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCustomColonReplacementFormat returns the old "custom_colon_replacement_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldCustomColonReplacementFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCustomColonReplacementFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCustomColonReplacementFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCustomColonReplacementFormat: %w", err)
+	}
+	return oldValue.CustomColonReplacementFormat, nil
+}
+
+// ResetCustomColonReplacementFormat resets all changes to the "custom_colon_replacement_format" field.
+func (m *NamingPresetMutation) ResetCustomColonReplacementFormat() {
+	m.custom_colon_replacement_format = nil
+}
+
+// SetMovieFormat sets the "movie_format" field.
+func (m *NamingPresetMutation) SetMovieFormat(s string) {
+	m.movie_format = &s
+}
+
+// MovieFormat returns the value of the "movie_format" field in the mutation.
+func (m *NamingPresetMutation) MovieFormat() (r string, exists bool) {
+	v := m.movie_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovieFormat returns the old "movie_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldMovieFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovieFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovieFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovieFormat: %w", err)
+	}
+	return oldValue.MovieFormat, nil
+}
+
+// ResetMovieFormat resets all changes to the "movie_format" field.
+func (m *NamingPresetMutation) ResetMovieFormat() {
+	m.movie_format = nil
+}
+
+// SetMovieFolderFormat sets the "movie_folder_format" field.
+func (m *NamingPresetMutation) SetMovieFolderFormat(s string) {
+	m.movie_folder_format = &s
+}
+
+// MovieFolderFormat returns the value of the "movie_folder_format" field in the mutation.
+func (m *NamingPresetMutation) MovieFolderFormat() (r string, exists bool) {
+	v := m.movie_folder_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovieFolderFormat returns the old "movie_folder_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldMovieFolderFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovieFolderFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovieFolderFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovieFolderFormat: %w", err)
+	}
+	return oldValue.MovieFolderFormat, nil
+}
+
+// ResetMovieFolderFormat resets all changes to the "movie_folder_format" field.
+func (m *NamingPresetMutation) ResetMovieFolderFormat() {
+	m.movie_folder_format = nil
+}
+
+// SetStandardEpisodeFormat sets the "standard_episode_format" field.
+func (m *NamingPresetMutation) SetStandardEpisodeFormat(s string) {
+	m.standard_episode_format = &s
+}
+
+// StandardEpisodeFormat returns the value of the "standard_episode_format" field in the mutation.
+func (m *NamingPresetMutation) StandardEpisodeFormat() (r string, exists bool) {
+	v := m.standard_episode_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStandardEpisodeFormat returns the old "standard_episode_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldStandardEpisodeFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStandardEpisodeFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStandardEpisodeFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStandardEpisodeFormat: %w", err)
+	}
+	return oldValue.StandardEpisodeFormat, nil
+}
+
+// ResetStandardEpisodeFormat resets all changes to the "standard_episode_format" field.
+func (m *NamingPresetMutation) ResetStandardEpisodeFormat() {
+	m.standard_episode_format = nil
+}
+
+// SetDailyEpisodeFormat sets the "daily_episode_format" field.
+func (m *NamingPresetMutation) SetDailyEpisodeFormat(s string) {
+	m.daily_episode_format = &s
+}
+
+// DailyEpisodeFormat returns the value of the "daily_episode_format" field in the mutation.
+func (m *NamingPresetMutation) DailyEpisodeFormat() (r string, exists bool) {
+	v := m.daily_episode_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDailyEpisodeFormat returns the old "daily_episode_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldDailyEpisodeFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDailyEpisodeFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDailyEpisodeFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDailyEpisodeFormat: %w", err)
+	}
+	return oldValue.DailyEpisodeFormat, nil
+}
+
+// ResetDailyEpisodeFormat resets all changes to the "daily_episode_format" field.
+func (m *NamingPresetMutation) ResetDailyEpisodeFormat() {
+	m.daily_episode_format = nil
+}
+
+// SetAnimeEpisodeFormat sets the "anime_episode_format" field.
+func (m *NamingPresetMutation) SetAnimeEpisodeFormat(s string) {
+	m.anime_episode_format = &s
+}
+
+// AnimeEpisodeFormat returns the value of the "anime_episode_format" field in the mutation.
+func (m *NamingPresetMutation) AnimeEpisodeFormat() (r string, exists bool) {
+	v := m.anime_episode_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnimeEpisodeFormat returns the old "anime_episode_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldAnimeEpisodeFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnimeEpisodeFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnimeEpisodeFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnimeEpisodeFormat: %w", err)
+	}
+	return oldValue.AnimeEpisodeFormat, nil
+}
+
+// ResetAnimeEpisodeFormat resets all changes to the "anime_episode_format" field.
+func (m *NamingPresetMutation) ResetAnimeEpisodeFormat() {
+	m.anime_episode_format = nil
+}
+
+// SetSeriesFolderFormat sets the "series_folder_format" field.
+func (m *NamingPresetMutation) SetSeriesFolderFormat(s string) {
+	m.series_folder_format = &s
+}
+
+// SeriesFolderFormat returns the value of the "series_folder_format" field in the mutation.
+func (m *NamingPresetMutation) SeriesFolderFormat() (r string, exists bool) {
+	v := m.series_folder_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeriesFolderFormat returns the old "series_folder_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldSeriesFolderFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeriesFolderFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeriesFolderFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeriesFolderFormat: %w", err)
+	}
+	return oldValue.SeriesFolderFormat, nil
+}
+
+// ResetSeriesFolderFormat resets all changes to the "series_folder_format" field.
+func (m *NamingPresetMutation) ResetSeriesFolderFormat() {
+	m.series_folder_format = nil
+}
+
+// SetSeasonFolderFormat sets the "season_folder_format" field.
+func (m *NamingPresetMutation) SetSeasonFolderFormat(s string) {
+	m.season_folder_format = &s
+}
+
+// SeasonFolderFormat returns the value of the "season_folder_format" field in the mutation.
+func (m *NamingPresetMutation) SeasonFolderFormat() (r string, exists bool) {
+	v := m.season_folder_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeasonFolderFormat returns the old "season_folder_format" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldSeasonFolderFormat(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeasonFolderFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeasonFolderFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeasonFolderFormat: %w", err)
+	}
+	return oldValue.SeasonFolderFormat, nil
+}
+
+// ResetSeasonFolderFormat resets all changes to the "season_folder_format" field.
+func (m *NamingPresetMutation) ResetSeasonFolderFormat() {
+	m.season_folder_format = nil
+}
+
+// SetMultiEpisodeStyle sets the "multi_episode_style" field.
+func (m *NamingPresetMutation) SetMultiEpisodeStyle(s string) {
+	m.multi_episode_style = &s
+}
+
+// MultiEpisodeStyle returns the value of the "multi_episode_style" field in the mutation.
+func (m *NamingPresetMutation) MultiEpisodeStyle() (r string, exists bool) {
+	v := m.multi_episode_style
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMultiEpisodeStyle returns the old "multi_episode_style" field's value of the NamingPreset entity.
+// If the NamingPreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NamingPresetMutation) OldMultiEpisodeStyle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMultiEpisodeStyle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMultiEpisodeStyle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMultiEpisodeStyle: %w", err)
+	}
+	return oldValue.MultiEpisodeStyle, nil
+}
+
+// ResetMultiEpisodeStyle resets all changes to the "multi_episode_style" field.
+func (m *NamingPresetMutation) ResetMultiEpisodeStyle() {
+	m.multi_episode_style = nil
+}
+
+// Where appends a list predicates to the NamingPresetMutation builder.
+func (m *NamingPresetMutation) Where(ps ...predicate.NamingPreset) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the NamingPresetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *NamingPresetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.NamingPreset, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *NamingPresetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *NamingPresetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (NamingPreset).
+func (m *NamingPresetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *NamingPresetMutation) Fields() []string {
+	fields := make([]string, 0, 19)
+	if m.created_at != nil {
+		fields = append(fields, namingpreset.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, namingpreset.FieldUpdatedAt)
+	}
+	if m.kind != nil {
+		fields = append(fields, namingpreset.FieldKind)
+	}
+	if m.name != nil {
+		fields = append(fields, namingpreset.FieldName)
+	}
+	if m.origin != nil {
+		fields = append(fields, namingpreset.FieldOrigin)
+	}
+	if m.pcd_entity_id != nil {
+		fields = append(fields, namingpreset.FieldPcdEntityID)
+	}
+	if m.version != nil {
+		fields = append(fields, namingpreset.FieldVersion)
+	}
+	if m.rename != nil {
+		fields = append(fields, namingpreset.FieldRename)
+	}
+	if m.replace_illegal_characters != nil {
+		fields = append(fields, namingpreset.FieldReplaceIllegalCharacters)
+	}
+	if m.colon_replacement_format != nil {
+		fields = append(fields, namingpreset.FieldColonReplacementFormat)
+	}
+	if m.custom_colon_replacement_format != nil {
+		fields = append(fields, namingpreset.FieldCustomColonReplacementFormat)
+	}
+	if m.movie_format != nil {
+		fields = append(fields, namingpreset.FieldMovieFormat)
+	}
+	if m.movie_folder_format != nil {
+		fields = append(fields, namingpreset.FieldMovieFolderFormat)
+	}
+	if m.standard_episode_format != nil {
+		fields = append(fields, namingpreset.FieldStandardEpisodeFormat)
+	}
+	if m.daily_episode_format != nil {
+		fields = append(fields, namingpreset.FieldDailyEpisodeFormat)
+	}
+	if m.anime_episode_format != nil {
+		fields = append(fields, namingpreset.FieldAnimeEpisodeFormat)
+	}
+	if m.series_folder_format != nil {
+		fields = append(fields, namingpreset.FieldSeriesFolderFormat)
+	}
+	if m.season_folder_format != nil {
+		fields = append(fields, namingpreset.FieldSeasonFolderFormat)
+	}
+	if m.multi_episode_style != nil {
+		fields = append(fields, namingpreset.FieldMultiEpisodeStyle)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *NamingPresetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case namingpreset.FieldCreatedAt:
+		return m.CreatedAt()
+	case namingpreset.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case namingpreset.FieldKind:
+		return m.Kind()
+	case namingpreset.FieldName:
+		return m.Name()
+	case namingpreset.FieldOrigin:
+		return m.Origin()
+	case namingpreset.FieldPcdEntityID:
+		return m.PcdEntityID()
+	case namingpreset.FieldVersion:
+		return m.Version()
+	case namingpreset.FieldRename:
+		return m.Rename()
+	case namingpreset.FieldReplaceIllegalCharacters:
+		return m.ReplaceIllegalCharacters()
+	case namingpreset.FieldColonReplacementFormat:
+		return m.ColonReplacementFormat()
+	case namingpreset.FieldCustomColonReplacementFormat:
+		return m.CustomColonReplacementFormat()
+	case namingpreset.FieldMovieFormat:
+		return m.MovieFormat()
+	case namingpreset.FieldMovieFolderFormat:
+		return m.MovieFolderFormat()
+	case namingpreset.FieldStandardEpisodeFormat:
+		return m.StandardEpisodeFormat()
+	case namingpreset.FieldDailyEpisodeFormat:
+		return m.DailyEpisodeFormat()
+	case namingpreset.FieldAnimeEpisodeFormat:
+		return m.AnimeEpisodeFormat()
+	case namingpreset.FieldSeriesFolderFormat:
+		return m.SeriesFolderFormat()
+	case namingpreset.FieldSeasonFolderFormat:
+		return m.SeasonFolderFormat()
+	case namingpreset.FieldMultiEpisodeStyle:
+		return m.MultiEpisodeStyle()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *NamingPresetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case namingpreset.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case namingpreset.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case namingpreset.FieldKind:
+		return m.OldKind(ctx)
+	case namingpreset.FieldName:
+		return m.OldName(ctx)
+	case namingpreset.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case namingpreset.FieldPcdEntityID:
+		return m.OldPcdEntityID(ctx)
+	case namingpreset.FieldVersion:
+		return m.OldVersion(ctx)
+	case namingpreset.FieldRename:
+		return m.OldRename(ctx)
+	case namingpreset.FieldReplaceIllegalCharacters:
+		return m.OldReplaceIllegalCharacters(ctx)
+	case namingpreset.FieldColonReplacementFormat:
+		return m.OldColonReplacementFormat(ctx)
+	case namingpreset.FieldCustomColonReplacementFormat:
+		return m.OldCustomColonReplacementFormat(ctx)
+	case namingpreset.FieldMovieFormat:
+		return m.OldMovieFormat(ctx)
+	case namingpreset.FieldMovieFolderFormat:
+		return m.OldMovieFolderFormat(ctx)
+	case namingpreset.FieldStandardEpisodeFormat:
+		return m.OldStandardEpisodeFormat(ctx)
+	case namingpreset.FieldDailyEpisodeFormat:
+		return m.OldDailyEpisodeFormat(ctx)
+	case namingpreset.FieldAnimeEpisodeFormat:
+		return m.OldAnimeEpisodeFormat(ctx)
+	case namingpreset.FieldSeriesFolderFormat:
+		return m.OldSeriesFolderFormat(ctx)
+	case namingpreset.FieldSeasonFolderFormat:
+		return m.OldSeasonFolderFormat(ctx)
+	case namingpreset.FieldMultiEpisodeStyle:
+		return m.OldMultiEpisodeStyle(ctx)
+	}
+	return nil, fmt.Errorf("unknown NamingPreset field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NamingPresetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case namingpreset.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case namingpreset.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case namingpreset.FieldKind:
+		v, ok := value.(namingpreset.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case namingpreset.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case namingpreset.FieldOrigin:
+		v, ok := value.(namingpreset.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case namingpreset.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPcdEntityID(v)
+		return nil
+	case namingpreset.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case namingpreset.FieldRename:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRename(v)
+		return nil
+	case namingpreset.FieldReplaceIllegalCharacters:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReplaceIllegalCharacters(v)
+		return nil
+	case namingpreset.FieldColonReplacementFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetColonReplacementFormat(v)
+		return nil
+	case namingpreset.FieldCustomColonReplacementFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCustomColonReplacementFormat(v)
+		return nil
+	case namingpreset.FieldMovieFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovieFormat(v)
+		return nil
+	case namingpreset.FieldMovieFolderFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovieFolderFormat(v)
+		return nil
+	case namingpreset.FieldStandardEpisodeFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStandardEpisodeFormat(v)
+		return nil
+	case namingpreset.FieldDailyEpisodeFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDailyEpisodeFormat(v)
+		return nil
+	case namingpreset.FieldAnimeEpisodeFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnimeEpisodeFormat(v)
+		return nil
+	case namingpreset.FieldSeriesFolderFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeriesFolderFormat(v)
+		return nil
+	case namingpreset.FieldSeasonFolderFormat:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeasonFolderFormat(v)
+		return nil
+	case namingpreset.FieldMultiEpisodeStyle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMultiEpisodeStyle(v)
+		return nil
+	}
+	return fmt.Errorf("unknown NamingPreset field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *NamingPresetMutation) AddedFields() []string {
+	var fields []string
+	if m.addpcd_entity_id != nil {
+		fields = append(fields, namingpreset.FieldPcdEntityID)
+	}
+	if m.addversion != nil {
+		fields = append(fields, namingpreset.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *NamingPresetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case namingpreset.FieldPcdEntityID:
+		return m.AddedPcdEntityID()
+	case namingpreset.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NamingPresetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case namingpreset.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPcdEntityID(v)
+		return nil
+	case namingpreset.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown NamingPreset numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *NamingPresetMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *NamingPresetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *NamingPresetMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown NamingPreset nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *NamingPresetMutation) ResetField(name string) error {
+	switch name {
+	case namingpreset.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case namingpreset.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case namingpreset.FieldKind:
+		m.ResetKind()
+		return nil
+	case namingpreset.FieldName:
+		m.ResetName()
+		return nil
+	case namingpreset.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case namingpreset.FieldPcdEntityID:
+		m.ResetPcdEntityID()
+		return nil
+	case namingpreset.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case namingpreset.FieldRename:
+		m.ResetRename()
+		return nil
+	case namingpreset.FieldReplaceIllegalCharacters:
+		m.ResetReplaceIllegalCharacters()
+		return nil
+	case namingpreset.FieldColonReplacementFormat:
+		m.ResetColonReplacementFormat()
+		return nil
+	case namingpreset.FieldCustomColonReplacementFormat:
+		m.ResetCustomColonReplacementFormat()
+		return nil
+	case namingpreset.FieldMovieFormat:
+		m.ResetMovieFormat()
+		return nil
+	case namingpreset.FieldMovieFolderFormat:
+		m.ResetMovieFolderFormat()
+		return nil
+	case namingpreset.FieldStandardEpisodeFormat:
+		m.ResetStandardEpisodeFormat()
+		return nil
+	case namingpreset.FieldDailyEpisodeFormat:
+		m.ResetDailyEpisodeFormat()
+		return nil
+	case namingpreset.FieldAnimeEpisodeFormat:
+		m.ResetAnimeEpisodeFormat()
+		return nil
+	case namingpreset.FieldSeriesFolderFormat:
+		m.ResetSeriesFolderFormat()
+		return nil
+	case namingpreset.FieldSeasonFolderFormat:
+		m.ResetSeasonFolderFormat()
+		return nil
+	case namingpreset.FieldMultiEpisodeStyle:
+		m.ResetMultiEpisodeStyle()
+		return nil
+	}
+	return fmt.Errorf("unknown NamingPreset field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *NamingPresetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *NamingPresetMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *NamingPresetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *NamingPresetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *NamingPresetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *NamingPresetMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *NamingPresetMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown NamingPreset unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *NamingPresetMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown NamingPreset edge %s", name)
 }
 
 // NamingSchemeMutation represents an operation that mutates the NamingScheme nodes in the graph.
@@ -88422,6 +90634,801 @@ func (m *QualitySizeMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *QualitySizeMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown QualitySize edge %s", name)
+}
+
+// QualitySizePresetMutation represents an operation that mutates the QualitySizePreset nodes in the graph.
+type QualitySizePresetMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int64
+	created_at       *time.Time
+	updated_at       *time.Time
+	kind             *qualitysizepreset.Kind
+	name             *string
+	origin           *qualitysizepreset.Origin
+	pcd_entity_id    *int64
+	addpcd_entity_id *int64
+	version          *int64
+	addversion       *int64
+	rows             *[]model.QualitySize
+	appendrows       []model.QualitySize
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*QualitySizePreset, error)
+	predicates       []predicate.QualitySizePreset
+}
+
+var _ ent.Mutation = (*QualitySizePresetMutation)(nil)
+
+// qualitysizepresetOption allows management of the mutation configuration using functional options.
+type qualitysizepresetOption func(*QualitySizePresetMutation)
+
+// newQualitySizePresetMutation creates new mutation for the QualitySizePreset entity.
+func newQualitySizePresetMutation(c config, op Op, opts ...qualitysizepresetOption) *QualitySizePresetMutation {
+	m := &QualitySizePresetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeQualitySizePreset,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withQualitySizePresetID sets the ID field of the mutation.
+func withQualitySizePresetID(id int64) qualitysizepresetOption {
+	return func(m *QualitySizePresetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *QualitySizePreset
+		)
+		m.oldValue = func(ctx context.Context) (*QualitySizePreset, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().QualitySizePreset.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withQualitySizePreset sets the old QualitySizePreset of the mutation.
+func withQualitySizePreset(node *QualitySizePreset) qualitysizepresetOption {
+	return func(m *QualitySizePresetMutation) {
+		m.oldValue = func(context.Context) (*QualitySizePreset, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m QualitySizePresetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m QualitySizePresetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of QualitySizePreset entities.
+func (m *QualitySizePresetMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *QualitySizePresetMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *QualitySizePresetMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().QualitySizePreset.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *QualitySizePresetMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *QualitySizePresetMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *QualitySizePresetMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *QualitySizePresetMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *QualitySizePresetMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *QualitySizePresetMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *QualitySizePresetMutation) SetKind(q qualitysizepreset.Kind) {
+	m.kind = &q
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *QualitySizePresetMutation) Kind() (r qualitysizepreset.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldKind(ctx context.Context) (v qualitysizepreset.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *QualitySizePresetMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetName sets the "name" field.
+func (m *QualitySizePresetMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *QualitySizePresetMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *QualitySizePresetMutation) ResetName() {
+	m.name = nil
+}
+
+// SetOrigin sets the "origin" field.
+func (m *QualitySizePresetMutation) SetOrigin(q qualitysizepreset.Origin) {
+	m.origin = &q
+}
+
+// Origin returns the value of the "origin" field in the mutation.
+func (m *QualitySizePresetMutation) Origin() (r qualitysizepreset.Origin, exists bool) {
+	v := m.origin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrigin returns the old "origin" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldOrigin(ctx context.Context) (v qualitysizepreset.Origin, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrigin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrigin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrigin: %w", err)
+	}
+	return oldValue.Origin, nil
+}
+
+// ResetOrigin resets all changes to the "origin" field.
+func (m *QualitySizePresetMutation) ResetOrigin() {
+	m.origin = nil
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (m *QualitySizePresetMutation) SetPcdEntityID(i int64) {
+	m.pcd_entity_id = &i
+	m.addpcd_entity_id = nil
+}
+
+// PcdEntityID returns the value of the "pcd_entity_id" field in the mutation.
+func (m *QualitySizePresetMutation) PcdEntityID() (r int64, exists bool) {
+	v := m.pcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPcdEntityID returns the old "pcd_entity_id" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldPcdEntityID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPcdEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPcdEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPcdEntityID: %w", err)
+	}
+	return oldValue.PcdEntityID, nil
+}
+
+// AddPcdEntityID adds i to the "pcd_entity_id" field.
+func (m *QualitySizePresetMutation) AddPcdEntityID(i int64) {
+	if m.addpcd_entity_id != nil {
+		*m.addpcd_entity_id += i
+	} else {
+		m.addpcd_entity_id = &i
+	}
+}
+
+// AddedPcdEntityID returns the value that was added to the "pcd_entity_id" field in this mutation.
+func (m *QualitySizePresetMutation) AddedPcdEntityID() (r int64, exists bool) {
+	v := m.addpcd_entity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPcdEntityID resets all changes to the "pcd_entity_id" field.
+func (m *QualitySizePresetMutation) ResetPcdEntityID() {
+	m.pcd_entity_id = nil
+	m.addpcd_entity_id = nil
+}
+
+// SetVersion sets the "version" field.
+func (m *QualitySizePresetMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *QualitySizePresetMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *QualitySizePresetMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *QualitySizePresetMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *QualitySizePresetMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetRows sets the "rows" field.
+func (m *QualitySizePresetMutation) SetRows(ms []model.QualitySize) {
+	m.rows = &ms
+	m.appendrows = nil
+}
+
+// Rows returns the value of the "rows" field in the mutation.
+func (m *QualitySizePresetMutation) Rows() (r []model.QualitySize, exists bool) {
+	v := m.rows
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRows returns the old "rows" field's value of the QualitySizePreset entity.
+// If the QualitySizePreset object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualitySizePresetMutation) OldRows(ctx context.Context) (v []model.QualitySize, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRows is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRows requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRows: %w", err)
+	}
+	return oldValue.Rows, nil
+}
+
+// AppendRows adds ms to the "rows" field.
+func (m *QualitySizePresetMutation) AppendRows(ms []model.QualitySize) {
+	m.appendrows = append(m.appendrows, ms...)
+}
+
+// AppendedRows returns the list of values that were appended to the "rows" field in this mutation.
+func (m *QualitySizePresetMutation) AppendedRows() ([]model.QualitySize, bool) {
+	if len(m.appendrows) == 0 {
+		return nil, false
+	}
+	return m.appendrows, true
+}
+
+// ResetRows resets all changes to the "rows" field.
+func (m *QualitySizePresetMutation) ResetRows() {
+	m.rows = nil
+	m.appendrows = nil
+}
+
+// Where appends a list predicates to the QualitySizePresetMutation builder.
+func (m *QualitySizePresetMutation) Where(ps ...predicate.QualitySizePreset) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the QualitySizePresetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *QualitySizePresetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.QualitySizePreset, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *QualitySizePresetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *QualitySizePresetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (QualitySizePreset).
+func (m *QualitySizePresetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *QualitySizePresetMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.created_at != nil {
+		fields = append(fields, qualitysizepreset.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, qualitysizepreset.FieldUpdatedAt)
+	}
+	if m.kind != nil {
+		fields = append(fields, qualitysizepreset.FieldKind)
+	}
+	if m.name != nil {
+		fields = append(fields, qualitysizepreset.FieldName)
+	}
+	if m.origin != nil {
+		fields = append(fields, qualitysizepreset.FieldOrigin)
+	}
+	if m.pcd_entity_id != nil {
+		fields = append(fields, qualitysizepreset.FieldPcdEntityID)
+	}
+	if m.version != nil {
+		fields = append(fields, qualitysizepreset.FieldVersion)
+	}
+	if m.rows != nil {
+		fields = append(fields, qualitysizepreset.FieldRows)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *QualitySizePresetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case qualitysizepreset.FieldCreatedAt:
+		return m.CreatedAt()
+	case qualitysizepreset.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case qualitysizepreset.FieldKind:
+		return m.Kind()
+	case qualitysizepreset.FieldName:
+		return m.Name()
+	case qualitysizepreset.FieldOrigin:
+		return m.Origin()
+	case qualitysizepreset.FieldPcdEntityID:
+		return m.PcdEntityID()
+	case qualitysizepreset.FieldVersion:
+		return m.Version()
+	case qualitysizepreset.FieldRows:
+		return m.Rows()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *QualitySizePresetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case qualitysizepreset.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case qualitysizepreset.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case qualitysizepreset.FieldKind:
+		return m.OldKind(ctx)
+	case qualitysizepreset.FieldName:
+		return m.OldName(ctx)
+	case qualitysizepreset.FieldOrigin:
+		return m.OldOrigin(ctx)
+	case qualitysizepreset.FieldPcdEntityID:
+		return m.OldPcdEntityID(ctx)
+	case qualitysizepreset.FieldVersion:
+		return m.OldVersion(ctx)
+	case qualitysizepreset.FieldRows:
+		return m.OldRows(ctx)
+	}
+	return nil, fmt.Errorf("unknown QualitySizePreset field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *QualitySizePresetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case qualitysizepreset.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case qualitysizepreset.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case qualitysizepreset.FieldKind:
+		v, ok := value.(qualitysizepreset.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case qualitysizepreset.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case qualitysizepreset.FieldOrigin:
+		v, ok := value.(qualitysizepreset.Origin)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrigin(v)
+		return nil
+	case qualitysizepreset.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPcdEntityID(v)
+		return nil
+	case qualitysizepreset.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case qualitysizepreset.FieldRows:
+		v, ok := value.([]model.QualitySize)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRows(v)
+		return nil
+	}
+	return fmt.Errorf("unknown QualitySizePreset field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *QualitySizePresetMutation) AddedFields() []string {
+	var fields []string
+	if m.addpcd_entity_id != nil {
+		fields = append(fields, qualitysizepreset.FieldPcdEntityID)
+	}
+	if m.addversion != nil {
+		fields = append(fields, qualitysizepreset.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *QualitySizePresetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case qualitysizepreset.FieldPcdEntityID:
+		return m.AddedPcdEntityID()
+	case qualitysizepreset.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *QualitySizePresetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case qualitysizepreset.FieldPcdEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPcdEntityID(v)
+		return nil
+	case qualitysizepreset.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown QualitySizePreset numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *QualitySizePresetMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *QualitySizePresetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *QualitySizePresetMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown QualitySizePreset nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *QualitySizePresetMutation) ResetField(name string) error {
+	switch name {
+	case qualitysizepreset.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case qualitysizepreset.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case qualitysizepreset.FieldKind:
+		m.ResetKind()
+		return nil
+	case qualitysizepreset.FieldName:
+		m.ResetName()
+		return nil
+	case qualitysizepreset.FieldOrigin:
+		m.ResetOrigin()
+		return nil
+	case qualitysizepreset.FieldPcdEntityID:
+		m.ResetPcdEntityID()
+		return nil
+	case qualitysizepreset.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case qualitysizepreset.FieldRows:
+		m.ResetRows()
+		return nil
+	}
+	return fmt.Errorf("unknown QualitySizePreset field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *QualitySizePresetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *QualitySizePresetMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *QualitySizePresetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *QualitySizePresetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *QualitySizePresetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *QualitySizePresetMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *QualitySizePresetMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown QualitySizePreset unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *QualitySizePresetMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown QualitySizePreset edge %s", name)
 }
 
 // RateLimitKeyMutation represents an operation that mutates the RateLimitKey nodes in the graph.

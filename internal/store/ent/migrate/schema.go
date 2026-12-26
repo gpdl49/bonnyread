@@ -2363,6 +2363,37 @@ var (
 		Columns:    MediaServersColumns,
 		PrimaryKey: []*schema.Column{MediaServersColumns[0]},
 	}
+	// MediaSettingsPresetsColumns holds the columns for the "media_settings_presets" table.
+	MediaSettingsPresetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"movie", "tv"}},
+		{Name: "name", Type: field.TypeString},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"upstream", "detached"}, Default: "upstream"},
+		{Name: "pcd_entity_id", Type: field.TypeInt64},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "propers_repacks", Type: field.TypeString, Default: ""},
+		{Name: "enable_media_info", Type: field.TypeBool, Default: true},
+	}
+	// MediaSettingsPresetsTable holds the schema information for the "media_settings_presets" table.
+	MediaSettingsPresetsTable = &schema.Table{
+		Name:       "media_settings_presets",
+		Columns:    MediaSettingsPresetsColumns,
+		PrimaryKey: []*schema.Column{MediaSettingsPresetsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "mediasettingspreset_kind_name",
+				Unique:  true,
+				Columns: []*schema.Column{MediaSettingsPresetsColumns[3], MediaSettingsPresetsColumns[4]},
+			},
+			{
+				Name:    "mediasettingspreset_pcd_entity_id",
+				Unique:  true,
+				Columns: []*schema.Column{MediaSettingsPresetsColumns[6]},
+			},
+		},
+	}
 	// MetadataDocsColumns holds the columns for the "metadata_docs" table.
 	MetadataDocsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2477,6 +2508,47 @@ var (
 		Name:       "metadata_writer_settings",
 		Columns:    MetadataWriterSettingsColumns,
 		PrimaryKey: []*schema.Column{MetadataWriterSettingsColumns[0]},
+	}
+	// NamingPresetsColumns holds the columns for the "naming_presets" table.
+	NamingPresetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"movie", "tv"}},
+		{Name: "name", Type: field.TypeString},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"upstream", "detached"}, Default: "upstream"},
+		{Name: "pcd_entity_id", Type: field.TypeInt64},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "rename", Type: field.TypeBool, Default: true},
+		{Name: "replace_illegal_characters", Type: field.TypeBool, Default: false},
+		{Name: "colon_replacement_format", Type: field.TypeString, Default: ""},
+		{Name: "custom_colon_replacement_format", Type: field.TypeString, Default: ""},
+		{Name: "movie_format", Type: field.TypeString, Default: ""},
+		{Name: "movie_folder_format", Type: field.TypeString, Default: ""},
+		{Name: "standard_episode_format", Type: field.TypeString, Default: ""},
+		{Name: "daily_episode_format", Type: field.TypeString, Default: ""},
+		{Name: "anime_episode_format", Type: field.TypeString, Default: ""},
+		{Name: "series_folder_format", Type: field.TypeString, Default: ""},
+		{Name: "season_folder_format", Type: field.TypeString, Default: ""},
+		{Name: "multi_episode_style", Type: field.TypeString, Default: ""},
+	}
+	// NamingPresetsTable holds the schema information for the "naming_presets" table.
+	NamingPresetsTable = &schema.Table{
+		Name:       "naming_presets",
+		Columns:    NamingPresetsColumns,
+		PrimaryKey: []*schema.Column{NamingPresetsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "namingpreset_kind_name",
+				Unique:  true,
+				Columns: []*schema.Column{NamingPresetsColumns[3], NamingPresetsColumns[4]},
+			},
+			{
+				Name:    "namingpreset_pcd_entity_id",
+				Unique:  true,
+				Columns: []*schema.Column{NamingPresetsColumns[6]},
+			},
+		},
 	}
 	// NamingSchemesColumns holds the columns for the "naming_schemes" table.
 	NamingSchemesColumns = []*schema.Column{
@@ -3211,6 +3283,36 @@ var (
 		Name:       "quality_sizes",
 		Columns:    QualitySizesColumns,
 		PrimaryKey: []*schema.Column{QualitySizesColumns[0]},
+	}
+	// QualitySizePresetsColumns holds the columns for the "quality_size_presets" table.
+	QualitySizePresetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"movie", "tv"}},
+		{Name: "name", Type: field.TypeString},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"upstream", "detached"}, Default: "upstream"},
+		{Name: "pcd_entity_id", Type: field.TypeInt64},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "rows", Type: field.TypeJSON},
+	}
+	// QualitySizePresetsTable holds the schema information for the "quality_size_presets" table.
+	QualitySizePresetsTable = &schema.Table{
+		Name:       "quality_size_presets",
+		Columns:    QualitySizePresetsColumns,
+		PrimaryKey: []*schema.Column{QualitySizePresetsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "qualitysizepreset_kind_name",
+				Unique:  true,
+				Columns: []*schema.Column{QualitySizePresetsColumns[3], QualitySizePresetsColumns[4]},
+			},
+			{
+				Name:    "qualitysizepreset_pcd_entity_id",
+				Unique:  true,
+				Columns: []*schema.Column{QualitySizePresetsColumns[6]},
+			},
+		},
 	}
 	// RateLimitKeyColumns holds the columns for the "rate_limit_key" table.
 	RateLimitKeyColumns = []*schema.Column{
@@ -4442,9 +4544,11 @@ var (
 		LoginThrottlesTable,
 		MappingDatasetsTable,
 		MediaServersTable,
+		MediaSettingsPresetsTable,
 		MetadataDocsTable,
 		MetadataRefreshesTable,
 		MetadataWriterSettingsTable,
+		NamingPresetsTable,
 		NamingSchemesTable,
 		NodesTable,
 		NotificationDeliveriesTable,
@@ -4468,6 +4572,7 @@ var (
 		ProfileScoresTable,
 		QualityProfilesTable,
 		QualitySizesTable,
+		QualitySizePresetsTable,
 		RateLimitKeyTable,
 		RateLimitUsageTable,
 		RecycleBinSettingsTable,
