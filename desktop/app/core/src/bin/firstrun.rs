@@ -261,12 +261,36 @@ async fn flow(
         Step::Paired(again) if again.server_id == profile.server_id => {
             step!("second local pairing returned a device credential for the linked Owner");
             check_owner(&again, credentials, &args.username).await?;
+            check_events(&again, credentials).await?;
         }
         Step::Paired(_) => return Err("second pairing returned another server".into()),
         Step::CreateOwner(_) => return Err("the Owner form was offered twice (IAM-002)".into()),
         Step::SignIn(_) => return Err("the linked OS account was asked to sign in".into()),
     }
     Ok(())
+}
+
+/// Opens the event stream with the device bearer (API-067) and waits for
+/// the connection, as the app's EventSource shim does.
+async fn check_events(
+    profile: &bonnyread_desktop_core::ServerProfile,
+    credentials: &dyn CredentialStore,
+) -> Result<(), String> {
+    use bonnyread_desktop_core::events::{self, StreamMessage};
+    let client = NativeClient::connect(profile, credentials)
+        .await
+        .map_err(|e| e.to_string())?;
+    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let task = tokio::spawn(async move { events::run(&client, "/api/v1/events", None, tx).await });
+    let first = tokio::time::timeout(std::time::Duration::from_secs(15), rx.recv()).await;
+    task.abort();
+    match first {
+        Ok(Some(StreamMessage::Open)) => {
+            step!("event stream opened with the device credential");
+            Ok(())
+        }
+        other => Err(format!("event stream did not open: {other:?}")),
+    }
 }
 
 /// Calls the authenticated API through the native transport with the

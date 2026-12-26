@@ -3,7 +3,10 @@
 //! `desktop/app/src-tauri` exposes it to the webview as commands.
 
 pub mod credentials;
+pub mod events;
 pub mod firstrun;
+pub mod links;
+pub mod notify;
 pub mod profiles;
 pub mod service;
 pub mod transport;
@@ -50,35 +53,61 @@ pub enum Error {
 }
 
 /// Adds a remote server by URL and pairing code (API-089 manual URL,
-/// API-099, flow F3). The profile is saved only after the credential is in
-/// the keychain.
+/// API-099, flow F3). With a `bonnyread://pair` link, `urls` and `expected`
+/// come from the link. URLs are tried in order; the server must report the
+/// expected ID before the secret is sent. The profile is saved only after
+/// the credential is in the keychain.
 pub async fn add_remote_profile(
     profiles: &ProfileStore,
     credentials: &dyn CredentialStore,
-    url: &str,
+    urls: &[String],
+    expected: Option<uuid::Uuid>,
     cert_fingerprint: Option<&str>,
     code: &str,
     device_name: &str,
 ) -> Result<ServerProfile, Error> {
-    let (base, meta) = transport::probe(url, cert_fingerprint).await?;
+    let mut last = Error::InvalidUrl;
+    let mut found = None;
+    for url in urls {
+        match transport::probe(url, cert_fingerprint).await {
+            Ok((base, meta)) => {
+                if expected.is_some_and(|id| id != meta.server_id) {
+                    return Err(Error::ServerMismatch);
+                }
+                found = Some((base, meta));
+                break;
+            }
+            Err(err @ Error::Pinning) => return Err(err),
+            Err(err) => last = err,
+        }
+    }
+    let (base, meta) = found.ok_or(last)?;
     transport::check_version(&meta)?;
     let credential =
         transport::claim(&base, meta.server_id, cert_fingerprint, code, device_name).await?;
     credentials.set(meta.server_id, &credential)?;
-    let first = base.to_string();
-    let mut urls = vec![first.clone()];
-    // Keep earlier addresses of a re-paired server after the new one.
-    if let Some(existing) = profiles.get(meta.server_id)? {
-        urls.extend(existing.urls.into_iter().filter(|u| *u != first));
+    // Keep the given order; earlier addresses of a re-paired server follow.
+    let mut ordered: Vec<String> = Vec::new();
+    for url in urls.iter().cloned().chain(
+        profiles
+            .get(meta.server_id)?
+            .into_iter()
+            .flat_map(|p| p.urls),
+    ) {
+        let normalised = transport::normalise_url(&url).unwrap_or(url);
+        if !ordered.contains(&normalised) {
+            ordered.push(normalised);
+        }
     }
     let profile = ServerProfile::new(
         meta.server_id,
         meta.name,
-        urls,
+        ordered,
         cert_fingerprint.map(str::to_owned),
     );
     profiles.upsert(profile.clone())?;
     profiles.set_active(profile.server_id)?;
+    let _ = base;
     Ok(profile)
 }
 

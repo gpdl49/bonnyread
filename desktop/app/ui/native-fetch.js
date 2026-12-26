@@ -51,7 +51,78 @@
     });
   };
 
-  // Server-sent events need a streaming native command; until then the web
-  // UI falls back to polling (its EventSource path reports closed).
-  window.EventSource = undefined;
+  // EventSource over the native transport (API-060, API-065, API-080). The
+  // Rust side holds the connection with the bearer and reconnects with
+  // Last-Event-ID, so replay and `reset` work as in a browser.
+  class NativeEventSource extends EventTarget {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    static CLOSED = 2;
+    constructor(input, options) {
+      super();
+      this.CONNECTING = 0;
+      this.OPEN = 1;
+      this.CLOSED = 2;
+      this.url = new URL(input, window.location.href).href;
+      this.withCredentials = Boolean(options && options.withCredentials);
+      this.readyState = 0;
+      this.onopen = null;
+      this.onmessage = null;
+      this.onerror = null;
+      const url = new URL(this.url);
+      if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/v1/events')) {
+        throw new SyntaxError('The native EventSource serves only this app\'s event stream.');
+      }
+      // Resolved lazily: Tauri's global API may load after this script.
+      const Channel = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.Channel;
+      if (!Channel) {
+        setTimeout(() => this._fail());
+        return;
+      }
+      const channel = new Channel();
+      channel.onmessage = (message) => this._receive(message);
+      invoke('events_open', { path: url.pathname + url.search, lastEventId: null, onEvent: channel })
+        .then((id) => {
+          this._id = id;
+          if (this.readyState === 2) invoke('events_close', { id });
+        })
+        .catch(() => this._fail());
+    }
+    _dispatch(event) {
+      const handler = this['on' + event.type];
+      if (typeof handler === 'function') handler.call(this, event);
+      this.dispatchEvent(event);
+    }
+    _receive(message) {
+      if (this.readyState === 2) return;
+      if (message.kind === 'open') {
+        this.readyState = 1;
+        this._dispatch(new Event('open'));
+      } else if (message.kind === 'error') {
+        this.readyState = 0;
+        this._dispatch(new Event('error'));
+      } else if (message.kind === 'event') {
+        const event = new MessageEvent(message.event, {
+          data: message.data,
+          lastEventId: message.id,
+          origin: window.location.origin
+        });
+        if (message.event === 'message') {
+          if (typeof this.onmessage === 'function') this.onmessage(event);
+          this.dispatchEvent(event);
+        } else {
+          this.dispatchEvent(event);
+        }
+      }
+    }
+    _fail() {
+      this.readyState = 2;
+      this._dispatch(new Event('error'));
+    }
+    close() {
+      this.readyState = 2;
+      if (this._id !== undefined) invoke('events_close', { id: this._id });
+    }
+  }
+  window.EventSource = NativeEventSource;
 })();

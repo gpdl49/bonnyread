@@ -171,6 +171,29 @@ impl NativeClient {
     }
 }
 
+impl NativeClient {
+    /// Opens a long-lived response (the event stream) with the bearer and no
+    /// overall timeout. Only the event stream path is allowed.
+    pub(crate) async fn open_stream(
+        &self,
+        path: &str,
+        headers: &[(String, String)],
+    ) -> Result<reqwest::Response, Error> {
+        if !path.starts_with("/api/v1/events") || path.contains("..") || path.contains('#') {
+            return Err(Error::InvalidRequest);
+        }
+        let url = self
+            .base
+            .join(path.trim_start_matches('/'))
+            .map_err(|_| Error::InvalidRequest)?;
+        let mut request = self.http.get(url).bearer_auth(self.credential.as_str());
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        request.send().await.map_err(|_| Error::Unreachable)
+    }
+}
+
 /// Reads `/api/v1/meta` without credentials, for adding a remote profile.
 pub async fn probe(url: &str, cert_fingerprint: Option<&str>) -> Result<(Url, Meta), Error> {
     let http = http_client(cert_fingerprint)?;
@@ -227,6 +250,11 @@ pub async fn claim(
         return Err(Error::Protocol);
     }
     Ok(claimed.device_credential)
+}
+
+/// The canonical form stored in profiles (a trailing slash on the path).
+pub fn normalise_url(url: &str) -> Result<String, Error> {
+    base_url(url).map(String::from)
 }
 
 fn base_url(url: &str) -> Result<Url, Error> {
