@@ -1,5 +1,5 @@
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, readFile, rmdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import type { Schema } from '../src/lib/api';
 import { tvCategory } from './support/fake-nzbfast';
@@ -134,8 +134,9 @@ test.describe('TV episode monitoring', () => {
       expect(submitted).toMatchObject({ category: tvCategory, marker: job.target.id, nzb: tvNZB });
 
       const placed = join(stack.dirs.tvLibrary, `tvdb-${harborSignal.id}`, 'Season 1', 'Harbor Signal - S01E01 - First Watch.mp4');
-      await mkdir(dirname(placed), { recursive: true });
-      await writeFile(placed, 'synthetic conflicting file');
+      // A directory at the episode's path blocks the import. A conflicting file
+      // would not: a scan adopts a matching file in the series folder (IMP-079).
+      await mkdir(placed, { recursive: true });
       await stack.nzbfast.complete(submitted.id, `${tvReleaseTitles.exact}.mp4`);
       await expect(tracked.getByText('Import blocked', { exact: true })).toBeVisible({ timeout: 60_000 });
       const retry = tracked.getByRole('button', { name: `Retry import for ${tvReleaseTitles.exact}` });
@@ -160,8 +161,8 @@ test.describe('TV episode monitoring', () => {
       const first = await submitRetry();
       await expect(tracked.getByRole('status')).toHaveText('Import blocked again.');
       await expect(tracked.getByText('library_path_conflict')).toBeVisible();
-      expect(await readFile(placed, 'utf8')).toBe('synthetic conflicting file');
-      await unlink(placed);
+      expect((await stat(placed)).isDirectory()).toBe(true);
+      await rmdir(placed);
       const second = await submitRetry();
       expect(second.version).toBeGreaterThan(first.version);
       expect(second.key).not.toBe(first.key);
