@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch';
-import { APIError, createAPI, type Schema } from '$lib/api';
+import { APIError, createAPI, reachability, type Schema } from '$lib/api';
 import { can, roleLabels, type Role } from '$lib/security/permissions';
 import type { components, paths } from './policy-schema';
 import { tvRequestSlotId, type RequestSupport } from './requests';
@@ -142,6 +142,7 @@ export class RequestPolicy {
 
   constructor(base: string, private readonly unauthenticated: () => void) {
     this.api = createClient<paths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
+    this.api.use(reachability);
     this.live = createAPI(base);
   }
 

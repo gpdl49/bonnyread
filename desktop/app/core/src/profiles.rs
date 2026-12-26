@@ -87,25 +87,8 @@ impl ProfileStore {
     }
 
     fn store(&self, file: &ProfileFile) -> Result<(), Error> {
-        let dir = self.path.parent().ok_or(Error::ProfileFile)?;
-        fs::create_dir_all(dir).map_err(|_| Error::ProfileFile)?;
         let data = serde_json::to_vec_pretty(file).map_err(|_| Error::ProfileFile)?;
-        // Write a sibling and rename it so a crash never leaves a torn file.
-        let temp = dir.join(format!(".profiles-{}.tmp", Uuid::new_v4()));
-        let result = (|| {
-            let mut options = fs::OpenOptions::new();
-            options.write(true).create_new(true);
-            #[cfg(unix)]
-            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-            let mut out = options.open(&temp)?;
-            out.write_all(&data)?;
-            out.sync_all()?;
-            fs::rename(&temp, &self.path)
-        })();
-        if result.is_err() {
-            let _ = fs::remove_file(&temp);
-        }
-        result.map_err(|_| Error::ProfileFile)
+        write_private(&self.path, &data).map_err(|_| Error::ProfileFile)
     }
 
     pub fn list(&self) -> Result<Vec<ServerProfile>, Error> {
@@ -176,6 +159,30 @@ impl ProfileStore {
         self.store(&file)?;
         Ok(removed)
     }
+}
+
+/// Writes a sibling file readable only by the user (mode 0600 on Unix) and
+/// renames it over `path`, so a crash never leaves a torn file.
+pub(crate) fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+    fs::create_dir_all(dir)?;
+    let temp = dir.join(format!(".write-{}.tmp", Uuid::new_v4()));
+    let result = (|| {
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut out = options.open(&temp)?;
+        out.write_all(data)?;
+        out.sync_all()?;
+        fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 fn now() -> u64 {

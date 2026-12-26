@@ -93,7 +93,16 @@ async function open(serverId) {
     status('');
     error(err);
     if (err && err.code === 'incompatible-server') offerBrowser(serverId);
+    if (err && err.code === 'unreachable') offerOffline();
   }
+}
+
+// API-103: the last saved views, read-only, until the server answers.
+function offerOffline() {
+  const button = document.createElement('button');
+  button.textContent = 'Open the last saved view';
+  button.onclick = () => invoke('open_web_ui', { offline: true }).catch(error);
+  $('error').append(' ', button);
 }
 
 function offerBrowser(serverId) {

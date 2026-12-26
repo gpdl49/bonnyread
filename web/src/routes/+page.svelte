@@ -2,6 +2,7 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { Dashboard, fixtureId } from '$lib/dashboard.svelte';
+  import { connectivity } from '$lib/connectivity.svelte';
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import DownloadClient from '$lib/downloads/DownloadClient.svelte';
   import MetadataCredentials from '$lib/metadata/MetadataCredentials.svelte';
@@ -151,6 +152,11 @@
   {/if}
 {/snippet}
 
+{#snippet offlineRetry()}
+  {connectivity.probing ? 'Checking…' : `Retrying in ${connectivity.secondsLeft} s.`}
+  <button class="button secondary" disabled={connectivity.probing} onclick={() => connectivity.retryNow()}>Retry now</button>
+{/snippet}
+
 {#snippet brand()}
   <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
   <span class="wordmark">Bonnyread</span>
@@ -239,6 +245,16 @@
         </div>
       </header>
 
+      {#if connectivity.offline}
+        <div class="banner offline" role="status">
+          <strong>The server is unreachable.</strong>
+          {dashboard.snapshotAt
+            ? `Showing the views saved ${new Date(dashboard.snapshotAt).toLocaleString()}, read-only.`
+            : 'Showing the last loaded views, read-only.'}
+          Changes are off until the server is back.
+          {@render offlineRetry()}
+        </div>
+      {/if}
       {#if dashboard.actionError}
         <p class="banner error" role="alert">{dashboard.actionError}</p>
       {:else if dashboard.notice}
@@ -696,7 +712,11 @@
       {:else if dashboard.session === 'unavailable'}
         <h1>Connection unavailable</h1>
         <p class="banner error" role="alert">{dashboard.actionError}</p>
-        <button class="button primary" onclick={() => connect()}>Try again</button>
+        {#if connectivity.offline}
+          <p role="status">{@render offlineRetry()}</p>
+        {:else}
+          <button class="button primary" onclick={() => connect()}>Try again</button>
+        {/if}
       {:else}
         <h1>Owner sign-in</h1>
         {#if canSignIn}

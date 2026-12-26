@@ -25,7 +25,7 @@ use bonnyread_desktop_core::{
     events::{self, StreamMessage},
     remove_profile, CredentialStore, Elevation, Error, FirstRun, Keychain, LocalTarget,
     NativeClient, ProfileStore, ServerProfile, ServerSummary, ServiceControl, ServiceInstall,
-    ServiceState, Step,
+    ServiceState, SnapshotStore, Step,
 };
 use bonnyread_local_pairing::PendingOwner;
 use serde::Serialize;
@@ -41,6 +41,8 @@ const NATIVE_FETCH: &str = include_str!("../../ui/native-fetch.js");
 pub(crate) struct App {
     profiles: Arc<ProfileStore>,
     credentials: Arc<dyn CredentialStore>,
+    /// Offline snapshots of the web UI's views, one per server (API-103).
+    snapshots: SnapshotStore,
     first_run: Option<FirstRun>,
     pending: Mutex<Option<PendingOwner>>,
     client: Mutex<Option<Arc<NativeClient>>>,
@@ -60,6 +62,25 @@ pub(crate) struct App {
 impl App {
     pub(crate) async fn client(&self) -> Option<Arc<NativeClient>> {
         self.client.lock().await.clone()
+    }
+
+    /// The connected client or, after the app opened the web UI offline
+    /// (API-103), a new connection to the active profile once its server
+    /// answers again. Concurrent callers wait on the same attempt.
+    async fn reconnect(&self, handle: &tauri::AppHandle) -> Result<Arc<NativeClient>> {
+        let mut slot = self.client.lock().await;
+        if let Some(client) = slot.as_ref() {
+            return Ok(client.clone());
+        }
+        let profile = self
+            .profiles
+            .active()?
+            .ok_or_else(|| fail("not-connected", "Connect to a server first."))?;
+        let client = Arc::new(NativeClient::connect(&profile, self.credentials.as_ref()).await?);
+        self.profiles.touch(profile.server_id)?;
+        *slot = Some(client.clone());
+        shell::start_notifier(handle, self, client.clone());
+        Ok(client)
     }
 }
 
@@ -263,6 +284,7 @@ async fn forget_profile(app: State<'_, App>, server_id: Uuid) -> Result<()> {
         shell::stop_notifier(&app);
     }
     remove_profile(&app.profiles, app.credentials.as_ref(), server_id)?;
+    app.snapshots.remove(server_id);
     Ok(())
 }
 
@@ -274,7 +296,17 @@ async fn connect(
     server_id: Uuid,
 ) -> Result<bonnyread_desktop_core::Meta> {
     let profile = app.profiles.get(server_id)?.ok_or(Error::UnknownProfile)?;
-    let client = Arc::new(NativeClient::connect(&profile, app.credentials.as_ref()).await?);
+    let connected = NativeClient::connect(&profile, app.credentials.as_ref()).await;
+    if matches!(connected, Err(Error::Unreachable)) {
+        // The web UI can still open read-only from the snapshot (API-103).
+        app.profiles.set_active(server_id)?;
+        let mut client = app.client.lock().await;
+        if client.as_ref().is_some_and(|c| c.server_id() != server_id) {
+            *client = None;
+            shell::stop_notifier(&app);
+        }
+    }
+    let client = Arc::new(connected?);
     let meta = client.meta().clone();
     app.profiles.set_active(server_id)?;
     app.profiles.touch(server_id)?;
@@ -287,11 +319,29 @@ async fn connect(
     Ok(meta)
 }
 
-/// Loads the bundled web UI in the main window.
+/// Loads the bundled web UI in the main window. `offline` opens it for an
+/// unreachable active server that has a snapshot, read-only (API-103).
 #[tauri::command]
-async fn open_web_ui(window: tauri::WebviewWindow, app: State<'_, App>) -> Result<()> {
+async fn open_web_ui(
+    window: tauri::WebviewWindow,
+    app: State<'_, App>,
+    offline: Option<bool>,
+) -> Result<()> {
     if app.client().await.is_none() {
-        return Err(fail("not-connected", "Connect to a server first."));
+        let snapshot = match (offline, app.profiles.active()?) {
+            (Some(true), Some(profile)) => app.snapshots.load(profile.server_id)?,
+            _ => None,
+        };
+        match (offline, snapshot) {
+            (Some(true), None) => {
+                return Err(fail(
+                    "no-snapshot",
+                    "This app has no saved view of the server yet.",
+                ))
+            }
+            (_, None) => return Err(fail("not-connected", "Connect to a server first.")),
+            (_, Some(_)) => {}
+        }
     }
     let mut url = window.url().map_err(|e| fail("error", &e.to_string()))?;
     url.set_path("/");
@@ -332,6 +382,7 @@ struct ApiReply {
 /// API-080). Bodies travel base64-encoded.
 #[tauri::command]
 async fn api_request(
+    handle: tauri::AppHandle,
     app: State<'_, App>,
     method: String,
     path: String,
@@ -343,10 +394,7 @@ async fn api_request(
         None => Vec::new(),
     };
     // Clone the client so concurrent requests do not wait on each other.
-    let client = app
-        .client()
-        .await
-        .ok_or_else(|| fail("not-connected", "Connect to a server first."))?;
+    let client = app.reconnect(&handle).await?;
     let response = client.request(&method, &path, &headers, body).await?;
     Ok(ApiReply {
         status: response.status,
@@ -360,18 +408,16 @@ async fn api_request(
 /// sends `reset` (API-065).
 #[tauri::command]
 async fn events_open(
+    handle: tauri::AppHandle,
     app: State<'_, App>,
     path: String,
     last_event_id: Option<String>,
     on_event: Channel<StreamMessage>,
 ) -> Result<u32> {
-    let client = app
-        .client()
-        .await
-        .ok_or_else(|| fail("not-connected", "Connect to a server first."))?;
     if !path.starts_with("/api/v1/events") {
         return Err(Error::InvalidRequest.into());
     }
+    let client = app.reconnect(&handle).await?;
     let id = app.next_stream.fetch_add(1, Ordering::Relaxed);
     let task = tauri::async_runtime::spawn(async move {
         let (tx, mut rx) = tokio::sync::mpsc::channel(256);
@@ -390,6 +436,26 @@ async fn events_open(
     });
     app.streams.lock().unwrap().insert(id, task);
     Ok(id)
+}
+
+/// Saves the web UI's snapshot of the connected server's views (API-103).
+#[tauri::command]
+async fn snapshot_save(app: State<'_, App>, snapshot: String) -> Result<()> {
+    let client = app
+        .client()
+        .await
+        .ok_or_else(|| fail("not-connected", "Connect to a server first."))?;
+    app.snapshots.save(client.server_id(), &snapshot)?;
+    Ok(())
+}
+
+/// The active server's snapshot, for the read-only offline view.
+#[tauri::command]
+async fn snapshot_load(app: State<'_, App>) -> Result<Option<String>> {
+    match app.profiles.active()? {
+        Some(profile) => Ok(app.snapshots.load(profile.server_id)?),
+        None => Ok(None),
+    }
 }
 
 #[tauri::command]
@@ -451,6 +517,7 @@ fn main() {
         .setup(|tauri_app| {
             let config_dir = tauri_app.path().app_config_dir()?;
             let profiles = Arc::new(ProfileStore::new(&config_dir));
+            let snapshots = SnapshotStore::new(&config_dir);
             let credentials: Arc<dyn CredentialStore> = Arc::new(Keychain);
             let device_name = device_name();
             let first_run = ServiceControl::bundled_binary().and_then(|binary| {
@@ -470,6 +537,7 @@ fn main() {
             tauri_app.manage(App {
                 profiles,
                 credentials,
+                snapshots,
                 first_run,
                 pending: Mutex::new(None),
                 client: Mutex::new(None),
@@ -513,6 +581,8 @@ fn main() {
             api_request,
             events_open,
             events_close,
+            snapshot_save,
+            snapshot_load,
             pending_link,
             confirm_pending_link,
             signin::signin_probe,

@@ -1,4 +1,6 @@
-import { APIError, createAPI, describe, read, readPages, request, type Schema } from './api';
+import { APIError, createAPI, describe, read, readPages, request, unreachable, type Schema } from './api';
+import { connectivity } from './connectivity.svelte';
+import { loadSnapshot, saveSnapshot, snapshotsSupported } from './snapshot';
 import { HealthPanel, healthEventTypes } from './health/health.svelte';
 import { Naming, namingEventTypes } from './naming.svelte';
 
@@ -16,6 +18,8 @@ function withoutLibrary(error: unknown): never[] {
   throw error;
 }
 const jobLimit = 12;
+/** How often the desktop app's offline snapshot is rewritten at most (API-103). */
+const snapshotInterval = 60_000;
 
 export class Dashboard {
   session = $state<'loading' | 'sign-in' | 'ready' | 'unavailable'>('loading');
@@ -40,6 +44,8 @@ export class Dashboard {
   adoptionDrafts = $state<Record<string, Schema['LibraryAdoptionConfirmation']>>({});
   settingsPreview = $state<Schema['SettingsPreview']>();
   settingsPreviewSource = $state<Schema['SettingsSource']>('radarr');
+  /** Set while the views come from the desktop app's saved snapshot (API-103). */
+  snapshotAt = $state<string>();
 
   readonly naming: Naming;
   readonly health: HealthPanel;
@@ -55,15 +61,19 @@ export class Dashboard {
   private revision = 0;
   private searchEvents = new Map<string, Schema['IndexerCompletedEvent']>();
   private retryKeys = new Map<string, string>();
+  private lastSnapshot = 0;
+  private readonly stopRestore: () => void;
 
   constructor(private readonly base: string) {
     this.api = createAPI(base);
+    this.stopRestore = connectivity.onRestore(() => this.restored());
     this.naming = new Naming(base, () => this.signInRequired());
     this.health = new HealthPanel(base, () => this.signInRequired());
   }
 
   async connect() {
-    this.session = 'loading';
+    // A snapshot stays on screen while the live views load.
+    if (!this.snapshotAt) this.session = 'loading';
     this.actionError = '';
     try {
       this.meta = await read(this.api.GET('/api/v1/meta'));
@@ -72,8 +82,10 @@ export class Dashboard {
         this.session = 'sign-in';
         return;
       }
-      this.items = await this.getItems().catch(withoutLibrary);
+      const items = await this.getItems().catch(withoutLibrary);
       if (this.disposed) return;
+      if (this.snapshotAt) this.clearSnapshot();
+      this.items = items;
       this.restore();
       this.session = 'ready';
       this.startUpdates();
@@ -83,11 +95,49 @@ export class Dashboard {
       if (this.disposed) return;
       if (error instanceof APIError && error.status === 401) {
         this.signInRequired();
+      } else if (unreachable(error) && (this.snapshotAt || await this.showSnapshot())) {
+        // The saved views stay read-only until the server answers.
       } else {
         this.session = 'unavailable';
         this.actionError = describe(error);
       }
     }
+  }
+
+  /** Shows the desktop app's saved views of an unreachable server (API-103). */
+  private async showSnapshot() {
+    const snapshot = await loadSnapshot().catch(() => undefined);
+    if (!snapshot || this.disposed) return false;
+    this.meta = snapshot.meta;
+    this.items = snapshot.items;
+    this.downloads = snapshot.downloads;
+    this.jobs = snapshot.jobs;
+    this.snapshotAt = snapshot.savedAt;
+    this.session = 'ready';
+    connectivity.markOffline();
+    return true;
+  }
+
+  private clearSnapshot() {
+    this.snapshotAt = undefined;
+    this.downloads = [];
+    this.jobs = [];
+  }
+
+  /** The server answers again: reload what was shown during the outage. */
+  private restored() {
+    if (this.disposed) return;
+    if (this.snapshotAt || this.session === 'unavailable') void this.connect();
+    else if (this.session === 'ready') void this.refresh();
+  }
+
+  private persistSnapshot() {
+    if (!snapshotsSupported() || !this.meta || Date.now() - this.lastSnapshot < snapshotInterval) return;
+    this.lastSnapshot = Date.now();
+    const { meta, items, downloads, jobs } = this;
+    void saveSnapshot($state.snapshot({ meta, items, downloads, jobs })).catch(() => {
+      // The live views work without a saved snapshot.
+    });
   }
 
   async login(username: string, password: string) {
@@ -298,7 +348,7 @@ export class Dashboard {
   }
 
   async refresh() {
-    if (this.session !== 'ready' || this.disposed) return;
+    if (this.session !== 'ready' || this.disposed || this.snapshotAt) return;
     if (this.refreshing) {
       this.refreshAgain = true;
       return;
@@ -317,6 +367,7 @@ export class Dashboard {
 
   dispose() {
     this.disposed = true;
+    this.stopRestore();
     this.stopUpdates();
   }
 
@@ -427,7 +478,9 @@ export class Dashboard {
         errors.push(`Job ${id} · ${describe(result.reason)}`);
       }
     }
-    this.loadErrors = errors;
+    // The offline banner explains failures during an outage (API-103).
+    this.loadErrors = connectivity.offline ? [] : errors;
+    if (!failures.length) this.persistSnapshot();
   }
 
   private track(job: Schema['Job']) {
@@ -479,6 +532,7 @@ export class Dashboard {
   private clearSession() {
     this.stopUpdates();
     this.session = 'sign-in';
+    this.snapshotAt = undefined;
     this.items = [];
     this.downloads = [];
     this.jobs = [];
@@ -505,6 +559,8 @@ export class Dashboard {
     this.streamState = 'connecting';
     this.openStream();
     this.timer = window.setInterval(() => {
+      // The connectivity probe retries during an outage (API-103).
+      if (connectivity.offline) return;
       if (this.source && this.source.readyState === EventSource.CLOSED && Date.now() >= this.streamRetryAt) {
         this.openStream();
       }

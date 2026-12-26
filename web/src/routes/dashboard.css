@@ -95,6 +95,8 @@ input { border: 1px solid #b9c8c3; width: 100%; min-width: 0; min-height: 39px; 
 .job pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f5f4; padding: 9px; border-radius: 4px; font-size: .75rem; margin: 10px 0 0; }
 .banner { margin: 0 0 16px; padding: 11px 14px; border: 1px solid #b9d8c9; border-radius: 6px; background: #e7f3ed; color: #244e40; font-size: .87rem; overflow-wrap: anywhere; }
 .banner.error { background: #fff0e8; border-color: #eccbb9; color: #772f18; }
+.banner.offline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: #fdf6e3; border-color: #e6d49c; color: #5c4a12; }
+.banner.offline .button { padding-block: 3px; }
 .banner ul { margin: 7px 0 0; padding-left: 1.2em; }
 .auth { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 20% 12%, #315e52, var(--night) 64%); }
 .auth-card { width: min(100%, 415px); background: #f8fbfa; padding: clamp(22px, 6vw, 34px); border-radius: 14px; box-shadow: 0 24px 56px #0005; }
