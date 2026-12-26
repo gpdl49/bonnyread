@@ -47,7 +47,7 @@ code { font-size: .78rem; overflow-wrap: anywhere; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .column { display: grid; gap: 20px; min-width: 0; }
 section, #movie { scroll-margin-top: 16px; }
-.movie-card { border-radius: 11px; background: #173432; color: #effff7; padding: 20px; }
+.movie-card { border-radius: 11px; background: #173432; color: #effff7; padding: 20px; --provenance-color: #c9ded6; --provenance-line: #3a5a56; }
 .movie-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 13px; }
 .movie-heading h2 { font-size: clamp(1.25rem, 3vw, 1.65rem); }
 .movie-heading p { color: #bbd7cc; font-size: .8rem; margin-top: 4px; overflow-wrap: anywhere; }

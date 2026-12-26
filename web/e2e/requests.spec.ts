@@ -16,13 +16,15 @@ function recordRequestCalls(page: Page) {
   return seen;
 }
 
-/** Every request operation of the published contract (api/openapi.yaml). */
+/** Every request and discovery operation of the published contract (api/openapi.yaml). */
 const requestOperations = [
   'approveUserRequest', 'createUserRequest', 'declineUserRequest', 'deleteRequestQuotaDefault', 'deleteUserQuotaOverride',
-  'getMyRequestQuota', 'getRequestQuotaDefault', 'getSlotRequestRights', 'getTVRequestTarget', 'getUserQuotaOverride', 'getUserRequest',
-  'getUserRequestQuota', 'listUserRequests', 'putRequestQuotaDefault', 'putSlotRequestRights', 'putUserQuotaOverride', 'retryUserRequest',
+  'discoverMovies', 'discoverTV', 'getMyRequestQuota', 'getRequestQuotaDefault', 'getSlotRequestRights', 'getTVRequestTarget',
+  'getUserQuotaOverride', 'getUserRequest', 'getUserRequestQuota', 'listMovieDiscovery', 'listRelatedMovies', 'listRelatedTV',
+  'listTVDiscovery', 'listUserRequests', 'putRequestQuotaDefault', 'putSlotRequestRights', 'putUserQuotaOverride', 'retryUserRequest',
   'searchRequestableTV', 'withdrawUserRequest'
 ];
+const httpMethods = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
 
 async function openHarborSignal(page: Page, stack: Stack) {
   await signIn(page, stack);
@@ -36,7 +38,8 @@ test('the published app serves the request operations and shows request controls
   const contract = await (await page.request.get('/api/v1/openapi.json')).json() as
     { paths: Record<string, Record<string, { operationId?: string }>>; webhooks?: Record<string, unknown> };
   const advertised = Object.entries(contract.paths).filter(([path]) => isRequestPath(path))
-    .flatMap(([, item]) => Object.values(item).map((operation) => operation.operationId)).sort();
+    .flatMap(([, item]) => Object.entries(item).filter(([method]) => httpMethods.has(method))
+      .map(([, operation]) => operation.operationId)).sort();
   expect(advertised).toEqual(requestOperations);
   expect(Object.keys(contract.webhooks ?? {})).toContain('requestFulfilmentFailed');
 

@@ -237,5 +237,6 @@
   form > p { flex-basis: 100%; margin: 0; }
   fieldset { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
   fieldset > p { flex-basis: 100%; margin: 0; }
+  fieldset[hidden] { display: none; }
   label.check { display: flex; align-items: center; gap: .4rem; }
 </style>
