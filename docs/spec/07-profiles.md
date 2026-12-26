@@ -365,6 +365,11 @@ _Source: design/profiles.md §3.8.1._
 
 **PRF-109** (MUST) The store **MUST** export `bonnyread_profiles_pull_total{db,status}`, `bonnyread_profiles_pull_duration_seconds`, `bonnyread_profiles_conflicts_pending{db}`, `bonnyread_profiles_detached_entities{db}`, `bonnyread_profiles_update_available{db}`, `bonnyread_profiles_regex_compile_errors` and `bonnyread_regex_cache_entries`, count match timeouts in `bonnyread_regex_timeouts_total{source="custom_format"}`, and **MUST** alert on a blocked update, a failed publish and a new pending conflict, as the notifiable events `profile.update_blocked`, `profile.publish_failed` and `profile.conflict_pending` (`12-platform.md` PLT-074). _Source: D7; design/profiles.md §3.10.4._
 
+**PRF-110** (MUST) A materialised preset takes effect only through a one-time apply action, `POST /api/v1/{naming-presets|media-settings-presets|quality-size-presets}/{presetId}/apply`, which needs `profile:manage`. It **MUST** copy the preset's values into this server's settings once and keep no link, so a later pull changes no setting. It **MUST** write an audit event naming the database, preset, entity and pinned commit, and **MUST** report every value it did not copy. [OPN-214]
+- **Naming** copies the formats into a stored naming scheme of the preset's media kind and selects it for that kind's library root. It never overwrites a scheme: one with the same name and content is reused, otherwise the new one gets a numbered name. Title slots with their own scheme keep it. A format with a naming token the server does not have **MUST** refuse the apply with 422, naming the tokens.
+- **Media settings** copy the propers and repacks policy to the preset's media kind. `enable_media_info` has no setting and is skipped.
+- **Quality sizes** copy minimum, preferred and maximum in MB per minute to the listed qualities; a maximum of 0 is unlimited. Both media kinds evaluate video with one set of sizes, so a preset of either kind changes both. A row the settings would refuse is skipped.
+
 ---
 
 ## 4. Data model

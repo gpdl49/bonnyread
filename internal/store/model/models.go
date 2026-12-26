@@ -176,6 +176,11 @@ type NamingPresetSource struct {
 	OriginHost string `json:"originHost,omitempty"`
 	AppVersion string `json:"appVersion,omitempty"`
 	CapturedAt string `json:"capturedAt,omitempty"`
+	// Set when the scheme was copied from a profile database preset.
+	Database   string `json:"database,omitempty"`
+	PresetName string `json:"presetName,omitempty"`
+	EntityID   int64  `json:"entityId,omitempty"`
+	Commit     string `json:"commit,omitempty"`
 }
 
 // TVPackOffer pins the placement and episode identities evaluated by the search.

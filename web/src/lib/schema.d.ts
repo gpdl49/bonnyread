@@ -3710,7 +3710,7 @@ export interface paths {
         };
         /**
          * List naming presets
-         * @description Naming presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+         * @description Naming presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server until one is applied.
          */
         get: operations["listNamingPresets"];
         put?: never;
@@ -3730,7 +3730,7 @@ export interface paths {
         };
         /**
          * List media-settings presets
-         * @description Media-settings presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+         * @description Media-settings presets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server until one is applied.
          */
         get: operations["listMediaSettingsPresets"];
         put?: never;
@@ -3750,11 +3750,77 @@ export interface paths {
         };
         /**
          * List quality-size presets
-         * @description Quality-size definition sets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server.
+         * @description Quality-size definition sets materialised from the linked profile databases (PRF-078), ordered by media kind and name. They are read-only and change no setting of this server until one is applied.
          */
         get: operations["listQualitySizePresets"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/naming-presets/{presetId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presetId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a naming preset once
+         * @description Copies the preset into a stored naming scheme of its media kind and selects that scheme for the kind's library root (PRF-110). No link is kept: later pulls change nothing. An existing scheme is never overwritten; a stored scheme of the same name with the same content is reused, and otherwise the new one gets a numbered name. Title slots with their own scheme keep it. A format that uses a naming token this server does not have returns 422 `invalid_naming_scheme` and writes nothing.
+         */
+        post: operations["applyNamingPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media-settings-presets/{presetId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presetId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a media-settings preset once
+         * @description Copies the preset's propers and repacks policy into the media settings of its media kind (PRF-110). No link is kept: later pulls change nothing. `enableMediaInfo` has no setting here and is reported as skipped.
+         */
+        post: operations["applyMediaSettingsPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quality-size-presets/{presetId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presetId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a quality-size preset once
+         * @description Copies the preset's sizes, in MB per minute, into the quality sizes (PRF-110). No link is kept: later pulls change nothing. There is one set of video quality sizes, used for both media kinds, so a preset of either kind changes it. A maximum of 0 becomes unlimited. Qualities the preset does not list keep their sizes; a row this server would refuse is skipped.
+         */
+        post: operations["applyQualitySizePreset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7407,11 +7473,18 @@ export interface components {
         };
         NamingPresetSource: {
             /** @enum {string} */
-            source: "radarr_settings_preview";
+            source: "radarr_settings_preview" | "profile_database_preset";
             originHost?: string;
             appVersion?: string;
             /** Format: date-time */
             capturedAt?: string;
+            /** @description Short name of the profile database the preset came from. */
+            database?: string;
+            presetName?: string;
+            /** Format: int64 */
+            entityId?: number;
+            /** @description The database's pinned commit when the preset was applied. */
+            commit?: string;
         };
         NamingScheme: {
             /** @description `builtin:movie` or `builtin:tv` for a built-in scheme. */
@@ -8736,6 +8809,26 @@ export interface components {
         };
         QualitySizePresets: {
             items: components["schemas"]["QualitySizePreset"][];
+        };
+        PresetSkippedField: {
+            /** @description The preset field or quality that was not copied. */
+            field: string;
+            reason: string;
+        };
+        NamingPresetApplyResult: {
+            scheme: components["schemas"]["NamingScheme"];
+            /** @description False when the media kind has no library root to select the scheme for. */
+            assigned: boolean;
+            skipped: components["schemas"]["PresetSkippedField"][];
+        };
+        MediaSettingsPresetApplyResult: {
+            settings: components["schemas"]["MediaSettings"];
+            skipped: components["schemas"]["PresetSkippedField"][];
+        };
+        QualitySizePresetApplyResult: {
+            /** @description The quality sizes that were written. */
+            items: components["schemas"]["QualitySize"][];
+            skipped: components["schemas"]["PresetSkippedField"][];
         };
         DelayProfiles: {
             items: components["schemas"]["DelayProfile"][];
@@ -15910,6 +16003,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QualitySizePresets"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    applyNamingPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was copied and what was skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingPresetApplyResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    applyMediaSettingsPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was copied and what was skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSettingsPresetApplyResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    applyQualitySizePreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                presetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was copied and what was skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualitySizePresetApplyResult"];
                 };
             };
             default: components["responses"]["Problem"];

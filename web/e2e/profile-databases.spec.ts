@@ -130,3 +130,27 @@ test('review PCD databases, entities and conflicts with guarded keep and take an
   expect(box && box.x + box.width).toBeLessThanOrEqual(390);
   expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 });
+
+test('apply a database preset to the quality sizes once', async ({ page, stack }) => {
+  await signIn(page, stack);
+  const { ask } = seedProfileDatabases(stack);
+  withDatabase(stack, (db) => {
+    const { created_at: now } = db.prepare('SELECT created_at FROM users LIMIT 1').get() as { created_at: string };
+    const entity = db.prepare("INSERT INTO pcd_entities (created_at, updated_at, kind, name, name_fold, origin, upstream_present, revision, upstream_doc, database_id) VALUES (?, ?, 'quality_size', 'movie/Lantern', 'movie/lantern', 'upstream', 1, 1, '{\"name\":\"movie/Lantern\"}', ?)")
+      .run(now, now, ask);
+    db.prepare("INSERT INTO quality_size_presets (created_at, updated_at, kind, name, origin, pcd_entity_id, version, rows) VALUES (?, ?, 'movie', 'synharbor/Lantern', 'upstream', ?, 1, ?)")
+      .run(now, now, Number(entity.lastInsertRowid), JSON.stringify([{ quality: 'WEBDL-1080p', min: 4, max: 120, preferred: 80 }]));
+  });
+
+  await page.getByRole('link', { name: 'Profiles', exact: true }).click();
+  const presets = region(page, 'Database presets');
+  await presets.getByRole('button', { name: /Apply to settings.*synharbor\/Lantern/ }).click();
+  const confirm = presets.getByRole('group', { name: 'Confirm applying quality sizes synharbor/Lantern (movie)' });
+  await expect(confirm).toContainText('movies and TV share');
+  await expectAccessible(page, 'preset confirmation');
+  await confirm.getByRole('button', { name: 'Apply' }).click();
+  await expect(presets.getByRole('status')).toHaveText('Applied synharbor/Lantern (movie) to settings.');
+  const sizes = region(page, 'Quality sizes');
+  await sizes.getByLabel('Movie quality').selectOption('WEBDL-1080p');
+  await expect(sizes.getByLabel('Maximum size (MB/min)')).toHaveValue('120');
+});

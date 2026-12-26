@@ -93,28 +93,35 @@ func (app *App) ReplaceMediaSettings(ctx context.Context, kind gen.LibraryMediaK
 		if !ok {
 			return problem(http.StatusUnprocessableEntity, "validation_failed", "Unknown propers and repacks policy.")
 		}
-		row, err := tx.Catalog.MediaSettings.Query().Where(mediasettings.MediaKindEQ(stored)).Only(ctx)
-		switch {
-		case ent.IsNotFound(err):
-			row, err = tx.Catalog.MediaSettings.Create().SetMediaKind(stored).SetPropersRepacks(propers).Save(ctx)
-		case err == nil && row.PropersRepacks != propers:
-			row, err = row.Update().SetPropersRepacks(propers).AddVersion(1).Save(ctx)
-		}
+		row, err := app.saveMediaSettings(ctx, tx, stored, propers)
 		if err != nil {
 			return err
 		}
 		body = mediaSettingsBody(stored, row)
-		if err := app.resolveKindHolds(ctx, tx, stored); err != nil {
-			return err
-		}
-		if err := audit.record(auditRecord{action: "media_settings.updated", targetType: "media_settings", targetID: string(stored),
+		return audit.record(auditRecord{action: "media_settings.updated", targetType: "media_settings", targetID: string(stored),
 			targetName: string(stored), outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"after": map[string]any{"propersRepacks": string(input.PropersRepacks)}}}); err != nil {
-			return err
-		}
-		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "media_settings", "mediaKind": string(stored)})
+			diff: map[string]any{"after": map[string]any{"propersRepacks": string(input.PropersRepacks)}}})
 	})
 	return body, err
+}
+
+// saveMediaSettings writes a kind's settings, re-evaluates its Delay holds and
+// publishes the change.
+func (app *App) saveMediaSettings(ctx context.Context, tx *store.Tx, kind mediasettings.MediaKind, propers mediasettings.PropersRepacks) (*ent.MediaSettings, error) {
+	row, err := tx.Catalog.MediaSettings.Query().Where(mediasettings.MediaKindEQ(kind)).Only(ctx)
+	switch {
+	case ent.IsNotFound(err):
+		row, err = tx.Catalog.MediaSettings.Create().SetMediaKind(kind).SetPropersRepacks(propers).Save(ctx)
+	case err == nil && row.PropersRepacks != propers:
+		row, err = row.Update().SetPropersRepacks(propers).AddVersion(1).Save(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := app.resolveKindHolds(ctx, tx, kind); err != nil {
+		return nil, err
+	}
+	return row, tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "media_settings", "mediaKind": string(kind)})
 }
 
 // resolveKindHolds schedules the resolve job of every Delay hold of a media

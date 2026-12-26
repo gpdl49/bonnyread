@@ -56,35 +56,53 @@ func (app *App) ReplaceQualitySize(ctx context.Context, id string, input gen.Qua
 		return gen.QualitySize{}, problem(http.StatusNotFound, "not_found", "Movie quality not found")
 	}
 	def := evaluate.SizeDefinition{Min: input.MinMbPerMinute, Preferred: input.PreferredMbPerMinute}
-	validRate := func(n float64) bool { return !math.IsNaN(n) && n >= 0 && n <= 1e6 }
 	if !input.MaxMbPerMinute.IsNull() {
 		maximum, err := input.MaxMbPerMinute.Get()
-		if err != nil || !validRate(maximum) || maximum <= 0 || maximum < max(def.Min, def.Preferred) {
-			return gen.QualitySize{}, problem(http.StatusUnprocessableEntity, "invalid_quality_size", "Maximum must be positive and at least the minimum and preferred sizes.")
+		if err != nil {
+			return gen.QualitySize{}, problem(http.StatusUnprocessableEntity, "invalid_quality_size", invalidQualityMaximum)
 		}
 		def.Max = &maximum
 	}
-	if !validRate(def.Min) || !validRate(def.Preferred) || def.Preferred != 0 && def.Preferred < def.Min {
-		return gen.QualitySize{}, problem(http.StatusUnprocessableEntity, "invalid_quality_size", "Enter valid non-negative rates. A nonzero preferred size must be at least the minimum.")
+	if reason := invalidQualitySize(def); reason != "" {
+		return gen.QualitySize{}, problem(http.StatusUnprocessableEntity, "invalid_quality_size", reason)
 	}
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
-		update := tx.Catalog.QualitySize.UpdateOneID(id).SetMinMBPerMinute(def.Min).SetPreferredMBPerMinute(def.Preferred)
-		if def.Max == nil {
-			update.ClearMaxMBPerMinute()
-		} else {
-			update.SetMaxMBPerMinute(*def.Max)
-		}
-		if _, err := update.Save(ctx); ent.IsNotFound(err) {
-			if err := tx.Catalog.QualitySize.Create().SetID(id).SetMinMBPerMinute(def.Min).SetPreferredMBPerMinute(def.Preferred).SetNillableMaxMBPerMinute(def.Max).Exec(ctx); err != nil {
-				return err
-			}
-		} else if err != nil {
+		if err := saveQualitySize(ctx, tx, id, def); err != nil {
 			return err
 		}
-		if err := audit.record(auditRecord{action: "quality_size.updated", targetType: "quality_size", targetID: id, outcome: auditevent.OutcomeOk}); err != nil {
-			return err
-		}
-		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "quality_size", "qualityId": id})
+		return audit.record(auditRecord{action: "quality_size.updated", targetType: "quality_size", targetID: id, outcome: auditevent.OutcomeOk})
 	})
 	return qualitySizeBody(id, def), err
+}
+
+const invalidQualityMaximum = "Maximum must be positive and at least the minimum and preferred sizes."
+
+// invalidQualitySize says why a size definition is refused, or "".
+func invalidQualitySize(def evaluate.SizeDefinition) string {
+	validRate := func(n float64) bool { return !math.IsNaN(n) && n >= 0 && n <= 1e6 }
+	if def.Max != nil && (!validRate(*def.Max) || *def.Max <= 0 || *def.Max < max(def.Min, def.Preferred)) {
+		return invalidQualityMaximum
+	}
+	if !validRate(def.Min) || !validRate(def.Preferred) || def.Preferred != 0 && def.Preferred < def.Min {
+		return "Enter valid non-negative rates. A nonzero preferred size must be at least the minimum."
+	}
+	return ""
+}
+
+// saveQualitySize writes a quality's size definition and publishes the change.
+func saveQualitySize(ctx context.Context, tx *store.Tx, id string, def evaluate.SizeDefinition) error {
+	update := tx.Catalog.QualitySize.UpdateOneID(id).SetMinMBPerMinute(def.Min).SetPreferredMBPerMinute(def.Preferred)
+	if def.Max == nil {
+		update.ClearMaxMBPerMinute()
+	} else {
+		update.SetMaxMBPerMinute(*def.Max)
+	}
+	if _, err := update.Save(ctx); ent.IsNotFound(err) {
+		if err := tx.Catalog.QualitySize.Create().SetID(id).SetMinMBPerMinute(def.Min).SetPreferredMBPerMinute(def.Preferred).SetNillableMaxMBPerMinute(def.Max).Exec(ctx); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "quality_size", "qualityId": id})
 }

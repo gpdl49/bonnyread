@@ -23,7 +23,9 @@
             <strong>{scheme.name}</strong>
             {#if scheme.builtin}<span class="pill">Built-in · read-only</span>{/if}
             {#if scheme.id === naming.assignedId}<span class="pill" data-tone="good">Library root</span>{/if}
-            {#if scheme.sourcePreset}<span class="pill">From Radarr</span>{/if}
+            {#if scheme.sourcePreset}
+              <span class="pill">{scheme.sourcePreset.source === 'profile_database_preset' ? 'From a preset' : 'From Radarr'}</span>
+            {/if}
             {#if !scheme.builtin}<span class="subtle">Version {scheme.version}</span>{/if}
           </div>
           <dl class="facts">
@@ -36,8 +38,12 @@
             <dt>Illegal</dt><dd>{illegalModeLabels[scheme.options.illegalMode]}</dd>
             {#if scheme.sourcePreset}
               <dt>Source</dt>
-              <dd>Radarr{scheme.sourcePreset.appVersion ? ` v${scheme.sourcePreset.appVersion}` : ''}{scheme.sourcePreset.originHost
-                ? ` · ${scheme.sourcePreset.originHost}` : ''} · captured {time(scheme.sourcePreset.capturedAt)}</dd>
+              <dd>{#if scheme.sourcePreset.source === 'profile_database_preset'}
+                Preset {scheme.sourcePreset.presetName} · applied {time(scheme.sourcePreset.capturedAt)}
+              {:else}
+                Radarr{scheme.sourcePreset.appVersion ? ` v${scheme.sourcePreset.appVersion}` : ''}{scheme.sourcePreset.originHost
+                  ? ` · ${scheme.sourcePreset.originHost}` : ''} · captured {time(scheme.sourcePreset.capturedAt)}
+              {/if}</dd>
             {/if}
           </dl>
           <div class="scheme-actions">

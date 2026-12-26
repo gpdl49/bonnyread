@@ -308,6 +308,13 @@ func namingSchemeResource(row *ent.NamingScheme) gen.NamingScheme {
 		if source.AppVersion != "" {
 			scheme.SourcePreset.AppVersion = &source.AppVersion
 		}
+		if source.Database != "" {
+			scheme.SourcePreset.Database, scheme.SourcePreset.PresetName = &source.Database, &source.PresetName
+			scheme.SourcePreset.EntityId = &source.EntityID
+		}
+		if source.Commit != "" {
+			scheme.SourcePreset.Commit = &source.Commit
+		}
 		if captured, err := time.Parse(time.RFC3339Nano, source.CapturedAt); err == nil {
 			scheme.SourcePreset.CapturedAt = &captured
 		}
