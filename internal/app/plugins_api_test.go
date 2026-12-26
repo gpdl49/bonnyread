@@ -43,7 +43,9 @@ func TestPluginAdminAPI(t *testing.T) {
 	}
 
 	signer := plugintest.NewSigner(t)
-	pkg := plugintest.Package(t, plugintest.Manifest("example.api", "1.0.0", nil), plugintest.MinimalWASM, &signer)
+	pkg := plugintest.Package(t, plugintest.Manifest("example.api", "1.0.0", map[string]string{
+		"quotas": `[{"name":"searches","per":"day","limit_from_setting":"search_cap"}]`,
+	}), plugintest.MinimalWASM, &signer)
 
 	// No trust key yet: refused under the default signed policy.
 	if code, body := send("POST", "/api/v1/plugins", "application/octet-stream", pkg); code != 403 || body["code"] != "forbidden" {
@@ -71,8 +73,19 @@ func TestPluginAdminAPI(t *testing.T) {
 	if code, body := send("POST", "/api/v1/plugins/"+id+"/enable", "", nil); code != 409 || body["code"] != "conflict" {
 		t.Fatalf("enable before approval: %d %v", code, body)
 	}
-	if code, body := send("POST", "/api/v1/plugins/"+id+"/approve", "application/json", []byte(`{}`)); code != 200 || body["enabled"] != true || body["approved"] != true {
+	quotas, _ := plugin["quotaSettings"].([]any)
+	if len(quotas) != 1 || quotas[0].(map[string]any)["setting"] != "search_cap" || quotas[0].(map[string]any)["per"] != "day" {
+		t.Fatalf("quota settings: %v", plugin["quotaSettings"])
+	}
+	if code, body := send("POST", "/api/v1/plugins/"+id+"/approve", "application/json", []byte(`{}`)); code != 422 {
+		t.Fatalf("approve without the quota setting: %d %v", code, body)
+	}
+	code, body = send("POST", "/api/v1/plugins/"+id+"/approve", "application/json", []byte(`{"quotaSettings":{"search_cap":40}}`))
+	if code != 200 || body["enabled"] != true || body["approved"] != true {
 		t.Fatalf("approve: %d %v", code, body)
+	}
+	if q := body["quotaSettings"].([]any)[0].(map[string]any); q["value"] != float64(40) {
+		t.Fatalf("approved quota value: %v", q)
 	}
 	if code, body := send("GET", "/api/v1/plugins", "", nil); code != 200 || body["policy"] != "signed" || len(body["plugins"].([]any)) != 1 {
 		t.Fatalf("list: %d %v", code, body)

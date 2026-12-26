@@ -3927,6 +3927,16 @@ export interface components {
             privateNetworks: boolean;
             memoryMiB: number;
             credentials: string[];
+            /** @description Quotas declared with limit_from_setting. Approve must give each setting a value. */
+            quotaSettings?: components["schemas"]["PluginQuotaSetting"][];
+        };
+        PluginQuotaSetting: {
+            setting: string;
+            quota: string;
+            /** @description The quota window: second, minute, hour, day, week or month. */
+            per: string;
+            /** @description The approved value, once approved. */
+            value?: number;
         };
         PluginPendingGrants: {
             changes: components["schemas"]["PluginGrantChange"][];

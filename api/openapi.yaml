@@ -7827,6 +7827,30 @@ components:
           type: array
           items:
             type: string
+        quotaSettings:
+          type: array
+          description: Quotas declared with limit_from_setting. Approve must give each setting a value.
+          items:
+            $ref: '#/components/schemas/PluginQuotaSetting'
+    PluginQuotaSetting:
+      type: object
+      additionalProperties: false
+      required:
+        - setting
+        - quota
+        - per
+      properties:
+        setting:
+          type: string
+        quota:
+          type: string
+        per:
+          type: string
+          description: 'The quota window: second, minute, hour, day, week or month.'
+        value:
+          type: integer
+          minimum: 1
+          description: The approved value, once approved.
     PluginPendingGrants:
       type: object
       additionalProperties: false
