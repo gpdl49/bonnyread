@@ -447,7 +447,10 @@ func TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines(t *testing.T) {
 	upgraded := catalogSnapshot(t, ctx, reference.State.DB)
 	requirePopulated(t, "upgraded SQLite", upgraded, populatedDomainTables)
 	olderDB := postgresDB(t, ctx, olderTarget)
-	compareSnapshots(t, "copy from older SQLite", upgraded, catalogSnapshot(t, ctx, olderDB), nil)
+	// The copy upgrades its own scratch snapshot, so rows that migrations
+	// after the base seed carry that run's clock.
+	seededClock := migrationSeedClockColumns()
+	compareSnapshots(t, "copy from older SQLite", upgraded, catalogSnapshot(t, ctx, olderDB), seededClock)
 	var nextRequest int64
 	if err := olderDB.QueryRowContext(ctx, "SELECT nextval(pg_get_serial_sequence('intents', 'id'))").Scan(&nextRequest); err != nil || nextRequest <= 650 {
 		t.Fatalf("next request ID after copy from %s = %d (%v), want above the deleted 650", populatedBaseVersion, nextRequest, err)
@@ -464,7 +467,6 @@ func TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines(t *testing.T) {
 	if err := migrateCatalogDialect(ctx, migratedDB, dialect.Postgres, ""); err != nil {
 		t.Fatalf("upgrade populated PostgreSQL: %v", err)
 	}
-	seededClock := migrationSeedClockColumns()
 	compareSnapshots(t, "PostgreSQL upgrade", upgraded, catalogSnapshot(t, ctx, migratedDB), seededClock)
 
 	// 3. Rows that need newer tables and columns, then db copy at the
