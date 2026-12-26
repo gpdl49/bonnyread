@@ -40,7 +40,7 @@ func (ReleaseDecision) Fields() []ent.Field {
 		field.String("indexer_id").NotEmpty().Immutable(),
 		field.String("title").NotEmpty().Immutable(),
 		field.Enum("target_kind").Values("slot", "rule").Immutable(),
-		field.Int("movie_id").Positive().Immutable(),
+		field.Int64("item_id").Positive().Immutable(),
 		field.String("slot").NotEmpty().Immutable(),
 		field.Int64("rule_id").Optional().Nillable().Immutable(),
 		field.Ints("item_ids").Immutable(),
@@ -59,8 +59,8 @@ func (ReleaseDecision) Fields() []ent.Field {
 
 func (ReleaseDecision) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("movie_id", "slot", "created_at"),
-		index.Fields("movie_id", "id"),
+		index.Fields("item_id", "slot", "created_at"),
+		index.Fields("item_id", "id"),
 		index.Fields("release_key", "indexer_id"),
 		index.Fields("created_at"),
 	}

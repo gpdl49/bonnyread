@@ -17,10 +17,10 @@ import (
 // projected yet, for example a row an N-1 binary just wrote, or one without
 // a root folder; callers then fall back to the legacy row.
 func movieSlot(ctx context.Context, client *ent.Client, m *store.Movie) (*ent.ItemSlot, error) {
-	if m.ItemID == 0 {
+	if m.ID == 0 {
 		return nil, nil
 	}
-	slot, err := client.ItemSlot.Query().Where(itemslot.ItemIDEQ(m.ItemID),
+	slot, err := client.ItemSlot.Query().Where(itemslot.ItemIDEQ(m.ID),
 		itemslot.HasSlotDefinitionWith(slotdefinition.MediaKindEQ(slotdefinition.MediaKindMovie), slotdefinition.NameEQ(m.Slot))).
 		WithTitleSlot().Only(ctx)
 	if ent.IsNotFound(err) {

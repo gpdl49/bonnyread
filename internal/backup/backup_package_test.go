@@ -70,6 +70,26 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 		{`INSERT INTO downloads(id,movie_id,release_title,release_id,nzb_url) VALUES('d1',10,'Lanterns.2025','release-1',?)`, []any{"https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-url"}},
 		{`INSERT INTO events(type,topic,data,created_at) VALUES('fixture','fixture',?,CURRENT_TIMESTAMP)`, []any{`{"opaque":"` + syntheticSecret + `-event"}`}},
 	}
+	// Since movie_item_ids, downloads reference the movie item.
+	var itemIDs int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('downloads') WHERE name = 'item_id'`).Scan(&itemIDs); err != nil {
+		t.Fatalf("seed catalog: %v", err)
+	}
+	if itemIDs == 1 {
+		for i, command := range commands {
+			switch {
+			case strings.HasPrefix(command.sql, "INSERT INTO movies("):
+				commands[i].sql = `INSERT INTO movies(id,metadata_id,title,year,slot,item_id) VALUES(10,'synthetic:42','Lanterns',2025,'1080p',20)`
+			case strings.HasPrefix(command.sql, "INSERT INTO downloads("):
+				commands[i].sql = strings.Replace(strings.Replace(command.sql, "movie_id", "item_id", 1), "VALUES('d1',10,", "VALUES('d1',20,", 1)
+			}
+		}
+		commands = append([]struct {
+			sql  string
+			args []any
+		}{{`INSERT INTO items(id,created_at,updated_at,kind,title,clean_title,sort_key,catalog_state)
+			VALUES(20,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'movie','Lanterns','lanterns',0,'complete')`, nil}}, commands...)
+	}
 	// Older-schema fixtures predate the torrent client table.
 	var torrentClients int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'torrent_clients'`).Scan(&torrentClients); err != nil {

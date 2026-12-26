@@ -11,7 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
@@ -23,7 +23,7 @@ type PendingGrabQuery struct {
 	order      []pendinggrab.OrderOption
 	inters     []Interceptor
 	predicates []predicate.PendingGrab
-	withMovie  *MovieQuery
+	withItem   *ItemQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -60,9 +60,9 @@ func (_q *PendingGrabQuery) Order(o ...pendinggrab.OrderOption) *PendingGrabQuer
 	return _q
 }
 
-// QueryMovie chains the current query on the "movie" edge.
-func (_q *PendingGrabQuery) QueryMovie() *MovieQuery {
-	query := (&MovieClient{config: _q.config}).Query()
+// QueryItem chains the current query on the "item" edge.
+func (_q *PendingGrabQuery) QueryItem() *ItemQuery {
+	query := (&ItemClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -73,8 +73,8 @@ func (_q *PendingGrabQuery) QueryMovie() *MovieQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(pendinggrab.Table, pendinggrab.FieldID, selector),
-			sqlgraph.To(movie.Table, movie.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, pendinggrab.MovieTable, pendinggrab.MovieColumn),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pendinggrab.ItemTable, pendinggrab.ItemColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -274,21 +274,21 @@ func (_q *PendingGrabQuery) Clone() *PendingGrabQuery {
 		order:      append([]pendinggrab.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.PendingGrab{}, _q.predicates...),
-		withMovie:  _q.withMovie.Clone(),
+		withItem:   _q.withItem.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
 	}
 }
 
-// WithMovie tells the query-builder to eager-load the nodes that are connected to
-// the "movie" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *PendingGrabQuery) WithMovie(opts ...func(*MovieQuery)) *PendingGrabQuery {
-	query := (&MovieClient{config: _q.config}).Query()
+// WithItem tells the query-builder to eager-load the nodes that are connected to
+// the "item" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PendingGrabQuery) WithItem(opts ...func(*ItemQuery)) *PendingGrabQuery {
+	query := (&ItemClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withMovie = query
+	_q.withItem = query
 	return _q
 }
 
@@ -298,12 +298,12 @@ func (_q *PendingGrabQuery) WithMovie(opts ...func(*MovieQuery)) *PendingGrabQue
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.PendingGrab.Query().
-//		GroupBy(pendinggrab.FieldMovieID).
+//		GroupBy(pendinggrab.FieldItemID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *PendingGrabQuery) GroupBy(field string, fields ...string) *PendingGrabGroupBy {
@@ -321,11 +321,11 @@ func (_q *PendingGrabQuery) GroupBy(field string, fields ...string) *PendingGrab
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //	}
 //
 //	client.PendingGrab.Query().
-//		Select(pendinggrab.FieldMovieID).
+//		Select(pendinggrab.FieldItemID).
 //		Scan(ctx, &v)
 func (_q *PendingGrabQuery) Select(fields ...string) *PendingGrabSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -371,7 +371,7 @@ func (_q *PendingGrabQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 		nodes       = []*PendingGrab{}
 		_spec       = _q.querySpec()
 		loadedTypes = [1]bool{
-			_q.withMovie != nil,
+			_q.withItem != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -392,20 +392,20 @@ func (_q *PendingGrabQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
-	if query := _q.withMovie; query != nil {
-		if err := _q.loadMovie(ctx, query, nodes, nil,
-			func(n *PendingGrab, e *Movie) { n.Edges.Movie = e }); err != nil {
+	if query := _q.withItem; query != nil {
+		if err := _q.loadItem(ctx, query, nodes, nil,
+			func(n *PendingGrab, e *Item) { n.Edges.Item = e }); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
 }
 
-func (_q *PendingGrabQuery) loadMovie(ctx context.Context, query *MovieQuery, nodes []*PendingGrab, init func(*PendingGrab), assign func(*PendingGrab, *Movie)) error {
-	ids := make([]int, 0, len(nodes))
-	nodeids := make(map[int][]*PendingGrab)
+func (_q *PendingGrabQuery) loadItem(ctx context.Context, query *ItemQuery, nodes []*PendingGrab, init func(*PendingGrab), assign func(*PendingGrab, *Item)) error {
+	ids := make([]int64, 0, len(nodes))
+	nodeids := make(map[int64][]*PendingGrab)
 	for i := range nodes {
-		fk := nodes[i].MovieID
+		fk := nodes[i].ItemID
 		if _, ok := nodeids[fk]; !ok {
 			ids = append(ids, fk)
 		}
@@ -414,7 +414,7 @@ func (_q *PendingGrabQuery) loadMovie(ctx context.Context, query *MovieQuery, no
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(movie.IDIn(ids...))
+	query.Where(item.IDIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -422,7 +422,7 @@ func (_q *PendingGrabQuery) loadMovie(ctx context.Context, query *MovieQuery, no
 	for _, n := range neighbors {
 		nodes, ok := nodeids[n.ID]
 		if !ok {
-			return fmt.Errorf(`unexpected foreign-key "movie_id" returned %v`, n.ID)
+			return fmt.Errorf(`unexpected foreign-key "item_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -456,8 +456,8 @@ func (_q *PendingGrabQuery) querySpec() *sqlgraph.QuerySpec {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
-		if _q.withMovie != nil {
-			_spec.Node.AddColumnOnce(pendinggrab.FieldMovieID)
+		if _q.withItem != nil {
+			_spec.Node.AddColumnOnce(pendinggrab.FieldItemID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

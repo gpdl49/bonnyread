@@ -117,7 +117,7 @@ func TestEvaluationUpgradeFrom6a2d30e(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := upgraded.Catalog.ReleaseDecision.Create().SetReleaseKey("new-release").SetIndexerID("fixture").SetTitle("Synthetic").
-		SetTargetKind(releasedecision.TargetKindSlot).SetMovieID(7).SetSlot("1080p").SetItemIds([]int{7}).SetGainItemIds([]int{}).
+		SetTargetKind(releasedecision.TargetKindSlot).SetItemID(7).SetSlot("1080p").SetItemIds([]int{7}).SetGainItemIds([]int{}).
 		SetVerdict(releasedecision.VerdictReject).SetCodes([]string{"SizeOutOfRange"}).SetParams([]model.EvaluationFinding{}).
 		SetProfileGen(1).SetLibraryGen(0).SetSource(releasedecision.SourceSearch).Exec(ctx); err != nil {
 		t.Fatal(err)

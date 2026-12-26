@@ -45,9 +45,9 @@ func (_c *ReleaseDecisionCreate) SetTargetKind(v releasedecision.TargetKind) *Re
 	return _c
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_c *ReleaseDecisionCreate) SetMovieID(v int) *ReleaseDecisionCreate {
-	_c.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_c *ReleaseDecisionCreate) SetItemID(v int64) *ReleaseDecisionCreate {
+	_c.mutation.SetItemID(v)
 	return _c
 }
 
@@ -234,12 +234,12 @@ func (_c *ReleaseDecisionCreate) check() error {
 			return &ValidationError{Name: "target_kind", err: fmt.Errorf(`ent: validator failed for field "ReleaseDecision.target_kind": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.MovieID(); !ok {
-		return &ValidationError{Name: "movie_id", err: errors.New(`ent: missing required field "ReleaseDecision.movie_id"`)}
+	if _, ok := _c.mutation.ItemID(); !ok {
+		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "ReleaseDecision.item_id"`)}
 	}
-	if v, ok := _c.mutation.MovieID(); ok {
-		if err := releasedecision.MovieIDValidator(v); err != nil {
-			return &ValidationError{Name: "movie_id", err: fmt.Errorf(`ent: validator failed for field "ReleaseDecision.movie_id": %w`, err)}
+	if v, ok := _c.mutation.ItemID(); ok {
+		if err := releasedecision.ItemIDValidator(v); err != nil {
+			return &ValidationError{Name: "item_id", err: fmt.Errorf(`ent: validator failed for field "ReleaseDecision.item_id": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Slot(); !ok {
@@ -345,9 +345,9 @@ func (_c *ReleaseDecisionCreate) createSpec() (*ReleaseDecision, *sqlgraph.Creat
 		_spec.SetField(releasedecision.FieldTargetKind, field.TypeEnum, value)
 		_node.TargetKind = value
 	}
-	if value, ok := _c.mutation.MovieID(); ok {
-		_spec.SetField(releasedecision.FieldMovieID, field.TypeInt, value)
-		_node.MovieID = value
+	if value, ok := _c.mutation.ItemID(); ok {
+		_spec.SetField(releasedecision.FieldItemID, field.TypeInt64, value)
+		_node.ItemID = value
 	}
 	if value, ok := _c.mutation.Slot(); ok {
 		_spec.SetField(releasedecision.FieldSlot, field.TypeString, value)

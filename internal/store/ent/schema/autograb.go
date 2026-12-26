@@ -67,7 +67,7 @@ type GrabSlot struct{ ent.Schema }
 
 func (GrabSlot) Fields() []ent.Field {
 	return []ent.Field{
-		field.Int("movie_id").Positive().Immutable(),
+		field.Int64("item_id").Positive().Immutable(),
 		field.String("slot").NotEmpty().Immutable(),
 		field.Int64("version").Positive().Default(1),
 	}
@@ -75,13 +75,13 @@ func (GrabSlot) Fields() []ent.Field {
 
 func (GrabSlot) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.To("movie", Movie.Type).Field("movie_id").Unique().Required().Immutable().
+		edge.To("item", Item.Type).Field("item_id").Unique().Required().Immutable().
 			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 
 func (GrabSlot) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("movie_id", "slot").Unique()}
+	return []ent.Index{index.Fields("item_id", "slot").Unique()}
 }
 
 // PendingGrab is a persisted hold (EVL-077): a deferred candidate waiting
@@ -93,7 +93,7 @@ type PendingGrab struct{ ent.Schema }
 func (PendingGrab) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
-		field.Int("movie_id").Positive().Immutable(),
+		field.Int64("item_id").Positive().Immutable(),
 		field.String("slot").NotEmpty().Immutable(),
 		// release_key is the stored result ID ("managed:<indexer>:<key>").
 		field.String("release_key").NotEmpty().Immutable(),
@@ -115,14 +115,14 @@ func (PendingGrab) Fields() []ent.Field {
 
 func (PendingGrab) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.To("movie", Movie.Type).Field("movie_id").Unique().Required().Immutable().
+		edge.To("item", Item.Type).Field("item_id").Unique().Required().Immutable().
 			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 
 func (PendingGrab) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("movie_id", "slot", "release_key").Unique(),
+		index.Fields("item_id", "slot", "release_key").Unique(),
 		index.Fields("due_at"),
 	}
 }
@@ -137,7 +137,7 @@ type GrabDecision struct{ ent.Schema }
 func (GrabDecision) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
-		field.Int("movie_id").Positive().Immutable(),
+		field.Int64("item_id").Positive().Immutable(),
 		field.String("slot").NotEmpty().Immutable(),
 		field.String("release_key").NotEmpty().Immutable(),
 		field.String("indexer_id").Immutable(),
@@ -161,14 +161,14 @@ func (GrabDecision) Fields() []ent.Field {
 
 func (GrabDecision) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.To("movie", Movie.Type).Field("movie_id").Unique().Required().Immutable().
+		edge.To("item", Item.Type).Field("item_id").Unique().Required().Immutable().
 			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 
 func (GrabDecision) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("movie_id", "slot", "created_at"),
+		index.Fields("item_id", "slot", "created_at"),
 		index.Fields("release_key"),
 		index.Fields("created_at"),
 	}

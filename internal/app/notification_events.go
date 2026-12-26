@@ -66,7 +66,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if source.Subject.Kind != "movie" {
 		return false, nil
 	}
-	id, err := strconv.Atoi(source.Subject.ID)
+	id, err := strconv.ParseInt(source.Subject.ID, 10, 64)
 	if err != nil {
 		return false, err
 	}
@@ -86,7 +86,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 }
 
 func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason string, file *ent.CatalogFile) error {
-	item := strconv.Itoa(row.MovieID)
+	item := strconv.FormatInt(row.ItemID, 10)
 	data := map[string]any{
 		"downloadId": row.ID, "releaseTitle": row.ReleaseTitle,
 		"targets": []map[string]string{{"itemId": item, "slot": Slot}},

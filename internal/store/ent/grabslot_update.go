@@ -87,8 +87,8 @@ func (_u *GrabSlotUpdate) check() error {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "GrabSlot.version": %w`, err)}
 		}
 	}
-	if _u.mutation.MovieCleared() && len(_u.mutation.MovieIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "GrabSlot.movie"`)
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "GrabSlot.item"`)
 	}
 	return nil
 }
@@ -204,8 +204,8 @@ func (_u *GrabSlotUpdateOne) check() error {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "GrabSlot.version": %w`, err)}
 		}
 	}
-	if _u.mutation.MovieCleared() && len(_u.mutation.MovieIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "GrabSlot.movie"`)
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "GrabSlot.item"`)
 	}
 	return nil
 }

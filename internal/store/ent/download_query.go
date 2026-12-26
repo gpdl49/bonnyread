@@ -262,12 +262,12 @@ func (_q *DownloadQuery) Clone() *DownloadQuery {
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Download.Query().
-//		GroupBy(download.FieldMovieID).
+//		GroupBy(download.FieldItemID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *DownloadQuery) GroupBy(field string, fields ...string) *DownloadGroupBy {
@@ -285,11 +285,11 @@ func (_q *DownloadQuery) GroupBy(field string, fields ...string) *DownloadGroupB
 // Example:
 //
 //	var v []struct {
-//		MovieID int `json:"movie_id,omitempty"`
+//		ItemID int64 `json:"item_id,omitempty"`
 //	}
 //
 //	client.Download.Query().
-//		Select(download.FieldMovieID).
+//		Select(download.FieldItemID).
 //		Scan(ctx, &v)
 func (_q *DownloadQuery) Select(fields ...string) *DownloadSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

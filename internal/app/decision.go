@@ -73,21 +73,21 @@ func writeReleaseDecision(ctx context.Context, tx *store.Tx, movie *store.Movie,
 	}
 	if release.Accepted {
 		verdict = releasedecision.VerdictAccept
-		gain = append(gain, movie.ID)
+		gain = append(gain, int(movie.ID))
 	}
 	if downloadID != nil {
 		verdict = releasedecision.VerdictGrabbed
 	}
 	return tx.Catalog.ReleaseDecision.Create().SetReleaseKey(identity.key).SetIndexerID(identity.indexer).
-		SetTitle(release.Title).SetTargetKind(releasedecision.TargetKindSlot).SetMovieID(movie.ID).SetSlot(movie.Slot).
-		SetItemIds([]int{movie.ID}).SetGainItemIds(gain).SetVerdict(verdict).SetCodes(codes).SetParams(findings).
+		SetTitle(release.Title).SetTargetKind(releasedecision.TargetKindSlot).SetItemID(movie.ID).SetSlot(movie.Slot).
+		SetItemIds([]int{int(movie.ID)}).SetGainItemIds(gain).SetVerdict(verdict).SetCodes(codes).SetParams(findings).
 		SetRankKey(rankKey).SetProfileGen(release.ProfileGeneration).SetLibraryGen(release.LibraryGeneration).
 		SetNillableDownloadID(downloadID).SetSource(source).Exec(ctx)
 }
 
 func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params gen.ListReleaseDecisionsParams) (gen.ReleaseDecisionPage, error) {
 	body := gen.ReleaseDecisionPage{Items: []gen.ReleaseDecision{}, NextCursor: nullable.NewNullNullable[string]()}
-	id, err := strconv.Atoi(itemID)
+	id, err := strconv.ParseInt(itemID, 10, 64)
 	if err != nil || id <= 0 {
 		return body, problem(http.StatusNotFound, "not_found", "Movie not found")
 	}
@@ -103,7 +103,7 @@ func (app *App) ListReleaseDecisions(ctx context.Context, itemID string, params 
 		limit = 50
 	}
 	query := app.store.Catalog.ReleaseDecision.Query().
-		Where(releasedecision.MovieIDEQ(id), releasedecision.CreatedAtGT(time.Now().UTC().Add(-decisionRetention))).
+		Where(releasedecision.ItemIDEQ(movie.ID), releasedecision.CreatedAtGT(time.Now().UTC().Add(-decisionRetention))).
 		Order(ent.Desc(releasedecision.FieldID)).Limit(limit + 1)
 	prefix := fmt.Sprintf("release-decisions:%d:", id)
 	if params.Cursor != nil {

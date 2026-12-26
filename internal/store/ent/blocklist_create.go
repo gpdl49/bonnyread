@@ -72,16 +72,16 @@ func (_c *BlocklistCreate) SetReason(v string) *BlocklistCreate {
 	return _c
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_c *BlocklistCreate) SetMovieID(v int) *BlocklistCreate {
-	_c.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_c *BlocklistCreate) SetItemID(v int64) *BlocklistCreate {
+	_c.mutation.SetItemID(v)
 	return _c
 }
 
-// SetNillableMovieID sets the "movie_id" field if the given value is not nil.
-func (_c *BlocklistCreate) SetNillableMovieID(v *int) *BlocklistCreate {
+// SetNillableItemID sets the "item_id" field if the given value is not nil.
+func (_c *BlocklistCreate) SetNillableItemID(v *int64) *BlocklistCreate {
 	if v != nil {
-		_c.SetMovieID(*v)
+		_c.SetItemID(*v)
 	}
 	return _c
 }
@@ -280,9 +280,9 @@ func (_c *BlocklistCreate) createSpec() (*Blocklist, *sqlgraph.CreateSpec) {
 		_spec.SetField(blocklist.FieldReason, field.TypeString, value)
 		_node.Reason = value
 	}
-	if value, ok := _c.mutation.MovieID(); ok {
-		_spec.SetField(blocklist.FieldMovieID, field.TypeInt, value)
-		_node.MovieID = &value
+	if value, ok := _c.mutation.ItemID(); ok {
+		_spec.SetField(blocklist.FieldItemID, field.TypeInt64, value)
+		_node.ItemID = &value
 	}
 	if value, ok := _c.mutation.DownloadID(); ok {
 		_spec.SetField(blocklist.FieldDownloadID, field.TypeString, value)

@@ -53,9 +53,9 @@ func IDLTE(id int) predicate.GrabSlot {
 	return predicate.GrabSlot(sql.FieldLTE(FieldID, id))
 }
 
-// MovieID applies equality check predicate on the "movie_id" field. It's identical to MovieIDEQ.
-func MovieID(v int) predicate.GrabSlot {
-	return predicate.GrabSlot(sql.FieldEQ(FieldMovieID, v))
+// ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
+func ItemID(v int64) predicate.GrabSlot {
+	return predicate.GrabSlot(sql.FieldEQ(FieldItemID, v))
 }
 
 // Slot applies equality check predicate on the "slot" field. It's identical to SlotEQ.
@@ -68,24 +68,24 @@ func Version(v int64) predicate.GrabSlot {
 	return predicate.GrabSlot(sql.FieldEQ(FieldVersion, v))
 }
 
-// MovieIDEQ applies the EQ predicate on the "movie_id" field.
-func MovieIDEQ(v int) predicate.GrabSlot {
-	return predicate.GrabSlot(sql.FieldEQ(FieldMovieID, v))
+// ItemIDEQ applies the EQ predicate on the "item_id" field.
+func ItemIDEQ(v int64) predicate.GrabSlot {
+	return predicate.GrabSlot(sql.FieldEQ(FieldItemID, v))
 }
 
-// MovieIDNEQ applies the NEQ predicate on the "movie_id" field.
-func MovieIDNEQ(v int) predicate.GrabSlot {
-	return predicate.GrabSlot(sql.FieldNEQ(FieldMovieID, v))
+// ItemIDNEQ applies the NEQ predicate on the "item_id" field.
+func ItemIDNEQ(v int64) predicate.GrabSlot {
+	return predicate.GrabSlot(sql.FieldNEQ(FieldItemID, v))
 }
 
-// MovieIDIn applies the In predicate on the "movie_id" field.
-func MovieIDIn(vs ...int) predicate.GrabSlot {
-	return predicate.GrabSlot(sql.FieldIn(FieldMovieID, vs...))
+// ItemIDIn applies the In predicate on the "item_id" field.
+func ItemIDIn(vs ...int64) predicate.GrabSlot {
+	return predicate.GrabSlot(sql.FieldIn(FieldItemID, vs...))
 }
 
-// MovieIDNotIn applies the NotIn predicate on the "movie_id" field.
-func MovieIDNotIn(vs ...int) predicate.GrabSlot {
-	return predicate.GrabSlot(sql.FieldNotIn(FieldMovieID, vs...))
+// ItemIDNotIn applies the NotIn predicate on the "item_id" field.
+func ItemIDNotIn(vs ...int64) predicate.GrabSlot {
+	return predicate.GrabSlot(sql.FieldNotIn(FieldItemID, vs...))
 }
 
 // SlotEQ applies the EQ predicate on the "slot" field.
@@ -193,21 +193,21 @@ func VersionLTE(v int64) predicate.GrabSlot {
 	return predicate.GrabSlot(sql.FieldLTE(FieldVersion, v))
 }
 
-// HasMovie applies the HasEdge predicate on the "movie" edge.
-func HasMovie() predicate.GrabSlot {
+// HasItem applies the HasEdge predicate on the "item" edge.
+func HasItem() predicate.GrabSlot {
 	return predicate.GrabSlot(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, MovieTable, MovieColumn),
+			sqlgraph.Edge(sqlgraph.M2O, false, ItemTable, ItemColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasMovieWith applies the HasEdge predicate on the "movie" edge with a given conditions (other predicates).
-func HasMovieWith(preds ...predicate.Movie) predicate.GrabSlot {
+// HasItemWith applies the HasEdge predicate on the "item" edge with a given conditions (other predicates).
+func HasItemWith(preds ...predicate.Item) predicate.GrabSlot {
 	return predicate.GrabSlot(func(s *sql.Selector) {
-		step := newMovieStep()
+		step := newItemStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

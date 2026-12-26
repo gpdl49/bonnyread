@@ -75,7 +75,7 @@ func TestProjectMovies(t *testing.T) {
 
 		monitored := c.Movie.Create().SetMetadataID("tmdb:7").SetTitle("Synthetic Movie").SetYear(2024).SetSlot("1080p").
 			SetExternalIds([]string{"tmdb:7", "imdb:tt0000007"}).SaveX(ctx)
-		c.Download.Create().SetID("d1").SetMovieID(monitored.ID).SetReleaseTitle("Synthetic.Movie.2024").
+		c.Download.Create().SetID("d1").SetItemID(requested.ID).SetReleaseTitle("Synthetic.Movie.2024").
 			SetReleaseID("r1").SetNzbURL("https://indexer.invalid/r1").ExecX(ctx)
 		adopted := c.Movie.Create().SetMetadataID("library:tmdb:8").SetTitle("Adopted Movie").SetYear(2020).SetSlot("720p").
 			SetSlotPath("/library/adopted/Adopted Movie (2020)").SetExternalIds([]string{"tmdb:8"}).SaveX(ctx)
@@ -140,13 +140,13 @@ func TestProjectMovies(t *testing.T) {
 
 		// The catalog view reads the item, ids and slots, not the legacy row.
 		view, err := MonitoredMovie(ctx, c)
-		if err != nil || view.ID != monitored.ID || view.ItemID != requested.ID || view.Title != "Synthetic Movie" ||
+		if err != nil || view.ID != requested.ID || view.AnchorID != monitored.ID || view.Title != "Synthetic Movie" ||
 			view.Year != 2024 || view.MetadataID != "tmdb:7" || view.Slot != "1080p" || !view.Monitored || view.SlotPath != "" ||
 			view.RootID != "movies" || view.Folder != "Synthetic Movie (2024)" || view.ItemSlotID != slot.ID ||
 			strings.Join(view.ExternalIds, ",") != "tmdb:7,imdb:tt0000007" {
 			t.Errorf("monitored view = %+v, %v", view, err)
 		}
-		view, err = MovieByID(ctx, c, adopted.ID)
+		view, err = MovieByID(ctx, c, *adopted.ItemID)
 		if err != nil || view.Monitored || view.MetadataID != "library:tmdb:8" || view.Slot != "720p" ||
 			view.SlotPath != filepath.Join("/library/adopted", "Adopted Movie (2020)") || view.Folder != "Adopted Movie (2020)" {
 			t.Errorf("adopted view = %+v, %v", view, err)
@@ -169,14 +169,14 @@ func TestProjectMovies(t *testing.T) {
 		// links it and covers the slot.
 		var added *ent.CatalogFile
 		if err := s.Transact(ctx, func(tx *Tx) (err error) {
-			added, err = AddMovieFile(ctx, tx, monitored.ID, MovieFileInput{
+			added, err = AddMovieFile(ctx, tx, requested.ID, MovieFileInput{
 				RootID: "movies", Path: "Synthetic Movie (2024)/movie.mkv", SizeBytes: 42, MtimeNs: 7,
 				Source: catalogfile.SourceImport,
 			})
 			if err != nil {
 				return err
 			}
-			_, err = MovieFilesChanged(ctx, tx, monitored.ID)
+			_, err = MovieFilesChanged(ctx, tx, requested.ID)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -191,7 +191,7 @@ func TestProjectMovies(t *testing.T) {
 		if !c.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(added.ID), catalogfilelink.ItemSlotIDEQ(slot.ID)).ExistX(ctx) {
 			t.Error("imported file is not linked to the item slot")
 		}
-		files, err := MovieFilesOf(ctx, c, monitored.ID)
+		files, err := MovieFilesOf(ctx, c, requested.ID)
 		if err != nil || len(files) != 1 || files[0].ID != added.ID {
 			t.Errorf("MovieFilesOf = %+v, %v", files, err)
 		}
@@ -199,14 +199,14 @@ func TestProjectMovies(t *testing.T) {
 		if err != nil || len(all) != 2 {
 			t.Errorf("MovieFiles = %d files, %v", len(all), err)
 		}
-		if got, err := MovieFileByID(ctx, c, added.ID); err != nil || got.MovieID != monitored.ID {
+		if got, err := MovieFileByID(ctx, c, added.ID); err != nil || got.ItemID != requested.ID {
 			t.Errorf("MovieFileByID = %+v, %v", got, err)
 		}
 
 		// Deleting the catalog file uncovers the slot.
 		c.CatalogFile.DeleteOneID(added.ID).ExecX(ctx)
 		if err := s.Transact(ctx, func(tx *Tx) error {
-			_, err := MovieFilesChanged(ctx, tx, monitored.ID)
+			_, err := MovieFilesChanged(ctx, tx, requested.ID)
 			return err
 		}); err != nil {
 			t.Fatal(err)

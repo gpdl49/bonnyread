@@ -288,7 +288,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	}
 	var args workArgs
 	err = json.Unmarshal(jobs.Jobs[0].EncodedArgs, &args)
-	if err != nil || args.Action != tvSubmitAction || args.Target != accepted.Target.Id || args.MovieID != 0 ||
+	if err != nil || args.Action != tvSubmitAction || args.Target != accepted.Target.Id || args.ItemID != 0 ||
 		args.Requester != operator.UserID || args.Owner != app.server.OwnerName {
 		t.Fatalf("incorrect job handoff: %+v %v", args, err)
 	}

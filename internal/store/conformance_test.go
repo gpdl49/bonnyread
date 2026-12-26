@@ -216,11 +216,11 @@ func checkTransaction(t *testing.T, config DatabaseConfig) {
 	db = openConformanceStoreConfig(t, ctx, t.TempDir(), worker, config)
 
 	insert := func(tx *Tx) error {
-		movie, err := tx.Catalog.Movie.Create().SetMetadataID("initial").SetTitle("Original").SetYear(2026).SetSlot("test").Save(ctx)
+		_, err := tx.Catalog.Movie.Create().SetMetadataID("initial").SetTitle("Original").SetYear(2026).SetSlot("test").Save(ctx)
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Search.Create().SetID("initial").SetMovieID(movie.ID).Exec(ctx); err != nil {
+		if err := tx.Catalog.Search.Create().SetID("initial").SetItemID(1).Exec(ctx); err != nil {
 			return err
 		}
 		if err := tx.Publish(ctx, "movies", "movie.created", "initial"); err != nil {

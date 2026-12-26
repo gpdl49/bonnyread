@@ -47,7 +47,7 @@ func TestGrabSpaceAndDecisionHistory(t *testing.T) {
 	selected := model.Release{ID: fixture.AcceptedGUID, Title: fixture.AcceptedTitle, SizeBytes: 100,
 		NZBURL: "http://fixture.invalid/get/synthetic", Protocol: model.ProtocolUsenet, Accepted: true, Matched: true}
 	const search = "synthetic-free-space-search"
-	if err := h.core.store.Catalog.Search.Create().SetID(search).SetMovieID(movie.ID).SetState("succeeded").SetReleases([]model.Release{selected}).Exec(ctx); err != nil {
+	if err := h.core.store.Catalog.Search.Create().SetID(search).SetItemID(storeMovieItem(t, h.core.store, movie.ID)).SetState("succeeded").SetReleases([]model.Release{selected}).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -147,13 +147,13 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 		ts  time.Time
 	}{{"expired", now.Add(-decisionRetention)}, {"active", now.Add(-decisionRetention + time.Second)}} {
 		err := app.store.Catalog.ReleaseDecision.Create().SetReleaseKey(row.key).SetIndexerID("synthetic").SetTitle("Synthetic").
-			SetTargetKind(releasedecision.TargetKindSlot).SetMovieID(1).SetSlot(Slot).SetItemIds([]int{1}).SetGainItemIds([]int{}).
+			SetTargetKind(releasedecision.TargetKindSlot).SetItemID(1).SetSlot(Slot).SetItemIds([]int{1}).SetGainItemIds([]int{}).
 			SetVerdict(releasedecision.VerdictReject).SetCodes([]string{}).SetParams([]model.EvaluationFinding{}).
 			SetProfileGen(0).SetLibraryGen(0).SetSource(releasedecision.SourceSearch).SetCreatedAt(row.ts).Exec(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = app.store.Catalog.GrabDecision.Create().SetMovieID(movie.ID).SetSlot(Slot).SetReleaseKey(row.key).SetIndexerID("synthetic").
+		err = app.store.Catalog.GrabDecision.Create().SetItemID(storeMovieItem(t, app.store, movie.ID)).SetSlot(Slot).SetReleaseKey(row.key).SetIndexerID("synthetic").
 			SetTitle("Synthetic").SetProtocol(string(model.ProtocolUsenet)).SetSource(grabdecision.SourceRss).
 			SetVerdict(grabdecision.VerdictRejected).SetCodes([]string{}).SetFindings([]model.EvaluationFinding{}).
 			SetSlotVersion(1).SetCreatedAt(row.ts).Exec(ctx)

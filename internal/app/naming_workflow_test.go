@@ -45,12 +45,12 @@ func TestNamingAssignmentAppliesToObservedDownload(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(marker).SetMovieID(movie.ID).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(testMovieItem(t, tx, movie.ID)).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Release title").SetReleaseID("fixture:download").SetNzbURL("http://127.0.0.1:1/example").
 			SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
 			return err
 		}
-		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", MovieID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	})
 	if err != nil {

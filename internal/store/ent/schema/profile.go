@@ -142,7 +142,7 @@ func (SlotProfile) Indexes() []ent.Index {
 
 // Blocklist is a blocklisted release identity (DLD-090, EVL-058): the
 // indexer and its release key for Usenet, with (title, size) as the fallback.
-// Matching is global; movie_id records the scope for display only.
+// Matching is global; item_id records the movie item, for display only.
 type Blocklist struct{ ent.Schema }
 
 func (Blocklist) Fields() []ent.Field {
@@ -154,7 +154,7 @@ func (Blocklist) Fields() []ent.Field {
 		field.String("title").NotEmpty().Immutable(),
 		field.Int64("size_bytes").Positive().Optional().Nillable().Immutable(),
 		field.String("reason").NotEmpty().Immutable(),
-		field.Int("movie_id").Optional().Nillable().Immutable(),
+		field.Int64("item_id").Optional().Nillable().Immutable(),
 		field.String("download_id").Optional().Nillable().Immutable(),
 		field.Time("created_at").Default(domainNow).Immutable(),
 		// Null is permanent (DLD-091).

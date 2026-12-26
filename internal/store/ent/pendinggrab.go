@@ -11,7 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 )
 
@@ -20,8 +20,8 @@ type PendingGrab struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID int64 `json:"id,omitempty"`
-	// MovieID holds the value of the "movie_id" field.
-	MovieID int `json:"movie_id,omitempty"`
+	// ItemID holds the value of the "item_id" field.
+	ItemID int64 `json:"item_id,omitempty"`
 	// Slot holds the value of the "slot" field.
 	Slot string `json:"slot,omitempty"`
 	// ReleaseKey holds the value of the "release_key" field.
@@ -58,22 +58,22 @@ type PendingGrab struct {
 
 // PendingGrabEdges holds the relations/edges for other nodes in the graph.
 type PendingGrabEdges struct {
-	// Movie holds the value of the movie edge.
-	Movie *Movie `json:"movie,omitempty"`
+	// Item holds the value of the item edge.
+	Item *Item `json:"item,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [1]bool
 }
 
-// MovieOrErr returns the Movie value or an error if the edge
+// ItemOrErr returns the Item value or an error if the edge
 // was not loaded in eager-loading, or loaded but was not found.
-func (e PendingGrabEdges) MovieOrErr() (*Movie, error) {
-	if e.Movie != nil {
-		return e.Movie, nil
+func (e PendingGrabEdges) ItemOrErr() (*Item, error) {
+	if e.Item != nil {
+		return e.Item, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: movie.Label}
+		return nil, &NotFoundError{label: item.Label}
 	}
-	return nil, &NotLoadedError{edge: "movie"}
+	return nil, &NotLoadedError{edge: "item"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -83,7 +83,7 @@ func (*PendingGrab) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case pendinggrab.FieldRelease, pendinggrab.FieldReasonParams:
 			values[i] = new([]byte)
-		case pendinggrab.FieldID, pendinggrab.FieldMovieID:
+		case pendinggrab.FieldID, pendinggrab.FieldItemID:
 			values[i] = new(sql.NullInt64)
 		case pendinggrab.FieldSlot, pendinggrab.FieldReleaseKey, pendinggrab.FieldIndexerID, pendinggrab.FieldTitle, pendinggrab.FieldSource, pendinggrab.FieldReason:
 			values[i] = new(sql.NullString)
@@ -110,11 +110,11 @@ func (_m *PendingGrab) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", value)
 			}
 			_m.ID = int64(value.Int64)
-		case pendinggrab.FieldMovieID:
+		case pendinggrab.FieldItemID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field movie_id", values[i])
+				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
-				_m.MovieID = int(value.Int64)
+				_m.ItemID = value.Int64
 			}
 		case pendinggrab.FieldSlot:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -218,9 +218,9 @@ func (_m *PendingGrab) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
-// QueryMovie queries the "movie" edge of the PendingGrab entity.
-func (_m *PendingGrab) QueryMovie() *MovieQuery {
-	return NewPendingGrabClient(_m.config).QueryMovie(_m)
+// QueryItem queries the "item" edge of the PendingGrab entity.
+func (_m *PendingGrab) QueryItem() *ItemQuery {
+	return NewPendingGrabClient(_m.config).QueryItem(_m)
 }
 
 // Update returns a builder for updating this PendingGrab.
@@ -246,8 +246,8 @@ func (_m *PendingGrab) String() string {
 	var builder strings.Builder
 	builder.WriteString("PendingGrab(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("movie_id=")
-	builder.WriteString(fmt.Sprintf("%v", _m.MovieID))
+	builder.WriteString("item_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ItemID))
 	builder.WriteString(", ")
 	builder.WriteString("slot=")
 	builder.WriteString(_m.Slot)

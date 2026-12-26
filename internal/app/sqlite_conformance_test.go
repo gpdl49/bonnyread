@@ -48,7 +48,7 @@ func TestPlatformWorkflowFollowUpDedupe(t *testing.T) {
 				if err := db.ConfigureQueue(workers); err != nil {
 					t.Fatal(err)
 				}
-				args := workArgs{Action: tc.action, MovieID: 1, Target: "same-target", Owner: "owner"}
+				args := workArgs{Action: tc.action, ItemID: 1, Target: "same-target", Owner: "owner"}
 				enqueue := func() int64 {
 					t.Helper()
 					var id int64
@@ -150,7 +150,7 @@ func TestPlatformWorkflowSelfRescheduling(t *testing.T) {
 					t.Fatal(err)
 				}
 				if err := db.Transact(ctx, func(tx *store.Tx) error {
-					_, err := app.enqueue(ctx, tx, workArgs{Action: action, MovieID: 1, Target: "download", Owner: "owner"}, 0)
+					_, err := app.enqueue(ctx, tx, workArgs{Action: action, ItemID: 1, Target: "download", Owner: "owner"}, 0)
 					return err
 				}); err != nil {
 					t.Fatal(err)

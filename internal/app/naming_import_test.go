@@ -97,17 +97,17 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 					return err
 				}
 				if scenario == "catalog conflict" {
-					if err := writeFile(ctx, tx, movie.ID, alias, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
+					if err := writeFile(ctx, tx, testMovieItem(t, tx, movie.ID), alias, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
 						return err
 					}
 				}
-				err = tx.Catalog.Download.Create().SetID(marker).SetMovieID(movie.ID).SetPhase(download.PhaseDownloading).
+				err = tx.Catalog.Download.Create().SetID(marker).SetItemID(testMovieItem(t, tx, movie.ID)).SetPhase(download.PhaseDownloading).
 					SetReleaseTitle("../Downloads/CON/Spoof (1900).mp4.exe").SetReleaseID("fixture:spoof").
 					SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx)
 				if err != nil {
 					return err
 				}
-				_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", MovieID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
+				_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
 				return err
 			})
 			if err != nil {

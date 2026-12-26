@@ -13,8 +13,8 @@ const (
 	Label = "download"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldMovieID holds the string denoting the movie_id field in the database.
-	FieldMovieID = "movie_id"
+	// FieldItemID holds the string denoting the item_id field in the database.
+	FieldItemID = "item_id"
 	// FieldItemSlotID holds the string denoting the item_slot_id field in the database.
 	FieldItemSlotID = "item_slot_id"
 	// FieldReleaseTitle holds the string denoting the release_title field in the database.
@@ -74,7 +74,7 @@ const (
 // Columns holds all SQL columns for download fields.
 var Columns = []string{
 	FieldID,
-	FieldMovieID,
+	FieldItemID,
 	FieldItemSlotID,
 	FieldReleaseTitle,
 	FieldReleaseID,
@@ -114,8 +114,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	MovieIDValidator func(int) error
+	// ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	ItemIDValidator func(int64) error
 	// ReleaseTitleValidator is a validator for the "release_title" field. It is called by the builders before save.
 	ReleaseTitleValidator func(string) error
 	// ReleaseIDValidator is a validator for the "release_id" field. It is called by the builders before save.
@@ -238,9 +238,9 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
-// ByMovieID orders the results by the movie_id field.
-func ByMovieID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMovieID, opts...).ToFunc()
+// ByItemID orders the results by the item_id field.
+func ByItemID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
 // ByItemSlotID orders the results by the item_slot_id field.

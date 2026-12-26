@@ -53,7 +53,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		if err != nil {
 			return err
 		}
-		movieByID := make(map[int]*store.Movie, len(movies))
+		movieByID := make(map[int64]*store.Movie, len(movies))
 		for _, movie := range movies {
 			movieByID[movie.ID] = movie
 		}
@@ -62,20 +62,20 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 			return err
 		}
 		type fileKey struct {
-			movieID int
+			movieID int64
 			path    string
 		}
 		journal := make(map[fileKey]*ent.Download, len(downloads))
 		for _, row := range downloads {
-			key := fileKey{row.MovieID, row.LibraryPath}
+			key := fileKey{row.ItemID, row.LibraryPath}
 			if journal[key] == nil {
 				journal[key] = row
 			}
 		}
 		invalidScheme := hasNamingErrors(namingIssues(scheme.Templates, scheme.Options))
 		for _, file := range files {
-			entry := renamePlanEntry{MediaFileId: int(file.ID), MovieId: file.MovieID, CurrentPath: filepath.ToSlash(file.Path)}
-			movie := movieByID[file.MovieID]
+			entry := renamePlanEntry{MediaFileId: int(file.ID), MovieId: int(file.ItemID), CurrentPath: filepath.ToSlash(file.Path)}
+			movie := movieByID[file.ItemID]
 			switch {
 			case valueOf(file.Source) == catalogfile.SourceLibraryImport || movie != nil && !movie.Monitored:
 				blockRename(&entry, gen.AdoptedReadOnly)
@@ -83,7 +83,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 				blockRename(&entry, gen.InvalidScheme)
 			default:
 				name, release := filepath.Base(file.Path), ""
-				if row := journal[fileKey{file.MovieID, file.Path}]; row != nil {
+				if row := journal[fileKey{file.ItemID, file.Path}]; row != nil {
 					name, release = namingDownloadInputs(row)
 				}
 				entry.ProposedPath, _ = renderMovieScheme(scheme, namingMovie(movie, release), name)
@@ -141,7 +141,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		return gen.RenamePlan{}, err
 	}
 	if !all {
-		plan.Entries = slices.DeleteFunc(plan.Entries, func(entry renamePlanEntry) bool { return !inScope[entry.MovieId] })
+		plan.Entries = slices.DeleteFunc(plan.Entries, func(entry renamePlanEntry) bool { return !inScope[int64(entry.MovieId)] })
 	}
 	return plan, nil
 }

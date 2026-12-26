@@ -329,7 +329,7 @@ func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
 	if len(jobs) == 1 {
 		f.must(json.Unmarshal(jobs[0].EncodedArgs, &args))
 	}
-	if args.Action != action || args.Target != f.row.ID || args.MovieID != 0 {
+	if args.Action != action || args.Target != f.row.ID || args.ItemID != 0 {
 		f.Fatalf("%d jobs wait with args %+v, want one %s", len(jobs), args, action)
 	}
 	// Nodes from before the TV actions work only the default queue.

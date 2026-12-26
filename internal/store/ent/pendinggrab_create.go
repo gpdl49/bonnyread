@@ -11,7 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 )
 
@@ -22,9 +22,9 @@ type PendingGrabCreate struct {
 	hooks    []Hook
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_c *PendingGrabCreate) SetMovieID(v int) *PendingGrabCreate {
-	_c.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_c *PendingGrabCreate) SetItemID(v int64) *PendingGrabCreate {
+	_c.mutation.SetItemID(v)
 	return _c
 }
 
@@ -142,9 +142,9 @@ func (_c *PendingGrabCreate) SetID(v int64) *PendingGrabCreate {
 	return _c
 }
 
-// SetMovie sets the "movie" edge to the Movie entity.
-func (_c *PendingGrabCreate) SetMovie(v *Movie) *PendingGrabCreate {
-	return _c.SetMovieID(v.ID)
+// SetItem sets the "item" edge to the Item entity.
+func (_c *PendingGrabCreate) SetItem(v *Item) *PendingGrabCreate {
+	return _c.SetItemID(v.ID)
 }
 
 // Mutation returns the PendingGrabMutation object of the builder.
@@ -194,12 +194,12 @@ func (_c *PendingGrabCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *PendingGrabCreate) check() error {
-	if _, ok := _c.mutation.MovieID(); !ok {
-		return &ValidationError{Name: "movie_id", err: errors.New(`ent: missing required field "PendingGrab.movie_id"`)}
+	if _, ok := _c.mutation.ItemID(); !ok {
+		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "PendingGrab.item_id"`)}
 	}
-	if v, ok := _c.mutation.MovieID(); ok {
-		if err := pendinggrab.MovieIDValidator(v); err != nil {
-			return &ValidationError{Name: "movie_id", err: fmt.Errorf(`ent: validator failed for field "PendingGrab.movie_id": %w`, err)}
+	if v, ok := _c.mutation.ItemID(); ok {
+		if err := pendinggrab.ItemIDValidator(v); err != nil {
+			return &ValidationError{Name: "item_id", err: fmt.Errorf(`ent: validator failed for field "PendingGrab.item_id": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Slot(); !ok {
@@ -268,8 +268,8 @@ func (_c *PendingGrabCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "PendingGrab.updated_at"`)}
 	}
-	if len(_c.mutation.MovieIDs()) == 0 {
-		return &ValidationError{Name: "movie", err: errors.New(`ent: missing required edge "PendingGrab.movie"`)}
+	if len(_c.mutation.ItemIDs()) == 0 {
+		return &ValidationError{Name: "item", err: errors.New(`ent: missing required edge "PendingGrab.item"`)}
 	}
 	return nil
 }
@@ -359,21 +359,21 @@ func (_c *PendingGrabCreate) createSpec() (*PendingGrab, *sqlgraph.CreateSpec) {
 		_spec.SetField(pendinggrab.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
-	if nodes := _c.mutation.MovieIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.ItemIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   pendinggrab.MovieTable,
-			Columns: []string{pendinggrab.MovieColumn},
+			Table:   pendinggrab.ItemTable,
+			Columns: []string{pendinggrab.ItemColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(movie.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(item.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.MovieID = nodes[0]
+		_node.ItemID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

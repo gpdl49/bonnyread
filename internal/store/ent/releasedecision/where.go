@@ -69,9 +69,9 @@ func Title(v string) predicate.ReleaseDecision {
 	return predicate.ReleaseDecision(sql.FieldEQ(FieldTitle, v))
 }
 
-// MovieID applies equality check predicate on the "movie_id" field. It's identical to MovieIDEQ.
-func MovieID(v int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldEQ(FieldMovieID, v))
+// ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
+func ItemID(v int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldEQ(FieldItemID, v))
 }
 
 // Slot applies equality check predicate on the "slot" field. It's identical to SlotEQ.
@@ -324,44 +324,44 @@ func TargetKindNotIn(vs ...TargetKind) predicate.ReleaseDecision {
 	return predicate.ReleaseDecision(sql.FieldNotIn(FieldTargetKind, vs...))
 }
 
-// MovieIDEQ applies the EQ predicate on the "movie_id" field.
-func MovieIDEQ(v int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldEQ(FieldMovieID, v))
+// ItemIDEQ applies the EQ predicate on the "item_id" field.
+func ItemIDEQ(v int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldEQ(FieldItemID, v))
 }
 
-// MovieIDNEQ applies the NEQ predicate on the "movie_id" field.
-func MovieIDNEQ(v int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldNEQ(FieldMovieID, v))
+// ItemIDNEQ applies the NEQ predicate on the "item_id" field.
+func ItemIDNEQ(v int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldNEQ(FieldItemID, v))
 }
 
-// MovieIDIn applies the In predicate on the "movie_id" field.
-func MovieIDIn(vs ...int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldIn(FieldMovieID, vs...))
+// ItemIDIn applies the In predicate on the "item_id" field.
+func ItemIDIn(vs ...int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldIn(FieldItemID, vs...))
 }
 
-// MovieIDNotIn applies the NotIn predicate on the "movie_id" field.
-func MovieIDNotIn(vs ...int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldNotIn(FieldMovieID, vs...))
+// ItemIDNotIn applies the NotIn predicate on the "item_id" field.
+func ItemIDNotIn(vs ...int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldNotIn(FieldItemID, vs...))
 }
 
-// MovieIDGT applies the GT predicate on the "movie_id" field.
-func MovieIDGT(v int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldGT(FieldMovieID, v))
+// ItemIDGT applies the GT predicate on the "item_id" field.
+func ItemIDGT(v int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldGT(FieldItemID, v))
 }
 
-// MovieIDGTE applies the GTE predicate on the "movie_id" field.
-func MovieIDGTE(v int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldGTE(FieldMovieID, v))
+// ItemIDGTE applies the GTE predicate on the "item_id" field.
+func ItemIDGTE(v int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldGTE(FieldItemID, v))
 }
 
-// MovieIDLT applies the LT predicate on the "movie_id" field.
-func MovieIDLT(v int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldLT(FieldMovieID, v))
+// ItemIDLT applies the LT predicate on the "item_id" field.
+func ItemIDLT(v int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldLT(FieldItemID, v))
 }
 
-// MovieIDLTE applies the LTE predicate on the "movie_id" field.
-func MovieIDLTE(v int) predicate.ReleaseDecision {
-	return predicate.ReleaseDecision(sql.FieldLTE(FieldMovieID, v))
+// ItemIDLTE applies the LTE predicate on the "item_id" field.
+func ItemIDLTE(v int64) predicate.ReleaseDecision {
+	return predicate.ReleaseDecision(sql.FieldLTE(FieldItemID, v))
 }
 
 // SlotEQ applies the EQ predicate on the "slot" field.

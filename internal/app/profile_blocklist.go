@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -15,7 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/model"
-	"github.com/oapi-codegen/nullable"
 )
 
 // Blocklist (EVL-058, 07-profiles §3.8.1). A failed grab blocklists the
@@ -93,7 +94,7 @@ func blocklistRelease(ctx context.Context, tx *store.Tx, row *ent.Download, reas
 	}
 	identity := identityOf(row.ReleaseID, "")
 	saved, err := tx.Catalog.Blocklist.Create().SetProtocol(protocol).SetIndexerID(identity.indexer).
-		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetMovieID(row.MovieID).
+		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetItemID(row.ItemID).
 		SetDownloadID(row.ID).SetNillableExpiresAt(blocklistExpiration(protocol, public, reason, now)).Save(ctx)
 	if err != nil {
 		return err
@@ -152,8 +153,8 @@ func (app *App) ListBlocklist(ctx context.Context, params gen.ListBlocklistParam
 		if row.IndexerID != "" {
 			entry.IndexerId = &row.IndexerID
 		}
-		if row.MovieID != nil {
-			item := strconv.Itoa(*row.MovieID)
+		if row.ItemID != nil {
+			item := strconv.FormatInt(*row.ItemID, 10)
 			entry.ItemId = &item
 		}
 		body.Items = append(body.Items, entry)

@@ -179,23 +179,23 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 		}
 		return cmp.Compare(a.ID, b.ID)
 	})
-	ids := make([]int, 0, len(files))
+	ids := make([]int64, 0, len(files))
 	for _, file := range files {
-		ids = append(ids, file.MovieID)
+		ids = append(ids, file.ItemID)
 	}
-	movies, err := store.Movies(ctx, app.store.Catalog, movie.IDIn(ids...))
+	movies, err := store.Movies(ctx, app.store.Catalog, movie.ItemIDIn(ids...))
 	if err != nil {
 		return result, err
 	}
-	byID := make(map[int]*store.Movie, len(movies))
+	byID := make(map[int64]*store.Movie, len(movies))
 	for _, m := range movies {
 		byID[m.ID] = m
 	}
 	for _, file := range files {
 		since := file.MissingSince.UTC()
-		item := gen.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path, ItemId: strconv.Itoa(file.MovieID),
+		item := gen.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path, ItemId: strconv.FormatInt(file.ItemID, 10),
 			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace)}
-		if m := byID[file.MovieID]; m != nil {
+		if m := byID[file.ItemID]; m != nil {
 			item.Title, item.Year = m.Title, m.Year
 		}
 		result.Files = append(result.Files, item)
@@ -230,9 +230,11 @@ func (app *App) ListUnmappedFiles(ctx context.Context, rootID string) (gen.Unmap
 		}
 		item := gen.UnmappedFile{RootId: row.RootID, Path: row.Path, Folder: row.Folder, Reason: gen.UnmappedFileReason(row.Reason),
 			SizeBytes: row.SizeBytes, FirstSeen: time.UnixMilli(row.FirstSeenMs).UTC()}
-		if row.MovieID != nil {
-			id := strconv.Itoa(*row.MovieID)
-			item.ItemId = &id
+		if row.ItemID != nil {
+			id := strconv.FormatInt(*row.ItemID, 10)
+			if id != "" {
+				item.ItemId = &id
+			}
 		}
 		result.Files = append(result.Files, item)
 	}

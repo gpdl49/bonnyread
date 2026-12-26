@@ -161,7 +161,7 @@ func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.Q
 // imported release identities of the movie.
 func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
 	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored}
-	downloads, err := client.Download.Query().Where(download.MovieIDEQ(movie.ID)).All(ctx)
+	downloads, err := client.Download.Query().Where(download.ItemIDEQ(movie.ID)).All(ctx)
 	if err != nil {
 		return target, err
 	}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -194,12 +193,16 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 				return problem(409, "title_exists", "This movie already exists in the library")
 			}
 		}
-		item, err := tx.Catalog.Movie.Create().SetMetadataID(metadataID).SetTitle(title).SetYear(input.Year).
+		anchor, err := tx.Catalog.Movie.Create().SetMetadataID(metadataID).SetTitle(title).SetYear(input.Year).
 			SetSlot(input.Slot).SetSlotPath(candidate.Folder).SetExternalIds(aliases).Save(ctx)
 		if err != nil {
 			return err
 		}
-		file, err := store.AddMovieFile(ctx, tx, item.ID, store.MovieFileInput{RootID: candidate.RootID, Path: candidate.Path,
+		itemID, err := store.MovieItemID(ctx, tx, anchor.ID)
+		if err != nil {
+			return err
+		}
+		file, err := store.AddMovieFile(ctx, tx, itemID, store.MovieFileInput{RootID: candidate.RootID, Path: candidate.Path,
 			SizeBytes: candidate.Size, FileKey: candidate.FileKey, CandidateID: candidate.ID,
 			Source: catalogfile.SourceLibraryImport, Transfer: catalogfile.TransferInPlace})
 		if errors.Is(err, store.ErrMovieHasNoSlot) {
@@ -215,17 +218,17 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 				return err
 			}
 		}
-		if _, err := store.MovieFilesChanged(ctx, tx, item.ID); err != nil {
+		if _, err := store.MovieFilesChanged(ctx, tx, itemID); err != nil {
 			return err
 		}
-		if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(item.ID), "created", 1); err != nil {
-			return err
-		}
-		files, err := store.MovieFilesOf(ctx, tx.Catalog, item.ID)
+		view, err := store.MovieByID(ctx, tx.Catalog, itemID)
 		if err != nil {
 			return err
 		}
-		view, err := store.MovieByID(ctx, tx.Catalog, item.ID)
+		if err := publishChange(ctx, tx, "items", "item", view.APIID(), "created", 1); err != nil {
+			return err
+		}
+		files, err := store.MovieFilesOf(ctx, tx.Catalog, itemID)
 		if err != nil {
 			return err
 		}
@@ -271,7 +274,7 @@ func repeatedAdoption(ctx context.Context, tx *store.Tx, file store.MovieFile, c
 	if file.RootFolderID != candidate.RootID || file.Path != candidate.Path || valueOf(file.FileKey) != candidate.FileKey {
 		return httpapi.Reply{}, problem(409, "conflict", "This path or file already belongs to another placement")
 	}
-	item, err := store.MovieByID(ctx, tx.Catalog, file.MovieID)
+	item, err := store.MovieByID(ctx, tx.Catalog, file.ItemID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

@@ -191,7 +191,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	} {
 		releases = append(releases, eval.searchVerdict(ctx, r.GUID, IndexerID, r))
 	}
-	if err := core.store.Catalog.Search.Create().SetID("ranked-search").SetMovieID(movie.ID).SetState(search.StateSucceeded).
+	if err := core.store.Catalog.Search.Create().SetID("ranked-search").SetItemID(storeMovieItem(t, core.store, movie.ID)).SetState(search.StateSucceeded).
 		SetReleases(releases).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 
 	// A failed grab of the winner blocklists it; the grab gate and the next
 	// evaluation both reject it (EVL-058).
-	row, err := core.store.Catalog.Download.Create().SetID("failed-download").SetMovieID(movie.ID).SetReleaseID("bluray").
+	row, err := core.store.Catalog.Download.Create().SetID("failed-download").SetItemID(storeMovieItem(t, core.store, movie.ID)).SetReleaseID("bluray").
 		SetReleaseTitle("Lantern.Harbor.2024.1080p.BluRay.x264-Group").SetNzbURL("http://fixture.invalid/get/bluray").SetPhase(download.PhaseFailed).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -252,9 +252,10 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {
 		t.Fatal(err)
 	}
+	wantItem := apiID(t, core.store, movie)
 	page, err := core.ListBlocklist(ctx, gen.ListBlocklistParams{})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ReleaseKey != "bluray" || *page.Items[0].IndexerId != IndexerID ||
-		page.Items[0].Reason != "add_rejected" || *page.Items[0].ItemId != fmt.Sprint(movie.ID) {
+		page.Items[0].Reason != "add_rejected" || page.Items[0].ItemId == nil || *page.Items[0].ItemId != wantItem {
 		t.Fatalf("blocklist %+v %v", page, err)
 	}
 	if err := core.store.Catalog.Download.DeleteOneID(row.ID).Exec(ctx); err != nil {

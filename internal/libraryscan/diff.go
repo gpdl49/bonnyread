@@ -12,10 +12,10 @@ const DefaultGrace = 7 * 24 * time.Hour
 
 // Known is a catalogued MediaFile of the scanned root.
 type Known struct {
-	ID      int
-	MovieID int
-	Path    string
-	Size    int64
+	ID     int
+	ItemID int64
+	Path   string
+	Size   int64
 	// MtimeNs is 0 until a scan has recorded it.
 	MtimeNs        int64
 	Key            string
@@ -32,7 +32,7 @@ type KnownExtra struct {
 
 // Movie is a catalog movie with a file in the scanned root.
 type Movie struct {
-	ID    int
+	ID    int64
 	Title string
 	Year  int
 }
@@ -77,7 +77,7 @@ type Update struct {
 
 type Move struct {
 	ID      int
-	MovieID int
+	ItemID  int64
 	From    string
 	To      string
 	Size    int64
@@ -87,7 +87,7 @@ type Move struct {
 
 // Link is a new file auto-accepted for a movie (IMP-079 item 3).
 type Link struct {
-	MovieID int
+	ItemID  int64
 	Path    string
 	Size    int64
 	MtimeNs int64
@@ -105,7 +105,7 @@ type Unmapped struct {
 	Path    string
 	Folder  string
 	Reason  UnmappedReason
-	MovieID int // 0 unless one movie owns the item folder
+	ItemID  int64 // 0 unless one movie owns the item folder
 	Size    int64
 	MtimeNs int64
 }
@@ -228,7 +228,7 @@ func Reconcile(in Input) Result {
 			}
 			moved[known.ID] = true
 			claimed[entry.Path] = true
-			out.Moves = append(out.Moves, Move{ID: known.ID, MovieID: known.MovieID, From: known.Path, To: entry.Path,
+			out.Moves = append(out.Moves, Move{ID: known.ID, ItemID: known.ItemID, From: known.Path, To: entry.Path,
 				Size: entry.Size, MtimeNs: entry.MtimeNs, Key: entry.Key})
 		}
 	}
@@ -289,12 +289,12 @@ func Reconcile(in Input) Result {
 // when its name identifies that movie and the movie has no present file
 // (so it is never an upgrade conflict); otherwise it is unmapped.
 func reconcileNew(in *Input, out *Result, listed map[string]Entry, byPath map[string]*Known, claimed map[string]bool) {
-	movies := make(map[int]Movie, len(in.Movies))
+	movies := make(map[int64]Movie, len(in.Movies))
 	for _, movie := range in.Movies {
 		movies[movie.ID] = movie
 	}
-	folders := map[string][]int{}
-	present := map[int]bool{}
+	folders := map[string][]int64{}
+	present := map[int64]bool{}
 	missing := map[int]bool{}
 	for _, row := range out.Missing {
 		missing[row.ID] = true
@@ -303,22 +303,22 @@ func reconcileNew(in *Input, out *Result, listed map[string]Entry, byPath map[st
 		missing[row.ID] = true
 	}
 	for _, row := range out.Reappeared {
-		present[byPath[row.Path].MovieID] = true
+		present[byPath[row.Path].ItemID] = true
 	}
 	for _, known := range in.Known {
 		folder := path.Dir(known.Path)
-		if !slices.Contains(folders[folder], known.MovieID) {
-			folders[folder] = append(folders[folder], known.MovieID)
+		if !slices.Contains(folders[folder], known.ItemID) {
+			folders[folder] = append(folders[folder], known.ItemID)
 		}
 		if !known.Missing && !missing[known.ID] {
-			present[known.MovieID] = true
+			present[known.ItemID] = true
 		}
 	}
 	for _, move := range out.Moves {
-		present[move.MovieID] = true
+		present[move.ItemID] = true
 		folder := path.Dir(move.To)
-		if !slices.Contains(folders[folder], move.MovieID) {
-			folders[folder] = append(folders[folder], move.MovieID)
+		if !slices.Contains(folders[folder], move.ItemID) {
+			folders[folder] = append(folders[folder], move.ItemID)
 		}
 	}
 	entries := slices.Clone(in.Listing.Entries)
@@ -338,7 +338,7 @@ func reconcileNew(in *Input, out *Result, listed map[string]Entry, byPath map[st
 		if year == 0 && folder != "." {
 			title, year = ParseTitle(path.Base(folder))
 		}
-		var match []int
+		var match []int64
 		for _, id := range owners {
 			movie, ok := movies[id]
 			if ok && movie.Year == year && SameTitle(movie.Title, title) {
@@ -347,12 +347,12 @@ func reconcileNew(in *Input, out *Result, listed map[string]Entry, byPath map[st
 		}
 		if len(match) == 1 && !present[match[0]] {
 			present[match[0]] = true
-			out.Links = append(out.Links, Link{MovieID: match[0], Path: entry.Path, Size: entry.Size, MtimeNs: entry.MtimeNs, Key: entry.Key})
+			out.Links = append(out.Links, Link{ItemID: match[0], Path: entry.Path, Size: entry.Size, MtimeNs: entry.MtimeNs, Key: entry.Key})
 			continue
 		}
 		unmapped := Unmapped{Path: entry.Path, Folder: folder, Reason: UnmappedItemFolder, Size: entry.Size, MtimeNs: entry.MtimeNs}
 		if len(owners) == 1 {
-			unmapped.MovieID = owners[0]
+			unmapped.ItemID = owners[0]
 		}
 		out.Unmapped = append(out.Unmapped, unmapped)
 	}

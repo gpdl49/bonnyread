@@ -14,8 +14,8 @@ const (
 	Label = "search"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldMovieID holds the string denoting the movie_id field in the database.
-	FieldMovieID = "movie_id"
+	// FieldItemID holds the string denoting the item_id field in the database.
+	FieldItemID = "item_id"
 	// FieldState holds the string denoting the state field in the database.
 	FieldState = "state"
 	// FieldReleases holds the string denoting the releases field in the database.
@@ -29,7 +29,7 @@ const (
 // Columns holds all SQL columns for search fields.
 var Columns = []string{
 	FieldID,
-	FieldMovieID,
+	FieldItemID,
 	FieldState,
 	FieldReleases,
 	FieldCreatedAt,
@@ -46,8 +46,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	MovieIDValidator func(int) error
+	// ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
+	ItemIDValidator func(int64) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -89,9 +89,9 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
-// ByMovieID orders the results by the movie_id field.
-func ByMovieID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMovieID, opts...).ToFunc()
+// ByItemID orders the results by the item_id field.
+func ByItemID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
 // ByState orders the results by the state field.

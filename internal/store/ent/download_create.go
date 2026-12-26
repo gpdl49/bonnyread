@@ -21,9 +21,9 @@ type DownloadCreate struct {
 	hooks    []Hook
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_c *DownloadCreate) SetMovieID(v int) *DownloadCreate {
-	_c.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_c *DownloadCreate) SetItemID(v int64) *DownloadCreate {
+	_c.mutation.SetItemID(v)
 	return _c
 }
 
@@ -428,12 +428,12 @@ func (_c *DownloadCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *DownloadCreate) check() error {
-	if _, ok := _c.mutation.MovieID(); !ok {
-		return &ValidationError{Name: "movie_id", err: errors.New(`ent: missing required field "Download.movie_id"`)}
+	if _, ok := _c.mutation.ItemID(); !ok {
+		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "Download.item_id"`)}
 	}
-	if v, ok := _c.mutation.MovieID(); ok {
-		if err := download.MovieIDValidator(v); err != nil {
-			return &ValidationError{Name: "movie_id", err: fmt.Errorf(`ent: validator failed for field "Download.movie_id": %w`, err)}
+	if v, ok := _c.mutation.ItemID(); ok {
+		if err := download.ItemIDValidator(v); err != nil {
+			return &ValidationError{Name: "item_id", err: fmt.Errorf(`ent: validator failed for field "Download.item_id": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.ReleaseTitle(); !ok {
@@ -559,9 +559,9 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.MovieID(); ok {
-		_spec.SetField(download.FieldMovieID, field.TypeInt, value)
-		_node.MovieID = value
+	if value, ok := _c.mutation.ItemID(); ok {
+		_spec.SetField(download.FieldItemID, field.TypeInt64, value)
+		_node.ItemID = value
 	}
 	if value, ok := _c.mutation.ItemSlotID(); ok {
 		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)

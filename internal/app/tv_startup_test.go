@@ -176,12 +176,12 @@ func queueMovieImport(f tvImportFixture) string {
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(id).SetMovieID(movie.ID).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(id).SetItemID(testMovieItem(f.T, tx, movie.ID)).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Movie Release").SetReleaseID("fixture:download").SetNzbURL("http://127.0.0.1:1/example").
 			SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
 			return err
 		}
-		_, err = f.app.enqueue(ctx, tx, workArgs{Action: "observe", MovieID: movie.ID, Target: id, Owner: "fixture-owner"}, 0)
+		_, err = f.app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(f.T, tx, movie.ID), Target: id, Owner: "fixture-owner"}, 0)
 		return err
 	}))
 	return id

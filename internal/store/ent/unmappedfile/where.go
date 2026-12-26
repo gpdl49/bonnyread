@@ -67,9 +67,9 @@ func Folder(v string) predicate.UnmappedFile {
 	return predicate.UnmappedFile(sql.FieldEQ(FieldFolder, v))
 }
 
-// MovieID applies equality check predicate on the "movie_id" field. It's identical to MovieIDEQ.
-func MovieID(v int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldEQ(FieldMovieID, v))
+// ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
+func ItemID(v int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldEQ(FieldItemID, v))
 }
 
 // SizeBytes applies equality check predicate on the "size_bytes" field. It's identical to SizeBytesEQ.
@@ -307,54 +307,54 @@ func ReasonNotIn(vs ...Reason) predicate.UnmappedFile {
 	return predicate.UnmappedFile(sql.FieldNotIn(FieldReason, vs...))
 }
 
-// MovieIDEQ applies the EQ predicate on the "movie_id" field.
-func MovieIDEQ(v int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldEQ(FieldMovieID, v))
+// ItemIDEQ applies the EQ predicate on the "item_id" field.
+func ItemIDEQ(v int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldEQ(FieldItemID, v))
 }
 
-// MovieIDNEQ applies the NEQ predicate on the "movie_id" field.
-func MovieIDNEQ(v int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldNEQ(FieldMovieID, v))
+// ItemIDNEQ applies the NEQ predicate on the "item_id" field.
+func ItemIDNEQ(v int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldNEQ(FieldItemID, v))
 }
 
-// MovieIDIn applies the In predicate on the "movie_id" field.
-func MovieIDIn(vs ...int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldIn(FieldMovieID, vs...))
+// ItemIDIn applies the In predicate on the "item_id" field.
+func ItemIDIn(vs ...int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldIn(FieldItemID, vs...))
 }
 
-// MovieIDNotIn applies the NotIn predicate on the "movie_id" field.
-func MovieIDNotIn(vs ...int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldNotIn(FieldMovieID, vs...))
+// ItemIDNotIn applies the NotIn predicate on the "item_id" field.
+func ItemIDNotIn(vs ...int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldNotIn(FieldItemID, vs...))
 }
 
-// MovieIDGT applies the GT predicate on the "movie_id" field.
-func MovieIDGT(v int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldGT(FieldMovieID, v))
+// ItemIDGT applies the GT predicate on the "item_id" field.
+func ItemIDGT(v int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldGT(FieldItemID, v))
 }
 
-// MovieIDGTE applies the GTE predicate on the "movie_id" field.
-func MovieIDGTE(v int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldGTE(FieldMovieID, v))
+// ItemIDGTE applies the GTE predicate on the "item_id" field.
+func ItemIDGTE(v int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldGTE(FieldItemID, v))
 }
 
-// MovieIDLT applies the LT predicate on the "movie_id" field.
-func MovieIDLT(v int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldLT(FieldMovieID, v))
+// ItemIDLT applies the LT predicate on the "item_id" field.
+func ItemIDLT(v int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldLT(FieldItemID, v))
 }
 
-// MovieIDLTE applies the LTE predicate on the "movie_id" field.
-func MovieIDLTE(v int) predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldLTE(FieldMovieID, v))
+// ItemIDLTE applies the LTE predicate on the "item_id" field.
+func ItemIDLTE(v int64) predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldLTE(FieldItemID, v))
 }
 
-// MovieIDIsNil applies the IsNil predicate on the "movie_id" field.
-func MovieIDIsNil() predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldIsNull(FieldMovieID))
+// ItemIDIsNil applies the IsNil predicate on the "item_id" field.
+func ItemIDIsNil() predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldIsNull(FieldItemID))
 }
 
-// MovieIDNotNil applies the NotNil predicate on the "movie_id" field.
-func MovieIDNotNil() predicate.UnmappedFile {
-	return predicate.UnmappedFile(sql.FieldNotNull(FieldMovieID))
+// ItemIDNotNil applies the NotNil predicate on the "item_id" field.
+func ItemIDNotNil() predicate.UnmappedFile {
+	return predicate.UnmappedFile(sql.FieldNotNull(FieldItemID))
 }
 
 // SizeBytesEQ applies the EQ predicate on the "size_bytes" field.

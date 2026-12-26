@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
@@ -15,12 +16,12 @@ import (
 
 // Movie is a movie read from the unified catalog (RDM-005): its title, year
 // and runtime come from the Item, its ids from ExternalID, and its slot,
-// placement and monitoring from the ItemSlot and TitleSlot. ID is the legacy
-// movies row, which movie_id columns still reference; the row is only an id
-// anchor and is never read for anything else once the movie is projected.
+// placement and monitoring from the ItemSlot and TitleSlot. ID is the item
+// id, which clients, jobs and the item_id columns use. AnchorID is the
+// legacy movies row, read only by the projection until the row is removed.
 type Movie struct {
-	ID             int
-	ItemID         int64
+	ID             int64
+	AnchorID       int
 	Title          string
 	Year           int
 	RuntimeMinutes *int
@@ -65,8 +66,9 @@ func MonitoredMovie(ctx context.Context, client *ent.Client) (*Movie, error) {
 	return nil, &ent.NotFoundError{}
 }
 
-// MovieByID returns the movie with the legacy id, or a NotFoundError.
-func MovieByID(ctx context.Context, client *ent.Client, id int) (*Movie, error) {
+// MovieByAnchorID returns the movie of a legacy movies row, or a
+// NotFoundError.
+func MovieByAnchorID(ctx context.Context, client *ent.Client, id int) (*Movie, error) {
 	movies, err := Movies(ctx, client, movie.IDEQ(id))
 	if err != nil {
 		return nil, err
@@ -151,10 +153,10 @@ func Movies(ctx context.Context, client *ent.Client, preds ...predicate.Movie) (
 }
 
 func movieView(a *ent.Movie, items map[int64]*ent.Item, externals map[int64][]*ent.ExternalID, slots map[int64]*ent.ItemSlot) *Movie {
-	m := &Movie{ID: a.ID}
+	m := &Movie{AnchorID: a.ID}
 	var it *ent.Item
 	if a.ItemID != nil {
-		m.ItemID = *a.ItemID
+		m.ID = *a.ItemID
 		it = items[*a.ItemID]
 	}
 	if it == nil {
@@ -224,4 +226,60 @@ func MonitoredMovies(ctx context.Context, client *ent.Client) ([]*Movie, error) 
 		return nil, err
 	}
 	return []*Movie{m}, nil
+}
+
+// MovieByID returns the movie with the item id, or a NotFoundError.
+// Clients, jobs and item_id columns address movies by item id (RDM-005).
+func MovieByID(ctx context.Context, client *ent.Client, itemID int64) (*Movie, error) {
+	movies, err := Movies(ctx, client, movie.ItemIDEQ(itemID))
+	if err != nil {
+		return nil, err
+	}
+	if len(movies) == 0 {
+		return nil, &ent.NotFoundError{}
+	}
+	return movies[0], nil
+}
+
+// APIID is the movie's client-visible id: its item id.
+func (m *Movie) APIID() string { return strconv.FormatInt(m.ID, 10) }
+
+// MovieItemIDs maps legacy movie ids to their item ids. Unprojected movies
+// are left out.
+func MovieItemIDs(ctx context.Context, client *ent.Client, movieIDs ...int) (map[int]int64, error) {
+	rows, err := client.Movie.Query().Where(movie.IDIn(movieIDs...), movie.ItemIDNotNil()).
+		Select(movie.FieldID, movie.FieldItemID).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int]int64, len(rows))
+	for _, row := range rows {
+		out[row.ID] = *row.ItemID
+	}
+	return out, nil
+}
+
+// MovieItemID returns the item id of a legacy movies row, projecting the
+// movie first if it has none yet. It errors for a row that does not exist.
+func MovieItemID(ctx context.Context, tx *Tx, movieID int) (int64, error) {
+	ids, err := MovieItemIDs(ctx, tx.Catalog, movieID)
+	if err != nil {
+		return 0, err
+	}
+	if id, ok := ids[movieID]; ok {
+		return id, nil
+	}
+	projection, err := ProjectMovie(ctx, tx, movieID)
+	if err != nil {
+		return 0, err
+	}
+	if projection.ItemID == 0 {
+		return 0, &ent.NotFoundError{}
+	}
+	return projection.ItemID, nil
+}
+
+// movieAnchor returns the legacy movies row id of a movie item.
+func movieAnchor(ctx context.Context, client *ent.Client, itemID int64) (int, error) {
+	return client.Movie.Query().Where(movie.ItemIDEQ(itemID)).OnlyID(ctx)
 }

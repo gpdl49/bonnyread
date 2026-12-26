@@ -26,8 +26,8 @@ const (
 	FieldSizeBytes = "size_bytes"
 	// FieldReason holds the string denoting the reason field in the database.
 	FieldReason = "reason"
-	// FieldMovieID holds the string denoting the movie_id field in the database.
-	FieldMovieID = "movie_id"
+	// FieldItemID holds the string denoting the item_id field in the database.
+	FieldItemID = "item_id"
 	// FieldDownloadID holds the string denoting the download_id field in the database.
 	FieldDownloadID = "download_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -47,7 +47,7 @@ var Columns = []string{
 	FieldTitle,
 	FieldSizeBytes,
 	FieldReason,
-	FieldMovieID,
+	FieldItemID,
 	FieldDownloadID,
 	FieldCreatedAt,
 	FieldExpiresAt,
@@ -139,9 +139,9 @@ func ByReason(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReason, opts...).ToFunc()
 }
 
-// ByMovieID orders the results by the movie_id field.
-func ByMovieID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMovieID, opts...).ToFunc()
+// ByItemID orders the results by the item_id field.
+func ByItemID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
 // ByDownloadID orders the results by the download_id field.

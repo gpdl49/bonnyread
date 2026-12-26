@@ -11,7 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -22,9 +22,9 @@ type GrabDecisionCreate struct {
 	hooks    []Hook
 }
 
-// SetMovieID sets the "movie_id" field.
-func (_c *GrabDecisionCreate) SetMovieID(v int) *GrabDecisionCreate {
-	_c.mutation.SetMovieID(v)
+// SetItemID sets the "item_id" field.
+func (_c *GrabDecisionCreate) SetItemID(v int64) *GrabDecisionCreate {
+	_c.mutation.SetItemID(v)
 	return _c
 }
 
@@ -206,9 +206,9 @@ func (_c *GrabDecisionCreate) SetID(v int64) *GrabDecisionCreate {
 	return _c
 }
 
-// SetMovie sets the "movie" edge to the Movie entity.
-func (_c *GrabDecisionCreate) SetMovie(v *Movie) *GrabDecisionCreate {
-	return _c.SetMovieID(v.ID)
+// SetItem sets the "item" edge to the Item entity.
+func (_c *GrabDecisionCreate) SetItem(v *Item) *GrabDecisionCreate {
+	return _c.SetItemID(v.ID)
 }
 
 // Mutation returns the GrabDecisionMutation object of the builder.
@@ -262,12 +262,12 @@ func (_c *GrabDecisionCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *GrabDecisionCreate) check() error {
-	if _, ok := _c.mutation.MovieID(); !ok {
-		return &ValidationError{Name: "movie_id", err: errors.New(`ent: missing required field "GrabDecision.movie_id"`)}
+	if _, ok := _c.mutation.ItemID(); !ok {
+		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "GrabDecision.item_id"`)}
 	}
-	if v, ok := _c.mutation.MovieID(); ok {
-		if err := grabdecision.MovieIDValidator(v); err != nil {
-			return &ValidationError{Name: "movie_id", err: fmt.Errorf(`ent: validator failed for field "GrabDecision.movie_id": %w`, err)}
+	if v, ok := _c.mutation.ItemID(); ok {
+		if err := grabdecision.ItemIDValidator(v); err != nil {
+			return &ValidationError{Name: "item_id", err: fmt.Errorf(`ent: validator failed for field "GrabDecision.item_id": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Slot(); !ok {
@@ -339,8 +339,8 @@ func (_c *GrabDecisionCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "GrabDecision.created_at"`)}
 	}
-	if len(_c.mutation.MovieIDs()) == 0 {
-		return &ValidationError{Name: "movie", err: errors.New(`ent: missing required edge "GrabDecision.movie"`)}
+	if len(_c.mutation.ItemIDs()) == 0 {
+		return &ValidationError{Name: "item", err: errors.New(`ent: missing required edge "GrabDecision.item"`)}
 	}
 	return nil
 }
@@ -446,21 +446,21 @@ func (_c *GrabDecisionCreate) createSpec() (*GrabDecision, *sqlgraph.CreateSpec)
 		_spec.SetField(grabdecision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
-	if nodes := _c.mutation.MovieIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.ItemIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   grabdecision.MovieTable,
-			Columns: []string{grabdecision.MovieColumn},
+			Table:   grabdecision.ItemTable,
+			Columns: []string{grabdecision.ItemColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(movie.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(item.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.MovieID = nodes[0]
+		_node.ItemID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

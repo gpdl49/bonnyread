@@ -100,7 +100,7 @@ func TestIndexerMigrationFromSharedBase(t *testing.T) {
 	}
 	defer upgraded.Close()
 	search, err := upgraded.Catalog.Search.Get(ctx, "old-search")
-	if err != nil || search.MovieID != 7 || len(search.Releases) != 1 || search.Releases[0].ID != "fixture-guid" || !search.Releases[0].Accepted {
+	if err != nil || search.ItemID != 7 || len(search.Releases) != 1 || search.Releases[0].ID != "fixture-guid" || !search.Releases[0].Accepted {
 		t.Fatalf("legacy search changed: %v %v", search, err)
 	}
 	id := "01937000-0000-7000-8000-000000000001"

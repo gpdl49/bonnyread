@@ -210,7 +210,7 @@ func TestLoadSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	movie, err := db.Catalog.Movie.Create().SetMetadataID("fixture:m").SetTitle("M").SetYear(2024).SetSlot("1080p").Save(ctx)
+	_, err = db.Catalog.Movie.Create().SetMetadataID("fixture:m").SetTitle("M").SetYear(2024).SetSlot("1080p").Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestLoadSnapshot(t *testing.T) {
 	if err := db.Catalog.CatalogFile.Create().SetRootFolderID("movies").SetPath("m.mkv").SetSizeBytes(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Catalog.Download.Create().SetID("d1").SetMovieID(movie.ID).SetReleaseTitle("R").SetReleaseID("r1").SetNzbURL("http://x/n.nzb").
+	if err := db.Catalog.Download.Create().SetID("d1").SetItemID(1).SetReleaseTitle("R").SetReleaseID("r1").SetNzbURL("http://x/n.nzb").
 		SetPhase(download.PhaseImportBlocked).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

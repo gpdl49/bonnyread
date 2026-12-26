@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -141,6 +142,9 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 			t.Fatalf("%s fixture = %v", table, before[table])
 		}
 	}
+	// movie_item_ids rewrites the queued job's arguments, checked below.
+	before["river_job"] = dumpTestColumns(t, db, "river_job",
+		strings.Join(slices.DeleteFunc(strings.Split(before["river_job"][0], ","), func(c string) bool { return c == "args" }), ","))
 	closeOld()
 
 	upgraded, err := OpenConfigured(ctx, state, config, BackupOptions{})
@@ -149,9 +153,32 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 	}
 	defer upgraded.Close()
 	for _, table := range tables {
-		if after := dumpTestColumns(t, upgraded.State.DB, table, before[table][0]); !slices.Equal(after, before[table]) {
+		var after []string
+		if table == "searches" || table == "downloads" {
+			// movie_item_ids rewrote the movie reference to its item id.
+			after = dumpMovieRefsAsAnchor(t, upgraded.State.DB, table, before[table][0])
+		} else {
+			after = dumpTestColumns(t, upgraded.State.DB, table, before[table][0])
+		}
+		if !slices.Equal(after, before[table]) {
 			t.Errorf("%s changed:\n%v\nwant\n%v", table, after, before[table])
 		}
+	}
+	var args []byte
+	query := "SELECT json(args) FROM river_job"
+	if config.IsPostgres() {
+		query = "SELECT args FROM river_job"
+	}
+	if err := upgraded.State.DB.QueryRowContext(ctx, query).Scan(&args); err != nil {
+		t.Fatal(err)
+	}
+	var job map[string]any
+	if err := json.Unmarshal(args, &job); err != nil {
+		t.Fatal(err)
+	}
+	fixture := upgraded.Catalog.Movie.GetX(ctx, 1)
+	if fixture.ItemID == nil || job["itemId"] != float64(*fixture.ItemID) || job["movieId"] != nil || job["target"] != "0190d3c0-0000-7000-8000-000000000011" {
+		t.Errorf("queued job args = %v, movie item %v", job, fixture.ItemID)
 	}
 	for _, table := range []string{"tv_searches", "tv_downloads"} {
 		if rows := dumpTestTable(t, upgraded.State.DB, table); len(rows) != 1 {
@@ -188,6 +215,23 @@ func dumpTestColumns(t *testing.T, db *sql.DB, table, header string) []string {
 	columns := strings.Split(header, ",")
 	for i, column := range columns {
 		columns[i] = `"` + column + `"`
+	}
+	return dumpTestSelect(t, db, "SELECT "+strings.Join(columns, ", ")+" FROM "+table+" ORDER BY id")
+}
+
+// dumpMovieRefsAsAnchor dumps an earlier dump's columns after the movie item
+// ids migration: item_id is mapped back to the movies row it was rewritten
+// from.
+func dumpMovieRefsAsAnchor(t *testing.T, db *sql.DB, table, header string) []string {
+	t.Helper()
+	columns := strings.Split(header, ",")
+	for i, column := range columns {
+		switch {
+		case column == "movie_id":
+			columns[i] = "(SELECT movies.id FROM movies WHERE movies.item_id = " + table + ".item_id) AS movie_id"
+		default:
+			columns[i] = `"` + column + `"`
+		}
 	}
 	return dumpTestSelect(t, db, "SELECT "+strings.Join(columns, ", ")+" FROM "+table+" ORDER BY id")
 }

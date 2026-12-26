@@ -5465,15 +5465,15 @@ func (c *GrabDecisionClient) GetX(ctx context.Context, id int64) *GrabDecision {
 	return obj
 }
 
-// QueryMovie queries the movie edge of a GrabDecision.
-func (c *GrabDecisionClient) QueryMovie(_m *GrabDecision) *MovieQuery {
-	query := (&MovieClient{config: c.config}).Query()
+// QueryItem queries the item edge of a GrabDecision.
+func (c *GrabDecisionClient) QueryItem(_m *GrabDecision) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(grabdecision.Table, grabdecision.FieldID, id),
-			sqlgraph.To(movie.Table, movie.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, grabdecision.MovieTable, grabdecision.MovieColumn),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, grabdecision.ItemTable, grabdecision.ItemColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -5614,15 +5614,15 @@ func (c *GrabSlotClient) GetX(ctx context.Context, id int) *GrabSlot {
 	return obj
 }
 
-// QueryMovie queries the movie edge of a GrabSlot.
-func (c *GrabSlotClient) QueryMovie(_m *GrabSlot) *MovieQuery {
-	query := (&MovieClient{config: c.config}).Query()
+// QueryItem queries the item edge of a GrabSlot.
+func (c *GrabSlotClient) QueryItem(_m *GrabSlot) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(grabslot.Table, grabslot.FieldID, id),
-			sqlgraph.To(movie.Table, movie.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, grabslot.MovieTable, grabslot.MovieColumn),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, grabslot.ItemTable, grabslot.ItemColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -10669,15 +10669,15 @@ func (c *PendingGrabClient) GetX(ctx context.Context, id int64) *PendingGrab {
 	return obj
 }
 
-// QueryMovie queries the movie edge of a PendingGrab.
-func (c *PendingGrabClient) QueryMovie(_m *PendingGrab) *MovieQuery {
-	query := (&MovieClient{config: c.config}).Query()
+// QueryItem queries the item edge of a PendingGrab.
+func (c *PendingGrabClient) QueryItem(_m *PendingGrab) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(pendinggrab.Table, pendinggrab.FieldID, id),
-			sqlgraph.To(movie.Table, movie.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, pendinggrab.MovieTable, pendinggrab.MovieColumn),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pendinggrab.ItemTable, pendinggrab.ItemColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil

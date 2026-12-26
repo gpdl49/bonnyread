@@ -24,8 +24,8 @@ type UnmappedFile struct {
 	Folder string `json:"folder,omitempty"`
 	// Reason holds the value of the "reason" field.
 	Reason unmappedfile.Reason `json:"reason,omitempty"`
-	// MovieID holds the value of the "movie_id" field.
-	MovieID *int `json:"movie_id,omitempty"`
+	// ItemID holds the value of the "item_id" field.
+	ItemID *int64 `json:"item_id,omitempty"`
 	// SizeBytes holds the value of the "size_bytes" field.
 	SizeBytes int64 `json:"size_bytes,omitempty"`
 	// MtimeNs holds the value of the "mtime_ns" field.
@@ -42,7 +42,7 @@ func (*UnmappedFile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case unmappedfile.FieldID, unmappedfile.FieldMovieID, unmappedfile.FieldSizeBytes, unmappedfile.FieldMtimeNs, unmappedfile.FieldFirstSeenMs, unmappedfile.FieldLastSeenMs:
+		case unmappedfile.FieldID, unmappedfile.FieldItemID, unmappedfile.FieldSizeBytes, unmappedfile.FieldMtimeNs, unmappedfile.FieldFirstSeenMs, unmappedfile.FieldLastSeenMs:
 			values[i] = new(sql.NullInt64)
 		case unmappedfile.FieldRootID, unmappedfile.FieldPath, unmappedfile.FieldFolder, unmappedfile.FieldReason:
 			values[i] = new(sql.NullString)
@@ -91,12 +91,12 @@ func (_m *UnmappedFile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Reason = unmappedfile.Reason(value.String)
 			}
-		case unmappedfile.FieldMovieID:
+		case unmappedfile.FieldItemID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field movie_id", values[i])
+				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
-				_m.MovieID = new(int)
-				*_m.MovieID = int(value.Int64)
+				_m.ItemID = new(int64)
+				*_m.ItemID = value.Int64
 			}
 		case unmappedfile.FieldSizeBytes:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -170,8 +170,8 @@ func (_m *UnmappedFile) String() string {
 	builder.WriteString("reason=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Reason))
 	builder.WriteString(", ")
-	if v := _m.MovieID; v != nil {
-		builder.WriteString("movie_id=")
+	if v := _m.ItemID; v != nil {
+		builder.WriteString("item_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
