@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/plugins"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/plugins/manager"
@@ -54,7 +56,7 @@ func (app *App) setupPlugins(config Config) error {
 		registry: reg,
 		manager: &manager.Manager{
 			Host: host, Registry: reg, MaxMemoryMiB: config.PluginMaxMemoryMiB,
-			Services: manager.Services{Cache: plugins.NewNodeCache(0)},
+			Services: manager.Services{Cache: plugins.NewNodeCache(0), Outbound: app.pluginOutbound},
 			// Plug-in rate keys are named plugin:<owner>:<id> and used only
 			// here, so this limiter's in-memory state is not shared.
 			RateLimiter: ratelimit.New(app.store.State.DB),
@@ -71,6 +73,22 @@ func (app *App) pluginHealthChecks() []health.Check {
 		manager.CacheCheck{StateDir: app.stateDir},
 		manager.DisabledCheck{Registry: app.plugins.registry},
 	}
+}
+
+// pluginOutbound resolves a plug-in configuration's egress (the default
+// egress unless the area selected one) and challenge solver (PLT-121,
+// PLT-123), as for indexers.
+func (app *App) pluginOutbound(ctx context.Context, cfg manager.ConfigRef) (*httpx.Proxy, *httpx.Solver, error) {
+	proxy, egress, err := settings.Proxy(ctx, app.store.Catalog, cfg.ProxyID)
+	if err != nil || cfg.SolverID == nil {
+		return proxy, nil, err
+	}
+	row, err := app.store.Catalog.Solver.Get(ctx, *cfg.SolverID)
+	if err != nil {
+		return nil, nil, err
+	}
+	solver, err := httpx.NewSolver(settings.Solver(row), proxy, egress, settings.ClearanceStore{DB: app.store.State.DB, Node: app.nodeID})
+	return proxy, solver, err
 }
 
 // pluginChanges wakes the plug-in watcher when the change-log tailer reads

@@ -71,7 +71,11 @@ type Env struct {
 	// credentials, returned by settings_get.
 	Settings json.RawMessage
 
-	HTTP     HTTPDoer
+	HTTP HTTPDoer
+	// Solver sends a GET through the configuration's challenge solver
+	// (PLT-123): it detects the challenge, solves or reuses a clearance and
+	// replays. Nil makes the solver path of http_do unavailable.
+	Solver   HTTPDoer
 	KV       KVStore
 	Cache    *NodeCache
 	Session  SessionStore

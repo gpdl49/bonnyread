@@ -136,20 +136,25 @@ func callHTTP(ctx context.Context, e *hostEnv, request []byte) (any, error) {
 		return nil, err
 	}
 	if req.Solver {
-		// The solver flow (PLT-061) is owned by acquisition and is not wired
-		// to plug-ins yet; refuse rather than bypass it.
 		if !caps.Cloudflare {
 			return nil, notGranted("http_do solver", "capability cloudflare")
 		}
-		return nil, fmt.Errorf("%w: cloudflare solver", ErrUnavailable)
+		if e.Solver == nil {
+			return nil, fmt.Errorf("%w: cloudflare solver", ErrUnavailable)
+		}
+		// Solvers replay only plain GETs (PLT-123).
+		if (req.Method != "" && !strings.EqualFold(req.Method, http.MethodGet)) || len(req.Body) > 0 {
+			return nil, errors.New("http_do solver requests must be GET without a body")
+		}
+		return e.http.do(ctx, req, responseCap(caps), e.Solver)
 	}
 	if e.HTTP == nil {
 		return nil, fmt.Errorf("%w: http", ErrUnavailable)
 	}
-	return e.http.do(ctx, req, responseCap(caps))
+	return e.http.do(ctx, req, responseCap(caps), e.HTTP)
 }
 
-func (p *pluginHTTP) do(ctx context.Context, in httpRequest, limit int) (*httpResponse, error) {
+func (p *pluginHTTP) do(ctx context.Context, in httpRequest, limit int, doer HTTPDoer) (*httpResponse, error) {
 	method := strings.ToUpper(in.Method)
 	if method == "" {
 		method = http.MethodGet
@@ -191,7 +196,7 @@ func (p *pluginHTTP) do(ctx context.Context, in httpRequest, limit int) (*httpRe
 		for _, cookie := range p.jar.Cookies(target) {
 			req.AddCookie(cookie)
 		}
-		resp, err := p.env.HTTP.Do(req)
+		resp, err := doer.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("http_do: %w", err)
 		}

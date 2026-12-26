@@ -31,13 +31,14 @@ func init() {
 func main() {}
 
 type request struct {
-	Op    string            `json:"op"`
-	URL   string            `json:"url"`
-	Key   string            `json:"key"`
-	Value string            `json:"value"`
-	Size  int               `json:"size"`
-	Args  map[string]string `json:"args"`
-	Data  []byte            `json:"data"`
+	Op     string            `json:"op"`
+	URL    string            `json:"url"`
+	Solver bool              `json:"solver"`
+	Key    string            `json:"key"`
+	Value  string            `json:"value"`
+	Size   int               `json:"size"`
+	Args   map[string]string `json:"args"`
+	Data   []byte            `json:"data"`
 }
 
 //go:wasmexport bonny_host
@@ -48,7 +49,7 @@ func run(r request) (any, error) {
 	case "now":
 		return guest.Now().UnixMilli(), nil
 	case "http":
-		resp, err := guest.HTTPDo(guest.HTTPRequest{URL: r.URL, Headers: map[string][]string{"X-Test": {"1"}}})
+		resp, err := guest.HTTPDo(guest.HTTPRequest{URL: r.URL, Headers: map[string][]string{"X-Test": {"1"}}, Solver: r.Solver})
 		if err != nil {
 			return nil, err
 		}
