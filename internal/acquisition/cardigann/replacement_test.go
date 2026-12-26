@@ -71,6 +71,8 @@ func TestDownloadURI(t *testing.T) {
 	}{
 		{"https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second", "uri=https://fixture.invalid/archive/a%2Fb?id=blue+sky&id=second path=/archive/a%2Fb pq=/archive/a%2Fb?id=blue+sky&id=second id=blue sky absent=", nil},
 		{"https://fixture.invalid", "uri=https://fixture.invalid/ path=/ pq=/ id= absent=", nil},
+		// An empty query keeps its "?", like .NET Uri.PathAndQuery.
+		{"https://fixture.invalid/a?#frag", "uri=https://fixture.invalid/a?#frag path=/a pq=/a? id= absent=", nil},
 		{"", "uri= path= pq= id= absent=", nil},
 		{"//fixture.invalid", "", ErrDownloadURI},
 		{"https://fixture.invalid/?id=%z", "", ErrDownloadURI},

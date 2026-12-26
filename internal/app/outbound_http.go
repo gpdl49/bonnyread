@@ -23,7 +23,7 @@ import (
 
 var _ httpapi.OutboundSettingsBackend = (*App)(nil)
 
-func (app *App) outboundIndexer(ctx context.Context, row *ent.Indexer, purpose string) (*acquisition.IndexerClient, error) {
+func (app *App) outboundIndexer(ctx context.Context, row *ent.Indexer, purpose string) (indexerDriver, error) {
 	proxy, egress, err := settings.Proxy(ctx, app.store.Catalog, row.ProxyID)
 	if err != nil {
 		return nil, err
@@ -39,9 +39,11 @@ func (app *App) outboundIndexer(ctx context.Context, row *ent.Indexer, purpose s
 			return nil, err
 		}
 	}
-	return acquisition.NewIndexerWithEgress(row.BaseURL, row.APIKey, proxy, challengeSolver, func(ctx context.Context) error {
-		return app.awaitIndexerSlot(ctx, row, purpose)
-	})
+	beforeReplay := func(ctx context.Context) error { return app.awaitIndexerSlot(ctx, row, purpose) }
+	if row.Driver == indexer.DriverCardigann {
+		return app.cardigannIndexer(ctx, row, proxy, challengeSolver, beforeReplay)
+	}
+	return acquisition.NewIndexerWithEgress(row.BaseURL, row.APIKey, proxy, challengeSolver, beforeReplay)
 }
 
 func (app *App) closeOutboundHTTP() {

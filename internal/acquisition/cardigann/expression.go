@@ -269,7 +269,7 @@ func (v *evaluation) downloadValue(token, key string) string {
 	case ".DownloadUri.PathAndQuery":
 		// .NET Uri.PathAndQuery: the absolute path, then "?" and the query
 		// when one is present.
-		if v.download.RawQuery == "" {
+		if v.download.RawQuery == "" && !v.download.ForceQuery {
 			return v.download.EscapedPath()
 		}
 		return v.download.EscapedPath() + "?" + v.download.RawQuery

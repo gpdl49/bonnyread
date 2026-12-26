@@ -279,6 +279,32 @@ func (_u *IndexerUpdate) AddVersion(v int) *IndexerUpdate {
 	return _u
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (_u *IndexerUpdate) SetDefinitionID(v string) *IndexerUpdate {
+	_u.mutation.SetDefinitionID(v)
+	return _u
+}
+
+// SetNillableDefinitionID sets the "definition_id" field if the given value is not nil.
+func (_u *IndexerUpdate) SetNillableDefinitionID(v *string) *IndexerUpdate {
+	if v != nil {
+		_u.SetDefinitionID(*v)
+	}
+	return _u
+}
+
+// SetSettings sets the "settings" field.
+func (_u *IndexerUpdate) SetSettings(v map[string]string) *IndexerUpdate {
+	_u.mutation.SetSettings(v)
+	return _u
+}
+
+// ClearSettings clears the value of the "settings" field.
+func (_u *IndexerUpdate) ClearSettings() *IndexerUpdate {
+	_u.mutation.ClearSettings()
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdate) SetStateID(id int) *IndexerUpdate {
 	_u.mutation.SetStateID(id)
@@ -588,6 +614,15 @@ func (_u *IndexerUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(indexer.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DefinitionID(); ok {
+		_spec.SetField(indexer.FieldDefinitionID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Settings(); ok {
+		_spec.SetField(indexer.FieldSettings, field.TypeJSON, value)
+	}
+	if _u.mutation.SettingsCleared() {
+		_spec.ClearField(indexer.FieldSettings, field.TypeJSON)
 	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1047,6 +1082,32 @@ func (_u *IndexerUpdateOne) AddVersion(v int) *IndexerUpdateOne {
 	return _u
 }
 
+// SetDefinitionID sets the "definition_id" field.
+func (_u *IndexerUpdateOne) SetDefinitionID(v string) *IndexerUpdateOne {
+	_u.mutation.SetDefinitionID(v)
+	return _u
+}
+
+// SetNillableDefinitionID sets the "definition_id" field if the given value is not nil.
+func (_u *IndexerUpdateOne) SetNillableDefinitionID(v *string) *IndexerUpdateOne {
+	if v != nil {
+		_u.SetDefinitionID(*v)
+	}
+	return _u
+}
+
+// SetSettings sets the "settings" field.
+func (_u *IndexerUpdateOne) SetSettings(v map[string]string) *IndexerUpdateOne {
+	_u.mutation.SetSettings(v)
+	return _u
+}
+
+// ClearSettings clears the value of the "settings" field.
+func (_u *IndexerUpdateOne) ClearSettings() *IndexerUpdateOne {
+	_u.mutation.ClearSettings()
+	return _u
+}
+
 // SetStateID sets the "state" edge to the IndexerState entity by ID.
 func (_u *IndexerUpdateOne) SetStateID(id int) *IndexerUpdateOne {
 	_u.mutation.SetStateID(id)
@@ -1386,6 +1447,15 @@ func (_u *IndexerUpdateOne) sqlSave(ctx context.Context) (_node *Indexer, err er
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(indexer.FieldVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.DefinitionID(); ok {
+		_spec.SetField(indexer.FieldDefinitionID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Settings(); ok {
+		_spec.SetField(indexer.FieldSettings, field.TypeJSON, value)
+	}
+	if _u.mutation.SettingsCleared() {
+		_spec.ClearField(indexer.FieldSettings, field.TypeJSON)
 	}
 	if _u.mutation.StateCleared() {
 		edge := &sqlgraph.EdgeSpec{

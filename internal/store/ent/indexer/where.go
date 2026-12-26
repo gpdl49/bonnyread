@@ -118,6 +118,11 @@ func Version(v int) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldVersion, v))
 }
 
+// DefinitionID applies equality check predicate on the "definition_id" field. It's identical to DefinitionIDEQ.
+func DefinitionID(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldDefinitionID, v))
+}
+
 // NameEQ applies the EQ predicate on the "name" field.
 func NameEQ(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldName, v))
@@ -631,6 +636,81 @@ func VersionLT(v int) predicate.Indexer {
 // VersionLTE applies the LTE predicate on the "version" field.
 func VersionLTE(v int) predicate.Indexer {
 	return predicate.Indexer(sql.FieldLTE(FieldVersion, v))
+}
+
+// DefinitionIDEQ applies the EQ predicate on the "definition_id" field.
+func DefinitionIDEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldDefinitionID, v))
+}
+
+// DefinitionIDNEQ applies the NEQ predicate on the "definition_id" field.
+func DefinitionIDNEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNEQ(FieldDefinitionID, v))
+}
+
+// DefinitionIDIn applies the In predicate on the "definition_id" field.
+func DefinitionIDIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldIn(FieldDefinitionID, vs...))
+}
+
+// DefinitionIDNotIn applies the NotIn predicate on the "definition_id" field.
+func DefinitionIDNotIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotIn(FieldDefinitionID, vs...))
+}
+
+// DefinitionIDGT applies the GT predicate on the "definition_id" field.
+func DefinitionIDGT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGT(FieldDefinitionID, v))
+}
+
+// DefinitionIDGTE applies the GTE predicate on the "definition_id" field.
+func DefinitionIDGTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGTE(FieldDefinitionID, v))
+}
+
+// DefinitionIDLT applies the LT predicate on the "definition_id" field.
+func DefinitionIDLT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLT(FieldDefinitionID, v))
+}
+
+// DefinitionIDLTE applies the LTE predicate on the "definition_id" field.
+func DefinitionIDLTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLTE(FieldDefinitionID, v))
+}
+
+// DefinitionIDContains applies the Contains predicate on the "definition_id" field.
+func DefinitionIDContains(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContains(FieldDefinitionID, v))
+}
+
+// DefinitionIDHasPrefix applies the HasPrefix predicate on the "definition_id" field.
+func DefinitionIDHasPrefix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasPrefix(FieldDefinitionID, v))
+}
+
+// DefinitionIDHasSuffix applies the HasSuffix predicate on the "definition_id" field.
+func DefinitionIDHasSuffix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasSuffix(FieldDefinitionID, v))
+}
+
+// DefinitionIDEqualFold applies the EqualFold predicate on the "definition_id" field.
+func DefinitionIDEqualFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEqualFold(FieldDefinitionID, v))
+}
+
+// DefinitionIDContainsFold applies the ContainsFold predicate on the "definition_id" field.
+func DefinitionIDContainsFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContainsFold(FieldDefinitionID, v))
+}
+
+// SettingsIsNil applies the IsNil predicate on the "settings" field.
+func SettingsIsNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldIsNull(FieldSettings))
+}
+
+// SettingsNotNil applies the NotNil predicate on the "settings" field.
+func SettingsNotNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotNull(FieldSettings))
 }
 
 // HasState applies the HasEdge predicate on the "state" edge.

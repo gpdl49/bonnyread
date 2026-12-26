@@ -3661,9 +3661,11 @@ export interface components {
             searchParameters?: components["schemas"]["IndexerSearchParameters"];
             limits?: components["schemas"]["IndexerLimits"];
             rssIntervalMinutes?: number;
+            /** @description Cardigann definition id (file name without .yml) for the cardigann driver. */
+            definitionId?: string;
         };
         /** @enum {string} */
-        IndexerDriver: "newznab" | "torznab";
+        IndexerDriver: "newznab" | "torznab" | "cardigann";
         /** @description Per-mode parameter overrides. An empty object uses the advertised capabilities. */
         IndexerSearchParameters: {
             movie?: ("q" | "year" | "imdbid" | "tmdbid")[];
@@ -3682,10 +3684,18 @@ export interface components {
         };
         IndexerCreate: components["schemas"]["IndexerFields"] & {
             apiKey?: string | null;
+            /** @description Cardigann definition settings. Values are never returned; see settingsSet. */
+            settings?: {
+                [key: string]: string;
+            };
         };
         IndexerUpdate: components["schemas"]["IndexerFields"] & {
             /** @description Omit to keep the stored key or send null to clear it. */
             apiKey?: string | null;
+            /** @description Cardigann definition settings. Replaces the stored settings when sent. Values are never returned; see settingsSet. */
+            settings?: {
+                [key: string]: string;
+            };
         };
         Indexer: components["schemas"]["IndexerFields"] & {
             /** Format: uuid */
@@ -3697,6 +3707,8 @@ export interface components {
             capabilities?: components["schemas"]["IndexerCapabilities"];
             /** Format: date-time */
             capsFetchedAt?: string;
+            /** @description Names of the stored Cardigann settings, without their values. */
+            settingsSet?: string[];
         };
         IndexerCategory: {
             id: number;

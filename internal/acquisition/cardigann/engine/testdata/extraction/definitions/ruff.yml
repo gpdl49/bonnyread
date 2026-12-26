@@ -1,0 +1,23 @@
+id: ruff-fixture
+name: Ruff Fixture
+search:
+  paths:
+    - path: api
+      response:
+        type: json
+  rows:
+    selector: "data.items{{ if .Config.freeonly }}:not(promo.factor:contains(1)):has(promo){{ else }}{{ end }}"
+  fields:
+    _note:
+      selector: note:contains(VOSE)
+      optional: true
+      default: none
+    title:
+      selector: files[0].name
+      filters:
+        - name: re_replace
+          args: ['$', ' {{ .Result._note }}']
+    download:
+      selector: files[1].links[0]
+    _seeds:
+      selector: "stats.peers:contains(1)"

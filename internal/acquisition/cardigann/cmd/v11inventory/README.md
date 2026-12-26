@@ -1,5 +1,7 @@
 # Offline Cardigann v11 coverage
 
+The command is a thin wrapper around the [`engine`](../../engine) package, which the runtime `cardigann` driver also uses. The synthetic lanes named below as `testdata/…` live in [`engine/testdata`](../../engine/testdata).
+
 The P1 feed is Prowlarr/Indexers at [commit 223d3b12ee8504ae5175746c6a2ce95a475e5951](https://github.com/Prowlarr/Indexers/commit/223d3b12ee8504ae5175746c6a2ce95a475e5951), the revision recorded in the [sizing audit](../../../../../docs/verification/duplication-and-sizing.md). Its [root tree](https://api.github.com/repos/Prowlarr/Indexers/git/trees/a864d999ed2c9ac519e72c038e078959c76e2202?recursive=1) records `definitions/v11` as `5bf55e6be5285eddc48cfbaccc5ff4a5c0da8800`. For another revision, independently obtain the tree ID from the trusted full commit, for example with `git rev-parse '<full-commit>:definitions/v11'` in the upstream repository.
 
 The command verifies the immutable local directory against that tree ID before parsing. Supply the complete flat directory with original Git executable bits, including non-YAML files. The tool reads regular files only and caps the tree at 2,048 files, 1 MiB per file and 64 MiB total. It handles definitions and fixture response bodies as input data. The renderer has no site transport and reports filenames, counts, source locations, and fixed failure codes.
@@ -72,7 +74,7 @@ All 557 definitions at the pin pass schema and filter regex validation with zero
 Run the self-contained synthetic lane from Bonnyread's root:
 
 ```fish
-set golden internal/acquisition/cardigann/cmd/v11inventory/testdata/golden
+set golden internal/acquisition/cardigann/engine/testdata/golden
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$golden/definitions" -tree 317b6419626247b0e3849cc9c0226247b5c62fee \
   -validate -fixtures "$golden/cases.json"
@@ -99,7 +101,7 @@ The selector subset is: type selectors and `*`, `#id`, `.class`, `[attr]` and `[
 Run the synthetic HTML lane from Bonnyread's root:
 
 ```fish
-set html internal/acquisition/cardigann/cmd/v11inventory/testdata/html
+set html internal/acquisition/cardigann/engine/testdata/html
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$html/definitions" -tree 5464bfd8b05496b39d66772f40bda3ba5d44e873 \
   -validate -fixtures "$html/cases.json"
@@ -158,7 +160,7 @@ Rows block:
 Run the synthetic modifier lane from Bonnyread's root:
 
 ```fish
-set modifiers internal/acquisition/cardigann/cmd/v11inventory/testdata/modifiers
+set modifiers internal/acquisition/cardigann/engine/testdata/modifiers
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$modifiers/definitions" -tree 8d606bb3910bba4da624c9efce25fec05ecd87b7 \
   -validate -fixtures "$modifiers/cases.json"
@@ -195,7 +197,7 @@ Relative dates read the case's `Now` field, an RFC 3339 time truncated to 100 ns
 Run the synthetic date lane from Bonnyread's root:
 
 ```fish
-set dates internal/acquisition/cardigann/cmd/v11inventory/testdata/dates
+set dates internal/acquisition/cardigann/engine/testdata/dates
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$dates/definitions" -tree 8c03e5e0dd42c32a34ce86a5c80e09a67a20e2c7 \
   -validate -fixtures "$dates/cases.json"
@@ -222,7 +224,7 @@ Field selectors (JSON):
 Run the synthetic JSON array lane from Bonnyread's root:
 
 ```fish
-set arrays internal/acquisition/cardigann/cmd/v11inventory/testdata/jsonarrays
+set arrays internal/acquisition/cardigann/engine/testdata/jsonarrays
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$arrays/definitions" -tree 39182a4c2ae6576c0385c907d2a615cd78862b04 \
   -validate -fixtures "$arrays/cases.json"
@@ -271,7 +273,7 @@ A value without `?`, or without the parameter, throws, as `IndexOutOfRangeExcept
 Run the synthetic lane from Bonnyread's root:
 
 ```fish
-set qs internal/acquisition/cardigann/cmd/v11inventory/testdata/querystring
+set qs internal/acquisition/cardigann/engine/testdata/querystring
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$qs/definitions" -tree 4450327f67ae4dcbb8a5e2c95987c4d99a67330d \
   -validate -fixtures "$qs/cases.json"
@@ -347,7 +349,7 @@ Filter, selector and field-shape counts rose because field names no longer hide 
 Run the synthetic lane from Bonnyread's root:
 
 ```fish
-set rf internal/acquisition/cardigann/cmd/v11inventory/testdata/releasefields
+set rf internal/acquisition/cardigann/engine/testdata/releasefields
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$rf/definitions" -tree b10886187d56fbb6d767a408483aebd750f514ae \
   -validate -fixtures "$rf/cases.json"
@@ -424,7 +426,7 @@ The largest labels now are `:has` (283), `:not` around `:has` (103), JSON index 
 Run the synthetic lane from Bonnyread's root:
 
 ```fish
-set sf internal/acquisition/cardigann/cmd/v11inventory/testdata/stringfilters
+set sf internal/acquisition/cardigann/engine/testdata/stringfilters
 env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
   -dir "$sf/definitions" -tree d242e6ac9abee959079ef8356d515d2e64b19d05 \
   -validate -fixtures "$sf/cases.json"
@@ -538,7 +540,7 @@ Two project-authored lanes were added, so existing lane tree IDs and hashes are 
 ```fish
 for lane in selectors:217b56993db478aa9bcd67c36ec71b9086c6a1a9 jsonfilters:247c6920efc2709f824630dc8ab9a306799e4580
     set parts (string split : $lane)
-    set d internal/acquisition/cardigann/cmd/v11inventory/testdata/$parts[1]
+    set d internal/acquisition/cardigann/engine/testdata/$parts[1]
     env GOPROXY=off GOTOOLCHAIN=local go run ./internal/acquisition/cardigann/cmd/v11inventory \
       -dir "$d/definitions" -tree $parts[2] -validate -fixtures "$d/cases.json"
 end
