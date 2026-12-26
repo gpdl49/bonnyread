@@ -17,10 +17,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -249,7 +251,7 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 		go func() {
 			probeCtx, cancel := context.WithTimeout(ctx, 24*time.Second)
 			defer cancel()
-			results <- work.app.searchTVIndexer(probeCtx, row, criteria, eval)
+			results <- work.app.searchTVIndexer(probeCtx, row, criteria, eval, work.job.Args.Automatic)
 		}()
 	}
 	var outcomes []indexerSearchResult
@@ -266,7 +268,24 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 		return work.failTVSearch(ctx, search.ID, outcomes)
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		return work.finishTVSearch(ctx, tx, search.ID, search.CreatedAt.Add(indexerSearchTTL), tvsearch.StateSucceeded, outcomes)
+		var grabbed []string
+		if work.job.Args.Automatic {
+			// A queue-dispatched search grabs through the TV grab transaction
+			// (EVL-093): the season's holds and these releases are evaluated
+			// and selected together. A user's search leaves the choice to them.
+			var offered []grabCandidate
+			for _, result := range outcomes {
+				offered = append(offered, result.candidates...)
+			}
+			grab, err := work.app.autograbTVEpisode(ctx, tx, slot.ID, grabdecision.SourceAutomatic, offered, time.Now())
+			if err != nil {
+				return err
+			}
+			for _, row := range grab.Grabbed {
+				grabbed = append(grabbed, row.ID)
+			}
+		}
+		return work.finishTVSearch(ctx, tx, search.ID, search.CreatedAt.Add(indexerSearchTTL), tvsearch.StateSucceeded, outcomes, grabbed...)
 	})
 }
 
@@ -285,7 +304,7 @@ func (work attempt) failTVSearch(ctx context.Context, id string, outcomes []inde
 	return river.JobCancel(errors.New("TV search could not complete"))
 }
 
-func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string, expires time.Time, status tvsearch.State, outcomes []indexerSearchResult) error {
+func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string, expires time.Time, status tvsearch.State, outcomes []indexerSearchResult, grabbed ...string) error {
 	for _, result := range outcomes {
 		if result.outcome.Outcome == "skipped" {
 			continue
@@ -316,10 +335,12 @@ func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string,
 	if status == tvsearch.StateFailed {
 		result = "failed"
 	}
-	return searchCompleted(ctx, tx, id, result)
+	return searchCompleted(ctx, tx, id, result, grabbed...)
 }
 
-func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *movieEvaluation) indexerSearchResult {
+// searchTVIndexer searches one indexer for an episode. An automatic search
+// also returns the releases as grab candidates for the TV grab transaction.
+func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *movieEvaluation, automatic bool) indexerSearchResult {
 	const purpose = "interactive"
 	result := indexerSearchResult{row: row, releases: []model.Release{}}
 	if state := row.Edges.State; state != nil && indexerFacetBlocked(state.Facets["search"], time.Now()) {
@@ -358,6 +379,10 @@ func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode a
 			seen[release.Key] = true
 			verdict := eval.searchVerdict(ctx, managedResultID(row.ID, release.Key), row.ID, release)
 			result.releases = append(result.releases, verdict)
+			if automatic && release.Title != "" && release.Size > 0 {
+				result.candidates = append(result.candidates, newGrabCandidate(managedResultID(row.ID, release.Key), row.ID,
+					release, pendinggrab.SourceAutomatic, time.Now()))
+			}
 			matched = matched || verdict.Matched
 		}
 		if err != nil || matched || len(result.releases) >= maxIndexerResults {

@@ -471,7 +471,8 @@ func (app *App) dispatchSearchIntent(ctx context.Context, tx *store.Tx, intent *
 			return false, endIntent(ctx, intent, searchintent.StateDropped, model.SearchOutcome{Result: "dropped", Reason: "not_acquirable"}, now)
 		}
 		searchID = search.ID
-		if _, err := app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: searchID, Owner: app.server.OwnerName}, 0); err != nil {
+		// Queue-dispatched TV searches grab on their own (EVL-093).
+		if _, err := app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: searchID, Owner: app.server.OwnerName, Automatic: true}, 0); err != nil {
 			return false, err
 		}
 	default:
