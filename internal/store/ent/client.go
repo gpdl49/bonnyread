@@ -36,6 +36,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -175,6 +176,8 @@ type Client struct {
 	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// DownloadPathMapping is the client for interacting with the DownloadPathMapping builders.
+	DownloadPathMapping *DownloadPathMappingClient
 	// Edition is the client for interacting with the Edition builders.
 	Edition *EditionClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
@@ -386,6 +389,7 @@ func (c *Client) init() {
 	c.DelaySlot = NewDelaySlotClient(c.config)
 	c.DeviceCredential = NewDeviceCredentialClient(c.config)
 	c.Download = NewDownloadClient(c.config)
+	c.DownloadPathMapping = NewDownloadPathMappingClient(c.config)
 	c.Edition = NewEditionClient(c.config)
 	c.EgressProxy = NewEgressProxyClient(c.config)
 	c.Entity = NewEntityClient(c.config)
@@ -588,6 +592,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		DownloadPathMapping:      NewDownloadPathMappingClient(cfg),
 		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -717,6 +722,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
+		DownloadPathMapping:      NewDownloadPathMappingClient(cfg),
 		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -840,10 +846,10 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra,
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
-		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.Follow,
-		c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot, c.GroupMappingRule,
-		c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
+		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.Edition,
+		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
+		c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
+		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
@@ -873,10 +879,10 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra,
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
-		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.Follow,
-		c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot, c.GroupMappingRule,
-		c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
+		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.Edition,
+		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
+		c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
+		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
@@ -941,6 +947,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DeviceCredential.mutate(ctx, m)
 	case *DownloadMutation:
 		return c.Download.mutate(ctx, m)
+	case *DownloadPathMappingMutation:
+		return c.DownloadPathMapping.mutate(ctx, m)
 	case *EditionMutation:
 		return c.Edition.mutate(ctx, m)
 	case *EgressProxyMutation:
@@ -4039,6 +4047,139 @@ func (c *DownloadClient) mutate(ctx context.Context, m *DownloadMutation) (Value
 		return (&DownloadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Download mutation op: %q", m.Op())
+	}
+}
+
+// DownloadPathMappingClient is a client for the DownloadPathMapping schema.
+type DownloadPathMappingClient struct {
+	config
+}
+
+// NewDownloadPathMappingClient returns a client for the DownloadPathMapping from the given config.
+func NewDownloadPathMappingClient(c config) *DownloadPathMappingClient {
+	return &DownloadPathMappingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `downloadpathmapping.Hooks(f(g(h())))`.
+func (c *DownloadPathMappingClient) Use(hooks ...Hook) {
+	c.hooks.DownloadPathMapping = append(c.hooks.DownloadPathMapping, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `downloadpathmapping.Intercept(f(g(h())))`.
+func (c *DownloadPathMappingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DownloadPathMapping = append(c.inters.DownloadPathMapping, interceptors...)
+}
+
+// Create returns a builder for creating a DownloadPathMapping entity.
+func (c *DownloadPathMappingClient) Create() *DownloadPathMappingCreate {
+	mutation := newDownloadPathMappingMutation(c.config, OpCreate)
+	return &DownloadPathMappingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DownloadPathMapping entities.
+func (c *DownloadPathMappingClient) CreateBulk(builders ...*DownloadPathMappingCreate) *DownloadPathMappingCreateBulk {
+	return &DownloadPathMappingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DownloadPathMappingClient) MapCreateBulk(slice any, setFunc func(*DownloadPathMappingCreate, int)) *DownloadPathMappingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DownloadPathMappingCreateBulk{err: fmt.Errorf("calling to DownloadPathMappingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DownloadPathMappingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DownloadPathMappingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DownloadPathMapping.
+func (c *DownloadPathMappingClient) Update() *DownloadPathMappingUpdate {
+	mutation := newDownloadPathMappingMutation(c.config, OpUpdate)
+	return &DownloadPathMappingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DownloadPathMappingClient) UpdateOne(_m *DownloadPathMapping) *DownloadPathMappingUpdateOne {
+	mutation := newDownloadPathMappingMutation(c.config, OpUpdateOne, withDownloadPathMapping(_m))
+	return &DownloadPathMappingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DownloadPathMappingClient) UpdateOneID(id string) *DownloadPathMappingUpdateOne {
+	mutation := newDownloadPathMappingMutation(c.config, OpUpdateOne, withDownloadPathMappingID(id))
+	return &DownloadPathMappingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DownloadPathMapping.
+func (c *DownloadPathMappingClient) Delete() *DownloadPathMappingDelete {
+	mutation := newDownloadPathMappingMutation(c.config, OpDelete)
+	return &DownloadPathMappingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DownloadPathMappingClient) DeleteOne(_m *DownloadPathMapping) *DownloadPathMappingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DownloadPathMappingClient) DeleteOneID(id string) *DownloadPathMappingDeleteOne {
+	builder := c.Delete().Where(downloadpathmapping.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DownloadPathMappingDeleteOne{builder}
+}
+
+// Query returns a query builder for DownloadPathMapping.
+func (c *DownloadPathMappingClient) Query() *DownloadPathMappingQuery {
+	return &DownloadPathMappingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDownloadPathMapping},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DownloadPathMapping entity by its id.
+func (c *DownloadPathMappingClient) Get(ctx context.Context, id string) (*DownloadPathMapping, error) {
+	return c.Query().Where(downloadpathmapping.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DownloadPathMappingClient) GetX(ctx context.Context, id string) *DownloadPathMapping {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DownloadPathMappingClient) Hooks() []Hook {
+	return c.hooks.DownloadPathMapping
+}
+
+// Interceptors returns the client interceptors.
+func (c *DownloadPathMappingClient) Interceptors() []Interceptor {
+	return c.inters.DownloadPathMapping
+}
+
+func (c *DownloadPathMappingClient) mutate(ctx context.Context, m *DownloadPathMappingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DownloadPathMappingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DownloadPathMappingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DownloadPathMappingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DownloadPathMappingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DownloadPathMapping mutation op: %q", m.Op())
 	}
 }
 
@@ -17266,45 +17407,47 @@ type (
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
 		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
-		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
-		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, Follow,
-		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
-		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
-		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
-		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
-		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
-		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
-		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
-		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
+		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
+		ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
+		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
+		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Item,
+		ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
+		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
+		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
+		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
 		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
-		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
-		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, Follow,
-		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
-		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
-		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
-		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
-		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
-		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
-		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
-		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
+		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
+		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
+		ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
+		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
+		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Item,
+		ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
+		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
+		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
+		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

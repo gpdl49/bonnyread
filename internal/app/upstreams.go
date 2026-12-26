@@ -64,8 +64,13 @@ func (app *App) setupUpstreams(config Config) error {
 		app.downloader = unconfiguredDownloader{}
 		return nil
 	}
-	app.downloader, err = nzbfast.New(config.NZBFastOrigin, config.NZBFastKey)
-	return err
+	nzb, err := nzbfast.New(config.NZBFastOrigin, config.NZBFastKey)
+	if err != nil {
+		return err
+	}
+	// Remote path mappings apply to every NZBFast call (DLD-024).
+	app.downloader = mappedNZBFast{Client: nzb, catalog: app.store.Catalog}
+	return nil
 }
 
 // defaultDownloadDir is used when BONNYREAD_DOWNLOAD_DIR is unset, so the

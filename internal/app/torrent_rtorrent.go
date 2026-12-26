@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
+	"github.com/gpdl49/bonnyread/internal/downloads/pathmap"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent"
 )
@@ -33,10 +34,12 @@ func newRTorrentDownloader(config qbittorrent.Config, root string) (torrentDownl
 // the torrent lifecycle. rTorrent has no categories here: the lifecycle
 // identifies its torrents by info hash and save path (DLD-022, DLD-034).
 // root is the local download root, used to delete data that rTorrent never
-// deletes itself.
+// deletes itself. paths maps between rTorrent's paths and local ones
+// (DLD-024); mappedTorrent maps the paths of the client contract.
 type rtorrentDownloader struct {
-	rpc  *rtorrent.Client
-	root string
+	rpc   *rtorrent.Client
+	root  string
+	paths pathmap.Map
 }
 
 func (c rtorrentDownloader) CloseIdleConnections() { c.rpc.CloseIdleConnections() }
@@ -54,8 +57,8 @@ func (c rtorrentDownloader) EnsureCategory(ctx context.Context, _ string) error 
 }
 
 func (c rtorrentDownloader) Add(ctx context.Context, input qbittorrent.AddRequest) (string, error) {
-	// The save path is <root>/<category>/<Download UUID>. rTorrent receives
-	// the POSIX path that this node also uses (DLD-024).
+	// The save path is <root>/<category>/<Download UUID>, already mapped to
+	// the path rTorrent sees (DLD-024).
 	dir := filepath.ToSlash(input.SavePath)
 	root, attempt := path.Dir(dir), path.Base(dir)
 	var hash string
@@ -116,7 +119,7 @@ func (c rtorrentDownloader) List(ctx context.Context, category, hash string) ([]
 // directory, as rTorrent has no daemon-wide getter. With no such torrent the
 // caller measures the download root itself.
 func (c rtorrentDownloader) FreeSpace(ctx context.Context) (qbittorrent.Space, error) {
-	dir, free, err := c.rpc.FreeSpace(ctx, filepath.Join(c.root, "bonnyread"))
+	dir, free, err := c.rpc.FreeSpace(ctx, c.paths.ToRemote(filepath.Join(c.root, "bonnyread")))
 	if errors.Is(err, rtorrent.ErrNotFound) {
 		return qbittorrent.Space{}, errRTorrentFreeSpace
 	}
@@ -142,7 +145,7 @@ func (c rtorrentDownloader) Remove(ctx context.Context, hash string, deleteData 
 	if !deleteData {
 		return nil
 	}
-	content := filepath.Clean(filepath.FromSlash(rtorrentTorrent(status, qbittorrent.Category, time.Now()).ContentPath))
+	content := filepath.Clean(filepath.FromSlash(c.paths.ToLocal(rtorrentTorrent(status, qbittorrent.Category, time.Now()).ContentPath)))
 	managed := filepath.Join(c.root, qbittorrent.Category)
 	if c.root == "" || !filepath.IsAbs(content) || !pathWithin(managed, content) || content == managed {
 		return nil

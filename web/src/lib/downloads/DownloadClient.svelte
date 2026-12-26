@@ -158,10 +158,10 @@
           <p>Requires Transmission 4.0.x (RPC v17) with RPC authentication on. A URL without a path uses <code>/transmission/rpc</code>.</p>
         {/if}
         {#if mode === 'deluge'}
-          <p>Requires Deluge 2 with the Web UI connected to its daemon. Deluge must see downloads at the same paths as Bonnyread.</p>
+          <p>Requires Deluge 2 with the Web UI connected to its daemon. If Deluge sees the download folder at another path, add a remote path mapping.</p>
         {/if}
         {#if mode === 'rtorrent'}
-          <p>Requires rTorrent 0.9.8 behind an HTTP XML-RPC gateway, for example <code>https://host/RPC2</code>. Credentials are optional and need HTTPS or a loopback address. rTorrent must see downloads at the same paths as Bonnyread.</p>
+          <p>Requires rTorrent 0.9.8 behind an HTTP XML-RPC gateway, for example <code>https://host/RPC2</code>. Credentials are optional and need HTTPS or a loopback address. If rTorrent sees the download folder at another path, add a remote path mapping.</p>
         {/if}
         {#if usernameLabels[mode]}
           <label>{usernameLabels[mode]} <input bind:value={username} autocomplete="off" required={!optionalCredentials[mode]} /></label>

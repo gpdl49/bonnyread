@@ -5,6 +5,7 @@
   import { connectivity } from '$lib/connectivity.svelte';
   import OutboundSettings from '$lib/proxies/OutboundSettings.svelte';
   import DownloadClient from '$lib/downloads/DownloadClient.svelte';
+  import PathMappings from '$lib/downloads/PathMappings.svelte';
   import MetadataCredentials from '$lib/metadata/MetadataCredentials.svelte';
   import AboutSources from '$lib/metadata/AboutSources.svelte';
   import Provenance from '$lib/metadata/Provenance.svelte';
@@ -190,6 +191,7 @@
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
         {#if can(security.principal, 'settings:read')}<a href="#download-client">Download client</a>{/if}
+        {#if can(security.principal, 'settings:read')}<a href="#path-mappings">Path mappings</a>{/if}
         {#if can(security.principal, 'credential:read')}<a href="#metadata-credentials">Metadata sources</a>{/if}
         {#if isOwner(security.principal)}<a href="#identity-settings">Identity</a>{/if}
         {#if can(security.principal, 'library:read')}<a href="#library-scans">Library scans</a>{/if}
@@ -645,6 +647,7 @@
           </section>
 
           {#if can(security.principal, 'settings:read')}<DownloadClient principal={security.principal} />{/if}
+          {#if can(security.principal, 'settings:read')}<PathMappings principal={security.principal} />{/if}
           {#if can(security.principal, 'credential:read')}<MetadataCredentials principal={security.principal} />{/if}
           <IdentitySettings principal={security.principal} />
           <OidcProviders principal={security.principal} />

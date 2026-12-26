@@ -703,6 +703,37 @@ var (
 			},
 		},
 	}
+	// DownloadPathMappingsColumns holds the columns for the "download_path_mappings" table.
+	DownloadPathMappingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "client", Type: field.TypeEnum, Enums: []string{"torrent", "nzbfast"}},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "remote_prefix", Type: field.TypeString, Size: 2048},
+		{Name: "local_prefix", Type: field.TypeString, Size: 2048},
+	}
+	// DownloadPathMappingsTable holds the schema information for the "download_path_mappings" table.
+	DownloadPathMappingsTable = &schema.Table{
+		Name:       "download_path_mappings",
+		Columns:    DownloadPathMappingsColumns,
+		PrimaryKey: []*schema.Column{DownloadPathMappingsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "downloadpathmapping_client_position",
+				Unique:  true,
+				Columns: []*schema.Column{DownloadPathMappingsColumns[1], DownloadPathMappingsColumns[2]},
+			},
+			{
+				Name:    "downloadpathmapping_client_remote_prefix",
+				Unique:  true,
+				Columns: []*schema.Column{DownloadPathMappingsColumns[1], DownloadPathMappingsColumns[3]},
+			},
+			{
+				Name:    "downloadpathmapping_client_local_prefix",
+				Unique:  true,
+				Columns: []*schema.Column{DownloadPathMappingsColumns[1], DownloadPathMappingsColumns[4]},
+			},
+		},
+	}
 	// EditionsColumns holds the columns for the "editions" table.
 	EditionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -3641,6 +3672,7 @@ var (
 		DelaySlotsTable,
 		DeviceCredentialsTable,
 		DownloadsTable,
+		DownloadPathMappingsTable,
 		EditionsTable,
 		EgressProxiesTable,
 		EntitiesTable,
