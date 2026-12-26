@@ -9,14 +9,9 @@ on:
       - internal/service/**
       - cmd/bonnyread/**
       - web/**
-  pull_request:
-    paths:
-      - .github/workflows/desktop-local-pairing.yaml
-      - desktop/**
-      - internal/localpeer/**
-      - internal/service/**
-      - cmd/bonnyread/**
-      - web/**
+  # Pull-request runs are paused while PRs merge without waiting for CI;
+  # main runs on every push and a PR can still be run on demand.
+  workflow_dispatch:
 concurrency:
   # Pull requests cancel superseded runs. Main shares one group without
   # cancelling: a running main job always finishes, and newer merges collapse

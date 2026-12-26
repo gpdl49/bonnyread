@@ -1,6 +1,8 @@
 name: Image
 on:
-  pull_request:
+  # Pull-request runs are paused while PRs merge without waiting for CI;
+  # main runs on every push and a PR can still be run on demand.
+  workflow_dispatch:
   push:
     branches: [main]
 concurrency:
