@@ -138,12 +138,18 @@ type Tx struct {
 	Operation *OperationClient
 	// PairingSecret is the client for interacting with the PairingSecret builders.
 	PairingSecret *PairingSecretClient
+	// PcdBlob is the client for interacting with the PcdBlob builders.
+	PcdBlob *PcdBlobClient
 	// PcdDatabase is the client for interacting with the PcdDatabase builders.
 	PcdDatabase *PcdDatabaseClient
 	// PcdEntity is the client for interacting with the PcdEntity builders.
 	PcdEntity *PcdEntityClient
 	// PcdPatch is the client for interacting with the PcdPatch builders.
 	PcdPatch *PcdPatchClient
+	// PcdPull is the client for interacting with the PcdPull builders.
+	PcdPull *PcdPullClient
+	// PcdTreeFile is the client for interacting with the PcdTreeFile builders.
+	PcdTreeFile *PcdTreeFileClient
 	// PendingGrab is the client for interacting with the PendingGrab builders.
 	PendingGrab *PendingGrabClient
 	// Plugin is the client for interacting with the Plugin builders.
@@ -419,9 +425,12 @@ func (tx *Tx) init() {
 	tx.OIDCProvider = NewOIDCProviderClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
 	tx.PairingSecret = NewPairingSecretClient(tx.config)
+	tx.PcdBlob = NewPcdBlobClient(tx.config)
 	tx.PcdDatabase = NewPcdDatabaseClient(tx.config)
 	tx.PcdEntity = NewPcdEntityClient(tx.config)
 	tx.PcdPatch = NewPcdPatchClient(tx.config)
+	tx.PcdPull = NewPcdPullClient(tx.config)
+	tx.PcdTreeFile = NewPcdTreeFileClient(tx.config)
 	tx.PendingGrab = NewPendingGrabClient(tx.config)
 	tx.Plugin = NewPluginClient(tx.config)
 	tx.PluginKV = NewPluginKVClient(tx.config)

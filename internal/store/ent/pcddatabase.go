@@ -38,7 +38,29 @@ type PcdDatabase struct {
 	// AppliedOps holds the value of the "applied_ops" field.
 	AppliedOps []model.PcdAppliedOp `json:"applied_ops,omitempty"`
 	// PinRevision holds the value of the "pin_revision" field.
-	PinRevision  int64 `json:"pin_revision,omitempty"`
+	PinRevision int64 `json:"pin_revision,omitempty"`
+	// RepoURL holds the value of the "repo_url" field.
+	RepoURL *string `json:"repo_url,omitempty"`
+	// Branch holds the value of the "branch" field.
+	Branch string `json:"branch,omitempty"`
+	// UpdatePolicy holds the value of the "update_policy" field.
+	UpdatePolicy pcddatabase.UpdatePolicy `json:"update_policy,omitempty"`
+	// CheckIntervalMin holds the value of the "check_interval_min" field.
+	CheckIntervalMin int `json:"check_interval_min,omitempty"`
+	// Priority holds the value of the "priority" field.
+	Priority *int `json:"priority,omitempty"`
+	// RemoteHead holds the value of the "remote_head" field.
+	RemoteHead *string `json:"remote_head,omitempty"`
+	// CheckedAt holds the value of the "checked_at" field.
+	CheckedAt *time.Time `json:"checked_at,omitempty"`
+	// Manifest holds the value of the "manifest" field.
+	Manifest *string `json:"manifest,omitempty"`
+	// SchemaVersion holds the value of the "schema_version" field.
+	SchemaVersion *string `json:"schema_version,omitempty"`
+	// Health holds the value of the "health" field.
+	Health pcddatabase.Health `json:"health,omitempty"`
+	// LastError holds the value of the "last_error" field.
+	LastError    *string `json:"last_error,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -51,11 +73,11 @@ func (*PcdDatabase) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case pcddatabase.FieldWritable:
 			values[i] = new(sql.NullBool)
-		case pcddatabase.FieldID, pcddatabase.FieldPinRevision:
+		case pcddatabase.FieldID, pcddatabase.FieldPinRevision, pcddatabase.FieldCheckIntervalMin, pcddatabase.FieldPriority:
 			values[i] = new(sql.NullInt64)
-		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy, pcddatabase.FieldPinnedCommit:
+		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy, pcddatabase.FieldPinnedCommit, pcddatabase.FieldRepoURL, pcddatabase.FieldBranch, pcddatabase.FieldUpdatePolicy, pcddatabase.FieldRemoteHead, pcddatabase.FieldManifest, pcddatabase.FieldSchemaVersion, pcddatabase.FieldHealth, pcddatabase.FieldLastError:
 			values[i] = new(sql.NullString)
-		case pcddatabase.FieldCreatedAt, pcddatabase.FieldUpdatedAt:
+		case pcddatabase.FieldCreatedAt, pcddatabase.FieldUpdatedAt, pcddatabase.FieldCheckedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -141,6 +163,79 @@ func (_m *PcdDatabase) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.PinRevision = value.Int64
 			}
+		case pcddatabase.FieldRepoURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field repo_url", values[i])
+			} else if value.Valid {
+				_m.RepoURL = new(string)
+				*_m.RepoURL = value.String
+			}
+		case pcddatabase.FieldBranch:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field branch", values[i])
+			} else if value.Valid {
+				_m.Branch = value.String
+			}
+		case pcddatabase.FieldUpdatePolicy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field update_policy", values[i])
+			} else if value.Valid {
+				_m.UpdatePolicy = pcddatabase.UpdatePolicy(value.String)
+			}
+		case pcddatabase.FieldCheckIntervalMin:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field check_interval_min", values[i])
+			} else if value.Valid {
+				_m.CheckIntervalMin = int(value.Int64)
+			}
+		case pcddatabase.FieldPriority:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field priority", values[i])
+			} else if value.Valid {
+				_m.Priority = new(int)
+				*_m.Priority = int(value.Int64)
+			}
+		case pcddatabase.FieldRemoteHead:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field remote_head", values[i])
+			} else if value.Valid {
+				_m.RemoteHead = new(string)
+				*_m.RemoteHead = value.String
+			}
+		case pcddatabase.FieldCheckedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field checked_at", values[i])
+			} else if value.Valid {
+				_m.CheckedAt = new(time.Time)
+				*_m.CheckedAt = value.Time
+			}
+		case pcddatabase.FieldManifest:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field manifest", values[i])
+			} else if value.Valid {
+				_m.Manifest = new(string)
+				*_m.Manifest = value.String
+			}
+		case pcddatabase.FieldSchemaVersion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field schema_version", values[i])
+			} else if value.Valid {
+				_m.SchemaVersion = new(string)
+				*_m.SchemaVersion = value.String
+			}
+		case pcddatabase.FieldHealth:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field health", values[i])
+			} else if value.Valid {
+				_m.Health = pcddatabase.Health(value.String)
+			}
+		case pcddatabase.FieldLastError:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field last_error", values[i])
+			} else if value.Valid {
+				_m.LastError = new(string)
+				*_m.LastError = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -208,6 +303,53 @@ func (_m *PcdDatabase) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("pin_revision=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PinRevision))
+	builder.WriteString(", ")
+	if v := _m.RepoURL; v != nil {
+		builder.WriteString("repo_url=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("branch=")
+	builder.WriteString(_m.Branch)
+	builder.WriteString(", ")
+	builder.WriteString("update_policy=")
+	builder.WriteString(fmt.Sprintf("%v", _m.UpdatePolicy))
+	builder.WriteString(", ")
+	builder.WriteString("check_interval_min=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CheckIntervalMin))
+	builder.WriteString(", ")
+	if v := _m.Priority; v != nil {
+		builder.WriteString("priority=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.RemoteHead; v != nil {
+		builder.WriteString("remote_head=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.CheckedAt; v != nil {
+		builder.WriteString("checked_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.Manifest; v != nil {
+		builder.WriteString("manifest=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.SchemaVersion; v != nil {
+		builder.WriteString("schema_version=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("health=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Health))
+	builder.WriteString(", ")
+	if v := _m.LastError; v != nil {
+		builder.WriteString("last_error=")
+		builder.WriteString(*v)
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

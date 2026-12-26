@@ -151,6 +151,216 @@ func (_u *PcdDatabaseUpdate) AddPinRevision(v int64) *PcdDatabaseUpdate {
 	return _u
 }
 
+// SetRepoURL sets the "repo_url" field.
+func (_u *PcdDatabaseUpdate) SetRepoURL(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetRepoURL(v)
+	return _u
+}
+
+// SetNillableRepoURL sets the "repo_url" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableRepoURL(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetRepoURL(*v)
+	}
+	return _u
+}
+
+// ClearRepoURL clears the value of the "repo_url" field.
+func (_u *PcdDatabaseUpdate) ClearRepoURL() *PcdDatabaseUpdate {
+	_u.mutation.ClearRepoURL()
+	return _u
+}
+
+// SetBranch sets the "branch" field.
+func (_u *PcdDatabaseUpdate) SetBranch(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetBranch(v)
+	return _u
+}
+
+// SetNillableBranch sets the "branch" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableBranch(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetBranch(*v)
+	}
+	return _u
+}
+
+// SetUpdatePolicy sets the "update_policy" field.
+func (_u *PcdDatabaseUpdate) SetUpdatePolicy(v pcddatabase.UpdatePolicy) *PcdDatabaseUpdate {
+	_u.mutation.SetUpdatePolicy(v)
+	return _u
+}
+
+// SetNillableUpdatePolicy sets the "update_policy" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableUpdatePolicy(v *pcddatabase.UpdatePolicy) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetUpdatePolicy(*v)
+	}
+	return _u
+}
+
+// SetCheckIntervalMin sets the "check_interval_min" field.
+func (_u *PcdDatabaseUpdate) SetCheckIntervalMin(v int) *PcdDatabaseUpdate {
+	_u.mutation.ResetCheckIntervalMin()
+	_u.mutation.SetCheckIntervalMin(v)
+	return _u
+}
+
+// SetNillableCheckIntervalMin sets the "check_interval_min" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableCheckIntervalMin(v *int) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetCheckIntervalMin(*v)
+	}
+	return _u
+}
+
+// AddCheckIntervalMin adds value to the "check_interval_min" field.
+func (_u *PcdDatabaseUpdate) AddCheckIntervalMin(v int) *PcdDatabaseUpdate {
+	_u.mutation.AddCheckIntervalMin(v)
+	return _u
+}
+
+// SetPriority sets the "priority" field.
+func (_u *PcdDatabaseUpdate) SetPriority(v int) *PcdDatabaseUpdate {
+	_u.mutation.ResetPriority()
+	_u.mutation.SetPriority(v)
+	return _u
+}
+
+// SetNillablePriority sets the "priority" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillablePriority(v *int) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetPriority(*v)
+	}
+	return _u
+}
+
+// AddPriority adds value to the "priority" field.
+func (_u *PcdDatabaseUpdate) AddPriority(v int) *PcdDatabaseUpdate {
+	_u.mutation.AddPriority(v)
+	return _u
+}
+
+// ClearPriority clears the value of the "priority" field.
+func (_u *PcdDatabaseUpdate) ClearPriority() *PcdDatabaseUpdate {
+	_u.mutation.ClearPriority()
+	return _u
+}
+
+// SetRemoteHead sets the "remote_head" field.
+func (_u *PcdDatabaseUpdate) SetRemoteHead(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetRemoteHead(v)
+	return _u
+}
+
+// SetNillableRemoteHead sets the "remote_head" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableRemoteHead(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetRemoteHead(*v)
+	}
+	return _u
+}
+
+// ClearRemoteHead clears the value of the "remote_head" field.
+func (_u *PcdDatabaseUpdate) ClearRemoteHead() *PcdDatabaseUpdate {
+	_u.mutation.ClearRemoteHead()
+	return _u
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (_u *PcdDatabaseUpdate) SetCheckedAt(v time.Time) *PcdDatabaseUpdate {
+	_u.mutation.SetCheckedAt(v)
+	return _u
+}
+
+// SetNillableCheckedAt sets the "checked_at" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableCheckedAt(v *time.Time) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetCheckedAt(*v)
+	}
+	return _u
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (_u *PcdDatabaseUpdate) ClearCheckedAt() *PcdDatabaseUpdate {
+	_u.mutation.ClearCheckedAt()
+	return _u
+}
+
+// SetManifest sets the "manifest" field.
+func (_u *PcdDatabaseUpdate) SetManifest(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetManifest(v)
+	return _u
+}
+
+// SetNillableManifest sets the "manifest" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableManifest(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetManifest(*v)
+	}
+	return _u
+}
+
+// ClearManifest clears the value of the "manifest" field.
+func (_u *PcdDatabaseUpdate) ClearManifest() *PcdDatabaseUpdate {
+	_u.mutation.ClearManifest()
+	return _u
+}
+
+// SetSchemaVersion sets the "schema_version" field.
+func (_u *PcdDatabaseUpdate) SetSchemaVersion(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetSchemaVersion(v)
+	return _u
+}
+
+// SetNillableSchemaVersion sets the "schema_version" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableSchemaVersion(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetSchemaVersion(*v)
+	}
+	return _u
+}
+
+// ClearSchemaVersion clears the value of the "schema_version" field.
+func (_u *PcdDatabaseUpdate) ClearSchemaVersion() *PcdDatabaseUpdate {
+	_u.mutation.ClearSchemaVersion()
+	return _u
+}
+
+// SetHealth sets the "health" field.
+func (_u *PcdDatabaseUpdate) SetHealth(v pcddatabase.Health) *PcdDatabaseUpdate {
+	_u.mutation.SetHealth(v)
+	return _u
+}
+
+// SetNillableHealth sets the "health" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableHealth(v *pcddatabase.Health) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetHealth(*v)
+	}
+	return _u
+}
+
+// SetLastError sets the "last_error" field.
+func (_u *PcdDatabaseUpdate) SetLastError(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetLastError(v)
+	return _u
+}
+
+// SetNillableLastError sets the "last_error" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableLastError(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetLastError(*v)
+	}
+	return _u
+}
+
+// ClearLastError clears the value of the "last_error" field.
+func (_u *PcdDatabaseUpdate) ClearLastError() *PcdDatabaseUpdate {
+	_u.mutation.ClearLastError()
+	return _u
+}
+
 // Mutation returns the PcdDatabaseMutation object of the builder.
 func (_u *PcdDatabaseUpdate) Mutation() *PcdDatabaseMutation {
 	return _u.mutation
@@ -219,6 +429,21 @@ func (_u *PcdDatabaseUpdate) check() error {
 			return &ValidationError{Name: "pin_revision", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pin_revision": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.UpdatePolicy(); ok {
+		if err := pcddatabase.UpdatePolicyValidator(v); err != nil {
+			return &ValidationError{Name: "update_policy", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.update_policy": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.CheckIntervalMin(); ok {
+		if err := pcddatabase.CheckIntervalMinValidator(v); err != nil {
+			return &ValidationError{Name: "check_interval_min", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.check_interval_min": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Health(); ok {
+		if err := pcddatabase.HealthValidator(v); err != nil {
+			return &ValidationError{Name: "health", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.health": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -271,6 +496,66 @@ func (_u *PcdDatabaseUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.AddedPinRevision(); ok {
 		_spec.AddField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RepoURL(); ok {
+		_spec.SetField(pcddatabase.FieldRepoURL, field.TypeString, value)
+	}
+	if _u.mutation.RepoURLCleared() {
+		_spec.ClearField(pcddatabase.FieldRepoURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.Branch(); ok {
+		_spec.SetField(pcddatabase.FieldBranch, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.UpdatePolicy(); ok {
+		_spec.SetField(pcddatabase.FieldUpdatePolicy, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.CheckIntervalMin(); ok {
+		_spec.SetField(pcddatabase.FieldCheckIntervalMin, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCheckIntervalMin(); ok {
+		_spec.AddField(pcddatabase.FieldCheckIntervalMin, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Priority(); ok {
+		_spec.SetField(pcddatabase.FieldPriority, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPriority(); ok {
+		_spec.AddField(pcddatabase.FieldPriority, field.TypeInt, value)
+	}
+	if _u.mutation.PriorityCleared() {
+		_spec.ClearField(pcddatabase.FieldPriority, field.TypeInt)
+	}
+	if value, ok := _u.mutation.RemoteHead(); ok {
+		_spec.SetField(pcddatabase.FieldRemoteHead, field.TypeString, value)
+	}
+	if _u.mutation.RemoteHeadCleared() {
+		_spec.ClearField(pcddatabase.FieldRemoteHead, field.TypeString)
+	}
+	if value, ok := _u.mutation.CheckedAt(); ok {
+		_spec.SetField(pcddatabase.FieldCheckedAt, field.TypeTime, value)
+	}
+	if _u.mutation.CheckedAtCleared() {
+		_spec.ClearField(pcddatabase.FieldCheckedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Manifest(); ok {
+		_spec.SetField(pcddatabase.FieldManifest, field.TypeString, value)
+	}
+	if _u.mutation.ManifestCleared() {
+		_spec.ClearField(pcddatabase.FieldManifest, field.TypeString)
+	}
+	if value, ok := _u.mutation.SchemaVersion(); ok {
+		_spec.SetField(pcddatabase.FieldSchemaVersion, field.TypeString, value)
+	}
+	if _u.mutation.SchemaVersionCleared() {
+		_spec.ClearField(pcddatabase.FieldSchemaVersion, field.TypeString)
+	}
+	if value, ok := _u.mutation.Health(); ok {
+		_spec.SetField(pcddatabase.FieldHealth, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.LastError(); ok {
+		_spec.SetField(pcddatabase.FieldLastError, field.TypeString, value)
+	}
+	if _u.mutation.LastErrorCleared() {
+		_spec.ClearField(pcddatabase.FieldLastError, field.TypeString)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -413,6 +698,216 @@ func (_u *PcdDatabaseUpdateOne) AddPinRevision(v int64) *PcdDatabaseUpdateOne {
 	return _u
 }
 
+// SetRepoURL sets the "repo_url" field.
+func (_u *PcdDatabaseUpdateOne) SetRepoURL(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetRepoURL(v)
+	return _u
+}
+
+// SetNillableRepoURL sets the "repo_url" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableRepoURL(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetRepoURL(*v)
+	}
+	return _u
+}
+
+// ClearRepoURL clears the value of the "repo_url" field.
+func (_u *PcdDatabaseUpdateOne) ClearRepoURL() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearRepoURL()
+	return _u
+}
+
+// SetBranch sets the "branch" field.
+func (_u *PcdDatabaseUpdateOne) SetBranch(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetBranch(v)
+	return _u
+}
+
+// SetNillableBranch sets the "branch" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableBranch(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetBranch(*v)
+	}
+	return _u
+}
+
+// SetUpdatePolicy sets the "update_policy" field.
+func (_u *PcdDatabaseUpdateOne) SetUpdatePolicy(v pcddatabase.UpdatePolicy) *PcdDatabaseUpdateOne {
+	_u.mutation.SetUpdatePolicy(v)
+	return _u
+}
+
+// SetNillableUpdatePolicy sets the "update_policy" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableUpdatePolicy(v *pcddatabase.UpdatePolicy) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetUpdatePolicy(*v)
+	}
+	return _u
+}
+
+// SetCheckIntervalMin sets the "check_interval_min" field.
+func (_u *PcdDatabaseUpdateOne) SetCheckIntervalMin(v int) *PcdDatabaseUpdateOne {
+	_u.mutation.ResetCheckIntervalMin()
+	_u.mutation.SetCheckIntervalMin(v)
+	return _u
+}
+
+// SetNillableCheckIntervalMin sets the "check_interval_min" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableCheckIntervalMin(v *int) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetCheckIntervalMin(*v)
+	}
+	return _u
+}
+
+// AddCheckIntervalMin adds value to the "check_interval_min" field.
+func (_u *PcdDatabaseUpdateOne) AddCheckIntervalMin(v int) *PcdDatabaseUpdateOne {
+	_u.mutation.AddCheckIntervalMin(v)
+	return _u
+}
+
+// SetPriority sets the "priority" field.
+func (_u *PcdDatabaseUpdateOne) SetPriority(v int) *PcdDatabaseUpdateOne {
+	_u.mutation.ResetPriority()
+	_u.mutation.SetPriority(v)
+	return _u
+}
+
+// SetNillablePriority sets the "priority" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillablePriority(v *int) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetPriority(*v)
+	}
+	return _u
+}
+
+// AddPriority adds value to the "priority" field.
+func (_u *PcdDatabaseUpdateOne) AddPriority(v int) *PcdDatabaseUpdateOne {
+	_u.mutation.AddPriority(v)
+	return _u
+}
+
+// ClearPriority clears the value of the "priority" field.
+func (_u *PcdDatabaseUpdateOne) ClearPriority() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearPriority()
+	return _u
+}
+
+// SetRemoteHead sets the "remote_head" field.
+func (_u *PcdDatabaseUpdateOne) SetRemoteHead(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetRemoteHead(v)
+	return _u
+}
+
+// SetNillableRemoteHead sets the "remote_head" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableRemoteHead(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetRemoteHead(*v)
+	}
+	return _u
+}
+
+// ClearRemoteHead clears the value of the "remote_head" field.
+func (_u *PcdDatabaseUpdateOne) ClearRemoteHead() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearRemoteHead()
+	return _u
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (_u *PcdDatabaseUpdateOne) SetCheckedAt(v time.Time) *PcdDatabaseUpdateOne {
+	_u.mutation.SetCheckedAt(v)
+	return _u
+}
+
+// SetNillableCheckedAt sets the "checked_at" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableCheckedAt(v *time.Time) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetCheckedAt(*v)
+	}
+	return _u
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (_u *PcdDatabaseUpdateOne) ClearCheckedAt() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearCheckedAt()
+	return _u
+}
+
+// SetManifest sets the "manifest" field.
+func (_u *PcdDatabaseUpdateOne) SetManifest(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetManifest(v)
+	return _u
+}
+
+// SetNillableManifest sets the "manifest" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableManifest(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetManifest(*v)
+	}
+	return _u
+}
+
+// ClearManifest clears the value of the "manifest" field.
+func (_u *PcdDatabaseUpdateOne) ClearManifest() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearManifest()
+	return _u
+}
+
+// SetSchemaVersion sets the "schema_version" field.
+func (_u *PcdDatabaseUpdateOne) SetSchemaVersion(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetSchemaVersion(v)
+	return _u
+}
+
+// SetNillableSchemaVersion sets the "schema_version" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableSchemaVersion(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetSchemaVersion(*v)
+	}
+	return _u
+}
+
+// ClearSchemaVersion clears the value of the "schema_version" field.
+func (_u *PcdDatabaseUpdateOne) ClearSchemaVersion() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearSchemaVersion()
+	return _u
+}
+
+// SetHealth sets the "health" field.
+func (_u *PcdDatabaseUpdateOne) SetHealth(v pcddatabase.Health) *PcdDatabaseUpdateOne {
+	_u.mutation.SetHealth(v)
+	return _u
+}
+
+// SetNillableHealth sets the "health" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableHealth(v *pcddatabase.Health) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetHealth(*v)
+	}
+	return _u
+}
+
+// SetLastError sets the "last_error" field.
+func (_u *PcdDatabaseUpdateOne) SetLastError(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetLastError(v)
+	return _u
+}
+
+// SetNillableLastError sets the "last_error" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableLastError(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetLastError(*v)
+	}
+	return _u
+}
+
+// ClearLastError clears the value of the "last_error" field.
+func (_u *PcdDatabaseUpdateOne) ClearLastError() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearLastError()
+	return _u
+}
+
 // Mutation returns the PcdDatabaseMutation object of the builder.
 func (_u *PcdDatabaseUpdateOne) Mutation() *PcdDatabaseMutation {
 	return _u.mutation
@@ -494,6 +989,21 @@ func (_u *PcdDatabaseUpdateOne) check() error {
 			return &ValidationError{Name: "pin_revision", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.pin_revision": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.UpdatePolicy(); ok {
+		if err := pcddatabase.UpdatePolicyValidator(v); err != nil {
+			return &ValidationError{Name: "update_policy", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.update_policy": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.CheckIntervalMin(); ok {
+		if err := pcddatabase.CheckIntervalMinValidator(v); err != nil {
+			return &ValidationError{Name: "check_interval_min", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.check_interval_min": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Health(); ok {
+		if err := pcddatabase.HealthValidator(v); err != nil {
+			return &ValidationError{Name: "health", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.health": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -563,6 +1073,66 @@ func (_u *PcdDatabaseUpdateOne) sqlSave(ctx context.Context) (_node *PcdDatabase
 	}
 	if value, ok := _u.mutation.AddedPinRevision(); ok {
 		_spec.AddField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RepoURL(); ok {
+		_spec.SetField(pcddatabase.FieldRepoURL, field.TypeString, value)
+	}
+	if _u.mutation.RepoURLCleared() {
+		_spec.ClearField(pcddatabase.FieldRepoURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.Branch(); ok {
+		_spec.SetField(pcddatabase.FieldBranch, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.UpdatePolicy(); ok {
+		_spec.SetField(pcddatabase.FieldUpdatePolicy, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.CheckIntervalMin(); ok {
+		_spec.SetField(pcddatabase.FieldCheckIntervalMin, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCheckIntervalMin(); ok {
+		_spec.AddField(pcddatabase.FieldCheckIntervalMin, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Priority(); ok {
+		_spec.SetField(pcddatabase.FieldPriority, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPriority(); ok {
+		_spec.AddField(pcddatabase.FieldPriority, field.TypeInt, value)
+	}
+	if _u.mutation.PriorityCleared() {
+		_spec.ClearField(pcddatabase.FieldPriority, field.TypeInt)
+	}
+	if value, ok := _u.mutation.RemoteHead(); ok {
+		_spec.SetField(pcddatabase.FieldRemoteHead, field.TypeString, value)
+	}
+	if _u.mutation.RemoteHeadCleared() {
+		_spec.ClearField(pcddatabase.FieldRemoteHead, field.TypeString)
+	}
+	if value, ok := _u.mutation.CheckedAt(); ok {
+		_spec.SetField(pcddatabase.FieldCheckedAt, field.TypeTime, value)
+	}
+	if _u.mutation.CheckedAtCleared() {
+		_spec.ClearField(pcddatabase.FieldCheckedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Manifest(); ok {
+		_spec.SetField(pcddatabase.FieldManifest, field.TypeString, value)
+	}
+	if _u.mutation.ManifestCleared() {
+		_spec.ClearField(pcddatabase.FieldManifest, field.TypeString)
+	}
+	if value, ok := _u.mutation.SchemaVersion(); ok {
+		_spec.SetField(pcddatabase.FieldSchemaVersion, field.TypeString, value)
+	}
+	if _u.mutation.SchemaVersionCleared() {
+		_spec.ClearField(pcddatabase.FieldSchemaVersion, field.TypeString)
+	}
+	if value, ok := _u.mutation.Health(); ok {
+		_spec.SetField(pcddatabase.FieldHealth, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.LastError(); ok {
+		_spec.SetField(pcddatabase.FieldLastError, field.TypeString, value)
+	}
+	if _u.mutation.LastErrorCleared() {
+		_spec.ClearField(pcddatabase.FieldLastError, field.TypeString)
 	}
 	_node = &PcdDatabase{config: _u.config}
 	_spec.Assign = _node.assignValues

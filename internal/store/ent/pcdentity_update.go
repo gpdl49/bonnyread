@@ -10,9 +10,11 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PcdEntityUpdate is the builder for updating PcdEntity entities.
@@ -131,6 +133,24 @@ func (_u *PcdEntityUpdate) ClearUpstreamDoc() *PcdEntityUpdate {
 	return _u
 }
 
+// SetProblems sets the "problems" field.
+func (_u *PcdEntityUpdate) SetProblems(v []model.PcdProblem) *PcdEntityUpdate {
+	_u.mutation.SetProblems(v)
+	return _u
+}
+
+// AppendProblems appends value to the "problems" field.
+func (_u *PcdEntityUpdate) AppendProblems(v []model.PcdProblem) *PcdEntityUpdate {
+	_u.mutation.AppendProblems(v)
+	return _u
+}
+
+// ClearProblems clears the value of the "problems" field.
+func (_u *PcdEntityUpdate) ClearProblems() *PcdEntityUpdate {
+	_u.mutation.ClearProblems()
+	return _u
+}
+
 // Mutation returns the PcdEntityMutation object of the builder.
 func (_u *PcdEntityUpdate) Mutation() *PcdEntityMutation {
 	return _u.mutation
@@ -238,6 +258,17 @@ func (_u *PcdEntityUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.UpstreamDocCleared() {
 		_spec.ClearField(pcdentity.FieldUpstreamDoc, field.TypeString)
+	}
+	if value, ok := _u.mutation.Problems(); ok {
+		_spec.SetField(pcdentity.FieldProblems, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedProblems(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, pcdentity.FieldProblems, value)
+		})
+	}
+	if _u.mutation.ProblemsCleared() {
+		_spec.ClearField(pcdentity.FieldProblems, field.TypeJSON)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -359,6 +390,24 @@ func (_u *PcdEntityUpdateOne) SetNillableUpstreamDoc(v *string) *PcdEntityUpdate
 // ClearUpstreamDoc clears the value of the "upstream_doc" field.
 func (_u *PcdEntityUpdateOne) ClearUpstreamDoc() *PcdEntityUpdateOne {
 	_u.mutation.ClearUpstreamDoc()
+	return _u
+}
+
+// SetProblems sets the "problems" field.
+func (_u *PcdEntityUpdateOne) SetProblems(v []model.PcdProblem) *PcdEntityUpdateOne {
+	_u.mutation.SetProblems(v)
+	return _u
+}
+
+// AppendProblems appends value to the "problems" field.
+func (_u *PcdEntityUpdateOne) AppendProblems(v []model.PcdProblem) *PcdEntityUpdateOne {
+	_u.mutation.AppendProblems(v)
+	return _u
+}
+
+// ClearProblems clears the value of the "problems" field.
+func (_u *PcdEntityUpdateOne) ClearProblems() *PcdEntityUpdateOne {
+	_u.mutation.ClearProblems()
 	return _u
 }
 
@@ -499,6 +548,17 @@ func (_u *PcdEntityUpdateOne) sqlSave(ctx context.Context) (_node *PcdEntity, er
 	}
 	if _u.mutation.UpstreamDocCleared() {
 		_spec.ClearField(pcdentity.FieldUpstreamDoc, field.TypeString)
+	}
+	if value, ok := _u.mutation.Problems(); ok {
+		_spec.SetField(pcdentity.FieldProblems, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedProblems(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, pcdentity.FieldProblems, value)
+		})
+	}
+	if _u.mutation.ProblemsCleared() {
+		_spec.ClearField(pcdentity.FieldProblems, field.TypeJSON)
 	}
 	_node = &PcdEntity{config: _u.config}
 	_spec.Assign = _node.assignValues

@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // PcdEntity is the model entity for the PcdEntity schema.
@@ -38,6 +40,8 @@ type PcdEntity struct {
 	Revision int64 `json:"revision,omitempty"`
 	// UpstreamDoc holds the value of the "upstream_doc" field.
 	UpstreamDoc *string `json:"upstream_doc,omitempty"`
+	// Problems holds the value of the "problems" field.
+	Problems []model.PcdProblem `json:"problems,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the PcdEntityQuery when eager-loading is set.
 	Edges        PcdEntityEdges `json:"edges"`
@@ -69,6 +73,8 @@ func (*PcdEntity) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case pcdentity.FieldProblems:
+			values[i] = new([]byte)
 		case pcdentity.FieldUpstreamPresent:
 			values[i] = new(sql.NullBool)
 		case pcdentity.FieldID, pcdentity.FieldDatabaseID, pcdentity.FieldRevision:
@@ -159,6 +165,14 @@ func (_m *PcdEntity) assignValues(columns []string, values []any) error {
 				_m.UpstreamDoc = new(string)
 				*_m.UpstreamDoc = value.String
 			}
+		case pcdentity.FieldProblems:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field problems", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Problems); err != nil {
+					return fmt.Errorf("unmarshal field problems: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -231,6 +245,9 @@ func (_m *PcdEntity) String() string {
 		builder.WriteString("upstream_doc=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("problems=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Problems))
 	builder.WriteByte(')')
 	return builder.String()
 }

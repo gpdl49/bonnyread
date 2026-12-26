@@ -79,9 +79,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/oidcprovider"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
@@ -198,9 +201,12 @@ const (
 	TypeOIDCProvider             = "OIDCProvider"
 	TypeOperation                = "Operation"
 	TypePairingSecret            = "PairingSecret"
+	TypePcdBlob                  = "PcdBlob"
 	TypePcdDatabase              = "PcdDatabase"
 	TypePcdEntity                = "PcdEntity"
 	TypePcdPatch                 = "PcdPatch"
+	TypePcdPull                  = "PcdPull"
+	TypePcdTreeFile              = "PcdTreeFile"
 	TypePendingGrab              = "PendingGrab"
 	TypePlugin                   = "Plugin"
 	TypePluginKV                 = "PluginKV"
@@ -56205,28 +56211,373 @@ func (m *PairingSecretMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown PairingSecret edge %s", name)
 }
 
+// PcdBlobMutation represents an operation that mutates the PcdBlob nodes in the graph.
+type PcdBlobMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	content       *[]byte
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PcdBlob, error)
+	predicates    []predicate.PcdBlob
+}
+
+var _ ent.Mutation = (*PcdBlobMutation)(nil)
+
+// pcdblobOption allows management of the mutation configuration using functional options.
+type pcdblobOption func(*PcdBlobMutation)
+
+// newPcdBlobMutation creates new mutation for the PcdBlob entity.
+func newPcdBlobMutation(c config, op Op, opts ...pcdblobOption) *PcdBlobMutation {
+	m := &PcdBlobMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePcdBlob,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPcdBlobID sets the ID field of the mutation.
+func withPcdBlobID(id string) pcdblobOption {
+	return func(m *PcdBlobMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PcdBlob
+		)
+		m.oldValue = func(ctx context.Context) (*PcdBlob, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PcdBlob.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPcdBlob sets the old PcdBlob of the mutation.
+func withPcdBlob(node *PcdBlob) pcdblobOption {
+	return func(m *PcdBlobMutation) {
+		m.oldValue = func(context.Context) (*PcdBlob, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PcdBlobMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PcdBlobMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PcdBlob entities.
+func (m *PcdBlobMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PcdBlobMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PcdBlobMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PcdBlob.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetContent sets the "content" field.
+func (m *PcdBlobMutation) SetContent(b []byte) {
+	m.content = &b
+}
+
+// Content returns the value of the "content" field in the mutation.
+func (m *PcdBlobMutation) Content() (r []byte, exists bool) {
+	v := m.content
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContent returns the old "content" field's value of the PcdBlob entity.
+// If the PcdBlob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdBlobMutation) OldContent(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContent: %w", err)
+	}
+	return oldValue.Content, nil
+}
+
+// ResetContent resets all changes to the "content" field.
+func (m *PcdBlobMutation) ResetContent() {
+	m.content = nil
+}
+
+// Where appends a list predicates to the PcdBlobMutation builder.
+func (m *PcdBlobMutation) Where(ps ...predicate.PcdBlob) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PcdBlobMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PcdBlobMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PcdBlob, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PcdBlobMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PcdBlobMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PcdBlob).
+func (m *PcdBlobMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PcdBlobMutation) Fields() []string {
+	fields := make([]string, 0, 1)
+	if m.content != nil {
+		fields = append(fields, pcdblob.FieldContent)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PcdBlobMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pcdblob.FieldContent:
+		return m.Content()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PcdBlobMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pcdblob.FieldContent:
+		return m.OldContent(ctx)
+	}
+	return nil, fmt.Errorf("unknown PcdBlob field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PcdBlobMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pcdblob.FieldContent:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContent(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PcdBlob field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PcdBlobMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PcdBlobMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PcdBlobMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PcdBlob numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PcdBlobMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PcdBlobMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PcdBlobMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PcdBlob nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PcdBlobMutation) ResetField(name string) error {
+	switch name {
+	case pcdblob.FieldContent:
+		m.ResetContent()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdBlob field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PcdBlobMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PcdBlobMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PcdBlobMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PcdBlobMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PcdBlobMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PcdBlobMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PcdBlobMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PcdBlob unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PcdBlobMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PcdBlob edge %s", name)
+}
+
 // PcdDatabaseMutation represents an operation that mutates the PcdDatabase nodes in the graph.
 type PcdDatabaseMutation struct {
 	config
-	op                Op
-	typ               string
-	id                *int64
-	created_at        *time.Time
-	updated_at        *time.Time
-	name              *string
-	short_name        *string
-	kind              *pcddatabase.Kind
-	conflict_strategy *pcddatabase.ConflictStrategy
-	writable          *bool
-	pinned_commit     *string
-	applied_ops       *[]model.PcdAppliedOp
-	appendapplied_ops []model.PcdAppliedOp
-	pin_revision      *int64
-	addpin_revision   *int64
-	clearedFields     map[string]struct{}
-	done              bool
-	oldValue          func(context.Context) (*PcdDatabase, error)
-	predicates        []predicate.PcdDatabase
+	op                    Op
+	typ                   string
+	id                    *int64
+	created_at            *time.Time
+	updated_at            *time.Time
+	name                  *string
+	short_name            *string
+	kind                  *pcddatabase.Kind
+	conflict_strategy     *pcddatabase.ConflictStrategy
+	writable              *bool
+	pinned_commit         *string
+	applied_ops           *[]model.PcdAppliedOp
+	appendapplied_ops     []model.PcdAppliedOp
+	pin_revision          *int64
+	addpin_revision       *int64
+	repo_url              *string
+	branch                *string
+	update_policy         *pcddatabase.UpdatePolicy
+	check_interval_min    *int
+	addcheck_interval_min *int
+	priority              *int
+	addpriority           *int
+	remote_head           *string
+	checked_at            *time.Time
+	manifest              *string
+	schema_version        *string
+	health                *pcddatabase.Health
+	last_error            *string
+	clearedFields         map[string]struct{}
+	done                  bool
+	oldValue              func(context.Context) (*PcdDatabase, error)
+	predicates            []predicate.PcdDatabase
 }
 
 var _ ent.Mutation = (*PcdDatabaseMutation)(nil)
@@ -56755,6 +57106,534 @@ func (m *PcdDatabaseMutation) ResetPinRevision() {
 	m.addpin_revision = nil
 }
 
+// SetRepoURL sets the "repo_url" field.
+func (m *PcdDatabaseMutation) SetRepoURL(s string) {
+	m.repo_url = &s
+}
+
+// RepoURL returns the value of the "repo_url" field in the mutation.
+func (m *PcdDatabaseMutation) RepoURL() (r string, exists bool) {
+	v := m.repo_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRepoURL returns the old "repo_url" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldRepoURL(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRepoURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRepoURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRepoURL: %w", err)
+	}
+	return oldValue.RepoURL, nil
+}
+
+// ClearRepoURL clears the value of the "repo_url" field.
+func (m *PcdDatabaseMutation) ClearRepoURL() {
+	m.repo_url = nil
+	m.clearedFields[pcddatabase.FieldRepoURL] = struct{}{}
+}
+
+// RepoURLCleared returns if the "repo_url" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) RepoURLCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldRepoURL]
+	return ok
+}
+
+// ResetRepoURL resets all changes to the "repo_url" field.
+func (m *PcdDatabaseMutation) ResetRepoURL() {
+	m.repo_url = nil
+	delete(m.clearedFields, pcddatabase.FieldRepoURL)
+}
+
+// SetBranch sets the "branch" field.
+func (m *PcdDatabaseMutation) SetBranch(s string) {
+	m.branch = &s
+}
+
+// Branch returns the value of the "branch" field in the mutation.
+func (m *PcdDatabaseMutation) Branch() (r string, exists bool) {
+	v := m.branch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBranch returns the old "branch" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldBranch(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBranch is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBranch requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBranch: %w", err)
+	}
+	return oldValue.Branch, nil
+}
+
+// ResetBranch resets all changes to the "branch" field.
+func (m *PcdDatabaseMutation) ResetBranch() {
+	m.branch = nil
+}
+
+// SetUpdatePolicy sets the "update_policy" field.
+func (m *PcdDatabaseMutation) SetUpdatePolicy(pp pcddatabase.UpdatePolicy) {
+	m.update_policy = &pp
+}
+
+// UpdatePolicy returns the value of the "update_policy" field in the mutation.
+func (m *PcdDatabaseMutation) UpdatePolicy() (r pcddatabase.UpdatePolicy, exists bool) {
+	v := m.update_policy
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatePolicy returns the old "update_policy" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldUpdatePolicy(ctx context.Context) (v pcddatabase.UpdatePolicy, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatePolicy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatePolicy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatePolicy: %w", err)
+	}
+	return oldValue.UpdatePolicy, nil
+}
+
+// ResetUpdatePolicy resets all changes to the "update_policy" field.
+func (m *PcdDatabaseMutation) ResetUpdatePolicy() {
+	m.update_policy = nil
+}
+
+// SetCheckIntervalMin sets the "check_interval_min" field.
+func (m *PcdDatabaseMutation) SetCheckIntervalMin(i int) {
+	m.check_interval_min = &i
+	m.addcheck_interval_min = nil
+}
+
+// CheckIntervalMin returns the value of the "check_interval_min" field in the mutation.
+func (m *PcdDatabaseMutation) CheckIntervalMin() (r int, exists bool) {
+	v := m.check_interval_min
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckIntervalMin returns the old "check_interval_min" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldCheckIntervalMin(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckIntervalMin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckIntervalMin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckIntervalMin: %w", err)
+	}
+	return oldValue.CheckIntervalMin, nil
+}
+
+// AddCheckIntervalMin adds i to the "check_interval_min" field.
+func (m *PcdDatabaseMutation) AddCheckIntervalMin(i int) {
+	if m.addcheck_interval_min != nil {
+		*m.addcheck_interval_min += i
+	} else {
+		m.addcheck_interval_min = &i
+	}
+}
+
+// AddedCheckIntervalMin returns the value that was added to the "check_interval_min" field in this mutation.
+func (m *PcdDatabaseMutation) AddedCheckIntervalMin() (r int, exists bool) {
+	v := m.addcheck_interval_min
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCheckIntervalMin resets all changes to the "check_interval_min" field.
+func (m *PcdDatabaseMutation) ResetCheckIntervalMin() {
+	m.check_interval_min = nil
+	m.addcheck_interval_min = nil
+}
+
+// SetPriority sets the "priority" field.
+func (m *PcdDatabaseMutation) SetPriority(i int) {
+	m.priority = &i
+	m.addpriority = nil
+}
+
+// Priority returns the value of the "priority" field in the mutation.
+func (m *PcdDatabaseMutation) Priority() (r int, exists bool) {
+	v := m.priority
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPriority returns the old "priority" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldPriority(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPriority is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPriority requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPriority: %w", err)
+	}
+	return oldValue.Priority, nil
+}
+
+// AddPriority adds i to the "priority" field.
+func (m *PcdDatabaseMutation) AddPriority(i int) {
+	if m.addpriority != nil {
+		*m.addpriority += i
+	} else {
+		m.addpriority = &i
+	}
+}
+
+// AddedPriority returns the value that was added to the "priority" field in this mutation.
+func (m *PcdDatabaseMutation) AddedPriority() (r int, exists bool) {
+	v := m.addpriority
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPriority clears the value of the "priority" field.
+func (m *PcdDatabaseMutation) ClearPriority() {
+	m.priority = nil
+	m.addpriority = nil
+	m.clearedFields[pcddatabase.FieldPriority] = struct{}{}
+}
+
+// PriorityCleared returns if the "priority" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) PriorityCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldPriority]
+	return ok
+}
+
+// ResetPriority resets all changes to the "priority" field.
+func (m *PcdDatabaseMutation) ResetPriority() {
+	m.priority = nil
+	m.addpriority = nil
+	delete(m.clearedFields, pcddatabase.FieldPriority)
+}
+
+// SetRemoteHead sets the "remote_head" field.
+func (m *PcdDatabaseMutation) SetRemoteHead(s string) {
+	m.remote_head = &s
+}
+
+// RemoteHead returns the value of the "remote_head" field in the mutation.
+func (m *PcdDatabaseMutation) RemoteHead() (r string, exists bool) {
+	v := m.remote_head
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteHead returns the old "remote_head" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldRemoteHead(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteHead is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteHead requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteHead: %w", err)
+	}
+	return oldValue.RemoteHead, nil
+}
+
+// ClearRemoteHead clears the value of the "remote_head" field.
+func (m *PcdDatabaseMutation) ClearRemoteHead() {
+	m.remote_head = nil
+	m.clearedFields[pcddatabase.FieldRemoteHead] = struct{}{}
+}
+
+// RemoteHeadCleared returns if the "remote_head" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) RemoteHeadCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldRemoteHead]
+	return ok
+}
+
+// ResetRemoteHead resets all changes to the "remote_head" field.
+func (m *PcdDatabaseMutation) ResetRemoteHead() {
+	m.remote_head = nil
+	delete(m.clearedFields, pcddatabase.FieldRemoteHead)
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (m *PcdDatabaseMutation) SetCheckedAt(t time.Time) {
+	m.checked_at = &t
+}
+
+// CheckedAt returns the value of the "checked_at" field in the mutation.
+func (m *PcdDatabaseMutation) CheckedAt() (r time.Time, exists bool) {
+	v := m.checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckedAt returns the old "checked_at" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldCheckedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckedAt: %w", err)
+	}
+	return oldValue.CheckedAt, nil
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (m *PcdDatabaseMutation) ClearCheckedAt() {
+	m.checked_at = nil
+	m.clearedFields[pcddatabase.FieldCheckedAt] = struct{}{}
+}
+
+// CheckedAtCleared returns if the "checked_at" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) CheckedAtCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldCheckedAt]
+	return ok
+}
+
+// ResetCheckedAt resets all changes to the "checked_at" field.
+func (m *PcdDatabaseMutation) ResetCheckedAt() {
+	m.checked_at = nil
+	delete(m.clearedFields, pcddatabase.FieldCheckedAt)
+}
+
+// SetManifest sets the "manifest" field.
+func (m *PcdDatabaseMutation) SetManifest(s string) {
+	m.manifest = &s
+}
+
+// Manifest returns the value of the "manifest" field in the mutation.
+func (m *PcdDatabaseMutation) Manifest() (r string, exists bool) {
+	v := m.manifest
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldManifest returns the old "manifest" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldManifest(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldManifest is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldManifest requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldManifest: %w", err)
+	}
+	return oldValue.Manifest, nil
+}
+
+// ClearManifest clears the value of the "manifest" field.
+func (m *PcdDatabaseMutation) ClearManifest() {
+	m.manifest = nil
+	m.clearedFields[pcddatabase.FieldManifest] = struct{}{}
+}
+
+// ManifestCleared returns if the "manifest" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) ManifestCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldManifest]
+	return ok
+}
+
+// ResetManifest resets all changes to the "manifest" field.
+func (m *PcdDatabaseMutation) ResetManifest() {
+	m.manifest = nil
+	delete(m.clearedFields, pcddatabase.FieldManifest)
+}
+
+// SetSchemaVersion sets the "schema_version" field.
+func (m *PcdDatabaseMutation) SetSchemaVersion(s string) {
+	m.schema_version = &s
+}
+
+// SchemaVersion returns the value of the "schema_version" field in the mutation.
+func (m *PcdDatabaseMutation) SchemaVersion() (r string, exists bool) {
+	v := m.schema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSchemaVersion returns the old "schema_version" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldSchemaVersion(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSchemaVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSchemaVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSchemaVersion: %w", err)
+	}
+	return oldValue.SchemaVersion, nil
+}
+
+// ClearSchemaVersion clears the value of the "schema_version" field.
+func (m *PcdDatabaseMutation) ClearSchemaVersion() {
+	m.schema_version = nil
+	m.clearedFields[pcddatabase.FieldSchemaVersion] = struct{}{}
+}
+
+// SchemaVersionCleared returns if the "schema_version" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) SchemaVersionCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldSchemaVersion]
+	return ok
+}
+
+// ResetSchemaVersion resets all changes to the "schema_version" field.
+func (m *PcdDatabaseMutation) ResetSchemaVersion() {
+	m.schema_version = nil
+	delete(m.clearedFields, pcddatabase.FieldSchemaVersion)
+}
+
+// SetHealth sets the "health" field.
+func (m *PcdDatabaseMutation) SetHealth(pc pcddatabase.Health) {
+	m.health = &pc
+}
+
+// Health returns the value of the "health" field in the mutation.
+func (m *PcdDatabaseMutation) Health() (r pcddatabase.Health, exists bool) {
+	v := m.health
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHealth returns the old "health" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldHealth(ctx context.Context) (v pcddatabase.Health, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHealth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHealth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHealth: %w", err)
+	}
+	return oldValue.Health, nil
+}
+
+// ResetHealth resets all changes to the "health" field.
+func (m *PcdDatabaseMutation) ResetHealth() {
+	m.health = nil
+}
+
+// SetLastError sets the "last_error" field.
+func (m *PcdDatabaseMutation) SetLastError(s string) {
+	m.last_error = &s
+}
+
+// LastError returns the value of the "last_error" field in the mutation.
+func (m *PcdDatabaseMutation) LastError() (r string, exists bool) {
+	v := m.last_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastError returns the old "last_error" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldLastError(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastError: %w", err)
+	}
+	return oldValue.LastError, nil
+}
+
+// ClearLastError clears the value of the "last_error" field.
+func (m *PcdDatabaseMutation) ClearLastError() {
+	m.last_error = nil
+	m.clearedFields[pcddatabase.FieldLastError] = struct{}{}
+}
+
+// LastErrorCleared returns if the "last_error" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) LastErrorCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldLastError]
+	return ok
+}
+
+// ResetLastError resets all changes to the "last_error" field.
+func (m *PcdDatabaseMutation) ResetLastError() {
+	m.last_error = nil
+	delete(m.clearedFields, pcddatabase.FieldLastError)
+}
+
 // Where appends a list predicates to the PcdDatabaseMutation builder.
 func (m *PcdDatabaseMutation) Where(ps ...predicate.PcdDatabase) {
 	m.predicates = append(m.predicates, ps...)
@@ -56789,7 +57668,7 @@ func (m *PcdDatabaseMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PcdDatabaseMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 21)
 	if m.created_at != nil {
 		fields = append(fields, pcddatabase.FieldCreatedAt)
 	}
@@ -56820,6 +57699,39 @@ func (m *PcdDatabaseMutation) Fields() []string {
 	if m.pin_revision != nil {
 		fields = append(fields, pcddatabase.FieldPinRevision)
 	}
+	if m.repo_url != nil {
+		fields = append(fields, pcddatabase.FieldRepoURL)
+	}
+	if m.branch != nil {
+		fields = append(fields, pcddatabase.FieldBranch)
+	}
+	if m.update_policy != nil {
+		fields = append(fields, pcddatabase.FieldUpdatePolicy)
+	}
+	if m.check_interval_min != nil {
+		fields = append(fields, pcddatabase.FieldCheckIntervalMin)
+	}
+	if m.priority != nil {
+		fields = append(fields, pcddatabase.FieldPriority)
+	}
+	if m.remote_head != nil {
+		fields = append(fields, pcddatabase.FieldRemoteHead)
+	}
+	if m.checked_at != nil {
+		fields = append(fields, pcddatabase.FieldCheckedAt)
+	}
+	if m.manifest != nil {
+		fields = append(fields, pcddatabase.FieldManifest)
+	}
+	if m.schema_version != nil {
+		fields = append(fields, pcddatabase.FieldSchemaVersion)
+	}
+	if m.health != nil {
+		fields = append(fields, pcddatabase.FieldHealth)
+	}
+	if m.last_error != nil {
+		fields = append(fields, pcddatabase.FieldLastError)
+	}
 	return fields
 }
 
@@ -56848,6 +57760,28 @@ func (m *PcdDatabaseMutation) Field(name string) (ent.Value, bool) {
 		return m.AppliedOps()
 	case pcddatabase.FieldPinRevision:
 		return m.PinRevision()
+	case pcddatabase.FieldRepoURL:
+		return m.RepoURL()
+	case pcddatabase.FieldBranch:
+		return m.Branch()
+	case pcddatabase.FieldUpdatePolicy:
+		return m.UpdatePolicy()
+	case pcddatabase.FieldCheckIntervalMin:
+		return m.CheckIntervalMin()
+	case pcddatabase.FieldPriority:
+		return m.Priority()
+	case pcddatabase.FieldRemoteHead:
+		return m.RemoteHead()
+	case pcddatabase.FieldCheckedAt:
+		return m.CheckedAt()
+	case pcddatabase.FieldManifest:
+		return m.Manifest()
+	case pcddatabase.FieldSchemaVersion:
+		return m.SchemaVersion()
+	case pcddatabase.FieldHealth:
+		return m.Health()
+	case pcddatabase.FieldLastError:
+		return m.LastError()
 	}
 	return nil, false
 }
@@ -56877,6 +57811,28 @@ func (m *PcdDatabaseMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldAppliedOps(ctx)
 	case pcddatabase.FieldPinRevision:
 		return m.OldPinRevision(ctx)
+	case pcddatabase.FieldRepoURL:
+		return m.OldRepoURL(ctx)
+	case pcddatabase.FieldBranch:
+		return m.OldBranch(ctx)
+	case pcddatabase.FieldUpdatePolicy:
+		return m.OldUpdatePolicy(ctx)
+	case pcddatabase.FieldCheckIntervalMin:
+		return m.OldCheckIntervalMin(ctx)
+	case pcddatabase.FieldPriority:
+		return m.OldPriority(ctx)
+	case pcddatabase.FieldRemoteHead:
+		return m.OldRemoteHead(ctx)
+	case pcddatabase.FieldCheckedAt:
+		return m.OldCheckedAt(ctx)
+	case pcddatabase.FieldManifest:
+		return m.OldManifest(ctx)
+	case pcddatabase.FieldSchemaVersion:
+		return m.OldSchemaVersion(ctx)
+	case pcddatabase.FieldHealth:
+		return m.OldHealth(ctx)
+	case pcddatabase.FieldLastError:
+		return m.OldLastError(ctx)
 	}
 	return nil, fmt.Errorf("unknown PcdDatabase field %s", name)
 }
@@ -56956,6 +57912,83 @@ func (m *PcdDatabaseMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPinRevision(v)
 		return nil
+	case pcddatabase.FieldRepoURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRepoURL(v)
+		return nil
+	case pcddatabase.FieldBranch:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBranch(v)
+		return nil
+	case pcddatabase.FieldUpdatePolicy:
+		v, ok := value.(pcddatabase.UpdatePolicy)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatePolicy(v)
+		return nil
+	case pcddatabase.FieldCheckIntervalMin:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckIntervalMin(v)
+		return nil
+	case pcddatabase.FieldPriority:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPriority(v)
+		return nil
+	case pcddatabase.FieldRemoteHead:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteHead(v)
+		return nil
+	case pcddatabase.FieldCheckedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckedAt(v)
+		return nil
+	case pcddatabase.FieldManifest:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetManifest(v)
+		return nil
+	case pcddatabase.FieldSchemaVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSchemaVersion(v)
+		return nil
+	case pcddatabase.FieldHealth:
+		v, ok := value.(pcddatabase.Health)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHealth(v)
+		return nil
+	case pcddatabase.FieldLastError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastError(v)
+		return nil
 	}
 	return fmt.Errorf("unknown PcdDatabase field %s", name)
 }
@@ -56967,6 +58000,12 @@ func (m *PcdDatabaseMutation) AddedFields() []string {
 	if m.addpin_revision != nil {
 		fields = append(fields, pcddatabase.FieldPinRevision)
 	}
+	if m.addcheck_interval_min != nil {
+		fields = append(fields, pcddatabase.FieldCheckIntervalMin)
+	}
+	if m.addpriority != nil {
+		fields = append(fields, pcddatabase.FieldPriority)
+	}
 	return fields
 }
 
@@ -56977,6 +58016,10 @@ func (m *PcdDatabaseMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case pcddatabase.FieldPinRevision:
 		return m.AddedPinRevision()
+	case pcddatabase.FieldCheckIntervalMin:
+		return m.AddedCheckIntervalMin()
+	case pcddatabase.FieldPriority:
+		return m.AddedPriority()
 	}
 	return nil, false
 }
@@ -56993,6 +58036,20 @@ func (m *PcdDatabaseMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddPinRevision(v)
 		return nil
+	case pcddatabase.FieldCheckIntervalMin:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCheckIntervalMin(v)
+		return nil
+	case pcddatabase.FieldPriority:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPriority(v)
+		return nil
 	}
 	return fmt.Errorf("unknown PcdDatabase numeric field %s", name)
 }
@@ -57006,6 +58063,27 @@ func (m *PcdDatabaseMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(pcddatabase.FieldAppliedOps) {
 		fields = append(fields, pcddatabase.FieldAppliedOps)
+	}
+	if m.FieldCleared(pcddatabase.FieldRepoURL) {
+		fields = append(fields, pcddatabase.FieldRepoURL)
+	}
+	if m.FieldCleared(pcddatabase.FieldPriority) {
+		fields = append(fields, pcddatabase.FieldPriority)
+	}
+	if m.FieldCleared(pcddatabase.FieldRemoteHead) {
+		fields = append(fields, pcddatabase.FieldRemoteHead)
+	}
+	if m.FieldCleared(pcddatabase.FieldCheckedAt) {
+		fields = append(fields, pcddatabase.FieldCheckedAt)
+	}
+	if m.FieldCleared(pcddatabase.FieldManifest) {
+		fields = append(fields, pcddatabase.FieldManifest)
+	}
+	if m.FieldCleared(pcddatabase.FieldSchemaVersion) {
+		fields = append(fields, pcddatabase.FieldSchemaVersion)
+	}
+	if m.FieldCleared(pcddatabase.FieldLastError) {
+		fields = append(fields, pcddatabase.FieldLastError)
 	}
 	return fields
 }
@@ -57026,6 +58104,27 @@ func (m *PcdDatabaseMutation) ClearField(name string) error {
 		return nil
 	case pcddatabase.FieldAppliedOps:
 		m.ClearAppliedOps()
+		return nil
+	case pcddatabase.FieldRepoURL:
+		m.ClearRepoURL()
+		return nil
+	case pcddatabase.FieldPriority:
+		m.ClearPriority()
+		return nil
+	case pcddatabase.FieldRemoteHead:
+		m.ClearRemoteHead()
+		return nil
+	case pcddatabase.FieldCheckedAt:
+		m.ClearCheckedAt()
+		return nil
+	case pcddatabase.FieldManifest:
+		m.ClearManifest()
+		return nil
+	case pcddatabase.FieldSchemaVersion:
+		m.ClearSchemaVersion()
+		return nil
+	case pcddatabase.FieldLastError:
+		m.ClearLastError()
 		return nil
 	}
 	return fmt.Errorf("unknown PcdDatabase nullable field %s", name)
@@ -57064,6 +58163,39 @@ func (m *PcdDatabaseMutation) ResetField(name string) error {
 		return nil
 	case pcddatabase.FieldPinRevision:
 		m.ResetPinRevision()
+		return nil
+	case pcddatabase.FieldRepoURL:
+		m.ResetRepoURL()
+		return nil
+	case pcddatabase.FieldBranch:
+		m.ResetBranch()
+		return nil
+	case pcddatabase.FieldUpdatePolicy:
+		m.ResetUpdatePolicy()
+		return nil
+	case pcddatabase.FieldCheckIntervalMin:
+		m.ResetCheckIntervalMin()
+		return nil
+	case pcddatabase.FieldPriority:
+		m.ResetPriority()
+		return nil
+	case pcddatabase.FieldRemoteHead:
+		m.ResetRemoteHead()
+		return nil
+	case pcddatabase.FieldCheckedAt:
+		m.ResetCheckedAt()
+		return nil
+	case pcddatabase.FieldManifest:
+		m.ResetManifest()
+		return nil
+	case pcddatabase.FieldSchemaVersion:
+		m.ResetSchemaVersion()
+		return nil
+	case pcddatabase.FieldHealth:
+		m.ResetHealth()
+		return nil
+	case pcddatabase.FieldLastError:
+		m.ResetLastError()
 		return nil
 	}
 	return fmt.Errorf("unknown PcdDatabase field %s", name)
@@ -57133,6 +58265,8 @@ type PcdEntityMutation struct {
 	revision         *int64
 	addrevision      *int64
 	upstream_doc     *string
+	problems         *[]model.PcdProblem
+	appendproblems   []model.PcdProblem
 	clearedFields    map[string]struct{}
 	database         *int64
 	cleareddatabase  bool
@@ -57638,6 +58772,71 @@ func (m *PcdEntityMutation) ResetUpstreamDoc() {
 	delete(m.clearedFields, pcdentity.FieldUpstreamDoc)
 }
 
+// SetProblems sets the "problems" field.
+func (m *PcdEntityMutation) SetProblems(mp []model.PcdProblem) {
+	m.problems = &mp
+	m.appendproblems = nil
+}
+
+// Problems returns the value of the "problems" field in the mutation.
+func (m *PcdEntityMutation) Problems() (r []model.PcdProblem, exists bool) {
+	v := m.problems
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProblems returns the old "problems" field's value of the PcdEntity entity.
+// If the PcdEntity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdEntityMutation) OldProblems(ctx context.Context) (v []model.PcdProblem, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProblems is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProblems requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProblems: %w", err)
+	}
+	return oldValue.Problems, nil
+}
+
+// AppendProblems adds mp to the "problems" field.
+func (m *PcdEntityMutation) AppendProblems(mp []model.PcdProblem) {
+	m.appendproblems = append(m.appendproblems, mp...)
+}
+
+// AppendedProblems returns the list of values that were appended to the "problems" field in this mutation.
+func (m *PcdEntityMutation) AppendedProblems() ([]model.PcdProblem, bool) {
+	if len(m.appendproblems) == 0 {
+		return nil, false
+	}
+	return m.appendproblems, true
+}
+
+// ClearProblems clears the value of the "problems" field.
+func (m *PcdEntityMutation) ClearProblems() {
+	m.problems = nil
+	m.appendproblems = nil
+	m.clearedFields[pcdentity.FieldProblems] = struct{}{}
+}
+
+// ProblemsCleared returns if the "problems" field was cleared in this mutation.
+func (m *PcdEntityMutation) ProblemsCleared() bool {
+	_, ok := m.clearedFields[pcdentity.FieldProblems]
+	return ok
+}
+
+// ResetProblems resets all changes to the "problems" field.
+func (m *PcdEntityMutation) ResetProblems() {
+	m.problems = nil
+	m.appendproblems = nil
+	delete(m.clearedFields, pcdentity.FieldProblems)
+}
+
 // ClearDatabase clears the "database" edge to the PcdDatabase entity.
 func (m *PcdEntityMutation) ClearDatabase() {
 	m.cleareddatabase = true
@@ -57699,7 +58898,7 @@ func (m *PcdEntityMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PcdEntityMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.created_at != nil {
 		fields = append(fields, pcdentity.FieldCreatedAt)
 	}
@@ -57730,6 +58929,9 @@ func (m *PcdEntityMutation) Fields() []string {
 	if m.upstream_doc != nil {
 		fields = append(fields, pcdentity.FieldUpstreamDoc)
 	}
+	if m.problems != nil {
+		fields = append(fields, pcdentity.FieldProblems)
+	}
 	return fields
 }
 
@@ -57758,6 +58960,8 @@ func (m *PcdEntityMutation) Field(name string) (ent.Value, bool) {
 		return m.Revision()
 	case pcdentity.FieldUpstreamDoc:
 		return m.UpstreamDoc()
+	case pcdentity.FieldProblems:
+		return m.Problems()
 	}
 	return nil, false
 }
@@ -57787,6 +58991,8 @@ func (m *PcdEntityMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldRevision(ctx)
 	case pcdentity.FieldUpstreamDoc:
 		return m.OldUpstreamDoc(ctx)
+	case pcdentity.FieldProblems:
+		return m.OldProblems(ctx)
 	}
 	return nil, fmt.Errorf("unknown PcdEntity field %s", name)
 }
@@ -57866,6 +59072,13 @@ func (m *PcdEntityMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetUpstreamDoc(v)
 		return nil
+	case pcdentity.FieldProblems:
+		v, ok := value.([]model.PcdProblem)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProblems(v)
+		return nil
 	}
 	return fmt.Errorf("unknown PcdEntity field %s", name)
 }
@@ -57914,6 +59127,9 @@ func (m *PcdEntityMutation) ClearedFields() []string {
 	if m.FieldCleared(pcdentity.FieldUpstreamDoc) {
 		fields = append(fields, pcdentity.FieldUpstreamDoc)
 	}
+	if m.FieldCleared(pcdentity.FieldProblems) {
+		fields = append(fields, pcdentity.FieldProblems)
+	}
 	return fields
 }
 
@@ -57930,6 +59146,9 @@ func (m *PcdEntityMutation) ClearField(name string) error {
 	switch name {
 	case pcdentity.FieldUpstreamDoc:
 		m.ClearUpstreamDoc()
+		return nil
+	case pcdentity.FieldProblems:
+		m.ClearProblems()
 		return nil
 	}
 	return fmt.Errorf("unknown PcdEntity nullable field %s", name)
@@ -57968,6 +59187,9 @@ func (m *PcdEntityMutation) ResetField(name string) error {
 		return nil
 	case pcdentity.FieldUpstreamDoc:
 		m.ResetUpstreamDoc()
+		return nil
+	case pcdentity.FieldProblems:
+		m.ResetProblems()
 		return nil
 	}
 	return fmt.Errorf("unknown PcdEntity field %s", name)
@@ -59172,6 +60394,1454 @@ func (m *PcdPatchMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown PcdPatch edge %s", name)
+}
+
+// PcdPullMutation represents an operation that mutates the PcdPull nodes in the graph.
+type PcdPullMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	from_commit     *string
+	to_commit       *string
+	trigger         *pcdpull.Trigger
+	status          *pcdpull.Status
+	stats           *model.PcdPullStats
+	started_at      *time.Time
+	finished_at     *time.Time
+	clearedFields   map[string]struct{}
+	database        *int64
+	cleareddatabase bool
+	done            bool
+	oldValue        func(context.Context) (*PcdPull, error)
+	predicates      []predicate.PcdPull
+}
+
+var _ ent.Mutation = (*PcdPullMutation)(nil)
+
+// pcdpullOption allows management of the mutation configuration using functional options.
+type pcdpullOption func(*PcdPullMutation)
+
+// newPcdPullMutation creates new mutation for the PcdPull entity.
+func newPcdPullMutation(c config, op Op, opts ...pcdpullOption) *PcdPullMutation {
+	m := &PcdPullMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePcdPull,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPcdPullID sets the ID field of the mutation.
+func withPcdPullID(id int64) pcdpullOption {
+	return func(m *PcdPullMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PcdPull
+		)
+		m.oldValue = func(ctx context.Context) (*PcdPull, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PcdPull.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPcdPull sets the old PcdPull of the mutation.
+func withPcdPull(node *PcdPull) pcdpullOption {
+	return func(m *PcdPullMutation) {
+		m.oldValue = func(context.Context) (*PcdPull, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PcdPullMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PcdPullMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PcdPull entities.
+func (m *PcdPullMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PcdPullMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PcdPullMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PcdPull.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDatabaseID sets the "database_id" field.
+func (m *PcdPullMutation) SetDatabaseID(i int64) {
+	m.database = &i
+}
+
+// DatabaseID returns the value of the "database_id" field in the mutation.
+func (m *PcdPullMutation) DatabaseID() (r int64, exists bool) {
+	v := m.database
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDatabaseID returns the old "database_id" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldDatabaseID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDatabaseID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDatabaseID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDatabaseID: %w", err)
+	}
+	return oldValue.DatabaseID, nil
+}
+
+// ResetDatabaseID resets all changes to the "database_id" field.
+func (m *PcdPullMutation) ResetDatabaseID() {
+	m.database = nil
+}
+
+// SetFromCommit sets the "from_commit" field.
+func (m *PcdPullMutation) SetFromCommit(s string) {
+	m.from_commit = &s
+}
+
+// FromCommit returns the value of the "from_commit" field in the mutation.
+func (m *PcdPullMutation) FromCommit() (r string, exists bool) {
+	v := m.from_commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFromCommit returns the old "from_commit" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldFromCommit(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFromCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFromCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFromCommit: %w", err)
+	}
+	return oldValue.FromCommit, nil
+}
+
+// ClearFromCommit clears the value of the "from_commit" field.
+func (m *PcdPullMutation) ClearFromCommit() {
+	m.from_commit = nil
+	m.clearedFields[pcdpull.FieldFromCommit] = struct{}{}
+}
+
+// FromCommitCleared returns if the "from_commit" field was cleared in this mutation.
+func (m *PcdPullMutation) FromCommitCleared() bool {
+	_, ok := m.clearedFields[pcdpull.FieldFromCommit]
+	return ok
+}
+
+// ResetFromCommit resets all changes to the "from_commit" field.
+func (m *PcdPullMutation) ResetFromCommit() {
+	m.from_commit = nil
+	delete(m.clearedFields, pcdpull.FieldFromCommit)
+}
+
+// SetToCommit sets the "to_commit" field.
+func (m *PcdPullMutation) SetToCommit(s string) {
+	m.to_commit = &s
+}
+
+// ToCommit returns the value of the "to_commit" field in the mutation.
+func (m *PcdPullMutation) ToCommit() (r string, exists bool) {
+	v := m.to_commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldToCommit returns the old "to_commit" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldToCommit(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldToCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldToCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldToCommit: %w", err)
+	}
+	return oldValue.ToCommit, nil
+}
+
+// ClearToCommit clears the value of the "to_commit" field.
+func (m *PcdPullMutation) ClearToCommit() {
+	m.to_commit = nil
+	m.clearedFields[pcdpull.FieldToCommit] = struct{}{}
+}
+
+// ToCommitCleared returns if the "to_commit" field was cleared in this mutation.
+func (m *PcdPullMutation) ToCommitCleared() bool {
+	_, ok := m.clearedFields[pcdpull.FieldToCommit]
+	return ok
+}
+
+// ResetToCommit resets all changes to the "to_commit" field.
+func (m *PcdPullMutation) ResetToCommit() {
+	m.to_commit = nil
+	delete(m.clearedFields, pcdpull.FieldToCommit)
+}
+
+// SetTrigger sets the "trigger" field.
+func (m *PcdPullMutation) SetTrigger(pc pcdpull.Trigger) {
+	m.trigger = &pc
+}
+
+// Trigger returns the value of the "trigger" field in the mutation.
+func (m *PcdPullMutation) Trigger() (r pcdpull.Trigger, exists bool) {
+	v := m.trigger
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTrigger returns the old "trigger" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldTrigger(ctx context.Context) (v pcdpull.Trigger, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTrigger is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTrigger requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTrigger: %w", err)
+	}
+	return oldValue.Trigger, nil
+}
+
+// ResetTrigger resets all changes to the "trigger" field.
+func (m *PcdPullMutation) ResetTrigger() {
+	m.trigger = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *PcdPullMutation) SetStatus(pc pcdpull.Status) {
+	m.status = &pc
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *PcdPullMutation) Status() (r pcdpull.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldStatus(ctx context.Context) (v pcdpull.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *PcdPullMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetStats sets the "stats" field.
+func (m *PcdPullMutation) SetStats(mps model.PcdPullStats) {
+	m.stats = &mps
+}
+
+// Stats returns the value of the "stats" field in the mutation.
+func (m *PcdPullMutation) Stats() (r model.PcdPullStats, exists bool) {
+	v := m.stats
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStats returns the old "stats" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldStats(ctx context.Context) (v model.PcdPullStats, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStats is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStats requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStats: %w", err)
+	}
+	return oldValue.Stats, nil
+}
+
+// ClearStats clears the value of the "stats" field.
+func (m *PcdPullMutation) ClearStats() {
+	m.stats = nil
+	m.clearedFields[pcdpull.FieldStats] = struct{}{}
+}
+
+// StatsCleared returns if the "stats" field was cleared in this mutation.
+func (m *PcdPullMutation) StatsCleared() bool {
+	_, ok := m.clearedFields[pcdpull.FieldStats]
+	return ok
+}
+
+// ResetStats resets all changes to the "stats" field.
+func (m *PcdPullMutation) ResetStats() {
+	m.stats = nil
+	delete(m.clearedFields, pcdpull.FieldStats)
+}
+
+// SetStartedAt sets the "started_at" field.
+func (m *PcdPullMutation) SetStartedAt(t time.Time) {
+	m.started_at = &t
+}
+
+// StartedAt returns the value of the "started_at" field in the mutation.
+func (m *PcdPullMutation) StartedAt() (r time.Time, exists bool) {
+	v := m.started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartedAt returns the old "started_at" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldStartedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartedAt: %w", err)
+	}
+	return oldValue.StartedAt, nil
+}
+
+// ResetStartedAt resets all changes to the "started_at" field.
+func (m *PcdPullMutation) ResetStartedAt() {
+	m.started_at = nil
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (m *PcdPullMutation) SetFinishedAt(t time.Time) {
+	m.finished_at = &t
+}
+
+// FinishedAt returns the value of the "finished_at" field in the mutation.
+func (m *PcdPullMutation) FinishedAt() (r time.Time, exists bool) {
+	v := m.finished_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFinishedAt returns the old "finished_at" field's value of the PcdPull entity.
+// If the PcdPull object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdPullMutation) OldFinishedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFinishedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFinishedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFinishedAt: %w", err)
+	}
+	return oldValue.FinishedAt, nil
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (m *PcdPullMutation) ClearFinishedAt() {
+	m.finished_at = nil
+	m.clearedFields[pcdpull.FieldFinishedAt] = struct{}{}
+}
+
+// FinishedAtCleared returns if the "finished_at" field was cleared in this mutation.
+func (m *PcdPullMutation) FinishedAtCleared() bool {
+	_, ok := m.clearedFields[pcdpull.FieldFinishedAt]
+	return ok
+}
+
+// ResetFinishedAt resets all changes to the "finished_at" field.
+func (m *PcdPullMutation) ResetFinishedAt() {
+	m.finished_at = nil
+	delete(m.clearedFields, pcdpull.FieldFinishedAt)
+}
+
+// ClearDatabase clears the "database" edge to the PcdDatabase entity.
+func (m *PcdPullMutation) ClearDatabase() {
+	m.cleareddatabase = true
+	m.clearedFields[pcdpull.FieldDatabaseID] = struct{}{}
+}
+
+// DatabaseCleared reports if the "database" edge to the PcdDatabase entity was cleared.
+func (m *PcdPullMutation) DatabaseCleared() bool {
+	return m.cleareddatabase
+}
+
+// DatabaseIDs returns the "database" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DatabaseID instead. It exists only for internal usage by the builders.
+func (m *PcdPullMutation) DatabaseIDs() (ids []int64) {
+	if id := m.database; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDatabase resets all changes to the "database" edge.
+func (m *PcdPullMutation) ResetDatabase() {
+	m.database = nil
+	m.cleareddatabase = false
+}
+
+// Where appends a list predicates to the PcdPullMutation builder.
+func (m *PcdPullMutation) Where(ps ...predicate.PcdPull) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PcdPullMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PcdPullMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PcdPull, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PcdPullMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PcdPullMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PcdPull).
+func (m *PcdPullMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PcdPullMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.database != nil {
+		fields = append(fields, pcdpull.FieldDatabaseID)
+	}
+	if m.from_commit != nil {
+		fields = append(fields, pcdpull.FieldFromCommit)
+	}
+	if m.to_commit != nil {
+		fields = append(fields, pcdpull.FieldToCommit)
+	}
+	if m.trigger != nil {
+		fields = append(fields, pcdpull.FieldTrigger)
+	}
+	if m.status != nil {
+		fields = append(fields, pcdpull.FieldStatus)
+	}
+	if m.stats != nil {
+		fields = append(fields, pcdpull.FieldStats)
+	}
+	if m.started_at != nil {
+		fields = append(fields, pcdpull.FieldStartedAt)
+	}
+	if m.finished_at != nil {
+		fields = append(fields, pcdpull.FieldFinishedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PcdPullMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pcdpull.FieldDatabaseID:
+		return m.DatabaseID()
+	case pcdpull.FieldFromCommit:
+		return m.FromCommit()
+	case pcdpull.FieldToCommit:
+		return m.ToCommit()
+	case pcdpull.FieldTrigger:
+		return m.Trigger()
+	case pcdpull.FieldStatus:
+		return m.Status()
+	case pcdpull.FieldStats:
+		return m.Stats()
+	case pcdpull.FieldStartedAt:
+		return m.StartedAt()
+	case pcdpull.FieldFinishedAt:
+		return m.FinishedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PcdPullMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pcdpull.FieldDatabaseID:
+		return m.OldDatabaseID(ctx)
+	case pcdpull.FieldFromCommit:
+		return m.OldFromCommit(ctx)
+	case pcdpull.FieldToCommit:
+		return m.OldToCommit(ctx)
+	case pcdpull.FieldTrigger:
+		return m.OldTrigger(ctx)
+	case pcdpull.FieldStatus:
+		return m.OldStatus(ctx)
+	case pcdpull.FieldStats:
+		return m.OldStats(ctx)
+	case pcdpull.FieldStartedAt:
+		return m.OldStartedAt(ctx)
+	case pcdpull.FieldFinishedAt:
+		return m.OldFinishedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown PcdPull field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PcdPullMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pcdpull.FieldDatabaseID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDatabaseID(v)
+		return nil
+	case pcdpull.FieldFromCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFromCommit(v)
+		return nil
+	case pcdpull.FieldToCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetToCommit(v)
+		return nil
+	case pcdpull.FieldTrigger:
+		v, ok := value.(pcdpull.Trigger)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTrigger(v)
+		return nil
+	case pcdpull.FieldStatus:
+		v, ok := value.(pcdpull.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case pcdpull.FieldStats:
+		v, ok := value.(model.PcdPullStats)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStats(v)
+		return nil
+	case pcdpull.FieldStartedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartedAt(v)
+		return nil
+	case pcdpull.FieldFinishedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFinishedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PcdPull field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PcdPullMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PcdPullMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PcdPullMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PcdPull numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PcdPullMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(pcdpull.FieldFromCommit) {
+		fields = append(fields, pcdpull.FieldFromCommit)
+	}
+	if m.FieldCleared(pcdpull.FieldToCommit) {
+		fields = append(fields, pcdpull.FieldToCommit)
+	}
+	if m.FieldCleared(pcdpull.FieldStats) {
+		fields = append(fields, pcdpull.FieldStats)
+	}
+	if m.FieldCleared(pcdpull.FieldFinishedAt) {
+		fields = append(fields, pcdpull.FieldFinishedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PcdPullMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PcdPullMutation) ClearField(name string) error {
+	switch name {
+	case pcdpull.FieldFromCommit:
+		m.ClearFromCommit()
+		return nil
+	case pcdpull.FieldToCommit:
+		m.ClearToCommit()
+		return nil
+	case pcdpull.FieldStats:
+		m.ClearStats()
+		return nil
+	case pcdpull.FieldFinishedAt:
+		m.ClearFinishedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdPull nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PcdPullMutation) ResetField(name string) error {
+	switch name {
+	case pcdpull.FieldDatabaseID:
+		m.ResetDatabaseID()
+		return nil
+	case pcdpull.FieldFromCommit:
+		m.ResetFromCommit()
+		return nil
+	case pcdpull.FieldToCommit:
+		m.ResetToCommit()
+		return nil
+	case pcdpull.FieldTrigger:
+		m.ResetTrigger()
+		return nil
+	case pcdpull.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case pcdpull.FieldStats:
+		m.ResetStats()
+		return nil
+	case pcdpull.FieldStartedAt:
+		m.ResetStartedAt()
+		return nil
+	case pcdpull.FieldFinishedAt:
+		m.ResetFinishedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdPull field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PcdPullMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.database != nil {
+		edges = append(edges, pcdpull.EdgeDatabase)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PcdPullMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case pcdpull.EdgeDatabase:
+		if id := m.database; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PcdPullMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PcdPullMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PcdPullMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddatabase {
+		edges = append(edges, pcdpull.EdgeDatabase)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PcdPullMutation) EdgeCleared(name string) bool {
+	switch name {
+	case pcdpull.EdgeDatabase:
+		return m.cleareddatabase
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PcdPullMutation) ClearEdge(name string) error {
+	switch name {
+	case pcdpull.EdgeDatabase:
+		m.ClearDatabase()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdPull unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PcdPullMutation) ResetEdge(name string) error {
+	switch name {
+	case pcdpull.EdgeDatabase:
+		m.ResetDatabase()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdPull edge %s", name)
+}
+
+// PcdTreeFileMutation represents an operation that mutates the PcdTreeFile nodes in the graph.
+type PcdTreeFileMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int64
+	owner         *pcdtreefile.Owner
+	owner_key     *string
+	commit        *string
+	_path         *string
+	clearedFields map[string]struct{}
+	blob          *string
+	clearedblob   bool
+	done          bool
+	oldValue      func(context.Context) (*PcdTreeFile, error)
+	predicates    []predicate.PcdTreeFile
+}
+
+var _ ent.Mutation = (*PcdTreeFileMutation)(nil)
+
+// pcdtreefileOption allows management of the mutation configuration using functional options.
+type pcdtreefileOption func(*PcdTreeFileMutation)
+
+// newPcdTreeFileMutation creates new mutation for the PcdTreeFile entity.
+func newPcdTreeFileMutation(c config, op Op, opts ...pcdtreefileOption) *PcdTreeFileMutation {
+	m := &PcdTreeFileMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePcdTreeFile,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPcdTreeFileID sets the ID field of the mutation.
+func withPcdTreeFileID(id int64) pcdtreefileOption {
+	return func(m *PcdTreeFileMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PcdTreeFile
+		)
+		m.oldValue = func(ctx context.Context) (*PcdTreeFile, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PcdTreeFile.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPcdTreeFile sets the old PcdTreeFile of the mutation.
+func withPcdTreeFile(node *PcdTreeFile) pcdtreefileOption {
+	return func(m *PcdTreeFileMutation) {
+		m.oldValue = func(context.Context) (*PcdTreeFile, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PcdTreeFileMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PcdTreeFileMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PcdTreeFile entities.
+func (m *PcdTreeFileMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PcdTreeFileMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PcdTreeFileMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PcdTreeFile.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOwner sets the "owner" field.
+func (m *PcdTreeFileMutation) SetOwner(pc pcdtreefile.Owner) {
+	m.owner = &pc
+}
+
+// Owner returns the value of the "owner" field in the mutation.
+func (m *PcdTreeFileMutation) Owner() (r pcdtreefile.Owner, exists bool) {
+	v := m.owner
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwner returns the old "owner" field's value of the PcdTreeFile entity.
+// If the PcdTreeFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdTreeFileMutation) OldOwner(ctx context.Context) (v pcdtreefile.Owner, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwner is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwner requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwner: %w", err)
+	}
+	return oldValue.Owner, nil
+}
+
+// ResetOwner resets all changes to the "owner" field.
+func (m *PcdTreeFileMutation) ResetOwner() {
+	m.owner = nil
+}
+
+// SetOwnerKey sets the "owner_key" field.
+func (m *PcdTreeFileMutation) SetOwnerKey(s string) {
+	m.owner_key = &s
+}
+
+// OwnerKey returns the value of the "owner_key" field in the mutation.
+func (m *PcdTreeFileMutation) OwnerKey() (r string, exists bool) {
+	v := m.owner_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerKey returns the old "owner_key" field's value of the PcdTreeFile entity.
+// If the PcdTreeFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdTreeFileMutation) OldOwnerKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerKey: %w", err)
+	}
+	return oldValue.OwnerKey, nil
+}
+
+// ResetOwnerKey resets all changes to the "owner_key" field.
+func (m *PcdTreeFileMutation) ResetOwnerKey() {
+	m.owner_key = nil
+}
+
+// SetCommit sets the "commit" field.
+func (m *PcdTreeFileMutation) SetCommit(s string) {
+	m.commit = &s
+}
+
+// Commit returns the value of the "commit" field in the mutation.
+func (m *PcdTreeFileMutation) Commit() (r string, exists bool) {
+	v := m.commit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCommit returns the old "commit" field's value of the PcdTreeFile entity.
+// If the PcdTreeFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdTreeFileMutation) OldCommit(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCommit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCommit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCommit: %w", err)
+	}
+	return oldValue.Commit, nil
+}
+
+// ResetCommit resets all changes to the "commit" field.
+func (m *PcdTreeFileMutation) ResetCommit() {
+	m.commit = nil
+}
+
+// SetPath sets the "path" field.
+func (m *PcdTreeFileMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *PcdTreeFileMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the PcdTreeFile entity.
+// If the PcdTreeFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdTreeFileMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *PcdTreeFileMutation) ResetPath() {
+	m._path = nil
+}
+
+// SetBlobID sets the "blob_id" field.
+func (m *PcdTreeFileMutation) SetBlobID(s string) {
+	m.blob = &s
+}
+
+// BlobID returns the value of the "blob_id" field in the mutation.
+func (m *PcdTreeFileMutation) BlobID() (r string, exists bool) {
+	v := m.blob
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBlobID returns the old "blob_id" field's value of the PcdTreeFile entity.
+// If the PcdTreeFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdTreeFileMutation) OldBlobID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBlobID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBlobID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBlobID: %w", err)
+	}
+	return oldValue.BlobID, nil
+}
+
+// ResetBlobID resets all changes to the "blob_id" field.
+func (m *PcdTreeFileMutation) ResetBlobID() {
+	m.blob = nil
+}
+
+// ClearBlob clears the "blob" edge to the PcdBlob entity.
+func (m *PcdTreeFileMutation) ClearBlob() {
+	m.clearedblob = true
+	m.clearedFields[pcdtreefile.FieldBlobID] = struct{}{}
+}
+
+// BlobCleared reports if the "blob" edge to the PcdBlob entity was cleared.
+func (m *PcdTreeFileMutation) BlobCleared() bool {
+	return m.clearedblob
+}
+
+// BlobIDs returns the "blob" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// BlobID instead. It exists only for internal usage by the builders.
+func (m *PcdTreeFileMutation) BlobIDs() (ids []string) {
+	if id := m.blob; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetBlob resets all changes to the "blob" edge.
+func (m *PcdTreeFileMutation) ResetBlob() {
+	m.blob = nil
+	m.clearedblob = false
+}
+
+// Where appends a list predicates to the PcdTreeFileMutation builder.
+func (m *PcdTreeFileMutation) Where(ps ...predicate.PcdTreeFile) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PcdTreeFileMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PcdTreeFileMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PcdTreeFile, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PcdTreeFileMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PcdTreeFileMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PcdTreeFile).
+func (m *PcdTreeFileMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PcdTreeFileMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.owner != nil {
+		fields = append(fields, pcdtreefile.FieldOwner)
+	}
+	if m.owner_key != nil {
+		fields = append(fields, pcdtreefile.FieldOwnerKey)
+	}
+	if m.commit != nil {
+		fields = append(fields, pcdtreefile.FieldCommit)
+	}
+	if m._path != nil {
+		fields = append(fields, pcdtreefile.FieldPath)
+	}
+	if m.blob != nil {
+		fields = append(fields, pcdtreefile.FieldBlobID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PcdTreeFileMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pcdtreefile.FieldOwner:
+		return m.Owner()
+	case pcdtreefile.FieldOwnerKey:
+		return m.OwnerKey()
+	case pcdtreefile.FieldCommit:
+		return m.Commit()
+	case pcdtreefile.FieldPath:
+		return m.Path()
+	case pcdtreefile.FieldBlobID:
+		return m.BlobID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PcdTreeFileMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pcdtreefile.FieldOwner:
+		return m.OldOwner(ctx)
+	case pcdtreefile.FieldOwnerKey:
+		return m.OldOwnerKey(ctx)
+	case pcdtreefile.FieldCommit:
+		return m.OldCommit(ctx)
+	case pcdtreefile.FieldPath:
+		return m.OldPath(ctx)
+	case pcdtreefile.FieldBlobID:
+		return m.OldBlobID(ctx)
+	}
+	return nil, fmt.Errorf("unknown PcdTreeFile field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PcdTreeFileMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pcdtreefile.FieldOwner:
+		v, ok := value.(pcdtreefile.Owner)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwner(v)
+		return nil
+	case pcdtreefile.FieldOwnerKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerKey(v)
+		return nil
+	case pcdtreefile.FieldCommit:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCommit(v)
+		return nil
+	case pcdtreefile.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case pcdtreefile.FieldBlobID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBlobID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PcdTreeFile field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PcdTreeFileMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PcdTreeFileMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PcdTreeFileMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PcdTreeFile numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PcdTreeFileMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PcdTreeFileMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PcdTreeFileMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PcdTreeFile nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PcdTreeFileMutation) ResetField(name string) error {
+	switch name {
+	case pcdtreefile.FieldOwner:
+		m.ResetOwner()
+		return nil
+	case pcdtreefile.FieldOwnerKey:
+		m.ResetOwnerKey()
+		return nil
+	case pcdtreefile.FieldCommit:
+		m.ResetCommit()
+		return nil
+	case pcdtreefile.FieldPath:
+		m.ResetPath()
+		return nil
+	case pcdtreefile.FieldBlobID:
+		m.ResetBlobID()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdTreeFile field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PcdTreeFileMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.blob != nil {
+		edges = append(edges, pcdtreefile.EdgeBlob)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PcdTreeFileMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case pcdtreefile.EdgeBlob:
+		if id := m.blob; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PcdTreeFileMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PcdTreeFileMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PcdTreeFileMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedblob {
+		edges = append(edges, pcdtreefile.EdgeBlob)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PcdTreeFileMutation) EdgeCleared(name string) bool {
+	switch name {
+	case pcdtreefile.EdgeBlob:
+		return m.clearedblob
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PcdTreeFileMutation) ClearEdge(name string) error {
+	switch name {
+	case pcdtreefile.EdgeBlob:
+		m.ClearBlob()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdTreeFile unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PcdTreeFileMutation) ResetEdge(name string) error {
+	switch name {
+	case pcdtreefile.EdgeBlob:
+		m.ResetBlob()
+		return nil
+	}
+	return fmt.Errorf("unknown PcdTreeFile edge %s", name)
 }
 
 // PendingGrabMutation represents an operation that mutates the PendingGrab nodes in the graph.

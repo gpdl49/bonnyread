@@ -3355,7 +3355,7 @@ paths:
     get:
       operationId: listProfileDatabases
       summary: List linked PCD profile databases
-      description: Lists linked profile databases ordered by id (PRF-107), cursor-paged (API-024). Each item carries its entity count and pending conflict count. Remote URLs and credentials are never returned.
+      description: Lists linked profile databases ordered by id (PRF-107), cursor-paged (API-024). Each item carries its entity count and pending conflict count, its git lifecycle state (repository, branch, pin, remote head, health) and its update settings. Credentials are never returned.
       x-permission: profile:read
       parameters:
         - $ref: '#/components/parameters/Limit'
@@ -3367,6 +3367,123 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProfileDatabasePage'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: linkProfileDatabase
+      summary: Link a PCD git repository as a profile database
+      description: Validates the https repository URL and branch (PRF-007, PRF-012), creates the database with the chosen strategy, update policy and priority, and queues the initial pull as a durable job (`pcd.sync:<db>`, PRF-103). The pull fetches the branch head at depth 1, checks the manifest (PRF-004 to PRF-006), replays the ops and creates the entities; follow it through the database's `health`, `pinnedCommit` and pulls. A repository that needs a token returns 422 `token_required` (tokens are not stored yet). A taken name, short name or priority returns 409 `conflict`.
+      x-permission: profile:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileDatabaseLinkInput'
+      responses:
+        '201':
+          description: The linked database; its first pull is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabase'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    get:
+      operationId: getProfileDatabase
+      summary: Read a PCD profile database
+      description: Returns one database as the listing does. An unknown database returns 404 `not_found`.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: The database.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabase'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateProfileDatabase
+      summary: Change the settings of a PCD profile database
+      description: Changes the conflict strategy, update policy, check interval, branch or priority (PRF-010, PRF-054). Omitted fields are unchanged. A strategy change applies at the next re-merge of each entity. A branch change takes effect at the next pull. A taken priority returns 409 `conflict`.
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileDatabaseSettingsInput'
+      responses:
+        '200':
+          description: The updated database.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabase'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/update:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    post:
+      operationId: pullProfileDatabase
+      summary: Pull a PCD profile database
+      description: Queues a pull (PRF-010, PRF-103) to `commit` when given, which pins the database to that commit under every policy (forward, rollback or a commit of another branch), or to the branch head otherwise. The pull is a no-op when the database is already at the target (PRF-027). A queued or running pull of the same database absorbs the request. The Local database returns 409 `profile_database_unsupported`.
+      x-permission: profile:update
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileDatabasePullInput'
+      responses:
+        '202':
+          description: The pull is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabase'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/check:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    post:
+      operationId: checkProfileDatabase
+      summary: Check a PCD profile database for upstream changes
+      description: Queues a check of the branch head (PRF-010). The check records `remoteHead`; under the `auto` policy it then pulls when the head moved, under `notify` and `frozen` it does not pull.
+      x-permission: profile:update
+      responses:
+        '202':
+          description: The check is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabase'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/pulls:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    get:
+      operationId: listProfileDatabasePulls
+      summary: List the pulls of a PCD profile database
+      description: 'Lists pull records newest first (07-profiles §4 PcdPull), cursor-paged (API-024): the commits, trigger, status, counts by outcome, renames, notices and, for a blocked or failed pull, the failing file and error (PRF-024).'
+      x-permission: profile:read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of pulls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabasePullPage'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/profile-databases/{databaseId}/entities:
@@ -7845,6 +7962,11 @@ components:
             - captcha_rejected
             - session_needs_user
             - definition_error
+            - invalid_profile_database
+            - invalid_repository
+            - token_required
+            - repository_unavailable
+            - profile_database_unsupported
             - internal_error
         errors:
           type: array
@@ -9996,6 +10118,10 @@ components:
         - pendingConflicts
         - createdAt
         - updatedAt
+        - branch
+        - updatePolicy
+        - checkIntervalMin
+        - health
       properties:
         id:
           type: integer
@@ -10034,6 +10160,275 @@ components:
         updatedAt:
           type: string
           format: date-time
+        repoUrl:
+          type:
+            - string
+            - 'null'
+          description: The https repository; null for the Local database.
+        branch:
+          type: string
+        updatePolicy:
+          type: string
+          enum:
+            - auto
+            - notify
+            - frozen
+        checkIntervalMin:
+          type: integer
+          minimum: 1
+        priority:
+          type:
+            - integer
+            - 'null'
+          description: Unique across databases; resolves unqualified names (PRF-054).
+        pinnedCommit:
+          type:
+            - string
+            - 'null'
+          description: The commit the effective state is built from (PRF-009).
+        remoteHead:
+          type:
+            - string
+            - 'null'
+          description: The branch head at the last check.
+        checkedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        schemaVersion:
+          type:
+            - string
+            - 'null'
+          description: The upstream schema tag the pin replayed.
+        health:
+          type: string
+          enum:
+            - ok
+            - update_blocked
+            - error
+          x-enum-varnames:
+            - ProfileDatabaseHealthOk
+            - ProfileDatabaseHealthUpdateBlocked
+            - ProfileDatabaseHealthError
+        lastError:
+          type:
+            - string
+            - 'null'
+          description: Why the last pull was blocked or failed.
+    ProfileDatabaseLinkInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - shortName
+        - repoUrl
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        shortName:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: Clone suffix and picker label.
+        repoUrl:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: An https URL without credentials.
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 255
+          default: main
+        strategy:
+          type: string
+          enum:
+            - override
+            - align
+            - ask
+          default: override
+        updatePolicy:
+          type: string
+          enum:
+            - auto
+            - notify
+            - frozen
+          default: auto
+        checkIntervalMin:
+          type: integer
+          minimum: 5
+          maximum: 10080
+          default: 60
+        priority:
+          type: integer
+          minimum: 1
+          description: Defaults to one more than the highest priority in use.
+    ProfileDatabaseSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        strategy:
+          type: string
+          enum:
+            - override
+            - align
+            - ask
+        updatePolicy:
+          type: string
+          enum:
+            - auto
+            - notify
+            - frozen
+        checkIntervalMin:
+          type: integer
+          minimum: 5
+          maximum: 10080
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 255
+        priority:
+          type: integer
+          minimum: 1
+    ProfileDatabasePullInput:
+      type: object
+      additionalProperties: false
+      properties:
+        commit:
+          type: string
+          pattern: ^[0-9a-f]{40}$
+          description: A full commit hash to pin; omit for the branch head.
+    ProfileDatabasePull:
+      type: object
+      required:
+        - id
+        - trigger
+        - status
+        - startedAt
+        - added
+        - changed
+        - removed
+        - detached
+        - unchanged
+        - conflicts
+        - renames
+        - notices
+      properties:
+        id:
+          type: integer
+          format: int64
+        fromCommit:
+          type:
+            - string
+            - 'null'
+        toCommit:
+          type:
+            - string
+            - 'null'
+        trigger:
+          type: string
+          enum:
+            - schedule
+            - manual
+            - link
+            - bootstrap
+            - publish
+          x-enum-varnames:
+            - ProfilePullTriggerSchedule
+            - ProfilePullTriggerManual
+            - ProfilePullTriggerLink
+            - ProfilePullTriggerBootstrap
+            - ProfilePullTriggerPublish
+        status:
+          type: string
+          enum:
+            - running
+            - applied
+            - no_change
+            - blocked
+            - failed
+          x-enum-varnames:
+            - ProfilePullStatusRunning
+            - ProfilePullStatusApplied
+            - ProfilePullStatusNoChange
+            - ProfilePullStatusBlocked
+            - ProfilePullStatusFailed
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        added:
+          type: integer
+          minimum: 0
+        changed:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+        detached:
+          type: integer
+          minimum: 0
+        unchanged:
+          type: integer
+          minimum: 0
+        conflicts:
+          type: integer
+          minimum: 0
+          description: Patches left pending by this pull.
+        renames:
+          type: array
+          items:
+            type: object
+            required:
+              - kind
+              - oldName
+              - newName
+              - journal
+            properties:
+              kind:
+                $ref: '#/components/schemas/ProfileAggregate'
+              oldName:
+                type: string
+              newName:
+                type: string
+              journal:
+                type: boolean
+                description: False when inferred from equal content (PRF-030).
+        notices:
+          type: array
+          items:
+            type: string
+        file:
+          type:
+            - string
+            - 'null'
+          description: The op file that failed (PRF-024).
+        error:
+          type:
+            - string
+            - 'null'
+    ProfileDatabasePullPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileDatabasePull'
+        nextCursor:
+          type:
+            - string
+            - 'null'
     ProfileDatabasePage:
       type: object
       required:

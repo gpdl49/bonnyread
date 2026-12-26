@@ -1,0 +1,542 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/profiles/validate"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+// The apply phase of a pull (07-profiles §5.1 steps 7 to 13, PRF-026). One
+// transaction holds the PcdDatabase row lock and applies renames, upserts
+// upstream docs, tombstones or detaches removed entities, re-merges the
+// touched entities with their patches, stores the tree, moves the pin and
+// records the pull. Re-applying the same target commit is a no-op
+// (PRF-027).
+//
+// Not yet: effective rows and profiles.changed (the materialiser), PcdEvent
+// rows, and referrer checks from slots before tombstoning; an entity with
+// patches is detached, one without is tombstoned.
+
+// PcdResolver maps a reference to an entity id of the pulled database.
+type PcdResolver = func(kind merge.Aggregate, name string) (int64, bool)
+
+// PcdPullDoc is one decoded upstream aggregate. Encode resolves its
+// references by name and returns the canonical doc and its problems.
+type PcdPullDoc struct {
+	Kind   merge.Aggregate
+	Name   string
+	Encode func(resolve PcdResolver) (map[string]merge.Value, []model.PcdProblem, error)
+}
+
+// PcdTree is one stored file tree (PRF-018).
+type PcdTree struct {
+	Commit string
+	Files  map[string][]byte
+}
+
+// PcdDependencyTree is a schema dependency tree, cached per url@tag.
+type PcdDependencyTree struct {
+	URL string
+	Tag string
+	PcdTree
+}
+
+// PcdPullApply is a prepared pull of one database to one commit.
+type PcdPullApply struct {
+	DatabaseID          int64
+	ExpectedPinRevision int64
+	Trigger             pcdpull.Trigger
+	Commit              string
+	AppliedOps          []model.PcdAppliedOp
+	Manifest            string
+	SchemaVersion       string
+	// RemoteHead is the branch head seen by the fetch, if known.
+	RemoteHead string
+	Docs       []PcdPullDoc
+	Renames    []model.PcdRename
+	Notices    []string
+	Tree       PcdTree
+	Dependency *PcdDependencyTree
+}
+
+// PcdPullResult is the outcome of an applied pull.
+type PcdPullResult struct {
+	PullID int64
+	Status pcdpull.Status
+	Stats  model.PcdPullStats
+	Pin    PcdPin
+}
+
+type entityKey struct {
+	kind merge.Aggregate
+	name string
+}
+
+// ApplyPcdPull applies a prepared pull.
+func (store *Store) ApplyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResult, error) {
+	if pull.Commit == "" {
+		return PcdPullResult{}, errors.New("PCD pull requires a target commit")
+	}
+	if err := (PcdRefresh{ExpectedPinRevision: pull.ExpectedPinRevision, TargetCommit: pull.Commit, AppliedOps: pull.AppliedOps}).check(); err != nil {
+		return PcdPullResult{}, err
+	}
+	var result PcdPullResult
+	err := store.Transact(ctx, func(tx *Tx) error {
+		var err error
+		result, err = tx.applyPcdPull(ctx, pull)
+		return err
+	})
+	return result, err
+}
+
+func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResult, error) {
+	started := time.Now().UTC()
+	database, err := tx.lockPcdDatabase(ctx, pull.DatabaseID)
+	if err != nil {
+		return PcdPullResult{}, err
+	}
+	if database.Kind == pcddatabase.KindLocal {
+		return PcdPullResult{}, fmt.Errorf("%w: local database %d has no upstream", ErrPcdUnsupported, database.ID)
+	}
+	result := PcdPullResult{Pin: pcdPin(database)}
+	from := database.PinnedCommit
+	if result.Pin.Commit == pull.Commit {
+		result.Status = pcdpull.StatusNoChange
+		update := tx.Catalog.PcdDatabase.UpdateOneID(database.ID).SetHealth(pcddatabase.HealthOk).ClearLastError().SetCheckedAt(started)
+		if pull.RemoteHead != "" {
+			update.SetRemoteHead(pull.RemoteHead)
+		}
+		if err := update.Exec(ctx); err != nil {
+			return PcdPullResult{}, err
+		}
+		result.PullID, err = tx.recordPcdPull(ctx, database.ID, from, pull.Commit, pull.Trigger, result.Status, result.Stats, started)
+		return result, err
+	}
+	if result.Pin.Revision != pull.ExpectedPinRevision {
+		return PcdPullResult{}, fmt.Errorf("%w: database %d is at revision %d, expected %d",
+			ErrPcdStalePin, database.ID, result.Pin.Revision, pull.ExpectedPinRevision)
+	}
+	stats := &result.Stats
+	stats.Notices = slices.Clone(pull.Notices)
+
+	rows, err := tx.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(database.ID)).All(ctx)
+	if err != nil {
+		return PcdPullResult{}, err
+	}
+	byKey := make(map[entityKey]*ent.PcdEntity, len(rows))
+	for _, row := range rows {
+		byKey[entityKey{merge.Aggregate(row.Kind), row.Name}] = row
+	}
+	docs := make(map[entityKey]PcdPullDoc, len(pull.Docs))
+	for _, doc := range pull.Docs {
+		key := entityKey{doc.Kind, doc.Name}
+		if _, dup := docs[key]; dup {
+			return PcdPullResult{}, fmt.Errorf("PCD pull lists %s %q twice", doc.Kind, doc.Name)
+		}
+		docs[key] = doc
+	}
+
+	// Journaled renames first (PRF-029): the entity keeps its id.
+	renamed := map[int64]bool{}
+	for _, r := range pull.Renames {
+		from, to := entityKey{merge.Aggregate(r.Kind), r.OldName}, entityKey{merge.Aggregate(r.Kind), r.NewName}
+		row, ok := byKey[from]
+		if _, taken := byKey[to]; !ok || taken {
+			continue
+		}
+		delete(byKey, from)
+		byKey[to] = row
+		renamed[row.ID] = true
+		stats.Renames = append(stats.Renames, r)
+	}
+
+	resolve := func(kind merge.Aggregate, name string) (int64, bool) {
+		key := entityKey{kind, name}
+		if _, upstream := docs[key]; !upstream {
+			return 0, false
+		}
+		if row, ok := byKey[key]; ok {
+			return row.ID, true
+		}
+		return 0, false
+	}
+
+	// Inferred renames (PRF-030): a removed and an added key of one kind
+	// whose docs are equal apart from the name.
+	if err := tx.inferPcdRenames(byKey, docs, resolve, renamed, stats); err != nil {
+		return PcdPullResult{}, err
+	}
+
+	// Create identities for added aggregates so references resolve.
+	for _, key := range sortedKeys(docs) {
+		if _, ok := byKey[key]; ok {
+			continue
+		}
+		row, err := tx.Catalog.PcdEntity.Create().SetDatabaseID(database.ID).SetKind(pcdentity.Kind(key.kind)).
+			SetName(key.name).SetNameFold(validate.FoldName(key.name)).Save(ctx)
+		if err != nil {
+			return PcdPullResult{}, err
+		}
+		byKey[key] = row
+	}
+
+	for _, key := range sortedKeys(docs) {
+		row := byKey[key]
+		doc, problems, err := docs[key].Encode(resolve)
+		if err != nil {
+			return PcdPullResult{}, err
+		}
+		if err := tx.applyPcdDoc(ctx, database, row, doc, problems, renamed[row.ID], stats); err != nil {
+			return PcdPullResult{}, fmt.Errorf("%s %q: %w", key.kind, key.name, err)
+		}
+	}
+
+	// Removals (PRF-046, PRF-047).
+	for key, row := range byKey {
+		if _, upstream := docs[key]; upstream || row.Origin != pcdentity.OriginUpstream || !row.UpstreamPresent {
+			continue
+		}
+		patched, err := tx.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(row.ID)).Exist(ctx)
+		if err != nil {
+			return PcdPullResult{}, err
+		}
+		update := tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetUpstreamPresent(false).AddRevision(1)
+		if patched {
+			// The last upstream doc stays as the base the patches apply to,
+			// so the effective state is unchanged.
+			update.SetOrigin(pcdentity.OriginDetached)
+			stats.Detached++
+			stats.Notices = append(stats.Notices, fmt.Sprintf("%s %q was removed upstream and is kept as a detached copy because it has local changes", key.kind, key.name))
+		} else {
+			stats.Removed++
+		}
+		if err := update.Exec(ctx); err != nil {
+			return PcdPullResult{}, err
+		}
+	}
+
+	if err := tx.storePcdTree(ctx, pcdtreefile.OwnerDatabase, strconv.FormatInt(database.ID, 10), pull.Tree, true); err != nil {
+		return PcdPullResult{}, err
+	}
+	if dep := pull.Dependency; dep != nil {
+		if err := tx.storePcdTree(ctx, pcdtreefile.OwnerDependency, dep.URL+"@"+dep.Tag, dep.PcdTree, false); err != nil {
+			return PcdPullResult{}, err
+		}
+	}
+
+	ops := pull.AppliedOps
+	if ops == nil {
+		ops = []model.PcdAppliedOp{}
+	}
+	update := tx.Catalog.PcdDatabase.UpdateOneID(database.ID).SetPinnedCommit(pull.Commit).SetAppliedOps(ops).AddPinRevision(1).
+		SetHealth(pcddatabase.HealthOk).ClearLastError().SetCheckedAt(started)
+	if pull.Manifest != "" {
+		update.SetManifest(pull.Manifest)
+	}
+	if pull.SchemaVersion != "" {
+		update.SetSchemaVersion(pull.SchemaVersion)
+	}
+	if pull.RemoteHead != "" {
+		update.SetRemoteHead(pull.RemoteHead)
+	}
+	updated, err := update.Save(ctx)
+	if err != nil {
+		return PcdPullResult{}, err
+	}
+	result.Pin = pcdPin(updated)
+	result.Status = pcdpull.StatusApplied
+	result.PullID, err = tx.recordPcdPull(ctx, database.ID, from, pull.Commit, pull.Trigger, result.Status, *stats, started)
+	return result, err
+}
+
+func sortedKeys(docs map[entityKey]PcdPullDoc) []entityKey {
+	return slices.SortedFunc(maps.Keys(docs), func(a, b entityKey) int {
+		if a.kind != b.kind {
+			return compareStrings(string(a.kind), string(b.kind))
+		}
+		return compareStrings(a.name, b.name)
+	})
+}
+
+func compareStrings(a, b string) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+// inferPcdRenames pairs removed and added keys of one kind whose docs match
+// without their names. A pair is taken only when it is unambiguous.
+func (tx *Tx) inferPcdRenames(byKey map[entityKey]*ent.PcdEntity, docs map[entityKey]PcdPullDoc, resolve PcdResolver,
+	renamed map[int64]bool, stats *model.PcdPullStats,
+) error {
+	removed := map[merge.Aggregate]map[string][]entityKey{}
+	for key, row := range byKey {
+		if _, upstream := docs[key]; upstream || row.UpstreamDoc == nil || row.Origin != pcdentity.OriginUpstream || !row.UpstreamPresent {
+			continue
+		}
+		doc, err := decodeDoc(row.UpstreamDoc)
+		if err != nil {
+			return err
+		}
+		body, err := encodeDoc(withoutName(doc))
+		if err != nil {
+			return err
+		}
+		if removed[key.kind] == nil {
+			removed[key.kind] = map[string][]entityKey{}
+		}
+		removed[key.kind][body] = append(removed[key.kind][body], key)
+	}
+	if len(removed) == 0 {
+		return nil
+	}
+	added := map[merge.Aggregate]map[string][]entityKey{}
+	for _, key := range sortedKeys(docs) {
+		if _, ok := byKey[key]; ok || removed[key.kind] == nil {
+			continue
+		}
+		doc, _, err := docs[key].Encode(resolve)
+		if err != nil {
+			return err
+		}
+		body, err := encodeDoc(withoutName(doc))
+		if err != nil {
+			return err
+		}
+		if added[key.kind] == nil {
+			added[key.kind] = map[string][]entityKey{}
+		}
+		added[key.kind][body] = append(added[key.kind][body], key)
+	}
+	for kind, bodies := range added {
+		for body, to := range bodies {
+			from := removed[kind][body]
+			if len(from) != 1 || len(to) != 1 {
+				continue
+			}
+			row := byKey[from[0]]
+			delete(byKey, from[0])
+			byKey[to[0]] = row
+			renamed[row.ID] = true
+			stats.Renames = append(stats.Renames, model.PcdRename{Kind: string(kind), OldName: from[0].name, NewName: to[0].name})
+		}
+	}
+	return nil
+}
+
+func withoutName(doc map[string]merge.Value) map[string]merge.Value {
+	out := maps.Clone(doc)
+	delete(out, "name")
+	return out
+}
+
+// applyPcdDoc stores one aggregate's upstream doc and re-merges its patches
+// when the doc changed (PRF-023).
+func (tx *Tx) applyPcdDoc(ctx context.Context, database *ent.PcdDatabase, row *ent.PcdEntity, doc map[string]merge.Value,
+	problems []model.PcdProblem, renamed bool, stats *model.PcdPullStats,
+) error {
+	if problems == nil {
+		problems = []model.PcdProblem{}
+	}
+	encoded, err := encodeDoc(doc)
+	if err != nil {
+		return err
+	}
+	if row.UpstreamDoc == nil && row.Origin == pcdentity.OriginUpstream {
+		// Added by this pull.
+		stats.Added++
+		return tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetUpstreamDoc(encoded).SetProblems(problems).Exec(ctx)
+	}
+	reattach := row.Origin != pcdentity.OriginUpstream || !row.UpstreamPresent
+	if reattach {
+		// Upstream re-added a removed or detached entity (PRF-048): it is
+		// attached again and its patches are re-merged against the new doc
+		// under the database strategy.
+		if err := tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetOrigin(pcdentity.OriginUpstream).SetUpstreamPresent(true).Exec(ctx); err != nil {
+			return err
+		}
+		row.Origin, row.UpstreamPresent = pcdentity.OriginUpstream, true
+	}
+	if !slices.Equal(row.Problems, problems) {
+		if err := tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetProblems(problems).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	if row.UpstreamDoc != nil && *row.UpstreamDoc == encoded && !renamed && !reattach {
+		stats.Unchanged++
+		return nil
+	}
+	stats.Changed++
+	state, patches, err := tx.loadPcdEntityForWrite(ctx, database, row, 0)
+	if err != nil {
+		return err
+	}
+	write, err := tx.updatePcdUpstream(ctx, state, patches, doc)
+	if err != nil {
+		return err
+	}
+	if !write.Changed {
+		// A rename or re-attach with an equal doc still bumps the revision.
+		if err := tx.Catalog.PcdEntity.UpdateOneID(row.ID).AddRevision(1).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	for _, p := range write.Patches {
+		if p.State == merge.StatePending {
+			stats.Conflicts++
+		}
+	}
+	return nil
+}
+
+// storePcdTree stores the files as content-addressed blobs with a per-commit
+// manifest (PRF-018). For a database, the manifests of other commits are
+// dropped; a dependency tree is immutable per url@tag and is written once.
+func (tx *Tx) storePcdTree(ctx context.Context, owner pcdtreefile.Owner, key string, tree PcdTree, replace bool) error {
+	if tree.Commit == "" || len(tree.Files) == 0 {
+		return nil
+	}
+	exists, err := tx.Catalog.PcdTreeFile.Query().Where(pcdtreefile.OwnerEQ(owner), pcdtreefile.OwnerKey(key), pcdtreefile.Commit(tree.Commit)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if replace {
+		if _, err := tx.Catalog.PcdTreeFile.Delete().Where(pcdtreefile.OwnerEQ(owner), pcdtreefile.OwnerKey(key), pcdtreefile.CommitNEQ(tree.Commit)).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	if exists {
+		return nil
+	}
+	paths := slices.Sorted(maps.Keys(tree.Files))
+	hashes := make([]string, len(paths))
+	for i, path := range paths {
+		sum := sha256.Sum256(tree.Files[path])
+		hashes[i] = hex.EncodeToString(sum[:])
+	}
+	have, err := tx.Catalog.PcdBlob.Query().Where(pcdblob.IDIn(hashes...)).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	stored := map[string]bool{}
+	for _, id := range have {
+		stored[id] = true
+	}
+	for i, path := range paths {
+		if !stored[hashes[i]] {
+			if err := tx.Catalog.PcdBlob.Create().SetID(hashes[i]).SetContent(tree.Files[path]).Exec(ctx); err != nil {
+				return err
+			}
+			stored[hashes[i]] = true
+		}
+		if err := tx.Catalog.PcdTreeFile.Create().SetOwner(owner).SetOwnerKey(key).SetCommit(tree.Commit).
+			SetPath(path).SetBlobID(hashes[i]).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (tx *Tx) recordPcdPull(ctx context.Context, databaseID int64, from *string, to string, trigger pcdpull.Trigger,
+	status pcdpull.Status, stats model.PcdPullStats, started time.Time,
+) (int64, error) {
+	create := tx.Catalog.PcdPull.Create().SetDatabaseID(databaseID).SetNillableFromCommit(from).SetTrigger(trigger).
+		SetStatus(status).SetStats(stats).SetStartedAt(started).SetFinishedAt(time.Now().UTC())
+	if to != "" {
+		create.SetToCommit(to)
+	}
+	row, err := create.Save(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return row.ID, nil
+}
+
+// PcdPullFailure records a pull that did not reach the apply phase.
+type PcdPullFailure struct {
+	DatabaseID int64
+	Trigger    pcdpull.Trigger
+	// Blocked marks an incompatible manifest or a failing op
+	// (update_blocked, PRF-024); otherwise the pull failed (error).
+	Blocked bool
+	Target  string
+	File    string
+	Error   string
+}
+
+// RecordPcdPullFailure writes the pull record and the database health. The
+// pin and all effective state stay as they were (PRF-024).
+func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFailure) (int64, error) {
+	var id int64
+	err := store.Transact(ctx, func(tx *Tx) error {
+		database, err := tx.lockPcdDatabase(ctx, failure.DatabaseID)
+		if err != nil {
+			return err
+		}
+		status, health := pcdpull.StatusFailed, pcddatabase.HealthError
+		if failure.Blocked {
+			status, health = pcdpull.StatusBlocked, pcddatabase.HealthUpdateBlocked
+		}
+		message := failure.Error
+		if failure.File != "" {
+			message = failure.File + ": " + message
+		}
+		if err := tx.Catalog.PcdDatabase.UpdateOneID(database.ID).SetHealth(health).SetLastError(message).
+			SetCheckedAt(time.Now().UTC()).Exec(ctx); err != nil {
+			return err
+		}
+		id, err = tx.recordPcdPull(ctx, database.ID, database.PinnedCommit, failure.Target, failure.Trigger, status,
+			model.PcdPullStats{File: failure.File, Error: failure.Error}, time.Now().UTC())
+		return err
+	})
+	return id, err
+}
+
+// LoadPcdDependency returns a cached schema dependency tree (PRF-011).
+func (store *Store) LoadPcdDependency(ctx context.Context, url, tag string) (string, map[string][]byte, bool, error) {
+	rows, err := store.Catalog.PcdTreeFile.Query().Where(pcdtreefile.OwnerEQ(pcdtreefile.OwnerDependency),
+		pcdtreefile.OwnerKey(url+"@"+tag)).WithBlob().All(ctx)
+	if err != nil || len(rows) == 0 {
+		return "", nil, false, err
+	}
+	files := make(map[string][]byte, len(rows))
+	for _, row := range rows {
+		files[row.Path] = row.Edges.Blob.Content
+	}
+	return rows[0].Commit, files, true, nil
+}
+
+// LoadPcdTree returns a database's stored tree at its pin, if stored.
+func (store *Store) LoadPcdTree(ctx context.Context, databaseID int64, commit string) (map[string][]byte, bool, error) {
+	rows, err := store.Catalog.PcdTreeFile.Query().Where(pcdtreefile.OwnerEQ(pcdtreefile.OwnerDatabase),
+		pcdtreefile.OwnerKey(strconv.FormatInt(databaseID, 10)), pcdtreefile.Commit(commit)).WithBlob().All(ctx)
+	if err != nil || len(rows) == 0 {
+		return nil, false, err
+	}
+	files := make(map[string][]byte, len(rows))
+	for _, row := range rows {
+		files[row.Path] = row.Edges.Blob.Content
+	}
+	return files, true, nil
+}

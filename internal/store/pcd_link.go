@@ -1,0 +1,231 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
+)
+
+// Linked databases and their git settings (07-profiles PRF-010, PRF-012,
+// PRF-054).
+
+// PcdLinkSpec describes a git database to link.
+type PcdLinkSpec struct {
+	Name, ShortName string
+	Kind            pcddatabase.Kind
+	RepoURL         string
+	Branch          string
+	Strategy        merge.Strategy
+	Policy          pcddatabase.UpdatePolicy
+	CheckInterval   int
+	// Priority 0 takes one more than the highest priority in use.
+	Priority int
+}
+
+// LinkPcdDatabase stores a new git or bundled database.
+func (store *Store) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, error) {
+	var id int64
+	err := store.Transact(ctx, func(tx *Tx) error {
+		var err error
+		id, err = tx.LinkPcdDatabase(ctx, spec)
+		return err
+	})
+	return id, err
+}
+
+// LinkPcdDatabase stores a new git or bundled database in the caller's
+// transaction.
+func (tx *Tx) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, error) {
+	priority := spec.Priority
+	if priority == 0 {
+		top, err := tx.Catalog.PcdDatabase.Query().Where(pcddatabase.PriorityNotNil()).
+			Order(ent.Desc(pcddatabase.FieldPriority)).First(ctx)
+		switch {
+		case ent.IsNotFound(err):
+			priority = 1
+		case err != nil:
+			return 0, err
+		default:
+			priority = *top.Priority + 1
+		}
+	}
+	if err := tx.checkPcdPriority(ctx, 0, priority); err != nil {
+		return 0, err
+	}
+	kind := spec.Kind
+	if kind == "" {
+		kind = pcddatabase.KindGit
+	}
+	create := tx.Catalog.PcdDatabase.Create().SetName(spec.Name).SetShortName(spec.ShortName).SetKind(kind).
+		SetRepoURL(spec.RepoURL).SetPriority(priority)
+	if spec.Branch != "" {
+		create.SetBranch(spec.Branch)
+	}
+	if spec.Strategy != "" {
+		create.SetConflictStrategy(pcddatabase.ConflictStrategy(spec.Strategy))
+	}
+	if spec.Policy != "" {
+		create.SetUpdatePolicy(spec.Policy)
+	}
+	if spec.CheckInterval > 0 {
+		create.SetCheckIntervalMin(spec.CheckInterval)
+	}
+	row, err := create.Save(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return row.ID, nil
+}
+
+// PcdSettings changes a database's settings; nil fields are unchanged.
+type PcdSettings struct {
+	Strategy      *merge.Strategy
+	Policy        *pcddatabase.UpdatePolicy
+	CheckInterval *int
+	Branch        *string
+	Priority      *int
+}
+
+// UpdatePcdSettings applies settings under the database lock (PRF-104).
+func (store *Store) UpdatePcdSettings(ctx context.Context, id int64, settings PcdSettings) error {
+	return store.Transact(ctx, func(tx *Tx) error { return store.UpdatePcdSettingsTx(ctx, tx, id, settings) })
+}
+
+// UpdatePcdSettingsTx applies settings in the caller's transaction.
+func (store *Store) UpdatePcdSettingsTx(ctx context.Context, tx *Tx, id int64, settings PcdSettings) error {
+	database, err := tx.lockPcdDatabase(ctx, id)
+	if err != nil {
+		return err
+	}
+	update := tx.Catalog.PcdDatabase.UpdateOneID(database.ID)
+	if settings.Strategy != nil {
+		update.SetConflictStrategy(pcddatabase.ConflictStrategy(*settings.Strategy))
+	}
+	if settings.Policy != nil {
+		update.SetUpdatePolicy(*settings.Policy)
+	}
+	if settings.CheckInterval != nil {
+		update.SetCheckIntervalMin(*settings.CheckInterval)
+	}
+	if settings.Branch != nil {
+		if database.Kind == pcddatabase.KindLocal {
+			return fmt.Errorf("%w: the local database has no branch", ErrPcdUnsupported)
+		}
+		update.SetBranch(*settings.Branch)
+	}
+	if settings.Priority != nil {
+		if err := tx.checkPcdPriority(ctx, database.ID, *settings.Priority); err != nil {
+			return err
+		}
+		update.SetPriority(*settings.Priority)
+	}
+	return update.Exec(ctx)
+}
+
+// ReadPcdDatabase returns one database with its counts.
+func (store *Store) ReadPcdDatabase(ctx context.Context, id int64) (PcdDatabaseSummary, error) {
+	if _, err := store.Catalog.PcdDatabase.Get(ctx, id); err != nil {
+		return PcdDatabaseSummary{}, err
+	}
+	rows, _, err := store.ListPcdDatabases(ctx, id-1, 1)
+	if err != nil {
+		return PcdDatabaseSummary{}, err
+	}
+	if len(rows) == 0 || rows[0].ID != id {
+		return PcdDatabaseSummary{}, &ent.NotFoundError{}
+	}
+	return rows[0], nil
+}
+
+// RecordPcdCheck stores the branch head seen by a check (PRF-010).
+func (store *Store) RecordPcdCheck(ctx context.Context, id int64, head string) error {
+	return store.Catalog.PcdDatabase.UpdateOneID(id).SetRemoteHead(head).SetCheckedAt(time.Now().UTC()).Exec(ctx)
+}
+
+// PcdDatabasesDue returns the git databases whose update policy checks
+// automatically and whose last check is older than their interval.
+func (store *Store) PcdDatabasesDue(ctx context.Context, now time.Time) ([]*ent.PcdDatabase, error) {
+	rows, err := store.Catalog.PcdDatabase.Query().Where(
+		pcddatabase.KindIn(pcddatabase.KindGit, pcddatabase.KindBundled),
+		pcddatabase.UpdatePolicyIn(pcddatabase.UpdatePolicyAuto, pcddatabase.UpdatePolicyNotify),
+		pcddatabase.RepoURLNotNil(),
+	).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var due []*ent.PcdDatabase
+	for _, row := range rows {
+		if row.CheckedAt == nil || !row.CheckedAt.Add(time.Duration(row.CheckIntervalMin)*time.Minute).After(now) {
+			due = append(due, row)
+		}
+	}
+	return due, nil
+}
+
+// ListPcdPulls returns up to limit pulls of a database, newest first, with
+// ids below before (0 starts).
+func (store *Store) ListPcdPulls(ctx context.Context, databaseID, before int64, limit int) ([]*ent.PcdPull, int64, error) {
+	if _, err := store.Catalog.PcdDatabase.Get(ctx, databaseID); err != nil {
+		return nil, 0, err
+	}
+	query := store.Catalog.PcdPull.Query().Where(pcdpull.DatabaseID(databaseID))
+	if before > 0 {
+		query.Where(pcdpull.IDLT(before))
+	}
+	rows, err := query.Order(ent.Desc(pcdpull.FieldID)).Limit(limit + 1).All(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	more := len(rows) > limit
+	if more {
+		rows = rows[:limit]
+	}
+	if len(rows) == 0 {
+		return nil, 0, nil
+	}
+	return rows, nextAfter(more, rows[len(rows)-1].ID), nil
+}
+
+// CountPcdEntities counts a database's entities by kind, for tests and the
+// first-boot check.
+func (store *Store) CountPcdEntities(ctx context.Context, databaseID int64) (map[merge.Aggregate]int, error) {
+	rows, err := store.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(databaseID), pcdentity.UpstreamPresent(true)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[merge.Aggregate]int{}
+	for _, r := range rows {
+		out[merge.Aggregate(r.Kind)]++
+	}
+	return out, nil
+}
+
+// ErrPcdPriorityTaken reports a priority another database holds (PRF-054).
+var ErrPcdPriorityTaken = errors.New("the profile database priority is already used")
+
+// checkPcdPriority rejects a priority held by another database. Links and
+// settings changes serialise on the PcdDatabase table: SQLite holds the
+// writer lock and PostgreSQL takes a table lock in share-row-exclusive
+// mode, which conflicts with itself.
+func (tx *Tx) checkPcdPriority(ctx context.Context, self int64, priority int) error {
+	if tx.postgres {
+		if _, err := tx.SQL.ExecContext(ctx, "LOCK TABLE pcd_databases IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+			return err
+		}
+	}
+	taken, err := tx.Catalog.PcdDatabase.Query().Where(pcddatabase.Priority(priority), pcddatabase.IDNEQ(self)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return fmt.Errorf("%w: %d", ErrPcdPriorityTaken, priority)
+	}
+	return nil
+}

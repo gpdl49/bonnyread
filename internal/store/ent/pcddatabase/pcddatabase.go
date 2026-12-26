@@ -34,6 +34,28 @@ const (
 	FieldAppliedOps = "applied_ops"
 	// FieldPinRevision holds the string denoting the pin_revision field in the database.
 	FieldPinRevision = "pin_revision"
+	// FieldRepoURL holds the string denoting the repo_url field in the database.
+	FieldRepoURL = "repo_url"
+	// FieldBranch holds the string denoting the branch field in the database.
+	FieldBranch = "branch"
+	// FieldUpdatePolicy holds the string denoting the update_policy field in the database.
+	FieldUpdatePolicy = "update_policy"
+	// FieldCheckIntervalMin holds the string denoting the check_interval_min field in the database.
+	FieldCheckIntervalMin = "check_interval_min"
+	// FieldPriority holds the string denoting the priority field in the database.
+	FieldPriority = "priority"
+	// FieldRemoteHead holds the string denoting the remote_head field in the database.
+	FieldRemoteHead = "remote_head"
+	// FieldCheckedAt holds the string denoting the checked_at field in the database.
+	FieldCheckedAt = "checked_at"
+	// FieldManifest holds the string denoting the manifest field in the database.
+	FieldManifest = "manifest"
+	// FieldSchemaVersion holds the string denoting the schema_version field in the database.
+	FieldSchemaVersion = "schema_version"
+	// FieldHealth holds the string denoting the health field in the database.
+	FieldHealth = "health"
+	// FieldLastError holds the string denoting the last_error field in the database.
+	FieldLastError = "last_error"
 	// Table holds the table name of the pcddatabase in the database.
 	Table = "pcd_databases"
 )
@@ -51,6 +73,17 @@ var Columns = []string{
 	FieldPinnedCommit,
 	FieldAppliedOps,
 	FieldPinRevision,
+	FieldRepoURL,
+	FieldBranch,
+	FieldUpdatePolicy,
+	FieldCheckIntervalMin,
+	FieldPriority,
+	FieldRemoteHead,
+	FieldCheckedAt,
+	FieldManifest,
+	FieldSchemaVersion,
+	FieldHealth,
+	FieldLastError,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -82,6 +115,12 @@ var (
 	DefaultPinRevision int64
 	// PinRevisionValidator is a validator for the "pin_revision" field. It is called by the builders before save.
 	PinRevisionValidator func(int64) error
+	// DefaultBranch holds the default value on creation for the "branch" field.
+	DefaultBranch string
+	// DefaultCheckIntervalMin holds the default value on creation for the "check_interval_min" field.
+	DefaultCheckIntervalMin int
+	// CheckIntervalMinValidator is a validator for the "check_interval_min" field. It is called by the builders before save.
+	CheckIntervalMinValidator func(int) error
 )
 
 // Kind defines the type for the "kind" enum field.
@@ -132,6 +171,60 @@ func ConflictStrategyValidator(cs ConflictStrategy) error {
 		return nil
 	default:
 		return fmt.Errorf("pcddatabase: invalid enum value for conflict_strategy field: %q", cs)
+	}
+}
+
+// UpdatePolicy defines the type for the "update_policy" enum field.
+type UpdatePolicy string
+
+// UpdatePolicyAuto is the default value of the UpdatePolicy enum.
+const DefaultUpdatePolicy = UpdatePolicyAuto
+
+// UpdatePolicy values.
+const (
+	UpdatePolicyAuto   UpdatePolicy = "auto"
+	UpdatePolicyNotify UpdatePolicy = "notify"
+	UpdatePolicyFrozen UpdatePolicy = "frozen"
+)
+
+func (up UpdatePolicy) String() string {
+	return string(up)
+}
+
+// UpdatePolicyValidator is a validator for the "update_policy" field enum values. It is called by the builders before save.
+func UpdatePolicyValidator(up UpdatePolicy) error {
+	switch up {
+	case UpdatePolicyAuto, UpdatePolicyNotify, UpdatePolicyFrozen:
+		return nil
+	default:
+		return fmt.Errorf("pcddatabase: invalid enum value for update_policy field: %q", up)
+	}
+}
+
+// Health defines the type for the "health" enum field.
+type Health string
+
+// HealthOk is the default value of the Health enum.
+const DefaultHealth = HealthOk
+
+// Health values.
+const (
+	HealthOk            Health = "ok"
+	HealthUpdateBlocked Health = "update_blocked"
+	HealthError         Health = "error"
+)
+
+func (h Health) String() string {
+	return string(h)
+}
+
+// HealthValidator is a validator for the "health" field enum values. It is called by the builders before save.
+func HealthValidator(h Health) error {
+	switch h {
+	case HealthOk, HealthUpdateBlocked, HealthError:
+		return nil
+	default:
+		return fmt.Errorf("pcddatabase: invalid enum value for health field: %q", h)
 	}
 }
 
@@ -186,4 +279,59 @@ func ByPinnedCommit(opts ...sql.OrderTermOption) OrderOption {
 // ByPinRevision orders the results by the pin_revision field.
 func ByPinRevision(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPinRevision, opts...).ToFunc()
+}
+
+// ByRepoURL orders the results by the repo_url field.
+func ByRepoURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRepoURL, opts...).ToFunc()
+}
+
+// ByBranch orders the results by the branch field.
+func ByBranch(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBranch, opts...).ToFunc()
+}
+
+// ByUpdatePolicy orders the results by the update_policy field.
+func ByUpdatePolicy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatePolicy, opts...).ToFunc()
+}
+
+// ByCheckIntervalMin orders the results by the check_interval_min field.
+func ByCheckIntervalMin(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckIntervalMin, opts...).ToFunc()
+}
+
+// ByPriority orders the results by the priority field.
+func ByPriority(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPriority, opts...).ToFunc()
+}
+
+// ByRemoteHead orders the results by the remote_head field.
+func ByRemoteHead(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRemoteHead, opts...).ToFunc()
+}
+
+// ByCheckedAt orders the results by the checked_at field.
+func ByCheckedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckedAt, opts...).ToFunc()
+}
+
+// ByManifest orders the results by the manifest field.
+func ByManifest(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldManifest, opts...).ToFunc()
+}
+
+// BySchemaVersion orders the results by the schema_version field.
+func BySchemaVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSchemaVersion, opts...).ToFunc()
+}
+
+// ByHealth orders the results by the health field.
+func ByHealth(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHealth, opts...).ToFunc()
+}
+
+// ByLastError orders the results by the last_error field.
+func ByLastError(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLastError, opts...).ToFunc()
 }

@@ -33,6 +33,8 @@ type PcdDatabaseSummary struct {
 	UpdatedAt        time.Time
 	EntityCount      int64
 	PendingConflicts int64
+	// Row carries the git lifecycle columns (07-profiles §4 PcdDatabase).
+	Row *ent.PcdDatabase
 }
 
 // PcdEntitySummary is one entity without its document.
@@ -112,7 +114,7 @@ func (store *Store) ListPcdDatabases(ctx context.Context, after int64, limit int
 		out[i] = PcdDatabaseSummary{
 			ID: r.ID, Name: r.Name, ShortName: r.ShortName, Kind: r.Kind, Strategy: merge.Strategy(r.ConflictStrategy),
 			Writable: r.Writable, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-			EntityCount: entities[r.ID], PendingConflicts: pending[r.ID],
+			EntityCount: entities[r.ID], PendingConflicts: pending[r.ID], Row: r,
 		}
 	}
 	return out, nextAfter(more, rows[len(rows)-1].ID), nil

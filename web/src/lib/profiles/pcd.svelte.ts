@@ -6,6 +6,9 @@ type Summary = Schema['ProfileEntitySummary'];
 type Conflict = Schema['ProfileConflict'];
 type Entity = Schema['ProfileEntity'];
 type Aggregate = Schema['ProfileAggregate'];
+type Pull = Schema['ProfileDatabasePull'];
+export type LinkInput = Schema['ProfileDatabaseLinkInput'];
+export type SettingsInput = Schema['ProfileDatabaseSettingsInput'];
 type Result<T> = { data?: T; error?: Schema['Problem']; response: Response };
 
 export type Resolution = 'keep' | 'take';
@@ -137,6 +140,10 @@ export class ProfileDatabases {
   /** Exact JSON text of the open entity's values; the parsed `entity` may have rounded numbers. */
   entityRaw = $state.raw<EntityRaw>();
 
+  /** Pull records of the selected git database, newest first (PRF-103). */
+  pulls = $state<Pull[]>([]);
+  pullsCursor = $state<string | null>(null);
+
   private readonly api;
 
   constructor(
@@ -154,6 +161,11 @@ export class ProfileDatabases {
   /** Local-layer edits and resets need the same permission as resolutions (OPN-205 `profiles:write`). */
   get canEdit() {
     return this.allowed('profile:update');
+  }
+
+  /** Linking a repository needs the profile create permission. */
+  get canLink() {
+    return this.allowed('profile:create');
   }
 
   get selected() {
@@ -211,8 +223,10 @@ export class ProfileDatabases {
     this.editor = undefined;
     this.writing = undefined;
     this.stale = undefined;
+    this.pulls = [];
+    this.pullsCursor = null;
     await this.run(`select:${databaseId}`, async () => {
-      await Promise.all([this.loadEntities(databaseId), this.loadConflicts(databaseId)]);
+      await Promise.all([this.loadEntities(databaseId), this.loadConflicts(databaseId), this.loadPulls(databaseId)]);
     });
   }
 
@@ -494,6 +508,87 @@ export class ProfileDatabases {
   private setEntity(entity: Entity | undefined, raw: EntityRaw | undefined) {
     this.entity = entity;
     this.entityRaw = raw;
+  }
+
+  /** Links a git repository; the server checks the branch and queues the first pull (PRF-012). */
+  async link(input: LinkInput) {
+    let linked: Database | undefined;
+    await this.run('link', async () => {
+      this.notice = '';
+      linked = await this.read(this.api.POST('/api/v1/profile-databases', { body: input }));
+      this.databases = [...this.databases, linked];
+      this.notice = `Linked “${linked.name}”. Its first pull is queued.`;
+    });
+    if (linked) await this.select(linked.id);
+    return Boolean(linked);
+  }
+
+  async saveSettings(databaseId: number, input: SettingsInput) {
+    await this.run(`settings:${databaseId}`, async () => {
+      this.notice = '';
+      const updated = await this.read(this.api.PATCH('/api/v1/profile-databases/{databaseId}', {
+        params: { path: { databaseId } }, body: input }));
+      this.replace(updated);
+      this.notice = `Saved the settings of “${updated.name}”.`;
+    });
+  }
+
+  /** Queues a pull of the branch head, or of one commit to pin (PRF-009, PRF-107). */
+  async pull(databaseId: number, commit?: string) {
+    await this.run(`pull:${databaseId}`, async () => {
+      this.notice = '';
+      const updated = await this.read(this.api.POST('/api/v1/profile-databases/{databaseId}/update', {
+        params: { path: { databaseId } }, body: commit ? { commit } : {} }));
+      this.replace(updated);
+      this.notice = commit ? `Queued a pull of ${commit.slice(0, 12)} for “${updated.name}”.` : `Queued a pull of “${updated.name}”.`;
+    });
+  }
+
+  /** Queues a check of the branch head; an auto database pulls when it moved (PRF-103). */
+  async check(databaseId: number) {
+    await this.run(`check:${databaseId}`, async () => {
+      this.notice = '';
+      const updated = await this.read(this.api.POST('/api/v1/profile-databases/{databaseId}/check', { params: { path: { databaseId } } }));
+      this.replace(updated);
+      this.notice = `Queued an update check of “${updated.name}”.`;
+    });
+  }
+
+  /** Re-reads the selected database and its pulls, to see the outcome of a queued job. */
+  async refresh(databaseId: number) {
+    await this.run(`refresh:${databaseId}`, async () => {
+      const [updated] = await Promise.all([
+        this.read(this.api.GET('/api/v1/profile-databases/{databaseId}', { params: { path: { databaseId } } })),
+        this.loadPulls(databaseId)
+      ]);
+      this.replace(updated);
+      await Promise.all([this.loadEntities(databaseId), this.loadConflicts(databaseId)]);
+    });
+  }
+
+  async morePulls() {
+    const id = this.selectedId;
+    const cursor = this.pullsCursor;
+    if (id === undefined || !cursor) return;
+    await this.run('more-pulls', () => this.loadPulls(id, cursor));
+  }
+
+  private async loadPulls(databaseId: number, cursor?: string) {
+    const database = this.databases.find((d) => d.id === databaseId);
+    if (database?.kind === 'local') {
+      this.pulls = [];
+      this.pullsCursor = null;
+      return;
+    }
+    const page = await this.read(this.api.GET('/api/v1/profile-databases/{databaseId}/pulls', {
+      params: { path: { databaseId }, query: { limit: 20, ...(cursor ? { cursor } : {}) } } }));
+    if (this.selectedId !== databaseId) return;
+    this.pulls = cursor ? [...this.pulls, ...page.items] : page.items;
+    this.pullsCursor = page.nextCursor;
+  }
+
+  private replace(updated: Database) {
+    this.databases = this.databases.map((d) => (d.id === updated.id ? updated : d));
   }
 
   private async run(action: string, work: () => Promise<void>) {

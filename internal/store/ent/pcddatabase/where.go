@@ -89,6 +89,51 @@ func PinRevision(v int64) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldPinRevision, v))
 }
 
+// RepoURL applies equality check predicate on the "repo_url" field. It's identical to RepoURLEQ.
+func RepoURL(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldRepoURL, v))
+}
+
+// Branch applies equality check predicate on the "branch" field. It's identical to BranchEQ.
+func Branch(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldBranch, v))
+}
+
+// CheckIntervalMin applies equality check predicate on the "check_interval_min" field. It's identical to CheckIntervalMinEQ.
+func CheckIntervalMin(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldCheckIntervalMin, v))
+}
+
+// Priority applies equality check predicate on the "priority" field. It's identical to PriorityEQ.
+func Priority(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldPriority, v))
+}
+
+// RemoteHead applies equality check predicate on the "remote_head" field. It's identical to RemoteHeadEQ.
+func RemoteHead(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldRemoteHead, v))
+}
+
+// CheckedAt applies equality check predicate on the "checked_at" field. It's identical to CheckedAtEQ.
+func CheckedAt(v time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldCheckedAt, v))
+}
+
+// Manifest applies equality check predicate on the "manifest" field. It's identical to ManifestEQ.
+func Manifest(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldManifest, v))
+}
+
+// SchemaVersion applies equality check predicate on the "schema_version" field. It's identical to SchemaVersionEQ.
+func SchemaVersion(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldSchemaVersion, v))
+}
+
+// LastError applies equality check predicate on the "last_error" field. It's identical to LastErrorEQ.
+func LastError(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldLastError, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldCreatedAt, v))
@@ -472,6 +517,626 @@ func PinRevisionLT(v int64) predicate.PcdDatabase {
 // PinRevisionLTE applies the LTE predicate on the "pin_revision" field.
 func PinRevisionLTE(v int64) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldLTE(FieldPinRevision, v))
+}
+
+// RepoURLEQ applies the EQ predicate on the "repo_url" field.
+func RepoURLEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldRepoURL, v))
+}
+
+// RepoURLNEQ applies the NEQ predicate on the "repo_url" field.
+func RepoURLNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldRepoURL, v))
+}
+
+// RepoURLIn applies the In predicate on the "repo_url" field.
+func RepoURLIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldRepoURL, vs...))
+}
+
+// RepoURLNotIn applies the NotIn predicate on the "repo_url" field.
+func RepoURLNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldRepoURL, vs...))
+}
+
+// RepoURLGT applies the GT predicate on the "repo_url" field.
+func RepoURLGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldRepoURL, v))
+}
+
+// RepoURLGTE applies the GTE predicate on the "repo_url" field.
+func RepoURLGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldRepoURL, v))
+}
+
+// RepoURLLT applies the LT predicate on the "repo_url" field.
+func RepoURLLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldRepoURL, v))
+}
+
+// RepoURLLTE applies the LTE predicate on the "repo_url" field.
+func RepoURLLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldRepoURL, v))
+}
+
+// RepoURLContains applies the Contains predicate on the "repo_url" field.
+func RepoURLContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldRepoURL, v))
+}
+
+// RepoURLHasPrefix applies the HasPrefix predicate on the "repo_url" field.
+func RepoURLHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldRepoURL, v))
+}
+
+// RepoURLHasSuffix applies the HasSuffix predicate on the "repo_url" field.
+func RepoURLHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldRepoURL, v))
+}
+
+// RepoURLIsNil applies the IsNil predicate on the "repo_url" field.
+func RepoURLIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldRepoURL))
+}
+
+// RepoURLNotNil applies the NotNil predicate on the "repo_url" field.
+func RepoURLNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldRepoURL))
+}
+
+// RepoURLEqualFold applies the EqualFold predicate on the "repo_url" field.
+func RepoURLEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldRepoURL, v))
+}
+
+// RepoURLContainsFold applies the ContainsFold predicate on the "repo_url" field.
+func RepoURLContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldRepoURL, v))
+}
+
+// BranchEQ applies the EQ predicate on the "branch" field.
+func BranchEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldBranch, v))
+}
+
+// BranchNEQ applies the NEQ predicate on the "branch" field.
+func BranchNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldBranch, v))
+}
+
+// BranchIn applies the In predicate on the "branch" field.
+func BranchIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldBranch, vs...))
+}
+
+// BranchNotIn applies the NotIn predicate on the "branch" field.
+func BranchNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldBranch, vs...))
+}
+
+// BranchGT applies the GT predicate on the "branch" field.
+func BranchGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldBranch, v))
+}
+
+// BranchGTE applies the GTE predicate on the "branch" field.
+func BranchGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldBranch, v))
+}
+
+// BranchLT applies the LT predicate on the "branch" field.
+func BranchLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldBranch, v))
+}
+
+// BranchLTE applies the LTE predicate on the "branch" field.
+func BranchLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldBranch, v))
+}
+
+// BranchContains applies the Contains predicate on the "branch" field.
+func BranchContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldBranch, v))
+}
+
+// BranchHasPrefix applies the HasPrefix predicate on the "branch" field.
+func BranchHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldBranch, v))
+}
+
+// BranchHasSuffix applies the HasSuffix predicate on the "branch" field.
+func BranchHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldBranch, v))
+}
+
+// BranchEqualFold applies the EqualFold predicate on the "branch" field.
+func BranchEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldBranch, v))
+}
+
+// BranchContainsFold applies the ContainsFold predicate on the "branch" field.
+func BranchContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldBranch, v))
+}
+
+// UpdatePolicyEQ applies the EQ predicate on the "update_policy" field.
+func UpdatePolicyEQ(v UpdatePolicy) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldUpdatePolicy, v))
+}
+
+// UpdatePolicyNEQ applies the NEQ predicate on the "update_policy" field.
+func UpdatePolicyNEQ(v UpdatePolicy) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldUpdatePolicy, v))
+}
+
+// UpdatePolicyIn applies the In predicate on the "update_policy" field.
+func UpdatePolicyIn(vs ...UpdatePolicy) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldUpdatePolicy, vs...))
+}
+
+// UpdatePolicyNotIn applies the NotIn predicate on the "update_policy" field.
+func UpdatePolicyNotIn(vs ...UpdatePolicy) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldUpdatePolicy, vs...))
+}
+
+// CheckIntervalMinEQ applies the EQ predicate on the "check_interval_min" field.
+func CheckIntervalMinEQ(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldCheckIntervalMin, v))
+}
+
+// CheckIntervalMinNEQ applies the NEQ predicate on the "check_interval_min" field.
+func CheckIntervalMinNEQ(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldCheckIntervalMin, v))
+}
+
+// CheckIntervalMinIn applies the In predicate on the "check_interval_min" field.
+func CheckIntervalMinIn(vs ...int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldCheckIntervalMin, vs...))
+}
+
+// CheckIntervalMinNotIn applies the NotIn predicate on the "check_interval_min" field.
+func CheckIntervalMinNotIn(vs ...int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldCheckIntervalMin, vs...))
+}
+
+// CheckIntervalMinGT applies the GT predicate on the "check_interval_min" field.
+func CheckIntervalMinGT(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldCheckIntervalMin, v))
+}
+
+// CheckIntervalMinGTE applies the GTE predicate on the "check_interval_min" field.
+func CheckIntervalMinGTE(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldCheckIntervalMin, v))
+}
+
+// CheckIntervalMinLT applies the LT predicate on the "check_interval_min" field.
+func CheckIntervalMinLT(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldCheckIntervalMin, v))
+}
+
+// CheckIntervalMinLTE applies the LTE predicate on the "check_interval_min" field.
+func CheckIntervalMinLTE(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldCheckIntervalMin, v))
+}
+
+// PriorityEQ applies the EQ predicate on the "priority" field.
+func PriorityEQ(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldPriority, v))
+}
+
+// PriorityNEQ applies the NEQ predicate on the "priority" field.
+func PriorityNEQ(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldPriority, v))
+}
+
+// PriorityIn applies the In predicate on the "priority" field.
+func PriorityIn(vs ...int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldPriority, vs...))
+}
+
+// PriorityNotIn applies the NotIn predicate on the "priority" field.
+func PriorityNotIn(vs ...int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldPriority, vs...))
+}
+
+// PriorityGT applies the GT predicate on the "priority" field.
+func PriorityGT(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldPriority, v))
+}
+
+// PriorityGTE applies the GTE predicate on the "priority" field.
+func PriorityGTE(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldPriority, v))
+}
+
+// PriorityLT applies the LT predicate on the "priority" field.
+func PriorityLT(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldPriority, v))
+}
+
+// PriorityLTE applies the LTE predicate on the "priority" field.
+func PriorityLTE(v int) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldPriority, v))
+}
+
+// PriorityIsNil applies the IsNil predicate on the "priority" field.
+func PriorityIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldPriority))
+}
+
+// PriorityNotNil applies the NotNil predicate on the "priority" field.
+func PriorityNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldPriority))
+}
+
+// RemoteHeadEQ applies the EQ predicate on the "remote_head" field.
+func RemoteHeadEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldRemoteHead, v))
+}
+
+// RemoteHeadNEQ applies the NEQ predicate on the "remote_head" field.
+func RemoteHeadNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldRemoteHead, v))
+}
+
+// RemoteHeadIn applies the In predicate on the "remote_head" field.
+func RemoteHeadIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldRemoteHead, vs...))
+}
+
+// RemoteHeadNotIn applies the NotIn predicate on the "remote_head" field.
+func RemoteHeadNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldRemoteHead, vs...))
+}
+
+// RemoteHeadGT applies the GT predicate on the "remote_head" field.
+func RemoteHeadGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldRemoteHead, v))
+}
+
+// RemoteHeadGTE applies the GTE predicate on the "remote_head" field.
+func RemoteHeadGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldRemoteHead, v))
+}
+
+// RemoteHeadLT applies the LT predicate on the "remote_head" field.
+func RemoteHeadLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldRemoteHead, v))
+}
+
+// RemoteHeadLTE applies the LTE predicate on the "remote_head" field.
+func RemoteHeadLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldRemoteHead, v))
+}
+
+// RemoteHeadContains applies the Contains predicate on the "remote_head" field.
+func RemoteHeadContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldRemoteHead, v))
+}
+
+// RemoteHeadHasPrefix applies the HasPrefix predicate on the "remote_head" field.
+func RemoteHeadHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldRemoteHead, v))
+}
+
+// RemoteHeadHasSuffix applies the HasSuffix predicate on the "remote_head" field.
+func RemoteHeadHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldRemoteHead, v))
+}
+
+// RemoteHeadIsNil applies the IsNil predicate on the "remote_head" field.
+func RemoteHeadIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldRemoteHead))
+}
+
+// RemoteHeadNotNil applies the NotNil predicate on the "remote_head" field.
+func RemoteHeadNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldRemoteHead))
+}
+
+// RemoteHeadEqualFold applies the EqualFold predicate on the "remote_head" field.
+func RemoteHeadEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldRemoteHead, v))
+}
+
+// RemoteHeadContainsFold applies the ContainsFold predicate on the "remote_head" field.
+func RemoteHeadContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldRemoteHead, v))
+}
+
+// CheckedAtEQ applies the EQ predicate on the "checked_at" field.
+func CheckedAtEQ(v time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldCheckedAt, v))
+}
+
+// CheckedAtNEQ applies the NEQ predicate on the "checked_at" field.
+func CheckedAtNEQ(v time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldCheckedAt, v))
+}
+
+// CheckedAtIn applies the In predicate on the "checked_at" field.
+func CheckedAtIn(vs ...time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldCheckedAt, vs...))
+}
+
+// CheckedAtNotIn applies the NotIn predicate on the "checked_at" field.
+func CheckedAtNotIn(vs ...time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldCheckedAt, vs...))
+}
+
+// CheckedAtGT applies the GT predicate on the "checked_at" field.
+func CheckedAtGT(v time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldCheckedAt, v))
+}
+
+// CheckedAtGTE applies the GTE predicate on the "checked_at" field.
+func CheckedAtGTE(v time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldCheckedAt, v))
+}
+
+// CheckedAtLT applies the LT predicate on the "checked_at" field.
+func CheckedAtLT(v time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldCheckedAt, v))
+}
+
+// CheckedAtLTE applies the LTE predicate on the "checked_at" field.
+func CheckedAtLTE(v time.Time) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldCheckedAt, v))
+}
+
+// CheckedAtIsNil applies the IsNil predicate on the "checked_at" field.
+func CheckedAtIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldCheckedAt))
+}
+
+// CheckedAtNotNil applies the NotNil predicate on the "checked_at" field.
+func CheckedAtNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldCheckedAt))
+}
+
+// ManifestEQ applies the EQ predicate on the "manifest" field.
+func ManifestEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldManifest, v))
+}
+
+// ManifestNEQ applies the NEQ predicate on the "manifest" field.
+func ManifestNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldManifest, v))
+}
+
+// ManifestIn applies the In predicate on the "manifest" field.
+func ManifestIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldManifest, vs...))
+}
+
+// ManifestNotIn applies the NotIn predicate on the "manifest" field.
+func ManifestNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldManifest, vs...))
+}
+
+// ManifestGT applies the GT predicate on the "manifest" field.
+func ManifestGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldManifest, v))
+}
+
+// ManifestGTE applies the GTE predicate on the "manifest" field.
+func ManifestGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldManifest, v))
+}
+
+// ManifestLT applies the LT predicate on the "manifest" field.
+func ManifestLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldManifest, v))
+}
+
+// ManifestLTE applies the LTE predicate on the "manifest" field.
+func ManifestLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldManifest, v))
+}
+
+// ManifestContains applies the Contains predicate on the "manifest" field.
+func ManifestContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldManifest, v))
+}
+
+// ManifestHasPrefix applies the HasPrefix predicate on the "manifest" field.
+func ManifestHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldManifest, v))
+}
+
+// ManifestHasSuffix applies the HasSuffix predicate on the "manifest" field.
+func ManifestHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldManifest, v))
+}
+
+// ManifestIsNil applies the IsNil predicate on the "manifest" field.
+func ManifestIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldManifest))
+}
+
+// ManifestNotNil applies the NotNil predicate on the "manifest" field.
+func ManifestNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldManifest))
+}
+
+// ManifestEqualFold applies the EqualFold predicate on the "manifest" field.
+func ManifestEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldManifest, v))
+}
+
+// ManifestContainsFold applies the ContainsFold predicate on the "manifest" field.
+func ManifestContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldManifest, v))
+}
+
+// SchemaVersionEQ applies the EQ predicate on the "schema_version" field.
+func SchemaVersionEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldSchemaVersion, v))
+}
+
+// SchemaVersionNEQ applies the NEQ predicate on the "schema_version" field.
+func SchemaVersionNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldSchemaVersion, v))
+}
+
+// SchemaVersionIn applies the In predicate on the "schema_version" field.
+func SchemaVersionIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldSchemaVersion, vs...))
+}
+
+// SchemaVersionNotIn applies the NotIn predicate on the "schema_version" field.
+func SchemaVersionNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldSchemaVersion, vs...))
+}
+
+// SchemaVersionGT applies the GT predicate on the "schema_version" field.
+func SchemaVersionGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldSchemaVersion, v))
+}
+
+// SchemaVersionGTE applies the GTE predicate on the "schema_version" field.
+func SchemaVersionGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldSchemaVersion, v))
+}
+
+// SchemaVersionLT applies the LT predicate on the "schema_version" field.
+func SchemaVersionLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldSchemaVersion, v))
+}
+
+// SchemaVersionLTE applies the LTE predicate on the "schema_version" field.
+func SchemaVersionLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldSchemaVersion, v))
+}
+
+// SchemaVersionContains applies the Contains predicate on the "schema_version" field.
+func SchemaVersionContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldSchemaVersion, v))
+}
+
+// SchemaVersionHasPrefix applies the HasPrefix predicate on the "schema_version" field.
+func SchemaVersionHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldSchemaVersion, v))
+}
+
+// SchemaVersionHasSuffix applies the HasSuffix predicate on the "schema_version" field.
+func SchemaVersionHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldSchemaVersion, v))
+}
+
+// SchemaVersionIsNil applies the IsNil predicate on the "schema_version" field.
+func SchemaVersionIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldSchemaVersion))
+}
+
+// SchemaVersionNotNil applies the NotNil predicate on the "schema_version" field.
+func SchemaVersionNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldSchemaVersion))
+}
+
+// SchemaVersionEqualFold applies the EqualFold predicate on the "schema_version" field.
+func SchemaVersionEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldSchemaVersion, v))
+}
+
+// SchemaVersionContainsFold applies the ContainsFold predicate on the "schema_version" field.
+func SchemaVersionContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldSchemaVersion, v))
+}
+
+// HealthEQ applies the EQ predicate on the "health" field.
+func HealthEQ(v Health) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldHealth, v))
+}
+
+// HealthNEQ applies the NEQ predicate on the "health" field.
+func HealthNEQ(v Health) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldHealth, v))
+}
+
+// HealthIn applies the In predicate on the "health" field.
+func HealthIn(vs ...Health) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldHealth, vs...))
+}
+
+// HealthNotIn applies the NotIn predicate on the "health" field.
+func HealthNotIn(vs ...Health) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldHealth, vs...))
+}
+
+// LastErrorEQ applies the EQ predicate on the "last_error" field.
+func LastErrorEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldLastError, v))
+}
+
+// LastErrorNEQ applies the NEQ predicate on the "last_error" field.
+func LastErrorNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldLastError, v))
+}
+
+// LastErrorIn applies the In predicate on the "last_error" field.
+func LastErrorIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldLastError, vs...))
+}
+
+// LastErrorNotIn applies the NotIn predicate on the "last_error" field.
+func LastErrorNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldLastError, vs...))
+}
+
+// LastErrorGT applies the GT predicate on the "last_error" field.
+func LastErrorGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldLastError, v))
+}
+
+// LastErrorGTE applies the GTE predicate on the "last_error" field.
+func LastErrorGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldLastError, v))
+}
+
+// LastErrorLT applies the LT predicate on the "last_error" field.
+func LastErrorLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldLastError, v))
+}
+
+// LastErrorLTE applies the LTE predicate on the "last_error" field.
+func LastErrorLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldLastError, v))
+}
+
+// LastErrorContains applies the Contains predicate on the "last_error" field.
+func LastErrorContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldLastError, v))
+}
+
+// LastErrorHasPrefix applies the HasPrefix predicate on the "last_error" field.
+func LastErrorHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldLastError, v))
+}
+
+// LastErrorHasSuffix applies the HasSuffix predicate on the "last_error" field.
+func LastErrorHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldLastError, v))
+}
+
+// LastErrorIsNil applies the IsNil predicate on the "last_error" field.
+func LastErrorIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldLastError))
+}
+
+// LastErrorNotNil applies the NotNil predicate on the "last_error" field.
+func LastErrorNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldLastError))
+}
+
+// LastErrorEqualFold applies the EqualFold predicate on the "last_error" field.
+func LastErrorEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldLastError, v))
+}
+
+// LastErrorContainsFold applies the ContainsFold predicate on the "last_error" field.
+func LastErrorContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldLastError, v))
 }
 
 // And groups predicates with the AND operator between them.

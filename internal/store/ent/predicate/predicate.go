@@ -192,6 +192,9 @@ type Operation func(*sql.Selector)
 // PairingSecret is the predicate function for pairingsecret builders.
 type PairingSecret func(*sql.Selector)
 
+// PcdBlob is the predicate function for pcdblob builders.
+type PcdBlob func(*sql.Selector)
+
 // PcdDatabase is the predicate function for pcddatabase builders.
 type PcdDatabase func(*sql.Selector)
 
@@ -200,6 +203,12 @@ type PcdEntity func(*sql.Selector)
 
 // PcdPatch is the predicate function for pcdpatch builders.
 type PcdPatch func(*sql.Selector)
+
+// PcdPull is the predicate function for pcdpull builders.
+type PcdPull func(*sql.Selector)
+
+// PcdTreeFile is the predicate function for pcdtreefile builders.
+type PcdTreeFile func(*sql.Selector)
 
 // PendingGrab is the predicate function for pendinggrab builders.
 type PendingGrab func(*sql.Selector)
