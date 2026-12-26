@@ -273,6 +273,12 @@ type RateLimitKey func(*sql.Selector)
 // RateLimitUsage is the predicate function for ratelimitusage builders.
 type RateLimitUsage func(*sql.Selector)
 
+// RecycleBinSettings is the predicate function for recyclebinsettings builders.
+type RecycleBinSettings func(*sql.Selector)
+
+// RecycleEntry is the predicate function for recycleentry builders.
+type RecycleEntry func(*sql.Selector)
+
 // ReleaseDecision is the predicate function for releasedecision builders.
 type ReleaseDecision func(*sql.Selector)
 

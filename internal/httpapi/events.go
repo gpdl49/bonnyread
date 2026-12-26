@@ -185,7 +185,7 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			case "resource.changed", "job", "search.indexer_completed",
 				"scheme.created", "scheme.updated", "scheme.deleted", "assignment.updated", "root_folder",
 				"health.failed", "health.restored", "principal.changed",
-				"library.scan_completed", "library.unmapped_found", "file.moved", "file.deleted", "slot.moved",
+				"library.scan_completed", "library.unmapped_found", "file.moved", "file.deleted", "slot.moved", "recycle.purged",
 				"plugin.changed":
 			default:
 				continue

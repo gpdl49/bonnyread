@@ -783,6 +783,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: IMP-088 (design/import.md §3.5; design/downloads.md §3.10).
 - Used by: 06-import.md.
+- Status (2026-12-26): 7 days implemented as the default. `GET`/`PUT /api/v1/recycle-bin` configures a global bin and per-root overrides (path outside every root, the state and download directories; retention 1–3650 days; off by default). `internal/recycle` retires a file under `<bin>/<root id>/<root-relative path>`, with a UTC timestamp suffix on a name collision, by hardlink and unlink on the root's filesystem or a size-checked copy otherwise, and can restore it; each retirement is a `recycle_entries` row. The daily `import.recycle_bin` housekeeper purges due entries and publishes `recycle.purged{rootId, path, contentKey}` on the `library` topic (IMP-087, IMP-088). Not yet wired: no import builds a retire set yet (upgrades are refused while a slot is covered), so nothing calls the Retire step.
 
 #### 10.6 Library
 

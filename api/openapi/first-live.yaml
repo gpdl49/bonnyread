@@ -2184,6 +2184,40 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
 
+  /api/v1/recycle-bin:
+    get:
+      operationId: getRecycleBinSettings
+      summary: Get the recycle bin settings
+      description: The global recycle bin and the root folders that override it (06-import.md IMP-087, IMP-088).
+      x-permission: media_management:read
+      responses:
+        '200':
+          description: Recycle bin settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecycleBinSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceRecycleBinSettings
+      summary: Replace the recycle bin settings
+      x-permission: media_management:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecycleBinSettings'
+      responses:
+        '200':
+          description: Saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecycleBinSettings'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/root-folders:
     get:
       operationId: listRootFolders
@@ -8523,11 +8557,13 @@ components:
       properties:
         type:
           type: string
-          enum: [library.scan_completed, library.unmapped_found, file.moved, file.deleted, slot.moved]
-          x-enum-varnames: [ScanCompletedEvent, UnmappedFoundEvent, FileMovedEvent, FileDeletedEvent, SlotMovedEvent]
+          enum: [library.scan_completed, library.unmapped_found, file.moved, file.deleted, slot.moved, recycle.purged]
+          x-enum-varnames: [ScanCompletedEvent, UnmappedFoundEvent, FileMovedEvent, FileDeletedEvent, SlotMovedEvent, RecyclePurgedEvent]
           description: >-
             slot.moved reports that a rescan followed an adopted movie's file to
             another folder of its root and moved the slot path (from, to).
+            recycle.purged reports a retired file purged from the recycle bin
+            (06-import.md IMP-088), with its root-relative path and contentKey.
         rootId: {type: string}
         mode:
           $ref: '#/components/schemas/LibraryScanMode'
@@ -8544,6 +8580,9 @@ components:
         from: {type: string}
         to: {type: string}
         path: {type: string}
+        contentKey:
+          type: string
+          description: The purged file's device, inode, size and modification time (recycle.purged).
         reason:
           type: string
           enum: [missing_from_disk]
@@ -9713,6 +9752,38 @@ components:
           readOnly: true
           description: Number of entries in the bundled breached-password list.
         version: {type: integer, minimum: 1, readOnly: true}
+    RecycleBinSettings:
+      type: object
+      additionalProperties: false
+      required: [path, retentionDays, roots]
+      properties:
+        path:
+          type: [string, 'null']
+          description: >-
+            Absolute directory outside every root folder, ideally on the roots'
+            filesystem so that retiring is a rename. Retired files keep their
+            root-relative directory under <path>/<root id>/. Null disables the
+            recycle bin: replaced files are deleted after the import is recorded.
+        retentionDays:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          description: Retired files are purged after this many days (default 7, OPN-125).
+        roots:
+          type: array
+          description: Root folders whose own settings replace the global ones.
+          items:
+            $ref: '#/components/schemas/RecycleBinRootSettings'
+    RecycleBinRootSettings:
+      type: object
+      additionalProperties: false
+      required: [rootId, path, retentionDays]
+      properties:
+        rootId: {type: string}
+        path:
+          type: [string, 'null']
+          description: Null disables the recycle bin for this root.
+        retentionDays: {type: integer, minimum: 1, maximum: 3650}
     FreeSpaceSettings:
       type: object
       additionalProperties: false

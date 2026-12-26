@@ -107,6 +107,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recycleentry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
@@ -242,6 +244,8 @@ const (
 	TypeQualitySize              = "QualitySize"
 	TypeRateLimitKey             = "RateLimitKey"
 	TypeRateLimitUsage           = "RateLimitUsage"
+	TypeRecycleBinSettings       = "RecycleBinSettings"
+	TypeRecycleEntry             = "RecycleEntry"
 	TypeReleaseDecision          = "ReleaseDecision"
 	TypeRequestChild             = "RequestChild"
 	TypeRequestQuota             = "RequestQuota"
@@ -87006,6 +87010,1196 @@ func (m *RateLimitUsageMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown RateLimitUsage edge %s", name)
+}
+
+// RecycleBinSettingsMutation represents an operation that mutates the RecycleBinSettings nodes in the graph.
+type RecycleBinSettingsMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	_path             *string
+	retention_days    *int
+	addretention_days *int
+	updated_at        *time.Time
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*RecycleBinSettings, error)
+	predicates        []predicate.RecycleBinSettings
+}
+
+var _ ent.Mutation = (*RecycleBinSettingsMutation)(nil)
+
+// recyclebinsettingsOption allows management of the mutation configuration using functional options.
+type recyclebinsettingsOption func(*RecycleBinSettingsMutation)
+
+// newRecycleBinSettingsMutation creates new mutation for the RecycleBinSettings entity.
+func newRecycleBinSettingsMutation(c config, op Op, opts ...recyclebinsettingsOption) *RecycleBinSettingsMutation {
+	m := &RecycleBinSettingsMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRecycleBinSettings,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRecycleBinSettingsID sets the ID field of the mutation.
+func withRecycleBinSettingsID(id string) recyclebinsettingsOption {
+	return func(m *RecycleBinSettingsMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RecycleBinSettings
+		)
+		m.oldValue = func(ctx context.Context) (*RecycleBinSettings, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RecycleBinSettings.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRecycleBinSettings sets the old RecycleBinSettings of the mutation.
+func withRecycleBinSettings(node *RecycleBinSettings) recyclebinsettingsOption {
+	return func(m *RecycleBinSettingsMutation) {
+		m.oldValue = func(context.Context) (*RecycleBinSettings, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RecycleBinSettingsMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RecycleBinSettingsMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of RecycleBinSettings entities.
+func (m *RecycleBinSettingsMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RecycleBinSettingsMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RecycleBinSettingsMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RecycleBinSettings.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPath sets the "path" field.
+func (m *RecycleBinSettingsMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *RecycleBinSettingsMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the RecycleBinSettings entity.
+// If the RecycleBinSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleBinSettingsMutation) OldPath(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ClearPath clears the value of the "path" field.
+func (m *RecycleBinSettingsMutation) ClearPath() {
+	m._path = nil
+	m.clearedFields[recyclebinsettings.FieldPath] = struct{}{}
+}
+
+// PathCleared returns if the "path" field was cleared in this mutation.
+func (m *RecycleBinSettingsMutation) PathCleared() bool {
+	_, ok := m.clearedFields[recyclebinsettings.FieldPath]
+	return ok
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *RecycleBinSettingsMutation) ResetPath() {
+	m._path = nil
+	delete(m.clearedFields, recyclebinsettings.FieldPath)
+}
+
+// SetRetentionDays sets the "retention_days" field.
+func (m *RecycleBinSettingsMutation) SetRetentionDays(i int) {
+	m.retention_days = &i
+	m.addretention_days = nil
+}
+
+// RetentionDays returns the value of the "retention_days" field in the mutation.
+func (m *RecycleBinSettingsMutation) RetentionDays() (r int, exists bool) {
+	v := m.retention_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetentionDays returns the old "retention_days" field's value of the RecycleBinSettings entity.
+// If the RecycleBinSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleBinSettingsMutation) OldRetentionDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetentionDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetentionDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetentionDays: %w", err)
+	}
+	return oldValue.RetentionDays, nil
+}
+
+// AddRetentionDays adds i to the "retention_days" field.
+func (m *RecycleBinSettingsMutation) AddRetentionDays(i int) {
+	if m.addretention_days != nil {
+		*m.addretention_days += i
+	} else {
+		m.addretention_days = &i
+	}
+}
+
+// AddedRetentionDays returns the value that was added to the "retention_days" field in this mutation.
+func (m *RecycleBinSettingsMutation) AddedRetentionDays() (r int, exists bool) {
+	v := m.addretention_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRetentionDays resets all changes to the "retention_days" field.
+func (m *RecycleBinSettingsMutation) ResetRetentionDays() {
+	m.retention_days = nil
+	m.addretention_days = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *RecycleBinSettingsMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *RecycleBinSettingsMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the RecycleBinSettings entity.
+// If the RecycleBinSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleBinSettingsMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *RecycleBinSettingsMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the RecycleBinSettingsMutation builder.
+func (m *RecycleBinSettingsMutation) Where(ps ...predicate.RecycleBinSettings) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RecycleBinSettingsMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RecycleBinSettingsMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RecycleBinSettings, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RecycleBinSettingsMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RecycleBinSettingsMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RecycleBinSettings).
+func (m *RecycleBinSettingsMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RecycleBinSettingsMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m._path != nil {
+		fields = append(fields, recyclebinsettings.FieldPath)
+	}
+	if m.retention_days != nil {
+		fields = append(fields, recyclebinsettings.FieldRetentionDays)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, recyclebinsettings.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RecycleBinSettingsMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case recyclebinsettings.FieldPath:
+		return m.Path()
+	case recyclebinsettings.FieldRetentionDays:
+		return m.RetentionDays()
+	case recyclebinsettings.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RecycleBinSettingsMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case recyclebinsettings.FieldPath:
+		return m.OldPath(ctx)
+	case recyclebinsettings.FieldRetentionDays:
+		return m.OldRetentionDays(ctx)
+	case recyclebinsettings.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown RecycleBinSettings field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RecycleBinSettingsMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case recyclebinsettings.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
+		return nil
+	case recyclebinsettings.FieldRetentionDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetentionDays(v)
+		return nil
+	case recyclebinsettings.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RecycleBinSettings field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RecycleBinSettingsMutation) AddedFields() []string {
+	var fields []string
+	if m.addretention_days != nil {
+		fields = append(fields, recyclebinsettings.FieldRetentionDays)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RecycleBinSettingsMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case recyclebinsettings.FieldRetentionDays:
+		return m.AddedRetentionDays()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RecycleBinSettingsMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case recyclebinsettings.FieldRetentionDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRetentionDays(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RecycleBinSettings numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RecycleBinSettingsMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(recyclebinsettings.FieldPath) {
+		fields = append(fields, recyclebinsettings.FieldPath)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RecycleBinSettingsMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RecycleBinSettingsMutation) ClearField(name string) error {
+	switch name {
+	case recyclebinsettings.FieldPath:
+		m.ClearPath()
+		return nil
+	}
+	return fmt.Errorf("unknown RecycleBinSettings nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RecycleBinSettingsMutation) ResetField(name string) error {
+	switch name {
+	case recyclebinsettings.FieldPath:
+		m.ResetPath()
+		return nil
+	case recyclebinsettings.FieldRetentionDays:
+		m.ResetRetentionDays()
+		return nil
+	case recyclebinsettings.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RecycleBinSettings field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RecycleBinSettingsMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RecycleBinSettingsMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RecycleBinSettingsMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RecycleBinSettingsMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RecycleBinSettingsMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RecycleBinSettingsMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RecycleBinSettingsMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RecycleBinSettings unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RecycleBinSettingsMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RecycleBinSettings edge %s", name)
+}
+
+// RecycleEntryMutation represents an operation that mutates the RecycleEntry nodes in the graph.
+type RecycleEntryMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int64
+	root_folder_id *string
+	rel_path       *string
+	bin            *string
+	bin_path       *string
+	size_bytes     *int64
+	addsize_bytes  *int64
+	content_key    *string
+	retired_at     *time.Time
+	clearedFields  map[string]struct{}
+	done           bool
+	oldValue       func(context.Context) (*RecycleEntry, error)
+	predicates     []predicate.RecycleEntry
+}
+
+var _ ent.Mutation = (*RecycleEntryMutation)(nil)
+
+// recycleentryOption allows management of the mutation configuration using functional options.
+type recycleentryOption func(*RecycleEntryMutation)
+
+// newRecycleEntryMutation creates new mutation for the RecycleEntry entity.
+func newRecycleEntryMutation(c config, op Op, opts ...recycleentryOption) *RecycleEntryMutation {
+	m := &RecycleEntryMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRecycleEntry,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRecycleEntryID sets the ID field of the mutation.
+func withRecycleEntryID(id int64) recycleentryOption {
+	return func(m *RecycleEntryMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RecycleEntry
+		)
+		m.oldValue = func(ctx context.Context) (*RecycleEntry, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RecycleEntry.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRecycleEntry sets the old RecycleEntry of the mutation.
+func withRecycleEntry(node *RecycleEntry) recycleentryOption {
+	return func(m *RecycleEntryMutation) {
+		m.oldValue = func(context.Context) (*RecycleEntry, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RecycleEntryMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RecycleEntryMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of RecycleEntry entities.
+func (m *RecycleEntryMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RecycleEntryMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RecycleEntryMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RecycleEntry.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRootFolderID sets the "root_folder_id" field.
+func (m *RecycleEntryMutation) SetRootFolderID(s string) {
+	m.root_folder_id = &s
+}
+
+// RootFolderID returns the value of the "root_folder_id" field in the mutation.
+func (m *RecycleEntryMutation) RootFolderID() (r string, exists bool) {
+	v := m.root_folder_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootFolderID returns the old "root_folder_id" field's value of the RecycleEntry entity.
+// If the RecycleEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleEntryMutation) OldRootFolderID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootFolderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootFolderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootFolderID: %w", err)
+	}
+	return oldValue.RootFolderID, nil
+}
+
+// ResetRootFolderID resets all changes to the "root_folder_id" field.
+func (m *RecycleEntryMutation) ResetRootFolderID() {
+	m.root_folder_id = nil
+}
+
+// SetRelPath sets the "rel_path" field.
+func (m *RecycleEntryMutation) SetRelPath(s string) {
+	m.rel_path = &s
+}
+
+// RelPath returns the value of the "rel_path" field in the mutation.
+func (m *RecycleEntryMutation) RelPath() (r string, exists bool) {
+	v := m.rel_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRelPath returns the old "rel_path" field's value of the RecycleEntry entity.
+// If the RecycleEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleEntryMutation) OldRelPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRelPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRelPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRelPath: %w", err)
+	}
+	return oldValue.RelPath, nil
+}
+
+// ResetRelPath resets all changes to the "rel_path" field.
+func (m *RecycleEntryMutation) ResetRelPath() {
+	m.rel_path = nil
+}
+
+// SetBin sets the "bin" field.
+func (m *RecycleEntryMutation) SetBin(s string) {
+	m.bin = &s
+}
+
+// Bin returns the value of the "bin" field in the mutation.
+func (m *RecycleEntryMutation) Bin() (r string, exists bool) {
+	v := m.bin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBin returns the old "bin" field's value of the RecycleEntry entity.
+// If the RecycleEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleEntryMutation) OldBin(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBin: %w", err)
+	}
+	return oldValue.Bin, nil
+}
+
+// ResetBin resets all changes to the "bin" field.
+func (m *RecycleEntryMutation) ResetBin() {
+	m.bin = nil
+}
+
+// SetBinPath sets the "bin_path" field.
+func (m *RecycleEntryMutation) SetBinPath(s string) {
+	m.bin_path = &s
+}
+
+// BinPath returns the value of the "bin_path" field in the mutation.
+func (m *RecycleEntryMutation) BinPath() (r string, exists bool) {
+	v := m.bin_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBinPath returns the old "bin_path" field's value of the RecycleEntry entity.
+// If the RecycleEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleEntryMutation) OldBinPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBinPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBinPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBinPath: %w", err)
+	}
+	return oldValue.BinPath, nil
+}
+
+// ResetBinPath resets all changes to the "bin_path" field.
+func (m *RecycleEntryMutation) ResetBinPath() {
+	m.bin_path = nil
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (m *RecycleEntryMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *RecycleEntryMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the RecycleEntry entity.
+// If the RecycleEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleEntryMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *RecycleEntryMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *RecycleEntryMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *RecycleEntryMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+}
+
+// SetContentKey sets the "content_key" field.
+func (m *RecycleEntryMutation) SetContentKey(s string) {
+	m.content_key = &s
+}
+
+// ContentKey returns the value of the "content_key" field in the mutation.
+func (m *RecycleEntryMutation) ContentKey() (r string, exists bool) {
+	v := m.content_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContentKey returns the old "content_key" field's value of the RecycleEntry entity.
+// If the RecycleEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleEntryMutation) OldContentKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContentKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContentKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContentKey: %w", err)
+	}
+	return oldValue.ContentKey, nil
+}
+
+// ResetContentKey resets all changes to the "content_key" field.
+func (m *RecycleEntryMutation) ResetContentKey() {
+	m.content_key = nil
+}
+
+// SetRetiredAt sets the "retired_at" field.
+func (m *RecycleEntryMutation) SetRetiredAt(t time.Time) {
+	m.retired_at = &t
+}
+
+// RetiredAt returns the value of the "retired_at" field in the mutation.
+func (m *RecycleEntryMutation) RetiredAt() (r time.Time, exists bool) {
+	v := m.retired_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetiredAt returns the old "retired_at" field's value of the RecycleEntry entity.
+// If the RecycleEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RecycleEntryMutation) OldRetiredAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetiredAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetiredAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetiredAt: %w", err)
+	}
+	return oldValue.RetiredAt, nil
+}
+
+// ResetRetiredAt resets all changes to the "retired_at" field.
+func (m *RecycleEntryMutation) ResetRetiredAt() {
+	m.retired_at = nil
+}
+
+// Where appends a list predicates to the RecycleEntryMutation builder.
+func (m *RecycleEntryMutation) Where(ps ...predicate.RecycleEntry) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RecycleEntryMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RecycleEntryMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RecycleEntry, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RecycleEntryMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RecycleEntryMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RecycleEntry).
+func (m *RecycleEntryMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RecycleEntryMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.root_folder_id != nil {
+		fields = append(fields, recycleentry.FieldRootFolderID)
+	}
+	if m.rel_path != nil {
+		fields = append(fields, recycleentry.FieldRelPath)
+	}
+	if m.bin != nil {
+		fields = append(fields, recycleentry.FieldBin)
+	}
+	if m.bin_path != nil {
+		fields = append(fields, recycleentry.FieldBinPath)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, recycleentry.FieldSizeBytes)
+	}
+	if m.content_key != nil {
+		fields = append(fields, recycleentry.FieldContentKey)
+	}
+	if m.retired_at != nil {
+		fields = append(fields, recycleentry.FieldRetiredAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RecycleEntryMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case recycleentry.FieldRootFolderID:
+		return m.RootFolderID()
+	case recycleentry.FieldRelPath:
+		return m.RelPath()
+	case recycleentry.FieldBin:
+		return m.Bin()
+	case recycleentry.FieldBinPath:
+		return m.BinPath()
+	case recycleentry.FieldSizeBytes:
+		return m.SizeBytes()
+	case recycleentry.FieldContentKey:
+		return m.ContentKey()
+	case recycleentry.FieldRetiredAt:
+		return m.RetiredAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RecycleEntryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case recycleentry.FieldRootFolderID:
+		return m.OldRootFolderID(ctx)
+	case recycleentry.FieldRelPath:
+		return m.OldRelPath(ctx)
+	case recycleentry.FieldBin:
+		return m.OldBin(ctx)
+	case recycleentry.FieldBinPath:
+		return m.OldBinPath(ctx)
+	case recycleentry.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
+	case recycleentry.FieldContentKey:
+		return m.OldContentKey(ctx)
+	case recycleentry.FieldRetiredAt:
+		return m.OldRetiredAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown RecycleEntry field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RecycleEntryMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case recycleentry.FieldRootFolderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootFolderID(v)
+		return nil
+	case recycleentry.FieldRelPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRelPath(v)
+		return nil
+	case recycleentry.FieldBin:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBin(v)
+		return nil
+	case recycleentry.FieldBinPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBinPath(v)
+		return nil
+	case recycleentry.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
+	case recycleentry.FieldContentKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContentKey(v)
+		return nil
+	case recycleentry.FieldRetiredAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetiredAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RecycleEntry field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RecycleEntryMutation) AddedFields() []string {
+	var fields []string
+	if m.addsize_bytes != nil {
+		fields = append(fields, recycleentry.FieldSizeBytes)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RecycleEntryMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case recycleentry.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RecycleEntryMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case recycleentry.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RecycleEntry numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RecycleEntryMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RecycleEntryMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RecycleEntryMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown RecycleEntry nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RecycleEntryMutation) ResetField(name string) error {
+	switch name {
+	case recycleentry.FieldRootFolderID:
+		m.ResetRootFolderID()
+		return nil
+	case recycleentry.FieldRelPath:
+		m.ResetRelPath()
+		return nil
+	case recycleentry.FieldBin:
+		m.ResetBin()
+		return nil
+	case recycleentry.FieldBinPath:
+		m.ResetBinPath()
+		return nil
+	case recycleentry.FieldSizeBytes:
+		m.ResetSizeBytes()
+		return nil
+	case recycleentry.FieldContentKey:
+		m.ResetContentKey()
+		return nil
+	case recycleentry.FieldRetiredAt:
+		m.ResetRetiredAt()
+		return nil
+	}
+	return fmt.Errorf("unknown RecycleEntry field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RecycleEntryMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RecycleEntryMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RecycleEntryMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RecycleEntryMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RecycleEntryMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RecycleEntryMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RecycleEntryMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown RecycleEntry unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RecycleEntryMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown RecycleEntry edge %s", name)
 }
 
 // ReleaseDecisionMutation represents an operation that mutates the ReleaseDecision nodes in the graph.

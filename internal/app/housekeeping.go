@@ -88,6 +88,12 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	}); err != nil {
 		return nil, err
 	}
+	if err := register("import.recycle_bin", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		purged, err := app.purgeRecycleBins(ctx, now())
+		return housekeeping.Result{Deleted: purged}, err
+	}); err != nil {
+		return nil, err
+	}
 	if err := register("evaluation.history", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		var deleted int
 		err := db.Transact(ctx, func(tx *store.Tx) error {
