@@ -4364,10 +4364,10 @@ export interface components {
             breachedPasswordOnlineCheck: boolean;
         };
         /**
-         * @description How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, and `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password.
+         * @description How Bonnyread connects to the client. `cookie` and `bearer` use a qBittorrent WebAPI v2 login or API key, `qui` uses a Qui client proxy key, `transmission` uses Transmission RPC v17 (Transmission 4.0.x) with a username and password, `deluge` uses the Deluge 2 Web UI JSON-RPC with its password, and `rtorrent` uses an rTorrent 0.9.8 HTTP XML-RPC endpoint with optional Basic credentials (HTTPS or a loopback address).
          * @enum {string}
          */
-        TorrentClientMode: "cookie" | "bearer" | "qui" | "transmission";
+        TorrentClientMode: "cookie" | "bearer" | "qui" | "transmission" | "deluge" | "rtorrent";
         TorrentClient: {
             configured: boolean;
             url?: string;
@@ -4378,7 +4378,8 @@ export interface components {
             url: string;
             mode: components["schemas"]["TorrentClientMode"];
             username?: string;
-            secret: string;
+            /** @description Required by every mode except `rtorrent`, where Basic credentials are optional. */
+            secret?: string;
             /** @description Omit to keep the current seeding settings, or the defaults for a new client. */
             seeding?: components["schemas"]["TorrentSeedingSettings"];
         };
@@ -4419,7 +4420,7 @@ export interface components {
             seedPollSeconds: number;
         };
         TorrentClientTest: {
-            /** @description The qBittorrent WebAPI version, or the Transmission version in `transmission` mode. */
+            /** @description The qBittorrent WebAPI version, or the daemon version in the `transmission`, `deluge` and `rtorrent` modes. */
             webApiVersion: string;
         };
         MovieMetadataResults: {

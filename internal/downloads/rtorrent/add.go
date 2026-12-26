@@ -22,7 +22,7 @@ import (
 var (
 	ErrExists      = errors.New("rTorrent already has the expected hash")
 	ErrUnconfirmed = errors.New("rTorrent paused load outcome unconfirmed")
-	safeRoot       = regexp.MustCompile(`^/[A-Za-z0-9._/-]+$`)
+	safeRoot       = regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`)
 	attemptID      = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 
@@ -37,6 +37,17 @@ func (c *Client) AddFilePaused(ctx context.Context, data []byte, expectedHash, r
 // AddFilePausedWithReceipt returns the evidence from this invocation only after
 // the acknowledged load has been read back in its expected paused state.
 func (c *Client) AddFilePausedWithReceipt(ctx context.Context, data []byte, expectedHash, root, attempt string) (*Receipt, error) {
+	return c.addFile(ctx, data, expectedHash, root, attempt, false)
+}
+
+// AddFileStartedWithReceipt loads and starts one original v1 torrent under
+// root/attempt. rTorrent applies the load commands, including the directory,
+// before it starts the download. The receipt contract matches the paused load.
+func (c *Client) AddFileStartedWithReceipt(ctx context.Context, data []byte, expectedHash, root, attempt string) (*Receipt, error) {
+	return c.addFile(ctx, data, expectedHash, root, attempt, true)
+}
+
+func (c *Client) addFile(ctx context.Context, data []byte, expectedHash, root, attempt string, start bool) (*Receipt, error) {
 	if !attemptID.MatchString(attempt) || !safeRoot.MatchString(root) || path.Clean(root) != root || len(root) > 2048 {
 		return nil, ErrConfig
 	}
@@ -52,8 +63,8 @@ func (c *Client) AddFilePausedWithReceipt(ctx context.Context, data []byte, expe
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	target := "</methodName><params><param><value><string>" + hash + "</string></value></param></params></methodCall>"
-	const start = "<methodCall><methodName>"
-	pre, err := c.exchange(ctx, start+"d.hash"+target)
+	const call = "<methodCall><methodName>"
+	pre, err := c.exchange(ctx, call+"d.hash"+target)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +82,11 @@ func (c *Client) AddFilePausedWithReceipt(ctx context.Context, data []byte, expe
 	// The random suffix distinguishes competing loads even for the same attempt.
 	marker := "bonnyread-" + attempt + "-" + rand.Text()
 	// Every substitution is base64 or drawn from a restricted ASCII alphabet.
-	body := `<methodCall><methodName>load.raw</methodName><params>
+	method := "load.raw"
+	if start {
+		method = "load.raw_start"
+	}
+	body := `<methodCall><methodName>` + method + `</methodName><params>
 <param><value><string/></value></param>
 <param><value><base64>` + base64.StdEncoding.EncodeToString(verified.Bytes) + `</base64></value></param>
 <param><value><string>d.directory_base.set=` + dest + `</string></value></param>
@@ -93,7 +108,7 @@ func (c *Client) AddFilePausedWithReceipt(ctx context.Context, data []byte, expe
 	if err != nil {
 		return nil, errors.Join(ErrUnconfirmed, err)
 	}
-	if observed.Started || observed.Active {
+	if !start && (observed.Started || observed.Active) {
 		return nil, ErrUnconfirmed
 	}
 	return &expected, nil

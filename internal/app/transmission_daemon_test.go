@@ -55,7 +55,7 @@ func openTransmissionDaemon(t *testing.T) transmissionDaemon {
 // client opens a transport with no session, so its first call negotiates one.
 func (d transmissionDaemon) client(t *testing.T) torrentDownloader {
 	t.Helper()
-	client, err := newTorrentDownloader(qbittorrent.Config{URL: d.url, Mode: transmissionMode, User: d.user, Secret: d.secret})
+	client, err := newTorrentDownloader(qbittorrent.Config{URL: d.url, Mode: transmissionMode, User: d.user, Secret: d.secret}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

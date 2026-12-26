@@ -11,11 +11,19 @@ import (
 )
 
 // transmissionMode is the stored torrent client mode that selects the
-// Transmission RPC transport. Every other mode is a qBittorrent WebAPI mode.
+// Transmission RPC transport. The cookie, bearer and qui modes are
+// qBittorrent WebAPI modes.
 const transmissionMode qbittorrent.AuthMode = "transmission"
 
 // newTorrentDownloader opens the transport that the stored mode selects.
-func newTorrentDownloader(config qbittorrent.Config) (torrentDownloader, error) {
+// root is the local download root.
+func newTorrentDownloader(config qbittorrent.Config, root string) (torrentDownloader, error) {
+	switch config.Mode {
+	case delugeMode:
+		return newDelugeDownloader(config)
+	case rtorrentMode:
+		return newRTorrentDownloader(config, root)
+	}
 	if config.Mode != transmissionMode {
 		client, err := qbittorrent.New(config)
 		if err != nil {

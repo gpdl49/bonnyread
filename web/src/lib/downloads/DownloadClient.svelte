@@ -8,15 +8,20 @@
   const api = createAPI(base);
   const endpoint = '/api/v1/settings/download-client';
   const modeLabels: Record<Schema['TorrentClientMode'], string> = {
-    cookie: 'qBittorrent WebUI login', bearer: 'qBittorrent API key', qui: 'Qui client proxy', transmission: 'Transmission RPC'
+    cookie: 'qBittorrent WebUI login', bearer: 'qBittorrent API key', qui: 'Qui client proxy', transmission: 'Transmission RPC',
+    deluge: 'Deluge Web UI', rtorrent: 'rTorrent XML-RPC'
   };
   // Modes that sign in with a username. The others use only a key.
   const usernameLabels: Partial<Record<Schema['TorrentClientMode'], string>> = {
-    cookie: 'WebUI username', transmission: 'RPC username'
+    cookie: 'WebUI username', transmission: 'RPC username', rtorrent: 'Gateway username'
   };
   const secretLabels: Record<Schema['TorrentClientMode'], string> = {
-    cookie: 'WebUI password', bearer: 'API key', qui: 'Client proxy key', transmission: 'RPC password'
+    cookie: 'WebUI password', bearer: 'API key', qui: 'Client proxy key', transmission: 'RPC password',
+    deluge: 'Web UI password', rtorrent: 'Gateway password'
   };
+  // Modes whose credentials are optional: an rTorrent gateway may have none.
+  const optionalCredentials: Partial<Record<Schema['TorrentClientMode'], boolean>> = { rtorrent: true };
+  const urlLabels: Partial<Record<Schema['TorrentClientMode'], string>> = { rtorrent: 'XML-RPC endpoint' };
   const obligationLabels: Record<Schema['SeedObligationMode'], string> = {
     ratio_or_time: 'Ratio or time', ratio_and_time: 'Ratio and time', time_only: 'Time only'
   };
@@ -73,7 +78,10 @@
       ...seeding, seedSeconds: Math.round(seedHours * 3600),
       stallPublicSeconds: Math.round(stallPublicMinutes * 60), stallPrivateSeconds: Math.round(stallPrivateMinutes * 60)
     };
-    settings = await read(api.PUT(endpoint, { body: { url, mode, secret, seeding: body, ...(usernameLabels[mode] ? { username } : {}) } }));
+    const credentials = optionalCredentials[mode] && !username && !secret
+      ? {}
+      : { secret, ...(usernameLabels[mode] ? { username } : {}) };
+    settings = await read(api.PUT(endpoint, { body: { url, mode, seeding: body, ...credentials } }));
     url = settings.url ?? '';
     showSeeding(settings.seeding);
     secret = '';
@@ -118,7 +126,7 @@
             {/each}
           </select>
         </label>
-        <label>Base URL
+        <label>{urlLabels[mode] ?? 'Base URL'}
           <input type="url" bind:value={url} required />
         </label>
         {#if mode === 'qui'}
@@ -127,11 +135,17 @@
         {#if mode === 'transmission'}
           <p>Requires Transmission 4.0.x (RPC v17) with RPC authentication on. A URL without a path uses <code>/transmission/rpc</code>.</p>
         {/if}
+        {#if mode === 'deluge'}
+          <p>Requires Deluge 2 with the Web UI connected to its daemon. Deluge must see downloads at the same paths as Bonnyread.</p>
+        {/if}
+        {#if mode === 'rtorrent'}
+          <p>Requires rTorrent 0.9.8 behind an HTTP XML-RPC gateway, for example <code>https://host/RPC2</code>. Credentials are optional and need HTTPS or a loopback address. rTorrent must see downloads at the same paths as Bonnyread.</p>
+        {/if}
         {#if usernameLabels[mode]}
-          <label>{usernameLabels[mode]} <input bind:value={username} autocomplete="off" required /></label>
+          <label>{usernameLabels[mode]} <input bind:value={username} autocomplete="off" required={!optionalCredentials[mode]} /></label>
         {/if}
         <label>{secretLabels[mode]}
-          <input type="password" bind:value={secret} autocomplete="new-password" required />
+          <input type="password" bind:value={secret} autocomplete="new-password" required={!optionalCredentials[mode]} />
         </label>
         <fieldset>
           <legend>Seeding and failures</legend>

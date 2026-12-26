@@ -55,7 +55,7 @@ func TestPausedLoad(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var loads, idx atomic.Int32
 			var marker atomic.Value
-			checks := []string{"d.custom1", "d.hash", "d.directory", "d.state", "d.is_active", "d.hashing_failed", "d.message", "d.custom1"}
+			checks := []string{"d.custom1", "d.hash", "d.directory_base", "d.state", "d.is_active", "d.hashing_failed", "d.message", "d.custom1"}
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != "POST" || r.URL.Path != "/RPC2" {
 					t.Error("unexpected HTTP call")
@@ -156,7 +156,7 @@ func TestPausedLoad(t *testing.T) {
 							s = ""
 						}
 						v = "<string>" + s + "</string>"
-					case "d.directory":
+					case "d.directory_base":
 						s := testRoot + "/" + testAttempt
 						if tc.name == "wrong path" {
 							s += "/other"

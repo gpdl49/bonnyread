@@ -70,7 +70,9 @@ func (c *Client) observeReceipt(ctx context.Context, want Receipt, markerReads i
 		}
 	}
 	var got ReceiptObservation
-	for _, method := range [...]string{"d.hash", "d.directory", "d.state", "d.is_active", "d.hashing_failed", "d.message", "d.custom1"} {
+	// d.directory_base is the directory the load set. d.directory adds the
+	// torrent name for a multi-file torrent.
+	for _, method := range [...]string{"d.hash", "d.directory_base", "d.state", "d.is_active", "d.hashing_failed", "d.message", "d.custom1"} {
 		v, err := c.post(ctx, start+method+target)
 		if err != nil {
 			return ReceiptObservation{}, err
@@ -81,7 +83,7 @@ func (c *Client) observeReceipt(ctx context.Context, want Receipt, markerReads i
 				return ReceiptObservation{}, ErrReceiptMismatch
 			}
 			got.Hash = strings.ToLower(v.text)
-		case "d.directory":
+		case "d.directory_base":
 			if v.kind != "string" || v.text != want.AttemptDir {
 				return ReceiptObservation{}, ErrReceiptMismatch
 			}

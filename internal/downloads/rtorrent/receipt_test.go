@@ -14,7 +14,7 @@ func checkReceiptPolls(t *testing.T, r Receipt) {
 		return []exchange{
 			{"d.custom1", hash, reply("<string>" + r.Marker + "</string>"), 200},
 			{"d.hash", hash, reply("<string>" + hash + "</string>"), 200},
-			{"d.directory", hash, reply("<string>" + r.AttemptDir + "</string>"), 200},
+			{"d.directory_base", hash, reply("<string>" + r.AttemptDir + "</string>"), 200},
 			{"d.state", hash, reply("<int>1</int>"), 200},
 			{"d.is_active", hash, reply("<int>0</int>"), 200},
 			{"d.hashing_failed", hash, reply("<int>0</int>"), 200},

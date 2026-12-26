@@ -40,6 +40,17 @@ func Read(r io.Reader, expected string) (Verified, error) {
 	if err != nil {
 		return Verified{}, ErrExpected
 	}
+	return readVerified(r, &want)
+}
+
+// Identify validates metainfo like Read and returns the v1 info hash it
+// computes. Use it when no hash is known in advance, for example to submit a
+// fetched torrent file to a client whose identity is the info hash.
+func Identify(r io.Reader) (Verified, error) {
+	return readVerified(r, nil)
+}
+
+func readVerified(r io.Reader, want *bt.Hash) (Verified, error) {
 	if r == nil {
 		return Verified{}, ErrRead
 	}
@@ -81,7 +92,7 @@ func Read(r io.Reader, expected string) (Verified, error) {
 	}
 	mi := bt.MetaInfo{InfoBytes: envelope.Info}
 	hash := mi.HashInfoBytes()
-	if hash != want {
+	if want != nil && hash != *want {
 		return Verified{}, ErrMismatch
 	}
 	return Verified{Bytes: data, Hash: hash.HexString(), Private: private}, nil
