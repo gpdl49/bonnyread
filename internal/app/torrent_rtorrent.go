@@ -19,7 +19,7 @@ import (
 // optional and need HTTPS or a loopback endpoint.
 const rtorrentMode qbittorrent.AuthMode = "rtorrent"
 
-var errRTorrentFreeSpace = errors.New("rTorrent reports no free space for its default directory")
+var errRTorrentFreeSpace = errors.New("rTorrent has no managed torrent to report free space for")
 
 func newRTorrentDownloader(config qbittorrent.Config, root string) (torrentDownloader, error) {
 	client, err := rtorrent.New(config.URL, config.User, config.Secret)
@@ -112,8 +112,18 @@ func (c rtorrentDownloader) List(ctx context.Context, category, hash string) ([]
 	return torrents, nil
 }
 
-func (c rtorrentDownloader) FreeSpace(context.Context) (qbittorrent.Space, error) {
-	return qbittorrent.Space{}, errRTorrentFreeSpace
+// FreeSpace reads d.free_diskspace from a torrent in the managed category
+// directory, as rTorrent has no daemon-wide getter. With no such torrent the
+// caller measures the download root itself.
+func (c rtorrentDownloader) FreeSpace(ctx context.Context) (qbittorrent.Space, error) {
+	dir, free, err := c.rpc.FreeSpace(ctx, filepath.Join(c.root, "bonnyread"))
+	if errors.Is(err, rtorrent.ErrNotFound) {
+		return qbittorrent.Space{}, errRTorrentFreeSpace
+	}
+	if err != nil {
+		return qbittorrent.Space{}, err
+	}
+	return qbittorrent.Space{DefaultSavePath: dir, Available: &free}, nil
 }
 
 // Remove erases the torrent. rTorrent never deletes payload data, so data is

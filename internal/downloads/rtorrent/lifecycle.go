@@ -301,6 +301,43 @@ func (c *Client) Hashes(ctx context.Context) ([]string, error) {
 	return hashes, nil
 }
 
+// FreeSpace reports the free disk space that rTorrent sees for the first
+// torrent saved under root, and that torrent's directory. rTorrent 0.9.8 has
+// no daemon-wide free-space getter, only d.free_diskspace for a torrent's
+// directory, so with no torrent under root it returns ErrNotFound.
+func (c *Client) FreeSpace(ctx context.Context, root string) (string, int64, error) {
+	if !safeRoot.MatchString(root) || path.Clean(root) != root {
+		return "", 0, ErrConfig
+	}
+	data, err := c.exchange(ctx, "<methodCall><methodName>d.multicall2</methodName><params>"+stringParam("")+stringParam("main")+
+		stringParam("d.directory_base=")+stringParam("d.free_diskspace=")+"</params></methodCall>")
+	if err != nil {
+		return "", 0, err
+	}
+	reply, err := parseValue(data)
+	if err != nil {
+		return "", 0, err
+	}
+	if reply.kind != "array" {
+		return "", 0, ErrResponse
+	}
+	for _, row := range reply.items {
+		if row.kind != "array" || len(row.items) != 2 || row.items[0].kind != "string" {
+			return "", 0, ErrResponse
+		}
+		dir := row.items[0].text
+		if !strings.HasPrefix(dir, root+"/") || path.Clean(dir) != dir {
+			continue
+		}
+		free, err := row.items[1].integer()
+		if err != nil || free < 0 || !row.items[1].wide {
+			return "", 0, ErrResponse
+		}
+		return dir, free, nil
+	}
+	return "", 0, ErrNotFound
+}
+
 // Erase removes a torrent from the daemon. rTorrent never deletes payload
 // data itself. An absent torrent is already erased.
 func (c *Client) Erase(ctx context.Context, hash string) error {

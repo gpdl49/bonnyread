@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -526,5 +527,24 @@ func TestTorrentTargetsSeparateNewModes(t *testing.T) {
 			t.Fatalf("%s and %s share a target", mode, other)
 		}
 		seen[target] = mode
+	}
+}
+
+func TestRTorrentFreeSpace(t *testing.T) {
+	fake := rtorrenttest.New(t.TempDir())
+	defer fake.Close()
+	root := t.TempDir()
+	client, err := newRTorrentDownloader(qbittorrent.Config{URL: fake.Endpoint(), User: rtorrenttest.Username, Secret: rtorrenttest.Secret}, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.FreeSpace(t.Context()); !errors.Is(err, errRTorrentFreeSpace) {
+		t.Fatalf("no managed torrent: %v", err)
+	}
+	dir := filepath.Join(root, "bonnyread", "attempt")
+	fake.Set(managedHash, rtorrenttest.Torrent{"d.directory_base": dir})
+	space, err := client.FreeSpace(t.Context())
+	if err != nil || space.DefaultSavePath != dir || space.Available == nil || *space.Available != rtorrenttest.FreeBytes {
+		t.Fatalf("space = %+v, %v", space, err)
 	}
 }
