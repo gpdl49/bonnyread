@@ -633,6 +633,30 @@ func (f MediaFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MediaFileMutation", m)
 }
 
+// The MetadataDocFunc type is an adapter to allow the use of ordinary
+// function as MetadataDoc mutator.
+type MetadataDocFunc func(context.Context, *ent.MetadataDocMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MetadataDocFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MetadataDocMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MetadataDocMutation", m)
+}
+
+// The MetadataRefreshFunc type is an adapter to allow the use of ordinary
+// function as MetadataRefresh mutator.
+type MetadataRefreshFunc func(context.Context, *ent.MetadataRefreshMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MetadataRefreshFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MetadataRefreshMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MetadataRefreshMutation", m)
+}
+
 // The MovieFunc type is an adapter to allow the use of ordinary
 // function as Movie mutator.
 type MovieFunc func(context.Context, *ent.MovieMutation) (ent.Value, error)

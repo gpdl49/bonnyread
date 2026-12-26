@@ -137,3 +137,29 @@ Still open for DOM-107: `ItemLink`, `EntityLink` and `ItemRelation`. Follow-ups:
 exactly-one-owner check is a constraint change; and the unique
 `(file_id, item_slot_id)` index on `catalog_file_links` allows only one track of
 an album per file.
+
+## Metadata document cache and TMDb terms (MET-063–MET-068)
+
+The `metadata_docs` migration adds `metadata_docs` and `metadata_refreshes`
+on both engines without a D25 exception (`TestMetadataDocsMigrationIsExpandOnly`).
+`PutMetadataDoc` sets `hard_expires_at = fetched_at + HardMaxAge` (180 days for
+TMDb, none for TVDB). `TouchMetadataDoc` records a 304: it moves `fetched_at`
+and moves the terms clock only when the source itself answered (MET-068).
+`RefreshTermsDeadline` sets a root's `terms_deadline` to the earliest hard
+expiry of its own document and of the documents of its owner's active external
+IDs, and pulls `next_due_at` in to `terms_deadline − 7 d` (MET-065, MET-073).
+The daily `metadata.tmdb_terms` housekeeper (`internal/housekeeping`) calls
+`PurgeExpiredMetadataDocs` with `tmdb.PurgeDocument`: overview, tagline, TMDb
+ratings, popularity, certification text and image references are removed;
+ids, titles, original titles and dates stay (MET-066, MET-067 default). The
+document's hash and validators are cleared so the next fetch is a full one,
+`purged_at` is set, and refresh roots past their deadline become due now.
+Health issue `metadata.tmdb_terms_purged` reports the count of still-purged
+documents and the cause (`source_disabled`, `key_revoked`, `unreachable`); a
+full refresh resolves it. `TestTMDbTermsDeadlineAndPurge` covers SQLite and
+PostgreSQL.
+
+Gaps: no planner or refresh worker writes these tables yet, so nothing calls
+`PutMetadataDoc` or `RefreshTermsDeadline` outside tests. No library columns
+copy TMDb descriptions (MET-069) and no media-cover cache exists, so the sweep
+passes a nil `CoverEvictor`; both must join the sweep when they are added.

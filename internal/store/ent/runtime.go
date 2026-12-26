@@ -56,6 +56,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
@@ -1502,6 +1504,80 @@ func init() {
 	mediafileDescQuality := mediafileFields[11].Descriptor()
 	// mediafile.DefaultQuality holds the default value on creation for the quality field.
 	mediafile.DefaultQuality = mediafileDescQuality.Default.(string)
+	metadatadocFields := schema.MetadataDoc{}.Fields()
+	_ = metadatadocFields
+	// metadatadocDescCreatedAt is the schema descriptor for created_at field.
+	metadatadocDescCreatedAt := metadatadocFields[0].Descriptor()
+	// metadatadoc.DefaultCreatedAt holds the default value on creation for the created_at field.
+	metadatadoc.DefaultCreatedAt = metadatadocDescCreatedAt.Default.(func() time.Time)
+	// metadatadocDescUpdatedAt is the schema descriptor for updated_at field.
+	metadatadocDescUpdatedAt := metadatadocFields[1].Descriptor()
+	// metadatadoc.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	metadatadoc.DefaultUpdatedAt = metadatadocDescUpdatedAt.Default.(func() time.Time)
+	// metadatadoc.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	metadatadoc.UpdateDefaultUpdatedAt = metadatadocDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// metadatadocDescSourceID is the schema descriptor for source_id field.
+	metadatadocDescSourceID := metadatadocFields[5].Descriptor()
+	// metadatadoc.SourceIDValidator is a validator for the "source_id" field. It is called by the builders before save.
+	metadatadoc.SourceIDValidator = func() func(string) error {
+		validators := metadatadocDescSourceID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(source_id string) error {
+			for _, fn := range fns {
+				if err := fn(source_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	metadatarefreshFields := schema.MetadataRefresh{}.Fields()
+	_ = metadatarefreshFields
+	// metadatarefreshDescCreatedAt is the schema descriptor for created_at field.
+	metadatarefreshDescCreatedAt := metadatarefreshFields[0].Descriptor()
+	// metadatarefresh.DefaultCreatedAt holds the default value on creation for the created_at field.
+	metadatarefresh.DefaultCreatedAt = metadatarefreshDescCreatedAt.Default.(func() time.Time)
+	// metadatarefreshDescUpdatedAt is the schema descriptor for updated_at field.
+	metadatarefreshDescUpdatedAt := metadatarefreshFields[1].Descriptor()
+	// metadatarefresh.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	metadatarefresh.DefaultUpdatedAt = metadatarefreshDescUpdatedAt.Default.(func() time.Time)
+	// metadatarefresh.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	metadatarefresh.UpdateDefaultUpdatedAt = metadatarefreshDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// metadatarefreshDescRootSource is the schema descriptor for root_source field.
+	metadatarefreshDescRootSource := metadatarefreshFields[3].Descriptor()
+	// metadatarefresh.RootSourceValidator is a validator for the "root_source" field. It is called by the builders before save.
+	metadatarefresh.RootSourceValidator = metadatarefreshDescRootSource.Validators[0].(func(string) error)
+	// metadatarefreshDescRootKind is the schema descriptor for root_kind field.
+	metadatarefreshDescRootKind := metadatarefreshFields[4].Descriptor()
+	// metadatarefresh.RootKindValidator is a validator for the "root_kind" field. It is called by the builders before save.
+	metadatarefresh.RootKindValidator = metadatarefreshDescRootKind.Validators[0].(func(string) error)
+	// metadatarefreshDescRootID is the schema descriptor for root_id field.
+	metadatarefreshDescRootID := metadatarefreshFields[5].Descriptor()
+	// metadatarefresh.RootIDValidator is a validator for the "root_id" field. It is called by the builders before save.
+	metadatarefresh.RootIDValidator = func() func(string) error {
+		validators := metadatarefreshDescRootID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(root_id string) error {
+			for _, fn := range fns {
+				if err := fn(root_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// metadatarefreshDescFailures is the schema descriptor for failures field.
+	metadatarefreshDescFailures := metadatarefreshFields[14].Descriptor()
+	// metadatarefresh.DefaultFailures holds the default value on creation for the failures field.
+	metadatarefresh.DefaultFailures = metadatarefreshDescFailures.Default.(int)
+	// metadatarefresh.FailuresValidator is a validator for the "failures" field. It is called by the builders before save.
+	metadatarefresh.FailuresValidator = metadatarefreshDescFailures.Validators[0].(func(int) error)
 	movieFields := schema.Movie{}.Fields()
 	_ = movieFields
 	// movieDescMetadataID is the schema descriptor for metadata_id field.

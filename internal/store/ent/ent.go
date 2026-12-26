@@ -64,6 +64,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
@@ -233,6 +235,8 @@ func checkColumn(t, c string) error {
 			loginchallenge.Table:           loginchallenge.ValidColumn,
 			loginthrottle.Table:            loginthrottle.ValidColumn,
 			mediafile.Table:                mediafile.ValidColumn,
+			metadatadoc.Table:              metadatadoc.ValidColumn,
+			metadatarefresh.Table:          metadatarefresh.ValidColumn,
 			movie.Table:                    movie.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
 			node.Table:                     node.ValidColumn,

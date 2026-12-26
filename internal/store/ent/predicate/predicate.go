@@ -162,6 +162,12 @@ type LoginThrottle func(*sql.Selector)
 // MediaFile is the predicate function for mediafile builders.
 type MediaFile func(*sql.Selector)
 
+// MetadataDoc is the predicate function for metadatadoc builders.
+type MetadataDoc func(*sql.Selector)
+
+// MetadataRefresh is the predicate function for metadatarefresh builders.
+type MetadataRefresh func(*sql.Selector)
+
 // Movie is the predicate function for movie builders.
 type Movie func(*sql.Selector)
 
