@@ -73,6 +73,7 @@
     <div class="profile-actions">
       <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.check(db.id)}>Check for updates</button>
       <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.pull(db.id)}>Pull now</button>
+      <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.loadPreview(db.id)}>Preview update</button>
       <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.refresh(db.id)}>Refresh</button>
       {#if !editing}<button class="button secondary" type="button" disabled={busy} onclick={startEdit}>Edit settings</button>{/if}
     </div>
@@ -109,6 +110,46 @@
         </div>
       </form>
     {/if}
+  {/if}
+
+  {#if pcd.preview}
+    {@const p = pcd.preview}
+    <section class="pcd-preview" aria-label="Update preview">
+      <h4>Update preview <code>{short(p.fromCommit)}</code> → <code>{short(p.commit)}</code></h4>
+      {#if p.status === 'queued'}
+        <p class="subtle">Building… <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.loadPreview(db.id, p.commit ?? undefined)}>Check again</button></p>
+      {:else if p.error}
+        <p class="subtle" role="alert">{p.blocked ? 'This update would be blocked: ' : ''}{p.error}</p>
+      {:else}
+        <p class="subtle">Built {when(p.builtAt)} · {p.added} added, {p.changed} changed, {p.removed} removed, {p.detached} detached, {p.conflicts.length} new conflicts</p>
+        {#if p.changes.length}
+          <ul class="records">
+            {#each p.changes as change (change.entityId)}
+              <li class="record">
+                <div class="record-top"><strong>{change.name}</strong>
+                  <span class="subtle">{change.kind.replaceAll('_', ' ')} · {change.change}{change.oldName ? ` · was ${change.oldName}` : ''}</span></div>
+                {#if change.fields.length}
+                  <ul class="subtle">{#each change.fields as field (field.path)}<li><code>{field.path}</code>: {JSON.stringify(field.before) ?? '—'} → {JSON.stringify(field.after) ?? '—'}</li>{/each}</ul>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+          {#if p.truncated}<p class="subtle">Only the first 500 changes are shown.</p>{/if}
+        {:else}
+          <p class="empty">No entity changes.</p>
+        {/if}
+        {#if p.conflicts.length}
+          <h5>New conflicts</h5>
+          <ul class="subtle">{#each p.conflicts as c, i (i)}<li>{c.name} <code>{c.path}</code> ({c.layer}){c.reason ? `: ${c.reason}` : ''}</li>{/each}</ul>
+        {/if}
+        {#if p.profiles.length}
+          <h5>Covered slots</h5>
+          <ul class="subtle">{#each p.profiles as slot (slot.profileId)}
+            <li>{slot.name} ({slot.mediaKind}): {slot.slots} slots, {slot.becomeMet} would meet the cutoff, {slot.becomeUnmet} would fall below it</li>
+          {/each}</ul>
+        {/if}
+      {/if}
+    </section>
   {/if}
 
   {#if pcd.canManage}

@@ -2486,17 +2486,17 @@ func init() {
 	// pcddatabase.PinnedCommitValidator is a validator for the "pinned_commit" field. It is called by the builders before save.
 	pcddatabase.PinnedCommitValidator = pcddatabaseDescPinnedCommit.Validators[0].(func(string) error)
 	// pcddatabaseDescPinRevision is the schema descriptor for pin_revision field.
-	pcddatabaseDescPinRevision := pcddatabaseFields[10].Descriptor()
+	pcddatabaseDescPinRevision := pcddatabaseFields[11].Descriptor()
 	// pcddatabase.DefaultPinRevision holds the default value on creation for the pin_revision field.
 	pcddatabase.DefaultPinRevision = pcddatabaseDescPinRevision.Default.(int64)
 	// pcddatabase.PinRevisionValidator is a validator for the "pin_revision" field. It is called by the builders before save.
 	pcddatabase.PinRevisionValidator = pcddatabaseDescPinRevision.Validators[0].(func(int64) error)
 	// pcddatabaseDescBranch is the schema descriptor for branch field.
-	pcddatabaseDescBranch := pcddatabaseFields[12].Descriptor()
+	pcddatabaseDescBranch := pcddatabaseFields[13].Descriptor()
 	// pcddatabase.DefaultBranch holds the default value on creation for the branch field.
 	pcddatabase.DefaultBranch = pcddatabaseDescBranch.Default.(string)
 	// pcddatabaseDescCheckIntervalMin is the schema descriptor for check_interval_min field.
-	pcddatabaseDescCheckIntervalMin := pcddatabaseFields[14].Descriptor()
+	pcddatabaseDescCheckIntervalMin := pcddatabaseFields[15].Descriptor()
 	// pcddatabase.DefaultCheckIntervalMin holds the default value on creation for the check_interval_min field.
 	pcddatabase.DefaultCheckIntervalMin = pcddatabaseDescCheckIntervalMin.Default.(int)
 	// pcddatabase.CheckIntervalMinValidator is a validator for the "check_interval_min" field. It is called by the builders before save.

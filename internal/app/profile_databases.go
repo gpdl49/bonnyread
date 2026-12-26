@@ -58,6 +58,15 @@ type pcdSyncArgs struct {
 
 func (pcdSyncArgs) Kind() string { return "pcd_sync" }
 
+// pcdPreviewArgs builds the update preview of Commit without pulling
+// (PRF-094); unique per database and commit (PRF-103 pcd.preview key).
+type pcdPreviewArgs struct {
+	DatabaseID int64  `json:"databaseId" river:"unique"`
+	Commit     string `json:"commit" river:"unique"`
+}
+
+func (pcdPreviewArgs) Kind() string { return "pcd_preview" }
+
 type pcdScheduleArgs struct{}
 
 func (pcdScheduleArgs) Kind() string { return "pcd_schedule" }
@@ -71,6 +80,7 @@ func pcdSyncUnique() river.UniqueOpts {
 
 func (app *App) addProfileDatabaseWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &pcdSyncWorker{app: app})
+	river.AddWorker(workers, &pcdPreviewWorker{app: app})
 	river.AddWorker(workers, &pcdScheduleWorker{app: app})
 	river.AddWorker(workers, &pcdDefaultsWorker{app: app})
 	river.AddWorker(workers, &pcdPublishWorker{app: app})
@@ -216,7 +226,17 @@ func (app *App) checkProfileDatabase(ctx context.Context, id int64) error {
 	if row.PinnedCommit != nil {
 		pinned = *row.PinnedCommit
 	}
-	if row.UpdatePolicy != pcddatabase.UpdatePolicyAuto || head == pinned {
+	if head == pinned {
+		return nil
+	}
+	if row.UpdatePolicy == pcddatabase.UpdatePolicyNotify {
+		// notify: build the update preview of the new head (PRF-094).
+		if row.UpdatePreview != nil && row.UpdatePreview.Commit == head {
+			return nil
+		}
+		return app.previewProfileDatabase(ctx, id, head)
+	}
+	if row.UpdatePolicy != pcddatabase.UpdatePolicyAuto {
 		return nil
 	}
 	_, err = app.pullProfileDatabase(ctx, id, pcdpull.TriggerSchedule, head)
@@ -285,19 +305,9 @@ func (app *App) recordPullFailure(ctx context.Context, db string, failure store.
 
 // applyPrepared applies a prepared tree to a database.
 func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string, started time.Time) (store.PcdPullResult, error) {
-	docs := make([]store.PcdPullDoc, len(prepared.Docs))
-	for i, doc := range prepared.Docs {
-		docs[i] = store.PcdPullDoc{Kind: doc.Kind, Name: doc.Name, Encode: doc.Encode}
-	}
-	dep := prepared.Dependency
-	result, err := app.store.ApplyPcdPull(ctx, store.PcdPullApply{
-		DatabaseID: row.ID, ExpectedPinRevision: row.PinRevision, Trigger: trigger,
-		Commit: prepared.Commit, AppliedOps: prepared.AppliedOps, Manifest: string(prepared.Files["pcd.json"]),
-		SchemaVersion: dep.Tag, RemoteHead: remoteHead, Docs: docs, Renames: prepared.Renames, Notices: prepared.Notices,
-		Tree:           store.PcdTree{Commit: prepared.Commit, Files: prepared.Files},
-		Dependency:     &store.PcdDependencyTree{URL: dep.URL, Tag: dep.Tag, PcdTree: store.PcdTree{Commit: dep.Commit, Files: prepared.DependencyFiles}},
-		OnNewConflicts: notifyConflictsPending,
-	})
+	apply := pullApply(row, trigger, prepared, remoteHead)
+	apply.OnNewConflicts = notifyConflictsPending
+	result, err := app.store.ApplyPcdPull(ctx, apply)
 	if err != nil {
 		// A stale pin means another pull got there first; anything else
 		// failed this one, though no pull record survives the rollback.
@@ -311,6 +321,22 @@ func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger
 		"added", result.Stats.Added, "changed", result.Stats.Changed, "removed", result.Stats.Removed,
 		"detached", result.Stats.Detached, "renames", len(result.Stats.Renames), "conflicts", result.Stats.Conflicts)
 	return result, nil
+}
+
+// pullApply is the apply input of a prepared tree.
+func pullApply(row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string) store.PcdPullApply {
+	docs := make([]store.PcdPullDoc, len(prepared.Docs))
+	for i, doc := range prepared.Docs {
+		docs[i] = store.PcdPullDoc{Kind: doc.Kind, Name: doc.Name, Encode: doc.Encode}
+	}
+	dep := prepared.Dependency
+	return store.PcdPullApply{
+		DatabaseID: row.ID, ExpectedPinRevision: row.PinRevision, Trigger: trigger,
+		Commit: prepared.Commit, AppliedOps: prepared.AppliedOps, Manifest: string(prepared.Files["pcd.json"]),
+		SchemaVersion: dep.Tag, RemoteHead: remoteHead, Docs: docs, Renames: prepared.Renames, Notices: prepared.Notices,
+		Tree:       store.PcdTree{Commit: prepared.Commit, Files: prepared.Files},
+		Dependency: &store.PcdDependencyTree{URL: dep.URL, Tag: dep.Tag, PcdTree: store.PcdTree{Commit: dep.Commit, Files: prepared.DependencyFiles}},
+	}
 }
 
 // pcdRemote is the database's repository with its access token, which is
@@ -669,4 +695,15 @@ func (app *App) UnlinkProfileDatabase(ctx context.Context, id int64, moveInUse b
 		body.Moved = append(body.Moved, movedEntity{FromEntityId: m.From, Kind: gen.ProfileAggregate(m.Kind), Name: m.Name, ToEntityId: m.To})
 	}
 	return body, nil
+}
+
+type pcdPreviewWorker struct {
+	river.WorkerDefaults[pcdPreviewArgs]
+	app *App
+}
+
+func (w *pcdPreviewWorker) Timeout(*river.Job[pcdPreviewArgs]) time.Duration { return pcdSyncTimeout }
+
+func (w *pcdPreviewWorker) Work(ctx context.Context, job *river.Job[pcdPreviewArgs]) error {
+	return w.app.previewProfileDatabase(ctx, job.Args.DatabaseID, job.Args.Commit)
 }

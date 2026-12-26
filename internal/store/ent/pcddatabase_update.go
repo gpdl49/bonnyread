@@ -144,6 +144,18 @@ func (_u *PcdDatabaseUpdate) ClearAppliedOps() *PcdDatabaseUpdate {
 	return _u
 }
 
+// SetUpdatePreview sets the "update_preview" field.
+func (_u *PcdDatabaseUpdate) SetUpdatePreview(v *model.PcdUpdatePreview) *PcdDatabaseUpdate {
+	_u.mutation.SetUpdatePreview(v)
+	return _u
+}
+
+// ClearUpdatePreview clears the value of the "update_preview" field.
+func (_u *PcdDatabaseUpdate) ClearUpdatePreview() *PcdDatabaseUpdate {
+	_u.mutation.ClearUpdatePreview()
+	return _u
+}
+
 // SetPinRevision sets the "pin_revision" field.
 func (_u *PcdDatabaseUpdate) SetPinRevision(v int64) *PcdDatabaseUpdate {
 	_u.mutation.ResetPinRevision()
@@ -573,6 +585,12 @@ func (_u *PcdDatabaseUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.AppliedOpsCleared() {
 		_spec.ClearField(pcddatabase.FieldAppliedOps, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.UpdatePreview(); ok {
+		_spec.SetField(pcddatabase.FieldUpdatePreview, field.TypeJSON, value)
+	}
+	if _u.mutation.UpdatePreviewCleared() {
+		_spec.ClearField(pcddatabase.FieldUpdatePreview, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.PinRevision(); ok {
 		_spec.SetField(pcddatabase.FieldPinRevision, field.TypeInt64, value)
 	}
@@ -788,6 +806,18 @@ func (_u *PcdDatabaseUpdateOne) AppendAppliedOps(v []model.PcdAppliedOp) *PcdDat
 // ClearAppliedOps clears the value of the "applied_ops" field.
 func (_u *PcdDatabaseUpdateOne) ClearAppliedOps() *PcdDatabaseUpdateOne {
 	_u.mutation.ClearAppliedOps()
+	return _u
+}
+
+// SetUpdatePreview sets the "update_preview" field.
+func (_u *PcdDatabaseUpdateOne) SetUpdatePreview(v *model.PcdUpdatePreview) *PcdDatabaseUpdateOne {
+	_u.mutation.SetUpdatePreview(v)
+	return _u
+}
+
+// ClearUpdatePreview clears the value of the "update_preview" field.
+func (_u *PcdDatabaseUpdateOne) ClearUpdatePreview() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearUpdatePreview()
 	return _u
 }
 
@@ -1249,6 +1279,12 @@ func (_u *PcdDatabaseUpdateOne) sqlSave(ctx context.Context) (_node *PcdDatabase
 	}
 	if _u.mutation.AppliedOpsCleared() {
 		_spec.ClearField(pcddatabase.FieldAppliedOps, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.UpdatePreview(); ok {
+		_spec.SetField(pcddatabase.FieldUpdatePreview, field.TypeJSON, value)
+	}
+	if _u.mutation.UpdatePreviewCleared() {
+		_spec.ClearField(pcddatabase.FieldUpdatePreview, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.PinRevision(); ok {
 		_spec.SetField(pcddatabase.FieldPinRevision, field.TypeInt64, value)

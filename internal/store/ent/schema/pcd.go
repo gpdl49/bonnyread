@@ -28,6 +28,8 @@ func (PcdDatabase) Fields() []ent.Field {
 		field.Bool("writable").Default(false),
 		field.String("pinned_commit").NotEmpty().Optional().Nillable(),
 		field.JSON("applied_ops", []model.PcdAppliedOp{}).Optional(),
+		// The latest update preview (PRF-094), keyed by its commit.
+		field.JSON("update_preview", &model.PcdUpdatePreview{}).Optional(),
 		// A monotonic fence for refreshes, including A → B → A rollbacks.
 		field.Int64("pin_revision").Positive().Default(1),
 		// Git lifecycle (PRF-007 to PRF-012). Null for the Local database.

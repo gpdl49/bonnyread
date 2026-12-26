@@ -75497,6 +75497,7 @@ type PcdDatabaseMutation struct {
 	pinned_commit         *string
 	applied_ops           *[]model.PcdAppliedOp
 	appendapplied_ops     []model.PcdAppliedOp
+	update_preview        **model.PcdUpdatePreview
 	pin_revision          *int64
 	addpin_revision       *int64
 	repo_url              *string
@@ -75989,6 +75990,55 @@ func (m *PcdDatabaseMutation) ResetAppliedOps() {
 	m.applied_ops = nil
 	m.appendapplied_ops = nil
 	delete(m.clearedFields, pcddatabase.FieldAppliedOps)
+}
+
+// SetUpdatePreview sets the "update_preview" field.
+func (m *PcdDatabaseMutation) SetUpdatePreview(mup *model.PcdUpdatePreview) {
+	m.update_preview = &mup
+}
+
+// UpdatePreview returns the value of the "update_preview" field in the mutation.
+func (m *PcdDatabaseMutation) UpdatePreview() (r *model.PcdUpdatePreview, exists bool) {
+	v := m.update_preview
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatePreview returns the old "update_preview" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldUpdatePreview(ctx context.Context) (v *model.PcdUpdatePreview, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatePreview is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatePreview requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatePreview: %w", err)
+	}
+	return oldValue.UpdatePreview, nil
+}
+
+// ClearUpdatePreview clears the value of the "update_preview" field.
+func (m *PcdDatabaseMutation) ClearUpdatePreview() {
+	m.update_preview = nil
+	m.clearedFields[pcddatabase.FieldUpdatePreview] = struct{}{}
+}
+
+// UpdatePreviewCleared returns if the "update_preview" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) UpdatePreviewCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldUpdatePreview]
+	return ok
+}
+
+// ResetUpdatePreview resets all changes to the "update_preview" field.
+func (m *PcdDatabaseMutation) ResetUpdatePreview() {
+	m.update_preview = nil
+	delete(m.clearedFields, pcddatabase.FieldUpdatePreview)
 }
 
 // SetPinRevision sets the "pin_revision" field.
@@ -76756,7 +76806,7 @@ func (m *PcdDatabaseMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PcdDatabaseMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.created_at != nil {
 		fields = append(fields, pcddatabase.FieldCreatedAt)
 	}
@@ -76783,6 +76833,9 @@ func (m *PcdDatabaseMutation) Fields() []string {
 	}
 	if m.applied_ops != nil {
 		fields = append(fields, pcddatabase.FieldAppliedOps)
+	}
+	if m.update_preview != nil {
+		fields = append(fields, pcddatabase.FieldUpdatePreview)
 	}
 	if m.pin_revision != nil {
 		fields = append(fields, pcddatabase.FieldPinRevision)
@@ -76855,6 +76908,8 @@ func (m *PcdDatabaseMutation) Field(name string) (ent.Value, bool) {
 		return m.PinnedCommit()
 	case pcddatabase.FieldAppliedOps:
 		return m.AppliedOps()
+	case pcddatabase.FieldUpdatePreview:
+		return m.UpdatePreview()
 	case pcddatabase.FieldPinRevision:
 		return m.PinRevision()
 	case pcddatabase.FieldRepoURL:
@@ -76912,6 +76967,8 @@ func (m *PcdDatabaseMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldPinnedCommit(ctx)
 	case pcddatabase.FieldAppliedOps:
 		return m.OldAppliedOps(ctx)
+	case pcddatabase.FieldUpdatePreview:
+		return m.OldUpdatePreview(ctx)
 	case pcddatabase.FieldPinRevision:
 		return m.OldPinRevision(ctx)
 	case pcddatabase.FieldRepoURL:
@@ -77013,6 +77070,13 @@ func (m *PcdDatabaseMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAppliedOps(v)
+		return nil
+	case pcddatabase.FieldUpdatePreview:
+		v, ok := value.(*model.PcdUpdatePreview)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatePreview(v)
 		return nil
 	case pcddatabase.FieldPinRevision:
 		v, ok := value.(int64)
@@ -77194,6 +77258,9 @@ func (m *PcdDatabaseMutation) ClearedFields() []string {
 	if m.FieldCleared(pcddatabase.FieldAppliedOps) {
 		fields = append(fields, pcddatabase.FieldAppliedOps)
 	}
+	if m.FieldCleared(pcddatabase.FieldUpdatePreview) {
+		fields = append(fields, pcddatabase.FieldUpdatePreview)
+	}
 	if m.FieldCleared(pcddatabase.FieldRepoURL) {
 		fields = append(fields, pcddatabase.FieldRepoURL)
 	}
@@ -77243,6 +77310,9 @@ func (m *PcdDatabaseMutation) ClearField(name string) error {
 		return nil
 	case pcddatabase.FieldAppliedOps:
 		m.ClearAppliedOps()
+		return nil
+	case pcddatabase.FieldUpdatePreview:
+		m.ClearUpdatePreview()
 		return nil
 	case pcddatabase.FieldRepoURL:
 		m.ClearRepoURL()
@@ -77308,6 +77378,9 @@ func (m *PcdDatabaseMutation) ResetField(name string) error {
 		return nil
 	case pcddatabase.FieldAppliedOps:
 		m.ResetAppliedOps()
+		return nil
+	case pcddatabase.FieldUpdatePreview:
+		m.ResetUpdatePreview()
 		return nil
 	case pcddatabase.FieldPinRevision:
 		m.ResetPinRevision()
