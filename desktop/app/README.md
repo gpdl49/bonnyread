@@ -30,8 +30,18 @@ E1.8). It has two crates:
     (API-082), never follows redirects, forwards only `/api/v1/` paths and
     drops caller-supplied credentials. Remote profiles are added by URL and
     pairing code (`POST /api/v1/pairing/claim`, API-099, flow F3).
+  - `events`: server-sent events over the native transport (API-060..067).
+    An incremental `text/event-stream` parser feeds a reconnect loop. The
+    loop sends `Last-Event-ID`, so the server replays or sends `reset`
+    (API-065). It honours `retry:` and backs off up to 30 s.
+  - `notify`: which events become OS notifications (API-083): request
+    approvals and declines, newly paired devices, and changes in failing
+    health checks.
+  - `links`: parses `bonnyread://pair?s=…&u=…&fp=…&c=…` (API-099),
+    `bonnyread://auth?code=…` and `bonnyread://open`.
   - `bin/firstrun.rs`: `bonnyread-desktop-firstrun`, the headless E1.8
-    driver used by CI.
+    driver used by CI. It also checks that the event stream opens with the
+    device credential.
 - `src-tauri/` (`bonnyread-desktop`) is the Tauri shell. The window opens
   the bundled first-run and server screens (`ui/`): service install and
   start (API-104), the Owner form, one-time recovery codes, the server list
@@ -39,8 +49,18 @@ E1.8). It has two crates:
   Once connected it loads the bundled SvelteKit build. `ui/native-fetch.js`
   routes the UI's same-origin `/api/` requests to the `api_request`
   command, which adds the bearer in Rust, so the webview never sees the
-  credential (API-080). Navigation is limited to the bundled app, and no
-  remote UI code is ever loaded (API-084).
+  credential (API-080). The same script replaces `EventSource` with a shim
+  over the `events_open` command (a Tauri channel), so the web UI's live
+  updates and replay work unchanged. Navigation is limited to the bundled
+  app, and no remote UI code is ever loaded (API-084).
+  - Tray icon (API-083): Open, Open in browser, Start and Stop local
+    service, Quit. Closing the window keeps the app running in the tray.
+  - OS notifications come from a background event stream while the app is
+    connected.
+  - `bonnyread://` deep links go through the deep-link and single-instance
+    plugins. A pair link opens a confirmation screen. The link's secret stays
+    in Rust and is used only after the user confirms and the server reports
+    the link's server ID.
 
 ## Build
 
@@ -84,11 +104,9 @@ not driven in CI.
 - Code signing and notarisation (Windows Authenticode, Apple Developer ID)
   need developer accounts. Bundling is off (`bundle.active: false`). This is
   blocked.
-- Server-sent events through the native transport. The shim hides
-  `EventSource`, so the web UI uses its non-streaming fallback.
-- Tray icon, native notifications and `bonnyread://` deep links (API-083),
-  LAN discovery (API-089), the cached offline snapshot (API-103) and native
-  OIDC sign-in (API-102).
+- LAN discovery (API-089): the core does not advertise `_bonnyread._tcp`
+  yet. The cached offline snapshot (API-103) and native OIDC sign-in
+  (API-102) are not done either.
 - A native password sign-in for the `sign-in` step. The server has no
   `client: native` password login yet, so unlinked users pair with a code.
 - The macOS default LaunchAgent has no local endpoint (OPN-023), so the app

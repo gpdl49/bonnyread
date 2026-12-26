@@ -12,6 +12,14 @@
     <p id="status" role="status" aria-live="polite"></p>
     <p id="error" role="alert" hidden></p>
 
+    <section id="link" hidden>
+      <h2>Pair with a server?</h2>
+      <p>A pairing link asks to add server <code id="link-server"></code> at <span id="link-urls"></span>.</p>
+      <p id="link-fingerprint" hidden>Pinned certificate key: <code></code></p>
+      <button id="link-accept" type="button">Pair</button>
+      <button id="link-reject" type="button">Cancel</button>
+    </section>
+
     <section id="service" hidden>
       <h2>Local server</h2>
       <p id="service-text"></p>

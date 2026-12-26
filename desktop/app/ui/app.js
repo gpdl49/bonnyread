@@ -121,7 +121,27 @@ function renderServers(state) {
     forget.onclick = async () => {
       if (!confirm(`Forget ${profile.name}? Its device credential is removed from the keychain.`)) return;
       await busy('Removing…', () => invoke('forget_profile', { serverId: profile.serverId }));
-      refresh();
+      async function pendingLink() {
+  if (new URLSearchParams(window.location.search).get('link') !== 'pair') return false;
+  const link = await invoke('pending_link').catch(() => null);
+  if (!link) return false;
+  $('link-server').textContent = link.serverId;
+  $('link-urls').textContent = link.urls.join(', ');
+  show('link-fingerprint', Boolean(link.fingerprint));
+  if (link.fingerprint) $('link-fingerprint').querySelector('code').textContent = link.fingerprint;
+  show('link', true);
+  const answer = (accept) => async () => {
+    show('link', false);
+    const profile = await busy(accept ? 'Pairing…' : '', () => invoke('confirm_pending_link', { accept }));
+    if (profile) await open(profile.serverId);
+    else refresh();
+  };
+  $('link-accept').onclick = answer(true);
+  $('link-reject').onclick = answer(false);
+  return true;
+}
+
+pendingLink().then((handled) => { if (!handled) refresh(); });
     };
     li.append(name, url, connect, browser, forget);
     return li;
@@ -142,4 +162,24 @@ $('add-form').addEventListener('submit', async (event) => {
   if (profile) { $('add').open = false; await open(profile.serverId); }
 });
 
-refresh();
+async function pendingLink() {
+  if (new URLSearchParams(window.location.search).get('link') !== 'pair') return false;
+  const link = await invoke('pending_link').catch(() => null);
+  if (!link) return false;
+  $('link-server').textContent = link.serverId;
+  $('link-urls').textContent = link.urls.join(', ');
+  show('link-fingerprint', Boolean(link.fingerprint));
+  if (link.fingerprint) $('link-fingerprint').querySelector('code').textContent = link.fingerprint;
+  show('link', true);
+  const answer = (accept) => async () => {
+    show('link', false);
+    const profile = await busy(accept ? 'Pairing…' : '', () => invoke('confirm_pending_link', { accept }));
+    if (profile) await open(profile.serverId);
+    else refresh();
+  };
+  $('link-accept').onclick = answer(true);
+  $('link-reject').onclick = answer(false);
+  return true;
+}
+
+pendingLink().then((handled) => { if (!handled) refresh(); });
