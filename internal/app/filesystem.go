@@ -8,5 +8,7 @@ import (
 
 func checkRootWritable(path string) error { return placement.DirectoryWritable(path) }
 
-// Require a real free-space measurement before import can proceed.
-func availableDirectoryBytes(dir *os.Root) (*int64, error) { return placement.AvailableBytes(dir) }
+// availableDirectoryBytes measures a root's free space: the library
+// free-space rule (EVL) and the import reserve check need a real reading.
+// Tests replace it so the host disk's fill level cannot change a verdict.
+var availableDirectoryBytes = func(dir *os.Root) (*int64, error) { return placement.AvailableBytes(dir) }
