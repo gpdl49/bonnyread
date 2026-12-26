@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
@@ -231,13 +232,7 @@ func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length 
 	if err := file.Close(); err != nil {
 		return 0, err
 	}
-	dir, err := os.Open(app.stateDir)
-	if err != nil {
-		return 0, err
-	}
-	err = dir.Sync()
-	_ = dir.Close()
-	if err != nil {
+	if err := storage.SyncDir(app.stateDir); err != nil {
 		return 0, err
 	}
 	id, err := app.enqueueBackup(ctx, backupArgs{Action: "import", Upload: filepath.Base(file.Name()), ConfirmSanitised: confirm})

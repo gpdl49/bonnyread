@@ -159,18 +159,7 @@ func Compile(source string) (Template, error) {
 }
 
 // Render substitutes values verbatim in a single pass. Errors return empty output.
-func (t Template) Render(v SearchValues) (string, error) { return t.render(v, nil) }
-
-// RenderEscaped is Render with escape applied to every substituted value,
-// including the current range element and joined categories. Literal template
-// text, string literals, the join separator and the inputs of re_replace are
-// not escaped. A search path uses it so that a value cannot change the URL's
-// structure.
-func (t Template) RenderEscaped(v SearchValues, escape func(string) string) (string, error) {
-	return t.render(v, escape)
-}
-
-func (t Template) render(v SearchValues, escape func(string) string) (string, error) {
+func (t Template) Render(v SearchValues) (string, error) {
 	values := evaluation{SearchValues: v}
 	var out strings.Builder
 	write := func(s string) bool {
@@ -238,9 +227,6 @@ func (t Template) render(v SearchValues, escape func(string) string) (string, er
 			if values.err != nil {
 				return "", values.err
 			}
-			if escape != nil && p.expr.token != "" {
-				s = escape(s)
-			}
 		case joinCategories:
 			if len(v.Categories) > MaxCategories {
 				return "", ErrLimit
@@ -248,9 +234,6 @@ func (t Template) render(v SearchValues, escape func(string) string) (string, er
 			for i, category := range v.Categories {
 				if i > 0 && !write(p.text) {
 					return "", ErrLimit
-				}
-				if escape != nil {
-					category = escape(category)
 				}
 				if !write(category) {
 					return "", ErrLimit

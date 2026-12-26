@@ -44,7 +44,7 @@ func TestWindowsStateDirLockAcrossProcesses(t *testing.T) {
 	reopened.Close()
 }
 
-func TestWindowsSQLiteUsesStatePathAndGatesBackup(t *testing.T) {
+func TestWindowsSQLiteUsesStatePath(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "state # 100%")
 	state, err := Open(t.Context(), directory)
 	if err != nil {
@@ -56,15 +56,6 @@ func TestWindowsSQLiteUsesStatePathAndGatesBackup(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(directory, DatabaseName)); err != nil {
 		t.Fatalf("database was not created at the configured path: %v", err)
-	}
-
-	backupDir := t.TempDir()
-	destination := filepath.Join(backupDir, DatabaseName)
-	if err := state.Backup(t.Context(), destination); !errors.Is(err, errDurableBackupUnsupported) {
-		t.Fatalf("Backup: %v", err)
-	}
-	if entries, err := os.ReadDir(backupDir); err != nil || len(entries) != 0 {
-		t.Fatalf("backup directory changed: %v, %v", entries, err)
 	}
 }
 

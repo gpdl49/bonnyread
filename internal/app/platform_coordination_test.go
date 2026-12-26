@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -18,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
@@ -103,10 +102,14 @@ func TestPlatformConcurrentWorkflowDedupe(t *testing.T) {
 	})
 }
 
-// TestPlatformIndexerScheduleHandover checks that indexer RSS polls run from
-// the platform scheduler: an overdue schedule coalesces into one job, a peer
-// leaves a future schedule alone, and a pending job absorbs a due run while
-// the schedule still advances (PLT-046–050).
+type holdScheduledRSS struct {
+	river.WorkerDefaults[indexerRSSArgs]
+}
+
+func (*holdScheduledRSS) Work(context.Context, *river.Job[indexerRSSArgs]) error {
+	return river.JobSnooze(time.Hour)
+}
+
 func TestPlatformIndexerScheduleHandover(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, config store.DatabaseConfig) {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -119,42 +122,55 @@ func TestPlatformIndexerScheduleHandover(t *testing.T) {
 			two = &App{store: openPlatformPeer(t, ctx, dir, config)}
 			nodes = append(nodes, two)
 		}
-		for i, node := range nodes {
+		for _, node := range nodes {
 			workers := river.NewWorkers()
-			river.AddWorker(workers, &indexerRSSWorker{app: node})
-			river.AddWorker(workers, &indexerCapsWorker{app: node})
+			river.AddWorker(workers, &indexerDispatchWorker{app: node})
+			// Keep the dispatched job pending without any upstream requests.
+			river.AddWorker(workers, &holdScheduledRSS{})
 			if err := node.store.ConfigureQueue(workers); err != nil {
 				t.Fatal(err)
 			}
-			node.scheduler = newScheduler(node.store, fmt.Sprintf("node-%d", i))
 		}
 		enabled := true
-		row, tag, err := one.CreateIndexer(ctx, gen.IndexerCreate{
+		row, _, err := one.CreateIndexer(ctx, gen.IndexerCreate{
 			Name: "Schedule fixture", Driver: "newznab", BaseUrl: "http://127.0.0.1:1", EnableRss: &enabled,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		key := rssScheduleKey(row.Id.String())
-		nextRun := func(node *App) time.Time {
+		schedule := func(node *App) *ent.IndexerSchedule {
 			t.Helper()
-			got, err := node.store.Catalog.Schedule.Get(ctx, key)
+			row, err := node.store.Catalog.IndexerSchedule.Query().Where(indexerschedule.IndexerIDEQ(row.Id.String())).Only(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
-			return time.UnixMilli(got.NextRunAtMs)
+			return row
 		}
 		dispatch := func(node *App, due bool) {
 			t.Helper()
 			if due {
-				if err := node.store.Catalog.Schedule.UpdateOneID(key).
-					SetNextRunAtMs(time.Now().Add(-24 * time.Hour).UnixMilli()).Exec(ctx); err != nil {
+				if err := schedule(node).Update().SetNextAt(time.Now().Add(-24 * time.Hour)).Exec(ctx); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if _, err := node.schedules().Dispatch(ctx); err != nil {
+			job, err := node.store.Queue.Insert(ctx, indexerDispatchArgs{}, nil)
+			if err != nil {
 				t.Fatal(err)
 			}
+			if err := node.store.Queue.Start(ctx); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if err := node.store.Queue.StopAndCancel(stop); err != nil {
+					t.Error(err)
+				}
+			}()
+			waitUntil(t, ctx, func() bool {
+				got, err := node.store.Queue.JobGet(ctx, job.Job.ID)
+				return err == nil && got.State == rivertype.JobStateCompleted
+			})
 		}
 		rssJob := func(node *App) int64 {
 			t.Helper()
@@ -162,40 +178,26 @@ func TestPlatformIndexerScheduleHandover(t *testing.T) {
 			if err != nil || len(jobs.Jobs) != 1 {
 				t.Fatalf("overdue schedule must coalesce to one RSS job: %+v, %v", jobs, err)
 			}
-			var args indexerRSSArgs
-			if err := json.Unmarshal(jobs.Jobs[0].EncodedArgs, &args); err != nil || args.ID != row.Id.String() {
-				t.Fatalf("RSS job args = %s, %v", jobs.Jobs[0].EncodedArgs, err)
-			}
 			return jobs.Jobs[0].ID
 		}
 
 		before := time.Now()
 		dispatch(one, true)
 		firstJob := rssJob(two)
-		next := nextRun(two)
+		next := schedule(two).NextAt
 		if next.Before(before.Add(15*time.Minute)) || next.After(time.Now().Add(18*time.Minute)) {
 			t.Fatalf("next poll %s outside the configured interval plus jitter from dispatch", next)
 		}
 		dispatch(two, false)
-		if after := nextRun(one); !after.Equal(next) {
+		if after := schedule(one).NextAt; !after.Equal(next) {
 			t.Fatalf("peer moved a future schedule from %s to %s", next, after)
 		}
 		dispatch(two, true)
 		if duplicate := rssJob(one); duplicate != firstJob {
 			t.Fatalf("peer replaced the pending RSS job %d with %d", firstJob, duplicate)
 		}
-		if !nextRun(one).After(time.Now()) {
+		if !schedule(one).NextAt.After(time.Now()) {
 			t.Fatal("peer did not advance the due schedule when the pending job absorbed it")
-		}
-
-		// Disabling RSS removes the schedule; deleting the indexer removes
-		// it with its owner.
-		disabled := false
-		if _, _, err := two.UpdateIndexer(ctx, row.Id.String(), tag, gen.IndexerUpdate{EnableRss: &disabled}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := one.store.Catalog.Schedule.Get(ctx, key); !ent.IsNotFound(err) {
-			t.Fatalf("disabled RSS kept its schedule: %v", err)
 		}
 	})
 }

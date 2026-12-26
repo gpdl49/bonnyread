@@ -7,6 +7,8 @@ on:
       - cmd/bonnyread/**
       - internal/service/**
       - internal/localpeer/**
+      - internal/storage/**
+      - internal/backup/**
       - go.mod
       - go.sum
   pull_request:
@@ -15,6 +17,8 @@ on:
       - cmd/bonnyread/**
       - internal/service/**
       - internal/localpeer/**
+      - internal/storage/**
+      - internal/backup/**
       - go.mod
       - go.sum
 concurrency:
@@ -67,7 +71,8 @@ jobs:
         run: |
           BONNYREAD_SERVICE_BINARY="$RUNNER_TEMP/bonnyread" \
             "$RUNNER_TEMP/service-test" -test.run '^TestServiceLifecycle$' -test.v -test.timeout 10m
-      # Windows: an SCM service under NT SERVICE\bonnyread (DEP-033).
+      # Windows: an SCM service under NT SERVICE\bonnyread (DEP-033): the core
+      # goes live, backs up and serves the named pipe.
       - name: Service lifecycle (Windows service)
         if: runner.os == 'Windows'
         shell: bash

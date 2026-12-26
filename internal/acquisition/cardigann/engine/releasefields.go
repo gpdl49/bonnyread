@@ -20,7 +20,6 @@ import (
 var releaseFieldKinds = map[string]string{
 	"title": "text", "download": "text", "details": "text", "category": "text",
 	"size": "size", "date": "date", "seeders": "count", "leechers": "count",
-	"categorydesc": "text", "magnet": "text",
 	"description": "text", "infohash": "text", "author": "text", "booktitle": "text",
 	"publisher": "text", "artist": "text", "album": "text", "label": "text", "track": "text",
 	"grabs": "int", "files": "int", "year": "int",
@@ -34,7 +33,7 @@ var releaseFieldKinds = map[string]string{
 
 // unconvertedReleaseFields are ParseFields names the extractor cannot yet
 // convert.
-var unconvertedReleaseFields = []string{"comments"}
+var unconvertedReleaseFields = []string{"magnet", "comments", "categorydesc"}
 
 // implicitOptionalFields is CardigannBase.OptionalFields: these field keys
 // are optional without optional: true.

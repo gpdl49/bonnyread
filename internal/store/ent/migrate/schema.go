@@ -2326,49 +2326,6 @@ var (
 		Columns:    RootFolderBootstrapsColumns,
 		PrimaryKey: []*schema.Column{RootFolderBootstrapsColumns[0]},
 	}
-	// SchedulesColumns holds the columns for the "schedules" table.
-	SchedulesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString, Size: 255},
-		{Name: "job_kind", Type: field.TypeString},
-		{Name: "args", Type: field.TypeJSON, Nullable: true},
-		{Name: "spec_kind", Type: field.TypeEnum, Enums: []string{"interval", "cron", "manual"}},
-		{Name: "spec", Type: field.TypeString, Default: ""},
-		{Name: "tz", Type: field.TypeString, Default: ""},
-		{Name: "jitter_pct", Type: field.TypeInt, Default: 0},
-		{Name: "enabled", Type: field.TypeBool, Default: true},
-		{Name: "next_run_at_ms", Type: field.TypeInt64, Default: 0},
-		{Name: "last_enqueued_at_ms", Type: field.TypeInt64, Default: 0},
-		{Name: "last_job_id", Type: field.TypeInt64, Nullable: true},
-		{Name: "owner_type", Type: field.TypeString, Default: ""},
-		{Name: "owner_id", Type: field.TypeString, Default: ""},
-		{Name: "node_id", Type: field.TypeString, Default: ""},
-		{Name: "overlap", Type: field.TypeEnum, Enums: []string{"skip", "queue_one"}, Default: "skip"},
-		{Name: "system", Type: field.TypeBool, Default: false},
-		{Name: "overridden", Type: field.TypeBool, Default: false},
-	}
-	// SchedulesTable holds the schema information for the "schedules" table.
-	SchedulesTable = &schema.Table{
-		Name:       "schedules",
-		Columns:    SchedulesColumns,
-		PrimaryKey: []*schema.Column{SchedulesColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "schedule_enabled_next_run_at_ms",
-				Unique:  false,
-				Columns: []*schema.Column{SchedulesColumns[7], SchedulesColumns[8]},
-			},
-			{
-				Name:    "schedule_owner_type_owner_id",
-				Unique:  false,
-				Columns: []*schema.Column{SchedulesColumns[11], SchedulesColumns[12]},
-			},
-			{
-				Name:    "schedule_node_id",
-				Unique:  false,
-				Columns: []*schema.Column{SchedulesColumns[13]},
-			},
-		},
-	}
 	// SearchesColumns holds the columns for the "searches" table.
 	SearchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3275,7 +3232,6 @@ var (
 		RoleAssignmentsTable,
 		RootFoldersTable,
 		RootFolderBootstrapsTable,
-		SchedulesTable,
 		SearchesTable,
 		SeriesInfosTable,
 		ServersTable,

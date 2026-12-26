@@ -23,7 +23,8 @@ const nzb = `<?xml version="1.0" encoding="UTF-8"?>
 /**
  * Make every RSS schedule due now. The shortest RSS interval is ten minutes,
  * so the test stops Bonnyread, moves the schedule into the past and restarts
- * it; the scheduler loop runs on start and enqueues the poll at once.
+ * it; the dispatcher runs on start and polls the indexer at once. A graceful
+ * stop hands back River leadership, so the restarted process leads at once.
  */
 async function pollRSSNow(stack: Stack) {
   const app = stack['app'];
@@ -34,7 +35,8 @@ async function pollRSSNow(stack: Stack) {
   }
   const db = new DatabaseSync(join(stack.dirs.state, 'bonnyread.sqlite3'));
   try {
-    const moved = db.prepare("UPDATE schedules SET next_run_at_ms = 1 WHERE id LIKE 'rss:indexer:%'").run();
+    // Keep the stored datetime format; only the year moves into the past.
+    const moved = db.prepare("UPDATE indexer_schedules SET next_at = '2000' || substr(next_at, 5)").run();
     expect(moved.changes).toBe(1);
   } finally {
     db.close();

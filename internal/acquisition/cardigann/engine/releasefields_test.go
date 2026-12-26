@@ -275,7 +275,8 @@ func TestReleaseFieldSemantics(t *testing.T) {
 		{"named intermediate binds .Result", "    title_raw: {selector: t}\n    details: {text: '/x/{{ .Result.title_raw }}'}\n",
 			`{"r":[{"t":"a","d":"/1"}]}`, "a [] 0 map[]", ""},
 		{"banner is an implicitly optional intermediate", "    banner: {selector: b}\n", `{"r":[{"t":"a","d":"/1"}]}`, "a [] 0 map[]", ""},
-		{"comments stays unsupported", "    comments: {selector: m}\n", `{"r":[]}`, "", "unsupported-fields"},
+		{"magnet stays unsupported", "    magnet: {selector: m}\n", `{"r":[]}`, "", "unsupported-fields"},
+		{"categorydesc stays unsupported", "    categorydesc: {selector: m}\n", `{"r":[]}`, "", "unsupported-fields"},
 		{"field-name modifier stays unsupported", "    description|append: {selector: m}\n", `{"r":[]}`, "", "unsupported-field-modifier"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

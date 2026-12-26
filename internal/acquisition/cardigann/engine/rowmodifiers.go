@@ -70,7 +70,7 @@ func compileRows(rows *yaml.Node, isHTML bool) (rowsBlock, string) {
 			r.after, kind = compileAfter(value)
 		case name == "count" && !isHTML:
 			var f releaseField
-			f, r.filters, kind = compileField("count", value, "json", maxReleaseFilters)
+			f, r.filters, kind = compileField("count", value, false, maxReleaseFilters)
 			r.count = &f
 		case name == "missingAttributeEqualsNoResults" && !isHTML:
 			if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!bool" || value.Decode(&r.missingNoResults) != nil {

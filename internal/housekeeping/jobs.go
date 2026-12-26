@@ -13,10 +13,7 @@ import (
 )
 
 const (
-	// ParentKind is the daily housekeeping parent job. The platform
-	// scheduler enqueues it from the system schedule (PLT-046, PLT-107).
-	ParentKind = "housekeeping.run"
-	parentKind = ParentKind
+	parentKind = "housekeeping.run"
 	taskKind   = "housekeeping.task"
 )
 
@@ -117,6 +114,25 @@ func dailyUnique() river.UniqueOpts {
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
 		rivertype.JobStateScheduled, rivertype.JobStateRetryable,
 	}}
+}
+
+// dailyAt schedules once per day at a fixed UTC time.
+type dailyAt struct{ hour, minute int }
+
+func (d dailyAt) Next(current time.Time) time.Time {
+	current = current.UTC()
+	next := time.Date(current.Year(), current.Month(), current.Day(), d.hour, d.minute, 0, 0, time.UTC)
+	if !next.After(current) {
+		next = next.AddDate(0, 0, 1)
+	}
+	return next
+}
+
+// PeriodicJob returns the daily housekeeping parent schedule (PLT-107).
+func (service *Service) PeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(dailyAt{hour: 4, minute: 15}, func() (river.JobArgs, *river.InsertOpts) {
+		return parentArgs{}, &river.InsertOpts{Priority: 4, UniqueOpts: dailyUnique()}
+	}, &river.PeriodicJobOpts{ID: parentKind, RunOnStart: false})
 }
 
 // EnqueueParent inserts a housekeeping parent job immediately (tests).

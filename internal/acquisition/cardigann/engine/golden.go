@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,10 +45,6 @@ type goldenCase struct {
 	// categories maps site category ids to Newznab ids at runtime. When nil,
 	// as in the golden lanes, the category field must already be numeric.
 	categories map[string][]int
-	// categoryDescs maps lowercased category descriptions to Newznab ids.
-	categoryDescs map[string][]int
-	// publicMagnets builds a magnet from an infohash alone (public sites).
-	publicMagnets bool
 }
 
 type fixtureResult struct {
@@ -116,7 +111,7 @@ func checkCase(root *yaml.Node, c goldenCase) string {
 	if !isString(rawPath) {
 		return "search-path"
 	}
-	renderedPath, err := renderPath(rawPath.Value, c.Values, stringValue(field(root, "encoding")))
+	renderedPath, err := renderText(rawPath.Value, c.Values)
 	if err != nil {
 		return "path-" + templateError(err)
 	}
@@ -202,47 +197,25 @@ func inputScalar(node *yaml.Node) bool {
 	return false
 }
 
-// responseFormat returns "json", "xml" or "html" for a search path, or empty
-// text for an unsupported response block. A v11 path without a response block
-// is parsed as HTML; the schema allows only json and xml as explicit types,
-// each with an optional noResultsMessage.
+// responseFormat returns "json" or "html" for a search path, or empty text
+// for an unsupported response block. A v11 path without a response block is
+// parsed as HTML; the schema allows only json and xml as explicit types.
 func responseFormat(path *yaml.Node) string {
 	response := field(path, "response")
 	if response == nil {
 		return "html"
 	}
-	if message := field(response, "noResultsMessage"); onlyKeys(response, "type", "noResultsMessage") &&
-		(message == nil || isString(message)) {
-		if t := stringValue(field(response, "type")); t == "json" || t == "xml" {
-			return t
-		}
+	if onlyKeys(response, "type") && stringValue(field(response, "type")) == "json" {
+		return "json"
 	}
 	return ""
-}
-
-// noResults reports whether body is the path's noResultsMessage response: it
-// contains the message, or both are blank.
-func noResults(search *yaml.Node, index int, body string) bool {
-	paths := field(search, "paths")
-	if paths == nil || paths.Kind != yaml.SequenceNode || index < 0 || index >= len(paths.Content) {
-		return false
-	}
-	message := field(field(paths.Content[index], "response"), "noResultsMessage")
-	if !isString(message) {
-		return false
-	}
-	if strings.TrimSpace(message.Value) == "" {
-		return strings.TrimSpace(body) == ""
-	}
-	return strings.Contains(body, message.Value)
 }
 
 func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisition.Release, string) {
 	if field(search, "preprocessingfilters") != nil {
 		return nil, "unsupported-preprocessing"
 	}
-	// XML rows and fields are selected with CSS, as HTML ones are.
-	isHTML := format != "json"
+	isHTML := format == "html"
 	rows, kind := compileRows(field(search, "rows"), isHTML)
 	if kind != "" {
 		return nil, kind
@@ -251,7 +224,7 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	if fields == nil || fields.Kind != yaml.MappingNode {
 		return nil, "unsupported-fields"
 	}
-	selectors, kind := compileFields(fields, format, maxReleaseFilters-rows.filters)
+	selectors, kind := compileFields(fields, isHTML, maxReleaseFilters-rows.filters)
 	if kind != "" {
 		return nil, kind
 	}
@@ -271,20 +244,11 @@ func extractReleases(search *yaml.Node, c goldenCase, format string) ([]acquisit
 	if len(c.Body) > maxBodyBytes {
 		return nil, "response-limit"
 	}
-	var text string
-	if !isHTML {
-		text = string(c.Body)
-	} else if json.Unmarshal(c.Body, &text) != nil {
-		return nil, "response-html"
-	}
-	if noResults(search, c.PathIndex, text) {
-		return []acquisition.Release{}, ""
-	}
 	filterDeadline := time.Now().Add(releaseFilterBudget)
 	now := newClock(c.Now)
 	var source responseRows
 	if isHTML {
-		source, kind = parseMarkupRows(c.Body, rows, format)
+		source, kind = parseHTMLRows(c.Body, rows)
 	} else {
 		source, kind = parseJSONRows(c.Body, rows, c.Values, filterDeadline, now)
 	}
@@ -327,11 +291,11 @@ rowsLoop:
 			}
 			extracted[f.name], values.Result[f.name] = result, result
 		}
-		if isHTML && (strings.TrimSpace(extracted["title"]) == "" || downloadOf(extracted, c.publicMagnets) == "") {
+		if isHTML && (strings.TrimSpace(extracted["title"]) == "" || strings.TrimSpace(extracted["download"]) == "") {
 			// HTML rows without a title or download value are not Releases.
 			continue
 		}
-		release, ok := toRelease(base, extracted, typed, c)
+		release, ok := toRelease(base, extracted, typed, c.categories)
 		if !ok {
 			return nil, "invalid-release"
 		}
@@ -684,26 +648,21 @@ type htmlRows struct {
 	rows    []*html.Node
 }
 
-// parseMarkupRows decodes an HTML or XML fixture body, which the case
-// supplies as a JSON string, selects its rows and merges each row with the
-// following rows.after rows.
-func parseMarkupRows(body json.RawMessage, rows rowsBlock, format string) (responseRows, string) {
+// parseHTMLRows decodes an HTML fixture body, which the case supplies as a
+// JSON string, selects its rows and merges each row with the following
+// rows.after rows.
+func parseHTMLRows(body json.RawMessage, rows rowsBlock) (responseRows, string) {
 	var text string
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if dec.Decode(&text) != nil || dec.Decode(new(any)) != io.EOF {
 		return nil, "response-html"
 	}
-	selector, ok := compileSelectorCSS(rows.selector, format == "xml")
+	selector, ok := compileCSS(rows.selector)
 	if !ok {
 		return nil, "unsupported-selector"
 	}
-	var doc *html.Node
-	if format == "xml" {
-		var kind string
-		if doc, kind = parseXMLBounded(text); kind != "" {
-			return nil, kind
-		}
-	} else if doc, ok = parseHTMLBounded(text); !ok {
+	doc, ok := parseHTMLBounded(text)
+	if !ok {
 		return nil, "response-limit"
 	}
 	r := htmlRows{matcher: &cssMatcher{}}
@@ -824,7 +783,7 @@ type fieldCase struct {
 
 const maxFieldCases = 64
 
-func compileFields(fields *yaml.Node, format string, remainingFilters int) ([]releaseField, string) {
+func compileFields(fields *yaml.Node, isHTML bool, remainingFilters int) ([]releaseField, string) {
 	var result []releaseField
 	seen := map[string]bool{}
 	for i := 0; i < len(fields.Content); i += 2 {
@@ -837,7 +796,7 @@ func compileFields(fields *yaml.Node, format string, remainingFilters int) ([]re
 			return nil, kind
 		}
 		seen[key.Value] = true
-		f, n, kind := compileField(key.Value, value, format, remainingFilters)
+		f, n, kind := compileField(key.Value, value, isHTML, remainingFilters)
 		if kind != "" {
 			return nil, kind
 		}
@@ -849,8 +808,7 @@ func compileFields(fields *yaml.Node, format string, remainingFilters int) ([]re
 
 // compileField compiles one selector block and reports the number of filters
 // it uses.
-func compileField(name string, value *yaml.Node, format string, remainingFilters int) (releaseField, int, string) {
-	isHTML := format != "json"
+func compileField(name string, value *yaml.Node, isHTML bool, remainingFilters int) (releaseField, int, string) {
 	keys := []string{"selector", "text", "filters", "optional", "default", "case"}
 	if isHTML {
 		keys = append(keys, "attribute", "remove")
@@ -870,7 +828,7 @@ func compileField(name string, value *yaml.Node, format string, remainingFilters
 		return releaseField{}, 0, kind
 	}
 	f := releaseField{name: name, filters: filters}
-	if kind := compileModifiers(&f, value, format); kind != "" {
+	if kind := compileModifiers(&f, value, isHTML); kind != "" {
 		return releaseField{}, 0, kind
 	}
 	// CardigannBase.OptionalFields are optional without optional: true.
@@ -882,7 +840,7 @@ func compileField(name string, value *yaml.Node, format string, remainingFilters
 		}
 		f.text = &tmpl
 	} else if isHTML {
-		if kind := compileHTMLField(&f, selector, attribute, remove, format == "xml"); kind != "" {
+		if kind := compileHTMLField(&f, selector, attribute, remove); kind != "" {
 			return releaseField{}, 0, kind
 		}
 	} else if selector != nil {
@@ -897,7 +855,7 @@ func compileField(name string, value *yaml.Node, format string, remainingFilters
 
 // compileModifiers compiles the optional, default and case modifiers of a
 // selector block.
-func compileModifiers(f *releaseField, value *yaml.Node, format string) string {
+func compileModifiers(f *releaseField, value *yaml.Node, isHTML bool) string {
 	if node := field(value, "optional"); node != nil {
 		if node.Kind != yaml.ScalarNode || node.ShortTag() != "!!bool" || node.Decode(&f.optional) != nil {
 			return "unsupported-field"
@@ -930,9 +888,9 @@ func compileModifiers(f *releaseField, value *yaml.Node, format string) string {
 		if c.value, kind = compileScalarTemplate(node.Content[i+1]); kind != "" {
 			return kind
 		}
-		if format != "json" {
+		if isHTML {
 			var ok bool
-			if c.css, ok = compileSelectorCSS(key.Value, format == "xml"); !ok {
+			if c.css, ok = compileCSS(key.Value); !ok {
 				return "unsupported-selector"
 			}
 		}
@@ -959,13 +917,13 @@ func compileScalarTemplate(node *yaml.Node) (cardigann.Template, string) {
 	return tmpl, ""
 }
 
-func compileHTMLField(f *releaseField, selector, attribute, remove *yaml.Node, xml bool) string {
+func compileHTMLField(f *releaseField, selector, attribute, remove *yaml.Node) string {
 	var ok bool
 	if selector != nil {
 		if !isString(selector) {
 			return "unsupported-field"
 		}
-		if f.css, ok = compileSelectorCSS(selector.Value, xml); !ok {
+		if f.css, ok = compileCSS(selector.Value); !ok {
 			return "unsupported-selector"
 		}
 	}
@@ -973,17 +931,14 @@ func compileHTMLField(f *releaseField, selector, attribute, remove *yaml.Node, x
 		if !isString(remove) {
 			return "unsupported-field"
 		}
-		if f.remove, ok = compileSelectorCSS(remove.Value, xml); !ok {
+		if f.remove, ok = compileCSS(remove.Value); !ok {
 			return "unsupported-selector"
 		}
 	}
 	if attribute != nil {
 		// HTML attribute names are ASCII case-insensitive and the parser
 		// lowercases them.
-		f.attribute = stringValue(attribute)
-		if !xml {
-			f.attribute = strings.ToLower(f.attribute)
-		}
+		f.attribute = strings.ToLower(stringValue(attribute))
 		if f.attribute == "" || strings.ContainsAny(f.attribute, "{} \t\r\n\f=\"'<>/") {
 			return "unsupported-field"
 		}
@@ -1081,21 +1036,13 @@ func isHTTP(u *url.URL) bool {
 	return (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil
 }
 
-func toRelease(base *url.URL, fields map[string]string, typed typedFields, c goldenCase) (acquisition.Release, bool) {
-	raw := downloadOf(fields, c.publicMagnets)
-	download, err := base.Parse(raw)
+func toRelease(base *url.URL, fields map[string]string, typed typedFields, categories map[string][]int) (acquisition.Release, bool) {
+	download, err := base.Parse(fields["download"])
 	title := strings.TrimSpace(fields["title"])
-	if title == "" || raw == "" || err != nil || !isHTTP(download) && !isMagnet(download.String()) {
+	if title == "" || strings.TrimSpace(fields["download"]) == "" || err != nil || !isHTTP(download) {
 		return acquisition.Release{}, false
 	}
 	guid := download.String()
-	if isMagnet(guid) {
-		// Tracker URLs in a magnet can carry a passkey; identify the release
-		// by its hash alone.
-		if xt := download.Query().Get("xt"); xt != "" {
-			guid = "magnet:?xt=" + xt
-		}
-	}
 	if details, ok := fields["details"]; ok {
 		u, err := base.Parse(details)
 		if strings.TrimSpace(details) == "" || err != nil || !isHTTP(u) {
@@ -1110,23 +1057,16 @@ func toRelease(base *url.URL, fields map[string]string, typed typedFields, c gol
 	if typed.size != nil {
 		r.Size = *typed.size
 	}
-	if value, ok := fields["category"]; ok && c.categories != nil {
+	if value, ok := fields["category"]; ok && categories != nil {
 		// An unmapped site category leaves the release uncategorised, as
 		// Cardigann does.
-		r.Categories = slices.Clone(c.categories[strings.TrimSpace(value)])
+		r.Categories = slices.Clone(categories[strings.TrimSpace(value)])
 	} else if ok {
 		category, err := strconv.Atoi(value)
 		if err != nil || category <= 0 {
 			return acquisition.Release{}, false
 		}
 		r.Categories = []int{category}
-	}
-	if value, ok := fields["categorydesc"]; ok {
-		for _, id := range c.categoryDescs[strings.ToLower(strings.TrimSpace(value))] {
-			if !slices.Contains(r.Categories, id) {
-				r.Categories = append(r.Categories, id)
-			}
-		}
 	}
 	if typed.date != nil {
 		r.PublishedAt = *typed.date
@@ -1136,12 +1076,6 @@ func toRelease(base *url.URL, fields map[string]string, typed typedFields, c gol
 			r.Attributes = map[string]string{}
 		}
 		r.Attributes[name] = value
-	}
-	if magnet := strings.TrimSpace(fields["magnet"]); isMagnet(magnet) && magnet != r.Download {
-		if r.Attributes == nil {
-			r.Attributes = map[string]string{}
-		}
-		r.Attributes["magneturl"] = magnet
 	}
 	for _, name := range []string{"seeders", "leechers"} {
 		if value, ok := fields[name]; ok {
@@ -1156,24 +1090,4 @@ func toRelease(base *url.URL, fields map[string]string, typed typedFields, c gol
 		}
 	}
 	return r, true
-}
-
-func isMagnet(s string) bool { return len(s) > 8 && strings.EqualFold(s[:8], "magnet:?") }
-
-var infohashPattern = regexp.MustCompile(`^(?:[0-9A-Fa-f]{40}|[A-Za-z2-7]{32})$`)
-
-// downloadOf is the link a row is grabbed by: the download field, else a
-// magnet field, else on a public site a magnet built from the infohash. It is
-// empty when the row has none.
-func downloadOf(fields map[string]string, publicMagnets bool) string {
-	if download := strings.TrimSpace(fields["download"]); download != "" {
-		return fields["download"]
-	}
-	if magnet := strings.TrimSpace(fields["magnet"]); magnet != "" {
-		return magnet
-	}
-	if hash := strings.TrimSpace(fields["infohash"]); publicMagnets && infohashPattern.MatchString(hash) {
-		return "magnet:?xt=urn:btih:" + hash + "&dn=" + url.QueryEscape(strings.TrimSpace(fields["title"]))
-	}
-	return ""
 }

@@ -26,7 +26,7 @@ func TestNewPlanDefaults(t *testing.T) {
 		{"linux user xdg", Platform{OS: "linux", Home: "/home/ada", XDGDataHome: "/data/ada"}, ScopeUser, "/data/ada/bonnyread", "", "", true},
 		{"macOS agent (OPN-023)", darwin, "", "/Users/ada/Library/Application Support/bonnyread", "", "", true},
 		{"macOS daemon", darwin, ScopeSystem, "/Library/Application Support/bonnyread", "_bonnyread", "default", false},
-		{"windows", windows, "", `C:\ProgramData\bonnyread`, `NT SERVICE\bonnyread`, "", false},
+		{"windows", windows, "", `C:\ProgramData\bonnyread`, `NT SERVICE\bonnyread`, `\\.\pipe\bonnyread`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := NewPlan(tc.platform, Options{Scope: tc.scope, Executable: "/opt/bonnyread/bonnyread"})
@@ -131,7 +131,6 @@ func TestNewPlanRejects(t *testing.T) {
 		"duplicate env":         {linux, Options{Env: []string{"A=1", "A=2"}, Executable: exe}, "twice"},
 		"line break in env":     {darwin, Options{Env: []string{"A=1\n2"}, Executable: exe}, "line break"},
 		"grant in user scope":   {linux, Options{Scope: ScopeUser, GrantPairing: []string{"ada"}, Executable: exe}, "only a system service"},
-		"grant on Windows":      {windows, Options{GrantPairing: []string{"ada"}, Executable: exe}, "not available on Windows yet"},
 		"grant on macOS":        {darwin, Options{Scope: ScopeSystem, GrantPairing: []string{"ada"}, Executable: exe}, "bonnyread group"},
 		"grant with comma":      {linux, Options{GrantPairing: []string{"a,b"}, Executable: exe}, "not a valid OS user"},
 		"missing executable":    {linux, Options{}, "executable"},
@@ -161,5 +160,16 @@ func TestControlConfig(t *testing.T) {
 	}
 	if _, err := ControlConfig(linux, "other"); err == nil {
 		t.Fatal("unknown scope accepted")
+	}
+}
+
+func TestWindowsGrantPairing(t *testing.T) {
+	plan, err := NewPlan(windows, Options{GrantPairing: []string{"S-1-5-21-1-2-3-1001"}, Executable: `C:\Program Files\bonnyread\bonnyread.exe`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := plan.Config.EnvVars
+	if env["LOCAL_ENDPOINT"] != WindowsLocalEndpoint || env["LOCAL_PAIRING_PRINCIPALS"] != "S-1-5-21-1-2-3-1001" {
+		t.Fatalf("env %v", env)
 	}
 }

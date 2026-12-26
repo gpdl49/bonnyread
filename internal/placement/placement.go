@@ -88,20 +88,11 @@ func Open(downloads, library string) (*Roots, error) {
 	return roots, nil
 }
 
-// Close releases the open roots. A nil or zero Roots holds none, so callers
-// may close the result of a failed or partial setup.
 func (roots *Roots) Close() error {
-	if roots == nil {
-		return nil
+	if roots.library == nil {
+		return roots.downloads.Close()
 	}
-	var err error
-	if roots.downloads != nil {
-		err = roots.downloads.Close()
-	}
-	if roots.library != nil {
-		err = errors.Join(err, roots.library.Close())
-	}
-	return err
+	return errors.Join(roots.downloads.Close(), roots.library.Close())
 }
 
 func canonicalDirectory(name string) (string, error) {

@@ -14,9 +14,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Supported gates application startup until the Windows transport and client
-// authentication have been verified on Windows.
-const Supported = false
+// Supported reports that the named-pipe transport is enabled. Native evidence:
+// the Windows local pairing transport workflow (DACL, first-instance name,
+// client token identity, administrator policy) and the Service workflow, which
+// reaches the pipe of a core running as NT SERVICE\bonnyread.
+const Supported = true
 
 const pipePrefix = `\\.\pipe\`
 
