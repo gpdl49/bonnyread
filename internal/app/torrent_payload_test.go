@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
@@ -25,7 +26,7 @@ func TestTorrentAddUsesTypedPayloads(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	client := torrentDownloadClient{transport: webAPIDownloader{transport}, root: root}
+	client := torrentDownloadClient{adapter: dlclient.TorrentAdapter{Transport: webAPIDownloader{transport}, Root: root, Category: qbittorrent.Category}}
 	ctx := context.Background()
 
 	magnet := "MAGNET:?xt=urn:btih:" + qbtest.Hash + "&tr=https%3A%2F%2Ftracker.example%2Fannounce%3Fpasskey%3Dsynthetic"

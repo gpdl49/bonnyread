@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
@@ -411,15 +412,16 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	var clientTarget string
 	var obligation *model.SeedObligation
 	if candidate.Protocol == model.ProtocolTorrent {
-		settings, err := readTorrentSettings(ctx, tx.Catalog)
+		// Client selection (DLD-023) orders the torrent clients.
+		clients, err := selectDownloadClients(ctx, tx.Catalog, candidate.Protocol, dlclient.Routing{})
 		if err != nil {
 			return nil, nil, err
 		}
-		if !hasTorrentCredentials(settings) {
+		if len(clients) == 0 {
 			return nil, nil, errTorrentNotConfigured
 		}
-		clientTarget = torrentTarget(torrentConfig(settings))
-		captured := captureSeedObligation(candidate.Seed, settings)
+		clientTarget = clients[0].target
+		captured := captureSeedObligation(candidate.Seed, clients[0].settings)
 		obligation = &captured
 	}
 	// The blocklist may have grown since the search was evaluated (EVL-058).
