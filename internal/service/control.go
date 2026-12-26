@@ -29,6 +29,12 @@ func Install(plan Plan) error {
 	if err := os.MkdirAll(plan.DataDir, 0o750); err != nil {
 		return fmt.Errorf("create data directory: %w", err)
 	}
+	// A log directory inside the data directory is granted with it.
+	if logs, ok := plan.Config.Option["LogDirectory"].(string); ok && plan.Scope == ScopeSystem {
+		if err := os.MkdirAll(logs, 0o750); err != nil {
+			return fmt.Errorf("create log directory: %w", err)
+		}
+	}
 	if plan.Scope == ScopeSystem {
 		if err := grantDataDir(plan.DataDir, plan.Account); err != nil {
 			return fmt.Errorf("grant %s access to %s: %w", plan.Account, plan.DataDir, err)

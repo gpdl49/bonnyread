@@ -179,9 +179,15 @@ func NewPlan(p Platform, o Options) (Plan, error) {
 		options["UserService"] = scope == ScopeUser
 		options["KeepAlive"] = true
 		options["RunAtLoad"] = true
-		if scope == ScopeUser && p.Home != "" {
+		switch {
+		case scope == ScopeUser && p.Home != "":
 			// Instead of the home directory itself.
 			options["LogDirectory"] = path.Join(p.Home, "Library/Logs")
+		case scope == ScopeSystem:
+			// launchd opens StandardOutPath and StandardErrorPath as the
+			// job's UserName, so the default /var/log makes every spawn fail
+			// with EACCES. Install hands <data>/logs to the service account.
+			options["LogDirectory"] = join(p, data, "logs")
 		}
 	}
 
