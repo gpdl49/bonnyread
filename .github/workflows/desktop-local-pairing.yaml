@@ -18,7 +18,10 @@ on:
       - cmd/bonnyread/**
       - web/**
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Pull requests share one group per PR and cancel superseded runs. Pushes to
+  # main get one group per commit: a group keeps only one pending run, so a
+  # per-ref group dropped every queued main run behind a newer one.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
