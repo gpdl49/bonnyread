@@ -1540,6 +1540,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/download-client/path-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the remote path mappings of the download clients */
+        get: operations["getDownloadPathMappings"];
+        /**
+         * Replace the remote path mappings of the download clients
+         * @description Replaces every mapping (05-downloads DLD-024). A mapping translates a path prefix as the client sees it into the prefix that every Bonnyread node sees; the longest prefix wins. Observations are mapped when they are ingested and save paths inversely when they are sent. The change is audited as `download_path_mappings.updated`.
+         */
+        put: operations["replaceDownloadPathMappings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/identity": {
         parameters: {
             query?: never;
@@ -5449,6 +5470,22 @@ export interface components {
              */
             seedPollSeconds: number;
         };
+        DownloadPathMappings: {
+            /** @description At most 32 mappings per client. Within a client, remote and local prefixes must each be unique. */
+            items: components["schemas"]["DownloadPathMapping"][];
+        };
+        /** @description One remote path mapping (05-downloads DLD-024). Paths that no mapping covers are sent and read unchanged. */
+        DownloadPathMapping: {
+            /**
+             * @description `torrent` is the movie torrent client (not the blackhole, which runs on this node); `nzbfast` is the Usenet client.
+             * @enum {string}
+             */
+            client: "torrent" | "nzbfast";
+            /** @description An absolute POSIX path as the client reports and accepts it, for example `/downloads`. */
+            remotePrefix: string;
+            /** @description The absolute path where every Bonnyread node sees the same directory. */
+            localPrefix: string;
+        };
         TorrentClientTest: {
             /** @description The qBittorrent WebAPI version, or the daemon version in the `transmission`, `deluge` and `rtorrent` modes. */
             webApiVersion: string;
@@ -8512,6 +8549,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TorrentClientTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDownloadPathMappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved mappings, ordered by client and position. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPathMappings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceDownloadPathMappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadPathMappings"];
+            };
+        };
+        responses: {
+            /** @description Saved mappings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPathMappings"];
                 };
             };
             default: components["responses"]["Problem"];

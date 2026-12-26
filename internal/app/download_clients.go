@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
+	"github.com/gpdl49/bonnyread/internal/downloads/pathmap"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
@@ -49,6 +50,8 @@ type torrentConnection struct {
 	client torrentDownloader
 	config qbittorrent.Config
 	target string
+	// paths is the key of the remote path mappings the client applies.
+	paths string
 	// blackhole is set in blackhole mode, where client only checks health.
 	blackhole *store.BlackholeBinding
 }
@@ -113,7 +116,14 @@ func (app *App) torrentClient(ctx context.Context) (*torrentConnection, error) {
 		return nil, nil
 	}
 	config := torrentConfig(row)
-	if cached := app.torrent.connection; cached != nil && cached.config == config {
+	var paths pathmap.Map
+	if config.Mode != blackholeMode {
+		// A blackhole runs on this node and needs no mapping.
+		if paths, err = loadPathMap(ctx, app.store.Catalog, pathClientTorrent); err != nil {
+			return nil, err
+		}
+	}
+	if cached := app.torrent.connection; cached != nil && cached.config == config && cached.paths == paths.Key() {
 		return cached, nil
 	}
 	app.torrent.close()
@@ -125,8 +135,10 @@ func (app *App) torrentClient(ctx context.Context) (*torrentConnection, error) {
 		client = blackholeDownloader{binding: bound, owner: app.blackholeOwner}
 	} else if client, err = newTorrentDownloader(config, app.downloadDir); err != nil {
 		return nil, err
+	} else {
+		client = withPathMap(client, paths)
 	}
-	connection := &torrentConnection{client: client, config: config, target: torrentTarget(config), blackhole: binding}
+	connection := &torrentConnection{client: client, config: config, target: torrentTarget(config), paths: paths.Key(), blackhole: binding}
 	app.torrent.connection = connection
 	return connection, nil
 }

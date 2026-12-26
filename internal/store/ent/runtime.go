@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -621,6 +622,52 @@ func init() {
 	downloadDescID := downloadFields[0].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	download.IDValidator = downloadDescID.Validators[0].(func(string) error)
+	downloadpathmappingFields := schema.DownloadPathMapping{}.Fields()
+	_ = downloadpathmappingFields
+	// downloadpathmappingDescPosition is the schema descriptor for position field.
+	downloadpathmappingDescPosition := downloadpathmappingFields[2].Descriptor()
+	// downloadpathmapping.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	downloadpathmapping.PositionValidator = downloadpathmappingDescPosition.Validators[0].(func(int) error)
+	// downloadpathmappingDescRemotePrefix is the schema descriptor for remote_prefix field.
+	downloadpathmappingDescRemotePrefix := downloadpathmappingFields[3].Descriptor()
+	// downloadpathmapping.RemotePrefixValidator is a validator for the "remote_prefix" field. It is called by the builders before save.
+	downloadpathmapping.RemotePrefixValidator = func() func(string) error {
+		validators := downloadpathmappingDescRemotePrefix.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(remote_prefix string) error {
+			for _, fn := range fns {
+				if err := fn(remote_prefix); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// downloadpathmappingDescLocalPrefix is the schema descriptor for local_prefix field.
+	downloadpathmappingDescLocalPrefix := downloadpathmappingFields[4].Descriptor()
+	// downloadpathmapping.LocalPrefixValidator is a validator for the "local_prefix" field. It is called by the builders before save.
+	downloadpathmapping.LocalPrefixValidator = func() func(string) error {
+		validators := downloadpathmappingDescLocalPrefix.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(local_prefix string) error {
+			for _, fn := range fns {
+				if err := fn(local_prefix); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// downloadpathmappingDescID is the schema descriptor for id field.
+	downloadpathmappingDescID := downloadpathmappingFields[0].Descriptor()
+	// downloadpathmapping.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	downloadpathmapping.IDValidator = downloadpathmappingDescID.Validators[0].(func(string) error)
 	editionFields := schema.Edition{}.Fields()
 	_ = editionFields
 	// editionDescCreatedAt is the schema descriptor for created_at field.

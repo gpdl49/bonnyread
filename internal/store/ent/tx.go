@@ -54,6 +54,8 @@ type Tx struct {
 	DeviceCredential *DeviceCredentialClient
 	// Download is the client for interacting with the Download builders.
 	Download *DownloadClient
+	// DownloadPathMapping is the client for interacting with the DownloadPathMapping builders.
+	DownloadPathMapping *DownloadPathMappingClient
 	// Edition is the client for interacting with the Edition builders.
 	Edition *EditionClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
@@ -385,6 +387,7 @@ func (tx *Tx) init() {
 	tx.DelaySlot = NewDelaySlotClient(tx.config)
 	tx.DeviceCredential = NewDeviceCredentialClient(tx.config)
 	tx.Download = NewDownloadClient(tx.config)
+	tx.DownloadPathMapping = NewDownloadPathMappingClient(tx.config)
 	tx.Edition = NewEditionClient(tx.config)
 	tx.EgressProxy = NewEgressProxyClient(tx.config)
 	tx.Entity = NewEntityClient(tx.config)

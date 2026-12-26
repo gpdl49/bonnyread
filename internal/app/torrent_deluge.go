@@ -79,7 +79,7 @@ func (c *delugeDownloader) EnsureCategory(ctx context.Context, _ string) error {
 }
 
 func (c *delugeDownloader) Add(ctx context.Context, input qbittorrent.AddRequest) (hash string, err error) {
-	// Deluge receives the POSIX path that this node also uses (DLD-024).
+	// The save path is already mapped to the path Deluge sees (DLD-024).
 	dir := filepath.ToSlash(input.SavePath)
 	err = c.with(ctx, func(s *deluge.Session) error {
 		if input.URL != "" {

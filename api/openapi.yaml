@@ -2201,6 +2201,40 @@ paths:
                 $ref: '#/components/schemas/TorrentClientTest'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/download-client/path-mappings:
+    get:
+      operationId: getDownloadPathMappings
+      summary: Get the remote path mappings of the download clients
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Saved mappings, ordered by client and position.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadPathMappings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceDownloadPathMappings
+      summary: Replace the remote path mappings of the download clients
+      description: Replaces every mapping (05-downloads DLD-024). A mapping translates a path prefix as the client sees it into the prefix that every Bonnyread node sees; the longest prefix wins. Observations are mapped when they are ingested and save paths inversely when they are sent. The change is audited as `download_path_mappings.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadPathMappings'
+      responses:
+        '200':
+          description: Saved mappings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadPathMappings'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/identity:
     get:
       operationId: getIdentitySettings
@@ -11693,6 +11727,43 @@ components:
           minimum: 1
           maximum: 86400
           description: How often a seeding torrent is evaluated.
+    DownloadPathMappings:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/DownloadPathMapping'
+          description: At most 32 mappings per client. Within a client, remote and local prefixes must each be unique.
+    DownloadPathMapping:
+      type: object
+      additionalProperties: false
+      description: One remote path mapping (05-downloads DLD-024). Paths that no mapping covers are sent and read unchanged.
+      required:
+        - client
+        - remotePrefix
+        - localPrefix
+      properties:
+        client:
+          type: string
+          enum:
+            - torrent
+            - nzbfast
+          description: '`torrent` is the movie torrent client (not the blackhole, which runs on this node); `nzbfast` is the Usenet client.'
+        remotePrefix:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: An absolute POSIX path as the client reports and accepts it, for example `/downloads`.
+        localPrefix:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: The absolute path where every Bonnyread node sees the same directory.
     TorrentClientTest:
       type: object
       additionalProperties: false
