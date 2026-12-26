@@ -26,14 +26,16 @@ core_env() {
 		"--env" "BONNYREAD_INDEXER_KEY_FILE=${data}${sep}secrets${sep}indexer" \
 		"--env" "BONNYREAD_NZBFAST_URL=http://127.0.0.1:9" \
 		"--env" "BONNYREAD_NZBFAST_KEY_FILE=${data}${sep}secrets${sep}nzbfast" \
-		"--env" "BONNYREAD_DOWNLOAD_DIR=${data}${sep}downloads" \
-		"--env" "BONNYREAD_LIBRARY_DIR=${data}${sep}library"
+		"--env" "BONNYREAD_DOWNLOAD_DIR=${data}${sep}downloads"
+	# No BONNYREAD_LIBRARY_DIR: a fresh install adds its library in first run
+	# (11-api F1), and Windows cannot verify root separation for a configured
+	# library yet (libraryadoption.ErrUnsupported).
 }
 
 stage_data() {
 	# Synthetic adapter credentials; install hands the tree to the service.
 	local data=$1
-	sudo mkdir -p "$data/secrets" "$data/downloads" "$data/library"
+	sudo mkdir -p "$data/secrets" "$data/downloads"
 	echo synthetic-indexer-key | sudo tee "$data/secrets/indexer" >/dev/null
 	echo synthetic-downloader-key | sudo tee "$data/secrets/nzbfast" >/dev/null
 }
@@ -83,7 +85,7 @@ MINGW* | MSYS* | CYGWIN*)
 	# The runner account is an elevated Administrator, as an installer is.
 	data='C:\ProgramData\bonnyread'
 	install_dir="$(cygpath -u "$PROGRAMFILES")/bonnyread-desktop"
-	mkdir -p "$install_dir" "$(cygpath -u "$data")/secrets" "$(cygpath -u "$data")/downloads" "$(cygpath -u "$data")/library"
+	mkdir -p "$install_dir" "$(cygpath -u "$data")/secrets" "$(cygpath -u "$data")/downloads"
 	cp "$core" "$install_dir/bonnyread.exe"
 	echo synthetic-indexer-key >"$(cygpath -u "$data")/secrets/indexer"
 	echo synthetic-downloader-key >"$(cygpath -u "$data")/secrets/nzbfast"
