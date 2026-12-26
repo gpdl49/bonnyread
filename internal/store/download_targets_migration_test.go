@@ -131,7 +131,7 @@ func TestDownloadTargetsMigrationBackfillsMovieDownloads(t *testing.T) {
 			if got.MediaFileID != nil {
 				file = *got.MediaFileID
 			}
-			if got.DownloadID != w.download || got.ItemID != w.item || got.SlotDefinitionID != "movie-hd" || got.Outcome != w.outcome || file != w.file {
+			if got.DownloadID != w.download || got.ItemID != w.item || got.ItemSlotID != w.item-80 || got.SlotDefinitionID != "movie-hd" || got.Outcome != w.outcome || file != w.file {
 				t.Errorf("target %d = %+v, want %+v", i, got, w)
 			}
 		}

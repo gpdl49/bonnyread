@@ -21,6 +21,8 @@ const (
 	FieldItemID = "item_id"
 	// FieldSlotDefinitionID holds the string denoting the slot_definition_id field in the database.
 	FieldSlotDefinitionID = "slot_definition_id"
+	// FieldItemSlotID holds the string denoting the item_slot_id field in the database.
+	FieldItemSlotID = "item_slot_id"
 	// FieldOutcome holds the string denoting the outcome field in the database.
 	FieldOutcome = "outcome"
 	// FieldReason holds the string denoting the reason field in the database.
@@ -35,6 +37,8 @@ const (
 	EdgeItem = "item"
 	// EdgeSlotDefinition holds the string denoting the slot_definition edge name in mutations.
 	EdgeSlotDefinition = "slot_definition"
+	// EdgeItemSlot holds the string denoting the item_slot edge name in mutations.
+	EdgeItemSlot = "item_slot"
 	// EdgeMediaFile holds the string denoting the media_file edge name in mutations.
 	EdgeMediaFile = "media_file"
 	// Table holds the table name of the downloadtarget in the database.
@@ -60,6 +64,13 @@ const (
 	SlotDefinitionInverseTable = "slot_definitions"
 	// SlotDefinitionColumn is the table column denoting the slot_definition relation/edge.
 	SlotDefinitionColumn = "slot_definition_id"
+	// ItemSlotTable is the table that holds the item_slot relation/edge.
+	ItemSlotTable = "download_targets"
+	// ItemSlotInverseTable is the table name for the ItemSlot entity.
+	// It exists in this package in order to avoid circular dependency with the "itemslot" package.
+	ItemSlotInverseTable = "item_slots"
+	// ItemSlotColumn is the table column denoting the item_slot relation/edge.
+	ItemSlotColumn = "item_slot_id"
 	// MediaFileTable is the table that holds the media_file relation/edge.
 	MediaFileTable = "download_targets"
 	// MediaFileInverseTable is the table name for the CatalogFile entity.
@@ -75,6 +86,7 @@ var Columns = []string{
 	FieldDownloadID,
 	FieldItemID,
 	FieldSlotDefinitionID,
+	FieldItemSlotID,
 	FieldOutcome,
 	FieldReason,
 	FieldMediaFileID,
@@ -155,6 +167,11 @@ func BySlotDefinitionID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSlotDefinitionID, opts...).ToFunc()
 }
 
+// ByItemSlotID orders the results by the item_slot_id field.
+func ByItemSlotID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldItemSlotID, opts...).ToFunc()
+}
+
 // ByOutcome orders the results by the outcome field.
 func ByOutcome(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOutcome, opts...).ToFunc()
@@ -196,6 +213,13 @@ func BySlotDefinitionField(field string, opts ...sql.OrderTermOption) OrderOptio
 	}
 }
 
+// ByItemSlotField orders the results by item_slot field.
+func ByItemSlotField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newItemSlotStep(), sql.OrderByField(field, opts...))
+	}
+}
+
 // ByMediaFileField orders the results by media_file field.
 func ByMediaFileField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -221,6 +245,13 @@ func newSlotDefinitionStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SlotDefinitionInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, false, SlotDefinitionTable, SlotDefinitionColumn),
+	)
+}
+func newItemSlotStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ItemSlotInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, ItemSlotTable, ItemSlotColumn),
 	)
 }
 func newMediaFileStep() *sqlgraph.Step {

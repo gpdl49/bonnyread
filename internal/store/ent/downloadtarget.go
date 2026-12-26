@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
@@ -27,6 +28,8 @@ type DownloadTarget struct {
 	ItemID int64 `json:"item_id,omitempty"`
 	// SlotDefinitionID holds the value of the "slot_definition_id" field.
 	SlotDefinitionID string `json:"slot_definition_id,omitempty"`
+	// ItemSlotID holds the value of the "item_slot_id" field.
+	ItemSlotID int64 `json:"item_slot_id,omitempty"`
 	// Outcome holds the value of the "outcome" field.
 	Outcome downloadtarget.Outcome `json:"outcome,omitempty"`
 	// Reason holds the value of the "reason" field.
@@ -49,11 +52,13 @@ type DownloadTargetEdges struct {
 	Item *Item `json:"item,omitempty"`
 	// SlotDefinition holds the value of the slot_definition edge.
 	SlotDefinition *SlotDefinition `json:"slot_definition,omitempty"`
+	// ItemSlot holds the value of the item_slot edge.
+	ItemSlot *ItemSlot `json:"item_slot,omitempty"`
 	// MediaFile holds the value of the media_file edge.
 	MediaFile *CatalogFile `json:"media_file,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // DownloadOrErr returns the Download value or an error if the edge
@@ -89,12 +94,23 @@ func (e DownloadTargetEdges) SlotDefinitionOrErr() (*SlotDefinition, error) {
 	return nil, &NotLoadedError{edge: "slot_definition"}
 }
 
+// ItemSlotOrErr returns the ItemSlot value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e DownloadTargetEdges) ItemSlotOrErr() (*ItemSlot, error) {
+	if e.ItemSlot != nil {
+		return e.ItemSlot, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: itemslot.Label}
+	}
+	return nil, &NotLoadedError{edge: "item_slot"}
+}
+
 // MediaFileOrErr returns the MediaFile value or an error if the edge
 // was not loaded in eager-loading, or loaded but was not found.
 func (e DownloadTargetEdges) MediaFileOrErr() (*CatalogFile, error) {
 	if e.MediaFile != nil {
 		return e.MediaFile, nil
-	} else if e.loadedTypes[3] {
+	} else if e.loadedTypes[4] {
 		return nil, &NotFoundError{label: catalogfile.Label}
 	}
 	return nil, &NotLoadedError{edge: "media_file"}
@@ -105,7 +121,7 @@ func (*DownloadTarget) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case downloadtarget.FieldID, downloadtarget.FieldItemID, downloadtarget.FieldMediaFileID:
+		case downloadtarget.FieldID, downloadtarget.FieldItemID, downloadtarget.FieldItemSlotID, downloadtarget.FieldMediaFileID:
 			values[i] = new(sql.NullInt64)
 		case downloadtarget.FieldDownloadID, downloadtarget.FieldSlotDefinitionID, downloadtarget.FieldOutcome, downloadtarget.FieldReason:
 			values[i] = new(sql.NullString)
@@ -149,6 +165,12 @@ func (_m *DownloadTarget) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field slot_definition_id", values[i])
 			} else if value.Valid {
 				_m.SlotDefinitionID = value.String
+			}
+		case downloadtarget.FieldItemSlotID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field item_slot_id", values[i])
+			} else if value.Valid {
+				_m.ItemSlotID = value.Int64
 			}
 		case downloadtarget.FieldOutcome:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -204,6 +226,11 @@ func (_m *DownloadTarget) QuerySlotDefinition() *SlotDefinitionQuery {
 	return NewDownloadTargetClient(_m.config).QuerySlotDefinition(_m)
 }
 
+// QueryItemSlot queries the "item_slot" edge of the DownloadTarget entity.
+func (_m *DownloadTarget) QueryItemSlot() *ItemSlotQuery {
+	return NewDownloadTargetClient(_m.config).QueryItemSlot(_m)
+}
+
 // QueryMediaFile queries the "media_file" edge of the DownloadTarget entity.
 func (_m *DownloadTarget) QueryMediaFile() *CatalogFileQuery {
 	return NewDownloadTargetClient(_m.config).QueryMediaFile(_m)
@@ -240,6 +267,9 @@ func (_m *DownloadTarget) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("slot_definition_id=")
 	builder.WriteString(_m.SlotDefinitionID)
+	builder.WriteString(", ")
+	builder.WriteString("item_slot_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ItemSlotID))
 	builder.WriteString(", ")
 	builder.WriteString("outcome=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Outcome))

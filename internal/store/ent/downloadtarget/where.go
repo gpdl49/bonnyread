@@ -70,6 +70,11 @@ func SlotDefinitionID(v string) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldEQ(FieldSlotDefinitionID, v))
 }
 
+// ItemSlotID applies equality check predicate on the "item_slot_id" field. It's identical to ItemSlotIDEQ.
+func ItemSlotID(v int64) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldItemSlotID, v))
+}
+
 // Reason applies equality check predicate on the "reason" field. It's identical to ReasonEQ.
 func Reason(v string) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldEQ(FieldReason, v))
@@ -233,6 +238,26 @@ func SlotDefinitionIDEqualFold(v string) predicate.DownloadTarget {
 // SlotDefinitionIDContainsFold applies the ContainsFold predicate on the "slot_definition_id" field.
 func SlotDefinitionIDContainsFold(v string) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldContainsFold(FieldSlotDefinitionID, v))
+}
+
+// ItemSlotIDEQ applies the EQ predicate on the "item_slot_id" field.
+func ItemSlotIDEQ(v int64) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldItemSlotID, v))
+}
+
+// ItemSlotIDNEQ applies the NEQ predicate on the "item_slot_id" field.
+func ItemSlotIDNEQ(v int64) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNEQ(FieldItemSlotID, v))
+}
+
+// ItemSlotIDIn applies the In predicate on the "item_slot_id" field.
+func ItemSlotIDIn(vs ...int64) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIn(FieldItemSlotID, vs...))
+}
+
+// ItemSlotIDNotIn applies the NotIn predicate on the "item_slot_id" field.
+func ItemSlotIDNotIn(vs ...int64) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotIn(FieldItemSlotID, vs...))
 }
 
 // OutcomeEQ applies the EQ predicate on the "outcome" field.
@@ -461,6 +486,29 @@ func HasSlotDefinition() predicate.DownloadTarget {
 func HasSlotDefinitionWith(preds ...predicate.SlotDefinition) predicate.DownloadTarget {
 	return predicate.DownloadTarget(func(s *sql.Selector) {
 		step := newSlotDefinitionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasItemSlot applies the HasEdge predicate on the "item_slot" edge.
+func HasItemSlot() predicate.DownloadTarget {
+	return predicate.DownloadTarget(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, ItemSlotTable, ItemSlotColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasItemSlotWith applies the HasEdge predicate on the "item_slot" edge with a given conditions (other predicates).
+func HasItemSlotWith(preds ...predicate.ItemSlot) predicate.DownloadTarget {
+	return predicate.DownloadTarget(func(s *sql.Selector) {
+		step := newItemSlotStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
@@ -29,6 +30,7 @@ type DownloadTargetQuery struct {
 	withDownload       *DownloadQuery
 	withItem           *ItemQuery
 	withSlotDefinition *SlotDefinitionQuery
+	withItemSlot       *ItemSlotQuery
 	withMediaFile      *CatalogFileQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -125,6 +127,28 @@ func (_q *DownloadTargetQuery) QuerySlotDefinition() *SlotDefinitionQuery {
 			sqlgraph.From(downloadtarget.Table, downloadtarget.FieldID, selector),
 			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, false, downloadtarget.SlotDefinitionTable, downloadtarget.SlotDefinitionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryItemSlot chains the current query on the "item_slot" edge.
+func (_q *DownloadTargetQuery) QueryItemSlot() *ItemSlotQuery {
+	query := (&ItemSlotClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadtarget.Table, downloadtarget.FieldID, selector),
+			sqlgraph.To(itemslot.Table, itemslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, downloadtarget.ItemSlotTable, downloadtarget.ItemSlotColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -349,6 +373,7 @@ func (_q *DownloadTargetQuery) Clone() *DownloadTargetQuery {
 		withDownload:       _q.withDownload.Clone(),
 		withItem:           _q.withItem.Clone(),
 		withSlotDefinition: _q.withSlotDefinition.Clone(),
+		withItemSlot:       _q.withItemSlot.Clone(),
 		withMediaFile:      _q.withMediaFile.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
@@ -386,6 +411,17 @@ func (_q *DownloadTargetQuery) WithSlotDefinition(opts ...func(*SlotDefinitionQu
 		opt(query)
 	}
 	_q.withSlotDefinition = query
+	return _q
+}
+
+// WithItemSlot tells the query-builder to eager-load the nodes that are connected to
+// the "item_slot" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DownloadTargetQuery) WithItemSlot(opts ...func(*ItemSlotQuery)) *DownloadTargetQuery {
+	query := (&ItemSlotClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withItemSlot = query
 	return _q
 }
 
@@ -478,10 +514,11 @@ func (_q *DownloadTargetQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	var (
 		nodes       = []*DownloadTarget{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withDownload != nil,
 			_q.withItem != nil,
 			_q.withSlotDefinition != nil,
+			_q.withItemSlot != nil,
 			_q.withMediaFile != nil,
 		}
 	)
@@ -518,6 +555,12 @@ func (_q *DownloadTargetQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	if query := _q.withSlotDefinition; query != nil {
 		if err := _q.loadSlotDefinition(ctx, query, nodes, nil,
 			func(n *DownloadTarget, e *SlotDefinition) { n.Edges.SlotDefinition = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withItemSlot; query != nil {
+		if err := _q.loadItemSlot(ctx, query, nodes, nil,
+			func(n *DownloadTarget, e *ItemSlot) { n.Edges.ItemSlot = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -617,6 +660,35 @@ func (_q *DownloadTargetQuery) loadSlotDefinition(ctx context.Context, query *Sl
 	}
 	return nil
 }
+func (_q *DownloadTargetQuery) loadItemSlot(ctx context.Context, query *ItemSlotQuery, nodes []*DownloadTarget, init func(*DownloadTarget), assign func(*DownloadTarget, *ItemSlot)) error {
+	ids := make([]int64, 0, len(nodes))
+	nodeids := make(map[int64][]*DownloadTarget)
+	for i := range nodes {
+		fk := nodes[i].ItemSlotID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(itemslot.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "item_slot_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 func (_q *DownloadTargetQuery) loadMediaFile(ctx context.Context, query *CatalogFileQuery, nodes []*DownloadTarget, init func(*DownloadTarget), assign func(*DownloadTarget, *CatalogFile)) error {
 	ids := make([]int64, 0, len(nodes))
 	nodeids := make(map[int64][]*DownloadTarget)
@@ -683,6 +755,9 @@ func (_q *DownloadTargetQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withSlotDefinition != nil {
 			_spec.Node.AddColumnOnce(downloadtarget.FieldSlotDefinitionID)
+		}
+		if _q.withItemSlot != nil {
+			_spec.Node.AddColumnOnce(downloadtarget.FieldItemSlotID)
 		}
 		if _q.withMediaFile != nil {
 			_spec.Node.AddColumnOnce(downloadtarget.FieldMediaFileID)

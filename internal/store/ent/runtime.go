@@ -680,11 +680,11 @@ func init() {
 	// downloadtarget.SlotDefinitionIDValidator is a validator for the "slot_definition_id" field. It is called by the builders before save.
 	downloadtarget.SlotDefinitionIDValidator = downloadtargetDescSlotDefinitionID.Validators[0].(func(string) error)
 	// downloadtargetDescReason is the schema descriptor for reason field.
-	downloadtargetDescReason := downloadtargetFields[5].Descriptor()
+	downloadtargetDescReason := downloadtargetFields[6].Descriptor()
 	// downloadtarget.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
 	downloadtarget.ReasonValidator = downloadtargetDescReason.Validators[0].(func(string) error)
 	// downloadtargetDescCreatedAt is the schema descriptor for created_at field.
-	downloadtargetDescCreatedAt := downloadtargetFields[7].Descriptor()
+	downloadtargetDescCreatedAt := downloadtargetFields[8].Descriptor()
 	// downloadtarget.DefaultCreatedAt holds the default value on creation for the created_at field.
 	downloadtarget.DefaultCreatedAt = downloadtargetDescCreatedAt.Default.(func() time.Time)
 	editionFields := schema.Edition{}.Fields()

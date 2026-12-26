@@ -4363,6 +4363,22 @@ func (c *DownloadTargetClient) QuerySlotDefinition(_m *DownloadTarget) *SlotDefi
 	return query
 }
 
+// QueryItemSlot queries the item_slot edge of a DownloadTarget.
+func (c *DownloadTargetClient) QueryItemSlot(_m *DownloadTarget) *ItemSlotQuery {
+	query := (&ItemSlotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadtarget.Table, downloadtarget.FieldID, id),
+			sqlgraph.To(itemslot.Table, itemslot.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, downloadtarget.ItemSlotTable, downloadtarget.ItemSlotColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryMediaFile queries the media_file edge of a DownloadTarget.
 func (c *DownloadTargetClient) QueryMediaFile(_m *DownloadTarget) *CatalogFileQuery {
 	query := (&CatalogFileClient{config: c.config}).Query()

@@ -749,6 +749,7 @@ var (
 		{Name: "download_id", Type: field.TypeString},
 		{Name: "item_id", Type: field.TypeInt64},
 		{Name: "slot_definition_id", Type: field.TypeString},
+		{Name: "item_slot_id", Type: field.TypeInt64},
 		{Name: "media_file_id", Type: field.TypeInt64, Nullable: true},
 	}
 	// DownloadTargetsTable holds the schema information for the "download_targets" table.
@@ -776,8 +777,14 @@ var (
 				OnDelete:   schema.Restrict,
 			},
 			{
-				Symbol:     "download_targets_catalog_files_media_file",
+				Symbol:     "download_targets_item_slots_item_slot",
 				Columns:    []*schema.Column{DownloadTargetsColumns[7]},
+				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "download_targets_catalog_files_media_file",
+				Columns:    []*schema.Column{DownloadTargetsColumns[8]},
 				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -794,9 +801,14 @@ var (
 				Columns: []*schema.Column{DownloadTargetsColumns[5], DownloadTargetsColumns[6], DownloadTargetsColumns[1]},
 			},
 			{
+				Name:    "downloadtarget_item_slot_id_outcome",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadTargetsColumns[7], DownloadTargetsColumns[1]},
+			},
+			{
 				Name:    "downloadtarget_media_file_id",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadTargetsColumns[7]},
+				Columns: []*schema.Column{DownloadTargetsColumns[8]},
 			},
 		},
 	}
@@ -3861,7 +3873,8 @@ func init() {
 	DownloadTargetsTable.ForeignKeys[0].RefTable = DownloadsTable
 	DownloadTargetsTable.ForeignKeys[1].RefTable = ItemsTable
 	DownloadTargetsTable.ForeignKeys[2].RefTable = SlotDefinitionsTable
-	DownloadTargetsTable.ForeignKeys[3].RefTable = CatalogFilesTable
+	DownloadTargetsTable.ForeignKeys[3].RefTable = ItemSlotsTable
+	DownloadTargetsTable.ForeignKeys[4].RefTable = CatalogFilesTable
 	DownloadTargetsTable.Annotation = &entsql.Annotation{}
 	DownloadTargetsTable.Annotation.Checks = map[string]string{
 		"download_target_media_file": "(outcome = 'imported') OR media_file_id IS NULL",

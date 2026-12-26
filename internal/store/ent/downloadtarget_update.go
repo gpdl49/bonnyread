@@ -146,6 +146,9 @@ func (_u *DownloadTargetUpdate) check() error {
 	if _u.mutation.SlotDefinitionCleared() && len(_u.mutation.SlotDefinitionIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "DownloadTarget.slot_definition"`)
 	}
+	if _u.mutation.ItemSlotCleared() && len(_u.mutation.ItemSlotIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DownloadTarget.item_slot"`)
+	}
 	return nil
 }
 
@@ -349,6 +352,9 @@ func (_u *DownloadTargetUpdateOne) check() error {
 	}
 	if _u.mutation.SlotDefinitionCleared() && len(_u.mutation.SlotDefinitionIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "DownloadTarget.slot_definition"`)
+	}
+	if _u.mutation.ItemSlotCleared() && len(_u.mutation.ItemSlotIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DownloadTarget.item_slot"`)
 	}
 	return nil
 }

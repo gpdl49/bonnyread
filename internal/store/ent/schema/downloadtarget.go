@@ -21,6 +21,10 @@ func (DownloadTarget) Fields() []ent.Field {
 		field.String("download_id").NotEmpty().Immutable(),
 		field.Int64("item_id").Immutable(),
 		field.String("slot_definition_id").NotEmpty().Immutable(),
+		// The ItemSlot of (item_id, slot_definition_id). Ent has no composite
+		// foreign keys, so the store writes all three together; they then
+		// agree, because all three are immutable.
+		field.Int64("item_slot_id").Immutable(),
 		field.Enum("outcome").Values("pending", "imported", "not_wanted", "rejected", "skipped", "superseded").Default("pending"),
 		// The typed rejection reason when the outcome is rejected.
 		field.String("reason").NotEmpty().Optional().Nillable(),
@@ -36,6 +40,7 @@ func (DownloadTarget) Edges() []ent.Edge {
 		edge.From("download", Download.Type).Ref("targets").Field("download_id").Unique().Required().Immutable(),
 		edge.To("item", Item.Type).Field("item_id").Unique().Required().Immutable().Annotations(restrict),
 		edge.To("slot_definition", SlotDefinition.Type).Field("slot_definition_id").Unique().Required().Immutable().Annotations(restrict),
+		edge.To("item_slot", ItemSlot.Type).Field("item_slot_id").Unique().Required().Immutable().Annotations(restrict),
 		edge.To("media_file", CatalogFile.Type).Field("media_file_id").Unique().Annotations(entsql.OnDelete(entsql.SetNull)),
 	}
 }
@@ -44,6 +49,7 @@ func (DownloadTarget) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("download_id", "item_id", "slot_definition_id").Unique(),
 		index.Fields("item_id", "slot_definition_id", "outcome"),
+		index.Fields("item_slot_id", "outcome"),
 		index.Fields("media_file_id"),
 	}
 }

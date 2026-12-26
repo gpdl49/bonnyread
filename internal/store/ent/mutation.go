@@ -20514,6 +20514,8 @@ type DownloadTargetMutation struct {
 	cleareditem            bool
 	slot_definition        *string
 	clearedslot_definition bool
+	item_slot              *int64
+	cleareditem_slot       bool
 	media_file             *int64
 	clearedmedia_file      bool
 	done                   bool
@@ -20731,6 +20733,42 @@ func (m *DownloadTargetMutation) OldSlotDefinitionID(ctx context.Context) (v str
 // ResetSlotDefinitionID resets all changes to the "slot_definition_id" field.
 func (m *DownloadTargetMutation) ResetSlotDefinitionID() {
 	m.slot_definition = nil
+}
+
+// SetItemSlotID sets the "item_slot_id" field.
+func (m *DownloadTargetMutation) SetItemSlotID(i int64) {
+	m.item_slot = &i
+}
+
+// ItemSlotID returns the value of the "item_slot_id" field in the mutation.
+func (m *DownloadTargetMutation) ItemSlotID() (r int64, exists bool) {
+	v := m.item_slot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemSlotID returns the old "item_slot_id" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldItemSlotID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemSlotID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemSlotID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemSlotID: %w", err)
+	}
+	return oldValue.ItemSlotID, nil
+}
+
+// ResetItemSlotID resets all changes to the "item_slot_id" field.
+func (m *DownloadTargetMutation) ResetItemSlotID() {
+	m.item_slot = nil
 }
 
 // SetOutcome sets the "outcome" field.
@@ -20984,6 +21022,33 @@ func (m *DownloadTargetMutation) ResetSlotDefinition() {
 	m.clearedslot_definition = false
 }
 
+// ClearItemSlot clears the "item_slot" edge to the ItemSlot entity.
+func (m *DownloadTargetMutation) ClearItemSlot() {
+	m.cleareditem_slot = true
+	m.clearedFields[downloadtarget.FieldItemSlotID] = struct{}{}
+}
+
+// ItemSlotCleared reports if the "item_slot" edge to the ItemSlot entity was cleared.
+func (m *DownloadTargetMutation) ItemSlotCleared() bool {
+	return m.cleareditem_slot
+}
+
+// ItemSlotIDs returns the "item_slot" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemSlotID instead. It exists only for internal usage by the builders.
+func (m *DownloadTargetMutation) ItemSlotIDs() (ids []int64) {
+	if id := m.item_slot; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItemSlot resets all changes to the "item_slot" edge.
+func (m *DownloadTargetMutation) ResetItemSlot() {
+	m.item_slot = nil
+	m.cleareditem_slot = false
+}
+
 // ClearMediaFile clears the "media_file" edge to the CatalogFile entity.
 func (m *DownloadTargetMutation) ClearMediaFile() {
 	m.clearedmedia_file = true
@@ -21045,7 +21110,7 @@ func (m *DownloadTargetMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadTargetMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.download != nil {
 		fields = append(fields, downloadtarget.FieldDownloadID)
 	}
@@ -21054,6 +21119,9 @@ func (m *DownloadTargetMutation) Fields() []string {
 	}
 	if m.slot_definition != nil {
 		fields = append(fields, downloadtarget.FieldSlotDefinitionID)
+	}
+	if m.item_slot != nil {
+		fields = append(fields, downloadtarget.FieldItemSlotID)
 	}
 	if m.outcome != nil {
 		fields = append(fields, downloadtarget.FieldOutcome)
@@ -21081,6 +21149,8 @@ func (m *DownloadTargetMutation) Field(name string) (ent.Value, bool) {
 		return m.ItemID()
 	case downloadtarget.FieldSlotDefinitionID:
 		return m.SlotDefinitionID()
+	case downloadtarget.FieldItemSlotID:
+		return m.ItemSlotID()
 	case downloadtarget.FieldOutcome:
 		return m.Outcome()
 	case downloadtarget.FieldReason:
@@ -21104,6 +21174,8 @@ func (m *DownloadTargetMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldItemID(ctx)
 	case downloadtarget.FieldSlotDefinitionID:
 		return m.OldSlotDefinitionID(ctx)
+	case downloadtarget.FieldItemSlotID:
+		return m.OldItemSlotID(ctx)
 	case downloadtarget.FieldOutcome:
 		return m.OldOutcome(ctx)
 	case downloadtarget.FieldReason:
@@ -21141,6 +21213,13 @@ func (m *DownloadTargetMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSlotDefinitionID(v)
+		return nil
+	case downloadtarget.FieldItemSlotID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemSlotID(v)
 		return nil
 	case downloadtarget.FieldOutcome:
 		v, ok := value.(downloadtarget.Outcome)
@@ -21246,6 +21325,9 @@ func (m *DownloadTargetMutation) ResetField(name string) error {
 	case downloadtarget.FieldSlotDefinitionID:
 		m.ResetSlotDefinitionID()
 		return nil
+	case downloadtarget.FieldItemSlotID:
+		m.ResetItemSlotID()
+		return nil
 	case downloadtarget.FieldOutcome:
 		m.ResetOutcome()
 		return nil
@@ -21264,7 +21346,7 @@ func (m *DownloadTargetMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DownloadTargetMutation) AddedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.download != nil {
 		edges = append(edges, downloadtarget.EdgeDownload)
 	}
@@ -21273,6 +21355,9 @@ func (m *DownloadTargetMutation) AddedEdges() []string {
 	}
 	if m.slot_definition != nil {
 		edges = append(edges, downloadtarget.EdgeSlotDefinition)
+	}
+	if m.item_slot != nil {
+		edges = append(edges, downloadtarget.EdgeItemSlot)
 	}
 	if m.media_file != nil {
 		edges = append(edges, downloadtarget.EdgeMediaFile)
@@ -21296,6 +21381,10 @@ func (m *DownloadTargetMutation) AddedIDs(name string) []ent.Value {
 		if id := m.slot_definition; id != nil {
 			return []ent.Value{*id}
 		}
+	case downloadtarget.EdgeItemSlot:
+		if id := m.item_slot; id != nil {
+			return []ent.Value{*id}
+		}
 	case downloadtarget.EdgeMediaFile:
 		if id := m.media_file; id != nil {
 			return []ent.Value{*id}
@@ -21306,7 +21395,7 @@ func (m *DownloadTargetMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DownloadTargetMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	return edges
 }
 
@@ -21318,7 +21407,7 @@ func (m *DownloadTargetMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DownloadTargetMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.cleareddownload {
 		edges = append(edges, downloadtarget.EdgeDownload)
 	}
@@ -21327,6 +21416,9 @@ func (m *DownloadTargetMutation) ClearedEdges() []string {
 	}
 	if m.clearedslot_definition {
 		edges = append(edges, downloadtarget.EdgeSlotDefinition)
+	}
+	if m.cleareditem_slot {
+		edges = append(edges, downloadtarget.EdgeItemSlot)
 	}
 	if m.clearedmedia_file {
 		edges = append(edges, downloadtarget.EdgeMediaFile)
@@ -21344,6 +21436,8 @@ func (m *DownloadTargetMutation) EdgeCleared(name string) bool {
 		return m.cleareditem
 	case downloadtarget.EdgeSlotDefinition:
 		return m.clearedslot_definition
+	case downloadtarget.EdgeItemSlot:
+		return m.cleareditem_slot
 	case downloadtarget.EdgeMediaFile:
 		return m.clearedmedia_file
 	}
@@ -21362,6 +21456,9 @@ func (m *DownloadTargetMutation) ClearEdge(name string) error {
 		return nil
 	case downloadtarget.EdgeSlotDefinition:
 		m.ClearSlotDefinition()
+		return nil
+	case downloadtarget.EdgeItemSlot:
+		m.ClearItemSlot()
 		return nil
 	case downloadtarget.EdgeMediaFile:
 		m.ClearMediaFile()
@@ -21382,6 +21479,9 @@ func (m *DownloadTargetMutation) ResetEdge(name string) error {
 		return nil
 	case downloadtarget.EdgeSlotDefinition:
 		m.ResetSlotDefinition()
+		return nil
+	case downloadtarget.EdgeItemSlot:
+		m.ResetItemSlot()
 		return nil
 	case downloadtarget.EdgeMediaFile:
 		m.ResetMediaFile()

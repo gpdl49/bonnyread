@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
@@ -39,6 +40,12 @@ func (_c *DownloadTargetCreate) SetItemID(v int64) *DownloadTargetCreate {
 // SetSlotDefinitionID sets the "slot_definition_id" field.
 func (_c *DownloadTargetCreate) SetSlotDefinitionID(v string) *DownloadTargetCreate {
 	_c.mutation.SetSlotDefinitionID(v)
+	return _c
+}
+
+// SetItemSlotID sets the "item_slot_id" field.
+func (_c *DownloadTargetCreate) SetItemSlotID(v int64) *DownloadTargetCreate {
+	_c.mutation.SetItemSlotID(v)
 	return _c
 }
 
@@ -119,6 +126,11 @@ func (_c *DownloadTargetCreate) SetSlotDefinition(v *SlotDefinition) *DownloadTa
 	return _c.SetSlotDefinitionID(v.ID)
 }
 
+// SetItemSlot sets the "item_slot" edge to the ItemSlot entity.
+func (_c *DownloadTargetCreate) SetItemSlot(v *ItemSlot) *DownloadTargetCreate {
+	return _c.SetItemSlotID(v.ID)
+}
+
 // SetMediaFile sets the "media_file" edge to the CatalogFile entity.
 func (_c *DownloadTargetCreate) SetMediaFile(v *CatalogFile) *DownloadTargetCreate {
 	return _c.SetMediaFileID(v.ID)
@@ -190,6 +202,9 @@ func (_c *DownloadTargetCreate) check() error {
 			return &ValidationError{Name: "slot_definition_id", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.slot_definition_id": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.ItemSlotID(); !ok {
+		return &ValidationError{Name: "item_slot_id", err: errors.New(`ent: missing required field "DownloadTarget.item_slot_id"`)}
+	}
 	if _, ok := _c.mutation.Outcome(); !ok {
 		return &ValidationError{Name: "outcome", err: errors.New(`ent: missing required field "DownloadTarget.outcome"`)}
 	}
@@ -214,6 +229,9 @@ func (_c *DownloadTargetCreate) check() error {
 	}
 	if len(_c.mutation.SlotDefinitionIDs()) == 0 {
 		return &ValidationError{Name: "slot_definition", err: errors.New(`ent: missing required edge "DownloadTarget.slot_definition"`)}
+	}
+	if len(_c.mutation.ItemSlotIDs()) == 0 {
+		return &ValidationError{Name: "item_slot", err: errors.New(`ent: missing required edge "DownloadTarget.item_slot"`)}
 	}
 	return nil
 }
@@ -308,6 +326,23 @@ func (_c *DownloadTargetCreate) createSpec() (*DownloadTarget, *sqlgraph.CreateS
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.SlotDefinitionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ItemSlotIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   downloadtarget.ItemSlotTable,
+			Columns: []string{downloadtarget.ItemSlotColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(itemslot.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ItemSlotID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.MediaFileIDs(); len(nodes) > 0 {
