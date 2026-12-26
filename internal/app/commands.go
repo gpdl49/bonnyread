@@ -25,7 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
+	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -247,17 +247,19 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if err := authorizeMovieMonitor(ctx, tx.Catalog); err != nil {
 		return httpapi.Reply{}, err
 	}
-	prior, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
+	prior, err := store.MonitoredMovie(ctx, tx.Catalog)
 	if err == nil {
 		if prior.MetadataID != input.ID {
 			return httpapi.Reply{}, problem(409, "title_exists", "The monitored movie slot is already in use")
 		}
 		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
-			prior, err = prior.Update().SetRuntimeMinutes(*input.RuntimeMinutes).Save(ctx)
-			if err != nil {
+			if err := tx.Catalog.Movie.UpdateOneID(prior.ID).SetRuntimeMinutes(*input.RuntimeMinutes).Exec(ctx); err != nil {
 				return httpapi.Reply{}, err
 			}
 			if _, err := store.ProjectMovie(ctx, tx, prior.ID); err != nil {
+				return httpapi.Reply{}, err
+			}
+			if prior, err = store.MovieByID(ctx, tx.Catalog, prior.ID); err != nil {
 				return httpapi.Reply{}, err
 			}
 		}
@@ -271,11 +273,11 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 		for _, id := range input.ExternalIDs {
 			adoptedIDs = append(adoptedIDs, "library:"+id)
 		}
-		exists, err := tx.Catalog.Movie.Query().Where(movie.MetadataIDIn(adoptedIDs...)).Exist(ctx)
+		movies, err := store.AllMovies(ctx, tx.Catalog)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
-		if exists {
+		if slices.ContainsFunc(movies, func(m *store.Movie) bool { return slices.Contains(adoptedIDs, m.MetadataID) }) {
 			return httpapi.Reply{}, problem(409, "title_exists", "This movie already exists in the library")
 		}
 	}
@@ -290,7 +292,11 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(movie.ID), "created", 1); err != nil {
 		return httpapi.Reply{}, err
 	}
-	return response(201, itemBody(movie, nil))
+	view, err := store.MovieByID(ctx, tx.Catalog, movie.ID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(201, itemBody(view, nil))
 }
 
 func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (httpapi.Reply, error) {
@@ -298,14 +304,14 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err != nil {
 		return httpapi.Reply{}, problem(404, "not_found", "Movie not found")
 	}
-	item, err := tx.Catalog.Movie.Get(ctx, id)
+	item, err := store.MovieByID(ctx, tx.Catalog, id)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
 	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:search", item); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if item.SlotPath != "" {
+	if !item.Monitored {
 		return httpapi.Reply{}, adoptedReadOnly()
 	}
 	searchID, err := uuid.NewV7()
@@ -326,14 +332,14 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}
-	item, err := tx.Catalog.Movie.Get(ctx, search.MovieID)
+	item, err := store.MovieByID(ctx, tx.Catalog, search.MovieID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Movie not found")
 	}
 	if err := authorizeMovie(ctx, tx.Catalog, "library:execute:grab", item); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if item.SlotPath != "" {
+	if !item.Monitored {
 		return httpapi.Reply{}, adoptedReadOnly()
 	}
 	if time.Since(search.CreatedAt) > time.Hour {
@@ -462,7 +468,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int, candid
 }
 
 func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error) {
-	movie, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).Only(ctx)
+	movie, err := store.MonitoredMovie(ctx, tx.Catalog)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Monitor the movie before reindexing")
 	}
@@ -679,13 +685,13 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	query := app.store.Catalog.Movie.Query()
+	var preds []predicate.Movie
 	if filter != nil {
-		query.Where(filter)
+		preds = append(preds, filter)
 	}
-	var movies []*ent.Movie
+	var movies []*store.Movie
 	if !none {
-		movies, err = query.Order(ent.Asc("id")).All(ctx)
+		movies, err = store.Movies(ctx, app.store.Catalog, preds...)
 	}
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -705,7 +711,7 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 	return page(call, "items", bodies)
 }
 
-func itemBody(movie *ent.Movie, files []store.MovieFile) map[string]any {
+func itemBody(movie *store.Movie, files []store.MovieFile) map[string]any {
 	paths := make([]map[string]any, 0, len(files))
 	for _, file := range files {
 		source := catalogfile.SourceImport
@@ -714,7 +720,7 @@ func itemBody(movie *ent.Movie, files []store.MovieFile) map[string]any {
 		}
 		paths = append(paths, map[string]any{"path": file.Path, "source": source, "sizeBytes": file.SizeBytes})
 	}
-	return map[string]any{"id": strconv.Itoa(movie.ID), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.SlotPath == "", "files": paths}
+	return map[string]any{"id": strconv.Itoa(movie.ID), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.Monitored, "files": paths}
 }
 
 // listDownloads lists downloads when movies are in the caller's
@@ -763,7 +769,7 @@ func (app *App) searchResults(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}
-	item, err := app.store.Catalog.Movie.Get(ctx, search.MovieID)
+	item, err := store.MovieByID(ctx, app.store.Catalog, search.MovieID)
 	if err != nil {
 		return httpapi.Reply{}, notFound(err, "Search not found")
 	}

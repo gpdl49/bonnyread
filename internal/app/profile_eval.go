@@ -47,7 +47,7 @@ var terminalPhases = []download.Phase{download.PhaseImported, download.PhaseFail
 
 // loadMovieEvaluation reads the movie's slot profile, its formats, holders
 // and the blocklist.
-func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *ent.Movie, mode evaluate.Mode) (*movieEvaluation, error) {
+func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *store.Movie, mode evaluate.Mode) (*movieEvaluation, error) {
 	now := time.Now()
 	e := &movieEvaluation{options: evaluate.Options{
 		Mode: mode, Explain: mode == evaluate.Interactive, Propers: evaluate.PreferAndUpgrade, Now: now,
@@ -66,7 +66,7 @@ func loadMovieEvaluation(ctx context.Context, client *ent.Client, movie *ent.Mov
 	if err != nil {
 		return nil, err
 	}
-	monitored := movie.SlotPath == ""
+	monitored := movie.Monitored
 	var profileID int64
 	if slot != nil {
 		profileID, monitored = slot.Edges.TitleSlot.QualityProfileID, slot.Monitored
@@ -159,7 +159,7 @@ func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.Q
 
 // movieEvalTarget loads the holders (EVL-061), the blocklist (EVL-058) and the
 // imported release identities of the movie.
-func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
+func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
 	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored}
 	downloads, err := client.Download.Query().Where(download.MovieIDEQ(movie.ID)).All(ctx)
 	if err != nil {
@@ -354,7 +354,7 @@ func evaluationBody(r rankedRelease) map[string]any {
 // automaticWanted selects movies for automatic search: no file yet, or a
 // file below the linked profile's cutoff (EVL-065). A movie whose slot has
 // no profile is searched only while it has no file, as before profiles.
-func automaticWanted(ctx context.Context, client *ent.Client, movie *ent.Movie) (bool, error) {
+func automaticWanted(ctx context.Context, client *ent.Client, movie *store.Movie) (bool, error) {
 	files, err := store.MovieFilesOf(ctx, client, movie.ID)
 	found := len(files) > 0
 	if err != nil || !found {

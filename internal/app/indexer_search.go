@@ -72,7 +72,7 @@ func (app *App) indexerCaps(ctx context.Context, row *ent.Indexer, purpose strin
 	return caps, probeErr
 }
 
-func movieCriteria(movie *ent.Movie) acquisition.Movie {
+func movieCriteria(movie *store.Movie) acquisition.Movie {
 	criteria := acquisition.Movie{ID: movie.MetadataID, Title: movie.Title, Year: movie.Year, ExternalIDs: movie.ExternalIds}
 	if id, ok := strings.CutPrefix(movie.MetadataID, "library:"); ok && len(criteria.ExternalIDs) == 0 {
 		criteria.ExternalIDs = []string{id}
@@ -89,7 +89,7 @@ type indexerSearchResult struct {
 	candidates []grabCandidate
 }
 
-func (work attempt) searchManaged(ctx context.Context, movie *ent.Movie, rows []*ent.Indexer) error {
+func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows []*ent.Indexer) error {
 	search, err := work.app.store.Catalog.Search.Get(ctx, work.job.Args.Target)
 	if err != nil {
 		return err

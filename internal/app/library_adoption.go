@@ -21,7 +21,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 )
 
 func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) {
@@ -181,11 +180,14 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 			reply, err = repeatedAdoption(ctx, tx, file, candidate, input, title, metadataID)
 			return err
 		}
-		movies, err := tx.Catalog.Movie.Query().Where(movie.Or(movie.SlotPathNotNil(), movie.MetadataIDHasPrefix("tmdb:"))).All(ctx)
+		movies, err := store.AllMovies(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
 		for _, item := range movies {
+			if item.Monitored && !strings.HasPrefix(item.MetadataID, "tmdb:") {
+				continue
+			}
 			if item.MetadataID == metadataID || slices.ContainsFunc(aliases, func(id string) bool {
 				return slices.Contains(item.ExternalIds, id)
 			}) {
@@ -223,7 +225,11 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 		if err != nil {
 			return err
 		}
-		reply, err = itemResponse(ctx, tx.Catalog, item, files)
+		view, err := store.MovieByID(ctx, tx.Catalog, item.ID)
+		if err != nil {
+			return err
+		}
+		reply, err = itemResponse(ctx, tx.Catalog, view, files)
 		return err
 	})
 	if ent.IsConstraintError(err) || ent.IsNotSingular(err) {
@@ -265,7 +271,7 @@ func repeatedAdoption(ctx context.Context, tx *store.Tx, file store.MovieFile, c
 	if file.RootFolderID != candidate.RootID || file.Path != candidate.Path || valueOf(file.FileKey) != candidate.FileKey {
 		return httpapi.Reply{}, problem(409, "conflict", "This path or file already belongs to another placement")
 	}
-	item, err := tx.Catalog.Movie.Get(ctx, file.MovieID)
+	item, err := store.MovieByID(ctx, tx.Catalog, file.MovieID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -276,7 +282,7 @@ func repeatedAdoption(ctx context.Context, tx *store.Tx, file store.MovieFile, c
 	return itemResponse(ctx, tx.Catalog, item, []store.MovieFile{file})
 }
 
-func itemResponse(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []store.MovieFile) (httpapi.Reply, error) {
+func itemResponse(ctx context.Context, catalog *ent.Client, item *store.Movie, files []store.MovieFile) (httpapi.Reply, error) {
 	body, err := catalogItemBody(ctx, catalog, item, files)
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -284,10 +290,10 @@ func itemResponse(ctx context.Context, catalog *ent.Client, item *ent.Movie, fil
 	return response(200, body)
 }
 
-func catalogItemBody(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []store.MovieFile) (map[string]any, error) {
+func catalogItemBody(ctx context.Context, catalog *ent.Client, item *store.Movie, files []store.MovieFile) (map[string]any, error) {
 	body := itemBody(item, files)
 	paths := body["files"].([]map[string]any)
-	if item.SlotPath == "" {
+	if item.Monitored {
 		for index, file := range files {
 			paths[index]["rootId"] = file.RootFolderID
 		}

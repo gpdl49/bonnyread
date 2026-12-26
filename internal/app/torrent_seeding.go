@@ -257,8 +257,8 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 			"type": "search.intent_dropped", "reason": "recurrence", "itemId": movieID,
 		})
 	}
-	movie, err := tx.Catalog.Movie.Get(ctx, movieID)
-	if err != nil || movie.SlotPath != "" {
+	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
+	if err != nil || !movie.Monitored {
 		return err
 	}
 	wanted, err := automaticWanted(ctx, tx.Catalog, movie)

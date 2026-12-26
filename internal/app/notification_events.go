@@ -70,7 +70,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if err != nil {
 		return false, err
 	}
-	movie, err := catalog.Movie.Get(ctx, id)
+	movie, err := store.MovieByID(ctx, catalog, id)
 	if ent.IsNotFound(err) {
 		return false, nil
 	}

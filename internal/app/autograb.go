@@ -95,11 +95,11 @@ type autograbResult struct {
 func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int, source grabdecision.Source, offered []grabCandidate, clientSpace evaluate.Space, now time.Time) (autograbResult, error) {
 	var result autograbResult
 	now = now.UTC()
-	movie, err := tx.Catalog.Movie.Get(ctx, movieID)
+	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
 	if ent.IsNotFound(err) {
 		return result, nil
 	}
-	if err != nil || movie.SlotPath != "" {
+	if err != nil || !movie.Monitored {
 		return result, err // adopted movies are read-only
 	}
 	slot := movie.Slot
@@ -460,11 +460,11 @@ func (w *pendingResolveWorker) Work(ctx context.Context, job *river.Job[pendingR
 // so the best remaining hold is grabbed through startGrab without waiting
 // for the next RSS or search run. Holds still expire after fallbackTTL.
 func (app *App) promoteFallback(ctx context.Context, tx *store.Tx, movieID int, now time.Time) error {
-	movie, err := tx.Catalog.Movie.Get(ctx, movieID)
+	movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
 	if ent.IsNotFound(err) {
 		return nil
 	}
-	if err != nil || movie.SlotPath != "" {
+	if err != nil || !movie.Monitored {
 		return err
 	}
 	held, err := tx.Catalog.PendingGrab.Query().Where(pendinggrab.MovieIDEQ(movie.ID), pendinggrab.SlotEQ(movie.Slot),

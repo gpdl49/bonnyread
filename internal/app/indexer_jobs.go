@@ -20,7 +20,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -288,7 +287,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 	clientSpace := w.app.downloadSpace(ctx)
 	ctx = w.app.withTorrentSpace(ctx)
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).All(ctx)
+		movies, err := store.MonitoredMovies(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -354,7 +353,7 @@ func (w *indexerAutomaticWorker) Work(ctx context.Context, job *river.Job[indexe
 		if err != nil || !enabled {
 			return err
 		}
-		movies, err := tx.Catalog.Movie.Query().Where(movie.SlotPathIsNil()).All(ctx)
+		movies, err := store.MonitoredMovies(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}

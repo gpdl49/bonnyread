@@ -12,7 +12,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 )
 
 type namingSample = struct {
@@ -42,10 +41,11 @@ func (app *App) PreviewNaming(ctx context.Context, input gen.NamingPreviewReques
 	}, "Lantern.Harbor.2024.1080p-Example.mkv", gen.Sample)
 	add(naming.Movie{Title: "Café & Cinema: Part 2?", Year: 2011}, "Cafe.And.Cinema.2011.mp4", gen.Sample)
 
-	catalog, err := app.store.Catalog.Movie.Query().Order(ent.Asc(movie.FieldID)).Limit(20).All(ctx)
+	catalog, err := store.AllMovies(ctx, app.store.Catalog)
 	if err != nil || len(catalog) == 0 {
 		return result, err
 	}
+	catalog = catalog[:min(len(catalog), 20)]
 	ids := make([]int, 0, len(catalog))
 	for _, row := range catalog {
 		ids = append(ids, row.ID)
@@ -83,7 +83,7 @@ func (app *App) PreviewNaming(ctx context.Context, input gen.NamingPreviewReques
 	return result, nil
 }
 
-func namingMovie(row *ent.Movie, releaseTitle string) naming.Movie {
+func namingMovie(row *store.Movie, releaseTitle string) naming.Movie {
 	movie := naming.Movie{Title: row.Title, Year: row.Year, OriginalReleaseTitle: releaseTitle}
 	setID := func(id string) {
 		switch {

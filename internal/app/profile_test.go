@@ -173,7 +173,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eval, err := loadMovieEvaluation(ctx, core.store.Catalog, movie, evaluate.Interactive)
+	eval, err := loadMovieEvaluation(ctx, core.store.Catalog, viewOf(t, core.store.Catalog, movie), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +265,7 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 	if problem := new(httpapi.Problem); !errors.As(err, &problem) || problem.Code != "release_blocklisted" {
 		t.Fatalf("grab of a blocklisted release: %d %s %v", reply.Status, reply.Body, err)
 	}
-	eval, err = loadMovieEvaluation(ctx, core.store.Catalog, movie, evaluate.Interactive)
+	eval, err = loadMovieEvaluation(ctx, core.store.Catalog, viewOf(t, core.store.Catalog, movie), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestMissingSlotProfileRejectsEveryRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eval, err := loadMovieEvaluation(ctx, h.core.store.Catalog, movie, evaluate.Interactive)
+	eval, err := loadMovieEvaluation(ctx, h.core.store.Catalog, viewOf(t, h.core.store.Catalog, movie), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}

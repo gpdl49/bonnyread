@@ -183,11 +183,11 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 	for _, file := range files {
 		ids = append(ids, file.MovieID)
 	}
-	movies, err := app.store.Catalog.Movie.Query().Where(movie.IDIn(ids...)).All(ctx)
+	movies, err := store.Movies(ctx, app.store.Catalog, movie.IDIn(ids...))
 	if err != nil {
 		return result, err
 	}
-	byID := make(map[int]*ent.Movie, len(movies))
+	byID := make(map[int]*store.Movie, len(movies))
 	for _, m := range movies {
 		byID[m.ID] = m
 	}

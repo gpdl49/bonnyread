@@ -32,6 +32,7 @@ import (
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 )
 
@@ -462,7 +463,7 @@ func (app *App) scanInput(ctx context.Context, root *ent.RootFolder, dir *os.Roo
 	for _, extra := range extras {
 		input.Extras = append(input.Extras, libraryscan.KnownExtra{ID: int(extra.ID), MediaFileID: int(extra.FileID), Path: extra.Path})
 	}
-	movies, err := app.store.Catalog.Movie.Query().Where(movie.IDIn(movieIDs...)).All(ctx)
+	movies, err := store.Movies(ctx, app.store.Catalog, movie.IDIn(movieIDs...))
 	if err != nil {
 		return input, err
 	}
@@ -866,7 +867,7 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 	}
 	from := filepath.Join(root.Path, filepath.FromSlash(fromFolder))
 	to := filepath.Join(root.Path, filepath.FromSlash(toFolder))
-	item, err := tx.Catalog.Movie.Get(ctx, move.MovieID)
+	item, err := store.MovieByID(ctx, tx.Catalog, move.MovieID)
 	if ent.IsNotFound(err) {
 		return nil
 	}
@@ -880,12 +881,19 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 	if slices.ContainsFunc(others, func(f store.MovieFile) bool { return path.Dir(f.Path) == fromFolder }) {
 		return nil
 	}
-	taken, err := tx.Catalog.Movie.Query().Where(movie.SlotPathEQ(to), movie.IDNEQ(item.ID)).Exist(ctx)
+	// The TitleSlot is the placement of record (DOM-043); the legacy anchor
+	// keeps a copy of the absolute folder until it is removed.
+	taken, err := tx.Catalog.TitleSlot.Query().Where(titleslot.RootFolderIDEQ(root.ID), titleslot.PathEQ(toFolder),
+		titleslot.IDNEQ(item.TitleSlotID)).Exist(ctx)
 	if err != nil || taken {
 		return err
 	}
-	n, err := tx.Catalog.Movie.Update().Where(movie.IDEQ(item.ID), movie.SlotPathEQ(from)).SetSlotPath(to).Save(ctx)
+	n, err := tx.Catalog.TitleSlot.Update().Where(titleslot.IDEQ(item.TitleSlotID), titleslot.RootFolderIDEQ(root.ID),
+		titleslot.PathEQ(fromFolder)).SetPath(toFolder).Save(ctx)
 	if err != nil || n == 0 {
+		return err
+	}
+	if err := tx.Catalog.Movie.UpdateOneID(item.ID).SetSlotPath(to).Exec(ctx); err != nil {
 		return err
 	}
 	id, fileID := strconv.Itoa(item.ID), strconv.Itoa(move.ID)
@@ -904,7 +912,7 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 // notifyScanImport sends file.imported for a file a scan linked in place
 // (IMP-079 item 3, IMP-095). It carries no download; fromScan marks it.
 func notifyScanImport(ctx context.Context, tx *store.Tx, movieID int, file *ent.CatalogFile) error {
-	item, err := tx.Catalog.Movie.Get(ctx, movieID)
+	item, err := store.MovieByID(ctx, tx.Catalog, movieID)
 	if err != nil {
 		return err
 	}

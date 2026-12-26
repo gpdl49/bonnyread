@@ -50,7 +50,7 @@ func TestMonitorTMDbMovie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored.RuntimeMinutes == nil || *stored.RuntimeMinutes != 97 || fmt.Sprint(movieCriteria(stored).ExternalIDs) != "[tmdb:42 imdb:tt0000042]" {
+	if stored.RuntimeMinutes == nil || *stored.RuntimeMinutes != 97 || fmt.Sprint(movieCriteria(viewOf(t, h.core.store.Catalog, stored)).ExternalIDs) != "[tmdb:42 imdb:tt0000042]" {
 		t.Fatalf("unexpected catalog metadata: %+v", stored)
 	}
 	repeated := monitor("tmdb:42")
