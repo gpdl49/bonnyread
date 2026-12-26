@@ -9037,6 +9037,9 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+        searchOnAdd:
+          type: boolean
+          description: Queue a search for the movie's slots in the `added` lane once it is monitored. Omitted means false.
     AddTVSeries:
       type: object
       additionalProperties: false

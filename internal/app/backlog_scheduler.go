@@ -205,6 +205,72 @@ func enqueueSearchIntent(ctx context.Context, tx *store.Tx, s searchIntentSpec) 
 	return err == nil, err
 }
 
+// queueItemSearch queues an intent for every slot of an item in a lane and
+// wakes the dispatcher. It reports how many intents it queued; a slot that
+// already has an open intent keeps it (DLD-110).
+func (app *App) queueItemSearch(ctx context.Context, tx *store.Tx, itemID int64, lane searchintent.Lane, reason string, createdBy *string) (int, error) {
+	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(itemID)).Order(ent.Asc(itemslot.FieldID)).All(ctx)
+	if err != nil {
+		return 0, err
+	}
+	queued := 0
+	for _, slot := range slots {
+		ok, err := enqueueSearchIntent(ctx, tx, searchIntentSpec{itemID: itemID, slot: slot.SlotDefinitionID, lane: lane,
+			reason: reason, createdBy: createdBy})
+		if err != nil {
+			return queued, err
+		}
+		if ok {
+			queued++
+		}
+	}
+	if queued > 0 {
+		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, searchQueueDispatchArgs{}, nil); err != nil {
+			return queued, err
+		}
+	}
+	return queued, nil
+}
+
+// recordUserSearch records a user's "search now" as a user-lane intent
+// (DLD-110, DLD-111). The user lane has no throttle beyond the indexer
+// budget, so the intent is dispatched at once with the search the caller
+// just started; the search's completion sets its outcome (DLD-118). Results
+// stay for the user to choose from: only queue-started searches grab on
+// their own. A slot whose user intent is still open keeps it.
+func recordUserSearch(ctx context.Context, tx *store.Tx, itemID int64, slots []string, searchID string, userID string, now time.Time) error {
+	var createdBy *string
+	if userID != "" {
+		createdBy = &userID
+	}
+	for _, slot := range slots {
+		key := fmt.Sprintf("%d:%s:%s", itemID, slot, searchintent.LaneUser)
+		open, err := tx.Catalog.SearchIntent.Query().Where(searchintent.DedupeKeyEQ(key)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if open {
+			continue
+		}
+		intent, err := tx.Catalog.SearchIntent.Create().SetItemID(itemID).SetSlotDefinitionID(slot).SetLane(searchintent.LaneUser).
+			SetReason("search_now").SetDedupeKey(key).SetNillableCreatedBy(createdBy).SetState(searchintent.StateDispatched).
+			SetSearchID(searchID).SetDispatchedAt(now).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if err := recordSearchLedger(ctx, tx, intent, now, "dispatched"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// itemSlotDefinitions returns the slot definitions of an item's slots.
+func itemSlotDefinitions(ctx context.Context, tx *store.Tx, itemID int64) ([]string, error) {
+	return tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(itemID)).Order(ent.Asc(itemslot.FieldID)).
+		Select(itemslot.FieldSlotDefinitionID).Strings(ctx)
+}
+
 type searchQueueDispatchWorker struct {
 	river.WorkerDefaults[searchQueueDispatchArgs]
 	app *App
@@ -216,8 +282,12 @@ func (w *searchQueueDispatchWorker) Work(ctx context.Context, job *river.Job[sea
 	if err != nil {
 		return err
 	}
+	budgets, err := w.app.searchBudgets(ctx)
+	if err != nil {
+		return err
+	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		_, err := w.app.dispatchSearchQueue(ctx, tx)
+		_, err := w.app.dispatchSearchQueue(ctx, tx, budgets)
 		return err
 	})
 }
@@ -233,9 +303,27 @@ func (app *App) searchBudget() budgetFunc {
 	return app.IndexerBudget
 }
 
+// searchKinds are the (search kind, budget class) pairs searchKind returns.
+var searchKinds = [][2]string{{"movie", "automatic"}, {"movie", "backlog"}, {"tv", "interactive"}}
+
+// searchBudgets checks every search kind's budget before the dispatch
+// transaction opens. The rate limiter shares the SQLite store's single
+// connection, so it cannot be asked from inside a transaction.
+func (app *App) searchBudgets(ctx context.Context) (map[string]budgetState, error) {
+	budgets := make(map[string]budgetState, len(searchKinds))
+	for _, k := range searchKinds {
+		state, err := app.checkBudget(ctx, app.store.Catalog, k[0], k[1])
+		if err != nil {
+			return nil, err
+		}
+		budgets[k[0]+":"+k[1]] = state
+	}
+	return budgets, nil
+}
+
 // dispatchSearchQueue starts up to dispatchPerRun queued searches and
 // returns how many it started.
-func (app *App) dispatchSearchQueue(ctx context.Context, tx *store.Tx) (int, error) {
+func (app *App) dispatchSearchQueue(ctx context.Context, tx *store.Tx, budgets map[string]budgetState) (int, error) {
 	now := app.clock()
 	// A dispatched search that never reported completion (its job failed
 	// for good) ends when its results would have expired.
@@ -263,7 +351,6 @@ func (app *App) dispatchSearchQueue(ctx context.Context, tx *store.Tx) (int, err
 		}
 		quota[lane] = max(perMinute-recent, 0)
 	}
-	budgets := map[string]budgetState{} // by search kind
 	started := 0
 	for started < dispatchPerRun {
 		progressed := false
@@ -291,17 +378,20 @@ func (app *App) dispatchSearchQueue(ctx context.Context, tx *store.Tx) (int, err
 }
 
 type budgetState struct {
-	checked   bool
 	available bool
 	resetAt   time.Time
 }
 
 // searchKind says which search path an intent's item takes, and the
-// indexer budget class that path spends: movie automatic searches spend
-// "automatic", TV episode searches "interactive" (their only mode).
-func searchKind(it *ent.Item) (kind, class string) {
+// indexer budget class that path spends: a movie search from the backlog
+// lane spends "backlog", any other movie search "automatic", and TV episode
+// searches "interactive" (the only mode of the TV search path).
+func searchKind(it *ent.Item, lane searchintent.Lane) (kind, class string) {
 	if it.Kind == item.KindEpisode {
 		return "tv", "interactive"
+	}
+	if lane == searchintent.LaneBacklog {
+		return "movie", "backlog"
 	}
 	return "movie", "automatic"
 }
@@ -309,10 +399,10 @@ func searchKind(it *ent.Item) (kind, class string) {
 // checkBudget asks every indexer the search path would use for budget
 // (DLD-112, ACQ-068). Any indexer with budget lets the search run; with
 // none, it reports the earliest reset.
-func (app *App) checkBudget(ctx context.Context, tx *store.Tx, kind, class string) (budgetState, error) {
-	q := tx.Catalog.Indexer.Query()
+func (app *App) checkBudget(ctx context.Context, catalog *ent.Client, kind, class string) (budgetState, error) {
+	q := catalog.Indexer.Query()
 	if kind == "tv" {
-		q = q.Where(indexer.DriverEQ(indexer.DriverNewznab), indexer.EnableInteractiveSearchEQ(true))
+		q = q.Where(indexer.EnableInteractiveSearchEQ(true))
 	} else {
 		q = q.Where(indexer.EnableAutoSearchEQ(true))
 	}
@@ -320,7 +410,7 @@ func (app *App) checkBudget(ctx context.Context, tx *store.Tx, kind, class strin
 	if err != nil {
 		return budgetState{}, err
 	}
-	state := budgetState{checked: true}
+	var state budgetState
 	budget := app.searchBudget()
 	for _, id := range ids {
 		n, reset, err := budget(ctx, id, class)
@@ -354,14 +444,8 @@ func (app *App) dispatchSearchIntent(ctx context.Context, tx *store.Tx, intent *
 	if err != nil {
 		return false, err
 	}
-	kind, class := searchKind(it)
-	state, ok := budgets[kind]
-	if !ok {
-		if state, err = app.checkBudget(ctx, tx, kind, class); err != nil {
-			return false, err
-		}
-		budgets[kind] = state
-	}
+	kind, class := searchKind(it, intent.Lane)
+	state := budgets[kind+":"+class] // unchecked reads as no indexer
 	if !state.available {
 		if state.resetAt.IsZero() {
 			// No indexer can run this search: leave it queued and look
@@ -400,7 +484,7 @@ func (app *App) dispatchSearchIntent(ctx context.Context, tx *store.Tx, intent *
 			return false, err
 		}
 		if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: intent.ItemID, Target: searchID,
-			Owner: app.server.OwnerName, Automatic: true}, 0); err != nil {
+			Owner: app.server.OwnerName, Automatic: true, Backlog: class == "backlog"}, 0); err != nil {
 			return false, err
 		}
 	}

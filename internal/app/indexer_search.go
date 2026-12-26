@@ -128,7 +128,11 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 		}
 	}
 	purpose := "interactive"
-	if work.job.Args.Automatic {
+	switch {
+	case work.job.Args.Automatic && work.job.Args.Backlog:
+		// A backlog search spends the backlog budget class (DLD-117, ACQ-066).
+		purpose = "backlog"
+	case work.job.Args.Automatic:
 		purpose = "automatic"
 	}
 	results := make(chan indexerSearchResult, len(rows))
@@ -181,7 +185,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 			if err := writeReleaseDecisions(ctx, tx, movie, releasedecision.SourceSearch, result.row.ID, result.releases); err != nil {
 				return err
 			}
-			if purpose == "automatic" {
+			if automaticPurpose(purpose) {
 				candidates = append(candidates, result.candidates...)
 				return nil
 			}
@@ -225,7 +229,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria acquisition.Movie, eval *movieEvaluation, purpose string) indexerSearchResult {
 	result := indexerSearchResult{row: row, releases: []model.Release{}}
 	if (purpose == "interactive" && !row.EnableInteractiveSearch) ||
-		(purpose == "automatic" && !row.EnableAutoSearch) || len(row.MovieCategories) == 0 {
+		(automaticPurpose(purpose) && !row.EnableAutoSearch) || len(row.MovieCategories) == 0 {
 		result.outcome = acquisition.Outcome{Outcome: "skipped", Reason: "facet_or_scope_disabled"}
 		return result
 	}
@@ -255,11 +259,11 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 	for _, query := range queries {
 		releases, _, err := app.indexerPages(ctx, row, client, purpose, caps, query, categories, nil)
 		for _, release := range releases {
-			if purpose == "automatic" && (release.Title == "" || release.Size <= 0 || len(release.Categories) == 0) {
+			if automaticPurpose(purpose) && (release.Title == "" || release.Size <= 0 || len(release.Categories) == 0) {
 				continue
 			}
 			result.releases = append(result.releases, eval.searchVerdict(ctx, managedResultID(row.ID, release.Key), row.ID, release))
-			if purpose == "automatic" {
+			if automaticPurpose(purpose) {
 				result.candidates = append(result.candidates, newGrabCandidate(managedResultID(row.ID, release.Key), row.ID,
 					release, pendinggrab.SourceAutomatic, time.Now()))
 			}
@@ -324,6 +328,10 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client index
 	}
 	return releases, false, nil
 }
+
+// automaticPurpose reports a search that grabs on its own: an automatic or
+// a backlog search. The two differ only in the budget class they spend.
+func automaticPurpose(purpose string) bool { return purpose == "automatic" || purpose == "backlog" }
 
 func indexerOutcome(err error, count int) acquisition.Outcome {
 	outcome := acquisition.Outcome{Outcome: "ok", Count: count}

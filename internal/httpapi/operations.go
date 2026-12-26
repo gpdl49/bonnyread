@@ -32,7 +32,7 @@ func (s *server) ListItems(ctx context.Context, req gen.ListItemsRequestObject) 
 }
 
 func (s *server) MonitorMovie(ctx context.Context, req gen.MonitorMovieRequestObject) (gen.MonitorMovieResponseObject, error) {
-	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
+	return s.execute(ctx, Call{MetadataID: req.Body.MetadataId, SearchOnAdd: deref(req.Body.SearchOnAdd), IdempotencyKey: deref(req.Params.IdempotencyKey)}, 201, false, false)
 }
 
 func (s *server) SearchMovieMetadata(ctx context.Context, req gen.SearchMovieMetadataRequestObject) (gen.SearchMovieMetadataResponseObject, error) {

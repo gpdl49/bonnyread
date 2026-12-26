@@ -30,6 +30,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -279,10 +280,17 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	if sources["search"] != 2 || sources["rss"] != 2 {
 		t.Fatalf("decision history lacks search or RSS evaluations: %v", sources)
 	}
-	// The automatic search repeats the interactive queries; forget the
-	// memo (ACQ-085) so that it fans out to the indexers again.
+	// The backlog lane's search repeats the interactive queries; forget the
+	// memo (ACQ-085) so that it fans out to the indexers again (DLD-110).
 	app.queryMemo = indexerQueryMemo{}
-	if _, err := app.store.Queue.Insert(ctx, indexerAutomaticArgs{}, nil); err != nil {
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		slot, err := tx.Catalog.ItemSlot.Query().Only(ctx)
+		if err != nil {
+			return err
+		}
+		_, err = app.queueItemSearch(ctx, tx, slot.ItemID, searchintent.LaneBacklog, "missing", nil)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	waitUntil(t, ctx, func() bool { return movieRequests.Load() >= 4 })

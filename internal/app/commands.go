@@ -29,17 +29,21 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 type workArgs struct {
 	Action string `json:"action"`
 	// ItemID is the movie item (RDM-005); zero for TV actions.
-	ItemID            int64                 `json:"itemId"`
-	Target            string                `json:"target"`
-	Owner             string                `json:"owner"`
-	Requester         string                `json:"requester,omitempty"`
-	Automatic         bool                  `json:"automatic,omitempty"`
+	ItemID    int64  `json:"itemId"`
+	Target    string `json:"target"`
+	Owner     string `json:"owner"`
+	Requester string `json:"requester,omitempty"`
+	Automatic bool   `json:"automatic,omitempty"`
+	// Backlog marks an automatic search from the backlog lane, which spends
+	// the backlog budget class.
+	Backlog           bool                  `json:"backlog,omitempty"`
 	AfterJobID        int64                 `json:"afterJobId,omitempty"`
 	TorrentTarget     string                `json:"torrentTarget,omitempty"`
 	TVRequestScope    *tvRequestSearchScope `json:"tvRequestScope,omitempty"`
@@ -196,7 +200,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		var err error
 		switch call.Operation {
 		case "monitorMovie":
-			reply, err = app.monitorMovie(ctx, tx, movie, metadataErr)
+			reply, err = app.monitorMovie(ctx, tx, movie, call.SearchOnAdd, metadataErr)
 		case "createSearch":
 			reply, err = app.createSearch(ctx, tx, call.ItemID)
 		case "createTVEpisodeSearch":
@@ -246,7 +250,7 @@ func authorizeMovieMonitor(ctx context.Context, catalog *ent.Client) error {
 	return authorizeTarget(ctx, "library:create", target)
 }
 
-func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisition.Movie, providerErr error) (httpapi.Reply, error) {
+func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisition.Movie, searchOnAdd bool, providerErr error) (httpapi.Reply, error) {
 	if providerErr != nil {
 		return httpapi.Reply{}, providerErr
 	}
@@ -298,6 +302,13 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if err := publishChange(ctx, tx, "items", "item", view.APIID(), "created", 1); err != nil {
 		return httpapi.Reply{}, err
 	}
+	// Search-on-add is opt-in (DOM-073); the search runs in the added lane
+	// (DLD-111).
+	if searchOnAdd {
+		if _, err := app.queueItemSearch(ctx, tx, view.ID, searchintent.LaneAdded, "added", nil); err != nil {
+			return httpapi.Reply{}, err
+		}
+	}
 	return response(201, itemBody(view, nil))
 }
 
@@ -323,7 +334,15 @@ func (app *App) createSearch(ctx context.Context, tx *store.Tx, itemID string) (
 	if err := tx.Catalog.Search.Create().SetID(searchID.String()).SetItemID(item.ID).Exec(ctx); err != nil {
 		return httpapi.Reply{}, err
 	}
-	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: item.ID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0); err != nil {
+	requester := httpapi.RequestMetaFrom(ctx).Principal.UserID
+	if _, err := app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: item.ID, Target: searchID.String(), Owner: app.server.OwnerName, Requester: requester}, 0); err != nil {
+		return httpapi.Reply{}, err
+	}
+	slots, err := itemSlotDefinitions(ctx, tx, item.ID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if err := recordUserSearch(ctx, tx, item.ID, slots, searchID.String(), requester, app.clock()); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(202, map[string]string{"searchId": searchID.String()})

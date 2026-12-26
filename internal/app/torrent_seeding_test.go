@@ -20,7 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -392,7 +392,8 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 			} else if entry.ExpiresAt != nil {
 				t.Fatalf("permanent entry expires at %v", entry.ExpiresAt)
 			}
-			searches, err := s.app.store.Catalog.Search.Query().Where(search.ItemIDEQ(s.movie)).Count(s.ctx)
+			searches, err := s.app.store.Catalog.SearchIntent.Query().Where(searchintent.ItemIDEQ(s.movie),
+				searchintent.LaneEQ(searchintent.LaneRedownload)).Count(s.ctx)
 			if err != nil || searches != 1 {
 				t.Fatalf("redownload searches = %d (%v)", searches, err)
 			}
@@ -433,8 +434,9 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A redownload is a redownload-lane intent of the search queue (DLD-111).
 	searches := func() int {
-		count, err := h.app.store.Catalog.Search.Query().Count(h.ctx)
+		count, err := h.app.store.Catalog.SearchIntent.Query().Where(searchintent.LaneEQ(searchintent.LaneRedownload)).Count(h.ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
