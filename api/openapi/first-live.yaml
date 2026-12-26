@@ -6415,6 +6415,26 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Quotas'}
         default: {$ref: '#/components/responses/Problem'}
+  /api/v1/users/me/request-slots/{kind}:
+    get:
+      operationId: listMyRequestSlots
+      summary: List the slots in which the caller may request a media kind
+      description: >-
+        The slots of one media kind whose requestableBy includes a role in which the caller holds request:create for that kind (IAM-068, IAM-069), the default slot first, then by position. autoApprove reports whether such a role is also in the slot's autoApproveFor. Library-group scope is checked when a request is created, so a listed slot can still refuse a target outside the caller's library groups. A caller without request:create for the kind gets 403.
+      x-permission: request:create
+      x-scope: {kind: path.kind}
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [movie, tv, music, book, adult, comic], x-enum-varnames: [RequestSlotKindMovie, RequestSlotKindTv, RequestSlotKindMusic, RequestSlotKindBook, RequestSlotKindAdult, RequestSlotKindComic]}
+      responses:
+        '200':
+          description: The requestable slots, possibly none.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RequestSlotList'}
+        default: {$ref: '#/components/responses/Problem'}
   /api/v1/users/{id}/quota:
     get:
       operationId: getUserRequestQuota
@@ -12948,6 +12968,23 @@ components:
           description: >-
             The requester's overlapping requests in ascending order. Requests outside the principal's current request:read scope are left out, so the list can be empty.
           items: {$ref: '#/components/schemas/LocalID'}
+    RequestSlotList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RequestSlot'}
+    RequestSlot:
+      type: object
+      additionalProperties: false
+      required: [id, name, default, autoApprove]
+      properties:
+        id: {type: string, minLength: 1}
+        name: {type: string, minLength: 1}
+        default: {type: boolean, description: Whether this is the media kind's default slot for requests.}
+        autoApprove: {type: boolean, description: Whether the caller's requests in this slot are approved at creation.}
     RequestQuotas:
       type: object
       description: Only kinds for which the subject can create requests and the caller may read the entire aggregate are included.

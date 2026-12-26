@@ -167,6 +167,14 @@ func (api quotas) GetMyRequestQuota(ctx context.Context, _ gen.GetMyRequestQuota
 	return gen.GetMyRequestQuota200JSONResponse{QuotasJSONResponse: gen.QuotasJSONResponse(body)}, nil
 }
 
+func (api quotas) ListMyRequestSlots(ctx context.Context, req gen.ListMyRequestSlotsRequestObject) (gen.ListMyRequestSlotsResponseObject, error) {
+	body, err := api.core.ListMyRequestSlots(ctx, string(req.Kind))
+	if err != nil {
+		return nil, err
+	}
+	return gen.ListMyRequestSlots200JSONResponse(body), nil
+}
+
 func (api quotas) GetUserRequestQuota(ctx context.Context, req gen.GetUserRequestQuotaRequestObject) (gen.GetUserRequestQuotaResponseObject, error) {
 	body, err := api.core.GetUserRequestQuota(ctx, req.Id.String())
 	if err != nil {

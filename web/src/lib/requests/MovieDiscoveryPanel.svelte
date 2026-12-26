@@ -1,13 +1,17 @@
 <script lang="ts">
   import type { MovieDiscovery, MovieList } from './discovery.svelte';
   import type { RequestBook } from './requests.svelte';
-  import { movieRequestSlotId, type MovieDiscoveryResult } from './requests';
+  import type { MovieDiscoveryResult } from './requests';
 
   let { discovery, book }: { discovery: MovieDiscovery; book: RequestBook } = $props();
 
   let list = $state<MovieList>('trending');
   let searchOnFulfil = $state(true);
   let outcome = $state<{ ok: boolean; message: string }>();
+  let chosenSlot = $state('');
+  // The principal's requestable movie slots, default first; the first is preselected.
+  const slots = $derived(book.movieSlots ?? []);
+  const slotId = $derived(slots.some(({ id }) => id === chosenSlot) ? chosenSlot : slots[0]?.id ?? '');
 
   function label(result: MovieDiscoveryResult) {
     return result.year ? `${result.title} (${result.year})` : result.title;
@@ -15,7 +19,7 @@
 
   /** Library status is only present for principals who may read every movie library. */
   function monitored(result: MovieDiscoveryResult) {
-    return result.library?.some((slot) => slot.slotId === movieRequestSlotId && slot.monitored) ?? false;
+    return result.library?.some((slot) => slot.slotId === slotId && slot.monitored) ?? false;
   }
 
   function load(page = 1, which = list) {
@@ -30,7 +34,7 @@
 
   async function request(result: MovieDiscoveryResult) {
     outcome = undefined;
-    const done = await book.createExternal({ provider: 'tmdb', id: result.tmdbId, mediaKind: 'movie' }, label(result), { searchOnFulfil });
+    const done = await book.createExternal({ provider: 'tmdb', id: result.tmdbId, mediaKind: 'movie' }, label(result), { searchOnFulfil, slotId });
     if (done) outcome = { ok: done.ok, message: `${label(result)}: ${done.message}` };
   }
 </script>
@@ -45,6 +49,17 @@
         <option value="upcoming">Upcoming</option>
       </select>
     </label>
+    {#if slots.length}
+      <label>Movie slot
+        <select value={slotId} onchange={(event) => { chosenSlot = event.currentTarget.value; }}>
+          {#each slots as slot (slot.id)}
+            <option value={slot.id}>{slot.name}{slot.default ? ' (default)' : ''}{slot.autoApprove ? '' : ' · needs approval'}</option>
+          {/each}
+        </select>
+      </label>
+    {:else if book.movieSlots}
+      <p class="detail">You cannot request movies in any slot.</p>
+    {/if}
     <label><input type="checkbox" bind:checked={searchOnFulfil} /> Search when fulfilled</label>
     <div class="field-row">
       <button class="button primary" disabled={discovery.busy}>{discovery.busy ? 'Loading…' : 'Show movies'}</button>
@@ -60,7 +75,7 @@
         {#each discovery.results as result (result.tmdbId)}
           <li class="record release">
             <div><strong>{label(result)}</strong><p class="detail">TMDb {result.tmdbId}{monitored(result) ? ' · in the library' : ''}</p></div>
-            {#if book.access.create && !monitored(result)}
+            {#if book.access.create && slotId && !monitored(result)}
               <button type="button" class="button secondary" disabled={book.busy !== ''}
                 aria-label={`Request ${label(result)}`} onclick={() => request(result)}>
                 {book.busy === `create:tmdb:movie:${result.tmdbId}` ? 'Requesting…' : 'Request'}

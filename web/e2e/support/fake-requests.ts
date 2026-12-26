@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page, Route } from '@playwright/test';
-import type { DiscoverySchema, KindQuota, RequestQuotas, RequestSchema, UserRequest } from '../../src/lib/requests/requests';
+import type { DiscoverySchema, KindQuota, RequestQuotas, RequestSchema, RequestSlot, UserRequest } from '../../src/lib/requests/requests';
 import { repo } from './stack';
 
 // A contract-shaped stand-in for the request API (the request, quota and
@@ -12,7 +12,7 @@ import { repo } from './stack';
 
 /** Whether a path belongs to the request contract (requests, quotas, policy, discovery). */
 export const isRequestPath = (pathname: string) =>
-  /\/api\/v1\/(requests(\/|$)|users\/(me|[^/]+)\/quota$|discover\/|request-quota-defaults\/|users\/[^/]+\/quota-overrides\/|slot-definitions\/[^/]+\/request-rights$)/
+  /\/api\/v1\/(requests(\/|$)|users\/(me|[^/]+)\/quota$|users\/me\/request-slots\/|discover\/|request-quota-defaults\/|users\/[^/]+\/quota-overrides\/|slot-definitions\/[^/]+\/request-rights$)/
     .test(pathname);
 
 const advertised = {
@@ -29,7 +29,8 @@ const advertised = {
 const discoveryAdvertised = {
   '/api/v1/discover/tv/search': { get: { operationId: 'searchRequestableTV', responses: { 200: {} } } },
   '/api/v1/discover/tv/{tmdbId}/request-target': { get: { operationId: 'getTVRequestTarget', responses: { 200: {} } } },
-  '/api/v1/discover/lists/movie/{list}': { get: { operationId: 'listMovieDiscovery', responses: { 200: {} } } }
+  '/api/v1/discover/lists/movie/{list}': { get: { operationId: 'listMovieDiscovery', responses: { 200: {} } } },
+  '/api/v1/users/me/request-slots/{kind}': { get: { operationId: 'listMyRequestSlots', responses: { 200: {} } } }
 } as const;
 
 /** TMDb answers for the discovery routes; every TV match is outside the catalog. */
@@ -67,6 +68,11 @@ export class FakeRequests {
   discovery?: Discovery;
   /** Set to report a movie quota too. */
   movieQuota?: KindQuota;
+  /** The movie slots the principal may request in, default first. */
+  movieSlots: RequestSlot[] = [
+    { id: 'movie-1080p', name: '1080p', default: true, autoApprove: false },
+    { id: 'movie-2160p', name: '2160p', default: false, autoApprove: false }
+  ];
   /** The bodies of accepted and refused creates. */
   readonly createBodies: RequestSchema['CreateUserRequest'][] = [];
   private readonly versions = new Map<string, number>();
@@ -86,7 +92,10 @@ export class FakeRequests {
     });
     await page.route((url) => url.pathname.endsWith('/api/v1/users/me/quota') || /\/api\/v1\/requests(\/|$)/.test(url.pathname),
       (route) => this.handle(route));
-    if (this.discovery) await page.route((url) => url.pathname.includes('/api/v1/discover/'), (route) => this.discover(route));
+    if (this.discovery) {
+      await page.route((url) => url.pathname.includes('/api/v1/discover/') || url.pathname.endsWith('/api/v1/users/me/request-slots/movie'),
+        (route) => this.discover(route));
+    }
   }
 
   private discover(route: Route) {
@@ -101,6 +110,9 @@ export class FakeRequests {
     if (target) {
       const body: DiscoverySchema['TVRequestTarget'] = { tmdbId: target[1]!, slotId: 'tv-hd', status: 'not_in_catalog' };
       return route.fulfill({ json: body });
+    }
+    if (path === '/api/v1/users/me/request-slots/movie') {
+      return route.fulfill({ json: { items: this.movieSlots } satisfies RequestSchema['RequestSlotList'] });
     }
     if (path.startsWith('/api/v1/discover/lists/movie/')) {
       const body: DiscoverySchema['DiscoveryPage'] = { page: 1, totalPages: 1, libraryStatus: 'withheld', results: movies };
@@ -224,7 +236,7 @@ export class FakeRequests {
     target: RequestSchema['RequestExternalTarget']) {
     const movie = target.mediaKind === 'movie';
     const valid = movie
-      ? body.slotId === 'movie-1080p' && body.preset === undefined && body.includeSpecials === undefined
+      ? this.movieSlots.some(({ id }) => id === body.slotId) && body.preset === undefined && body.includeSpecials === undefined
       : body.slotId === 'tv-hd' && body.preset === 'all' && typeof body.searchOnFulfil === 'boolean';
     if (!valid) return this.problem(route, { status: 422, code: 'validation_failed', detail: 'Invalid provider request.' });
     const created: UserRequest = {
