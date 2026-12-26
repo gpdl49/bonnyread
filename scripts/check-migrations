@@ -4,6 +4,33 @@ set -eu
 cd "$(dirname -- "$0")/.."
 baseline=$(git merge-base HEAD "${1:-origin/main}")
 release=$(./scripts/p1-release-tag)
+
+# Each migration version must be unique within a dialect directory, and a version
+# present in both directories must name the same migration. Parallel branches can
+# otherwise land two migrations on one version.
+check_versions() {
+    status=0
+    for dir in internal/store/migrations internal/store/migrations_postgres; do
+        dups=$(find "$dir" -maxdepth 1 -name '*.sql' -exec basename {} \; | sed 's/_.*//' | sort | uniq -d)
+        for v in $dups; do
+            echo "duplicate migration version $v in $dir:" $(cd "$dir" && ls -- "$v"_*.sql) >&2
+            status=1
+        done
+    done
+    for f in internal/store/migrations/*.sql; do
+        name=$(basename "$f")
+        v=${name%%_*}
+        for g in internal/store/migrations_postgres/"$v"_*.sql; do
+            [ -e "$g" ] || continue
+            if [ "$(basename "$g")" != "$name" ]; then
+                echo "migration version $v names different migrations: $f and $g" >&2
+                status=1
+            fi
+        done
+    done
+    return "$status"
+}
+check_versions
 files=$(mktemp)
 trap 'rm -f -- "$files"' EXIT
 git diff --name-only -z --no-renames "$baseline" -- 'internal/store/migrations/*.sql' 'internal/store/migrations_postgres/*.sql' > "$files"
