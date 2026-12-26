@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,6 +81,19 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 			args []any
 		}{`INSERT INTO torrent_clients(id,url,mode,username,secret)
 			VALUES('movie','http://127.0.0.1:8080','cookie',?,?)`, []any{syntheticSecret + "-torrent-user", syntheticSecret + "-torrent-password"}})
+	}
+	// Cardigann settings hold tracker credentials (write-only in the API).
+	var settingsColumn int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('indexers') WHERE name = 'settings'`).Scan(&settingsColumn); err != nil {
+		t.Fatalf("seed catalog: %v", err)
+	}
+	if settingsColumn == 1 {
+		commands = append(commands, struct {
+			sql  string
+			args []any
+		}{`INSERT INTO indexers(id,name,driver,base_url,api_key,movie_categories,tags,search_parameters,limits,definition_id,settings)
+			VALUES('cardigann','Synthetic Cardigann','cardigann','https://cardigann.invalid/','','[2000]','[]','{}','{}','sandpiper',?)`,
+			[]any{`{"username":"ana","password":"` + syntheticSecret + `-tracker-password"}`}})
 	}
 	for _, command := range commands {
 		if _, err := db.ExecContext(ctx, command.sql, command.args...); err != nil {
@@ -277,6 +291,17 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 			}
 			if !sanitised && (torrentUser != syntheticSecret+"-torrent-user" || torrentPassword != syntheticSecret+"-torrent-password") {
 				t.Fatal("full import lost torrent credentials")
+			}
+			var settings *string
+			err = target.State.DB.QueryRowContext(ctx, "SELECT settings FROM indexers WHERE id='cardigann'").Scan(&settings)
+			switch {
+			case errors.Is(err, sql.ErrNoRows): // older-schema fixture without Cardigann settings
+			case err != nil:
+				t.Fatal(err)
+			case sanitised && settings != nil:
+				t.Fatalf("sanitised import retained Cardigann settings: %s", *settings)
+			case !sanitised && (settings == nil || !strings.Contains(*settings, syntheticSecret+"-tracker-password")):
+				t.Fatal("full import lost Cardigann settings")
 			}
 			if sanitised && (key != "" || password != nil || counts["sessions"] != 0 || counts["totp_secrets"] != 0) {
 				t.Fatal("sanitised import retained credentials")
