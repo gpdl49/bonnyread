@@ -9,7 +9,7 @@ import (
 
 // movieItemIDsVersion is the D25 migration that rewrites movie_id columns to
 // movie item ids (RDM-005).
-const movieItemIDsVersion = "20261226130000"
+const movieItemIDsVersion = "20261226210000"
 
 // rewriteMovieJobArgs gives queued River jobs the movie item ids that the
 // movieItemIDsVersion migration gave the catalog, in the same transaction.
