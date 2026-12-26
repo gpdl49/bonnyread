@@ -56,29 +56,10 @@ func TestServiceLifecycle(t *testing.T) {
 	binary := filepath.Join(installDir, filepath.Base(built))
 	copyExecutable(t, built, binary)
 
-	secrets := filepath.Join(data, "secrets")
-	for _, dir := range []string{secrets, filepath.Join(data, "downloads"), filepath.Join(data, "library")} {
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for name, value := range map[string]string{"indexer": "it-indexer-key", "nzbfast": "it-nzbfast-key", "owner": "it-owner-passphrase-0f3a9c"} {
-		if err := os.WriteFile(filepath.Join(secrets, name), []byte(value+"\n"), 0o640); err != nil {
-			t.Fatal(err)
-		}
-	}
 	listen := freeLoopbackAddress(t)
-	args := []string{"service", "install", "--data", data,
-		"--env", "BONNYREAD_LISTEN=" + listen,
-		"--env", "BONNYREAD_INDEXER_URL=http://127.0.0.1:9",
-		"--env", "BONNYREAD_INDEXER_KEY_FILE=" + filepath.Join(secrets, "indexer"),
-		"--env", "BONNYREAD_NZBFAST_URL=http://127.0.0.1:9",
-		"--env", "BONNYREAD_NZBFAST_KEY_FILE=" + filepath.Join(secrets, "nzbfast"),
-		"--env", "BONNYREAD_DOWNLOAD_DIR=" + filepath.Join(data, "downloads"),
-		"--env", "BONNYREAD_LIBRARY_DIR=" + filepath.Join(data, "library"),
-		"--env", "BOOTSTRAP_OWNER_USERNAME=owner",
-		"--env", "BOOTSTRAP_OWNER_PASSWORD_FILE=" + filepath.Join(secrets, "owner"),
-	}
+	// A fresh install (11-api F1, F2): no owner, indexer, download client
+	// or library. The core must still start and serve setup.
+	args := []string{"service", "install", "--data", data, "--env", "BONNYREAD_LISTEN=" + listen}
 	switch runtime.GOOS {
 	case "linux":
 		if invoker := os.Getenv("SUDO_USER"); invoker != "" {
@@ -133,7 +114,8 @@ func TestServiceLifecycle(t *testing.T) {
 	case "windows":
 		// The named pipe of a core running as NT SERVICE\bonnyread answers
 		// the granted (and elevated) runner user.
-		if status, body, err := localEndpointGet(`\\.\pipe\bonnyread`, "/api/v1/meta"); err != nil || status != http.StatusOK {
+		status, body, err := localEndpointGet(`\\.\pipe\bonnyread`, "/api/v1/meta")
+		if err != nil || status != http.StatusOK || !strings.Contains(body, `"setupComplete":false`) {
 			t.Errorf("GET /api/v1/meta over the named pipe: %d %v\n%s\n%s", status, err, body, serviceLogs(data))
 		}
 	}

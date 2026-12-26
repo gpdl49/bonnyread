@@ -38,7 +38,13 @@ func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	if !seeded {
+	switch {
+	case !seeded && config.LibraryDir == "" && len(config.AdoptionRoots) > 0:
+		return errors.New("library adoption roots need BONNYREAD_LIBRARY_DIR")
+	case !seeded && config.LibraryDir == "":
+		// A fresh install adds its library in first run (F1); the ledger
+		// stays unwritten so a later configured path still bootstraps.
+	case !seeded:
 		if err := app.bootstrapRootFolders(ctx, config); err != nil {
 			return fmt.Errorf("bootstrap root folders: %w", err)
 		}

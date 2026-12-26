@@ -198,6 +198,11 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		}
 		config.NodeID = fmt.Sprintf("%s-%d", host, os.Getpid())
 	}
+	downloads, err := defaultDownloadDir(config)
+	if err != nil {
+		return nil, err
+	}
+	config.DownloadDir = downloads
 	if err := validateConfiguredAdoption(ctx, config); err != nil {
 		return nil, err
 	}
@@ -264,12 +269,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupRootFolders(ctx, config); err != nil {
 		return err
 	}
-	app.acquisition, err = acquisition.New(config.IndexerOrigin, config.IndexerKey)
-	if err != nil {
-		return err
-	}
-	app.downloader, err = nzbfast.New(config.NZBFastOrigin, config.NZBFastKey)
-	if err != nil {
+	if err := app.setupUpstreams(config); err != nil {
 		return err
 	}
 	if err := app.setupMetadata(config); err != nil {

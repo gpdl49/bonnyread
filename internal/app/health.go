@@ -64,6 +64,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		health.JobsCheck{DB: app.store.State.DB, Timeout: workflowTimeout},
 		health.CredentialExpiryCheck{List: app.expiringServiceKeys},
 		indexerHealthCheck{app: app},
+		upstreamsCheck{app: app},
 		libraryScanCheck{app: app},
 		metadataSourceCheck{app: app},
 		oidcHealthCheck{app: app},
