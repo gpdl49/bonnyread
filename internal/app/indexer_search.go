@@ -206,12 +206,19 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 			return err
 		}
 		if !work.job.Args.Automatic {
-			return nil
+			return searchCompleted(ctx, tx, search.ID, "searched")
 		}
 		// Automatic grab of the best accepted release (§5.1). Indexers
 		// searched by an earlier attempt of this job are not offered again.
-		_, err := work.app.autograb(ctx, tx, movie.ID, grabdecision.SourceAutomatic, candidates, clientSpace, time.Now())
-		return err
+		grab, err := work.app.autograb(ctx, tx, movie.ID, grabdecision.SourceAutomatic, candidates, clientSpace, time.Now())
+		if err != nil {
+			return err
+		}
+		var grabbed []string
+		if grab.Grabbed != nil {
+			grabbed = append(grabbed, grab.Grabbed.ID)
+		}
+		return searchCompleted(ctx, tx, search.ID, "searched", grabbed...)
 	})
 }
 

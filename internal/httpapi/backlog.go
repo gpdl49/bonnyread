@@ -16,6 +16,8 @@ type BacklogBackend interface {
 	ReplaceBacklogRule(ctx context.Context, id int64, ifMatch string, input gen.BacklogRuleInput) (gen.BacklogRule, error)
 	DeleteBacklogRule(ctx context.Context, id int64, ifMatch string) error
 	PreviewBacklogRule(ctx context.Context, input gen.BacklogRuleInput, limit int) (gen.BacklogPreview, error)
+	ListSearchQueue(context.Context, gen.ListSearchQueueParams) (gen.SearchIntentPage, error)
+	AcknowledgeSearchRecurrence(ctx context.Context, itemID, slot string) error
 }
 
 func (s *server) backlogBackend() (BacklogBackend, error) {
@@ -84,4 +86,21 @@ func (s *server) PreviewBacklogRule(ctx context.Context, req gen.PreviewBacklogR
 	}
 	body, err := backend.PreviewBacklogRule(ctx, *req.Body, limit)
 	return gen.PreviewBacklogRule200JSONResponse(body), err
+}
+
+func (s *server) ListSearchQueue(ctx context.Context, req gen.ListSearchQueueRequestObject) (gen.ListSearchQueueResponseObject, error) {
+	backend, err := s.backlogBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ListSearchQueue(ctx, req.Params)
+	return gen.ListSearchQueue200JSONResponse(body), err
+}
+
+func (s *server) AcknowledgeSearchRecurrence(ctx context.Context, req gen.AcknowledgeSearchRecurrenceRequestObject) (gen.AcknowledgeSearchRecurrenceResponseObject, error) {
+	backend, err := s.backlogBackend()
+	if err != nil {
+		return nil, err
+	}
+	return gen.AcknowledgeSearchRecurrence204Response{}, backend.AcknowledgeSearchRecurrence(ctx, req.Body.ItemId, req.Body.Slot)
 }

@@ -187,8 +187,10 @@ type App struct {
 
 	scheduler     *schedule.Scheduler
 	schedulerOnce sync.Once
-	schedulerStop context.CancelFunc
-	schedulerDone chan struct{}
+	// budgetOverride replaces Budget.Available in tests of the search queue.
+	budgetOverride budgetFunc
+	schedulerStop  context.CancelFunc
+	schedulerDone  chan struct{}
 }
 
 type downloader interface {
@@ -345,6 +347,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.housekeeping.RegisterWorkers(workers)
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
+	app.addBacklogWorkers(workers)
 	app.addDefinitionWorkers(workers)
 	app.addMappingWorkers(workers)
 	app.addProfileDatabaseWorkers(workers)

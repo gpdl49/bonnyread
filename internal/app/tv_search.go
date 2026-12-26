@@ -303,7 +303,14 @@ func (work attempt) finishTVSearch(ctx context.Context, tx *store.Tx, id string,
 			}
 		}
 	}
-	return tx.FinishTVSearch(ctx, id, status)
+	if err := tx.FinishTVSearch(ctx, id, status); err != nil {
+		return err
+	}
+	result := "searched"
+	if status == tvsearch.StateFailed {
+		result = "failed"
+	}
+	return searchCompleted(ctx, tx, id, result)
 }
 
 func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode acquisition.TVEpisode, eval *movieEvaluation) indexerSearchResult {

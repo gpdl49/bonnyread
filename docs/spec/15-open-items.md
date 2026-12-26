@@ -226,6 +226,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Question: are these defaults right?
 - Phase: P1.
 - Source: design/downloads.md §3.6, §6.2 Q5.
+- Status (2026-12-26): the search queue applies the recurrence guard of 3 failed downloads per (item, slot) in 24 h with a 7 d exclusion and an acknowledgement (`POST /api/v1/search-queue/acknowledgements`), and quotas of 2 redownload and 10 added dispatches per minute (DLD-113, DLD-115). Untuned.
 - Used by: 05-downloads.md, 14-roadmap.md.
 
 **OPN-013** (MUST NOT) Unpackerr watch-folder mode. bonnyread **MUST NOT** provide extraction of arbitrary watch folders not tied to a Download.
@@ -1002,6 +1003,7 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 - Positions: a second signal from evaluation (proposed) versus acquisition waiting for evaluation before emitting `SearchCompleted`, which couples the two areas.
 - Phase: P1.
 - Source: ACQ-090; DLD-118; EVL-103.
+- Status (2026-12-26, partial): the backlog scheduler sets a dispatched SearchIntent's outcome in the search's own completion transaction (`searchCompleted` in `internal/app/backlog_scheduler.go`). Movie automatic searches report the release grabbed in that transaction; interactive movie searches and TV searches report `searched` or `failed` with no grabs, because TV has no automatic grab yet. A separate `SearchEvaluated` signal is not implemented.
 - Used by: 03-acquisition.md, 04-evaluation.md, 05-downloads.md.
 
 ## Closed transport decision

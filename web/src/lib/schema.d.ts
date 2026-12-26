@@ -1033,6 +1033,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List search intents
+         * @description The durable search queue (05-downloads.md DLD-110), newest first. `state` filters by state. A dispatched or finished intent carries its `searchId`; a finished one carries the outcome set by the search's completion signal (DLD-118), with the downloads grabbed in the same transaction.
+         */
+        get: operations["listSearchQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search-queue/acknowledgements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge a recurring download failure
+         * @description Lifts the recurrence exclusion of an (item, slot) pair (DLD-093): failures recorded before now no longer exclude it from automatic search. Unknown items or slots return 404.
+         */
+        post: operations["acknowledgeSearchRecurrence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backlog-rules/{ruleId}": {
         parameters: {
             query?: never;
@@ -4414,6 +4454,39 @@ export interface components {
             /** Format: date-time */
             lastSearchedAt?: string;
             eligible: boolean;
+        };
+        SearchIntentPage: {
+            items: components["schemas"]["SearchIntent"][];
+            nextCursor: string | null;
+        };
+        SearchIntent: {
+            id: string;
+            itemId: string;
+            slot: string;
+            /** @enum {string} */
+            lane: "user" | "redownload" | "added" | "backlog";
+            state: string;
+            reason: string;
+            /** Format: int64 */
+            ruleId?: number;
+            /**
+             * Format: date-time
+             * @description Set while the indexers have no budget (DLD-112).
+             */
+            notBefore?: string;
+            searchId?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            outcome?: {
+                /** @description searched, failed, expired or dropped. */
+                result: string;
+                reason?: string;
+                grabbed?: string[];
+            };
         };
         WantedPage: {
             items: components["schemas"]["WantedItem"][];
@@ -8660,6 +8733,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BacklogPreview"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSearchQueue: {
+        parameters: {
+            query?: {
+                state?: "queued" | "dispatched" | "done" | "dropped";
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of intents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchIntentPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    acknowledgeSearchRecurrence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    itemId: string;
+                    slot: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Acknowledged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

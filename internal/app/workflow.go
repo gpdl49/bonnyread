@@ -164,6 +164,9 @@ func (work attempt) search(ctx context.Context) error {
 		if err := writeReleaseDecisions(ctx, tx, movie, releasedecision.SourceSearch, IndexerID, releases); err != nil {
 			return err
 		}
+		if err := searchCompleted(ctx, tx, work.job.Args.Target, "searched"); err != nil {
+			return err
+		}
 		return tx.Publish(ctx, "searches", "search.indexer_completed", map[string]any{
 			"type": "search.indexer_completed", "searchId": work.job.Args.Target, "indexerId": IndexerID, "outcome": "success", "count": len(releases),
 			"_userId": work.job.Args.Requester,
