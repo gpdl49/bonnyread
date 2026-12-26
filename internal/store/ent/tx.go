@@ -158,6 +158,8 @@ type Tx struct {
 	RootFolder *RootFolderClient
 	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
 	RootFolderBootstrap *RootFolderBootstrapClient
+	// Schedule is the client for interacting with the Schedule builders.
+	Schedule *ScheduleClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
 	// SeriesInfo is the client for interacting with the SeriesInfo builders.
@@ -411,6 +413,7 @@ func (tx *Tx) init() {
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
+	tx.Schedule = NewScheduleClient(tx.config)
 	tx.Search = NewSearchClient(tx.config)
 	tx.SeriesInfo = NewSeriesInfoClient(tx.config)
 	tx.Server = NewServerClient(tx.config)

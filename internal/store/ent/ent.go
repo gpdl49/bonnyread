@@ -84,6 +84,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
+	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
@@ -241,6 +242,7 @@ func checkColumn(t, c string) error {
 			roleassignment.Table:           roleassignment.ValidColumn,
 			rootfolder.Table:               rootfolder.ValidColumn,
 			rootfolderbootstrap.Table:      rootfolderbootstrap.ValidColumn,
+			schedule.Table:                 schedule.ValidColumn,
 			search.Table:                   search.ValidColumn,
 			seriesinfo.Table:               seriesinfo.ValidColumn,
 			server.Table:                   server.ValidColumn,
