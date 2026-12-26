@@ -6,6 +6,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/native"
 	"github.com/gpdl49/bonnyread/internal/acquisition/native/animebytes"
+	"github.com/gpdl49/bonnyread/internal/acquisition/native/avistaz"
 	"github.com/gpdl49/bonnyread/internal/acquisition/native/beyondhd"
 	"github.com/gpdl49/bonnyread/internal/acquisition/native/btn"
 	"github.com/gpdl49/bonnyread/internal/acquisition/native/filelist"
@@ -13,7 +14,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/native/ptp"
 )
 
-var all = []*native.Driver{&btn.Driver, &ptp.Driver, &hdbits.Driver, &beyondhd.Driver, &animebytes.Driver, &filelist.Driver}
+var all = []*native.Driver{&btn.Driver, &ptp.Driver, &hdbits.Driver, &beyondhd.Driver, &animebytes.Driver, &filelist.Driver,
+	&avistaz.AvistaZ, &avistaz.CinemaZ, &avistaz.PrivateHD, &avistaz.AnimeZ}
 
 // All returns the native drivers sorted by id.
 func All() []*native.Driver {

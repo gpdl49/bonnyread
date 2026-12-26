@@ -16,6 +16,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
+	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 )
 
 // nativeIndexer adapts a native tracker driver (03-acquisition §2.3) to
@@ -55,7 +57,8 @@ func (app *App) nativeIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *http
 		resp, _, err := solver.Do(client, req, acquisition.IsChallenge, beforeReplay)
 		return resp, err
 	})
-	tracker, err := driver.New(native.Config{Base: base, Settings: row.Settings, HTTP: doer})
+	session := &nativeSession{app: app, indexerID: row.ID, fingerprint: cardigannFingerprint(row, "native:"+driver.ID)}
+	tracker, err := driver.New(native.Config{Base: base, Settings: row.Settings, HTTP: doer, Session: session})
 	if err != nil {
 		client.CloseIdleConnections()
 		return nil, &acquisition.RequestError{Class: "definition"}
@@ -178,4 +181,56 @@ func (app *App) ListNativeIndexerDrivers(context.Context) ([]gen.NativeIndexerDr
 		result = append(result, item)
 	}
 	return result, nil
+}
+
+// nativeSession stores a native driver's login token in the indexer's shared
+// IndexerSession row, so every node reuses it (ACQ-011, ACQ-118). The token
+// is kept as a sensitive session cookie named "token".
+type nativeSession struct {
+	app         *App
+	indexerID   string
+	fingerprint string
+}
+
+func (s *nativeSession) Load(ctx context.Context) (native.Session, bool, error) {
+	row, err := s.app.store.Catalog.IndexerSession.Query().Where(indexersession.IndexerIDEQ(s.indexerID)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return native.Session{}, false, nil
+	}
+	if err != nil || row.Fingerprint != s.fingerprint {
+		return native.Session{}, false, err
+	}
+	for _, cookie := range row.Cookies {
+		if cookie.Name == "token" && cookie.Value != "" {
+			session := native.Session{Token: cookie.Value}
+			if cookie.Expires > 0 {
+				session.Expires = time.UnixMilli(cookie.Expires)
+			}
+			return session, true, nil
+		}
+	}
+	return native.Session{}, false, nil
+}
+
+func (s *nativeSession) Save(ctx context.Context, session native.Session) error {
+	cookie := schema.SessionCookie{Name: "token", Value: session.Token}
+	if !session.Expires.IsZero() {
+		cookie.Expires = session.Expires.UnixMilli()
+	}
+	cookies := []schema.SessionCookie{cookie}
+	now := time.Now().UnixMilli()
+	for range 2 {
+		n, err := s.app.store.Catalog.IndexerSession.Update().Where(indexersession.IndexerIDEQ(s.indexerID)).
+			SetFingerprint(s.fingerprint).SetCookies(cookies).SetObtainedAtMs(now).SetObtainedBy("login").Save(ctx)
+		if err != nil || n == 1 {
+			return err
+		}
+		err = s.app.store.Catalog.IndexerSession.Create().SetIndexerID(s.indexerID).SetFingerprint(s.fingerprint).
+			SetCookies(cookies).SetObtainedAtMs(now).SetObtainedBy("login").Exec(ctx)
+		if !ent.IsConstraintError(err) {
+			return err
+		}
+		// Another node created the row meanwhile; update it.
+	}
+	return nil
 }
