@@ -123,11 +123,12 @@ func (app *App) seedProfileDefaults(ctx context.Context) error {
 	}
 	slog.InfoContext(ctx, "linked the default profile database", "database", id, "repository", spec.RepoURL, "bundled", bundledOK)
 	if bundledOK {
+		started := time.Now()
 		prepared, err := pcd.PrepareOffline(ctx, pcd.Snapshot{Commit: snap.Commit, Files: snap.Database}, snap.SchemaTag, snap.SchemaCommit, snap.Schema, nil)
 		if err == nil {
 			var row *ent.PcdDatabase
 			if row, err = app.store.Catalog.PcdDatabase.Get(ctx, id); err == nil {
-				_, err = app.applyPrepared(ctx, row, pcdpull.TriggerBootstrap, prepared, "")
+				_, err = app.applyPrepared(ctx, row, pcdpull.TriggerBootstrap, prepared, "", started)
 			}
 		}
 		if err != nil {
@@ -136,7 +137,13 @@ func (app *App) seedProfileDefaults(ctx context.Context) error {
 			if errors.As(err, &prepErr) {
 				failure.Blocked, failure.File = prepErr.Blocked, prepErr.File
 			}
-			if _, recordErr := app.store.RecordPcdPullFailure(ctx, failure); recordErr != nil {
+			// applyPrepared has already counted a failed apply, which is
+			// the only failure here that is not a PrepareError.
+			record := func() error { _, err := app.store.RecordPcdPullFailure(ctx, failure); return err }
+			if prepErr != nil {
+				record = func() error { return app.recordPullFailure(ctx, spec.ShortName, failure, started) }
+			}
+			if recordErr := record(); recordErr != nil {
 				return recordErr
 			}
 		}
@@ -195,12 +202,12 @@ func (app *App) checkProfileDatabase(ctx context.Context, id int64) error {
 	if row.RepoURL == nil || row.Kind == pcddatabase.KindLocal {
 		return nil
 	}
+	started := time.Now()
 	head, err := pcd.Head(ctx, pcdRemote(row), row.Branch)
 	if err != nil {
-		_, recordErr := app.store.RecordPcdPullFailure(ctx, store.PcdPullFailure{
+		return app.recordPullFailure(ctx, row.ShortName, store.PcdPullFailure{
 			DatabaseID: id, Trigger: pcdpull.TriggerSchedule, Error: safeGitError(err),
-		})
-		return recordErr
+		}, started)
 	}
 	if err := app.store.RecordPcdCheck(ctx, id, head); err != nil {
 		return err
@@ -240,6 +247,7 @@ func (app *App) pullProfileDatabase(ctx context.Context, id int64, trigger pcdpu
 	if commit != "" {
 		target.Branch = ""
 	}
+	started := time.Now()
 	prepared, err := pcd.Prepare(ctx, pcdRemote(row), target, app.store, row.AppliedOps)
 	if err != nil {
 		failure := store.PcdPullFailure{DatabaseID: id, Trigger: trigger, Target: commit, Error: safeGitError(err)}
@@ -247,7 +255,7 @@ func (app *App) pullProfileDatabase(ctx context.Context, id int64, trigger pcdpu
 		if errors.As(err, &prepErr) {
 			failure.Blocked, failure.File = prepErr.Blocked, prepErr.File
 		}
-		if _, recordErr := app.store.RecordPcdPullFailure(ctx, failure); recordErr != nil {
+		if recordErr := app.recordPullFailure(ctx, row.ShortName, failure, started); recordErr != nil {
 			return store.PcdPullResult{}, recordErr
 		}
 		slog.WarnContext(ctx, "profile database pull did not apply", "database", id, "blocked", failure.Blocked, "file", failure.File)
@@ -257,11 +265,26 @@ func (app *App) pullProfileDatabase(ctx context.Context, id int64, trigger pcdpu
 	if commit == "" {
 		remoteHead = prepared.Commit
 	}
-	return app.applyPrepared(ctx, row, trigger, prepared, remoteHead)
+	return app.applyPrepared(ctx, row, trigger, prepared, remoteHead, started)
+}
+
+// recordPullFailure records a pull that did not apply, with its
+// notification when it newly blocks the database (PRF-109).
+func (app *App) recordPullFailure(ctx context.Context, db string, failure store.PcdPullFailure, started time.Time) error {
+	status := pcdpull.StatusFailed
+	if failure.Blocked {
+		status = pcdpull.StatusBlocked
+	}
+	failure.OnBlocked = notifyUpdateBlocked(failure)
+	if _, err := app.store.RecordPcdPullFailure(ctx, failure); err != nil {
+		return err
+	}
+	metrics.Default.ObserveProfilePull(db, string(status), time.Since(started))
+	return nil
 }
 
 // applyPrepared applies a prepared tree to a database.
-func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string) (store.PcdPullResult, error) {
+func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prepared, remoteHead string, started time.Time) (store.PcdPullResult, error) {
 	docs := make([]store.PcdPullDoc, len(prepared.Docs))
 	for i, doc := range prepared.Docs {
 		docs[i] = store.PcdPullDoc{Kind: doc.Kind, Name: doc.Name, Encode: doc.Encode}
@@ -271,12 +294,19 @@ func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger
 		DatabaseID: row.ID, ExpectedPinRevision: row.PinRevision, Trigger: trigger,
 		Commit: prepared.Commit, AppliedOps: prepared.AppliedOps, Manifest: string(prepared.Files["pcd.json"]),
 		SchemaVersion: dep.Tag, RemoteHead: remoteHead, Docs: docs, Renames: prepared.Renames, Notices: prepared.Notices,
-		Tree:       store.PcdTree{Commit: prepared.Commit, Files: prepared.Files},
-		Dependency: &store.PcdDependencyTree{URL: dep.URL, Tag: dep.Tag, PcdTree: store.PcdTree{Commit: dep.Commit, Files: prepared.DependencyFiles}},
+		Tree:           store.PcdTree{Commit: prepared.Commit, Files: prepared.Files},
+		Dependency:     &store.PcdDependencyTree{URL: dep.URL, Tag: dep.Tag, PcdTree: store.PcdTree{Commit: dep.Commit, Files: prepared.DependencyFiles}},
+		OnNewConflicts: notifyConflictsPending,
 	})
 	if err != nil {
+		// A stale pin means another pull got there first; anything else
+		// failed this one, though no pull record survives the rollback.
+		if !errors.Is(err, store.ErrPcdStalePin) {
+			metrics.Default.ObserveProfilePull(row.ShortName, string(pcdpull.StatusFailed), time.Since(started))
+		}
 		return store.PcdPullResult{}, err
 	}
+	metrics.Default.ObserveProfilePull(row.ShortName, string(result.Status), time.Since(started))
 	slog.InfoContext(ctx, "profile database pulled", "database", row.ID, "status", result.Status, "commit", prepared.Commit,
 		"added", result.Stats.Added, "changed", result.Stats.Changed, "removed", result.Stats.Removed,
 		"detached", result.Stats.Detached, "renames", len(result.Stats.Renames), "conflicts", result.Stats.Conflicts)

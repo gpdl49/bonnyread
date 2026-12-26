@@ -295,6 +295,117 @@ A plug-in was disabled after repeated failures.
 
 Default subject: `Plug-in disabled: {{data.pluginId}} {{data.version}}`
 
+## `profile.update_blocked`
+
+A profile database update is blocked; the previous version stays in effect.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Profile database data. |
+| `data.databaseId` | string | Profile database ID. |
+| `data.databaseName` | string | Profile database name. |
+| `data.commit` | string | Upstream commit, when known. |
+| `data.reason` | string | Why an update is blocked: incompatible or operation_failed. |
+| `data.file` | string | Failing op file of a blocked update. |
+| `data.stage` | string | Publish stage that failed. |
+| `data.outcome` | string | Publish outcome: failed, stale or unknown. |
+| `data.conflicts` | number | Changes newly left in conflict. |
+| `data.entityId` | string | Entity ID, when every conflict is on one entity. |
+| `data.entityKind` | string | Entity kind. |
+| `data.entityName` | string | Entity name. |
+
+Default subject: `Profile update blocked: {{data.databaseName}}`
+
+## `profile.publish_failed`
+
+Publishing profile drafts failed, or its outcome is unknown.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Profile database data. |
+| `data.databaseId` | string | Profile database ID. |
+| `data.databaseName` | string | Profile database name. |
+| `data.commit` | string | Upstream commit, when known. |
+| `data.reason` | string | Why an update is blocked: incompatible or operation_failed. |
+| `data.file` | string | Failing op file of a blocked update. |
+| `data.stage` | string | Publish stage that failed. |
+| `data.outcome` | string | Publish outcome: failed, stale or unknown. |
+| `data.conflicts` | number | Changes newly left in conflict. |
+| `data.entityId` | string | Entity ID, when every conflict is on one entity. |
+| `data.entityKind` | string | Entity kind. |
+| `data.entityName` | string | Entity name. |
+
+Default subject: `Profile publish failed: {{data.databaseName}}`
+
+## `profile.conflict_pending`
+
+A profile database pull left local changes in conflict.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Profile database data. |
+| `data.databaseId` | string | Profile database ID. |
+| `data.databaseName` | string | Profile database name. |
+| `data.commit` | string | Upstream commit, when known. |
+| `data.reason` | string | Why an update is blocked: incompatible or operation_failed. |
+| `data.file` | string | Failing op file of a blocked update. |
+| `data.stage` | string | Publish stage that failed. |
+| `data.outcome` | string | Publish outcome: failed, stale or unknown. |
+| `data.conflicts` | number | Changes newly left in conflict. |
+| `data.entityId` | string | Entity ID, when every conflict is on one entity. |
+| `data.entityKind` | string | Entity kind. |
+| `data.entityName` | string | Entity name. |
+
+Default subject: `Profile conflicts to resolve: {{data.databaseName}}`
+
 ## `notification.test`
 
 A test notification.

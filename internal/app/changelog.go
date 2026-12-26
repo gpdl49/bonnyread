@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -26,6 +27,9 @@ func changeAudience(_ string, kind string, payload json.RawMessage) *store.Audie
 	}
 	if kind == registry.EventChanged {
 		return &store.Audience{Permission: "system:manage"}
+	}
+	if strings.HasPrefix(kind, "profile.") {
+		return &store.Audience{Permission: "profile:read"}
 	}
 	if kind != "resource.changed" && kind != downloadProgressKind {
 		return nil

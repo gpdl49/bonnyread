@@ -235,10 +235,23 @@ func (store *Store) RecordPcdPublished(ctx context.Context, plan PcdPublishPlan,
 
 // RecordPcdPublishFailure records a publish that did not land, or whose
 // outcome is unknown (D28): the drafts stay, and an unknown outcome is
-// never replayed automatically.
-func (store *Store) RecordPcdPublishFailure(ctx context.Context, databaseID int64, detail map[string]any) error {
+// never replayed automatically. onRecord, if set, runs in the same
+// transaction with the database (PRF-109).
+func (store *Store) RecordPcdPublishFailure(ctx context.Context, databaseID int64, detail map[string]any,
+	onRecord func(context.Context, *Tx, *ent.PcdDatabase) error,
+) error {
 	return store.Transact(ctx, func(tx *Tx) error {
-		return tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: databaseID, Type: pcdevent.TypePublishFailed, Detail: detail})
+		if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: databaseID, Type: pcdevent.TypePublishFailed, Detail: detail}); err != nil {
+			return err
+		}
+		if onRecord == nil {
+			return nil
+		}
+		database, err := tx.Catalog.PcdDatabase.Get(ctx, databaseID)
+		if err != nil {
+			return err
+		}
+		return onRecord(ctx, tx, database)
 	})
 }
 

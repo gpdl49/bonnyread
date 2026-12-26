@@ -29,6 +29,7 @@ type Process struct {
 	evaluationRejections        *prometheus.CounterVec
 	evaluationSelectionFallback prometheus.Counter
 	irc                         ircMetrics
+	profiles                    profileMetrics
 }
 
 // NewProcess builds a registry with Go runtime and process collectors and the
@@ -55,6 +56,7 @@ func NewProcess() *Process {
 	p.evaluationRejections, p.evaluationSelectionFallback = registerEvaluationMetrics(p.registry)
 	registerHousekeepingMetrics(p.registry)
 	p.irc = registerIRCMetrics(p.registry)
+	p.profiles = registerProfileMetrics(p.registry)
 	return p
 }
 

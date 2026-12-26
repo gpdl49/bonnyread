@@ -130,7 +130,7 @@ func (in *Input) match(ctx context.Context, pattern *dotnetregex.Regex, value st
 		text = dotnetregex.NewText(value)
 		in.texts[value] = text
 	}
-	span, matched, err := pattern.Match(text)
+	span, matched, err := pattern.MatchCustomFormat(text)
 	if errors.Is(err, dotnetregex.ErrTimeout) && in.OnPatternTimeout != nil {
 		in.OnPatternTimeout()
 	}

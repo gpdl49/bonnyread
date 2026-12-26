@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/pcd"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
@@ -154,6 +155,10 @@ func TestProfileDatabasePublish(t *testing.T) {
 	failed := publishEvents(t, h, db)[pcdevent.TypePublishFailed]
 	if len(failed) != 1 || failed[0]["outcome"] != "unknown" || failed[0]["stage"] != "push" {
 		t.Fatalf("publish_failed events = %v", failed)
+	}
+	notified := profileNotifications(t, h, contract.ProfilePublishFailed)
+	if len(notified) != 1 || *notified[0].Outcome != "unknown" || *notified[0].Stage != "push" {
+		t.Fatalf("publish_failed notifications = %+v", notified)
 	}
 	// A pending draft refuses the publish.
 	h.core.store.Catalog.PcdPatch.Update().Where(pcdpatch.LayerEQ(pcdpatch.LayerDraft)).SetState(pcdpatch.StatePending).ExecX(ctx)

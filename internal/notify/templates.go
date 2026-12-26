@@ -129,9 +129,23 @@ var dataSchemas = map[string]*node{
 	contract.PluginDisabled: obj("Plug-in data.",
 		f("id", str("Plug-in version ID.")), f("pluginId", str("Plug-in ID.")),
 		f("version", str("Plug-in version.")), f("reason", str("Why it was disabled: auto."))),
+	contract.ProfileUpdateBlocked:   profileSchema(),
+	contract.ProfilePublishFailed:   profileSchema(),
+	contract.ProfileConflictPending: profileSchema(),
 	contract.RequestFulfilmentFailed: obj("Request fulfilment data.",
 		f("requestId", str("Request ID.")), f("state", str("blocked or stopped.")), f("reason", str("Reason code of the request's fulfilment."))),
 	contract.Test: obj("Empty for a test notification."),
+}
+
+func profileSchema() *node {
+	return obj("Profile database data.",
+		f("databaseId", str("Profile database ID.")), f("databaseName", str("Profile database name.")),
+		f("commit", str("Upstream commit, when known.")),
+		f("reason", str("Why an update is blocked: incompatible or operation_failed.")), f("file", str("Failing op file of a blocked update.")),
+		f("stage", str("Publish stage that failed.")), f("outcome", str("Publish outcome: failed, stale or unknown.")),
+		f("conflicts", num("Changes newly left in conflict.")),
+		f("entityId", str("Entity ID, when every conflict is on one entity.")), f("entityKind", str("Entity kind.")),
+		f("entityName", str("Entity name.")))
 }
 
 func healthSchema() *node {

@@ -33,6 +33,10 @@ type Snapshot struct {
 	HealthIssues map[HealthKey]int
 	// DefinitionSets is the active commit of each definition feed.
 	DefinitionSets map[string]string
+	// ProfileDatabases holds the profile gauges by database short name.
+	ProfileDatabases map[string]ProfileDatabaseCounts
+	// RegexCompileErrors counts regex entities whose pattern does not compile.
+	RegexCompileErrors int
 }
 
 type JobKey struct{ Queue, State string }
@@ -138,6 +142,20 @@ func (c *Cluster) render(s Snapshot) ([]*dto.MetricFamily, error) {
 	for feed, commit := range s.DefinitionSets {
 		definitionSets.WithLabelValues(feed, commit).Set(1)
 	}
+	conflicts := gauge("bonnyread_profiles_conflicts_pending", "Profile patches with a pending conflict by database.", "db")
+	detached := gauge("bonnyread_profiles_detached_entities", "Profile entities kept after upstream removed them, by database.", "db")
+	updates := gauge("bonnyread_profiles_update_available", "1 when a profile database has an upstream commit it has not applied.", "db")
+	for db, counts := range s.ProfileDatabases {
+		conflicts.WithLabelValues(db).Set(float64(counts.ConflictsPending))
+		detached.WithLabelValues(db).Set(float64(counts.DetachedEntities))
+		available := 0.0
+		if counts.UpdateAvailable {
+			available = 1
+		}
+		updates.WithLabelValues(db).Set(available)
+	}
+	gauge("bonnyread_profiles_regex_compile_errors", "Regex entities whose pattern does not compile.").
+		WithLabelValues().Set(float64(s.RegexCompileErrors))
 	return registry.Gather()
 }
 
@@ -183,6 +201,9 @@ func LoadSnapshot(ctx context.Context, catalog *ent.Client, db *sql.DB, now time
 	s.DefinitionSets = map[string]string{}
 	for _, row := range feeds {
 		s.DefinitionSets[row.ID] = row.Edges.ActiveSet.Commit
+	}
+	if err := loadProfiles(ctx, catalog, &s); err != nil {
+		return s, err
 	}
 	// River stores timestamps as text in more than one layout; julianday()
 	// reads them all.

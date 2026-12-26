@@ -71,7 +71,7 @@ func (r *Replacement) Replace(input string, maxBytes int, deadline time.Time) (s
 			match, err = r.pattern.re.FindNextMatch(match)
 		}
 		if err != nil {
-			noteMatchTimeout(r.pattern, true)
+			noteMatchTimeout(r.pattern, sourceCardigann)
 			return "", ErrTimeout
 		}
 		if !time.Now().Before(deadline) {
