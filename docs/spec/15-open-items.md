@@ -135,6 +135,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-211 | Deluge and rTorrent transports | Closed 2026-12-26 (D29). Keep the native transports for the Deluge 2 Web UI and rTorrent 0.9.8 HTTP XML-RPC. |
 | OPN-212 | Deluge daemon identity behind the Web UI | Closed 2026-12-26: accept the gap for P1. A Deluge target is identified by URL and mode, the per-torrent checks stay, the limit is documented, and there is no deployment contract |
 | OPN-213 | Rename plans triggered by metadata changes | Open implementation gap: rename plans are computed and applied on request only; IMP-068's metadata trigger is not built |
+| OPN-214 | Whether a PCD preset drives the effective media settings, naming and sizes | Open: presets are decoded and listed but never applied; bonnyread's own settings stay authoritative |
 
 ## Concepts
 
@@ -959,6 +960,11 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Question: when metadata refresh changes a rendered name and rename is on, should Bonnyread apply the rename automatically, or only raise the plan for the user to apply?
 - Proposed default: queue a per-title rename plan after metadata refresh and apply it automatically when rename is on, matching Sonarr.
 - Phase: P1.
+
+**OPN-214** (SHOULD) Whether a PCD preset drives the effective settings. A linked database's naming, media-settings and quality-size presets are decoded, materialised as `NamingPreset`, `MediaSettingsPreset` and `QualitySizePreset`, listed (`GET /api/v1/naming-presets`, `/media-settings-presets`, `/quality-size-presets`) and published. None of them is applied. The effective per-kind media settings that evaluation reads (for example the propers setting), the naming schemes (IMP-064) and the quality sizes (EVL-063) stay bonnyread's own, and 07-profiles does not say that a preset drives them.
+- Question: should an Owner be able to link one preset per kind (and per slot for naming and sizes) so that it becomes the effective setting, updated on each pull, or should presets only be offered as a one-time import into bonnyread's own settings?
+- Proposed default: a one-time "apply preset" action per kind that copies the preset's values into bonnyread's settings and records the source. No live link, so a pull never changes naming or sizes silently.
+- Phase: P1 (gap), decision pending.
 - Source: IMP-068, IMP-096; `internal/app/naming_rename_plan.go`, `internal/app/naming_rename_apply.go`.
 - Used by: 06-import.md.
 
