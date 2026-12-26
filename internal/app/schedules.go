@@ -155,8 +155,8 @@ func (app *App) schedules() *schedule.Scheduler {
 	return app.scheduler
 }
 
-// setupSchedules upserts the system schedules and moves indexer RSS polls
-// from the legacy indexer_schedules table onto the scheduler (PLT-046).
+// setupSchedules upserts the system schedules and each indexer's RSS
+// schedule (PLT-046).
 func (app *App) setupSchedules(ctx context.Context) error {
 	s := app.schedules()
 	for _, def := range app.systemSchedules() {
@@ -168,26 +168,13 @@ func (app *App) setupSchedules(ctx context.Context) error {
 		return err
 	}
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		rows, err := tx.Catalog.Indexer.Query().WithSchedule().All(ctx)
+		rows, err := tx.Catalog.Indexer.Query().All(ctx)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			legacy := row.Edges.Schedule
-			_, err := tx.Catalog.Schedule.Get(ctx, rssScheduleKey(row.ID))
-			fresh := ent.IsNotFound(err)
-			if err != nil && !fresh {
-				return err
-			}
 			if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
 				return err
-			}
-			if fresh && legacy != nil && row.EnableRss {
-				// Keep the poll phase the indexer already had.
-				if err := tx.Catalog.Schedule.UpdateOneID(rssScheduleKey(row.ID)).
-					SetNextRunAtMs(legacy.NextAt.UnixMilli()).Exec(ctx); err != nil {
-					return err
-				}
 			}
 		}
 		return nil

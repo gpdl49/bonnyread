@@ -12,10 +12,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 )
 
 // IndexerCreate is the builder for creating a Indexer entity.
@@ -236,40 +234,6 @@ func (_c *IndexerCreate) SetNillableStateID(id *int) *IndexerCreate {
 // SetState sets the "state" edge to the IndexerState entity.
 func (_c *IndexerCreate) SetState(v *IndexerState) *IndexerCreate {
 	return _c.SetStateID(v.ID)
-}
-
-// SetScheduleID sets the "schedule" edge to the IndexerSchedule entity by ID.
-func (_c *IndexerCreate) SetScheduleID(id int) *IndexerCreate {
-	_c.mutation.SetScheduleID(id)
-	return _c
-}
-
-// SetNillableScheduleID sets the "schedule" edge to the IndexerSchedule entity by ID if the given value is not nil.
-func (_c *IndexerCreate) SetNillableScheduleID(id *int) *IndexerCreate {
-	if id != nil {
-		_c = _c.SetScheduleID(*id)
-	}
-	return _c
-}
-
-// SetSchedule sets the "schedule" edge to the IndexerSchedule entity.
-func (_c *IndexerCreate) SetSchedule(v *IndexerSchedule) *IndexerCreate {
-	return _c.SetScheduleID(v.ID)
-}
-
-// AddUsageIDs adds the "usage" edge to the IndexerUsage entity by IDs.
-func (_c *IndexerCreate) AddUsageIDs(ids ...int) *IndexerCreate {
-	_c.mutation.AddUsageIDs(ids...)
-	return _c
-}
-
-// AddUsage adds the "usage" edges to the IndexerUsage entity.
-func (_c *IndexerCreate) AddUsage(v ...*IndexerUsage) *IndexerCreate {
-	ids := make([]int, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddUsageIDs(ids...)
 }
 
 // AddReleaseIDs adds the "releases" edge to the IndexerDiscoveredRelease entity by IDs.
@@ -569,38 +533,6 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexerstate.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.ScheduleIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   indexer.ScheduleTable,
-			Columns: []string{indexer.ScheduleColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerschedule.FieldID, field.TypeInt),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.UsageIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   indexer.UsageTable,
-			Columns: []string{indexer.UsageColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexerusage.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

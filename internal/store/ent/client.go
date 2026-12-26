@@ -53,10 +53,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -205,14 +203,10 @@ type Client struct {
 	Indexer *IndexerClient
 	// IndexerDiscoveredRelease is the client for interacting with the IndexerDiscoveredRelease builders.
 	IndexerDiscoveredRelease *IndexerDiscoveredReleaseClient
-	// IndexerSchedule is the client for interacting with the IndexerSchedule builders.
-	IndexerSchedule *IndexerScheduleClient
 	// IndexerSearch is the client for interacting with the IndexerSearch builders.
 	IndexerSearch *IndexerSearchClient
 	// IndexerState is the client for interacting with the IndexerState builders.
 	IndexerState *IndexerStateClient
-	// IndexerUsage is the client for interacting with the IndexerUsage builders.
-	IndexerUsage *IndexerUsageClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
 	// ItemSlot is the client for interacting with the ItemSlot builders.
@@ -391,10 +385,8 @@ func (c *Client) init() {
 	c.IdentitySettings = NewIdentitySettingsClient(c.config)
 	c.Indexer = NewIndexerClient(c.config)
 	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
-	c.IndexerSchedule = NewIndexerScheduleClient(c.config)
 	c.IndexerSearch = NewIndexerSearchClient(c.config)
 	c.IndexerState = NewIndexerStateClient(c.config)
-	c.IndexerUsage = NewIndexerUsageClient(c.config)
 	c.Item = NewItemClient(c.config)
 	c.ItemSlot = NewItemSlotClient(c.config)
 	c.Lease = NewLeaseClient(c.config)
@@ -589,10 +581,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
-		IndexerSchedule:          NewIndexerScheduleClient(cfg),
 		IndexerSearch:            NewIndexerSearchClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
-		IndexerUsage:             NewIndexerUsageClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
@@ -714,10 +704,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
-		IndexerSchedule:          NewIndexerScheduleClient(cfg),
 		IndexerSearch:            NewIndexerSearchClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
-		IndexerUsage:             NewIndexerUsageClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
@@ -820,21 +808,20 @@ func (c *Client) Use(hooks ...Hook) {
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
 		c.Follow, c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue,
 		c.Identity, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSchedule, c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item,
-		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
-		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
-		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.IndexerSearch, c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
+		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
+		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -852,21 +839,20 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
 		c.Follow, c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue,
 		c.Identity, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSchedule, c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item,
-		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
-		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
-		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.IndexerSearch, c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
+		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
+		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -949,14 +935,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Indexer.mutate(ctx, m)
 	case *IndexerDiscoveredReleaseMutation:
 		return c.IndexerDiscoveredRelease.mutate(ctx, m)
-	case *IndexerScheduleMutation:
-		return c.IndexerSchedule.mutate(ctx, m)
 	case *IndexerSearchMutation:
 		return c.IndexerSearch.mutate(ctx, m)
 	case *IndexerStateMutation:
 		return c.IndexerState.mutate(ctx, m)
-	case *IndexerUsageMutation:
-		return c.IndexerUsage.mutate(ctx, m)
 	case *ItemMutation:
 		return c.Item.mutate(ctx, m)
 	case *ItemSlotMutation:
@@ -6319,38 +6301,6 @@ func (c *IndexerClient) QueryState(_m *Indexer) *IndexerStateQuery {
 	return query
 }
 
-// QuerySchedule queries the schedule edge of a Indexer.
-func (c *IndexerClient) QuerySchedule(_m *Indexer) *IndexerScheduleQuery {
-	query := (&IndexerScheduleClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(indexer.Table, indexer.FieldID, id),
-			sqlgraph.To(indexerschedule.Table, indexerschedule.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, indexer.ScheduleTable, indexer.ScheduleColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryUsage queries the usage edge of a Indexer.
-func (c *IndexerClient) QueryUsage(_m *Indexer) *IndexerUsageQuery {
-	query := (&IndexerUsageClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(indexer.Table, indexer.FieldID, id),
-			sqlgraph.To(indexerusage.Table, indexerusage.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, indexer.UsageTable, indexer.UsageColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
 // QueryReleases queries the releases edge of a Indexer.
 func (c *IndexerClient) QueryReleases(_m *Indexer) *IndexerDiscoveredReleaseQuery {
 	query := (&IndexerDiscoveredReleaseClient{config: c.config}).Query()
@@ -6554,155 +6504,6 @@ func (c *IndexerDiscoveredReleaseClient) mutate(ctx context.Context, m *IndexerD
 		return (&IndexerDiscoveredReleaseDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown IndexerDiscoveredRelease mutation op: %q", m.Op())
-	}
-}
-
-// IndexerScheduleClient is a client for the IndexerSchedule schema.
-type IndexerScheduleClient struct {
-	config
-}
-
-// NewIndexerScheduleClient returns a client for the IndexerSchedule from the given config.
-func NewIndexerScheduleClient(c config) *IndexerScheduleClient {
-	return &IndexerScheduleClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `indexerschedule.Hooks(f(g(h())))`.
-func (c *IndexerScheduleClient) Use(hooks ...Hook) {
-	c.hooks.IndexerSchedule = append(c.hooks.IndexerSchedule, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `indexerschedule.Intercept(f(g(h())))`.
-func (c *IndexerScheduleClient) Intercept(interceptors ...Interceptor) {
-	c.inters.IndexerSchedule = append(c.inters.IndexerSchedule, interceptors...)
-}
-
-// Create returns a builder for creating a IndexerSchedule entity.
-func (c *IndexerScheduleClient) Create() *IndexerScheduleCreate {
-	mutation := newIndexerScheduleMutation(c.config, OpCreate)
-	return &IndexerScheduleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of IndexerSchedule entities.
-func (c *IndexerScheduleClient) CreateBulk(builders ...*IndexerScheduleCreate) *IndexerScheduleCreateBulk {
-	return &IndexerScheduleCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *IndexerScheduleClient) MapCreateBulk(slice any, setFunc func(*IndexerScheduleCreate, int)) *IndexerScheduleCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &IndexerScheduleCreateBulk{err: fmt.Errorf("calling to IndexerScheduleClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*IndexerScheduleCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &IndexerScheduleCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for IndexerSchedule.
-func (c *IndexerScheduleClient) Update() *IndexerScheduleUpdate {
-	mutation := newIndexerScheduleMutation(c.config, OpUpdate)
-	return &IndexerScheduleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *IndexerScheduleClient) UpdateOne(_m *IndexerSchedule) *IndexerScheduleUpdateOne {
-	mutation := newIndexerScheduleMutation(c.config, OpUpdateOne, withIndexerSchedule(_m))
-	return &IndexerScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *IndexerScheduleClient) UpdateOneID(id int) *IndexerScheduleUpdateOne {
-	mutation := newIndexerScheduleMutation(c.config, OpUpdateOne, withIndexerScheduleID(id))
-	return &IndexerScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for IndexerSchedule.
-func (c *IndexerScheduleClient) Delete() *IndexerScheduleDelete {
-	mutation := newIndexerScheduleMutation(c.config, OpDelete)
-	return &IndexerScheduleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *IndexerScheduleClient) DeleteOne(_m *IndexerSchedule) *IndexerScheduleDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *IndexerScheduleClient) DeleteOneID(id int) *IndexerScheduleDeleteOne {
-	builder := c.Delete().Where(indexerschedule.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &IndexerScheduleDeleteOne{builder}
-}
-
-// Query returns a query builder for IndexerSchedule.
-func (c *IndexerScheduleClient) Query() *IndexerScheduleQuery {
-	return &IndexerScheduleQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeIndexerSchedule},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a IndexerSchedule entity by its id.
-func (c *IndexerScheduleClient) Get(ctx context.Context, id int) (*IndexerSchedule, error) {
-	return c.Query().Where(indexerschedule.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *IndexerScheduleClient) GetX(ctx context.Context, id int) *IndexerSchedule {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryIndexer queries the indexer edge of a IndexerSchedule.
-func (c *IndexerScheduleClient) QueryIndexer(_m *IndexerSchedule) *IndexerQuery {
-	query := (&IndexerClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(indexerschedule.Table, indexerschedule.FieldID, id),
-			sqlgraph.To(indexer.Table, indexer.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, true, indexerschedule.IndexerTable, indexerschedule.IndexerColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *IndexerScheduleClient) Hooks() []Hook {
-	return c.hooks.IndexerSchedule
-}
-
-// Interceptors returns the client interceptors.
-func (c *IndexerScheduleClient) Interceptors() []Interceptor {
-	return c.inters.IndexerSchedule
-}
-
-func (c *IndexerScheduleClient) mutate(ctx context.Context, m *IndexerScheduleMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&IndexerScheduleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&IndexerScheduleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&IndexerScheduleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&IndexerScheduleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown IndexerSchedule mutation op: %q", m.Op())
 	}
 }
 
@@ -7001,155 +6802,6 @@ func (c *IndexerStateClient) mutate(ctx context.Context, m *IndexerStateMutation
 		return (&IndexerStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown IndexerState mutation op: %q", m.Op())
-	}
-}
-
-// IndexerUsageClient is a client for the IndexerUsage schema.
-type IndexerUsageClient struct {
-	config
-}
-
-// NewIndexerUsageClient returns a client for the IndexerUsage from the given config.
-func NewIndexerUsageClient(c config) *IndexerUsageClient {
-	return &IndexerUsageClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `indexerusage.Hooks(f(g(h())))`.
-func (c *IndexerUsageClient) Use(hooks ...Hook) {
-	c.hooks.IndexerUsage = append(c.hooks.IndexerUsage, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `indexerusage.Intercept(f(g(h())))`.
-func (c *IndexerUsageClient) Intercept(interceptors ...Interceptor) {
-	c.inters.IndexerUsage = append(c.inters.IndexerUsage, interceptors...)
-}
-
-// Create returns a builder for creating a IndexerUsage entity.
-func (c *IndexerUsageClient) Create() *IndexerUsageCreate {
-	mutation := newIndexerUsageMutation(c.config, OpCreate)
-	return &IndexerUsageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of IndexerUsage entities.
-func (c *IndexerUsageClient) CreateBulk(builders ...*IndexerUsageCreate) *IndexerUsageCreateBulk {
-	return &IndexerUsageCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *IndexerUsageClient) MapCreateBulk(slice any, setFunc func(*IndexerUsageCreate, int)) *IndexerUsageCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &IndexerUsageCreateBulk{err: fmt.Errorf("calling to IndexerUsageClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*IndexerUsageCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &IndexerUsageCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for IndexerUsage.
-func (c *IndexerUsageClient) Update() *IndexerUsageUpdate {
-	mutation := newIndexerUsageMutation(c.config, OpUpdate)
-	return &IndexerUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *IndexerUsageClient) UpdateOne(_m *IndexerUsage) *IndexerUsageUpdateOne {
-	mutation := newIndexerUsageMutation(c.config, OpUpdateOne, withIndexerUsage(_m))
-	return &IndexerUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *IndexerUsageClient) UpdateOneID(id int) *IndexerUsageUpdateOne {
-	mutation := newIndexerUsageMutation(c.config, OpUpdateOne, withIndexerUsageID(id))
-	return &IndexerUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for IndexerUsage.
-func (c *IndexerUsageClient) Delete() *IndexerUsageDelete {
-	mutation := newIndexerUsageMutation(c.config, OpDelete)
-	return &IndexerUsageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *IndexerUsageClient) DeleteOne(_m *IndexerUsage) *IndexerUsageDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *IndexerUsageClient) DeleteOneID(id int) *IndexerUsageDeleteOne {
-	builder := c.Delete().Where(indexerusage.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &IndexerUsageDeleteOne{builder}
-}
-
-// Query returns a query builder for IndexerUsage.
-func (c *IndexerUsageClient) Query() *IndexerUsageQuery {
-	return &IndexerUsageQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeIndexerUsage},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a IndexerUsage entity by its id.
-func (c *IndexerUsageClient) Get(ctx context.Context, id int) (*IndexerUsage, error) {
-	return c.Query().Where(indexerusage.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *IndexerUsageClient) GetX(ctx context.Context, id int) *IndexerUsage {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryIndexer queries the indexer edge of a IndexerUsage.
-func (c *IndexerUsageClient) QueryIndexer(_m *IndexerUsage) *IndexerQuery {
-	query := (&IndexerClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(indexerusage.Table, indexerusage.FieldID, id),
-			sqlgraph.To(indexer.Table, indexer.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, true, indexerusage.IndexerTable, indexerusage.IndexerColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *IndexerUsageClient) Hooks() []Hook {
-	return c.hooks.IndexerUsage
-}
-
-// Interceptors returns the client interceptors.
-func (c *IndexerUsageClient) Interceptors() []Interceptor {
-	return c.inters.IndexerUsage
-}
-
-func (c *IndexerUsageClient) mutate(ctx context.Context, m *IndexerUsageMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&IndexerUsageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&IndexerUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&IndexerUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&IndexerUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown IndexerUsage mutation op: %q", m.Op())
 	}
 }
 
@@ -16655,9 +16307,9 @@ type (
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LeaseMember,
-		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
+		IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
 		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
@@ -16676,9 +16328,9 @@ type (
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LeaseMember,
-		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
+		IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
 		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,

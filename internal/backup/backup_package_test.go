@@ -64,7 +64,6 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 		{`INSERT INTO totp_secrets(user_id,secret,created_at) VALUES('user-1',?,CURRENT_TIMESTAMP)`, []any{[]byte(syntheticSecret + "-totp")}},
 		{`INSERT INTO indexers(id,name,driver,base_url,api_key,movie_categories,tags,search_parameters,limits)
 			VALUES('idx','Synthetic','newznab', ?, ?, '[2000]','[]','{}','{}')`, []any{"https://synthetic.invalid/" + syntheticSecret + "-path", syntheticSecret + "-api-key"}},
-		{`INSERT INTO indexer_schedules(next_at,indexer_id) VALUES(CURRENT_TIMESTAMP,'idx')`, nil},
 		{`INSERT INTO movies(id,metadata_id,title,year,slot) VALUES(10,'synthetic:42','Lanterns',2025,'1080p')`, nil},
 		{`INSERT INTO media_files(movie_id,path,size_bytes,source) VALUES(10,'Lanterns.mkv',42,'reindex')`, nil},
 		{`INSERT INTO downloads(id,movie_id,release_title,release_id,nzb_url) VALUES('d1',10,'Lanterns.2025','release-1',?)`, []any{"https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-url"}},
@@ -219,7 +218,7 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(counts) != len(migrate.Tables) || counts["movies"] != 1 || counts["indexer_schedules"] != 1 {
+			if len(counts) != len(migrate.Tables) || counts["movies"] != 1 || counts["indexers"] < 1 {
 				t.Fatalf("missing catalog tables or fixture rows: %v", counts)
 			}
 			wantOperations := int64(1)

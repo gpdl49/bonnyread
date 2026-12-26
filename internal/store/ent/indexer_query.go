@@ -14,10 +14,8 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
@@ -29,8 +27,6 @@ type IndexerQuery struct {
 	inters       []Interceptor
 	predicates   []predicate.Indexer
 	withState    *IndexerStateQuery
-	withSchedule *IndexerScheduleQuery
-	withUsage    *IndexerUsageQuery
 	withReleases *IndexerDiscoveredReleaseQuery
 	withSearches *IndexerSearchQuery
 	// intermediate query (i.e. traversal path).
@@ -84,50 +80,6 @@ func (_q *IndexerQuery) QueryState() *IndexerStateQuery {
 			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
 			sqlgraph.To(indexerstate.Table, indexerstate.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, indexer.StateTable, indexer.StateColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QuerySchedule chains the current query on the "schedule" edge.
-func (_q *IndexerQuery) QuerySchedule() *IndexerScheduleQuery {
-	query := (&IndexerScheduleClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
-			sqlgraph.To(indexerschedule.Table, indexerschedule.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, indexer.ScheduleTable, indexer.ScheduleColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryUsage chains the current query on the "usage" edge.
-func (_q *IndexerQuery) QueryUsage() *IndexerUsageQuery {
-	query := (&IndexerUsageClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(indexer.Table, indexer.FieldID, selector),
-			sqlgraph.To(indexerusage.Table, indexerusage.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, indexer.UsageTable, indexer.UsageColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -372,8 +324,6 @@ func (_q *IndexerQuery) Clone() *IndexerQuery {
 		inters:       append([]Interceptor{}, _q.inters...),
 		predicates:   append([]predicate.Indexer{}, _q.predicates...),
 		withState:    _q.withState.Clone(),
-		withSchedule: _q.withSchedule.Clone(),
-		withUsage:    _q.withUsage.Clone(),
 		withReleases: _q.withReleases.Clone(),
 		withSearches: _q.withSearches.Clone(),
 		// clone intermediate query.
@@ -390,28 +340,6 @@ func (_q *IndexerQuery) WithState(opts ...func(*IndexerStateQuery)) *IndexerQuer
 		opt(query)
 	}
 	_q.withState = query
-	return _q
-}
-
-// WithSchedule tells the query-builder to eager-load the nodes that are connected to
-// the "schedule" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *IndexerQuery) WithSchedule(opts ...func(*IndexerScheduleQuery)) *IndexerQuery {
-	query := (&IndexerScheduleClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withSchedule = query
-	return _q
-}
-
-// WithUsage tells the query-builder to eager-load the nodes that are connected to
-// the "usage" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *IndexerQuery) WithUsage(opts ...func(*IndexerUsageQuery)) *IndexerQuery {
-	query := (&IndexerUsageClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withUsage = query
 	return _q
 }
 
@@ -515,10 +443,8 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 	var (
 		nodes       = []*Indexer{}
 		_spec       = _q.querySpec()
-		loadedTypes = [5]bool{
+		loadedTypes = [3]bool{
 			_q.withState != nil,
-			_q.withSchedule != nil,
-			_q.withUsage != nil,
 			_q.withReleases != nil,
 			_q.withSearches != nil,
 		}
@@ -544,19 +470,6 @@ func (_q *IndexerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inde
 	if query := _q.withState; query != nil {
 		if err := _q.loadState(ctx, query, nodes, nil,
 			func(n *Indexer, e *IndexerState) { n.Edges.State = e }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withSchedule; query != nil {
-		if err := _q.loadSchedule(ctx, query, nodes, nil,
-			func(n *Indexer, e *IndexerSchedule) { n.Edges.Schedule = e }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withUsage; query != nil {
-		if err := _q.loadUsage(ctx, query, nodes,
-			func(n *Indexer) { n.Edges.Usage = []*IndexerUsage{} },
-			func(n *Indexer, e *IndexerUsage) { n.Edges.Usage = append(n.Edges.Usage, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -589,63 +502,6 @@ func (_q *IndexerQuery) loadState(ctx context.Context, query *IndexerStateQuery,
 	}
 	query.Where(predicate.IndexerState(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(indexer.StateColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.IndexerID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "indexer_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *IndexerQuery) loadSchedule(ctx context.Context, query *IndexerScheduleQuery, nodes []*Indexer, init func(*Indexer), assign func(*Indexer, *IndexerSchedule)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Indexer)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(indexerschedule.FieldIndexerID)
-	}
-	query.Where(predicate.IndexerSchedule(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(indexer.ScheduleColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.IndexerID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "indexer_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *IndexerQuery) loadUsage(ctx context.Context, query *IndexerUsageQuery, nodes []*Indexer, init func(*Indexer), assign func(*Indexer, *IndexerUsage)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Indexer)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(indexerusage.FieldIndexerID)
-	}
-	query.Where(predicate.IndexerUsage(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(indexer.UsageColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

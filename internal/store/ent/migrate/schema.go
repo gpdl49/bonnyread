@@ -1277,33 +1277,6 @@ var (
 			},
 		},
 	}
-	// IndexerSchedulesColumns holds the columns for the "indexer_schedules" table.
-	IndexerSchedulesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "next_at", Type: field.TypeTime},
-		{Name: "indexer_id", Type: field.TypeString, Unique: true},
-	}
-	// IndexerSchedulesTable holds the schema information for the "indexer_schedules" table.
-	IndexerSchedulesTable = &schema.Table{
-		Name:       "indexer_schedules",
-		Columns:    IndexerSchedulesColumns,
-		PrimaryKey: []*schema.Column{IndexerSchedulesColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "indexer_schedules_indexers_schedule",
-				Columns:    []*schema.Column{IndexerSchedulesColumns[2]},
-				RefColumns: []*schema.Column{IndexersColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "indexerschedule_next_at",
-				Unique:  false,
-				Columns: []*schema.Column{IndexerSchedulesColumns[1]},
-			},
-		},
-	}
 	// IndexerSearchesColumns holds the columns for the "indexer_searches" table.
 	IndexerSearchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1363,37 +1336,6 @@ var (
 				Columns:    []*schema.Column{IndexerStatesColumns[9]},
 				RefColumns: []*schema.Column{IndexersColumns[0]},
 				OnDelete:   schema.Cascade,
-			},
-		},
-	}
-	// IndexerUsagesColumns holds the columns for the "indexer_usages" table.
-	IndexerUsagesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeString},
-		{Name: "window_seconds", Type: field.TypeInt64},
-		{Name: "bucket", Type: field.TypeInt64},
-		{Name: "used", Type: field.TypeInt, Default: 0},
-		{Name: "non_rss_used", Type: field.TypeInt, Default: 0},
-		{Name: "indexer_id", Type: field.TypeString},
-	}
-	// IndexerUsagesTable holds the schema information for the "indexer_usages" table.
-	IndexerUsagesTable = &schema.Table{
-		Name:       "indexer_usages",
-		Columns:    IndexerUsagesColumns,
-		PrimaryKey: []*schema.Column{IndexerUsagesColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "indexer_usages_indexers_usage",
-				Columns:    []*schema.Column{IndexerUsagesColumns[6]},
-				RefColumns: []*schema.Column{IndexersColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "indexerusage_indexer_id_kind_window_seconds_bucket",
-				Unique:  true,
-				Columns: []*schema.Column{IndexerUsagesColumns[6], IndexerUsagesColumns[1], IndexerUsagesColumns[2], IndexerUsagesColumns[3]},
 			},
 		},
 	}
@@ -3463,10 +3405,8 @@ var (
 		IdentitySettingsTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
-		IndexerSchedulesTable,
 		IndexerSearchesTable,
 		IndexerStatesTable,
-		IndexerUsagesTable,
 		ItemsTable,
 		ItemSlotsTable,
 		LeasesTable,
@@ -3591,10 +3531,8 @@ func init() {
 	GrabDecisionsTable.ForeignKeys[0].RefTable = ItemsTable
 	GrabSlotsTable.ForeignKeys[0].RefTable = ItemsTable
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
-	IndexerSchedulesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable
-	IndexerUsagesTable.ForeignKeys[0].RefTable = IndexersTable
 	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
 	ItemsTable.Annotation = &entsql.Annotation{}
 	ItemsTable.Annotation.Checks = map[string]string{

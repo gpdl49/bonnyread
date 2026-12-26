@@ -49,10 +49,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -215,10 +213,8 @@ func checkColumn(t, c string) error {
 			identitysettings.Table:         identitysettings.ValidColumn,
 			indexer.Table:                  indexer.ValidColumn,
 			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
-			indexerschedule.Table:          indexerschedule.ValidColumn,
 			indexersearch.Table:            indexersearch.ValidColumn,
 			indexerstate.Table:             indexerstate.ValidColumn,
-			indexerusage.Table:             indexerusage.ValidColumn,
 			item.Table:                     item.ValidColumn,
 			itemslot.Table:                 itemslot.ValidColumn,
 			lease.Table:                    lease.ValidColumn,
