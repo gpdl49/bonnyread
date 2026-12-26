@@ -37,6 +37,10 @@
   let definitionId = $state('');
   let settings = $state<{ name: string; value: string }[]>([]);
   let replaceSettings = $state(false);
+  // Native tracker drivers and the credentials typed for one (03-acquisition §2.3).
+  let nativeDrivers = $state<Schema['NativeIndexerDriver'][]>([]);
+  let nativeValues = $state<Record<string, string>>({});
+  const nativeDriver = $derived(nativeDrivers.find((candidate) => candidate.id === definitionId));
 
   // The Cardigann login captcha being answered (ACQ-122).
   let captchaFor = $state<Schema['Indexer']>();
@@ -44,13 +48,14 @@
   let answer = $state('');
 
   const driverNames: Record<Schema['IndexerDriver'], string> = {
-    newznab: 'Newznab', torznab: 'Torznab', cardigann: 'Cardigann'
+    newznab: 'Newznab', torznab: 'Torznab', cardigann: 'Cardigann', native: 'Native'
   };
 
   onMount(() => { void run(refresh); });
 
   async function refresh() {
     rows = await readPages((cursor) => read(api.GET('/api/v1/indexers', { params: { query: { cursor } } })));
+    nativeDrivers = await read(api.GET('/api/v1/indexer-drivers'));
     loaded = true;
   }
 
@@ -90,6 +95,7 @@
     clearKey = false;
     definitionId = row?.definitionId ?? '';
     settings = [];
+    nativeValues = {};
     replaceSettings = !row;
     editing = true;
     confirming = false;
@@ -106,14 +112,17 @@
       throw new Error('Enter comma-separated category numbers.');
     }
     const cardigann = driver === 'cardigann';
-    const values = Object.fromEntries(settings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]));
+    const definition = cardigann || driver === 'native';
+    const values = driver === 'native'
+      ? Object.fromEntries(Object.entries(nativeValues).filter(([, value]) => value !== ''))
+      : Object.fromEntries(settings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]));
     const body = {
       name, driver, baseUrl: endpoint, priority, enableInteractiveSearch: interactive, enableAutoSearch: automatic,
       enableRss: rss, rssIntervalMinutes: interval, limits: { ...limits },
       movieCategories: [...new Set(movieCategories)],
       tags: [...new Set(tags.split(',').map((value) => value.trim()).filter(Boolean))],
-      ...(cardigann ? { definitionId } : clearKey ? { apiKey: null } : key ? { apiKey: key } : {}),
-      ...(cardigann && replaceSettings ? { settings: values } : {})
+      ...(definition ? { definitionId } : clearKey ? { apiKey: null } : key ? { apiKey: key } : {}),
+      ...(definition && replaceSettings ? { settings: values } : {})
     };
     if (selected) {
       await read(api.PATCH('/api/v1/indexers/{indexerId}', {
@@ -125,6 +134,7 @@
     }
     key = '';
     settings = [];
+    nativeValues = {};
     editing = false;
     await refresh();
     notice = 'Indexer saved.';
@@ -213,10 +223,48 @@
           <option value="newznab">Newznab</option>
           <option value="torznab">Torznab</option>
           <option value="cardigann">Cardigann</option>
+          <option value="native">Native tracker</option>
         </select>
       </label>
+      {#if driver === 'native'}
+        <label>Tracker
+          <select bind:value={definitionId} required onchange={() => {
+            nativeValues = {};
+            const chosen = nativeDrivers.find((candidate) => candidate.id === definitionId);
+            if (chosen && !endpoint) endpoint = chosen.baseUrl;
+          }}>
+            <option value="" disabled>Choose a tracker</option>
+            {#each nativeDrivers as option (option.id)}
+              <option value={option.id}>{option.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
       <label>Base URL <input type="url" bind:value={endpoint} required /></label>
-      {#if driver === 'cardigann'}
+      {#if driver === 'native'}
+        {#if nativeDriver}
+          <p class="subtle">Fixture-tested only: this driver has not been checked against a live account.</p>
+        {/if}
+        {#if selected?.settingsSet?.length}
+          <p class="subtle">Stored settings: {selected.settingsSet.join(', ')}. Values are never shown.</p>
+        {/if}
+        {#if selected}
+          <label class="check"><input type="checkbox" bind:checked={replaceSettings} /> Replace stored settings</label>
+        {/if}
+        {#if replaceSettings && nativeDriver}
+          <fieldset class="settings">
+            <legend>{nativeDriver.name} settings</legend>
+            {#each nativeDriver.settings as setting (setting.name)}
+              <label>{setting.label}
+                <input type={setting.secret ? 'password' : 'text'} autocomplete="new-password" required={setting.required}
+                  value={nativeValues[setting.name] ?? ''}
+                  oninput={(event) => { nativeValues = { ...nativeValues, [setting.name]: event.currentTarget.value }; }} />
+              </label>
+              {#if setting.help}<p class="subtle">{setting.help}</p>{/if}
+            {/each}
+          </fieldset>
+        {/if}
+      {:else if driver === 'cardigann'}
         <label>Definition <input bind:value={definitionId} required pattern="[a-z0-9][a-z0-9._\-]*" placeholder="Definition file name without .yml" /></label>
         {#if selected?.settingsSet?.length}
           <p class="subtle">Stored settings: {selected.settingsSet.join(', ')}. Values are never shown.</p>

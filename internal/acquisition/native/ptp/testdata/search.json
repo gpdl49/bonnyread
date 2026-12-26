@@ -1,0 +1,27 @@
+{
+  "TotalResults": "1",
+  "Page": "1",
+  "AuthKey": "AUTHKEY",
+  "PassKey": "PASSKEY",
+  "Movies": [
+    {
+      "GroupId": "9001", "Title": "Example Film", "Year": "2019", "ImdbId": "1234567",
+      "Torrents": [
+        {
+          "Id": "70001", "Quality": "High Definition", "Source": "Blu-ray", "Container": "MKV",
+          "Codec": "x264", "Resolution": "1080p", "Size": "12000000000", "Scene": false,
+          "UploadTime": "2025-06-01 12:30:00", "Snatched": "200", "Seeders": "50", "Leechers": "3",
+          "ReleaseName": "Example.Film.2019.1080p.BluRay.x264-GRP", "Checked": true,
+          "GoldenPopcorn": true, "FreeleechType": "Half Leech"
+        },
+        {
+          "Id": "70002", "Quality": "Ultra High Definition", "Source": "WEB", "Container": "MKV",
+          "Codec": "H.265", "Resolution": "2160p", "Size": "20000000000", "Scene": true,
+          "UploadTime": "2025-06-02 08:00:00", "Snatched": "10", "Seeders": "8", "Leechers": "1",
+          "ReleaseName": "Example.Film.2019.2160p.WEB-DL.H.265-GRP", "Checked": false,
+          "GoldenPopcorn": false, "FreeleechType": null
+        }
+      ]
+    }
+  ]
+}

@@ -21,7 +21,7 @@ func (Indexer) Fields() []ent.Field {
 		field.String("name").NotEmpty(),
 		field.String("proxy_id").Optional().Nillable(),
 		field.String("solver_id").Optional().Nillable(),
-		field.Enum("driver").Values("newznab", "torznab", "cardigann"),
+		field.Enum("driver").Values("newznab", "torznab", "cardigann", "native"),
 		field.String("base_url").NotEmpty(),
 		field.String("api_key").Sensitive().Default(""),
 		field.Bool("enable_interactive_search").Default(true),
@@ -35,10 +35,12 @@ func (Indexer) Fields() []ent.Field {
 		field.Int("rss_interval_minutes").Min(10).Default(15),
 		field.Int("version").Positive().Default(1),
 		// definition_id names the Cardigann definition (file name without
-		// .yml) resolved from the active definition sets (ACQ-054).
+		// .yml) resolved from the active definition sets (ACQ-054), or the
+		// native driver id.
 		field.String("definition_id").Default(""),
-		// settings holds the Cardigann definition's user settings, including
-		// credentials, so it is never serialised to API responses.
+		// settings holds the Cardigann definition's or native driver's user
+		// settings, including credentials, so it is never serialised to API
+		// responses.
 		field.JSON("settings", map[string]string{}).Sensitive().Optional(),
 	}
 }

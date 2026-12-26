@@ -246,6 +246,11 @@ func (app *App) TestIndexer(ctx context.Context, id string) (gen.Indexer, string
 			return indexerResponse(nil, err)
 		}
 	}
+	if row.Driver == indexer.DriverNative {
+		if err := app.testNativeIndexer(ctx, row); err != nil {
+			return indexerResponse(nil, err)
+		}
+	}
 	return app.GetIndexer(ctx, id)
 }
 
@@ -270,7 +275,7 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 			GrabLimit: row.Limits.GrabLimit, GrabWindow: gen.IndexerLimitsGrabWindow(row.Limits.GrabWindow),
 			MinIntervalSeconds: row.Limits.MinIntervalSeconds},
 	}
-	if row.Driver == indexer.DriverCardigann {
+	if row.Driver == indexer.DriverCardigann || row.Driver == indexer.DriverNative {
 		definitionID := row.DefinitionID
 		settings := make([]string, 0, len(row.Settings))
 		for name := range row.Settings {
@@ -345,15 +350,23 @@ func validateIndexer(row *ent.Indexer) error {
 		return problem(400, "validation_failed", "Enter an indexer name.")
 	}
 	if !gen.IndexerDriver(row.Driver).Valid() {
-		return problem(400, "validation_failed", "Choose Newznab, Torznab or Cardigann.")
+		return problem(400, "validation_failed", "Choose Newznab, Torznab, Cardigann or a native driver.")
 	}
-	if row.Driver == indexer.DriverCardigann {
+	switch row.Driver {
+	case indexer.DriverCardigann:
 		if row.DefinitionID == "" {
 			return problem(400, "validation_failed", "Choose a Cardigann definition.")
 		}
 		row.APIKey = ""
-	} else if row.DefinitionID != "" || len(row.Settings) > 0 {
-		return problem(400, "validation_failed", "Definition settings apply only to Cardigann indexers.")
+	case indexer.DriverNative:
+		if err := validateNativeIndexer(row); err != nil {
+			return err
+		}
+		row.APIKey = ""
+	default:
+		if row.DefinitionID != "" || len(row.Settings) > 0 {
+			return problem(400, "validation_failed", "Definition settings apply only to Cardigann and native indexers.")
+		}
 	}
 	if _, err := acquisition.NewIndexer(row.BaseURL, row.APIKey); err != nil {
 		return problem(400, "validation_failed", "Enter an HTTP or HTTPS base URL without credentials, query or fragment.")

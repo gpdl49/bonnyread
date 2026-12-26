@@ -153,6 +153,7 @@ const (
 	DriverNewznab   Driver = "newznab"
 	DriverTorznab   Driver = "torznab"
 	DriverCardigann Driver = "cardigann"
+	DriverNative    Driver = "native"
 )
 
 func (_driver Driver) String() string {
@@ -162,7 +163,7 @@ func (_driver Driver) String() string {
 // DriverValidator is a validator for the "driver" field enum values. It is called by the builders before save.
 func DriverValidator(_driver Driver) error {
 	switch _driver {
-	case DriverNewznab, DriverTorznab, DriverCardigann:
+	case DriverNewznab, DriverTorznab, DriverCardigann, DriverNative:
 		return nil
 	default:
 		return fmt.Errorf("indexer: invalid enum value for driver field: %q", _driver)
