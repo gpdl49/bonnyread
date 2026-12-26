@@ -67,8 +67,14 @@ Darwin)
 	sudo dscl . -create /Users/_bonnyread UserShell /usr/bin/false
 	sudo dscl . -create /Users/_bonnyread NFSHomeDirectory /var/empty
 	sudo dseditgroup -o edit -a "$USER" -t user bonnyread
+	# launchd spawns the core as _bonnyread, which needs search rights on
+	# every directory above it; runner images may tighten /usr/local.
 	sudo install -d -m 0755 /usr/local/libexec/bonnyread-desktop
+	sudo chmod a+rx /usr/local /usr/local/libexec
 	sudo install -m 0755 "$core" /usr/local/libexec/bonnyread-desktop/bonnyread
+	ls -ld / /usr /usr/local /usr/local/libexec /usr/local/libexec/bonnyread-desktop /usr/local/libexec/bonnyread-desktop/bonnyread
+	# Fail here, with the reason, if the service account cannot run it.
+	sudo -u _bonnyread test -x /usr/local/libexec/bonnyread-desktop/bonnyread
 	stage_data "$data"
 	envs=()
 	while IFS= read -r line; do envs+=("$line"); done < <(core_env "$data" /)
