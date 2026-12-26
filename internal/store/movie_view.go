@@ -40,6 +40,8 @@ type Movie struct {
 	Folder      string
 	ItemSlotID  int64
 	TitleSlotID int64
+	// TitleID is the library Title of the movie's TitleSlot.
+	TitleID int64
 }
 
 // MonitoredMovie returns the first monitored movie, or a NotFoundError.
@@ -140,7 +142,7 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 	}
 	m.Slot, m.Monitored, m.ItemSlotID, m.TitleSlotID = slot.Edges.SlotDefinition.Name, slot.Monitored, slot.ID, slot.TitleSlotID
 	if ts := slot.Edges.TitleSlot; ts != nil {
-		m.RootID, m.Folder = ts.RootFolderID, ts.Path
+		m.RootID, m.Folder, m.TitleID = ts.RootFolderID, ts.Path, ts.TitleID
 		if !m.Monitored && ts.Edges.RootFolder != nil {
 			m.SlotPath = filepath.Join(ts.Edges.RootFolder.Path, filepath.FromSlash(ts.Path))
 		}

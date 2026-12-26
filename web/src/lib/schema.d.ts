@@ -5581,6 +5581,8 @@ export interface components {
             metadataId: string;
             title: string;
             year?: number;
+            /** @description The library Title of the series, which issue reports name (createIssue). Absent while the series is not in the library. */
+            titleId?: components["schemas"]["LocalID"];
         };
         TVSeriesList: {
             items: components["schemas"]["TVSeries"][];
@@ -5812,6 +5814,8 @@ export interface components {
         };
         Item: {
             id: string;
+            /** @description The library Title of the movie, which issue reports name (createIssue). */
+            titleId?: components["schemas"]["LocalID"];
             /** @description The source-qualified metadata ID. */
             metadataId?: string;
             title: string;

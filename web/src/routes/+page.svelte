@@ -13,6 +13,7 @@
   import RequestsPage from '$lib/requests/RequestsPage.svelte';
   import { discoverRequestSupport, mayRequest, requestAccess, type RequestSupport } from '$lib/requests/requests';
   import IssuesPage from '$lib/issues/IssuesPage.svelte';
+  import TitleIssueReport from '$lib/issues/TitleIssueReport.svelte';
   import { discoverIssueSupport, issueAccess, type IssueSupport } from '$lib/issues/issues';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
@@ -391,6 +392,12 @@
 
           {#if movie?.monitored && can(security.principal, 'library:read')}
             <GrabDecisions {base} itemId={movie.id} refresh={dashboard.items} />
+          {/if}
+          {#if movie?.titleId}
+            {#key movie.id}
+              <TitleIssueReport principal={security.principal} unauthenticated={() => void dashboard.refresh()}
+                titleId={movie.titleId} titleName={movie.title} />
+            {/key}
           {/if}
 
           <section id="releases" class="panel" aria-labelledby="releases-title">

@@ -10,6 +10,7 @@
   import { episodeLabel, supportsTVCommand } from './tv-acquisition';
   import { seasonSearchBlock, tvSeasonSearchPath } from './tv-season-search';
   import TVRequestForm from '$lib/requests/TVRequestForm.svelte';
+  import TitleIssueReport from '$lib/issues/TitleIssueReport.svelte';
   import { RequestBook } from '$lib/requests/requests.svelte';
   import { discoverRequestSupport, mayRequest, requestAccess } from '$lib/requests/requests';
   import Provenance from './Provenance.svelte';
@@ -556,6 +557,14 @@
     {#if details && showRequests}
       {#key details.series.id}
         <TVRequestForm book={requestBook} {details} />
+      {/key}
+    {/if}
+    {#if details?.series.titleId}
+      {#key details.series.id}
+        <TitleIssueReport {principal} {unauthenticated} titleId={details.series.titleId} titleName={details.series.title}
+          seasons={details.seasons.map((season) => ({ id: season.id, label: season.title,
+            episodes: season.episodes.map((episode) => ({ id: episode.id,
+              label: `${episodeLabel(daily, season.number, episode)} · ${episode.title}` })) }))} />
       {/key}
     {/if}
     {#if details && canReadDownloads}

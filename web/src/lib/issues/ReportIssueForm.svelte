@@ -1,23 +1,32 @@
 <script lang="ts">
   import type { IssueBook } from './issues.svelte';
-  import { issueMessageLimit, kindLabels, type IssueKind } from './issues';
+  import { issueMessageLimit, kindLabels, type IssueKind, type IssueSeason } from './issues';
 
-  let { book }: { book: IssueBook } = $props();
+  let { book, titleId, titleName, seasons = [] }: {
+    book: IssueBook;
+    titleId: string;
+    titleName: string;
+    /** The seasons and episodes of a series, to narrow the report; empty for a movie. */
+    seasons?: IssueSeason[];
+  } = $props();
 
-  let titleId = $state('');
   let seasonId = $state('');
   let itemId = $state('');
   let kind = $state<IssueKind>('video');
   let message = $state('');
 
-  const catalogId = '[1-9][0-9]*';
+  const episodes = $derived(seasons.find(({ id }) => id === seasonId)?.episodes ?? []);
+
+  function chooseSeason() {
+    itemId = '';
+  }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const sent = await book.report({
-      titleId: titleId.trim(),
-      entityId: seasonId.trim() || undefined,
-      itemId: itemId.trim() || undefined,
+      titleId,
+      entityId: seasonId || undefined,
+      itemId: itemId || undefined,
       kind,
       message
     });
@@ -27,25 +36,29 @@
 
 <section class="panel lower-panel" aria-labelledby="report-issue-title">
   <header class="panel-head">
-    <h2 id="report-issue-title">Report a problem</h2>
+    <h2 id="report-issue-title">Report a problem with {titleName}</h2>
   </header>
   {#if book.reportError}<p class="empty" role="alert">{book.reportError}</p>{/if}
   <p class="empty" role="status">{book.reporting ? 'Sending report…' : book.reportNotice}</p>
   <form class="lookup issue-form" onsubmit={submit}>
-    <div>
-      <label for="issue-title-id">Title ID</label>
-      <input id="issue-title-id" inputmode="numeric" required pattern={catalogId} bind:value={titleId}
-        aria-describedby="issue-title-id-hint" />
-      <small id="issue-title-id-hint" class="detail">The library catalog ID of the series or movie.</small>
-    </div>
-    <div>
-      <label for="issue-season-id">Season ID (optional)</label>
-      <input id="issue-season-id" inputmode="numeric" pattern={catalogId} bind:value={seasonId} />
-    </div>
-    <div>
-      <label for="issue-item-id">Episode or movie ID (optional)</label>
-      <input id="issue-item-id" inputmode="numeric" pattern={catalogId} bind:value={itemId} />
-    </div>
+    {#if seasons.length}
+      <div>
+        <label for="issue-season">Season</label>
+        <select id="issue-season" bind:value={seasonId} onchange={chooseSeason}>
+          <option value="">Whole series</option>
+          {#each seasons as season (season.id)}<option value={season.id}>{season.label}</option>{/each}
+        </select>
+      </div>
+      {#if episodes.length}
+        <div>
+          <label for="issue-episode">Episode</label>
+          <select id="issue-episode" bind:value={itemId}>
+            <option value="">Whole season</option>
+            {#each episodes as episode (episode.id)}<option value={episode.id}>{episode.label}</option>{/each}
+          </select>
+        </div>
+      {/if}
+    {/if}
     <div>
       <label for="issue-kind">Kind of problem</label>
       <select id="issue-kind" bind:value={kind}>
@@ -57,7 +70,7 @@
       <textarea id="issue-message" rows="3" required maxlength={issueMessageLimit} bind:value={message}></textarea>
     </div>
     <div>
-      <button class="button primary" disabled={book.reporting || !titleId.trim() || !message.trim()}>Report problem</button>
+      <button class="button primary" disabled={book.reporting || !message.trim()}>Report problem</button>
     </div>
   </form>
 </section>

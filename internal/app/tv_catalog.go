@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 )
 
 func (app *App) searchTVMetadata(ctx context.Context, title string) (httpapi.Reply, error) {
@@ -60,7 +61,11 @@ func (app *App) addTVSeries(ctx context.Context, id string) (httpapi.Reply, erro
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	return response(http.StatusOK, tvSeriesBody(series, tvdbID))
+	titles, err := seriesTitleIDs(ctx, app.store.Catalog, series.ID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	return response(http.StatusOK, tvSeriesBody(series, tvdbID, titles[series.ID]))
 }
 
 // ingestTVSeries resolves a `tmdb:` or `tvdb:` series id to TVDB, assembles
@@ -146,18 +151,51 @@ func (app *App) listTVSeries(ctx context.Context, call httpapi.Call) (httpapi.Re
 		result.NextCursor = nullable.NewNullableWithValue(base64.RawURLEncoding.EncodeToString([]byte(value)))
 		rows = rows[:limit]
 	}
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		if row.EntityID != nil {
+			ids = append(ids, *row.EntityID)
+		}
+	}
+	titles, err := seriesTitleIDs(ctx, app.store.Catalog, ids...)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
 	for _, row := range rows {
 		series, err := row.Edges.EntityOrErr()
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
-		result.Items = append(result.Items, tvSeriesBody(series, row.Value))
+		result.Items = append(result.Items, tvSeriesBody(series, row.Value, titles[series.ID]))
 	}
 	return response(http.StatusOK, result)
 }
 
-func tvSeriesBody(series *ent.Entity, tvdbID string) gen.TVSeries {
-	return gen.TVSeries{Id: strconv.FormatInt(series.ID, 10), MetadataId: "tvdb:" + tvdbID, Title: series.Title, Year: series.Year}
+// tvSeriesBody is a series; titleID is its library Title, or 0 when it has none.
+func tvSeriesBody(series *ent.Entity, tvdbID string, titleID int64) gen.TVSeries {
+	body := gen.TVSeries{Id: strconv.FormatInt(series.ID, 10), MetadataId: "tvdb:" + tvdbID, Title: series.Title, Year: series.Year}
+	if titleID != 0 {
+		id := strconv.FormatInt(titleID, 10)
+		body.TitleId = &id
+	}
+	return body
+}
+
+// seriesTitleIDs maps series entity IDs to their library Titles; a series
+// without a Title is absent.
+func seriesTitleIDs(ctx context.Context, catalog *ent.Client, entityIDs ...int64) (map[int64]int64, error) {
+	out := make(map[int64]int64, len(entityIDs))
+	if len(entityIDs) == 0 {
+		return out, nil
+	}
+	rows, err := catalog.Title.Query().Where(title.EntityIDIn(entityIDs...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[*row.EntityID] = row.ID
+	}
+	return out, nil
 }
 
 func tvProviderProblem(err error) error {

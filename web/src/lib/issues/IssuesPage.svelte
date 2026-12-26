@@ -3,7 +3,6 @@
   import { onMount, tick } from 'svelte';
   import { describe, type Schema } from '$lib/api';
   import IssueDetail from './IssueDetail.svelte';
-  import ReportIssueForm from './ReportIssueForm.svelte';
   import { IssueBook } from './issues.svelte';
   import {
     discoverIssueSupport,
@@ -121,7 +120,7 @@
   {/if}
   <IssueDetail {book} onclose={close} />
   {#if book.access.report}
-    <ReportIssueForm {book} />
+    <p class="empty">To report a problem, open the series or movie and use its report form.</p>
   {/if}
 {/if}
 

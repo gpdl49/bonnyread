@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page, Route } from '@playwright/test';
+import type { Schema } from '../../src/lib/api';
 import type { Issue, IssueComment, IssueSchema } from '../../src/lib/issues/issues';
 import { repo } from './stack';
 
@@ -55,6 +56,21 @@ export class FakeIssues {
       await route.fulfill({ response, json: { ...spec, paths: { ...spec.paths, ...advertised } } });
     });
     await page.route((url) => /\/api\/v1\/issues(\/|$)/.test(url.pathname), (route) => this.handle(route));
+  }
+
+  /**
+   * Fakes the TV catalog as one library series, Harbor Signal (series 40,
+   * Title 41, season 410 with episode 4101), so its page shows the report form.
+   */
+  async installSeries(page: Page) {
+    const series: Schema['TVSeries'] = { id: '40', metadataId: 'tvdb:4040', title: 'Harbor Signal', titleId: '41' };
+    const details: Schema['TVSeriesDetails'] = {
+      series, monitoringConfigured: false, seriesType: { selected: 'standard', suggested: 'standard' },
+      seasons: [{ id: '410', title: 'Season 1', number: 1, episodes: [{ id: '4101', title: 'First Light', number: 1, monitored: false, wanted: false }] }]
+    };
+    await page.route((url) => /\/api\/v1\/tv\/series$/.test(url.pathname), (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: { items: [series], nextCursor: null } satisfies Schema['TVSeriesList'] }) : route.continue());
+    await page.route((url) => /\/api\/v1\/tv\/series\/40$/.test(url.pathname), (route) => route.fulfill({ json: details }));
   }
 
   /** Changes an issue's status behind the browser's back. */

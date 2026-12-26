@@ -756,7 +756,11 @@ func itemBody(movie *store.Movie, files []store.MovieFile) map[string]any {
 		}
 		paths = append(paths, map[string]any{"path": file.Path, "source": source, "sizeBytes": file.SizeBytes})
 	}
-	return map[string]any{"id": movie.APIID(), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.Monitored, "files": paths}
+	body := map[string]any{"id": movie.APIID(), "metadataId": movie.MetadataID, "title": movie.Title, "year": movie.Year, "slot": movie.Slot, "monitored": movie.Monitored, "files": paths}
+	if movie.TitleID != 0 {
+		body["titleId"] = strconv.FormatInt(movie.TitleID, 10)
+	}
+	return body
 }
 
 // listDownloads lists downloads when movies are in the caller's

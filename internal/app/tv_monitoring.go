@@ -67,8 +67,12 @@ func (app *App) readTVSeriesDetails(ctx context.Context, seriesID int64) (httpap
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
+	titles, err := seriesTitleIDs(ctx, catalog, seriesID)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
 	result := gen.TVSeriesDetails{
-		Series: tvSeriesBody(record.Edges.Entity, record.Value), MonitoringConfigured: configured != nil,
+		Series: tvSeriesBody(record.Edges.Entity, record.Value, titles[seriesID]), MonitoringConfigured: configured != nil,
 		Seasons: []gen.TVSeason{}, SeriesType: seriesType,
 	}
 	seasons, err := catalog.Entity.Query().Where(entity.ParentIDEQ(seriesID), entity.KindEQ(entity.KindSeason)).

@@ -8,6 +8,7 @@ test.beforeAll(assertAdvertisedMatchesContract);
 test('report a problem, comment on it, resolve and reopen it', async ({ page, stack }) => {
   const fake = new FakeIssues();
   await fake.install(page);
+  await fake.installSeries(page);
   await signIn(page, stack);
   const owner: Schema['Principal'] = await (await page.request.get('/api/v1/auth/me')).json();
   fake.userId = owner.user.id;
@@ -17,19 +18,22 @@ test('report a problem, comment on it, resolve and reopen it', async ({ page, st
   const listed = region(page, 'Reported problems');
   await expect(listed.getByText('No issues to show.')).toBeVisible();
 
-  // An unknown title is refused and nothing is listed.
-  const form = region(page, 'Report a problem');
-  await form.getByLabel('Title ID').fill('999');
+  await expect(page.getByText('To report a problem, open the series or movie and use its report form.')).toBeVisible();
+
+  // The report form sits on the series page and names its Title.
+  await page.getByRole('link', { name: 'TV', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Harbor Signal' }).click();
+  const form = region(page, 'Report a problem with Harbor Signal');
+  await form.getByLabel('Season').selectOption({ label: 'Season 1' });
+  await expect(form.getByLabel('Episode').locator('option')).toHaveText(['Whole season', 'S01E01 · First Light']);
   await form.getByLabel('Kind of problem').selectOption('audio');
   await form.getByLabel('What is wrong?').fill('The audio drifts.');
   await form.getByRole('button', { name: 'Report problem' }).click();
-  await expect(form.getByRole('alert')).toHaveText('The issue or title is not available to you.');
-  await expect(listed.getByRole('listitem')).toHaveCount(0);
-
-  await form.getByLabel('Title ID').fill('41');
-  await form.getByLabel('Season ID (optional)').fill('410');
-  await form.getByRole('button', { name: 'Report problem' }).click();
   await expect(form.getByText('Problem reported for Harbor Signal.')).toBeVisible();
+  await expectAccessible(page, 'TV series with the issue report form');
+  expect(fake.issues[0]).toMatchObject({ titleId: '41', entityId: '410' });
+
+  await page.getByRole('link', { name: 'Issues', exact: true }).click();
   const row = listed.getByRole('listitem').filter({ hasText: 'Harbor Signal' });
   await expect(row).toContainText('Season 1 · Reported by owner · 0 comments');
   await expect(row.getByText('Audio', { exact: true })).toBeVisible();
