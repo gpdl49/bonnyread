@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
@@ -80,7 +81,9 @@ func TestProjectMovies(t *testing.T) {
 		missingSince := int64(1_700_000_000_000)
 		adoptedFile := c.MediaFile.Create().SetMovieID(adopted.ID).SetRootID("adopted").SetPath("Adopted Movie (2020)/adopted.mkv").
 			SetSizeBytes(10).SetSource(mediafile.SourceLibraryImport).SetState(mediafile.StateMissing).
-			SetMissingSinceMs(missingSince).SaveX(ctx)
+			SetMissingSinceMs(missingSince).SetMtimeNs(99).SetQuality("Bluray-720p").SetFileKey("dev:ino").SaveX(ctx)
+		c.ExtraFile.Create().SetMediaFileID(adoptedFile.ID).SetPath("Adopted Movie (2020)/adopted.en.srt").
+			SetKind(extrafile.KindSubtitle).SetManaged(false).SetLanguage("en").ExecX(ctx)
 
 		for range 2 { // idempotent
 			if err := s.ProjectMovies(ctx); err != nil {
@@ -116,21 +119,84 @@ func TestProjectMovies(t *testing.T) {
 
 		adopted = c.Movie.GetX(ctx, adopted.ID)
 		adoptedSlot := c.ItemSlot.Query().Where(itemslot.ItemIDEQ(*adopted.ItemID)).WithTitleSlot().OnlyX(ctx)
+		// DOM-043: the title slot path is relative to its root folder.
 		if adoptedSlot.Monitored || adoptedSlot.Coverage != itemslot.CoverageNone || adoptedSlot.SlotDefinitionID != "movie-720p" ||
-			adoptedSlot.Edges.TitleSlot.RootFolderID != "adopted" || adoptedSlot.Edges.TitleSlot.Path != adopted.SlotPath {
+			adoptedSlot.Edges.TitleSlot.RootFolderID != "adopted" || adoptedSlot.Edges.TitleSlot.Path != "Adopted Movie (2020)" {
 			t.Errorf("adopted item slot = %+v, title slot %+v", adoptedSlot, adoptedSlot.Edges.TitleSlot)
 		}
 		adoptedFile = c.MediaFile.GetX(ctx, adoptedFile.ID)
-		file := c.CatalogFile.GetX(ctx, *adoptedFile.CatalogFileID)
+		file := c.CatalogFile.Query().Where(catalogfile.IDEQ(*adoptedFile.CatalogFileID)).WithExtras().OnlyX(ctx)
 		if file.State != catalogfile.StateMissing || file.MissingSince == nil || file.MissingSince.UnixMilli() != missingSince ||
-			file.Path != adoptedFile.Path || *file.TitleSlotID != adoptedSlot.TitleSlotID {
+			file.Path != adoptedFile.Path || *file.TitleSlotID != adoptedSlot.TitleSlotID ||
+			file.Source == nil || *file.Source != catalogfile.SourceLibraryImport || file.MtimeNs != 99 || file.Quality != "Bluray-720p" ||
+			file.FileKey == nil || *file.FileKey != "dev:ino" {
 			t.Errorf("adopted catalog file = %+v", file)
 		}
+		if len(file.Edges.Extras) != 1 || file.Edges.Extras[0].Path != "Adopted Movie (2020)/adopted.en.srt" ||
+			file.Edges.Extras[0].Language != "en" || file.Edges.Extras[0].Managed {
+			t.Errorf("adopted extras = %+v", file.Edges.Extras)
+		}
 
-		// An import records the monitored movie's file; the projection
+		// The legacy rows are copied once: later legacy edits do not reach
+		// the catalog, which is now the store of record for movie files.
+		c.MediaFile.UpdateOne(adoptedFile).SetPath("Adopted Movie (2020)/legacy-rename.mkv").ExecX(ctx)
+		if err := s.ProjectMovies(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.CatalogFile.GetX(ctx, file.ID); got.Path != "Adopted Movie (2020)/adopted.mkv" {
+			t.Errorf("legacy edit reached the catalog file: %+v", got)
+		}
+
+		// An import records the monitored movie's file in the catalog,
 		// links it and covers the slot.
-		imported := c.MediaFile.Create().SetMovieID(monitored.ID).SetRootID("movies").SetPath("Synthetic Movie (2024)/movie.mkv").
-			SetSizeBytes(42).SetSource(mediafile.SourceImport).SaveX(ctx)
+		var added *ent.CatalogFile
+		if err := s.Transact(ctx, func(tx *Tx) (err error) {
+			added, err = AddMovieFile(ctx, tx, monitored.ID, MovieFileInput{
+				RootID: "movies", Path: "Synthetic Movie (2024)/movie.mkv", SizeBytes: 42, MtimeNs: 7,
+				Source: catalogfile.SourceImport,
+			})
+			if err != nil {
+				return err
+			}
+			_, err = MovieFilesChanged(ctx, tx, monitored.ID)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if *added.TitleSlotID != ts.ID {
+			t.Errorf("added file = %+v", added)
+		}
+		covered := c.ItemSlot.GetX(ctx, slot.ID)
+		if covered.Coverage != itemslot.CoverageComplete || covered.Version <= slot.Version {
+			t.Errorf("covered slot = %+v, before %+v", covered, slot)
+		}
+		if !c.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(added.ID), catalogfilelink.ItemSlotIDEQ(slot.ID)).ExistX(ctx) {
+			t.Error("imported file is not linked to the item slot")
+		}
+		files, err := MovieFilesOf(ctx, c, monitored.ID)
+		if err != nil || len(files) != 1 || files[0].ID != added.ID {
+			t.Errorf("MovieFilesOf = %+v, %v", files, err)
+		}
+		all, err := MovieFiles(ctx, c)
+		if err != nil || len(all) != 2 {
+			t.Errorf("MovieFiles = %d files, %v", len(all), err)
+		}
+		if got, err := MovieFileByID(ctx, c, added.ID); err != nil || got.MovieID != monitored.ID {
+			t.Errorf("MovieFileByID = %+v, %v", got, err)
+		}
+
+		// Deleting the catalog file uncovers the slot.
+		c.CatalogFile.DeleteOneID(added.ID).ExecX(ctx)
+		if err := s.Transact(ctx, func(tx *Tx) error {
+			_, err := MovieFilesChanged(ctx, tx, monitored.ID)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.ItemSlot.GetX(ctx, slot.ID); got.Coverage != itemslot.CoverageNone || got.Version <= covered.Version {
+			t.Errorf("slot after delete = %+v", got)
+		}
+
 		project := func(id int) MovieProjection {
 			t.Helper()
 			var out MovieProjection
@@ -142,37 +208,6 @@ func TestProjectMovies(t *testing.T) {
 			}
 			return out
 		}
-		projection := project(monitored.ID)
-		if projection.ItemSlotID != slot.ID || projection.TitleSlotID != ts.ID {
-			t.Fatalf("projection = %+v", projection)
-		}
-		covered := c.ItemSlot.GetX(ctx, slot.ID)
-		if covered.Coverage != itemslot.CoverageComplete || covered.Version <= slot.Version {
-			t.Errorf("covered slot = %+v, before %+v", covered, slot)
-		}
-		imported = c.MediaFile.GetX(ctx, imported.ID)
-		if !c.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(*imported.CatalogFileID), catalogfilelink.ItemSlotIDEQ(slot.ID)).ExistX(ctx) {
-			t.Error("imported file is not linked to the item slot")
-		}
-
-		// A rescan follows a rename; the catalog file keeps its id.
-		c.MediaFile.UpdateOne(imported).SetPath("Synthetic Movie (2024)/renamed.mkv").ExecX(ctx)
-		project(monitored.ID)
-		renamed := c.CatalogFile.GetX(ctx, *imported.CatalogFileID)
-		if renamed.Path != "Synthetic Movie (2024)/renamed.mkv" {
-			t.Errorf("renamed catalog file = %+v", renamed)
-		}
-
-		// Deleting the legacy row removes the catalog file and uncovers the slot.
-		c.MediaFile.DeleteOneID(imported.ID).ExecX(ctx)
-		project(monitored.ID)
-		if _, err := c.CatalogFile.Get(ctx, renamed.ID); !ent.IsNotFound(err) {
-			t.Errorf("catalog file after delete: %v", err)
-		}
-		if got := c.ItemSlot.GetX(ctx, slot.ID); got.Coverage != itemslot.CoverageNone || got.Version <= covered.Version {
-			t.Errorf("slot after delete = %+v", got)
-		}
-
 		// A missing movie is not an error.
 		if got := project(9999); got != (MovieProjection{}) {
 			t.Errorf("projection of a missing movie = %+v", got)
@@ -198,5 +233,36 @@ func TestProjectMovieWithoutRoot(t *testing.T) {
 	}
 	if n := s.Catalog.TitleSlot.Query().CountX(ctx); n != 0 {
 		t.Errorf("title slots = %d, want 0", n)
+	}
+}
+
+const movieCatalogFilesMigration = "_movie_catalog_files.sql"
+
+// The catalog_files columns and extras table are expand-only too.
+func TestMovieCatalogFilesMigrationIsExpandOnly(t *testing.T) {
+	for _, engine := range []string{dialect.SQLite, dialect.Postgres} {
+		dir, err := catalogMigrationDir(engine)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := dir.Files()
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, file := range files {
+			if strings.HasSuffix(file.Name(), movieCatalogFilesMigration) {
+				found = true
+				if strings.Contains(string(file.Bytes()), prereleaseException) {
+					t.Errorf("%s: %s uses a D25 exception", engine, file.Name())
+				}
+				if err := LintCatalogMigration(file.Name(), file.Bytes(), false); err != nil {
+					t.Errorf("%s: %v", engine, err)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: missing the movie catalog files migration", engine)
+		}
 	}
 }

@@ -23,8 +23,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 )
 
 func TestRootFolderHTTP(t *testing.T) {
@@ -153,11 +153,7 @@ func TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := core.store.Catalog.MediaFile.Create().SetMovieID(movie.ID).SetPath("Harbor.mkv").
-		SetRootID(root.ID).SetSource(mediafile.SourceReindex).SetSizeBytes(4).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	file := addTestMovieFile(t, core.store, movie.ID, root.ID, "Harbor.mkv", 4, catalogfile.SourceReindex)
 	resource := "root-folders/" + root.ID
 	checkNamingProblem(t, send("DELETE", resource, nil, `"1"`, 409), "root_folder_in_use")
 	if err := os.WriteFile(filepath.Join(config.LibraryDir, file.Path), []byte("test"), 0644); err != nil {
@@ -186,8 +182,8 @@ func TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart(t *testing.T)
 	if err != nil || current.Path != moved || len(current.Issues) != 0 {
 		t.Fatalf("persisted remap = %+v, %v", current, err)
 	}
-	saved, err := core.store.Catalog.MediaFile.Get(ctx, file.ID)
-	if err != nil || saved.RootID != root.ID || saved.Path != file.Path {
+	saved, err := core.store.Catalog.CatalogFile.Get(ctx, file.ID)
+	if err != nil || saved.RootFolderID != root.ID || saved.Path != file.Path {
 		t.Fatalf("relative placement after remap = %v, %v", saved, err)
 	}
 	if value, err := os.ReadFile(filepath.Join(current.Path, saved.Path)); err != nil || string(value) != "test" {
@@ -320,11 +316,12 @@ func TestRootFolderAssignedImportAfterRestart(t *testing.T) {
 		row, err := core.store.Catalog.Download.Get(ctx, marker)
 		return err == nil && row.Phase == download.PhaseImported
 	})
-	file, err := core.store.Catalog.MediaFile.Query().Only(ctx)
+	files := testMovieFiles(t, core.store, 0)
 	want := filepath.Join("Root Assigned Movie", "Movie (2024).mkv")
-	if err != nil || file.RootID != root.ID || file.Path != want {
-		t.Fatalf("imported file = %v, want %s in %s, err %v", file, want, root.ID, err)
+	if len(files) != 1 || files[0].RootFolderID != root.ID || files[0].Path != want {
+		t.Fatalf("imported files = %v, want %s in %s", files, want, root.ID)
 	}
+	file := files[0]
 	got, err := os.ReadFile(filepath.Join(config.LibraryDir, file.Path))
 	if err != nil || string(got) != payload {
 		t.Fatalf("imported payload = %q, %v", got, err)

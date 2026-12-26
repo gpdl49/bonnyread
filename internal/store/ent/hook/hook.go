@@ -105,6 +105,18 @@ func (f CatalogFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CatalogFileMutation", m)
 }
 
+// The CatalogFileExtraFunc type is an adapter to allow the use of ordinary
+// function as CatalogFileExtra mutator.
+type CatalogFileExtraFunc func(context.Context, *ent.CatalogFileExtraMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CatalogFileExtraFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CatalogFileExtraMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CatalogFileExtraMutation", m)
+}
+
 // The CatalogFileLinkFunc type is an adapter to allow the use of ordinary
 // function as CatalogFileLink mutator.
 type CatalogFileLinkFunc func(context.Context, *ent.CatalogFileLinkMutation) (ent.Value, error)

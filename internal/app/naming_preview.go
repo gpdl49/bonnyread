@@ -9,9 +9,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/naming"
 	release "github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 )
 
@@ -60,15 +60,17 @@ func (app *App) PreviewNaming(ctx context.Context, input gen.NamingPreviewReques
 			latest[row.MovieID] = row
 		}
 	}
-	files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.MovieIDIn(ids...)).
-		Order(ent.Asc(mediafile.FieldID)).All(ctx)
-	if err != nil {
-		return gen.NamingPreview{}, err
-	}
 	firstFile := make(map[int]string, len(catalog))
-	for _, file := range files {
-		if firstFile[file.MovieID] == "" {
-			firstFile[file.MovieID] = filepath.Base(file.Path)
+	for _, row := range catalog {
+		files, err := store.MovieFilesOf(ctx, app.store.Catalog, row.ID)
+		if err != nil {
+			return gen.NamingPreview{}, err
+		}
+		var first int64
+		for _, file := range files {
+			if first == 0 || file.ID < first {
+				first, firstFile[row.ID] = file.ID, filepath.Base(file.Path)
+			}
 		}
 	}
 	for _, row := range catalog {

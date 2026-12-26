@@ -8,13 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 )
 
 func text(t *testing.T, gather func() ([]byte, error)) string {
@@ -213,7 +214,8 @@ func TestLoadSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Catalog.MediaFile.Create().SetMovieID(movie.ID).SetPath("m.mkv").SetSizeBytes(1).SetSource(mediafile.SourceReindex).Exec(ctx); err != nil {
+	db.Catalog.RootFolder.Create().SetID("movies").SetPath(t.TempDir()).SetMediaKind(rootfolder.MediaKindMovie).SetMarker(uuid.New()).ExecX(ctx)
+	if err := db.Catalog.CatalogFile.Create().SetRootFolderID("movies").SetPath("m.mkv").SetSizeBytes(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Catalog.Download.Create().SetID("d1").SetMovieID(movie.ID).SetReleaseTitle("R").SetReleaseID("r1").SetNzbURL("http://x/n.nzb").

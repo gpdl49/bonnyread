@@ -30,6 +30,8 @@ type Tx struct {
 	CatalogExtraFile *CatalogExtraFileClient
 	// CatalogFile is the client for interacting with the CatalogFile builders.
 	CatalogFile *CatalogFileClient
+	// CatalogFileExtra is the client for interacting with the CatalogFileExtra builders.
+	CatalogFileExtra *CatalogFileExtraClient
 	// CatalogFileLink is the client for interacting with the CatalogFileLink builders.
 	CatalogFileLink *CatalogFileLinkClient
 	// Credential is the client for interacting with the Credential builders.
@@ -341,6 +343,7 @@ func (tx *Tx) init() {
 	tx.Blocklist = NewBlocklistClient(tx.config)
 	tx.CatalogExtraFile = NewCatalogExtraFileClient(tx.config)
 	tx.CatalogFile = NewCatalogFileClient(tx.config)
+	tx.CatalogFileExtra = NewCatalogFileExtraClient(tx.config)
 	tx.CatalogFileLink = NewCatalogFileLinkClient(tx.config)
 	tx.Credential = NewCredentialClient(tx.config)
 	tx.CustomFormat = NewCustomFormatClient(tx.config)

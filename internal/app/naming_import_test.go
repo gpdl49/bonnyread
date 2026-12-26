@@ -11,8 +11,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 )
 
 type retryMoviePlacement struct {
@@ -97,7 +97,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 					return err
 				}
 				if scenario == "catalog conflict" {
-					if err := writeFile(ctx, tx, movie.ID, alias, int64(len(incumbent)), mediafile.SourceReindex); err != nil {
+					if err := writeFile(ctx, tx, movie.ID, alias, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
 						return err
 					}
 				}
@@ -131,10 +131,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 			if err != nil || journal.LibraryPath != filepath.FromSlash(destination) {
 				t.Fatalf("unexpected import journal: %v, %v", journal, err)
 			}
-			files, err := app.store.Catalog.MediaFile.Query().All(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
+			files := testMovieFiles(t, app.store, 0)
 			content, readErr := os.ReadFile(existing)
 			switch scenario {
 			case "import", "retry":

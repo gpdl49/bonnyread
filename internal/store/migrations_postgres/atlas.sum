@@ -1,4 +1,4 @@
-h1:95LGe9A1u4Au31A/O4ys7lMPROi2IgdWYnL7rOB4gs0=
+h1:nJW/1RDwog1aBDyDZmxlTlXiRoVD7UgnAm8G0ngl444=
 20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
 20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
 20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
@@ -36,3 +36,4 @@ h1:95LGe9A1u4Au31A/O4ys7lMPROi2IgdWYnL7rOB4gs0=
 20261226084213_pairing_secrets.sql h1:jB0pIOp9udDxfs8BqJs0V7DSmTDbpOK8+qIeTngeLbc=
 20261226090000_cardigann_definitions.sql h1:JXQckKM7P/639qWeABFxs0ioVTXqOaflj45EE4BK+Bo=
 20261226090100_cardigann_indexers.sql h1:exMO6BQIbSKlWKlafnmEluLq4qa7pMV16YHtbWrfkoU=
+20261226120000_movie_catalog_files.sql h1:U6lFjtqJVMYmuANfp/WZOJAOO4o3ZO1abFYIoUZzx6s=

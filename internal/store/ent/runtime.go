@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
@@ -276,6 +277,36 @@ func init() {
 	catalogfileDescPartCount := catalogfileFields[12].Descriptor()
 	// catalogfile.PartCountValidator is a validator for the "part_count" field. It is called by the builders before save.
 	catalogfile.PartCountValidator = catalogfileDescPartCount.Validators[0].(func(int) error)
+	// catalogfileDescMtimeNs is the schema descriptor for mtime_ns field.
+	catalogfileDescMtimeNs := catalogfileFields[15].Descriptor()
+	// catalogfile.DefaultMtimeNs holds the default value on creation for the mtime_ns field.
+	catalogfile.DefaultMtimeNs = catalogfileDescMtimeNs.Default.(int64)
+	// catalogfileDescQuality is the schema descriptor for quality field.
+	catalogfileDescQuality := catalogfileFields[16].Descriptor()
+	// catalogfile.DefaultQuality holds the default value on creation for the quality field.
+	catalogfile.DefaultQuality = catalogfileDescQuality.Default.(string)
+	catalogfileextraFields := schema.CatalogFileExtra{}.Fields()
+	_ = catalogfileextraFields
+	// catalogfileextraDescPath is the schema descriptor for path field.
+	catalogfileextraDescPath := catalogfileextraFields[2].Descriptor()
+	// catalogfileextra.PathValidator is a validator for the "path" field. It is called by the builders before save.
+	catalogfileextra.PathValidator = catalogfileextraDescPath.Validators[0].(func(string) error)
+	// catalogfileextraDescLanguage is the schema descriptor for language field.
+	catalogfileextraDescLanguage := catalogfileextraFields[5].Descriptor()
+	// catalogfileextra.DefaultLanguage holds the default value on creation for the language field.
+	catalogfileextra.DefaultLanguage = catalogfileextraDescLanguage.Default.(string)
+	// catalogfileextraDescForced is the schema descriptor for forced field.
+	catalogfileextraDescForced := catalogfileextraFields[6].Descriptor()
+	// catalogfileextra.DefaultForced holds the default value on creation for the forced field.
+	catalogfileextra.DefaultForced = catalogfileextraDescForced.Default.(bool)
+	// catalogfileextraDescHearingImpaired is the schema descriptor for hearing_impaired field.
+	catalogfileextraDescHearingImpaired := catalogfileextraFields[7].Descriptor()
+	// catalogfileextra.DefaultHearingImpaired holds the default value on creation for the hearing_impaired field.
+	catalogfileextra.DefaultHearingImpaired = catalogfileextraDescHearingImpaired.Default.(bool)
+	// catalogfileextraDescCreatedAt is the schema descriptor for created_at field.
+	catalogfileextraDescCreatedAt := catalogfileextraFields[8].Descriptor()
+	// catalogfileextra.DefaultCreatedAt holds the default value on creation for the created_at field.
+	catalogfileextra.DefaultCreatedAt = catalogfileextraDescCreatedAt.Default.(func() time.Time)
 	catalogfilelinkFields := schema.CatalogFileLink{}.Fields()
 	_ = catalogfilelinkFields
 	// catalogfilelinkDescCreatedAt is the schema descriptor for created_at field.

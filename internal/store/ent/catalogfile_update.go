@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
@@ -218,6 +219,61 @@ func (_u *CatalogFileUpdate) ClearQualityFamily() *CatalogFileUpdate {
 	return _u
 }
 
+// SetFileKey sets the "file_key" field.
+func (_u *CatalogFileUpdate) SetFileKey(v string) *CatalogFileUpdate {
+	_u.mutation.SetFileKey(v)
+	return _u
+}
+
+// SetNillableFileKey sets the "file_key" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillableFileKey(v *string) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetFileKey(*v)
+	}
+	return _u
+}
+
+// ClearFileKey clears the value of the "file_key" field.
+func (_u *CatalogFileUpdate) ClearFileKey() *CatalogFileUpdate {
+	_u.mutation.ClearFileKey()
+	return _u
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (_u *CatalogFileUpdate) SetMtimeNs(v int64) *CatalogFileUpdate {
+	_u.mutation.ResetMtimeNs()
+	_u.mutation.SetMtimeNs(v)
+	return _u
+}
+
+// SetNillableMtimeNs sets the "mtime_ns" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillableMtimeNs(v *int64) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetMtimeNs(*v)
+	}
+	return _u
+}
+
+// AddMtimeNs adds value to the "mtime_ns" field.
+func (_u *CatalogFileUpdate) AddMtimeNs(v int64) *CatalogFileUpdate {
+	_u.mutation.AddMtimeNs(v)
+	return _u
+}
+
+// SetQuality sets the "quality" field.
+func (_u *CatalogFileUpdate) SetQuality(v string) *CatalogFileUpdate {
+	_u.mutation.SetQuality(v)
+	return _u
+}
+
+// SetNillableQuality sets the "quality" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillableQuality(v *string) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetQuality(*v)
+	}
+	return _u
+}
+
 // AddLinkIDs adds the "links" edge to the CatalogFileLink entity by IDs.
 func (_u *CatalogFileUpdate) AddLinkIDs(ids ...int64) *CatalogFileUpdate {
 	_u.mutation.AddLinkIDs(ids...)
@@ -231,6 +287,21 @@ func (_u *CatalogFileUpdate) AddLinks(v ...*CatalogFileLink) *CatalogFileUpdate 
 		ids[i] = v[i].ID
 	}
 	return _u.AddLinkIDs(ids...)
+}
+
+// AddExtraIDs adds the "extras" edge to the CatalogFileExtra entity by IDs.
+func (_u *CatalogFileUpdate) AddExtraIDs(ids ...int64) *CatalogFileUpdate {
+	_u.mutation.AddExtraIDs(ids...)
+	return _u
+}
+
+// AddExtras adds the "extras" edges to the CatalogFileExtra entity.
+func (_u *CatalogFileUpdate) AddExtras(v ...*CatalogFileExtra) *CatalogFileUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddExtraIDs(ids...)
 }
 
 // Mutation returns the CatalogFileMutation object of the builder.
@@ -257,6 +328,27 @@ func (_u *CatalogFileUpdate) RemoveLinks(v ...*CatalogFileLink) *CatalogFileUpda
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLinkIDs(ids...)
+}
+
+// ClearExtras clears all "extras" edges to the CatalogFileExtra entity.
+func (_u *CatalogFileUpdate) ClearExtras() *CatalogFileUpdate {
+	_u.mutation.ClearExtras()
+	return _u
+}
+
+// RemoveExtraIDs removes the "extras" edge to CatalogFileExtra entities by IDs.
+func (_u *CatalogFileUpdate) RemoveExtraIDs(ids ...int64) *CatalogFileUpdate {
+	_u.mutation.RemoveExtraIDs(ids...)
+	return _u
+}
+
+// RemoveExtras removes "extras" edges to CatalogFileExtra entities.
+func (_u *CatalogFileUpdate) RemoveExtras(v ...*CatalogFileExtra) *CatalogFileUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveExtraIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -407,6 +499,30 @@ func (_u *CatalogFileUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.QualityFamilyCleared() {
 		_spec.ClearField(catalogfile.FieldQualityFamily, field.TypeEnum)
 	}
+	if value, ok := _u.mutation.FileKey(); ok {
+		_spec.SetField(catalogfile.FieldFileKey, field.TypeString, value)
+	}
+	if _u.mutation.FileKeyCleared() {
+		_spec.ClearField(catalogfile.FieldFileKey, field.TypeString)
+	}
+	if value, ok := _u.mutation.MtimeNs(); ok {
+		_spec.SetField(catalogfile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMtimeNs(); ok {
+		_spec.AddField(catalogfile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Quality(); ok {
+		_spec.SetField(catalogfile.FieldQuality, field.TypeString, value)
+	}
+	if _u.mutation.SourceCleared() {
+		_spec.ClearField(catalogfile.FieldSource, field.TypeEnum)
+	}
+	if _u.mutation.CandidateIDCleared() {
+		_spec.ClearField(catalogfile.FieldCandidateID, field.TypeString)
+	}
+	if _u.mutation.TransferCleared() {
+		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
+	}
 	if _u.mutation.LinksCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -445,6 +561,51 @@ func (_u *CatalogFileUpdate) sqlSave(ctx context.Context) (_node int, err error)
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(catalogfilelink.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ExtrasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: true,
+			Table:   catalogfile.ExtrasTable,
+			Columns: []string{catalogfile.ExtrasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogfileextra.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedExtrasIDs(); len(nodes) > 0 && !_u.mutation.ExtrasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: true,
+			Table:   catalogfile.ExtrasTable,
+			Columns: []string{catalogfile.ExtrasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogfileextra.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ExtrasIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: true,
+			Table:   catalogfile.ExtrasTable,
+			Columns: []string{catalogfile.ExtrasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogfileextra.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -661,6 +822,61 @@ func (_u *CatalogFileUpdateOne) ClearQualityFamily() *CatalogFileUpdateOne {
 	return _u
 }
 
+// SetFileKey sets the "file_key" field.
+func (_u *CatalogFileUpdateOne) SetFileKey(v string) *CatalogFileUpdateOne {
+	_u.mutation.SetFileKey(v)
+	return _u
+}
+
+// SetNillableFileKey sets the "file_key" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillableFileKey(v *string) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetFileKey(*v)
+	}
+	return _u
+}
+
+// ClearFileKey clears the value of the "file_key" field.
+func (_u *CatalogFileUpdateOne) ClearFileKey() *CatalogFileUpdateOne {
+	_u.mutation.ClearFileKey()
+	return _u
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (_u *CatalogFileUpdateOne) SetMtimeNs(v int64) *CatalogFileUpdateOne {
+	_u.mutation.ResetMtimeNs()
+	_u.mutation.SetMtimeNs(v)
+	return _u
+}
+
+// SetNillableMtimeNs sets the "mtime_ns" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillableMtimeNs(v *int64) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetMtimeNs(*v)
+	}
+	return _u
+}
+
+// AddMtimeNs adds value to the "mtime_ns" field.
+func (_u *CatalogFileUpdateOne) AddMtimeNs(v int64) *CatalogFileUpdateOne {
+	_u.mutation.AddMtimeNs(v)
+	return _u
+}
+
+// SetQuality sets the "quality" field.
+func (_u *CatalogFileUpdateOne) SetQuality(v string) *CatalogFileUpdateOne {
+	_u.mutation.SetQuality(v)
+	return _u
+}
+
+// SetNillableQuality sets the "quality" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillableQuality(v *string) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetQuality(*v)
+	}
+	return _u
+}
+
 // AddLinkIDs adds the "links" edge to the CatalogFileLink entity by IDs.
 func (_u *CatalogFileUpdateOne) AddLinkIDs(ids ...int64) *CatalogFileUpdateOne {
 	_u.mutation.AddLinkIDs(ids...)
@@ -674,6 +890,21 @@ func (_u *CatalogFileUpdateOne) AddLinks(v ...*CatalogFileLink) *CatalogFileUpda
 		ids[i] = v[i].ID
 	}
 	return _u.AddLinkIDs(ids...)
+}
+
+// AddExtraIDs adds the "extras" edge to the CatalogFileExtra entity by IDs.
+func (_u *CatalogFileUpdateOne) AddExtraIDs(ids ...int64) *CatalogFileUpdateOne {
+	_u.mutation.AddExtraIDs(ids...)
+	return _u
+}
+
+// AddExtras adds the "extras" edges to the CatalogFileExtra entity.
+func (_u *CatalogFileUpdateOne) AddExtras(v ...*CatalogFileExtra) *CatalogFileUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddExtraIDs(ids...)
 }
 
 // Mutation returns the CatalogFileMutation object of the builder.
@@ -700,6 +931,27 @@ func (_u *CatalogFileUpdateOne) RemoveLinks(v ...*CatalogFileLink) *CatalogFileU
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLinkIDs(ids...)
+}
+
+// ClearExtras clears all "extras" edges to the CatalogFileExtra entity.
+func (_u *CatalogFileUpdateOne) ClearExtras() *CatalogFileUpdateOne {
+	_u.mutation.ClearExtras()
+	return _u
+}
+
+// RemoveExtraIDs removes the "extras" edge to CatalogFileExtra entities by IDs.
+func (_u *CatalogFileUpdateOne) RemoveExtraIDs(ids ...int64) *CatalogFileUpdateOne {
+	_u.mutation.RemoveExtraIDs(ids...)
+	return _u
+}
+
+// RemoveExtras removes "extras" edges to CatalogFileExtra entities.
+func (_u *CatalogFileUpdateOne) RemoveExtras(v ...*CatalogFileExtra) *CatalogFileUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveExtraIDs(ids...)
 }
 
 // Where appends a list predicates to the CatalogFileUpdate builder.
@@ -880,6 +1132,30 @@ func (_u *CatalogFileUpdateOne) sqlSave(ctx context.Context) (_node *CatalogFile
 	if _u.mutation.QualityFamilyCleared() {
 		_spec.ClearField(catalogfile.FieldQualityFamily, field.TypeEnum)
 	}
+	if value, ok := _u.mutation.FileKey(); ok {
+		_spec.SetField(catalogfile.FieldFileKey, field.TypeString, value)
+	}
+	if _u.mutation.FileKeyCleared() {
+		_spec.ClearField(catalogfile.FieldFileKey, field.TypeString)
+	}
+	if value, ok := _u.mutation.MtimeNs(); ok {
+		_spec.SetField(catalogfile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMtimeNs(); ok {
+		_spec.AddField(catalogfile.FieldMtimeNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Quality(); ok {
+		_spec.SetField(catalogfile.FieldQuality, field.TypeString, value)
+	}
+	if _u.mutation.SourceCleared() {
+		_spec.ClearField(catalogfile.FieldSource, field.TypeEnum)
+	}
+	if _u.mutation.CandidateIDCleared() {
+		_spec.ClearField(catalogfile.FieldCandidateID, field.TypeString)
+	}
+	if _u.mutation.TransferCleared() {
+		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
+	}
 	if _u.mutation.LinksCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -918,6 +1194,51 @@ func (_u *CatalogFileUpdateOne) sqlSave(ctx context.Context) (_node *CatalogFile
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(catalogfilelink.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ExtrasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: true,
+			Table:   catalogfile.ExtrasTable,
+			Columns: []string{catalogfile.ExtrasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogfileextra.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedExtrasIDs(); len(nodes) > 0 && !_u.mutation.ExtrasCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: true,
+			Table:   catalogfile.ExtrasTable,
+			Columns: []string{catalogfile.ExtrasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogfileextra.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ExtrasIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: true,
+			Table:   catalogfile.ExtrasTable,
+			Columns: []string{catalogfile.ExtrasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogfileextra.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

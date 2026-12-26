@@ -17,7 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 	"github.com/gpdl49/bonnyread/internal/tvimportplan"
@@ -371,12 +370,8 @@ func (work tvPackImportAttempt) preparePlacement(ctx context.Context, id uuid.UU
 }
 
 func packCatalogPaths(ctx context.Context, catalog *ent.Client, rootID string) ([]string, error) {
-	paths, err := catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID)).Select(catalogfile.FieldPath).Strings(ctx)
-	if err != nil {
-		return nil, err
-	}
-	movies, err := catalog.MediaFile.Query().Where(mediafile.RootIDEQ(rootID)).Select(mediafile.FieldPath).Strings(ctx)
-	return append(paths, movies...), err
+	// Movie files are catalog files too (RDM-005).
+	return catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID)).Select(catalogfile.FieldPath).Strings(ctx)
 }
 
 func (work tvPackImportAttempt) checkDestination(ctx context.Context, snapshot *tvPackImportSnapshot, destination string, paths []string) error {

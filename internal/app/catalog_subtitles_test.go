@@ -46,20 +46,12 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 			t.Fatal("a failed import probe recorded partial data")
 		}
 
-		// A canonical ID can coincide with a legacy file's ID. The decoy has
-		// no canonical item link and the legacy path differs from both files.
+		// The decoy has no canonical item link.
 		decoyPath := "decoy/decoy.mkv"
 		f.must(os.MkdirAll(filepath.Join(f.library, "decoy"), 0700))
 		f.must(os.WriteFile(filepath.Join(f.library, decoyPath), []byte("decoy"), 0600))
-		decoy := catalog.CatalogFile.Create().SetRootFolderID(file.RootFolderID).SetPath(decoyPath).SetSizeBytes(5).
-			SetTitleSlotID(*file.TitleSlotID).SaveX(ctx)
-		legacy := catalog.Movie.Create().SetTitle("Synthetic Movie").SetYear(2026).SetMetadataID("tmdb:42").SetSlot("1080p").SaveX(ctx)
-		_, err := f.app.store.State.DB.ExecContext(ctx, store.Bind(database.IsPostgres(),
-			"INSERT INTO media_files (id, root_id, movie_id, path, size_bytes, source) VALUES (?, ?, ?, ?, ?, 'import')"),
-			decoy.ID, file.RootFolderID, legacy.ID, "legacy/legacy.mkv", 6)
-		f.must(err)
-		catalog.ExtraFile.Create().SetMediaFileID(int(decoy.ID)).SetPath("legacy/legacy.en.srt").
-			SetKind("subtitle").SetManaged(true).ExecX(ctx)
+		catalog.CatalogFile.Create().SetRootFolderID(file.RootFolderID).SetPath(decoyPath).SetSizeBytes(5).
+			SetTitleSlotID(*file.TitleSlotID).ExecX(ctx)
 
 		folder := filepath.Dir(destination)
 		subs := filepath.Join(folder, "Subs")
@@ -105,7 +97,7 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 
 		f.must(os.Remove(sidecar))
 		f.must(f.app.runScan(ctx, full))
-		if catalog.Subtitle.Query().ExistX(ctx) || catalog.CatalogExtraFile.Query().ExistX(ctx) || catalog.ExtraFile.Query().CountX(ctx) != 1 {
+		if catalog.Subtitle.Query().ExistX(ctx) || catalog.CatalogExtraFile.Query().ExistX(ctx) {
 			t.Fatal("sidecar removal did not cascade correctly")
 		}
 	})

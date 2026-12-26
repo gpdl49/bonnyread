@@ -19,8 +19,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 )
 
@@ -31,15 +31,15 @@ func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) 
 	if err != nil {
 		return httpapi.Reply{}, problem(503, "source_unavailable", "The adoption roots could not be inspected safely")
 	}
-	files, err := app.store.Catalog.MediaFile.Query().Where(mediafile.SourceEQ(mediafile.SourceLibraryImport)).All(ctx)
+	files, err := app.store.Catalog.CatalogFile.Query().Where(catalogfile.SourceEQ(catalogfile.SourceLibraryImport)).All(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
 	adoptedPaths := make(map[string]bool, len(files))
 	adoptedInodes := make(map[string]bool, len(files))
 	for _, file := range files {
-		adoptedPaths[file.RootID+"/"+file.Path] = true
-		adoptedInodes[file.FileKey] = true
+		adoptedPaths[file.RootFolderID+"/"+file.Path] = true
+		adoptedInodes[valueOf(file.FileKey)] = true
 	}
 	result := gen.LibraryAdoptionScan{Candidates: []gen.LibraryAdoptionCandidate{}}
 	type issue = struct {
@@ -161,15 +161,24 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 		if !app.adoption.Current(ctx, candidate) {
 			return staleAdoption()
 		}
-		existing, err := tx.Catalog.MediaFile.Query().Where(mediafile.Or(
-			mediafile.And(mediafile.RootIDEQ(candidate.RootID), mediafile.PathEQ(candidate.Path)),
-			mediafile.FileKeyEQ(candidate.FileKey),
-		)).Only(ctx)
+		existing, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.Or(
+			catalogfile.And(catalogfile.RootFolderIDEQ(candidate.RootID), catalogfile.PathEQ(candidate.Path)),
+			catalogfile.FileKeyEQ(candidate.FileKey),
+		)).IDs(ctx)
 		switch {
-		case err == nil:
-			reply, err = repeatedAdoption(ctx, tx, existing, candidate, input, title, metadataID)
+		case err != nil:
 			return err
-		case !ent.IsNotFound(err):
+		case len(existing) > 1:
+			return problem(409, "conflict", "This file or movie already belongs to another placement")
+		case len(existing) == 1:
+			file, err := store.MovieFileByID(ctx, tx.Catalog, existing[0])
+			if ent.IsNotFound(err) {
+				return problem(409, "conflict", "This path or file already belongs to another placement")
+			}
+			if err != nil {
+				return err
+			}
+			reply, err = repeatedAdoption(ctx, tx, file, candidate, input, title, metadataID)
 			return err
 		}
 		movies, err := tx.Catalog.Movie.Query().Where(movie.Or(movie.SlotPathNotNil(), movie.MetadataIDHasPrefix("tmdb:"))).All(ctx)
@@ -188,26 +197,33 @@ func (app *App) confirmLibraryAdoption(ctx context.Context, input *gen.LibraryAd
 		if err != nil {
 			return err
 		}
-		file, err := tx.Catalog.MediaFile.Create().SetMovieID(item.ID).SetPath(candidate.Path).SetRootID(candidate.RootID).
-			SetSizeBytes(candidate.Size).SetFileKey(candidate.FileKey).SetCandidateID(candidate.ID).SetSource(mediafile.SourceLibraryImport).
-			SetTransfer(mediafile.TransferInPlace).Save(ctx)
+		file, err := store.AddMovieFile(ctx, tx, item.ID, store.MovieFileInput{RootID: candidate.RootID, Path: candidate.Path,
+			SizeBytes: candidate.Size, FileKey: candidate.FileKey, CandidateID: candidate.ID,
+			Source: catalogfile.SourceLibraryImport, Transfer: catalogfile.TransferInPlace})
+		if errors.Is(err, store.ErrMovieHasNoSlot) {
+			return problem(409, "conflict", "Configure a movie quality profile before adopting files")
+		}
 		if err != nil {
 			return err
 		}
 		for _, extra := range candidate.Extras {
-			if err := tx.Catalog.ExtraFile.Create().SetMediaFileID(file.ID).SetPath(extra.Path).
-				SetKind(extrafile.Kind(extra.Kind)).SetManaged(extra.Managed).
+			if err := tx.Catalog.CatalogFileExtra.Create().SetFileID(file.ID).SetPath(extra.Path).
+				SetKind(catalogfileextra.Kind(extra.Kind)).SetManaged(extra.Managed).
 				SetLanguage(extra.Language).SetForced(extra.Forced).SetHearingImpaired(extra.HearingImpaired).Exec(ctx); err != nil {
 				return err
 			}
 		}
-		if _, err := store.ProjectMovie(ctx, tx, item.ID); err != nil {
+		if _, err := store.MovieFilesChanged(ctx, tx, item.ID); err != nil {
 			return err
 		}
 		if err := publishChange(ctx, tx, "items", "item", strconv.Itoa(item.ID), "created", 1); err != nil {
 			return err
 		}
-		reply, err = itemResponse(ctx, tx.Catalog, item, []*ent.MediaFile{file})
+		files, err := store.MovieFilesOf(ctx, tx.Catalog, item.ID)
+		if err != nil {
+			return err
+		}
+		reply, err = itemResponse(ctx, tx.Catalog, item, files)
 		return err
 	})
 	if ent.IsConstraintError(err) || ent.IsNotSingular(err) {
@@ -245,8 +261,8 @@ func adoptionIdentity(input *gen.LibraryAdoptionConfirmation, title string, cand
 	return "library:" + selected, aliases, nil
 }
 
-func repeatedAdoption(ctx context.Context, tx *store.Tx, file *ent.MediaFile, candidate libraryadoption.Candidate, input *gen.LibraryAdoptionConfirmation, title, metadataID string) (httpapi.Reply, error) {
-	if file.RootID != candidate.RootID || file.Path != candidate.Path || file.FileKey != candidate.FileKey {
+func repeatedAdoption(ctx context.Context, tx *store.Tx, file store.MovieFile, candidate libraryadoption.Candidate, input *gen.LibraryAdoptionConfirmation, title, metadataID string) (httpapi.Reply, error) {
+	if file.RootFolderID != candidate.RootID || file.Path != candidate.Path || valueOf(file.FileKey) != candidate.FileKey {
 		return httpapi.Reply{}, problem(409, "conflict", "This path or file already belongs to another placement")
 	}
 	item, err := tx.Catalog.Movie.Get(ctx, file.MovieID)
@@ -254,13 +270,13 @@ func repeatedAdoption(ctx context.Context, tx *store.Tx, file *ent.MediaFile, ca
 		return httpapi.Reply{}, err
 	}
 	matchesID := item.MetadataID == metadataID || slices.Contains(item.ExternalIds, strings.TrimPrefix(metadataID, "library:"))
-	if !matchesID || item.Title != title || item.Year != input.Year || item.Slot != input.Slot || file.CandidateID != candidate.ID {
+	if !matchesID || item.Title != title || item.Year != input.Year || item.Slot != input.Slot || valueOf(file.CandidateID) != candidate.ID {
 		return httpapi.Reply{}, problem(409, "conflict", "This file already has a different placement")
 	}
-	return itemResponse(ctx, tx.Catalog, item, []*ent.MediaFile{file})
+	return itemResponse(ctx, tx.Catalog, item, []store.MovieFile{file})
 }
 
-func itemResponse(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []*ent.MediaFile) (httpapi.Reply, error) {
+func itemResponse(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []store.MovieFile) (httpapi.Reply, error) {
 	body, err := catalogItemBody(ctx, catalog, item, files)
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -268,20 +284,18 @@ func itemResponse(ctx context.Context, catalog *ent.Client, item *ent.Movie, fil
 	return response(200, body)
 }
 
-func catalogItemBody(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []*ent.MediaFile) (map[string]any, error) {
+func catalogItemBody(ctx context.Context, catalog *ent.Client, item *ent.Movie, files []store.MovieFile) (map[string]any, error) {
 	body := itemBody(item, files)
 	paths := body["files"].([]map[string]any)
 	if item.SlotPath == "" {
 		for index, file := range files {
-			if file.RootID != "" {
-				paths[index]["rootId"] = file.RootID
-			}
+			paths[index]["rootId"] = file.RootFolderID
 		}
 		return body, nil
 	}
 	body["slotPath"] = item.SlotPath
 	for index, file := range files {
-		extras, err := catalog.ExtraFile.Query().Where(extrafile.MediaFileIDEQ(file.ID)).Order(ent.Asc("path")).All(ctx)
+		extras, err := catalog.CatalogFileExtra.Query().Where(catalogfileextra.FileIDEQ(file.ID)).Order(ent.Asc("path")).All(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -290,8 +304,10 @@ func catalogItemBody(ctx context.Context, catalog *ent.Client, item *ent.Movie, 
 			list = append(list, libraryExtra(filepath.ToSlash(extra.Path), gen.LibraryExtraKind(extra.Kind),
 				extra.Managed, extra.Language, extra.Forced, extra.HearingImpaired))
 		}
-		paths[index]["rootId"] = file.RootID
-		paths[index]["transfer"] = file.Transfer
+		paths[index]["rootId"] = file.RootFolderID
+		if file.Transfer != nil {
+			paths[index]["transfer"] = *file.Transfer
+		}
 		paths[index]["extras"] = list
 	}
 	return body, nil

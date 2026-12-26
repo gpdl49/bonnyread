@@ -30,6 +30,9 @@ type CatalogExtraFile func(*sql.Selector)
 // CatalogFile is the predicate function for catalogfile builders.
 type CatalogFile func(*sql.Selector)
 
+// CatalogFileExtra is the predicate function for catalogfileextra builders.
+type CatalogFileExtra func(*sql.Selector)
+
 // CatalogFileLink is the predicate function for catalogfilelink builders.
 type CatalogFileLink func(*sql.Selector)
 

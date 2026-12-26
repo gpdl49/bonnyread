@@ -16,10 +16,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -179,7 +179,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, 
 				evaluate.NewIncumbent(evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
 		}
 	}
-	files, err := client.MediaFile.Query().Where(mediafile.MovieIDEQ(movie.ID)).All(ctx)
+	files, err := store.MovieFilesOf(ctx, client, movie.ID)
 	if err != nil {
 		return target, err
 	}
@@ -188,7 +188,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *ent.Movie, 
 		if !ok {
 			name = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 		}
-		incumbent := evaluate.NewIncumbent(evaluate.File, strconv.Itoa(f.ID), name, time.Time{}, facts.Item{})
+		incumbent := evaluate.NewIncumbent(evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
 		if f.Quality != "" {
 			// A rescan re-derived the quality of the changed file (IMP-079).
 			incumbent.Quality.Quality = f.Quality
@@ -355,7 +355,8 @@ func evaluationBody(r rankedRelease) map[string]any {
 // file below the linked profile's cutoff (EVL-065). A movie whose slot has
 // no profile is searched only while it has no file, as before profiles.
 func automaticWanted(ctx context.Context, client *ent.Client, movie *ent.Movie) (bool, error) {
-	found, err := client.MediaFile.Query().Where(mediafile.MovieIDEQ(movie.ID)).Exist(ctx)
+	files, err := store.MovieFilesOf(ctx, client, movie.ID)
+	found := len(files) > 0
 	if err != nil || !found {
 		return !found, err
 	}

@@ -57,7 +57,7 @@ func TestNamingAdoptionSubtitleTags(t *testing.T) {
 	}
 	checkItem(list.Items[0])
 
-	rows, err := core.store.Catalog.ExtraFile.Query().All(t.Context())
+	rows, err := core.store.Catalog.CatalogFileExtra.Query().All(t.Context())
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("persisted extras: %d, %v", len(rows), err)
 	}

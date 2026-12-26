@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -181,6 +182,90 @@ func (_c *CatalogFileCreate) SetNillableQualityFamily(v *catalogfile.QualityFami
 	return _c
 }
 
+// SetFileKey sets the "file_key" field.
+func (_c *CatalogFileCreate) SetFileKey(v string) *CatalogFileCreate {
+	_c.mutation.SetFileKey(v)
+	return _c
+}
+
+// SetNillableFileKey sets the "file_key" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableFileKey(v *string) *CatalogFileCreate {
+	if v != nil {
+		_c.SetFileKey(*v)
+	}
+	return _c
+}
+
+// SetMtimeNs sets the "mtime_ns" field.
+func (_c *CatalogFileCreate) SetMtimeNs(v int64) *CatalogFileCreate {
+	_c.mutation.SetMtimeNs(v)
+	return _c
+}
+
+// SetNillableMtimeNs sets the "mtime_ns" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableMtimeNs(v *int64) *CatalogFileCreate {
+	if v != nil {
+		_c.SetMtimeNs(*v)
+	}
+	return _c
+}
+
+// SetQuality sets the "quality" field.
+func (_c *CatalogFileCreate) SetQuality(v string) *CatalogFileCreate {
+	_c.mutation.SetQuality(v)
+	return _c
+}
+
+// SetNillableQuality sets the "quality" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableQuality(v *string) *CatalogFileCreate {
+	if v != nil {
+		_c.SetQuality(*v)
+	}
+	return _c
+}
+
+// SetSource sets the "source" field.
+func (_c *CatalogFileCreate) SetSource(v catalogfile.Source) *CatalogFileCreate {
+	_c.mutation.SetSource(v)
+	return _c
+}
+
+// SetNillableSource sets the "source" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableSource(v *catalogfile.Source) *CatalogFileCreate {
+	if v != nil {
+		_c.SetSource(*v)
+	}
+	return _c
+}
+
+// SetCandidateID sets the "candidate_id" field.
+func (_c *CatalogFileCreate) SetCandidateID(v string) *CatalogFileCreate {
+	_c.mutation.SetCandidateID(v)
+	return _c
+}
+
+// SetNillableCandidateID sets the "candidate_id" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableCandidateID(v *string) *CatalogFileCreate {
+	if v != nil {
+		_c.SetCandidateID(*v)
+	}
+	return _c
+}
+
+// SetTransfer sets the "transfer" field.
+func (_c *CatalogFileCreate) SetTransfer(v catalogfile.Transfer) *CatalogFileCreate {
+	_c.mutation.SetTransfer(v)
+	return _c
+}
+
+// SetNillableTransfer sets the "transfer" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableTransfer(v *catalogfile.Transfer) *CatalogFileCreate {
+	if v != nil {
+		_c.SetTransfer(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *CatalogFileCreate) SetID(v int64) *CatalogFileCreate {
 	_c.mutation.SetID(v)
@@ -210,6 +295,21 @@ func (_c *CatalogFileCreate) AddLinks(v ...*CatalogFileLink) *CatalogFileCreate 
 		ids[i] = v[i].ID
 	}
 	return _c.AddLinkIDs(ids...)
+}
+
+// AddExtraIDs adds the "extras" edge to the CatalogFileExtra entity by IDs.
+func (_c *CatalogFileCreate) AddExtraIDs(ids ...int64) *CatalogFileCreate {
+	_c.mutation.AddExtraIDs(ids...)
+	return _c
+}
+
+// AddExtras adds the "extras" edges to the CatalogFileExtra entity.
+func (_c *CatalogFileCreate) AddExtras(v ...*CatalogFileExtra) *CatalogFileCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddExtraIDs(ids...)
 }
 
 // Mutation returns the CatalogFileMutation object of the builder.
@@ -258,6 +358,14 @@ func (_c *CatalogFileCreate) defaults() {
 	if _, ok := _c.mutation.State(); !ok {
 		v := catalogfile.DefaultState
 		_c.mutation.SetState(v)
+	}
+	if _, ok := _c.mutation.MtimeNs(); !ok {
+		v := catalogfile.DefaultMtimeNs
+		_c.mutation.SetMtimeNs(v)
+	}
+	if _, ok := _c.mutation.Quality(); !ok {
+		v := catalogfile.DefaultQuality
+		_c.mutation.SetQuality(v)
 	}
 }
 
@@ -319,6 +427,22 @@ func (_c *CatalogFileCreate) check() error {
 	if v, ok := _c.mutation.QualityFamily(); ok {
 		if err := catalogfile.QualityFamilyValidator(v); err != nil {
 			return &ValidationError{Name: "quality_family", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.quality_family": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.MtimeNs(); !ok {
+		return &ValidationError{Name: "mtime_ns", err: errors.New(`ent: missing required field "CatalogFile.mtime_ns"`)}
+	}
+	if _, ok := _c.mutation.Quality(); !ok {
+		return &ValidationError{Name: "quality", err: errors.New(`ent: missing required field "CatalogFile.quality"`)}
+	}
+	if v, ok := _c.mutation.Source(); ok {
+		if err := catalogfile.SourceValidator(v); err != nil {
+			return &ValidationError{Name: "source", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.source": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.Transfer(); ok {
+		if err := catalogfile.TransferValidator(v); err != nil {
+			return &ValidationError{Name: "transfer", err: fmt.Errorf(`ent: validator failed for field "CatalogFile.transfer": %w`, err)}
 		}
 	}
 	if len(_c.mutation.RootFolderIDs()) == 0 {
@@ -400,6 +524,30 @@ func (_c *CatalogFileCreate) createSpec() (*CatalogFile, *sqlgraph.CreateSpec) {
 		_spec.SetField(catalogfile.FieldQualityFamily, field.TypeEnum, value)
 		_node.QualityFamily = &value
 	}
+	if value, ok := _c.mutation.FileKey(); ok {
+		_spec.SetField(catalogfile.FieldFileKey, field.TypeString, value)
+		_node.FileKey = &value
+	}
+	if value, ok := _c.mutation.MtimeNs(); ok {
+		_spec.SetField(catalogfile.FieldMtimeNs, field.TypeInt64, value)
+		_node.MtimeNs = value
+	}
+	if value, ok := _c.mutation.Quality(); ok {
+		_spec.SetField(catalogfile.FieldQuality, field.TypeString, value)
+		_node.Quality = value
+	}
+	if value, ok := _c.mutation.Source(); ok {
+		_spec.SetField(catalogfile.FieldSource, field.TypeEnum, value)
+		_node.Source = &value
+	}
+	if value, ok := _c.mutation.CandidateID(); ok {
+		_spec.SetField(catalogfile.FieldCandidateID, field.TypeString, value)
+		_node.CandidateID = &value
+	}
+	if value, ok := _c.mutation.Transfer(); ok {
+		_spec.SetField(catalogfile.FieldTransfer, field.TypeEnum, value)
+		_node.Transfer = &value
+	}
 	if nodes := _c.mutation.RootFolderIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -443,6 +591,22 @@ func (_c *CatalogFileCreate) createSpec() (*CatalogFile, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(catalogfilelink.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ExtrasIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: true,
+			Table:   catalogfile.ExtrasTable,
+			Columns: []string{catalogfile.ExtrasColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(catalogfileextra.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

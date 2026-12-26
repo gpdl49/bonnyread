@@ -45,6 +45,18 @@ type CatalogFile struct {
 	PartCount *int `json:"part_count,omitempty"`
 	// QualityFamily holds the value of the "quality_family" field.
 	QualityFamily *catalogfile.QualityFamily `json:"quality_family,omitempty"`
+	// FileKey holds the value of the "file_key" field.
+	FileKey *string `json:"file_key,omitempty"`
+	// MtimeNs holds the value of the "mtime_ns" field.
+	MtimeNs int64 `json:"mtime_ns,omitempty"`
+	// Quality holds the value of the "quality" field.
+	Quality string `json:"quality,omitempty"`
+	// Source holds the value of the "source" field.
+	Source *catalogfile.Source `json:"source,omitempty"`
+	// CandidateID holds the value of the "candidate_id" field.
+	CandidateID *string `json:"candidate_id,omitempty"`
+	// Transfer holds the value of the "transfer" field.
+	Transfer *catalogfile.Transfer `json:"transfer,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the CatalogFileQuery when eager-loading is set.
 	Edges        CatalogFileEdges `json:"edges"`
@@ -59,9 +71,11 @@ type CatalogFileEdges struct {
 	TitleSlot *TitleSlot `json:"title_slot,omitempty"`
 	// Links holds the value of the links edge.
 	Links []*CatalogFileLink `json:"links,omitempty"`
+	// Extras holds the value of the extras edge.
+	Extras []*CatalogFileExtra `json:"extras,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // RootFolderOrErr returns the RootFolder value or an error if the edge
@@ -95,14 +109,23 @@ func (e CatalogFileEdges) LinksOrErr() ([]*CatalogFileLink, error) {
 	return nil, &NotLoadedError{edge: "links"}
 }
 
+// ExtrasOrErr returns the Extras value or an error if the edge
+// was not loaded in eager-loading.
+func (e CatalogFileEdges) ExtrasOrErr() ([]*CatalogFileExtra, error) {
+	if e.loadedTypes[3] {
+		return e.Extras, nil
+	}
+	return nil, &NotLoadedError{edge: "extras"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*CatalogFile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case catalogfile.FieldID, catalogfile.FieldTitleSlotID, catalogfile.FieldSizeBytes, catalogfile.FieldPart, catalogfile.FieldPartCount:
+		case catalogfile.FieldID, catalogfile.FieldTitleSlotID, catalogfile.FieldSizeBytes, catalogfile.FieldPart, catalogfile.FieldPartCount, catalogfile.FieldMtimeNs:
 			values[i] = new(sql.NullInt64)
-		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState, catalogfile.FieldQualityFamily:
+		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState, catalogfile.FieldQualityFamily, catalogfile.FieldFileKey, catalogfile.FieldQuality, catalogfile.FieldSource, catalogfile.FieldCandidateID, catalogfile.FieldTransfer:
 			values[i] = new(sql.NullString)
 		case catalogfile.FieldCreatedAt, catalogfile.FieldUpdatedAt, catalogfile.FieldMissingSince:
 			values[i] = new(sql.NullTime)
@@ -212,6 +235,46 @@ func (_m *CatalogFile) assignValues(columns []string, values []any) error {
 				_m.QualityFamily = new(catalogfile.QualityFamily)
 				*_m.QualityFamily = catalogfile.QualityFamily(value.String)
 			}
+		case catalogfile.FieldFileKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field file_key", values[i])
+			} else if value.Valid {
+				_m.FileKey = new(string)
+				*_m.FileKey = value.String
+			}
+		case catalogfile.FieldMtimeNs:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field mtime_ns", values[i])
+			} else if value.Valid {
+				_m.MtimeNs = value.Int64
+			}
+		case catalogfile.FieldQuality:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field quality", values[i])
+			} else if value.Valid {
+				_m.Quality = value.String
+			}
+		case catalogfile.FieldSource:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field source", values[i])
+			} else if value.Valid {
+				_m.Source = new(catalogfile.Source)
+				*_m.Source = catalogfile.Source(value.String)
+			}
+		case catalogfile.FieldCandidateID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field candidate_id", values[i])
+			} else if value.Valid {
+				_m.CandidateID = new(string)
+				*_m.CandidateID = value.String
+			}
+		case catalogfile.FieldTransfer:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field transfer", values[i])
+			} else if value.Valid {
+				_m.Transfer = new(catalogfile.Transfer)
+				*_m.Transfer = catalogfile.Transfer(value.String)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -238,6 +301,11 @@ func (_m *CatalogFile) QueryTitleSlot() *TitleSlotQuery {
 // QueryLinks queries the "links" edge of the CatalogFile entity.
 func (_m *CatalogFile) QueryLinks() *CatalogFileLinkQuery {
 	return NewCatalogFileClient(_m.config).QueryLinks(_m)
+}
+
+// QueryExtras queries the "extras" edge of the CatalogFile entity.
+func (_m *CatalogFile) QueryExtras() *CatalogFileExtraQuery {
+	return NewCatalogFileClient(_m.config).QueryExtras(_m)
 }
 
 // Update returns a builder for updating this CatalogFile.
@@ -313,6 +381,32 @@ func (_m *CatalogFile) String() string {
 	builder.WriteString(", ")
 	if v := _m.QualityFamily; v != nil {
 		builder.WriteString("quality_family=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.FileKey; v != nil {
+		builder.WriteString("file_key=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("mtime_ns=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MtimeNs))
+	builder.WriteString(", ")
+	builder.WriteString("quality=")
+	builder.WriteString(_m.Quality)
+	builder.WriteString(", ")
+	if v := _m.Source; v != nil {
+		builder.WriteString("source=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.CandidateID; v != nil {
+		builder.WriteString("candidate_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.Transfer; v != nil {
+		builder.WriteString("transfer=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteByte(')')
