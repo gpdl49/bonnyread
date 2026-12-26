@@ -36,7 +36,9 @@ test('a Bonnyread crash mid-download recovers in the open dashboard after restar
 
   await stack.kill();
   await expect(page.getByRole('status').filter({ hasText: 'Polling' })).toBeVisible();
-  await expect(page.getByText('Some data could not be refreshed.')).toBeVisible();
+  // The outage banner replaces per-panel refresh errors (API-103).
+  await expect(page.locator('.banner.offline')).toContainText('The server is unreachable.');
+  await expect(page.getByText('Some data could not be refreshed.')).toHaveCount(0);
   // The download finishes while Bonnyread is down.
   await stack.nzbfast.complete();
 
@@ -48,6 +50,7 @@ test('a Bonnyread crash mid-download recovers in the open dashboard after restar
   await waitForLibraryImport(stack);
   await expect(activity.getByText('Imported', { exact: true })).toBeVisible({ timeout: 5_000 });
   await expect(activity.getByText(clientId)).toBeVisible();
+  await expect(page.locator('.banner.offline')).toHaveCount(0);
   await expect(page.getByText('Some data could not be refreshed.')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Movie operations' })).toBeVisible();
   await unchanged();

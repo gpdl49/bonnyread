@@ -19,8 +19,8 @@
   .provenance {
     margin-top: 1rem;
     padding-top: 0.5rem;
-    border-top: 1px solid var(--line, #d8dee4);
-    color: var(--muted, #57606a);
+    border-top: 1px solid var(--provenance-line, var(--line, #d8dee4));
+    color: var(--provenance-color, var(--muted, #57606a));
     font-size: 0.8125rem;
   }
   .about-link {

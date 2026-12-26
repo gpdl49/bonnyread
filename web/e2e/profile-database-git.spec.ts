@@ -44,7 +44,7 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
 
   await panel.getByRole('button', { name: 'Link a repository' }).click();
   const form = panel.getByRole('form', { name: 'Link a profile database' });
-  await form.getByLabel('Name').fill('Synthetic Plain');
+  await form.getByLabel('Name', { exact: true }).fill('Synthetic Plain');
   await form.getByLabel('Short name').fill('synplain');
   await form.getByLabel('Repository URL').fill('http://git.synthetic.invalid/plain');
   await form.getByRole('button', { name: 'Link', exact: true }).click();

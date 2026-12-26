@@ -95,6 +95,9 @@ function dashboardReads(principal) {
     '/api/v1/plugins': [grant('system:manage'), { policy: 'signed', plugins: [] }],
     '/api/v1/plugin-trust-keys': [grant('system:manage'), []],
     '/api/v1/indexers': [grant('indexer:read'), { items: [], nextCursor: null }],
+    '/api/v1/indexer-drivers': [grant('indexer:read'), []],
+    '/api/v1/irc/networks': [grant('indexer:read'), { items: [] }],
+    '/api/v1/irc/definitions': [grant('indexer:read'), { items: [] }],
     '/api/v1/notification-event-types': [grant('notification:read'), {
       items: [{ id: 'download.grabbed', version: 'bonnyread.event/1', description: 'A release was sent to the download client.',
         dataSchema: 'https://bonnyread.invalid/schemas/download.grabbed.json', audience: 'media' }]

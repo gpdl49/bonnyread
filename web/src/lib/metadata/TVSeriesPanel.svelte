@@ -87,7 +87,8 @@
     standard: 'Standard', daily: 'Daily', anime: 'Anime'
   };
   const suggestionOrigins: Record<NonNullable<Schema['TVSeriesTypeState']['suggestionOrigin']>, string> = {
-    daily_heuristic: 'TheTVDB seasons are numbered by year and one has more than 100 episodes'
+    daily_heuristic: 'TheTVDB seasons are numbered by year and one has more than 100 episodes',
+    daily_list: 'The scene-mapping dataset lists this series as daily'
   };
 
   function searchable(season: number, episode: Episode) {

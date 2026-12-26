@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Schema } from '$lib/api';
   import type { ProfileDatabases } from './pcd.svelte';
 
@@ -13,8 +14,12 @@
   let message = $state('');
   let repo = $state({ name: '', shortName: '', repoUrl: '', branch: 'main', accessToken: '' });
 
+  // Reload only when the database or the publish right changes. loadDrafts
+  // reads and writes pcd.busy, so tracking it would reload in a loop and keep
+  // every PCD control disabled.
   $effect(() => {
-    if (pcd.canPublish) void pcd.loadDrafts(db.id);
+    const id = db.id;
+    if (pcd.canPublish) untrack(() => void pcd.loadDrafts(id));
   });
 
   const describeDraft = (d: Schema['ProfileDraft']) =>

@@ -273,7 +273,8 @@
       {:else if dashboard.notice}
         <p class="banner" role="status">{dashboard.notice}</p>
       {/if}
-      {#if dashboard.loadErrors.length}
+      <!-- The offline banner explains failures during an outage (API-103), including ones that finished before the probe declared it. -->
+      {#if dashboard.loadErrors.length && !connectivity.offline}
         <div class="banner error" role="status">
           <strong>Some data could not be refreshed.</strong>
           <ul>{#each dashboard.loadErrors as error}<li>{error}</li>{/each}</ul>
