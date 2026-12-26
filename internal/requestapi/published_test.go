@@ -46,6 +46,12 @@ var requestCalls = map[string]struct{ method, path, body string }{
 	"putSlotRequestRights":      {"PUT", "/api/v1/slot-definitions/tv-hd/request-rights", `{"requestableBy":[],"autoApproveFor":null}`},
 	"searchRequestableTV":       {"GET", "/api/v1/discover/tv/search?q=series", ""},
 	"getTVRequestTarget":        {"GET", "/api/v1/discover/tv/7000/request-target?slotId=tv-hd", ""},
+	"listMovieDiscovery":        {"GET", "/api/v1/discover/lists/movie/popular", ""},
+	"listTVDiscovery":           {"GET", "/api/v1/discover/lists/tv/trending", ""},
+	"discoverMovies":            {"GET", "/api/v1/discover/movie?genres=18", ""},
+	"discoverTV":                {"GET", "/api/v1/discover/tv?networks=49", ""},
+	"listRelatedMovies":         {"GET", "/api/v1/discover/movie/600/related/similar", ""},
+	"listRelatedTV":             {"GET", "/api/v1/discover/tv/7000/related/recommendations", ""},
 }
 
 // The server that cmd/bonnyread composes serves exactly the published contract

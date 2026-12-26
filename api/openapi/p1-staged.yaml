@@ -353,6 +353,180 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/TVRequestTarget'}
         default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/discover/lists/movie/{list}:
+    get:
+      operationId: listMovieDiscovery
+      summary: Browse a TMDb list of movies
+      description: >-
+        One page of TMDb's trending (this week), popular or upcoming movies (MET-100). Pages are cached in memory on each node for 15 minutes and never stored (MET-101). Library status is described on DiscoveryPage.
+      x-permission: discover:read
+      x-scope: {kind: movie}
+      parameters:
+        - name: list
+          in: path
+          required: true
+          schema: {type: string, enum: [trending, popular, upcoming]}
+        - $ref: '#/components/parameters/DiscoveryPageNumber'
+      responses:
+        '200':
+          description: One page of titles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiscoveryPage'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/discover/lists/tv/{list}:
+    get:
+      operationId: listTVDiscovery
+      summary: Browse a TMDb list of TV series
+      description: >-
+        One page of TMDb's trending (this week), popular or upcoming series (airing in the next seven days) (MET-100). Pages are cached in memory on each node for 15 minutes and never stored (MET-101). Library status is described on DiscoveryPage.
+      x-permission: discover:read
+      x-scope: {kind: tv}
+      parameters:
+        - name: list
+          in: path
+          required: true
+          schema: {type: string, enum: [trending, popular, upcoming]}
+        - $ref: '#/components/parameters/DiscoveryPageNumber'
+      responses:
+        '200':
+          description: One page of titles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiscoveryPage'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/discover/movie:
+    get:
+      operationId: discoverMovies
+      summary: Filter TMDb movies
+      description: >-
+        TMDb /discover/movie with the given filters (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+      x-permission: discover:read
+      x-scope: {kind: movie}
+      parameters:
+        - name: genres
+          in: query
+          description: TMDb genre IDs; a title in any of them matches.
+          schema: {type: array, maxItems: 20, items: {type: integer, minimum: 1}}
+          style: form
+          explode: false
+        - name: keywords
+          in: query
+          description: TMDb keyword IDs; a title with any of them matches.
+          schema: {type: array, maxItems: 20, items: {type: integer, minimum: 1}}
+          style: form
+          explode: false
+        - name: companies
+          in: query
+          description: Production company IDs; a title matching any of them matches.
+          schema: {type: array, maxItems: 20, items: {type: integer, minimum: 1}}
+          style: form
+          explode: false
+        - name: year
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 9999}
+        - name: sortBy
+          in: query
+          schema: {type: string, enum: [popularity.desc, popularity.asc, vote_average.desc, vote_average.asc, primary_release_date.desc, primary_release_date.asc]}
+        - $ref: '#/components/parameters/DiscoveryPageNumber'
+      responses:
+        '200':
+          description: One page of titles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiscoveryPage'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/discover/tv:
+    get:
+      operationId: discoverTV
+      summary: Filter TMDb TV series
+      description: >-
+        TMDb /discover/tv with the given filters (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+      x-permission: discover:read
+      x-scope: {kind: tv}
+      parameters:
+        - name: genres
+          in: query
+          description: TMDb genre IDs; a title in any of them matches.
+          schema: {type: array, maxItems: 20, items: {type: integer, minimum: 1}}
+          style: form
+          explode: false
+        - name: keywords
+          in: query
+          description: TMDb keyword IDs; a title with any of them matches.
+          schema: {type: array, maxItems: 20, items: {type: integer, minimum: 1}}
+          style: form
+          explode: false
+        - name: networks
+          in: query
+          description: TV network IDs; a series on any of them matches.
+          schema: {type: array, maxItems: 20, items: {type: integer, minimum: 1}}
+          style: form
+          explode: false
+        - name: year
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 9999}
+        - name: sortBy
+          in: query
+          schema: {type: string, enum: [popularity.desc, popularity.asc, vote_average.desc, vote_average.asc, first_air_date.desc, first_air_date.asc]}
+        - $ref: '#/components/parameters/DiscoveryPageNumber'
+      responses:
+        '200':
+          description: One page of titles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiscoveryPage'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/discover/movie/{tmdbId}/related/{relation}:
+    get:
+      operationId: listRelatedMovies
+      summary: TMDb recommendations or similar movies
+      description: >-
+        TMDb's recommendations for, or titles similar to, one movie (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+      x-permission: discover:read
+      x-scope: {kind: movie}
+      parameters:
+        - name: tmdbId
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/TMDbSeriesID'}
+        - name: relation
+          in: path
+          required: true
+          schema: {type: string, enum: [recommendations, similar]}
+        - $ref: '#/components/parameters/DiscoveryPageNumber'
+      responses:
+        '200':
+          description: One page of titles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiscoveryPage'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
+  /api/v1/discover/tv/{tmdbId}/related/{relation}:
+    get:
+      operationId: listRelatedTV
+      summary: TMDb recommendations or similar series
+      description: >-
+        TMDb's recommendations for, or titles similar to, one series (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+      x-permission: discover:read
+      x-scope: {kind: tv}
+      parameters:
+        - name: tmdbId
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/TMDbSeriesID'}
+        - name: relation
+          in: path
+          required: true
+          schema: {type: string, enum: [recommendations, similar]}
+        - $ref: '#/components/parameters/DiscoveryPageNumber'
+      responses:
+        '200':
+          description: One page of titles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiscoveryPage'}
+        default: {$ref: 'first-live.yaml#/components/responses/Problem'}
 webhooks:
   requestFulfilmentFailed:
     post:
@@ -408,6 +582,10 @@ components:
       in: path
       required: true
       schema: {type: string, enum: [movie, tv, music, book, adult, comic]}
+    DiscoveryPageNumber:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 500, default: 1}
   headers:
     ETag:
       required: true
@@ -735,6 +913,41 @@ components:
     TMDbSeriesID:
       type: string
       pattern: '^[1-9][0-9]{0,17}$'
+    DiscoveryPage:
+      type: object
+      additionalProperties: false
+      description: >-
+        Results carry TMDb IDs. Library status per slot comes from joining them against the catalog's TMDb external IDs (MET-102), and is given only to principals whose library:read for the media kind covers every library group: then libraryStatus is included and each result has a library array, empty when the title is not in the library. For every other principal libraryStatus is withheld and no result has a library array, so the answer does not depend on their library scope (IAM-064); they use the request-target operations instead.
+      required: [page, totalPages, libraryStatus, results]
+      properties:
+        page: {type: integer, minimum: 1}
+        totalPages: {type: integer, minimum: 0}
+        libraryStatus: {type: string, enum: [included, withheld]}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/DiscoveryResult'}
+    DiscoveryResult:
+      type: object
+      additionalProperties: false
+      required: [tmdbId, title]
+      properties:
+        tmdbId: {$ref: '#/components/schemas/TMDbSeriesID'}
+        title: {type: string, minLength: 1}
+        year: {type: integer, minimum: 1}
+        overview: {type: string}
+        library:
+          type: array
+          items: {$ref: '#/components/schemas/DiscoverySlotStatus'}
+    DiscoverySlotStatus:
+      type: object
+      additionalProperties: false
+      description: >-
+        The title in one slot. status counts the title's item slots in that slot: none when no item is covered, complete when every item is, partial otherwise (02-domain-model DOM-090, without the released-items refinement).
+      required: [slotId, monitored, status]
+      properties:
+        slotId: {type: string, minLength: 1}
+        monitored: {type: boolean}
+        status: {type: string, enum: [none, partial, complete]}
     TVDiscoveryResults:
       type: object
       additionalProperties: false

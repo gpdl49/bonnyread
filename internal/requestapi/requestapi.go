@@ -10,6 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/metadata"
 )
 
 // New is httpapi.New with the joined request contract (api/openapi/p1-staged.yaml):
@@ -168,4 +169,91 @@ func (api discovery) GetTVRequestTarget(ctx context.Context, req wire.GetTVReque
 		return nil, err
 	}
 	return wire.GetTVRequestTarget200JSONResponse(body), nil
+}
+
+func page(value *int) int {
+	if value == nil {
+		return 1
+	}
+	return *value
+}
+
+func ids(values *[]int) []int64 {
+	if values == nil {
+		return nil
+	}
+	out := make([]int64, len(*values))
+	for i, value := range *values {
+		out[i] = int64(value)
+	}
+	return out
+}
+
+func year(value *int) int {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+
+func (api discovery) ListMovieDiscovery(ctx context.Context, req wire.ListMovieDiscoveryRequestObject) (wire.ListMovieDiscoveryResponseObject, error) {
+	body, err := api.core.Discover(ctx, "listMovieDiscovery", app.DiscoveryQuery{Kind: metadata.Movie,
+		List: metadata.DiscoverList(req.List), Page: page(req.Params.Page)})
+	if err != nil {
+		return nil, err
+	}
+	return wire.ListMovieDiscovery200JSONResponse(body), nil
+}
+
+func (api discovery) ListTVDiscovery(ctx context.Context, req wire.ListTVDiscoveryRequestObject) (wire.ListTVDiscoveryResponseObject, error) {
+	body, err := api.core.Discover(ctx, "listTVDiscovery", app.DiscoveryQuery{Kind: metadata.Series,
+		List: metadata.DiscoverList(req.List), Page: page(req.Params.Page)})
+	if err != nil {
+		return nil, err
+	}
+	return wire.ListTVDiscovery200JSONResponse(body), nil
+}
+
+func (api discovery) DiscoverMovies(ctx context.Context, req wire.DiscoverMoviesRequestObject) (wire.DiscoverMoviesResponseObject, error) {
+	filter := metadata.DiscoverFilter{Genres: ids(req.Params.Genres), Keywords: ids(req.Params.Keywords),
+		Companies: ids(req.Params.Companies), Year: year(req.Params.Year)}
+	if req.Params.SortBy != nil {
+		filter.SortBy = string(*req.Params.SortBy)
+	}
+	body, err := api.core.Discover(ctx, "discoverMovies", app.DiscoveryQuery{Kind: metadata.Movie, Filter: &filter, Page: page(req.Params.Page)})
+	if err != nil {
+		return nil, err
+	}
+	return wire.DiscoverMovies200JSONResponse(body), nil
+}
+
+func (api discovery) DiscoverTV(ctx context.Context, req wire.DiscoverTVRequestObject) (wire.DiscoverTVResponseObject, error) {
+	filter := metadata.DiscoverFilter{Genres: ids(req.Params.Genres), Keywords: ids(req.Params.Keywords),
+		Networks: ids(req.Params.Networks), Year: year(req.Params.Year)}
+	if req.Params.SortBy != nil {
+		filter.SortBy = string(*req.Params.SortBy)
+	}
+	body, err := api.core.Discover(ctx, "discoverTV", app.DiscoveryQuery{Kind: metadata.Series, Filter: &filter, Page: page(req.Params.Page)})
+	if err != nil {
+		return nil, err
+	}
+	return wire.DiscoverTV200JSONResponse(body), nil
+}
+
+func (api discovery) ListRelatedMovies(ctx context.Context, req wire.ListRelatedMoviesRequestObject) (wire.ListRelatedMoviesResponseObject, error) {
+	body, err := api.core.Discover(ctx, "listRelatedMovies", app.DiscoveryQuery{Kind: metadata.Movie, Related: req.TmdbId,
+		Relation: metadata.Relation(req.Relation), Page: page(req.Params.Page)})
+	if err != nil {
+		return nil, err
+	}
+	return wire.ListRelatedMovies200JSONResponse(body), nil
+}
+
+func (api discovery) ListRelatedTV(ctx context.Context, req wire.ListRelatedTVRequestObject) (wire.ListRelatedTVResponseObject, error) {
+	body, err := api.core.Discover(ctx, "listRelatedTV", app.DiscoveryQuery{Kind: metadata.Series, Related: req.TmdbId,
+		Relation: metadata.Relation(req.Relation), Page: page(req.Params.Page)})
+	if err != nil {
+		return nil, err
+	}
+	return wire.ListRelatedTV200JSONResponse(body), nil
 }

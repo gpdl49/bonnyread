@@ -73,6 +73,7 @@ func (app *App) setupMetadata(config Config) error {
 		return err
 	}
 	app.tmdb = movies
+	app.discoverer = metadata.NewCachedDiscoverer(movies, discoveryCacheEntries)
 	app.metadataValidators = map[projectkeys.Source]metadataValidator{
 		projectkeys.TVDB: app.validateTVDB,
 		projectkeys.TMDb: app.validateTMDb,

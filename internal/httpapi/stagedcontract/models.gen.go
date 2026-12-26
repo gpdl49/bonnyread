@@ -21,6 +21,45 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for DiscoveryPageLibraryStatus.
+const (
+	Included DiscoveryPageLibraryStatus = "included"
+	Withheld DiscoveryPageLibraryStatus = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveryPageLibraryStatus enum.
+func (e DiscoveryPageLibraryStatus) Valid() bool {
+	switch e {
+	case Included:
+		return true
+	case Withheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiscoverySlotStatusStatus.
+const (
+	Complete DiscoverySlotStatusStatus = "complete"
+	None     DiscoverySlotStatusStatus = "none"
+	Partial  DiscoverySlotStatusStatus = "partial"
+)
+
+// Valid indicates whether the value is a known member of the DiscoverySlotStatusStatus enum.
+func (e DiscoverySlotStatusStatus) Valid() bool {
+	switch e {
+	case Complete:
+		return true
+	case None:
+		return true
+	case Partial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuotaExceededCode.
 const (
 	QuotaExceededCodeQuotaExceeded QuotaExceededCode = "quota_exceeded"
@@ -378,6 +417,144 @@ func (e QuotaPolicyKind) Valid() bool {
 	}
 }
 
+// Defines values for ListMovieDiscoveryParamsList.
+const (
+	ListMovieDiscoveryParamsListPopular  ListMovieDiscoveryParamsList = "popular"
+	ListMovieDiscoveryParamsListTrending ListMovieDiscoveryParamsList = "trending"
+	ListMovieDiscoveryParamsListUpcoming ListMovieDiscoveryParamsList = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the ListMovieDiscoveryParamsList enum.
+func (e ListMovieDiscoveryParamsList) Valid() bool {
+	switch e {
+	case ListMovieDiscoveryParamsListPopular:
+		return true
+	case ListMovieDiscoveryParamsListTrending:
+		return true
+	case ListMovieDiscoveryParamsListUpcoming:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListTVDiscoveryParamsList.
+const (
+	ListTVDiscoveryParamsListPopular  ListTVDiscoveryParamsList = "popular"
+	ListTVDiscoveryParamsListTrending ListTVDiscoveryParamsList = "trending"
+	ListTVDiscoveryParamsListUpcoming ListTVDiscoveryParamsList = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the ListTVDiscoveryParamsList enum.
+func (e ListTVDiscoveryParamsList) Valid() bool {
+	switch e {
+	case ListTVDiscoveryParamsListPopular:
+		return true
+	case ListTVDiscoveryParamsListTrending:
+		return true
+	case ListTVDiscoveryParamsListUpcoming:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiscoverMoviesParamsSortBy.
+const (
+	DiscoverMoviesParamsSortByPopularityAsc          DiscoverMoviesParamsSortBy = "popularity.asc"
+	DiscoverMoviesParamsSortByPopularityDesc         DiscoverMoviesParamsSortBy = "popularity.desc"
+	DiscoverMoviesParamsSortByPrimaryReleaseDateAsc  DiscoverMoviesParamsSortBy = "primary_release_date.asc"
+	DiscoverMoviesParamsSortByPrimaryReleaseDateDesc DiscoverMoviesParamsSortBy = "primary_release_date.desc"
+	DiscoverMoviesParamsSortByVoteAverageAsc         DiscoverMoviesParamsSortBy = "vote_average.asc"
+	DiscoverMoviesParamsSortByVoteAverageDesc        DiscoverMoviesParamsSortBy = "vote_average.desc"
+)
+
+// Valid indicates whether the value is a known member of the DiscoverMoviesParamsSortBy enum.
+func (e DiscoverMoviesParamsSortBy) Valid() bool {
+	switch e {
+	case DiscoverMoviesParamsSortByPopularityAsc:
+		return true
+	case DiscoverMoviesParamsSortByPopularityDesc:
+		return true
+	case DiscoverMoviesParamsSortByPrimaryReleaseDateAsc:
+		return true
+	case DiscoverMoviesParamsSortByPrimaryReleaseDateDesc:
+		return true
+	case DiscoverMoviesParamsSortByVoteAverageAsc:
+		return true
+	case DiscoverMoviesParamsSortByVoteAverageDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListRelatedMoviesParamsRelation.
+const (
+	ListRelatedMoviesParamsRelationRecommendations ListRelatedMoviesParamsRelation = "recommendations"
+	ListRelatedMoviesParamsRelationSimilar         ListRelatedMoviesParamsRelation = "similar"
+)
+
+// Valid indicates whether the value is a known member of the ListRelatedMoviesParamsRelation enum.
+func (e ListRelatedMoviesParamsRelation) Valid() bool {
+	switch e {
+	case ListRelatedMoviesParamsRelationRecommendations:
+		return true
+	case ListRelatedMoviesParamsRelationSimilar:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiscoverTVParamsSortBy.
+const (
+	DiscoverTVParamsSortByFirstAirDateAsc  DiscoverTVParamsSortBy = "first_air_date.asc"
+	DiscoverTVParamsSortByFirstAirDateDesc DiscoverTVParamsSortBy = "first_air_date.desc"
+	DiscoverTVParamsSortByPopularityAsc    DiscoverTVParamsSortBy = "popularity.asc"
+	DiscoverTVParamsSortByPopularityDesc   DiscoverTVParamsSortBy = "popularity.desc"
+	DiscoverTVParamsSortByVoteAverageAsc   DiscoverTVParamsSortBy = "vote_average.asc"
+	DiscoverTVParamsSortByVoteAverageDesc  DiscoverTVParamsSortBy = "vote_average.desc"
+)
+
+// Valid indicates whether the value is a known member of the DiscoverTVParamsSortBy enum.
+func (e DiscoverTVParamsSortBy) Valid() bool {
+	switch e {
+	case DiscoverTVParamsSortByFirstAirDateAsc:
+		return true
+	case DiscoverTVParamsSortByFirstAirDateDesc:
+		return true
+	case DiscoverTVParamsSortByPopularityAsc:
+		return true
+	case DiscoverTVParamsSortByPopularityDesc:
+		return true
+	case DiscoverTVParamsSortByVoteAverageAsc:
+		return true
+	case DiscoverTVParamsSortByVoteAverageDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListRelatedTVParamsRelation.
+const (
+	ListRelatedTVParamsRelationRecommendations ListRelatedTVParamsRelation = "recommendations"
+	ListRelatedTVParamsRelationSimilar         ListRelatedTVParamsRelation = "similar"
+)
+
+// Valid indicates whether the value is a known member of the ListRelatedTVParamsRelation enum.
+func (e ListRelatedTVParamsRelation) Valid() bool {
+	switch e {
+	case ListRelatedTVParamsRelationRecommendations:
+		return true
+	case ListRelatedTVParamsRelationSimilar:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListUserRequestsParamsInclude.
 const (
 	TotalCount ListUserRequestsParamsInclude = "totalCount"
@@ -441,6 +618,36 @@ type CreateUserRequest struct {
 type DeclineRequest struct {
 	DeclineReason *string `json:"declineReason,omitempty"`
 }
+
+// DiscoveryPage Results carry TMDb IDs. Library status per slot comes from joining them against the catalog's TMDb external IDs (MET-102), and is given only to principals whose library:read for the media kind covers every library group: then libraryStatus is included and each result has a library array, empty when the title is not in the library. For every other principal libraryStatus is withheld and no result has a library array, so the answer does not depend on their library scope (IAM-064); they use the request-target operations instead.
+type DiscoveryPage struct {
+	LibraryStatus DiscoveryPageLibraryStatus `json:"libraryStatus"`
+	Page          int                        `json:"page"`
+	Results       []DiscoveryResult          `json:"results"`
+	TotalPages    int                        `json:"totalPages"`
+}
+
+// DiscoveryPageLibraryStatus defines model for DiscoveryPage.LibraryStatus.
+type DiscoveryPageLibraryStatus string
+
+// DiscoveryResult defines model for DiscoveryResult.
+type DiscoveryResult struct {
+	Library  *[]DiscoverySlotStatus `json:"library,omitempty"`
+	Overview *string                `json:"overview,omitempty"`
+	Title    string                 `json:"title"`
+	TmdbId   TMDbSeriesID           `json:"tmdbId"`
+	Year     *int                   `json:"year,omitempty"`
+}
+
+// DiscoverySlotStatus The title in one slot. status counts the title's item slots in that slot: none when no item is covered, complete when every item is, partial otherwise (02-domain-model DOM-090, without the released-items refinement).
+type DiscoverySlotStatus struct {
+	Monitored bool                      `json:"monitored"`
+	SlotId    string                    `json:"slotId"`
+	Status    DiscoverySlotStatusStatus `json:"status"`
+}
+
+// DiscoverySlotStatusStatus defines model for DiscoverySlotStatus.Status.
+type DiscoverySlotStatusStatus string
 
 // EffectiveSlotRequestRights defines model for EffectiveSlotRequestRights.
 type EffectiveSlotRequestRights struct {
@@ -698,6 +905,9 @@ type UserRequestMediaKind string
 // UserRequestStatus defines model for UserRequest.Status.
 type UserRequestStatus string
 
+// DiscoveryPageNumber defines model for DiscoveryPageNumber.
+type DiscoveryPageNumber = int
+
 // QuotaDefaultSubject defines model for QuotaDefaultSubject.
 type QuotaDefaultSubject string
 
@@ -750,10 +960,78 @@ type StaleVersion = externalRef0.Problem
 // Written defines model for Written.
 type Written = UserRequest
 
+// ListMovieDiscoveryParams defines parameters for ListMovieDiscovery.
+type ListMovieDiscoveryParams struct {
+	Page *DiscoveryPageNumber `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListMovieDiscoveryParamsList defines parameters for ListMovieDiscovery.
+type ListMovieDiscoveryParamsList string
+
+// ListTVDiscoveryParams defines parameters for ListTVDiscovery.
+type ListTVDiscoveryParams struct {
+	Page *DiscoveryPageNumber `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListTVDiscoveryParamsList defines parameters for ListTVDiscovery.
+type ListTVDiscoveryParamsList string
+
+// DiscoverMoviesParams defines parameters for DiscoverMovies.
+type DiscoverMoviesParams struct {
+	// Genres TMDb genre IDs; a title in any of them matches.
+	Genres *[]int `form:"genres,omitempty" json:"genres,omitempty"`
+
+	// Keywords TMDb keyword IDs; a title with any of them matches.
+	Keywords *[]int `form:"keywords,omitempty" json:"keywords,omitempty"`
+
+	// Companies Production company IDs; a title matching any of them matches.
+	Companies *[]int                      `form:"companies,omitempty" json:"companies,omitempty"`
+	Year      *int                        `form:"year,omitempty" json:"year,omitempty"`
+	SortBy    *DiscoverMoviesParamsSortBy `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	Page      *DiscoveryPageNumber        `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// DiscoverMoviesParamsSortBy defines parameters for DiscoverMovies.
+type DiscoverMoviesParamsSortBy string
+
+// ListRelatedMoviesParams defines parameters for ListRelatedMovies.
+type ListRelatedMoviesParams struct {
+	Page *DiscoveryPageNumber `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListRelatedMoviesParamsRelation defines parameters for ListRelatedMovies.
+type ListRelatedMoviesParamsRelation string
+
+// DiscoverTVParams defines parameters for DiscoverTV.
+type DiscoverTVParams struct {
+	// Genres TMDb genre IDs; a title in any of them matches.
+	Genres *[]int `form:"genres,omitempty" json:"genres,omitempty"`
+
+	// Keywords TMDb keyword IDs; a title with any of them matches.
+	Keywords *[]int `form:"keywords,omitempty" json:"keywords,omitempty"`
+
+	// Networks TV network IDs; a series on any of them matches.
+	Networks *[]int                  `form:"networks,omitempty" json:"networks,omitempty"`
+	Year     *int                    `form:"year,omitempty" json:"year,omitempty"`
+	SortBy   *DiscoverTVParamsSortBy `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	Page     *DiscoveryPageNumber    `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// DiscoverTVParamsSortBy defines parameters for DiscoverTV.
+type DiscoverTVParamsSortBy string
+
 // SearchRequestableTVParams defines parameters for SearchRequestableTV.
 type SearchRequestableTVParams struct {
 	Q string `form:"q" json:"q"`
 }
+
+// ListRelatedTVParams defines parameters for ListRelatedTV.
+type ListRelatedTVParams struct {
+	Page *DiscoveryPageNumber `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListRelatedTVParamsRelation defines parameters for ListRelatedTV.
+type ListRelatedTVParamsRelation string
 
 // GetTVRequestTargetParams defines parameters for GetTVRequestTarget.
 type GetTVRequestTargetParams struct {
@@ -1057,9 +1335,27 @@ func (t *RequestDenied) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListMovieDiscovery Browse a TMDb list of movies
+	// (GET /api/v1/discover/lists/movie/{list})
+	ListMovieDiscovery(w http.ResponseWriter, r *http.Request, list ListMovieDiscoveryParamsList, params ListMovieDiscoveryParams)
+	// ListTVDiscovery Browse a TMDb list of TV series
+	// (GET /api/v1/discover/lists/tv/{list})
+	ListTVDiscovery(w http.ResponseWriter, r *http.Request, list ListTVDiscoveryParamsList, params ListTVDiscoveryParams)
+	// DiscoverMovies Filter TMDb movies
+	// (GET /api/v1/discover/movie)
+	DiscoverMovies(w http.ResponseWriter, r *http.Request, params DiscoverMoviesParams)
+	// ListRelatedMovies TMDb recommendations or similar movies
+	// (GET /api/v1/discover/movie/{tmdbId}/related/{relation})
+	ListRelatedMovies(w http.ResponseWriter, r *http.Request, tmdbId TMDbSeriesID, relation ListRelatedMoviesParamsRelation, params ListRelatedMoviesParams)
+	// DiscoverTV Filter TMDb TV series
+	// (GET /api/v1/discover/tv)
+	DiscoverTV(w http.ResponseWriter, r *http.Request, params DiscoverTVParams)
 	// SearchRequestableTV Find TV series to request
 	// (GET /api/v1/discover/tv/search)
 	SearchRequestableTV(w http.ResponseWriter, r *http.Request, params SearchRequestableTVParams)
+	// ListRelatedTV TMDb recommendations or similar series
+	// (GET /api/v1/discover/tv/{tmdbId}/related/{relation})
+	ListRelatedTV(w http.ResponseWriter, r *http.Request, tmdbId TMDbSeriesID, relation ListRelatedTVParamsRelation, params ListRelatedTVParams)
 	// GetTVRequestTarget Resolve a discovered TV series to a request target
 	// (GET /api/v1/discover/tv/{tmdbId}/request-target)
 	GetTVRequestTarget(w http.ResponseWriter, r *http.Request, tmdbId string, params GetTVRequestTargetParams)
@@ -1125,6 +1421,337 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// ListMovieDiscovery operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieDiscovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "list" -------------
+	var list ListMovieDiscoveryParamsList
+
+	err = runtime.BindStyledParameterWithOptions("simple", "list", r.PathValue("list"), &list, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "list", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMovieDiscoveryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieDiscovery(w, r, list, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTVDiscovery operation middleware
+func (siw *ServerInterfaceWrapper) ListTVDiscovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "list" -------------
+	var list ListTVDiscoveryParamsList
+
+	err = runtime.BindStyledParameterWithOptions("simple", "list", r.PathValue("list"), &list, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "list", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTVDiscoveryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTVDiscovery(w, r, list, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiscoverMovies operation middleware
+func (siw *ServerInterfaceWrapper) DiscoverMovies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DiscoverMoviesParams
+
+	// ------------- Optional query parameter "genres" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "genres", r.URL.Query(), &params.Genres, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "genres"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "genres", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "keywords" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "keywords", r.URL.Query(), &params.Keywords, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "keywords"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keywords", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "companies" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "companies", r.URL.Query(), &params.Companies, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "companies"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "companies", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "year" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "year", r.URL.Query(), &params.Year, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "year"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "year", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sortBy" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sortBy", r.URL.Query(), &params.SortBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sortBy"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sortBy", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiscoverMovies(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRelatedMovies operation middleware
+func (siw *ServerInterfaceWrapper) ListRelatedMovies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tmdbId" -------------
+	var tmdbId TMDbSeriesID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tmdbId", r.PathValue("tmdbId"), &tmdbId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tmdbId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "relation" -------------
+	var relation ListRelatedMoviesParamsRelation
+
+	err = runtime.BindStyledParameterWithOptions("simple", "relation", r.PathValue("relation"), &relation, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "relation", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRelatedMoviesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRelatedMovies(w, r, tmdbId, relation, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiscoverTV operation middleware
+func (siw *ServerInterfaceWrapper) DiscoverTV(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DiscoverTVParams
+
+	// ------------- Optional query parameter "genres" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "genres", r.URL.Query(), &params.Genres, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "genres"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "genres", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "keywords" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "keywords", r.URL.Query(), &params.Keywords, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "keywords"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keywords", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "networks" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "networks", r.URL.Query(), &params.Networks, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "networks"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "networks", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "year" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "year", r.URL.Query(), &params.Year, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "year"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "year", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sortBy" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sortBy", r.URL.Query(), &params.SortBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sortBy"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sortBy", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiscoverTV(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchRequestableTV operation middleware
 func (siw *ServerInterfaceWrapper) SearchRequestableTV(w http.ResponseWriter, r *http.Request) {
 
@@ -1149,6 +1776,57 @@ func (siw *ServerInterfaceWrapper) SearchRequestableTV(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SearchRequestableTV(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRelatedTV operation middleware
+func (siw *ServerInterfaceWrapper) ListRelatedTV(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tmdbId" -------------
+	var tmdbId TMDbSeriesID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tmdbId", r.PathValue("tmdbId"), &tmdbId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tmdbId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "relation" -------------
+	var relation ListRelatedTVParamsRelation
+
+	err = runtime.BindStyledParameterWithOptions("simple", "relation", r.PathValue("relation"), &relation, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "relation", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRelatedTVParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRelatedTV(w, r, tmdbId, relation, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2087,6 +2765,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/slot-definitions/{id}/request-rights", wrapper.PutSlotRequestRights)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/tv/search", wrapper.SearchRequestableTV)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/tv/{tmdbId}/request-target", wrapper.GetTVRequestTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/lists/movie/{list}", wrapper.ListMovieDiscovery)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/lists/tv/{list}", wrapper.ListTVDiscovery)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/movie", wrapper.DiscoverMovies)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/tv", wrapper.DiscoverTV)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/movie/{tmdbId}/related/{relation}", wrapper.ListRelatedMovies)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/tv/{tmdbId}/related/{relation}", wrapper.ListRelatedTV)
 
 	return m
 }
@@ -2172,6 +2856,205 @@ type WrittenJSONResponse struct {
 	Headers WrittenResponseHeaders
 }
 
+type ListMovieDiscoveryRequestObject struct {
+	List   ListMovieDiscoveryParamsList `json:"list"`
+	Params ListMovieDiscoveryParams
+}
+
+type ListMovieDiscoveryResponseObject interface {
+	VisitListMovieDiscoveryResponse(w http.ResponseWriter) error
+}
+
+type ListMovieDiscovery200JSONResponse DiscoveryPage
+
+func (response ListMovieDiscovery200JSONResponse) VisitListMovieDiscoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieDiscoverydefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ListMovieDiscoverydefaultApplicationProblemPlusJSONResponse) VisitListMovieDiscoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTVDiscoveryRequestObject struct {
+	List   ListTVDiscoveryParamsList `json:"list"`
+	Params ListTVDiscoveryParams
+}
+
+type ListTVDiscoveryResponseObject interface {
+	VisitListTVDiscoveryResponse(w http.ResponseWriter) error
+}
+
+type ListTVDiscovery200JSONResponse DiscoveryPage
+
+func (response ListTVDiscovery200JSONResponse) VisitListTVDiscoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTVDiscoverydefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ListTVDiscoverydefaultApplicationProblemPlusJSONResponse) VisitListTVDiscoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscoverMoviesRequestObject struct {
+	Params DiscoverMoviesParams
+}
+
+type DiscoverMoviesResponseObject interface {
+	VisitDiscoverMoviesResponse(w http.ResponseWriter) error
+}
+
+type DiscoverMovies200JSONResponse DiscoveryPage
+
+func (response DiscoverMovies200JSONResponse) VisitDiscoverMoviesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscoverMoviesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response DiscoverMoviesdefaultApplicationProblemPlusJSONResponse) VisitDiscoverMoviesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRelatedMoviesRequestObject struct {
+	TmdbId   TMDbSeriesID                    `json:"tmdbId"`
+	Relation ListRelatedMoviesParamsRelation `json:"relation"`
+	Params   ListRelatedMoviesParams
+}
+
+type ListRelatedMoviesResponseObject interface {
+	VisitListRelatedMoviesResponse(w http.ResponseWriter) error
+}
+
+type ListRelatedMovies200JSONResponse DiscoveryPage
+
+func (response ListRelatedMovies200JSONResponse) VisitListRelatedMoviesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRelatedMoviesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ListRelatedMoviesdefaultApplicationProblemPlusJSONResponse) VisitListRelatedMoviesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscoverTVRequestObject struct {
+	Params DiscoverTVParams
+}
+
+type DiscoverTVResponseObject interface {
+	VisitDiscoverTVResponse(w http.ResponseWriter) error
+}
+
+type DiscoverTV200JSONResponse DiscoveryPage
+
+func (response DiscoverTV200JSONResponse) VisitDiscoverTVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscoverTVdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response DiscoverTVdefaultApplicationProblemPlusJSONResponse) VisitDiscoverTVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchRequestableTVRequestObject struct {
 	Params SearchRequestableTVParams
 }
@@ -2200,6 +3083,47 @@ type SearchRequestableTVdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SearchRequestableTVdefaultApplicationProblemPlusJSONResponse) VisitSearchRequestableTVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRelatedTVRequestObject struct {
+	TmdbId   TMDbSeriesID                `json:"tmdbId"`
+	Relation ListRelatedTVParamsRelation `json:"relation"`
+	Params   ListRelatedTVParams
+}
+
+type ListRelatedTVResponseObject interface {
+	VisitListRelatedTVResponse(w http.ResponseWriter) error
+}
+
+type ListRelatedTV200JSONResponse DiscoveryPage
+
+func (response ListRelatedTV200JSONResponse) VisitListRelatedTVResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRelatedTVdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ListRelatedTVdefaultApplicationProblemPlusJSONResponse) VisitListRelatedTVResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3537,9 +4461,27 @@ func (response PutUserQuotaOverridedefaultApplicationProblemPlusJSONResponse) Vi
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListMovieDiscovery Browse a TMDb list of movies
+	// (GET /api/v1/discover/lists/movie/{list})
+	ListMovieDiscovery(ctx context.Context, request ListMovieDiscoveryRequestObject) (ListMovieDiscoveryResponseObject, error)
+	// ListTVDiscovery Browse a TMDb list of TV series
+	// (GET /api/v1/discover/lists/tv/{list})
+	ListTVDiscovery(ctx context.Context, request ListTVDiscoveryRequestObject) (ListTVDiscoveryResponseObject, error)
+	// DiscoverMovies Filter TMDb movies
+	// (GET /api/v1/discover/movie)
+	DiscoverMovies(ctx context.Context, request DiscoverMoviesRequestObject) (DiscoverMoviesResponseObject, error)
+	// ListRelatedMovies TMDb recommendations or similar movies
+	// (GET /api/v1/discover/movie/{tmdbId}/related/{relation})
+	ListRelatedMovies(ctx context.Context, request ListRelatedMoviesRequestObject) (ListRelatedMoviesResponseObject, error)
+	// DiscoverTV Filter TMDb TV series
+	// (GET /api/v1/discover/tv)
+	DiscoverTV(ctx context.Context, request DiscoverTVRequestObject) (DiscoverTVResponseObject, error)
 	// SearchRequestableTV Find TV series to request
 	// (GET /api/v1/discover/tv/search)
 	SearchRequestableTV(ctx context.Context, request SearchRequestableTVRequestObject) (SearchRequestableTVResponseObject, error)
+	// ListRelatedTV TMDb recommendations or similar series
+	// (GET /api/v1/discover/tv/{tmdbId}/related/{relation})
+	ListRelatedTV(ctx context.Context, request ListRelatedTVRequestObject) (ListRelatedTVResponseObject, error)
 	// GetTVRequestTarget Resolve a discovered TV series to a request target
 	// (GET /api/v1/discover/tv/{tmdbId}/request-target)
 	GetTVRequestTarget(ctx context.Context, request GetTVRequestTargetRequestObject) (GetTVRequestTargetResponseObject, error)
@@ -3638,6 +4580,140 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// ListMovieDiscovery operation middleware
+func (sh *strictHandler) ListMovieDiscovery(w http.ResponseWriter, r *http.Request, list ListMovieDiscoveryParamsList, params ListMovieDiscoveryParams) {
+	var request ListMovieDiscoveryRequestObject
+
+	request.List = list
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMovieDiscovery(ctx, request.(ListMovieDiscoveryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieDiscovery")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieDiscoveryResponseObject); ok {
+		if err := validResponse.VisitListMovieDiscoveryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTVDiscovery operation middleware
+func (sh *strictHandler) ListTVDiscovery(w http.ResponseWriter, r *http.Request, list ListTVDiscoveryParamsList, params ListTVDiscoveryParams) {
+	var request ListTVDiscoveryRequestObject
+
+	request.List = list
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTVDiscovery(ctx, request.(ListTVDiscoveryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTVDiscovery")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTVDiscoveryResponseObject); ok {
+		if err := validResponse.VisitListTVDiscoveryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DiscoverMovies operation middleware
+func (sh *strictHandler) DiscoverMovies(w http.ResponseWriter, r *http.Request, params DiscoverMoviesParams) {
+	var request DiscoverMoviesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DiscoverMovies(ctx, request.(DiscoverMoviesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DiscoverMovies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DiscoverMoviesResponseObject); ok {
+		if err := validResponse.VisitDiscoverMoviesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRelatedMovies operation middleware
+func (sh *strictHandler) ListRelatedMovies(w http.ResponseWriter, r *http.Request, tmdbId TMDbSeriesID, relation ListRelatedMoviesParamsRelation, params ListRelatedMoviesParams) {
+	var request ListRelatedMoviesRequestObject
+
+	request.TmdbId = tmdbId
+	request.Relation = relation
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRelatedMovies(ctx, request.(ListRelatedMoviesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRelatedMovies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRelatedMoviesResponseObject); ok {
+		if err := validResponse.VisitListRelatedMoviesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DiscoverTV operation middleware
+func (sh *strictHandler) DiscoverTV(w http.ResponseWriter, r *http.Request, params DiscoverTVParams) {
+	var request DiscoverTVRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DiscoverTV(ctx, request.(DiscoverTVRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DiscoverTV")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DiscoverTVResponseObject); ok {
+		if err := validResponse.VisitDiscoverTVResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SearchRequestableTV operation middleware
 func (sh *strictHandler) SearchRequestableTV(w http.ResponseWriter, r *http.Request, params SearchRequestableTVParams) {
 	var request SearchRequestableTVRequestObject
@@ -3657,6 +4733,34 @@ func (sh *strictHandler) SearchRequestableTV(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchRequestableTVResponseObject); ok {
 		if err := validResponse.VisitSearchRequestableTVResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRelatedTV operation middleware
+func (sh *strictHandler) ListRelatedTV(w http.ResponseWriter, r *http.Request, tmdbId TMDbSeriesID, relation ListRelatedTVParamsRelation, params ListRelatedTVParams) {
+	var request ListRelatedTVRequestObject
+
+	request.TmdbId = tmdbId
+	request.Relation = relation
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRelatedTV(ctx, request.(ListRelatedTVRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRelatedTV")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRelatedTVResponseObject); ok {
+		if err := validResponse.VisitListRelatedTVResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
