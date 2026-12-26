@@ -133,6 +133,16 @@ func ListProviderNames() []string {
 	return names
 }
 
+// ListProviderInfo returns a registered provider's media kinds and whether
+// it is a per-user watchlist, whether or not this build implements it.
+func ListProviderInfo(name string) (kinds []string, watchlist, ok bool) {
+	p, ok := listProviders[name]
+	if !ok {
+		return nil, false, false
+	}
+	return slices.Clone(p.Kinds()), p.Watchlist(), true
+}
+
 // ListProviderAvailable reports whether this build implements the provider.
 func ListProviderAvailable(name string) bool {
 	_, err := ListProviderFor(name)

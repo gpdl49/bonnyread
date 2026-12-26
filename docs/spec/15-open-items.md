@@ -420,7 +420,7 @@ Status of the P1 writers (IMP-074, IMP-075): the Kodi writer (movie and episode 
 - Phase: P1.
 - Source: design/library.md §3.7, §6.2 Q4.
 - Used by: 02-domain-model.md.
-- Status (2026-12-26): implemented. Lists with `approval=manual` create `pending` intents; the approval API ships with the import-list endpoints.
+- Status (2026-12-26): implemented. Lists with `approval=manual` create `pending` intents, approved or declined at `POST /api/v1/import-list-intents/{intentId}/approve|decline` (`import_list:execute`).
 
 **OPN-042** (MUST) Metadata profile filter scope. A metadata profile filters both catalog membership and provider fetches, where the provider supports filtered fetches (relevant to Hardcover and MusicBrainz quotas).
 - Question: membership filter only, or also a fetch filter?

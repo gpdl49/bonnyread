@@ -2520,6 +2520,314 @@ paths:
           description: Deleted library group.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/import-list-providers:
+    get:
+      operationId: listImportListProviders
+      summary: List import-list providers
+      description: Every registered provider (DOM-094). Only providers with `available` set accept new lists; the others need an account or terms that this build has not settled.
+      x-permission: import_list:read
+      responses:
+        '200':
+          description: Providers by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportListProvider'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/import-lists:
+    get:
+      operationId: listImportLists
+      summary: List import lists
+      x-permission: import_list:read
+      responses:
+        '200':
+          description: Import lists by name, with sync status.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createImportList
+      summary: Create an import list
+      description: P1 lists target `tv` or `movie`. Invalid settings return 422 `import_list_invalid`; `remove_delete_files` retraction is refused with 422 until file deletion exists (OPN-040). A watchlist provider needs an owner; other providers must not have one.
+      x-permission: import_list:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportListInput'
+      responses:
+        '201':
+          description: Created list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/import-lists/sync:
+    post:
+      operationId: syncImportLists
+      summary: Sync every enabled import list now
+      description: Queues one sync that fetches every enabled list even if none is due. Retraction runs only when every fetch succeeds (DOM-094). A request while a sync is queued returns the queued job.
+      x-permission: import_list:execute
+      responses:
+        '202':
+          description: The sync is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportListSyncQueued'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/import-lists/{listId}:
+    parameters:
+      - name: listId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      operationId: getImportList
+      summary: Read an import list
+      x-permission: import_list:read
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportList'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceImportList
+      summary: Replace an import list's configuration
+      description: Provider, media kind and owner cannot change; such a change returns 422 `import_list_invalid`.
+      x-permission: import_list:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportListInput'
+      responses:
+        '200':
+          description: Updated list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportList'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteImportList
+      summary: Delete an import list
+      description: Withdraws the list's pending and approved intents and deletes the list. No retraction runs, so Titles it added stay in the library; those without another intent appear in the titles-without-intent filter.
+      x-permission: import_list:delete
+      responses:
+        '204':
+          description: Deleted.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/import-list-intents:
+    get:
+      operationId: listImportListIntents
+      summary: List import-list and watchlist intents
+      description: Newest first. Lists with `approval=manual` create `pending` intents to approve or decline here (OPN-041).
+      x-permission: import_list:read
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/IntentStatus'
+        - name: importListId
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        '200':
+          description: Intents.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Intent'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/import-list-intents/{intentId}/approve:
+    parameters:
+      - name: intentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    post:
+      operationId: approveImportListIntent
+      summary: Approve a pending import-list intent
+      description: The next sync fulfils it. An intent that is not pending returns 409 `intent_state_conflict`; an excluded target returns 409 `intent_excluded`.
+      x-permission: import_list:execute
+      responses:
+        '200':
+          description: Approved intent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intent'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/import-list-intents/{intentId}/decline:
+    parameters:
+      - name: intentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    post:
+      operationId: declineImportListIntent
+      summary: Decline a pending import-list intent
+      description: A declined entry stays declined while it remains on the list. An intent that is not pending returns 409 `intent_state_conflict`.
+      x-permission: import_list:execute
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntentDeclineInput'
+      responses:
+        '200':
+          description: Declined intent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Intent'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/exclusions:
+    get:
+      operationId: listExclusions
+      summary: List exclusions
+      x-permission: import_list:read
+      responses:
+        '200':
+          description: Exclusions, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Exclusion'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createExclusion
+      summary: Add an exclusion
+      description: Keyed by exactly one of an external reference, a catalog entity or a catalog item (DOM-097). An exclusion on a node also covers its children. An existing exclusion with the same key returns 409 `exclusion_exists`.
+      x-permission: import_list:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExclusionInput'
+      responses:
+        '201':
+          description: Created exclusion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exclusion'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/exclusions/{exclusionId}:
+    parameters:
+      - name: exclusionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    delete:
+      operationId: deleteExclusion
+      summary: Remove an exclusion
+      x-permission: import_list:delete
+      responses:
+        '204':
+          description: Removed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/titles-without-intent:
+    get:
+      operationId: listTitlesWithoutIntent
+      summary: List Titles with no active intent
+      description: Titles with no pending or approved intent or user request (DOM-052), for example after their import list dropped them. Only Titles in the caller's scope are listed.
+      x-permission: library:read
+      responses:
+        '200':
+          description: Titles by id.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LibraryTitleRef'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/library/titles/{titleId}:
+    parameters:
+      - name: titleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    delete:
+      operationId: removeLibraryTitle
+      summary: Remove a Title from the library
+      description: Removes the Title, its slots, follows and intents and withdraws its active requests (DOM-055). Files stay on disk as unmapped files; `deleteFiles=true` returns 409 `file_deletion_unsupported` until the import area can delete files. `exclude` also adds or widens an exclusion on the Title's node. A Title whose slots are referenced by downloads or pack grabs returns 409 `title_in_use`.
+      x-permission: library:delete
+      parameters:
+        - name: deleteFiles
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: exclude
+          in: query
+          description: Adds an exclusion with this scope.
+          schema:
+            $ref: '#/components/schemas/ExclusionAppliesTo'
+      responses:
+        '204':
+          description: Removed.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/download-client:
     get:
       operationId: getTorrentClient
@@ -10484,6 +10792,13 @@ components:
             - invalid_filter
             - request_excluded
             - already_in_library
+            - import_list_invalid
+            - exclusion_invalid
+            - exclusion_exists
+            - intent_state_conflict
+            - intent_excluded
+            - file_deletion_unsupported
+            - title_in_use
             - internal_error
         errors:
           type: array
@@ -12380,6 +12695,473 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RootFolderResource'
+    ImportListProvider:
+      type: object
+      required:
+        - name
+        - kinds
+        - watchlist
+        - available
+      properties:
+        name:
+          type: string
+        kinds:
+          type: array
+          items:
+            type: string
+        watchlist:
+          type: boolean
+          description: Lists of this provider are per-user watchlists and need an owner.
+        available:
+          type: boolean
+    ImportListSlotTemplate:
+      type: object
+      additionalProperties: false
+      required:
+        - slotDefinitionId
+      properties:
+        slotDefinitionId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        qualityProfileId:
+          type: integer
+          format: int64
+          minimum: 1
+        rootFolderId:
+          type: string
+          minLength: 1
+          maxLength: 64
+    ImportListPreset:
+      type: string
+      enum:
+        - all
+        - future
+        - missing
+        - existing
+        - first_group
+        - last_group
+        - pilot
+        - recent
+        - none
+        - skip
+      x-enum-varnames:
+        - ImportListPresetAll
+        - ImportListPresetFuture
+        - ImportListPresetMissing
+        - ImportListPresetExisting
+        - ImportListPresetFirstGroup
+        - ImportListPresetLastGroup
+        - ImportListPresetPilot
+        - ImportListPresetRecent
+        - ImportListPresetNone
+        - ImportListPresetSkip
+    ImportListApproval:
+      type: string
+      enum:
+        - auto
+        - manual
+      x-enum-varnames:
+        - ImportListApprovalAuto
+        - ImportListApprovalManual
+    ImportListRetraction:
+      type: string
+      enum:
+        - none
+        - log
+        - unmonitor
+        - remove_keep_files
+        - remove_delete_files
+      x-enum-varnames:
+        - ImportListRetractionNone
+        - ImportListRetractionLog
+        - ImportListRetractionUnmonitor
+        - ImportListRetractionRemoveKeepFiles
+        - ImportListRetractionRemoveDeleteFiles
+    ImportListInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - provider
+        - mediaKind
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        provider:
+          type: string
+          minLength: 1
+          maxLength: 64
+        mediaKind:
+          type: string
+          enum:
+            - tv
+            - movie
+          x-enum-varnames:
+            - ImportListInputTV
+            - ImportListInputMovie
+        settings:
+          type: object
+          additionalProperties: true
+          description: Provider settings, such as `url` for `custom_json`. Not for secrets.
+        enabled:
+          type: boolean
+          default: true
+        syncIntervalSeconds:
+          type: integer
+          minimum: 3600
+          default: 86400
+        slotTemplates:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/ImportListSlotTemplate'
+          description: Empty means the media kind's default slot.
+        preset:
+          $ref: '#/components/schemas/ImportListPreset'
+        searchOnFulfil:
+          type: boolean
+          default: false
+        approval:
+          $ref: '#/components/schemas/ImportListApproval'
+        retraction:
+          $ref: '#/components/schemas/ImportListRetraction'
+        tags:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        ownerId:
+          type: string
+          format: uuid
+          description: Required for watchlist providers only.
+    ImportList:
+      type: object
+      required:
+        - id
+        - name
+        - provider
+        - mediaKind
+        - settings
+        - enabled
+        - syncIntervalSeconds
+        - slotTemplates
+        - preset
+        - searchOnFulfil
+        - approval
+        - retraction
+        - tags
+        - ownerId
+        - lastFetchAt
+        - lastFetchOk
+        - lastFetchError
+        - lastFetchEntries
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        provider:
+          type: string
+        mediaKind:
+          type: string
+          enum:
+            - tv
+            - movie
+          x-enum-varnames:
+            - ImportListTV
+            - ImportListMovie
+        settings:
+          type: object
+          additionalProperties: true
+        enabled:
+          type: boolean
+        syncIntervalSeconds:
+          type: integer
+        slotTemplates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportListSlotTemplate'
+        preset:
+          $ref: '#/components/schemas/ImportListPreset'
+        searchOnFulfil:
+          type: boolean
+        approval:
+          $ref: '#/components/schemas/ImportListApproval'
+        retraction:
+          $ref: '#/components/schemas/ImportListRetraction'
+        tags:
+          type: array
+          items:
+            type: string
+        ownerId:
+          type:
+            - string
+            - 'null'
+        lastFetchAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastFetchOk:
+          type:
+            - boolean
+            - 'null'
+          description: Null before the first fetch.
+        lastFetchError:
+          type:
+            - string
+            - 'null'
+        lastFetchEntries:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ImportListSyncQueued:
+      type: object
+      required:
+        - jobId
+      properties:
+        jobId:
+          type: integer
+          format: int64
+    IntentStatus:
+      type: string
+      enum:
+        - pending
+        - approved
+        - declined
+        - withdrawn
+      x-enum-varnames:
+        - IntentStatusPending
+        - IntentStatusApproved
+        - IntentStatusDeclined
+        - IntentStatusWithdrawn
+    Intent:
+      type: object
+      required:
+        - id
+        - origin
+        - status
+        - targetKey
+        - slotDefinitionId
+        - preset
+        - importListId
+        - listEntryRef
+        - titleId
+        - requestedBy
+        - decidedBy
+        - declineReason
+        - createdAt
+        - decidedAt
+        - withdrawnAt
+        - fulfilledAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        origin:
+          type: string
+          enum:
+            - manual
+            - user_request
+            - import_list
+            - watchlist
+            - follow
+            - disk_import
+          x-enum-varnames:
+            - IntentOriginManual
+            - IntentOriginUserRequest
+            - IntentOriginImportList
+            - IntentOriginWatchlist
+            - IntentOriginFollow
+            - IntentOriginDiskImport
+        status:
+          $ref: '#/components/schemas/IntentStatus'
+        targetKey:
+          type: string
+          description: Catalog target, `entity:<id>` or `item:<id>`.
+        slotDefinitionId:
+          type: string
+        preset:
+          type:
+            - string
+            - 'null'
+        importListId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        listEntryRef:
+          type:
+            - string
+            - 'null'
+          description: External reference of the list entry, `provider:namespace:value`.
+        titleId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        requestedBy:
+          type:
+            - string
+            - 'null'
+        decidedBy:
+          type:
+            - string
+            - 'null'
+        declineReason:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        withdrawnAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        fulfilledAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    IntentDeclineInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 1024
+    ExclusionAppliesTo:
+      type: string
+      enum:
+        - auto_adds
+        - user_requests
+        - both
+      x-enum-varnames:
+        - ExclusionAppliesToAutoAdds
+        - ExclusionAppliesToUserRequests
+        - ExclusionAppliesToBoth
+    ExclusionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - appliesTo
+      properties:
+        externalRef:
+          type: string
+          minLength: 5
+          maxLength: 200
+          description: '`provider:namespace:value`, for example `tmdb:movie:603` or `tvdb:series:81189`.'
+        entityId:
+          type: integer
+          format: int64
+          minimum: 1
+        itemId:
+          type: integer
+          format: int64
+          minimum: 1
+        appliesTo:
+          $ref: '#/components/schemas/ExclusionAppliesTo'
+        note:
+          type: string
+          maxLength: 1024
+    Exclusion:
+      type: object
+      required:
+        - id
+        - externalRef
+        - entityId
+        - itemId
+        - appliesTo
+        - reason
+        - note
+        - createdBy
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        externalRef:
+          type:
+            - string
+            - 'null'
+        entityId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        itemId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        appliesTo:
+          $ref: '#/components/schemas/ExclusionAppliesTo'
+        reason:
+          type: string
+          enum:
+            - manual
+            - removed_with_exclusion
+            - keyword_rule
+          x-enum-varnames:
+            - ExclusionReasonManual
+            - ExclusionReasonRemovedWithExclusion
+            - ExclusionReasonKeywordRule
+        note:
+          type:
+            - string
+            - 'null'
+        createdBy:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type: string
+          format: date-time
+    LibraryTitleRef:
+      type: object
+      required:
+        - titleId
+        - kind
+        - mediaKind
+        - entityId
+        - itemId
+      properties:
+        titleId:
+          type: integer
+          format: int64
+        kind:
+          type: string
+        mediaKind:
+          type: string
+        entityId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        itemId:
+          type:
+            - integer
+            - 'null'
+          format: int64
     LibraryScanRequest:
       type: object
       additionalProperties: false
