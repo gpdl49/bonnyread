@@ -35,6 +35,9 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/pack-reservations/{reservationId}/retry":           {"POST"},
 	"/api/v1/tv/downloads":                                         {"GET"},
 	"/api/v1/tv/downloads/{downloadId}/retry-import":               {"POST"},
+	// TV slot profile links (07-profiles PRF-085).
+	"/api/v1/tv-slot-profiles":                    {"GET"},
+	"/api/v1/tv-slot-profiles/{slotDefinitionId}": {"PUT"},
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
