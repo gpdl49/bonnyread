@@ -102,25 +102,8 @@ jobs:
         with:
           name: linux-packages
           path: ${{ runner.temp }}/packages
-      # The core does not start without an indexer and an NZBFast setting, so
-      # placeholders go into a drop-in, as an administrator would add them.
-      - name: Placeholder upstreams
-        run: |
-          set -eu
-          sudo mkdir -p /etc/bonnyread-smoke /etc/systemd/system/bonnyread.service.d /srv/bonnyread-smoke/downloads /srv/bonnyread-smoke/library
-          sudo chmod 0777 /srv/bonnyread-smoke/downloads /srv/bonnyread-smoke/library
-          echo smoke-indexer-key | sudo tee /etc/bonnyread-smoke/indexer >/dev/null
-          echo smoke-nzbfast-key | sudo tee /etc/bonnyread-smoke/nzbfast >/dev/null
-          sudo tee /etc/systemd/system/bonnyread.service.d/smoke.conf >/dev/null <<'CONF'
-          [Service]
-          Environment=BONNYREAD_INDEXER_URL=http://127.0.0.1:9
-          Environment=BONNYREAD_INDEXER_KEY_FILE=/etc/bonnyread-smoke/indexer
-          Environment=BONNYREAD_NZBFAST_URL=http://127.0.0.1:9
-          Environment=BONNYREAD_NZBFAST_KEY_FILE=/etc/bonnyread-smoke/nzbfast
-          Environment=BONNYREAD_DOWNLOAD_DIR=/srv/bonnyread-smoke/downloads
-          Environment=BONNYREAD_LIBRARY_DIR=/srv/bonnyread-smoke/library
-          ReadWritePaths=/srv/bonnyread-smoke
-          CONF
+      # No upstream or library settings: a fresh install must stay up and
+      # serve setup (11-api F2).
       - name: Install
         run: sudo apt-get install -y "$RUNNER_TEMP"/packages/*_amd64.deb
       - name: Check the installation
@@ -204,8 +187,8 @@ jobs:
             [ -d /var/lib/bonnyread ]
           '
 
-  # Registration only: whether the core stays up on Windows is asserted by the
-  # Service workflow, not here.
+  # A fresh install (11-api F1): the core must go live without upstream
+  # settings, and the installer grants the installing user local pairing.
   windows:
     name: Windows installer
     needs: build
@@ -239,6 +222,17 @@ jobs:
             if ($acl -match 'BUILTIN\\Users|Everyone|Authenticated Users') { throw 'other users can read the data directory' }
             if ($acl -notmatch 'NT SERVICE\\bonnyread') { throw 'the service account has no access to the data directory' }
             if (-not (Test-Path $key)) { throw 'no uninstall entry' }
+            $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            $serviceEnv = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\bonnyread').Environment
+            if ($serviceEnv -notcontains "LOCAL_PAIRING_PRINCIPALS=$sid") { throw "the installer did not grant $sid local pairing: $serviceEnv" }
+            $live = $false
+            for ($i = 0; $i -lt 90 -and -not $live; $i++) {
+              try { $live = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:7979/livez).StatusCode -lt 300 } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $live) {
+              Get-Content "$data\logs\bonnyread.log" -Tail 100 -ErrorAction SilentlyContinue
+              throw 'the service did not go live'
+            }
           }
 
           Install-Bonnyread
