@@ -135,7 +135,7 @@ func (tx *Tx) RetractImportLists(ctx context.Context, present map[int64]map[stri
 }
 
 // titleIntentStates lists every intent on a Title for RetractionFor,
-// including its user requests from user_requests.
+// including its active user requests on the Title, its seasons or episodes.
 func (tx *Tx) titleIntentStates(ctx context.Context, owner *ent.Title) ([]library.IntentState, error) {
 	rows, err := tx.TitleIntents(ctx, owner)
 	if err != nil {

@@ -16,10 +16,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 // ApproveUserRequest approves and fulfils a request in one transaction, or
@@ -42,7 +42,7 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params wire.A
 			if err := requestWriteHeaders(params.IdempotencyKey, params.IfMatch); err != nil {
 				return err
 			}
-			if body != nil && body.SlotId != nil && *body.SlotId != row.SlotID {
+			if body != nil && body.SlotId != nil && *body.SlotId != row.SlotDefinitionID {
 				return problem(409, "conflict", "Approval with a slot change is unavailable.")
 			}
 			receipt, prior, err := lookupRequestReceipt(ctx, tx, p.UserID, params.IdempotencyKey, op, id, body)
@@ -108,7 +108,7 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params wire.A
 //
 // A series or season request whose catalog scope still has stubs, or whose root
 // is unavailable, is approved without a stamp. Its job commits with it.
-func (app *App) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.UserRequest, actor string) (*ent.UserRequest, error) {
+func (app *App) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Intent, actor string) (*ent.Intent, error) {
 	var err error
 	var root string
 	var waiting *deferredFulfilment
@@ -120,7 +120,7 @@ func (app *App) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Use
 		err = app.fulfilRequestedTVScope(ctx, tx, row, root)
 		if errors.As(err, &waiting) {
 			// The plan may have stopped before the placement was checked.
-			_, err = resolveRequestTVPlacement(ctx, tx, &tvRequestPlan{SeriesID: seriesID, SlotID: row.SlotID}, root)
+			_, err = resolveRequestTVPlacement(ctx, tx, &tvRequestPlan{SeriesID: seriesID, SlotID: row.SlotDefinitionID}, root)
 			if errors.As(err, new(*deferredFulfilment)) {
 				err = nil
 			}
@@ -145,19 +145,19 @@ func (app *App) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Use
 	if err != nil {
 		return nil, err
 	}
-	return requestRecordQuery(tx.Catalog).Where(userrequest.IDEQ(row.ID)).Only(ctx)
+	return requestRecordQuery(tx.Catalog).Where(intent.IDEQ(row.ID)).Only(ctx)
 }
 
 // approvedRequestRoot returns the series of a request and the root that its
 // fulfilment may use. The approver was authorized for the library groups of the
 // series' current root, or without a library restriction if it has none.
-func approvedRequestRoot(ctx context.Context, tx *store.Tx, row *ent.UserRequest) (int64, string, error) {
+func approvedRequestRoot(ctx context.Context, tx *store.Tx, row *ent.Intent) (int64, string, error) {
 	target, err := tx.Catalog.Entity.Get(ctx, *row.EntityID)
 	if err != nil {
 		return 0, "", err
 	}
 	seriesID := requestSeriesID(target)
-	root, err := requestSeriesRoot(ctx, tx, seriesID, row.SlotID)
+	root, err := requestSeriesRoot(ctx, tx, seriesID, row.SlotDefinitionID)
 	if err == nil && root == "" {
 		root = tvMonitoringRootID
 	}
@@ -173,7 +173,7 @@ func requestSeriesID(target *ent.Entity) int64 {
 
 // fulfilRequestedTVScope applies a series or season request in root only. A
 // deferred error means that nothing was written.
-func (app *App) fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *ent.UserRequest, root string) error {
+func (app *App) fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *ent.Intent, root string) error {
 	intent, plan, err := storedTVRequestPlan(ctx, tx, row)
 	if err != nil {
 		return err
@@ -194,21 +194,21 @@ func (app *App) fulfilRequestedTVScope(ctx context.Context, tx *store.Tx, row *e
 
 // storedTVRequestPlan plans a series or season request with the choices stored
 // on it. It only reads.
-func storedTVRequestPlan(ctx context.Context, tx *store.Tx, row *ent.UserRequest) (intent request.Intent, plan *tvRequestPlan, err error) {
-	if row.Preset == nil || row.SearchOnFulfil == nil {
+func storedTVRequestPlan(ctx context.Context, tx *store.Tx, row *ent.Intent) (intent request.Intent, plan *tvRequestPlan, err error) {
+	if row.Preset == nil {
 		return intent, nil, problem(409, "conflict", "This request predates stored fulfilment choices. Withdraw it and request again.")
 	}
-	scope := request.Scope{Kind: row.Edges.Slot.MediaKind, SlotID: row.SlotID, EntityID: *row.EntityID, IncludeSpecials: row.IncludeSpecials}
+	scope := request.Scope{Kind: row.Edges.SlotDefinition.MediaKind, SlotID: row.SlotDefinitionID, EntityID: *row.EntityID, IncludeSpecials: row.IncludeSpecials}
 	for _, child := range row.Edges.Scope {
 		scope.ChildEntityIDs = append(scope.ChildEntityIDs, child.EntityID)
 	}
 	if scope.Kind != "tv" {
 		return intent, nil, problem(409, "conflict", "Only TV requests can be fulfilled.")
 	}
-	if intent, err = request.New(row.RequestedBy, scope); err != nil {
+	if intent, err = request.New(requesterOf(row), scope); err != nil {
 		return intent, nil, err
 	}
-	if plan, err = planTVRequest(ctx, tx, intent, string(*row.Preset), *row.SearchOnFulfil); err != nil {
+	if plan, err = planTVRequest(ctx, tx, intent, string(*row.Preset), row.SearchOnFulfil); err != nil {
 		return intent, nil, err
 	}
 	if len(plan.Seasons) == 0 {
@@ -236,8 +236,8 @@ func requestFulfilmentProblem(err error) error {
 	}
 }
 
-func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.UserRequest) error {
-	if row.ItemID == nil || row.SlotID != tvMonitoringSlotID || row.Edges.Slot.MediaKind != "tv" || row.IncludeSpecials || len(row.Edges.Scope) != 0 {
+func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.Intent) error {
+	if row.ItemID == nil || row.SlotDefinitionID != tvMonitoringSlotID || row.Edges.SlotDefinition.MediaKind != "tv" || row.IncludeSpecials || len(row.Edges.Scope) != 0 {
 		return problem(409, "conflict", "This request has no supported episode fulfilment plan.")
 	}
 	episode, err := tx.Catalog.EpisodeInfo.Query().Where(episodeinfo.IDEQ(*row.ItemID), episodeinfo.UnverifiedSceneEQ(false), episodeinfo.SeasonNumberGT(0), episodeinfo.EpisodeNumberGT(0),
@@ -255,7 +255,7 @@ func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.UserRequ
 	if season.ParentID == nil || season.Number == nil || *season.Number != episode.SeasonNumber || episode.Edges.Item.ContainerID == nil || *episode.Edges.Item.ContainerID != season.ID {
 		return problem(409, "conflict", "Episode catalog membership is inconsistent.")
 	}
-	placement, err := tx.Catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(row.SlotID), titleslot.MonitoredEQ(true),
+	placement, err := tx.Catalog.TitleSlot.Query().Where(titleslot.SlotDefinitionIDEQ(row.SlotDefinitionID), titleslot.MonitoredEQ(true),
 		titleslot.HasTitleWith(title.EntityIDEQ(*season.ParentID), title.KindEQ(title.KindSeries), title.MediaKindEQ(title.MediaKindTv), title.SeriesTypeEQ(title.SeriesTypeStandard))).WithRootFolder().Only(ctx)
 	if ent.IsNotFound(err) {
 		return problem(409, "conflict", "The standard series needs an existing monitored placement for this slot.")
@@ -263,7 +263,7 @@ func fulfilRequestedEpisode(ctx context.Context, tx *store.Tx, row *ent.UserRequ
 	if err != nil {
 		return err
 	}
-	input := store.TVMonitoringInput{EpisodeID: episode.ID, SeriesID: *season.ParentID, Monitored: true, SlotDefinitionID: row.SlotID,
+	input := store.TVMonitoringInput{EpisodeID: episode.ID, SeriesID: *season.ParentID, Monitored: true, SlotDefinitionID: row.SlotDefinitionID,
 		RootFolderID: placement.RootFolderID, QualityProfileID: placement.QualityProfileID, Path: placement.Path}
 	if issue, _ := inspectRoot(placement.Edges.RootFolder); issue != "" {
 		return problem(409, "conflict", "The series root is unavailable.")
@@ -296,7 +296,7 @@ func monitorRequestedEpisode(ctx context.Context, tx *store.Tx, input store.TVMo
 // Stamp only after the monitoring effect and decision have succeeded. A
 // withdrawn fulfilled request retains its stamp as historical attribution.
 func recordRequestFulfilment(ctx context.Context, tx *store.Tx, id int64) error {
-	n, err := tx.Catalog.UserRequest.Update().Where(userrequest.IDEQ(id), userrequest.StatusEQ(userrequest.StatusApproved), userrequest.FulfilledAtIsNil()).
+	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved), intent.FulfilledAtIsNil()).
 		SetFulfilledAt(time.Now().UTC()).Save(ctx)
 	if err != nil {
 		return err

@@ -15,7 +15,7 @@ import (
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
 const (
@@ -104,8 +104,8 @@ func (requestFulfilArgs) InsertOpts() river.InsertOpts {
 // deferRequestFulfilment records the authorized root of a request approved in
 // this transaction and queues its job, which starts with the reason for waiting.
 func (app *App) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, root string, reason wire.RequestFulfilmentReason) error {
-	n, err := tx.Catalog.UserRequest.Update().Where(userrequest.IDEQ(id), userrequest.StatusEQ(userrequest.StatusApproved),
-		userrequest.FulfilledAtIsNil(), userrequest.FulfilmentRootIDIsNil()).SetFulfilmentRootID(root).Save(ctx)
+	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
+		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDIsNil()).SetFulfilmentRootID(root).Save(ctx)
 	if err != nil {
 		return err
 	}
@@ -134,9 +134,9 @@ func (app *App) queueRequestFulfilment(ctx context.Context, tx *store.Tx, id int
 // errFulfilmentMoot means that a job has nothing left to do, or can never do it.
 var errFulfilmentMoot = errors.New("the request is not waiting to be fulfilled")
 
-func waitingRequest(ctx context.Context, c *ent.Client, id int64) (*ent.UserRequest, error) {
-	row, err := requestRecordQuery(c).Where(userrequest.IDEQ(id), userrequest.StatusEQ(userrequest.StatusApproved),
-		userrequest.FulfilledAtIsNil(), userrequest.FulfilmentRootIDNotNil(), userrequest.EntityIDNotNil()).Only(ctx)
+func waitingRequest(ctx context.Context, c *ent.Client, id int64) (*ent.Intent, error) {
+	row, err := requestRecordQuery(c).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
+		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDNotNil(), intent.EntityIDNotNil()).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, errFulfilmentMoot
 	}
@@ -225,6 +225,6 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 }
 
 // requestFulfilDelay grows with the time since the decision.
-func requestFulfilDelay(row *ent.UserRequest, now time.Time) time.Duration {
+func requestFulfilDelay(row *ent.Intent, now time.Time) time.Duration {
 	return min(max(now.Sub(*row.DecidedAt)/4, requestFulfilMinDelay), requestFulfilMaxDelay)
 }

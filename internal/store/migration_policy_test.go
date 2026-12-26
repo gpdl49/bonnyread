@@ -64,6 +64,9 @@ func TestExpandOnlyMigration(t *testing.T) {
 			"ALTER TABLE \"downloads\" DROP COLUMN \"movie_id\";\n" +
 			"DROP INDEX \"download_movie_id_release_id\";\n" +
 			"DROP TABLE \"movies\";", true},
+		{"sequence reset of a named table", "-- bonnyread: D25 tables=intents: renumber\nSELECT setval(pg_get_serial_sequence('intents', 'id'), 10, false);", true},
+		{"sequence reset of an unnamed table", "-- bonnyread: D25 tables=intents: renumber\nSELECT setval(pg_get_serial_sequence('users', 'id'), 10, false);", false},
+		{"other select", "-- bonnyread: D25 tables=intents: renumber\nSELECT pg_sleep(1);", false},
 		{"backfill of an unnamed table", "-- bonnyread: D25 tables=downloads: rewrite\nUPDATE searches SET movie_id = 1;", false},
 		{"expand statements on other tables", "-- bonnyread: D25 tables=downloads: rewrite\nCREATE TABLE things (id integer);\nDROP TABLE downloads;", true},
 	} {

@@ -72,6 +72,10 @@ type Intent struct {
 	RequestedBy *string `json:"requested_by,omitempty"`
 	// DecidedBy holds the value of the "decided_by" field.
 	DecidedBy *string `json:"decided_by,omitempty"`
+	// WithdrawnBy holds the value of the "withdrawn_by" field.
+	WithdrawnBy *string `json:"withdrawn_by,omitempty"`
+	// FulfilmentRootID holds the value of the "fulfilment_root_id" field.
+	FulfilmentRootID *string `json:"fulfilment_root_id,omitempty"`
 	// ImportListID holds the value of the "import_list_id" field.
 	ImportListID *int64 `json:"import_list_id,omitempty"`
 	// FollowID holds the value of the "follow_id" field.
@@ -96,6 +100,8 @@ type IntentEdges struct {
 	Requester *User `json:"requester,omitempty"`
 	// Decider holds the value of the decider edge.
 	Decider *User `json:"decider,omitempty"`
+	// Withdrawer holds the value of the withdrawer edge.
+	Withdrawer *User `json:"withdrawer,omitempty"`
 	// ImportList holds the value of the import_list edge.
 	ImportList *ImportList `json:"import_list,omitempty"`
 	// Follow holds the value of the follow edge.
@@ -104,7 +110,7 @@ type IntentEdges struct {
 	Scope []*IntentScope `json:"scope,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [9]bool
+	loadedTypes [10]bool
 }
 
 // TargetEntityOrErr returns the TargetEntity value or an error if the edge
@@ -173,12 +179,23 @@ func (e IntentEdges) DeciderOrErr() (*User, error) {
 	return nil, &NotLoadedError{edge: "decider"}
 }
 
+// WithdrawerOrErr returns the Withdrawer value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e IntentEdges) WithdrawerOrErr() (*User, error) {
+	if e.Withdrawer != nil {
+		return e.Withdrawer, nil
+	} else if e.loadedTypes[6] {
+		return nil, &NotFoundError{label: user.Label}
+	}
+	return nil, &NotLoadedError{edge: "withdrawer"}
+}
+
 // ImportListOrErr returns the ImportList value or an error if the edge
 // was not loaded in eager-loading, or loaded but was not found.
 func (e IntentEdges) ImportListOrErr() (*ImportList, error) {
 	if e.ImportList != nil {
 		return e.ImportList, nil
-	} else if e.loadedTypes[6] {
+	} else if e.loadedTypes[7] {
 		return nil, &NotFoundError{label: importlist.Label}
 	}
 	return nil, &NotLoadedError{edge: "import_list"}
@@ -189,7 +206,7 @@ func (e IntentEdges) ImportListOrErr() (*ImportList, error) {
 func (e IntentEdges) FollowOrErr() (*Follow, error) {
 	if e.Follow != nil {
 		return e.Follow, nil
-	} else if e.loadedTypes[7] {
+	} else if e.loadedTypes[8] {
 		return nil, &NotFoundError{label: follow.Label}
 	}
 	return nil, &NotLoadedError{edge: "follow"}
@@ -198,7 +215,7 @@ func (e IntentEdges) FollowOrErr() (*Follow, error) {
 // ScopeOrErr returns the Scope value or an error if the edge
 // was not loaded in eager-loading.
 func (e IntentEdges) ScopeOrErr() ([]*IntentScope, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[9] {
 		return e.Scope, nil
 	}
 	return nil, &NotLoadedError{edge: "scope"}
@@ -215,7 +232,7 @@ func (*Intent) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case intent.FieldID, intent.FieldEntityID, intent.FieldItemID, intent.FieldQuotaUnits, intent.FieldTitleID, intent.FieldImportListID, intent.FieldFollowID:
 			values[i] = new(sql.NullInt64)
-		case intent.FieldOrigin, intent.FieldStatus, intent.FieldTargetKey, intent.FieldSlotDefinitionID, intent.FieldPreset, intent.FieldListEntryRef, intent.FieldDeclineReason, intent.FieldRequestedBy, intent.FieldDecidedBy:
+		case intent.FieldOrigin, intent.FieldStatus, intent.FieldTargetKey, intent.FieldSlotDefinitionID, intent.FieldPreset, intent.FieldListEntryRef, intent.FieldDeclineReason, intent.FieldRequestedBy, intent.FieldDecidedBy, intent.FieldWithdrawnBy, intent.FieldFulfilmentRootID:
 			values[i] = new(sql.NullString)
 		case intent.FieldCreatedAt, intent.FieldUpdatedAt, intent.FieldDecidedAt, intent.FieldWithdrawnAt, intent.FieldFulfilledAt:
 			values[i] = new(sql.NullTime)
@@ -391,6 +408,20 @@ func (_m *Intent) assignValues(columns []string, values []any) error {
 				_m.DecidedBy = new(string)
 				*_m.DecidedBy = value.String
 			}
+		case intent.FieldWithdrawnBy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field withdrawn_by", values[i])
+			} else if value.Valid {
+				_m.WithdrawnBy = new(string)
+				*_m.WithdrawnBy = value.String
+			}
+		case intent.FieldFulfilmentRootID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field fulfilment_root_id", values[i])
+			} else if value.Valid {
+				_m.FulfilmentRootID = new(string)
+				*_m.FulfilmentRootID = value.String
+			}
 		case intent.FieldImportListID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field import_list_id", values[i])
@@ -446,6 +477,11 @@ func (_m *Intent) QueryRequester() *UserQuery {
 // QueryDecider queries the "decider" edge of the Intent entity.
 func (_m *Intent) QueryDecider() *UserQuery {
 	return NewIntentClient(_m.config).QueryDecider(_m)
+}
+
+// QueryWithdrawer queries the "withdrawer" edge of the Intent entity.
+func (_m *Intent) QueryWithdrawer() *UserQuery {
+	return NewIntentClient(_m.config).QueryWithdrawer(_m)
 }
 
 // QueryImportList queries the "import_list" edge of the Intent entity.
@@ -574,6 +610,16 @@ func (_m *Intent) String() string {
 	builder.WriteString(", ")
 	if v := _m.DecidedBy; v != nil {
 		builder.WriteString("decided_by=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.WithdrawnBy; v != nil {
+		builder.WriteString("withdrawn_by=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.FulfilmentRootID; v != nil {
+		builder.WriteString("fulfilment_root_id=")
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")

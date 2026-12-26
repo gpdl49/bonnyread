@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
 // Creation enforces the stored quotas and slot role lists, and the quota reads
@@ -44,13 +45,13 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		}
 		exceeded := func(p httpapi.Principal, target, limit, used int64) {
 			t.Helper()
-			before := c.UserRequest.Query().CountX(ctx)
+			before := c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx)
 			_, err := h.create(p, target)
 			var refused *requestProblem
 			if !errors.As(err, &refused) || refused.Code != "quota_exceeded" || *refused.quota.Usage.Limit != limit || refused.quota.Usage.Used != used {
 				t.Fatalf("creation over a quota of %d with %d used: %v", limit, used, err)
 			}
-			if c.UserRequest.Query().CountX(ctx) != before {
+			if c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx) != before {
 				t.Fatal("a refused request was stored")
 			}
 		}

@@ -12,7 +12,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 type intentFixture struct {
@@ -108,12 +107,6 @@ func TestEnsureIntentRejectsInvalidInput(t *testing.T) {
 			if err == nil {
 				t.Errorf("%s accepted", name)
 			}
-		}
-		// The CHECK constraint keeps user_request intents in user_requests.
-		_, err := f.store.Catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetStatus(intent.StatusPending).
-			SetTargetKey("i:1").SetItemID(f.movie.ID).SetSlotDefinitionID(f.movieSlot).Save(ctx)
-		if err == nil {
-			t.Error("user_request intent stored in intents")
 		}
 	})
 }
@@ -228,8 +221,8 @@ func TestTitlesWithoutActiveIntent(t *testing.T) {
 			t.Fatal("default slot not chosen")
 		}
 		// A season request keeps the series Title.
-		c.UserRequest.Create().SetRequestedBy("alice").SetSlotID(f.tvSlot).SetEntityID(f.season.ID).SetIncludeSpecials(false).
-			SetQuotaUnits(1).SetStatus(userrequest.StatusPending).ExecX(ctx)
+		c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("alice").SetSlotDefinitionID(f.tvSlot).SetEntityID(f.season.ID).SetTargetKey(library.EntityTargetKey(f.season.ID)).SetIncludeSpecials(false).
+			SetQuotaUnits(1).SetStatus(intent.StatusPending).ExecX(ctx)
 		ids, err := f.store.TitlesWithoutActiveIntent(ctx)
 		if err != nil || !slices.Equal(ids, []int64{orphan.ID}) {
 			t.Fatalf("no active intent = %v %v (want %d)", ids, err, orphan.ID)
@@ -237,7 +230,7 @@ func TestTitlesWithoutActiveIntent(t *testing.T) {
 		f.tx(t, func(tx *Tx) error {
 			return tx.TransitionIntent(ctx, manual.ID, library.StatusApproved, library.StatusWithdrawn, "", "", time.Now())
 		})
-		c.UserRequest.Update().SetStatus(userrequest.StatusDeclined).SetDecidedBy("alice").SetDecidedAt(time.Now()).ExecX(ctx)
+		c.Intent.Update().Where(intent.OriginEQ(intent.OriginUserRequest)).SetStatus(intent.StatusDeclined).SetDecidedBy("alice").SetDecidedAt(time.Now()).ExecX(ctx)
 		ids, err = f.store.TitlesWithoutActiveIntent(ctx)
 		if err != nil || !slices.Equal(ids, []int64{movieTitle.ID, orphan.ID, seriesTitle.ID}) {
 			t.Fatalf("after withdrawal = %v %v", ids, err)

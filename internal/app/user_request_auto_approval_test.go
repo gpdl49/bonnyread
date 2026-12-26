@@ -15,8 +15,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 func TestStagedRequestAutoApproval(t *testing.T) {
@@ -69,7 +69,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		}
 		// Everything that a creation can write.
 		state := func() [8]int {
-			return [8]int{c.UserRequest.Query().CountX(ctx), c.Operation.Query().CountX(ctx), c.Title.Query().CountX(ctx), c.TitleSlot.Query().CountX(ctx),
+			return [8]int{c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx), c.Operation.Query().CountX(ctx), c.Title.Query().CountX(ctx), c.TitleSlot.Query().CountX(ctx),
 				c.ItemSlot.Query().CountX(ctx), c.Follow.Query().CountX(ctx), c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx),
 				c.AuditEvent.Query().Where(auditevent.OutcomeEQ("ok")).CountX(ctx)}
 		}
@@ -168,7 +168,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		c.LibraryGroup.Create().SetID("tv").SetName("TV").SetNameFolded("tv").SaveX(ctx)
 		c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").SaveX(ctx)
 		status(as(grant("requester", "tv"), grant("member", "other")), "role elsewhere", one[3], wire.Pending)
-		if err := c.UserRequest.Update().Where(userrequest.StatusEQ("pending")).SetStatus("declined").SetDecidedBy("alice").SetDecidedAt(app.clock()).Exec(ctx); err != nil {
+		if err := c.Intent.Update().Where(intent.OriginEQ(intent.OriginUserRequest)).Where(intent.StatusEQ("pending")).SetStatus("declined").SetDecidedBy("alice").SetDecidedAt(app.clock()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		status(as(grant("requester", "other"), grant("member", "tv")), "role here", one[3], wire.Approved)

@@ -150,7 +150,7 @@ func TestPublishedRequestSurfaceOverHTTP(t *testing.T) {
 	denied := s.audits("ok") + s.audits("denied")
 	s.fails(s.send(owner, "POST", "/api/v1/requests", movieRequest), 422, "validation_failed")
 	s.fails(s.send(owner, "POST", "/api/v1/requests", strings.Replace(movieRequest, `"slotId":"films"`, `"slotId":"tv-hd"`, 1)), 404, "not_found")
-	if s.count("SELECT COUNT(*) FROM user_requests") != 0 || denied != audited+1 || s.audits("ok")+s.audits("denied") != denied {
+	if s.count("SELECT COUNT(*) FROM intents WHERE origin = 'user_request'") != 0 || denied != audited+1 || s.audits("ok")+s.audits("denied") != denied {
 		t.Fatal("a refused movie request stored a request, or was audited other than as one slot denial")
 	}
 

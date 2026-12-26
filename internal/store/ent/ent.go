@@ -105,7 +105,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/recycleentry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
@@ -136,7 +135,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
@@ -291,7 +289,6 @@ func checkColumn(t, c string) error {
 			recyclebinsettings.Table:       recyclebinsettings.ValidColumn,
 			recycleentry.Table:             recycleentry.ValidColumn,
 			releasedecision.Table:          releasedecision.ValidColumn,
-			requestchild.Table:             requestchild.ValidColumn,
 			requestquota.Table:             requestquota.ValidColumn,
 			roleassignment.Table:           roleassignment.ValidColumn,
 			rootfolder.Table:               rootfolder.ValidColumn,
@@ -322,7 +319,6 @@ func checkColumn(t, c string) error {
 			track.Table:                    track.ValidColumn,
 			unmappedfile.Table:             unmappedfile.ValidColumn,
 			user.Table:                     user.ValidColumn,
-			userrequest.Table:              userrequest.ValidColumn,
 			watchernode.Table:              watchernode.ValidColumn,
 		})
 	})

@@ -13,7 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
 // RetryUserRequest queues one job for an approved request whose fulfilment has
@@ -67,7 +67,7 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 			}
 			live := problem(409, "conflict", "This request still has a fulfilment job.")
 			switch {
-			case row.Status != userrequest.StatusApproved || row.FulfilledAt != nil:
+			case row.Status != intent.StatusApproved || row.FulfilledAt != nil:
 				return problem(409, "conflict", "Only an approved request that is not fulfilled can be retried.")
 			case view.fulfilment.State != wire.Stopped:
 				return live
@@ -80,8 +80,8 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 			}
 			// A new version, so that an ETag from before this retry stays stale
 			// even if the replacement job stops for the same reason.
-			n, err := tx.Catalog.UserRequest.Update().Where(userrequest.IDEQ(row.ID), userrequest.StatusEQ(userrequest.StatusApproved),
-				userrequest.FulfilledAtIsNil(), userrequest.FulfilmentRootIDEQ(*row.FulfilmentRootID)).SetUpdatedAt(time.Now().UTC()).Save(ctx)
+			n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(row.ID), intent.StatusEQ(intent.StatusApproved),
+				intent.FulfilledAtIsNil(), intent.FulfilmentRootIDEQ(*row.FulfilmentRootID)).SetUpdatedAt(time.Now().UTC()).Save(ctx)
 			if err != nil {
 				return err
 			}
@@ -95,7 +95,7 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 			if !queued {
 				return live
 			}
-			current, err := requestRecordQuery(tx.Catalog).Where(userrequest.IDEQ(row.ID)).Only(ctx)
+			current, err := requestRecordQuery(tx.Catalog).Where(intent.IDEQ(row.ID)).Only(ctx)
 			if err != nil {
 				return err
 			}
@@ -128,7 +128,7 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 // checkRequestRetry reads whether a job could fulfil the request now or by
 // waiting, and returns the reason to report until it runs. It refuses what only
 // a change to the library or catalog resolves. The job checks everything again.
-func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.UserRequest) (wire.RequestFulfilmentReason, error) {
+func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.Intent) (wire.RequestFulfilmentReason, error) {
 	reason := wire.Queued
 	var waiting *deferredFulfilment
 	_, plan, err := storedTVRequestPlan(ctx, tx, row)
@@ -138,7 +138,7 @@ func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.UserRequest) 
 		if targetErr != nil {
 			return "", targetErr
 		}
-		reason, plan, err = waiting.reason, &tvRequestPlan{SeriesID: requestSeriesID(target), SlotID: row.SlotID}, nil
+		reason, plan, err = waiting.reason, &tvRequestPlan{SeriesID: requestSeriesID(target), SlotID: row.SlotDefinitionID}, nil
 	}
 	if err != nil {
 		return "", requestFulfilmentProblem(err)

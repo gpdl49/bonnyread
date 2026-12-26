@@ -319,6 +319,34 @@ func (_c *IntentCreate) SetNillableDecidedBy(v *string) *IntentCreate {
 	return _c
 }
 
+// SetWithdrawnBy sets the "withdrawn_by" field.
+func (_c *IntentCreate) SetWithdrawnBy(v string) *IntentCreate {
+	_c.mutation.SetWithdrawnBy(v)
+	return _c
+}
+
+// SetNillableWithdrawnBy sets the "withdrawn_by" field if the given value is not nil.
+func (_c *IntentCreate) SetNillableWithdrawnBy(v *string) *IntentCreate {
+	if v != nil {
+		_c.SetWithdrawnBy(*v)
+	}
+	return _c
+}
+
+// SetFulfilmentRootID sets the "fulfilment_root_id" field.
+func (_c *IntentCreate) SetFulfilmentRootID(v string) *IntentCreate {
+	_c.mutation.SetFulfilmentRootID(v)
+	return _c
+}
+
+// SetNillableFulfilmentRootID sets the "fulfilment_root_id" field if the given value is not nil.
+func (_c *IntentCreate) SetNillableFulfilmentRootID(v *string) *IntentCreate {
+	if v != nil {
+		_c.SetFulfilmentRootID(*v)
+	}
+	return _c
+}
+
 // SetImportListID sets the "import_list_id" field.
 func (_c *IntentCreate) SetImportListID(v int64) *IntentCreate {
 	_c.mutation.SetImportListID(v)
@@ -437,6 +465,25 @@ func (_c *IntentCreate) SetNillableDeciderID(id *string) *IntentCreate {
 // SetDecider sets the "decider" edge to the User entity.
 func (_c *IntentCreate) SetDecider(v *User) *IntentCreate {
 	return _c.SetDeciderID(v.ID)
+}
+
+// SetWithdrawerID sets the "withdrawer" edge to the User entity by ID.
+func (_c *IntentCreate) SetWithdrawerID(id string) *IntentCreate {
+	_c.mutation.SetWithdrawerID(id)
+	return _c
+}
+
+// SetNillableWithdrawerID sets the "withdrawer" edge to the User entity by ID if the given value is not nil.
+func (_c *IntentCreate) SetNillableWithdrawerID(id *string) *IntentCreate {
+	if id != nil {
+		_c = _c.SetWithdrawerID(*id)
+	}
+	return _c
+}
+
+// SetWithdrawer sets the "withdrawer" edge to the User entity.
+func (_c *IntentCreate) SetWithdrawer(v *User) *IntentCreate {
+	return _c.SetWithdrawerID(v.ID)
 }
 
 // SetImportList sets the "import_list" edge to the ImportList entity.
@@ -692,6 +739,10 @@ func (_c *IntentCreate) createSpec() (*Intent, *sqlgraph.CreateSpec) {
 		_spec.SetField(intent.FieldFulfilledAt, field.TypeTime, value)
 		_node.FulfilledAt = &value
 	}
+	if value, ok := _c.mutation.FulfilmentRootID(); ok {
+		_spec.SetField(intent.FieldFulfilmentRootID, field.TypeString, value)
+		_node.FulfilmentRootID = &value
+	}
 	if nodes := _c.mutation.TargetEntityIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -792,6 +843,23 @@ func (_c *IntentCreate) createSpec() (*Intent, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.DecidedBy = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.WithdrawerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   intent.WithdrawerTable,
+			Columns: []string{intent.WithdrawerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.WithdrawnBy = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.ImportListIDs(); len(nodes) > 0 {

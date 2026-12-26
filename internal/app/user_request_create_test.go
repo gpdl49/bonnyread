@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/library"
+
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
@@ -18,8 +20,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 func TestStagedRequestCreationAndFulfilment(t *testing.T) {
@@ -110,13 +112,13 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 		conforms("UserRequest", res.Body)
 		return *res.Body
 	}
-	row := func(id string) *ent.UserRequest {
+	row := func(id string) *ent.Intent {
 		t.Helper()
 		n, err := strconv.ParseInt(id, 10, 64)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return c.UserRequest.GetX(ctx, n)
+		return c.Intent.GetX(ctx, n)
 	}
 	audits := func(op string) []*ent.AuditEvent {
 		return c.AuditEvent.Query().Where(auditevent.OperationIDEQ(op), auditevent.OutcomeEQ(auditevent.OutcomeOk)).Order(auditevent.ByAt(), auditevent.ByID()).AllX(ctx)
@@ -168,7 +170,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 			t.Fatalf("%s: %+v %v, want %s", tc.name, res, err, tc.code)
 		}
 	}
-	if c.UserRequest.Query().CountX(ctx) != 0 || c.Operation.Query().CountX(ctx) != 0 || len(audits("createUserRequest")) != 0 {
+	if c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx) != 0 || c.Operation.Query().CountX(ctx) != 0 || len(audits("createUserRequest")) != 0 {
 		t.Fatal("refused creation left rows")
 	}
 	broken := alice
@@ -194,7 +196,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 		}
 	}
 	a := *results[0].Body
-	if fresh != 1 || c.UserRequest.Query().CountX(ctx) != 1 || len(audits("createUserRequest")) != 1 {
+	if fresh != 1 || c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx) != 1 || len(audits("createUserRequest")) != 1 {
 		t.Fatalf("%d fresh submissions", fresh)
 	}
 	if a.Status != wire.Pending || a.QuotaUnits != 1 || a.RequestedBy != "alice" || *a.Preset != all || *a.SearchOnFulfil || *a.IgnoreQuota {
@@ -263,7 +265,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	other := "films"
 	fails(errorOf(approve(mod, b.Id, "no", &wire.ApproveRequest{SlotId: &other})), "conflict")
 	// Rows without stored choices fail closed.
-	old := c.UserRequest.Create().SetRequestedBy("dave").SetEntityID(seasons[2]).SetSlotID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+	old := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("dave").SetEntityID(seasons[2]).SetTargetKey(library.EntityTargetKey(seasons[2])).SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 	fails(errorOf(approve(mod, str(old.ID), "no", nil)), "conflict")
 	unfulfilled(str(old.ID))
 	// A conflicting Follow on the last season rolls back the earlier ones.
@@ -322,7 +324,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	fails(errorOf(create(as("carol", "requester", "other"), "grouped", request(long, longSeasons[1]))), "not_found")
 	fails(errorOf(approve(as("mod", "manager", "other"), g.Id, "g", nil)), "not_found")
 	ok(approve(as("mod", "manager", "tv"), g.Id, "g", nil))
-	if changes() != before+24 || c.UserRequest.Query().Where(userrequest.StatusEQ("approved"), userrequest.FulfilledAtIsNil()).CountX(ctx) != 0 {
+	if changes() != before+24 || c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).Where(intent.StatusEQ("approved"), intent.FulfilledAtIsNil()).CountX(ctx) != 0 {
 		t.Fatal("scoped approval repeated monitoring or lacks its fulfilment time")
 	}
 }

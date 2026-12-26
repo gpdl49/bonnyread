@@ -29,7 +29,7 @@ func titleIntents(t *testing.T, db *Store, owner *ent.Title) []*ent.Intent {
 // Every TV add path records an Intent for the Title it creates (DOM-052,
 // DOM-065): a manual placement in its slot, a series type choice and a bare
 // Title in the default TV slot. A placement made for a user request leaves the
-// Intent to user_requests.
+// Intent to the request.
 func TestTVAddPathsRecordIntents(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
 		ctx := t.Context()

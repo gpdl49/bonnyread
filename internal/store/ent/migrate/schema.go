@@ -1738,12 +1738,14 @@ var (
 		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
 		{Name: "withdrawn_at", Type: field.TypeTime, Nullable: true},
 		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "fulfilment_root_id", Type: field.TypeString, Nullable: true},
 		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "slot_definition_id", Type: field.TypeString},
 		{Name: "title_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "requested_by", Type: field.TypeString, Nullable: true},
 		{Name: "decided_by", Type: field.TypeString, Nullable: true},
+		{Name: "withdrawn_by", Type: field.TypeString, Nullable: true},
 		{Name: "import_list_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "follow_id", Type: field.TypeInt64, Nullable: true},
 	}
@@ -1755,49 +1757,55 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "intents_entities_target_entity",
-				Columns:    []*schema.Column{IntentsColumns[18]},
+				Columns:    []*schema.Column{IntentsColumns[19]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_items_target_item",
-				Columns:    []*schema.Column{IntentsColumns[19]},
+				Columns:    []*schema.Column{IntentsColumns[20]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{IntentsColumns[20]},
+				Columns:    []*schema.Column{IntentsColumns[21]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "intents_titles_title",
-				Columns:    []*schema.Column{IntentsColumns[21]},
+				Columns:    []*schema.Column{IntentsColumns[22]},
 				RefColumns: []*schema.Column{TitlesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "intents_users_requester",
-				Columns:    []*schema.Column{IntentsColumns[22]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
-				Symbol:     "intents_users_decider",
 				Columns:    []*schema.Column{IntentsColumns[23]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "intents_import_lists_import_list",
+				Symbol:     "intents_users_decider",
 				Columns:    []*schema.Column{IntentsColumns[24]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "intents_users_withdrawer",
+				Columns:    []*schema.Column{IntentsColumns[25]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "intents_import_lists_import_list",
+				Columns:    []*schema.Column{IntentsColumns[26]},
 				RefColumns: []*schema.Column{ImportListsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "intents_follows_follow",
-				Columns:    []*schema.Column{IntentsColumns[25]},
+				Columns:    []*schema.Column{IntentsColumns[27]},
 				RefColumns: []*schema.Column{FollowsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1806,22 +1814,22 @@ var (
 			{
 				Name:    "intent_target_key_slot_definition_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[5], IntentsColumns[20], IntentsColumns[4]},
+				Columns: []*schema.Column{IntentsColumns[5], IntentsColumns[21], IntentsColumns[4]},
 			},
 			{
 				Name:    "intent_title_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[21], IntentsColumns[4]},
+				Columns: []*schema.Column{IntentsColumns[22], IntentsColumns[4]},
 			},
 			{
 				Name:    "intent_requested_by_origin_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{IntentsColumns[22], IntentsColumns[3], IntentsColumns[1]},
+				Columns: []*schema.Column{IntentsColumns[23], IntentsColumns[3], IntentsColumns[1]},
 			},
 			{
 				Name:    "intent_import_list_id_target_key_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{IntentsColumns[24], IntentsColumns[5], IntentsColumns[20]},
+				Columns: []*schema.Column{IntentsColumns[26], IntentsColumns[5], IntentsColumns[21]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "import_list_id IS NOT NULL",
 				},
@@ -3233,39 +3241,6 @@ var (
 			},
 		},
 	}
-	// RequestChildrenColumns holds the columns for the "request_children" table.
-	RequestChildrenColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt64, Increment: true},
-		{Name: "request_id", Type: field.TypeInt64},
-		{Name: "entity_id", Type: field.TypeInt64},
-	}
-	// RequestChildrenTable holds the schema information for the "request_children" table.
-	RequestChildrenTable = &schema.Table{
-		Name:       "request_children",
-		Columns:    RequestChildrenColumns,
-		PrimaryKey: []*schema.Column{RequestChildrenColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "request_children_user_requests_request",
-				Columns:    []*schema.Column{RequestChildrenColumns[1]},
-				RefColumns: []*schema.Column{UserRequestsColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-			{
-				Symbol:     "request_children_entities_entity",
-				Columns:    []*schema.Column{RequestChildrenColumns[2]},
-				RefColumns: []*schema.Column{EntitiesColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "requestchild_request_id_entity_id",
-				Unique:  true,
-				Columns: []*schema.Column{RequestChildrenColumns[1], RequestChildrenColumns[2]},
-			},
-		},
-	}
 	// RequestQuotaColumns holds the columns for the "request_quota" table.
 	RequestQuotaColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -4280,80 +4255,6 @@ var (
 		Columns:    UsersColumns,
 		PrimaryKey: []*schema.Column{UsersColumns[0]},
 	}
-	// UserRequestsColumns holds the columns for the "user_requests" table.
-	UserRequestsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt64, Increment: true},
-		{Name: "created_at", Type: field.TypeTime},
-		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "include_specials", Type: field.TypeBool},
-		{Name: "quota_units", Type: field.TypeInt64},
-		{Name: "ignore_quota", Type: field.TypeBool, Default: false},
-		{Name: "preset", Type: field.TypeEnum, Nullable: true, Enums: []string{"all"}},
-		{Name: "search_on_fulfil", Type: field.TypeBool, Nullable: true},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "approved", "declined", "withdrawn"}},
-		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
-		{Name: "decline_reason", Type: field.TypeString, Nullable: true},
-		{Name: "withdrawn_at", Type: field.TypeTime, Nullable: true},
-		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
-		{Name: "fulfilment_root_id", Type: field.TypeString, Nullable: true},
-		{Name: "requested_by", Type: field.TypeString},
-		{Name: "slot_id", Type: field.TypeString},
-		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
-		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
-		{Name: "decided_by", Type: field.TypeString, Nullable: true},
-		{Name: "withdrawn_by", Type: field.TypeString, Nullable: true},
-	}
-	// UserRequestsTable holds the schema information for the "user_requests" table.
-	UserRequestsTable = &schema.Table{
-		Name:       "user_requests",
-		Columns:    UserRequestsColumns,
-		PrimaryKey: []*schema.Column{UserRequestsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "user_requests_users_requester",
-				Columns:    []*schema.Column{UserRequestsColumns[14]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-			{
-				Symbol:     "user_requests_slot_definitions_slot",
-				Columns:    []*schema.Column{UserRequestsColumns[15]},
-				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-			{
-				Symbol:     "user_requests_entities_entity",
-				Columns:    []*schema.Column{UserRequestsColumns[16]},
-				RefColumns: []*schema.Column{EntitiesColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-			{
-				Symbol:     "user_requests_items_item",
-				Columns:    []*schema.Column{UserRequestsColumns[17]},
-				RefColumns: []*schema.Column{ItemsColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-			{
-				Symbol:     "user_requests_users_decider",
-				Columns:    []*schema.Column{UserRequestsColumns[18]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-			{
-				Symbol:     "user_requests_users_withdrawer",
-				Columns:    []*schema.Column{UserRequestsColumns[19]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "userrequest_requested_by_created_at",
-				Unique:  false,
-				Columns: []*schema.Column{UserRequestsColumns[14], UserRequestsColumns[1]},
-			},
-		},
-	}
 	// WatcherNodesColumns holds the columns for the "watcher_nodes" table.
 	WatcherNodesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -4460,7 +4361,6 @@ var (
 		RecycleBinSettingsTable,
 		RecycleEntriesTable,
 		ReleaseDecisionsTable,
-		RequestChildrenTable,
 		RequestQuotaTable,
 		RoleAssignmentsTable,
 		RootFoldersTable,
@@ -4491,7 +4391,6 @@ var (
 		TracksTable,
 		UnmappedFilesTable,
 		UsersTable,
-		UserRequestsTable,
 		WatcherNodesTable,
 	}
 )
@@ -4590,14 +4489,14 @@ func init() {
 	IntentsTable.ForeignKeys[3].RefTable = TitlesTable
 	IntentsTable.ForeignKeys[4].RefTable = UsersTable
 	IntentsTable.ForeignKeys[5].RefTable = UsersTable
-	IntentsTable.ForeignKeys[6].RefTable = ImportListsTable
-	IntentsTable.ForeignKeys[7].RefTable = FollowsTable
+	IntentsTable.ForeignKeys[6].RefTable = UsersTable
+	IntentsTable.ForeignKeys[7].RefTable = ImportListsTable
+	IntentsTable.ForeignKeys[8].RefTable = FollowsTable
 	IntentsTable.Annotation = &entsql.Annotation{}
 	IntentsTable.Annotation.Checks = map[string]string{
 		"intent_decline":      "(decline_reason IS NULL OR status = 'declined')",
 		"intent_fulfilled":    "(fulfilled_at IS NULL OR status IN ('approved','withdrawn'))",
 		"intent_list_entry":   "(origin NOT IN ('import_list','watchlist') OR list_entry_ref IS NOT NULL)",
-		"intent_origin":       "origin <> 'user_request'",
 		"intent_quota_units":  "quota_units >= 0",
 		"intent_target":       "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
 		"intent_withdrawn_at": "((status = 'withdrawn') = (withdrawn_at IS NOT NULL))",
@@ -4649,11 +4548,6 @@ func init() {
 	RateLimitUsageTable.ForeignKeys[0].RefTable = RateLimitKeyTable
 	RateLimitUsageTable.Annotation = &entsql.Annotation{
 		Table: "rate_limit_usage",
-	}
-	RequestChildrenTable.ForeignKeys[0].RefTable = UserRequestsTable
-	RequestChildrenTable.ForeignKeys[1].RefTable = EntitiesTable
-	RequestChildrenTable.Annotation = &entsql.Annotation{
-		Table: "request_children",
 	}
 	RequestQuotaTable.ForeignKeys[0].RefTable = UsersTable
 	RequestQuotaTable.Annotation = &entsql.Annotation{}
@@ -4708,16 +4602,4 @@ func init() {
 	TitleSlotsTable.ForeignKeys[3].RefTable = NamingSchemesTable
 	TracksTable.ForeignKeys[0].RefTable = EditionsTable
 	TracksTable.ForeignKeys[1].RefTable = EntitiesTable
-	UserRequestsTable.ForeignKeys[0].RefTable = UsersTable
-	UserRequestsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
-	UserRequestsTable.ForeignKeys[2].RefTable = EntitiesTable
-	UserRequestsTable.ForeignKeys[3].RefTable = ItemsTable
-	UserRequestsTable.ForeignKeys[4].RefTable = UsersTable
-	UserRequestsTable.ForeignKeys[5].RefTable = UsersTable
-	UserRequestsTable.Annotation = &entsql.Annotation{}
-	UserRequestsTable.Annotation.Checks = map[string]string{
-		"request_attribution": "((decided_by IS NULL) = (decided_at IS NULL) AND (withdrawn_by IS NULL) = (withdrawn_at IS NULL) AND ((status = 'pending' AND decided_by IS NULL AND withdrawn_by IS NULL) OR (status IN ('approved','declined') AND decided_by IS NOT NULL AND withdrawn_by IS NULL) OR (status = 'withdrawn' AND withdrawn_by IS NOT NULL)))",
-		"request_target":      "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
-		"request_units":       "quota_units >= 0",
-	}
 }

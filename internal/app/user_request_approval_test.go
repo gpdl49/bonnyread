@@ -4,6 +4,9 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/library"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 
@@ -22,16 +25,16 @@ func TestStagedRequestApproval(t *testing.T) {
 			c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("member").SaveX(ctx)
 		}
 		// Existing episode requests predate the season-unit quota check at creation.
-		newRequest := func(actor string) *ent.UserRequest {
-			row := c.UserRequest.Create().SetRequestedBy(actor).SetItemID(f.info.ID).
-				SetSlotID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
-			return c.UserRequest.GetX(ctx, row.ID)
+		newRequest := func(actor string) *ent.Intent {
+			row := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy(actor).SetItemID(f.info.ID).SetTargetKey(library.ItemTargetKey(f.info.ID)).
+				SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
+			return c.Intent.GetX(ctx, row.ID)
 		}
 		a, b := newRequest("alice"), newRequest("bob")
 		moderator := draftRequestPrincipal(&ent.RoleAssignment{Role: "manager"})
 		moderator.CredentialKind = httpapi.CredentialSession
 		acting := httpapi.WithPrincipal(ctx, moderator)
-		id := func(row *ent.UserRequest) string { return strconv.FormatInt(row.ID, 10) }
+		id := func(row *ent.Intent) string { return strconv.FormatInt(row.ID, 10) }
 		ap := wire.ApproveUserRequestParams{IfMatch: requestTag(a), IdempotencyKey: "approve-a"}
 		bp := wire.ApproveUserRequestParams{IfMatch: requestTag(b), IdempotencyKey: "approve-b"}
 		c.ItemSlot.UpdateOneID(f.slot.ID).SetMonitored(false).SetCoverage("partial").SaveX(ctx)
@@ -39,7 +42,7 @@ func TestStagedRequestApproval(t *testing.T) {
 		before := countChanges()
 		noEffects := func() {
 			t.Helper()
-			row := c.UserRequest.GetX(ctx, a.ID)
+			row := c.Intent.GetX(ctx, a.ID)
 			if row.Status != "pending" || row.DecidedBy != nil || row.FulfilledAt != nil || c.ItemSlot.GetX(ctx, f.slot.ID).Monitored || countChanges() != before {
 				t.Fatalf("failed approval left effects: %+v", row)
 			}
@@ -83,9 +86,9 @@ func TestStagedRequestApproval(t *testing.T) {
 		if err != nil || second.Body.RequestedBy != "bob" || second.Replayed {
 			t.Fatalf("overlap: %+v %v", second, err)
 		}
-		for _, r := range []*ent.UserRequest{a, b} {
-			saved := c.UserRequest.GetX(ctx, r.ID)
-			if saved.FulfilledAt == nil || saved.Status != "approved" || saved.RequestedBy != r.RequestedBy {
+		for _, r := range []*ent.Intent{a, b} {
+			saved := c.Intent.GetX(ctx, r.ID)
+			if saved.FulfilledAt == nil || saved.Status != "approved" || *saved.RequestedBy != *r.RequestedBy {
 				t.Fatalf("missing fulfilment: %+v", saved)
 			}
 		}
@@ -93,7 +96,7 @@ func TestStagedRequestApproval(t *testing.T) {
 			t.Fatal(err)
 		}
 		replay, err := app.ApproveUserRequest(acting, id(a), ap, nil)
-		if err != nil || !replay.Replayed || replay.ETag != first.ETag || replay.Body.Status != wire.Approved || c.UserRequest.GetX(ctx, a.ID).Status != "withdrawn" {
+		if err != nil || !replay.Replayed || replay.ETag != first.ETag || replay.Body.Status != wire.Approved || c.Intent.GetX(ctx, a.ID).Status != "withdrawn" {
 			t.Fatalf("replay: %+v %v", replay, err)
 		}
 		if got, err := app.ApproveUserRequest(httpapi.WithPrincipal(ctx, hidden), id(a), ap, nil); requestProblemCode(t, err) != "not_found" || got.Body != nil {

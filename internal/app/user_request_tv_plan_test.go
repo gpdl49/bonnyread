@@ -7,6 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
 func TestTVRequestPlan(t *testing.T) {
@@ -103,7 +104,7 @@ func testTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	c.Item.UpdateOneID(first.EpisodeIDs[1]).SetContainerID(first.SeasonID).SaveX(ctx)
 	c.Item.UpdateOneID(first.EpisodeIDs[0]).SetCatalogState("stub").SaveX(ctx)
 	reject(series.ID, nil, "all")
-	if c.Title.Query().CountX(ctx) != 1 || c.TitleSlot.Query().CountX(ctx) != 1 || c.ItemSlot.Query().CountX(ctx) != 1 || c.TVSearch.Query().CountX(ctx) != 0 || c.UserRequest.Query().CountX(ctx) != 0 {
+	if c.Title.Query().CountX(ctx) != 1 || c.TitleSlot.Query().CountX(ctx) != 1 || c.ItemSlot.Query().CountX(ctx) != 1 || c.TVSearch.Query().CountX(ctx) != 0 || c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx) != 0 {
 		t.Fatal("planning changed library or request state")
 	}
 }

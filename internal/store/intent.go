@@ -252,17 +252,16 @@ func (tx *Tx) TransitionIntent(ctx context.Context, id int64, from, to library.S
 	return nil
 }
 
-// requestTargetsTitle matches a user_requests row r whose target lies under
-// Title t: the Title's node, one of its seasons, or one of their episodes.
-const requestTargetsTitle = `(r.item_id = t.item_id OR r.entity_id = t.entity_id
+// intentTargetsTitle matches an intents row r whose target lies under Title
+// t: the Title's node, one of its seasons, or one of their episodes. Requests
+// name a season or episode without a title_id.
+const intentTargetsTitle = `(r.title_id = t.id OR r.item_id = t.item_id OR r.entity_id = t.entity_id
 	OR r.entity_id IN (SELECT e.id FROM entities e WHERE e.parent_id = t.entity_id)
 	OR r.item_id IN (SELECT i.id FROM items i JOIN entities season ON season.id = i.container_id WHERE season.parent_id = t.entity_id))`
 
 // titleHasActiveIntent is true for a Title t with a pending or approved
-// Intent, in intents or as a user_request (DOM-052).
-const titleHasActiveIntent = `(EXISTS (SELECT 1 FROM intents i WHERE i.status IN ('pending','approved')
-		AND (i.title_id = t.id OR i.entity_id = t.entity_id OR i.item_id = t.item_id))
-	OR EXISTS (SELECT 1 FROM user_requests r WHERE r.status IN ('pending','approved') AND ` + requestTargetsTitle + `))`
+// Intent (DOM-052).
+const titleHasActiveIntent = `EXISTS (SELECT 1 FROM intents r WHERE r.status IN ('pending','approved') AND ` + intentTargetsTitle + `)`
 
 // TitlesWithoutActiveIntent returns the IDs of Titles with no pending or
 // approved Intent: the derived "no active intent" filter of DOM-052, which
@@ -291,10 +290,12 @@ func (store *Store) TitlesWithoutActiveIntent(ctx context.Context) ([]int64, err
 	return TitlesWithoutActiveIntent(ctx, store.State.DB, store.IsPostgres())
 }
 
-// TitleIntents returns every Intent of a Title, oldest first, including those
+// TitleIntents returns every non-request Intent of a Title, oldest first, including those
 // recorded before the Title existed for its target.
 func (tx *Tx) TitleIntents(ctx context.Context, owner *ent.Title) ([]*ent.Intent, error) {
-	q := tx.Catalog.Intent.Query()
+	// Requests are listed by activeTitleRequests, which also covers seasons
+	// and episodes.
+	q := tx.Catalog.Intent.Query().Where(intent.Not(IsRequest))
 	switch {
 	case owner.EntityID != nil:
 		q.Where(intent.Or(intent.TitleIDEQ(owner.ID), intent.EntityIDEQ(*owner.EntityID)))

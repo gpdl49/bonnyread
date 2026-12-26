@@ -15,10 +15,9 @@ import (
 // to DOM-072). Every add path writes one, and every Title has at least one
 // (DOM-052).
 //
-// Intents with origin user_request live in user_requests (UserRequest), which
-// predates this table and keeps the request API and its quota accounting. The
-// origin value is reserved here, and the CHECK refuses it until the two are
-// folded together (docs/spec/02-domain-model.md CONFORMANCE note).
+// Requests are Intents with origin user_request (IAM glossary "Request"). They
+// leave title_id empty: a request names its target, and removing a Title
+// withdraws its requests instead of deleting them (DOM-055).
 type Intent struct{ ent.Schema }
 
 func (Intent) Fields() []ent.Field {
@@ -48,6 +47,11 @@ func (Intent) Fields() []ent.Field {
 		field.Int64("title_id").Optional().Nillable(),
 		field.String("requested_by").Optional().Nillable(),
 		field.String("decided_by").Optional().Nillable(),
+		// Who withdrew the intent; a list retraction leaves it empty.
+		field.String("withdrawn_by").Optional().Nillable(),
+		// The root folder that approval chose for a request whose fulfilment
+		// waits for the durable job (DOM-068).
+		field.String("fulfilment_root_id").Optional().Nillable(),
 		field.Int64("import_list_id").Optional().Nillable(),
 		field.Int64("follow_id").Optional().Nillable(),
 	)
@@ -62,6 +66,7 @@ func (Intent) Edges() []ent.Edge {
 		edge.To("title", Title.Type).Field("title_id").Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("requester", User.Type).Field("requested_by").Unique().Annotations(entsql.OnDelete(entsql.SetNull)),
 		edge.To("decider", User.Type).Field("decided_by").Unique().Annotations(entsql.OnDelete(entsql.SetNull)),
+		edge.To("withdrawer", User.Type).Field("withdrawn_by").Unique().Annotations(entsql.OnDelete(entsql.SetNull)),
 		edge.To("import_list", ImportList.Type).Field("import_list_id").Unique().Annotations(entsql.OnDelete(entsql.SetNull)),
 		edge.To("follow", Follow.Type).Field("follow_id").Unique().Annotations(entsql.OnDelete(entsql.SetNull)),
 		edge.From("scope", IntentScope.Type).Ref("intent"),
@@ -81,7 +86,6 @@ func (Intent) Indexes() []ent.Index {
 func (Intent) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{entsql.Checks(map[string]string{
 		"intent_target":       exactlyOneCatalogOwner,
-		"intent_origin":       "origin <> 'user_request'",
 		"intent_list_entry":   "(origin NOT IN ('import_list','watchlist') OR list_entry_ref IS NOT NULL)",
 		"intent_fulfilled":    "(fulfilled_at IS NULL OR status IN ('approved','withdrawn'))",
 		"intent_decline":      "(decline_reason IS NULL OR status = 'declined')",

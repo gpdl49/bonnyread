@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/library"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -23,10 +25,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 // fulfilHarness drives deferred requests through a real queue. A job's first
@@ -102,8 +104,8 @@ func (h *fulfilHarness) request(target int64) int64 {
 	return id
 }
 
-func (h *fulfilHarness) row(id int64) *ent.UserRequest {
-	return h.catalog().UserRequest.GetX(h.t.Context(), id)
+func (h *fulfilHarness) row(id int64) *ent.Intent {
+	return h.catalog().Intent.GetX(h.t.Context(), id)
 }
 
 func (h *fulfilHarness) read(id int64) RequestResult {
@@ -203,7 +205,7 @@ func (h *fulfilHarness) await(id int64, last *time.Time, want rivertype.JobState
 func (h *fulfilHarness) effects() [6]int {
 	ctx, c := h.t.Context(), h.catalog()
 	return [6]int{c.Title.Query().CountX(ctx), c.TitleSlot.Query().CountX(ctx), c.ItemSlot.Query().CountX(ctx), c.Follow.Query().CountX(ctx),
-		c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx), c.UserRequest.Query().Where(userrequest.FulfilledAtNotNil()).CountX(ctx)}
+		c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx), c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).Where(intent.FulfilledAtNotNil()).CountX(ctx)}
 }
 
 func (h *fulfilHarness) unchanged(want [6]int) {
@@ -364,8 +366,8 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 			}
 		}
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
-		uhd := c.UserRequest.Create().SetRequestedBy("alice").SetEntityID(four[0]).SetSlotID("tv-uhd").SetIncludeSpecials(false).SetQuotaUnits(2).
-			SetPreset(userrequest.PresetAll).SetSearchOnFulfil(false).SetStatus("pending").SaveX(ctx)
+		uhd := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("alice").SetEntityID(four[0]).SetTargetKey(library.EntityTargetKey(four[0])).SetSlotDefinitionID("tv-uhd").SetIncludeSpecials(false).SetQuotaUnits(2).
+			SetPreset(intent.PresetAll).SetSearchOnFulfil(false).SetStatus("pending").SaveX(ctx)
 		h.refused(uhd.ID)
 
 		if c.TVSearch.Query().CountX(ctx) != 0 || c.Download.Query().CountX(ctx) != 0 {
@@ -475,7 +477,7 @@ func TestDeferredRequestRestart(t *testing.T) {
 		h.unchanged(before)
 
 		// The dead process's attempt cannot write, even if the stamp were absent.
-		h.catalog().UserRequest.UpdateOneID(id).ClearFulfilledAt().ExecX(ctx)
+		h.catalog().Intent.UpdateOneID(id).ClearFulfilledAt().ExecX(ctx)
 		before[5]--
 		if err := (&requestFulfilWorker{app: h.core}).Work(ctx, late); !errors.Is(err, store.ErrStaleClaim) {
 			t.Fatalf("late attempt: %v", err)
