@@ -18,7 +18,10 @@ on:
   pull_request:
     paths: *paths
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  # Pull requests cancel superseded runs. Main shares one group without
+  # cancelling: a running main job always finishes, and newer merges collapse
+  # into one pending run, so each run covers every commit since the last one.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
