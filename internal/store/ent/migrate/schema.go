@@ -360,7 +360,8 @@ var (
 		{Name: "quality", Type: field.TypeString, Default: ""},
 		{Name: "source", Type: field.TypeEnum, Nullable: true, Enums: []string{"import", "reindex", "library_import", "rescan"}},
 		{Name: "candidate_id", Type: field.TypeString, Nullable: true},
-		{Name: "transfer", Type: field.TypeEnum, Nullable: true, Enums: []string{"in_place"}},
+		{Name: "transfer", Type: field.TypeEnum, Nullable: true, Enums: []string{"in_place", "rename", "reflink", "hardlink", "copy"}},
+		{Name: "transfer_source_key", Type: field.TypeString, Nullable: true},
 		{Name: "download_id", Type: field.TypeString, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString},
 		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
@@ -373,13 +374,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "catalog_files_root_folders_root_folder",
-				Columns:    []*schema.Column{CatalogFilesColumns[19]},
+				Columns:    []*schema.Column{CatalogFilesColumns[20]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "catalog_files_title_slots_title_slot",
-				Columns:    []*schema.Column{CatalogFilesColumns[20]},
+				Columns:    []*schema.Column{CatalogFilesColumns[21]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -388,12 +389,12 @@ var (
 			{
 				Name:    "catalogfile_root_folder_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{CatalogFilesColumns[19], CatalogFilesColumns[3]},
+				Columns: []*schema.Column{CatalogFilesColumns[20], CatalogFilesColumns[3]},
 			},
 			{
 				Name:    "catalogfile_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{CatalogFilesColumns[20]},
+				Columns: []*schema.Column{CatalogFilesColumns[21]},
 			},
 			{
 				Name:    "catalogfile_file_key",
@@ -403,7 +404,7 @@ var (
 			{
 				Name:    "catalogfile_download_id",
 				Unique:  false,
-				Columns: []*schema.Column{CatalogFilesColumns[18]},
+				Columns: []*schema.Column{CatalogFilesColumns[19]},
 			},
 		},
 	}

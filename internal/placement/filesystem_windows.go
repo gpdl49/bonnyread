@@ -308,3 +308,7 @@ func AvailableBytes(root *os.Root) (*int64, error) {
 	})
 	return free, err
 }
+
+// fileKey is empty: os.FileInfo carries no file ID on Windows, as in
+// libraryscan.
+func fileKey(os.FileInfo) string { return "" }

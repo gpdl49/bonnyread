@@ -130,6 +130,11 @@ func CandidateID(v string) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldCandidateID, v))
 }
 
+// TransferSourceKey applies equality check predicate on the "transfer_source_key" field. It's identical to TransferSourceKeyEQ.
+func TransferSourceKey(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldTransferSourceKey, v))
+}
+
 // DownloadID applies equality check predicate on the "download_id" field. It's identical to DownloadIDEQ.
 func DownloadID(v string) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldDownloadID, v))
@@ -1078,6 +1083,81 @@ func TransferIsNil() predicate.CatalogFile {
 // TransferNotNil applies the NotNil predicate on the "transfer" field.
 func TransferNotNil() predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldNotNull(FieldTransfer))
+}
+
+// TransferSourceKeyEQ applies the EQ predicate on the "transfer_source_key" field.
+func TransferSourceKeyEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyNEQ applies the NEQ predicate on the "transfer_source_key" field.
+func TransferSourceKeyNEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyIn applies the In predicate on the "transfer_source_key" field.
+func TransferSourceKeyIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldTransferSourceKey, vs...))
+}
+
+// TransferSourceKeyNotIn applies the NotIn predicate on the "transfer_source_key" field.
+func TransferSourceKeyNotIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldTransferSourceKey, vs...))
+}
+
+// TransferSourceKeyGT applies the GT predicate on the "transfer_source_key" field.
+func TransferSourceKeyGT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyGTE applies the GTE predicate on the "transfer_source_key" field.
+func TransferSourceKeyGTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyLT applies the LT predicate on the "transfer_source_key" field.
+func TransferSourceKeyLT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyLTE applies the LTE predicate on the "transfer_source_key" field.
+func TransferSourceKeyLTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyContains applies the Contains predicate on the "transfer_source_key" field.
+func TransferSourceKeyContains(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContains(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyHasPrefix applies the HasPrefix predicate on the "transfer_source_key" field.
+func TransferSourceKeyHasPrefix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasPrefix(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyHasSuffix applies the HasSuffix predicate on the "transfer_source_key" field.
+func TransferSourceKeyHasSuffix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasSuffix(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyIsNil applies the IsNil predicate on the "transfer_source_key" field.
+func TransferSourceKeyIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldTransferSourceKey))
+}
+
+// TransferSourceKeyNotNil applies the NotNil predicate on the "transfer_source_key" field.
+func TransferSourceKeyNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldTransferSourceKey))
+}
+
+// TransferSourceKeyEqualFold applies the EqualFold predicate on the "transfer_source_key" field.
+func TransferSourceKeyEqualFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEqualFold(FieldTransferSourceKey, v))
+}
+
+// TransferSourceKeyContainsFold applies the ContainsFold predicate on the "transfer_source_key" field.
+func TransferSourceKeyContainsFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContainsFold(FieldTransferSourceKey, v))
 }
 
 // DownloadIDEQ applies the EQ predicate on the "download_id" field.

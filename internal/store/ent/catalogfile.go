@@ -57,6 +57,8 @@ type CatalogFile struct {
 	CandidateID *string `json:"candidate_id,omitempty"`
 	// Transfer holds the value of the "transfer" field.
 	Transfer *catalogfile.Transfer `json:"transfer,omitempty"`
+	// TransferSourceKey holds the value of the "transfer_source_key" field.
+	TransferSourceKey *string `json:"transfer_source_key,omitempty"`
 	// DownloadID holds the value of the "download_id" field.
 	DownloadID *string `json:"download_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -127,7 +129,7 @@ func (*CatalogFile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case catalogfile.FieldID, catalogfile.FieldTitleSlotID, catalogfile.FieldSizeBytes, catalogfile.FieldPart, catalogfile.FieldPartCount, catalogfile.FieldMtimeNs:
 			values[i] = new(sql.NullInt64)
-		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState, catalogfile.FieldQualityFamily, catalogfile.FieldFileKey, catalogfile.FieldQuality, catalogfile.FieldSource, catalogfile.FieldCandidateID, catalogfile.FieldTransfer, catalogfile.FieldDownloadID:
+		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState, catalogfile.FieldQualityFamily, catalogfile.FieldFileKey, catalogfile.FieldQuality, catalogfile.FieldSource, catalogfile.FieldCandidateID, catalogfile.FieldTransfer, catalogfile.FieldTransferSourceKey, catalogfile.FieldDownloadID:
 			values[i] = new(sql.NullString)
 		case catalogfile.FieldCreatedAt, catalogfile.FieldUpdatedAt, catalogfile.FieldMissingSince:
 			values[i] = new(sql.NullTime)
@@ -277,6 +279,13 @@ func (_m *CatalogFile) assignValues(columns []string, values []any) error {
 				_m.Transfer = new(catalogfile.Transfer)
 				*_m.Transfer = catalogfile.Transfer(value.String)
 			}
+		case catalogfile.FieldTransferSourceKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field transfer_source_key", values[i])
+			} else if value.Valid {
+				_m.TransferSourceKey = new(string)
+				*_m.TransferSourceKey = value.String
+			}
 		case catalogfile.FieldDownloadID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field download_id", values[i])
@@ -417,6 +426,11 @@ func (_m *CatalogFile) String() string {
 	if v := _m.Transfer; v != nil {
 		builder.WriteString("transfer=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.TransferSourceKey; v != nil {
+		builder.WriteString("transfer_source_key=")
+		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
 	if v := _m.DownloadID; v != nil {

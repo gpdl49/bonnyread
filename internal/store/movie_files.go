@@ -76,6 +76,25 @@ type MovieFileInput struct {
 	Source      catalogfile.Source
 	CandidateID string
 	Transfer    catalogfile.Transfer
+	// TransferSourceKey is the import source's device:inode (IMP-055).
+	TransferSourceKey string
+}
+
+// FileTransfer is how an import placed a file (06-import.md IMP-055). The
+// zero value records nothing.
+type FileTransfer struct {
+	Method    catalogfile.Transfer
+	SourceKey string
+}
+
+func (transfer FileTransfer) apply(create *ent.CatalogFileCreate) *ent.CatalogFileCreate {
+	if transfer.Method != "" {
+		create.SetTransfer(transfer.Method)
+	}
+	if transfer.SourceKey != "" {
+		create.SetTransferSourceKey(transfer.SourceKey)
+	}
+	return create
 }
 
 // AddMovieFile records a file of the movie in its TitleSlot and links it to
@@ -96,10 +115,7 @@ func AddMovieFile(ctx context.Context, tx *Tx, itemID int64, input MovieFileInpu
 	if input.CandidateID != "" {
 		create.SetCandidateID(input.CandidateID)
 	}
-	if input.Transfer != "" {
-		create.SetTransfer(input.Transfer)
-	}
-	file, err := create.Save(ctx)
+	file, err := FileTransfer{Method: input.Transfer, SourceKey: input.TransferSourceKey}.apply(create).Save(ctx)
 	if err != nil {
 		return nil, err
 	}

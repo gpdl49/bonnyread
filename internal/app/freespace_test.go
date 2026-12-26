@@ -51,15 +51,15 @@ func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 		return &free, nil
 	}
 	effect := placement.Effect{AttemptID: uuid.New(), ID: "test-space", Source: source, Destination: destination, Fingerprint: fingerprint,
-		BeforeCopy: importSpaceCheck(readSpace, fingerprint.Size, reserve)}
-	if err := roots.Commit(ctx, effect); !errors.Is(err, errMinimumFreeSpace) {
+		BeforeCopy: importSpaceCheck(readSpace, fingerprint.Size, reserve), Methods: []placement.Method{placement.MethodCopy}}
+	if _, err := roots.Commit(ctx, effect); !errors.Is(err, errMinimumFreeSpace) {
 		t.Fatalf("space refusal=%v", err)
 	}
 	if files, err := os.ReadDir(library); err != nil || len(files) != 0 {
 		t.Fatalf("refusal left staged or published files: %v, %v", files, err)
 	}
 	free++
-	if err := roots.Commit(ctx, effect); err != nil {
+	if _, err := roots.Commit(ctx, effect); err != nil {
 		t.Fatalf("exact capacity was refused: %v", err)
 	}
 	placed, err := os.Stat(filepath.Join(library, destination))
@@ -67,7 +67,7 @@ func TestImportSpaceRefusalAndPublishedReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	free = 0
-	if err := roots.Commit(ctx, effect); err != nil {
+	if _, err := roots.Commit(ctx, effect); err != nil {
 		t.Fatalf("published replay under low space failed: %v", err)
 	}
 	replayed, err := os.Stat(filepath.Join(library, destination))

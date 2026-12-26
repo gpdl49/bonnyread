@@ -33,7 +33,7 @@ func (db tvAcquisitionFixture) mustImporting(t *testing.T) *ent.Download {
 
 func (db tvAcquisitionFixture) completeImport(ctx context.Context, id string, version int64) (row *ent.Download, file *ent.CatalogFile, err error) {
 	err = db.Transact(ctx, func(tx *Tx) error {
-		row, file, err = tx.CompleteTVImport(ctx, id, version)
+		row, file, err = tx.CompleteTVImport(ctx, id, version, FileTransfer{})
 		return err
 	})
 	return row, file, err
@@ -127,7 +127,7 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 			// Commit after the refusal: it must not have written anything.
 			var got error
 			if err := db.Transact(ctx, func(tx *Tx) error {
-				_, _, got = tx.CompleteTVImport(ctx, row.ID, row.Version)
+				_, _, got = tx.CompleteTVImport(ctx, row.ID, row.Version, FileTransfer{})
 				return nil
 			}); err != nil {
 				t.Fatal(err)
@@ -164,7 +164,7 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 		// A failure later in the caller's Tx undoes the whole completion.
 		rollback := errors.New("reject transaction")
 		if err := db.Transact(ctx, func(tx *Tx) error {
-			_, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version)
+			_, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version, FileTransfer{})
 			return errors.Join(err, rollback)
 		}); !errors.Is(err, rollback) {
 			t.Fatal(err)
@@ -178,7 +178,7 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 		// import, and the caller can record that in the same Tx.
 		db.Catalog.CatalogFile.Create().SetRootFolderID(tvAcquisitionRoot).SetPath(tvTestJournal.LibraryPath).SetSizeBytes(1).ExecX(ctx)
 		if err := db.Transact(ctx, func(tx *Tx) error {
-			if _, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version); !errors.Is(err, ErrTVImportPathTaken) {
+			if _, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version, FileTransfer{}); !errors.Is(err, ErrTVImportPathTaken) {
 				t.Errorf("taken path: %v", err)
 			}
 			_, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, TVObservation{Phase: download.PhaseImportBlocked, Detail: "library_path_conflict"})
@@ -209,7 +209,7 @@ func TestTVFileLinksSeveralEpisodes(t *testing.T) {
 
 		record := func(journal TVImportJournal, slots ...int64) (file *ent.CatalogFile, err error) {
 			err = db.Transact(ctx, func(tx *Tx) error {
-				file, err = tx.recordTVFile(ctx, journal, slots...)
+				file, err = tx.recordTVFile(ctx, journal, FileTransfer{}, slots...)
 				return err
 			})
 			return file, err

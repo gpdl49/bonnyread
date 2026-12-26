@@ -22,7 +22,8 @@ import (
 )
 
 // authorizeTVDownloadJob requires the slot's grab permission. An import job can
-// also be read with the permission that retries it.
+// also be read with the permission that retries it, and so can the Clean job
+// that releases its source.
 func authorizeTVDownloadJob(ctx context.Context, catalog *ent.Client, args workArgs) error {
 	row, err := catalog.Download.Query().Where(download.IDEQ(args.Target), store.TargetsItemKind(item.KindEpisode)).Select(download.FieldID).
 		WithTargets(withTVTargetSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot() })).Only(ctx)
@@ -30,7 +31,7 @@ func authorizeTVDownloadJob(ctx context.Context, catalog *ent.Client, args workA
 		return notFound(err, "Job not found")
 	}
 	slot := tvTargetSlot(row)
-	if args.Action == tvImportAction && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot) == nil {
+	if (args.Action == tvImportAction || args.Action == tvReleaseSourceAction) && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot) == nil {
 		return nil
 	}
 	return authorizeTVAcquisitionSlot(ctx, catalog, tvGrabPermission, slot)

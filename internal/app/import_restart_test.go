@@ -30,28 +30,28 @@ type interruptedPlacement struct {
 	afterPublication bool
 }
 
-func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.Effect) error {
+func (roots interruptedPlacement) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 	if !roots.afterPublication {
 		// Model the bytes left by a worker interrupted during its exclusive copy.
 		dir := filepath.Dir(filepath.Join(effect.RootPath, effect.Destination))
 		if err := os.MkdirAll(dir, 0755); err != nil {
-			return err
+			return placement.Transfer{}, err
 		}
 		stage := filepath.Join(dir, ".bonnyread-import-"+effect.ID+"."+effect.AttemptID.String()+".part")
 		file, err := os.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
-			return err
+			return placement.Transfer{}, err
 		}
 		_, err = file.WriteString("interrupted fixture")
 		if err := errors.Join(err, file.Close()); err != nil {
-			return err
+			return placement.Transfer{}, err
 		}
 	} else {
-		if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
-			return err
+		if _, err := roots.mediaRoots.Commit(ctx, effect); err != nil {
+			return placement.Transfer{}, err
 		}
 	}
-	return syscall.Kill(os.Getpid(), syscall.SIGKILL)
+	return placement.Transfer{}, syscall.Kill(os.Getpid(), syscall.SIGKILL)
 }
 
 func TestHardRestartBeforeImportPublication(t *testing.T) {

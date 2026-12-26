@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -94,7 +95,12 @@ type PreparedPack struct {
 	temporary   bool
 	info        os.FileInfo
 	changed     time.Time
+	method      Method
 }
+
+// Method reports how a new private file was made: reflink or copy. It is
+// empty when PreparePack found an earlier attempt's stage.
+func (prepared *PreparedPack) Method() Method { return prepared.method }
 
 func packLinks(target *os.Root, stage, destination string) (placed, staged os.FileInfo, err error) {
 	if err := checkLibraryEntry(target, destination, false); err != nil {
@@ -158,12 +164,25 @@ func (roots *Roots) copyPack(ctx context.Context, prepared *PreparedPack, effect
 		return err
 	}
 	defer reader.Close()
+	prepared.name = ".bonnyread-import-" + prepared.id.String() + "." + uuid.NewString() + ".pack.part"
+	// A pack file must be private, so it is never hardlinked: reflink first,
+	// then a verified copy (IMP-049, IMP-050).
+	if (skipMethod == nil || !skipMethod(MethodReflink)) && (len(effect.Methods) == 0 || slices.Contains(effect.Methods, MethodReflink)) {
+		cloned, err := stageReflink(ctx, source, reader, filepath.Base(effect.Source), prepared.target, prepared.name)
+		if err != nil {
+			return err
+		}
+		if cloned {
+			prepared.temporary, prepared.method = true, MethodReflink
+			return prepared.verifyClone(ctx, reader, effect.Fingerprint)
+		}
+	}
 	if effect.BeforeCopy != nil {
 		if err := effect.BeforeCopy(prepared.target); err != nil {
 			return err
 		}
 	}
-	prepared.name = ".bonnyread-import-" + prepared.id.String() + "." + uuid.NewString() + ".pack.part"
+	prepared.method = MethodCopy
 	writer, err := prepared.target.OpenFile(prepared.name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if err != nil {
 		return err
@@ -183,6 +202,39 @@ func (roots *Roots) copyPack(ctx context.Context, prepared *PreparedPack, effect
 		return err
 	}
 	if got != effect.Fingerprint {
+		return ErrConflict
+	}
+	return nil
+}
+
+// verifyClone captures a reflinked stage and checks its content. On failure
+// it removes the stage.
+func (prepared *PreparedPack) verifyClone(ctx context.Context, source *os.File, want Fingerprint) (result error) {
+	defer func() {
+		if result != nil {
+			result = errors.Join(result, prepared.Close())
+		}
+	}()
+	clone, err := openRegular(prepared.target, prepared.name)
+	if err != nil {
+		return err
+	}
+	defer clone.Close()
+	original, err := source.Stat()
+	if err != nil {
+		return err
+	}
+	if err := prepared.capture(clone); err != nil {
+		return err
+	}
+	if os.SameFile(original, prepared.info) {
+		return errors.New("reflink did not create a new file")
+	}
+	got, err := copyFingerprint(ctx, io.Discard, clone)
+	if err != nil {
+		return err
+	}
+	if got != want {
 		return ErrConflict
 	}
 	return nil

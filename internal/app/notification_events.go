@@ -107,7 +107,10 @@ func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Dow
 	}
 	if file != nil {
 		data["file"] = map[string]any{"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID, "path": filepath.ToSlash(file.Path), "sizeBytes": file.SizeBytes}
-		data["source"], data["sourcePath"], data["transferMethod"] = "download", filepath.ToSlash(row.SourcePath), "copy"
+		data["source"], data["sourcePath"], data["transferMethod"] = "download", filepath.ToSlash(row.SourcePath), transferMethod(file)
+		if file.TransferSourceKey != nil {
+			data["inode"] = *file.TransferSourceKey
+		}
 	}
 	payload, err := json.Marshal(data)
 	if err != nil {

@@ -4,9 +4,11 @@ package placement
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -89,4 +91,13 @@ func AvailableBytes(dir *os.Root) (*int64, error) {
 	blocks, blockSize := uint64(stat.Bavail), uint64(stat.Bsize)
 	free := int64(min(blocks, math.MaxInt64/blockSize) * blockSize)
 	return &free, nil
+}
+
+// fileKey is device:inode in hex, as libraryscan records it.
+func fileKey(info os.FileInfo) string {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%x:%x", stat.Dev, stat.Ino)
 }

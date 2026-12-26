@@ -23,6 +23,7 @@ import (
 
 func TestTorrentAutograbDelayThenSeededImport(t *testing.T) {
 	h := newAutograbHarness(t)
+	linkImports(h.app)
 	h.useDelay(20 * time.Minute)
 	fake := qbtest.New(h.app.downloadDir, qbittorrent.Cookie)
 	defer fake.Close()

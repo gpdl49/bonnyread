@@ -47,9 +47,19 @@ type Effect struct {
 	Fingerprint Fingerprint
 	// BeforeCopy checks the opened destination directory for a fresh copy.
 	BeforeCopy func(*os.Root) error
-	// PreferHardlink retains a seeding torrent’s payload and avoids a duplicate copy.
-	PreferHardlink bool
+	// Mode keeps or gives up the source and so picks the transfer order
+	// (IMP-049).
+	Mode Mode
+	// Mutates means the plan changes the placed file's content, permissions
+	// or dates, so the placement must not share the source's inode (IMP-050).
+	Mutates bool
+	// Methods, when set, replaces the mode's order, for example to force a
+	// copy. Mutates still removes hardlink and rename.
+	Methods []Method
 }
+
+// skipMethod lets tests force a fallback. It is nil in production.
+var skipMethod func(Method) bool
 
 type Roots struct {
 	downloads     *os.Root
@@ -154,105 +164,149 @@ func (roots *Roots) Inspect(ctx context.Context, source string) (Fingerprint, er
 	return inspect(ctx, dir, filepath.Base(source))
 }
 
-// Commit publishes a journaled copy without overwriting an existing file.
-// Replaying a previously published effect verifies the existing file's digest.
-func (roots *Roots) Commit(ctx context.Context, effect Effect) (commitErr error) {
+// Commit publishes a journaled file without overwriting an existing file and
+// reports the transfer method it used. It tries the methods of the effect's
+// mode in order and falls back when the filesystem cannot make one (IMP-049).
+// Every method stages under a private name, verifies the staged content
+// against the journal and then links the final name. Replaying a previously
+// published effect verifies the existing file's digest.
+func (roots *Roots) Commit(ctx context.Context, effect Effect) (transfer Transfer, commitErr error) {
 	if effect.AttemptID == uuid.Nil || !effectID(effect.ID) || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
-		return errors.New("invalid import effect")
+		return Transfer{}, errors.New("invalid import effect")
 	}
 	if err := checkPlacementWrites(); err != nil {
-		return err
+		return Transfer{}, err
 	}
 	library := roots.library
 	if effect.RootPath != "" {
 		if OverlappingRoots(roots.downloadsPath, effect.RootPath) {
-			return ErrConflict
+			return Transfer{}, ErrConflict
 		}
 		opened, err := OpenLibrary(effect.RootPath)
 		if err != nil {
-			return err
+			return Transfer{}, err
 		}
 		defer opened.Close()
 		if err := VerifyMarker(opened, effect.RootMarker); err != nil {
-			return err
+			return Transfer{}, err
 		}
 		library = opened
 	}
 	if library == nil {
-		return errors.New("no library root was selected")
+		return Transfer{}, errors.New("no library root was selected")
 	}
 	target, err := openDirectory(library, filepath.Dir(effect.Destination), true)
 	if err != nil {
-		return err
+		return Transfer{}, err
 	}
 	defer target.Close()
 	destination := filepath.Base(effect.Destination)
 	stage := ".bonnyread-import-" + effect.ID + "." + effect.AttemptID.String() + ".part"
 	key := LibraryPathKey(destination)
 	if strings.HasPrefix(key, ".bonnyread-import-") && strings.HasSuffix(key, ".part") {
-		return errors.New("destination is reserved for the import journal")
+		return Transfer{}, errors.New("destination is reserved for the import journal")
 	}
 	if err := checkLibraryEntry(target, destination, false); err != nil {
-		return err
+		return Transfer{}, err
 	}
 
 	got, err := inspect(ctx, target, destination)
 	switch {
 	case err == nil && got != effect.Fingerprint:
-		return ErrConflict
+		return Transfer{}, ErrConflict
 	case err == nil:
-		return syncDirectory(target)
+		published, err := target.Lstat(destination)
+		if err != nil {
+			return Transfer{}, err
+		}
+		var original os.FileInfo
+		if source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false); err == nil {
+			original, _ = source.Lstat(filepath.Base(effect.Source))
+			source.Close()
+		}
+		return replayedTransfer(effect, original, published), syncDirectory(target)
 	case !errors.Is(err, fs.ErrNotExist):
-		return err
+		return Transfer{}, err
 	}
 
 	source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false)
 	if err != nil {
-		return err
+		return Transfer{}, err
 	}
 	defer source.Close()
-	reader, err := openRegular(source, filepath.Base(effect.Source))
+	name := filepath.Base(effect.Source)
+	reader, err := openRegular(source, name)
 	if err != nil {
-		return err
+		return Transfer{}, err
 	}
 	defer reader.Close()
+	original, err := reader.Stat()
+	if err != nil {
+		return Transfer{}, err
+	}
+	transfer.SourceKey = fileKey(original)
 
-	// Register cleanup only after an exclusive create or link succeeds.
+	// Register cleanup only after an exclusive create, clone or link succeeds.
 	cleanup := func() {
 		commitErr = errors.Join(commitErr, target.Remove(stage), syncDirectory(target))
 	}
-	if effect.PreferHardlink {
-		linked, err := stageHardlink(source, target, filepath.Base(effect.Source), stage)
-		if err != nil {
-			return err
+	for _, method := range effect.methods() {
+		if skipMethod != nil && skipMethod(method) {
+			continue
 		}
-		if linked {
+		transfer.Method = method
+		switch method {
+		case MethodReflink:
+			cloned, err := stageReflink(ctx, source, reader, name, target, stage)
+			if err != nil {
+				return Transfer{}, err
+			}
+			if !cloned {
+				continue
+			}
+			defer cleanup()
+			if err := verifyStagedClone(ctx, target, stage, original, effect.Fingerprint); err != nil {
+				return Transfer{}, err
+			}
+			return transfer, publishStage(ctx, target, destination, stage, effect.Fingerprint)
+		case MethodHardlink, MethodRename:
+			// A same-filesystem move links the stage and keeps the source
+			// until Clean, so both names exist until the file is recorded.
+			linked, err := stageHardlink(source, target, name, stage)
+			if err != nil {
+				return Transfer{}, err
+			}
+			if !linked {
+				continue
+			}
 			defer cleanup()
 			if err := verifyStagedHardlink(ctx, target, stage, reader, effect.Fingerprint); err != nil {
-				return err
+				return Transfer{}, err
 			}
-			return publishStage(ctx, target, destination, stage, effect.Fingerprint)
+			return transfer, publishStage(ctx, target, destination, stage, effect.Fingerprint)
+		case MethodCopy:
+			if effect.BeforeCopy != nil {
+				if err := effect.BeforeCopy(target); err != nil {
+					return Transfer{}, err
+				}
+			}
+			writer, err := target.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+			if err != nil {
+				return Transfer{}, err
+			}
+			defer cleanup()
+			actual, copyErr := copyFingerprint(ctx, writer, reader)
+			syncErr := writer.Sync()
+			if err := errors.Join(copyErr, syncErr, writer.Close()); err != nil {
+				return Transfer{}, err
+			}
+			if actual != effect.Fingerprint {
+				return Transfer{}, errors.New("source changed after import was planned")
+			}
+			return transfer, publishStage(ctx, target, destination, stage, effect.Fingerprint)
 		}
 	}
-	if effect.BeforeCopy != nil {
-		if err := effect.BeforeCopy(target); err != nil {
-			return err
-		}
-	}
-	writer, err := target.OpenFile(stage, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
-	if err != nil {
-		return err
-	}
-	defer cleanup()
-	actual, copyErr := copyFingerprint(ctx, writer, reader)
-	syncErr := writer.Sync()
-	if err := errors.Join(copyErr, syncErr, writer.Close()); err != nil {
-		return err
-	}
-	if actual != effect.Fingerprint {
-		return errors.New("source changed after import was planned")
-	}
-	return publishStage(ctx, target, destination, stage, effect.Fingerprint)
+	return Transfer{}, errors.New("no transfer method is available")
 }
 
 func publishStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint) error {

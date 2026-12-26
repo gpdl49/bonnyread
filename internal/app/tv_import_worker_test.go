@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -30,14 +31,15 @@ type importRoots struct {
 	interrupt error
 }
 
-func (roots *importRoots) Commit(ctx context.Context, effect placement.Effect) error {
+func (roots *importRoots) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 	roots.commits++
-	if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
-		return err
+	transfer, err := roots.mediaRoots.Commit(ctx, effect)
+	if err != nil {
+		return transfer, err
 	}
-	err := roots.interrupt
+	err = roots.interrupt
 	roots.interrupt = nil
-	return err
+	return transfer, err
 }
 
 // journaledTVFixture returns a fixture whose download waits for its import job.
@@ -131,6 +133,26 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		}
 		f.wantSlot(itemslot.CoverageComplete, 1)
 
+		// A finished Usenet download is moved: the library file shares the
+		// source's inode until Clean releases the source (IMP-044, IMP-049).
+		source := filepath.Join(f.app.downloadDir, filepath.FromSlash(imported.SourcePath))
+		if info, err := os.Stat(source); err != nil || !os.SameFile(info, replayed) {
+			t.Fatalf("the source before Clean: %v", err)
+		}
+		if file := catalog.CatalogFile.Query().OnlyX(t.Context()); file.Transfer == nil || *file.Transfer != catalogfile.TransferRename ||
+			file.TransferSourceKey == nil || *file.TransferSourceKey == "" {
+			t.Errorf("recorded transfer %v from %v, want rename", file.Transfer, file.TransferSourceKey)
+		}
+		f.wantNext(tvReleaseSourceAction)
+		f.run(tvReleaseSourceAction)
+		if _, err := os.Stat(source); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("the source after Clean: %v", err)
+		}
+		f.run(tvReleaseSourceAction)
+		if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
+			t.Fatalf("library file after Clean = %q, %v", content, err)
+		}
+
 		// Stray jobs for a finished download have no effect.
 		for _, action := range []string{tvImportAction, tvObserveAction, tvSubmitAction} {
 			f.run(action)
@@ -159,7 +181,8 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		data := routes[contract.FileImported].Data
 		if data.File == nil || data.File.ID != strconv.FormatInt(file.ID, 10) || data.File.RootID != file.RootFolderID ||
 			data.File.Path != file.Path || data.File.SizeBytes != file.SizeBytes || data.SourcePath != row.SourcePath ||
-			data.Source != "download" || data.TransferMethod != "copy" || routes[contract.DownloadImported].Data.File != nil {
+			data.Source != "download" || data.TransferMethod != "rename" || data.Inode != *file.TransferSourceKey ||
+			routes[contract.DownloadImported].Data.File != nil {
 			t.Fatalf("incorrect import notification: %+v", data)
 		}
 	})

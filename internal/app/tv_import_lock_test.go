@@ -28,8 +28,9 @@ type pausedCopy struct {
 	paused, release chan struct{}
 }
 
-func (roots *pausedCopy) Commit(ctx context.Context, effect placement.Effect) error {
+func (roots *pausedCopy) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 	check := effect.BeforeCopy
+	effect.Methods = []placement.Method{placement.MethodCopy}
 	effect.BeforeCopy = func(dir *os.Root) error {
 		if err := check(dir); err != nil {
 			return err

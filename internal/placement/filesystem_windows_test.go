@@ -154,10 +154,15 @@ func TestWindowsCommitCopiesAndHardlinks(t *testing.T) {
 			}
 			copies := 0
 			effect := Effect{AttemptID: uuid.New(), ID: "fixture", Source: "source.mp4", Destination: destination,
-				Fingerprint: fingerprint, PreferHardlink: preferHardlink, BeforeCopy: func(*os.Root) error { copies++; return nil }}
+				Fingerprint: fingerprint, Mutates: !preferHardlink, BeforeCopy: func(*os.Root) error { copies++; return nil }}
+			wantMethod := map[bool]Method{false: MethodCopy, true: MethodHardlink}[preferHardlink]
 			for range 2 {
-				if err := roots.Commit(t.Context(), effect); err != nil {
+				transfer, err := roots.Commit(t.Context(), effect)
+				if err != nil {
 					t.Fatal(err)
+				}
+				if transfer.Method != wantMethod {
+					t.Fatalf("method = %q, want %q", transfer.Method, wantMethod)
 				}
 			}
 			if want := map[bool]int{false: 1, true: 0}[preferHardlink]; copies != want {
@@ -207,9 +212,9 @@ func TestWindowsHardlinkFallsBackAcrossDevices(t *testing.T) {
 	}
 	copies := 0
 	effect := Effect{AttemptID: uuid.New(), ID: "fixture", Source: "source.mp4", Destination: "movie.mp4",
-		Fingerprint: fingerprint, PreferHardlink: true, BeforeCopy: func(*os.Root) error { copies++; return nil }}
-	if err := roots.Commit(t.Context(), effect); err != nil {
-		t.Fatal(err)
+		Fingerprint: fingerprint, BeforeCopy: func(*os.Root) error { copies++; return nil }}
+	if transfer, err := roots.Commit(t.Context(), effect); err != nil || transfer.Method != MethodCopy {
+		t.Fatalf("commit = %+v, %v", transfer, err)
 	}
 	if copies != 1 {
 		t.Fatalf("copies = %d, want 1", copies)

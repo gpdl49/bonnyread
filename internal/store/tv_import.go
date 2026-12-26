@@ -76,7 +76,7 @@ func (tx *Tx) RetryTVImport(ctx context.Context, id string, version int64) (*ent
 //
 // Refusals happen before any write, so the caller can record a blocked import
 // in the same Tx. Roll back on any other error.
-func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64) (*ent.Download, *ent.CatalogFile, error) {
+func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64, transfer FileTransfer) (*ent.Download, *ent.CatalogFile, error) {
 	row, err := tx.Catalog.Download.Get(ctx, id)
 	if err != nil {
 		return nil, nil, err
@@ -95,7 +95,7 @@ func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64) (*
 		return nil, nil, err
 	}
 	// The importing phase guarantees a complete journal.
-	file, err := tx.recordTVFile(ctx, TVDownloadJournal(row), slotID)
+	file, err := tx.recordTVFile(ctx, TVDownloadJournal(row), transfer, slotID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -123,7 +123,7 @@ func (tx *Tx) finishTVImport(ctx context.Context, id string, version int64) (*en
 
 // recordTVFile records one present file and links it to each episode slot that
 // it contains. A TV slot has at most one present file, which covers it fully.
-func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, itemSlotIDs ...int64) (*ent.CatalogFile, error) {
+func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, transfer FileTransfer, itemSlotIDs ...int64) (*ent.CatalogFile, error) {
 	ids := slices.Compact(slices.Sorted(slices.Values(itemSlotIDs)))
 	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(ids...)).WithItem().
 		WithTitleSlot(func(query *ent.TitleSlotQuery) { query.WithTitle() }).All(ctx)
@@ -164,8 +164,9 @@ func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, itemSlo
 	if covered != len(ids) {
 		return nil, ErrTVImportSlotCovered
 	}
-	file, err := tx.Catalog.CatalogFile.Create().SetRootFolderID(journal.RootFolderID).SetPath(journal.LibraryPath).
-		SetTitleSlotID(placement.ID).SetSizeBytes(journal.SizeBytes).SetSha256(journal.SHA256).Save(ctx)
+	create := tx.Catalog.CatalogFile.Create().SetRootFolderID(journal.RootFolderID).SetPath(journal.LibraryPath).
+		SetTitleSlotID(placement.ID).SetSizeBytes(journal.SizeBytes).SetSha256(journal.SHA256)
+	file, err := transfer.apply(create).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -179,11 +180,11 @@ func (tx *Tx) recordTVFile(ctx context.Context, journal TVImportJournal, itemSlo
 // RecordTVPackPlacement commits the file and all its episode links with the
 // placement progress. The caller holds the pack fence and has verified the
 // placement, its current authority and its filesystem postconditions.
-func (tx *Tx) RecordTVPackPlacement(ctx context.Context, rootID string, op *ent.TVPackPlacement) error {
+func (tx *Tx) RecordTVPackPlacement(ctx context.Context, rootID string, op *ent.TVPackPlacement, transfer FileTransfer) error {
 	file, err := tx.recordTVFile(ctx, TVImportJournal{
 		RootFolderID: rootID, SourcePath: op.SourcePath, LibraryPath: op.LibraryPath,
 		SHA256: op.Sha256, SizeBytes: op.SizeBytes,
-	}, op.ItemSlotIds...)
+	}, transfer, op.ItemSlotIds...)
 	if err != nil {
 		return err
 	}

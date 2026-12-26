@@ -52,7 +52,14 @@ func (CatalogFile) Fields() []ent.Field {
 		field.Enum("source").Values("import", "reindex", "library_import", "rescan").Optional().Nillable().Immutable(),
 		// The adoption candidate a library import confirmed.
 		field.String("candidate_id").Optional().Nillable().Immutable(),
-		field.Enum("transfer").Values("in_place").Optional().Nillable().Immutable(),
+		// The transfer method an import used (06-import.md IMP-055): in_place
+		// for library import and rescan, otherwise the method placement
+		// actually used after fallbacks.
+		field.Enum("transfer").Values("in_place", "rename", "reflink", "hardlink", "copy").Optional().Nillable().Immutable(),
+		// The import source's device:inode in hex, so the download lifecycle
+		// can maintain links without scanning (IMP-055). Null for in-place
+		// files and where the platform has no inode.
+		field.String("transfer_source_key").Optional().Nillable().Immutable(),
 		// The Download an import placed this file from (MediaFile.download_id).
 		// Not a foreign key: a file outlives the history of its download. An
 		// import that replaces the file at the same path records its own.

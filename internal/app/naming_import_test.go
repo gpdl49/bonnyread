@@ -21,14 +21,14 @@ type retryMoviePlacement struct {
 	beforeFirstCommit func(context.Context) error
 }
 
-func (roots *retryMoviePlacement) Commit(ctx context.Context, effect placement.Effect) error {
+func (roots *retryMoviePlacement) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 	if roots.beforeFirstCommit != nil {
 		before := roots.beforeFirstCommit
 		roots.beforeFirstCommit = nil
 		if err := before(ctx); err != nil {
-			return err
+			return placement.Transfer{}, err
 		}
-		return errors.New("synthetic interruption before placement")
+		return placement.Transfer{}, errors.New("synthetic interruption before placement")
 	}
 	return roots.mediaRoots.Commit(ctx, effect)
 }
@@ -139,6 +139,23 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 			case "import", "retry":
 				if journal.Phase != download.PhaseImported || len(files) != 1 || files[0].Path != journal.LibraryPath || readErr != nil || string(content) != payload {
 					t.Fatalf("placement: %s, files %v, content %q, error %v", journal.Phase, files, content, readErr)
+				}
+				// A finished Usenet download is moved into a root in auto mode
+				// (IMP-049): Clean releases the source after Record and keeps
+				// the download's other files.
+				file := app.store.Catalog.CatalogFile.Query().OnlyX(ctx)
+				if file.Transfer == nil || *file.Transfer != catalogfile.TransferRename || file.TransferSourceKey == nil {
+					t.Fatalf("recorded transfer %v from %v, want rename", file.Transfer, file.TransferSourceKey)
+				}
+				waitUntil(t, ctx, func() bool {
+					_, err := os.Stat(filepath.Join(storage, "CON (1900).exe.MKV"))
+					return errors.Is(err, os.ErrNotExist)
+				})
+				if _, err := os.Stat(filepath.Join(storage, "Spoof (2099).mkv.exe")); err != nil {
+					t.Fatalf("Clean removed another file of the download: %v", err)
+				}
+				if content, err := os.ReadFile(existing); err != nil || string(content) != payload {
+					t.Fatalf("library file after Clean = %q, %v", content, err)
 				}
 			case "filesystem conflict":
 				if journal.Detail != "library_path_conflict" || len(files) != 0 || readErr != nil || string(content) != incumbent {

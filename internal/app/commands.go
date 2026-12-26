@@ -44,6 +44,9 @@ type workArgs struct {
 	TVRequestScope    *tvRequestSearchScope `json:"tvRequestScope,omitempty"`
 	TVSeasonPlacement string                `json:"tvSeasonPlacement,omitempty"`
 	TVSeasonRoot      string                `json:"tvSeasonRoot,omitempty"`
+	// RootID is the root folder of a recorded import whose source a Clean
+	// job releases.
+	RootID string `json:"rootId,omitempty"`
 }
 
 func (workArgs) Kind() string { return "first_live" }
@@ -499,17 +502,19 @@ const (
 
 // The first-live River kind dispatches several logical job kinds by action.
 var workDedupePolicies = map[string]dedupePolicy{
-	"search":             whilePendingOrRunning,
-	tvSearchAction:       whilePendingOrRunning,
-	tvSeasonSearchAction: whilePendingOrRunning,
-	tvSubmitAction:       whilePending,
-	tvObserveAction:      whilePending,
-	tvImportAction:       whilePendingOrRunning,
-	"submit":             whilePending,
-	"observe":            whilePending,
-	"import":             whilePendingOrRunning,
-	"reindex":            whilePendingOrRunning,
-	"seed":               whilePending,
+	"search":              whilePendingOrRunning,
+	tvSearchAction:        whilePendingOrRunning,
+	tvSeasonSearchAction:  whilePendingOrRunning,
+	tvSubmitAction:        whilePending,
+	tvObserveAction:       whilePending,
+	tvImportAction:        whilePendingOrRunning,
+	"submit":              whilePending,
+	"observe":             whilePending,
+	"import":              whilePendingOrRunning,
+	"reindex":             whilePendingOrRunning,
+	"seed":                whilePending,
+	releaseSourceAction:   whilePending,
+	tvReleaseSourceAction: whilePending,
 }
 
 // tvQueue runs TV episode acquisition actions. The River kind stays first_live, so an older
@@ -519,7 +524,7 @@ const tvQueue = "tv"
 
 func workQueue(action string) string {
 	switch action {
-	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction:
+	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
 		return tvQueue
 	case tvSeasonSearchAction:
 		return tvSeasonSearchQueue
@@ -639,7 +644,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 		kind = "tv_search"
 	case tvSeasonSearchAction:
 		kind = "tv_season"
-	case tvSubmitAction, tvObserveAction, tvImportAction:
+	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
 		kind = "tv_download"
 	case "reindex":
 		kind = "item"
@@ -677,7 +682,7 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			if err := authorizeTVSeasonSearchJob(ctx, app.store.Catalog, args); err != nil {
 				return httpapi.Reply{}, err
 			}
-		case tvSubmitAction, tvObserveAction, tvImportAction:
+		case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
 			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args); err != nil {
 				return httpapi.Reply{}, err
 			}
