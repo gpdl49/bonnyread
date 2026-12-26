@@ -13,7 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 )
 
-const downloadTargetsVersion = "20261228010000"
+const downloadTargetsVersion = "20261228020000"
 
 // openBeforeVersion opens an empty database migrated to the migration right
 // before version, with River's tables.
