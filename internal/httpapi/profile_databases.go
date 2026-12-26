@@ -14,6 +14,7 @@ type ProfileDatabaseBackend interface {
 	LinkProfileDatabase(ctx context.Context, input gen.ProfileDatabaseLinkInput) (gen.ProfileDatabase, error)
 	GetProfileDatabase(ctx context.Context, id int64) (gen.ProfileDatabase, error)
 	UpdateProfileDatabase(ctx context.Context, id int64, input gen.ProfileDatabaseSettingsInput) (gen.ProfileDatabase, error)
+	UnlinkProfileDatabase(ctx context.Context, id int64, moveInUse bool) (gen.ProfileDatabaseUnlinkResult, error)
 	PullProfileDatabase(ctx context.Context, id int64, input gen.ProfileDatabasePullInput) (gen.ProfileDatabase, error)
 	CheckProfileDatabase(ctx context.Context, id int64) (gen.ProfileDatabase, error)
 	ListProfileDatabasePulls(ctx context.Context, id int64, params gen.ListProfileDatabasePullsParams) (gen.ProfileDatabasePullPage, error)
@@ -98,4 +99,14 @@ func (s *server) ListProfileDatabaseEvents(ctx context.Context, req gen.ListProf
 	}
 	body, err := backend.ListProfileDatabaseEvents(ctx, req.DatabaseId, req.Params)
 	return gen.ListProfileDatabaseEvents200JSONResponse(body), err
+}
+
+func (s *server) UnlinkProfileDatabase(ctx context.Context, req gen.UnlinkProfileDatabaseRequestObject) (gen.UnlinkProfileDatabaseResponseObject, error) {
+	backend, err := s.profileDatabaseBackend()
+	if err != nil {
+		return nil, err
+	}
+	move := req.Params.MoveInUse != nil && *req.Params.MoveInUse
+	body, err := backend.UnlinkProfileDatabase(ctx, req.DatabaseId, move)
+	return gen.UnlinkProfileDatabase200JSONResponse(body), err
 }

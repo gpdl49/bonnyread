@@ -2498,7 +2498,11 @@ export interface paths {
         get: operations["getProfileDatabase"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Unlink a PCD profile database
+         * @description Deletes the database with its entities, patches, pulls and events (PRF-013) when no slot, delay slot or profile outside the databases uses its rows. Otherwise it returns 409 `profile_database_in_use` naming the in-use entities, unless `moveInUse` is true: then each in-use entity is cloned into Local as a draft with its reference closure (a profile's delay profile and scored formats, a format's regexes), renamed on a name collision (PRF-055), and its referrers are repointed to the clone, all in one transaction. The Local database returns 409 `profile_database_unsupported`.
+         */
+        delete: operations["unlinkProfileDatabase"];
         options?: never;
         head?: never;
         /**
@@ -4479,7 +4483,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -5536,6 +5540,20 @@ export interface components {
             gitAuthorName?: string | null;
             /** @description The git author e-mail of published op files. */
             gitAuthorEmail?: string | null;
+        };
+        ProfileDatabaseUnlinkResult: {
+            /** @description The unlinked database. */
+            name: string;
+            /** @description Entities cloned into Local, with the id of each clone. */
+            moved: {
+                /** Format: int64 */
+                fromEntityId: number;
+                /** Format: int64 */
+                toEntityId: number;
+                kind: components["schemas"]["ProfileAggregate"];
+                /** @description The clone's name in Local. */
+                name: string;
+            }[];
         };
         ProfileDatabaseLinkInput: {
             name: string;
@@ -10861,6 +10879,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    unlinkProfileDatabase: {
+        parameters: {
+            query?: {
+                moveInUse?: boolean;
+            };
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabaseUnlinkResult"];
                 };
             };
             default: components["responses"]["Problem"];

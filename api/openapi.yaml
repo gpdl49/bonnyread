@@ -3803,6 +3803,27 @@ paths:
                 $ref: '#/components/schemas/ProfileDatabase'
         default:
           $ref: '#/components/responses/Problem'
+    delete:
+      operationId: unlinkProfileDatabase
+      summary: Unlink a PCD profile database
+      description: 'Deletes the database with its entities, patches, pulls and events (PRF-013) when no slot, delay slot or profile outside the databases uses its rows. Otherwise it returns 409 `profile_database_in_use` naming the in-use entities, unless `moveInUse` is true: then each in-use entity is cloned into Local as a draft with its reference closure (a profile''s delay profile and scored formats, a format''s regexes), renamed on a name collision (PRF-055), and its referrers are repointed to the clone, all in one transaction. The Local database returns 409 `profile_database_unsupported`.'
+      x-permission: profile:manage
+      parameters:
+        - name: moveInUse
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Unlinked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabaseUnlinkResult'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/profile-databases/{databaseId}/update:
     parameters:
       - $ref: '#/components/parameters/ProfileDatabaseId'
@@ -8926,6 +8947,7 @@ components:
             - repository_not_empty
             - publish_unknown
             - publish_failed
+            - profile_database_in_use
             - internal_error
         errors:
           type: array
@@ -11737,6 +11759,37 @@ components:
             - string
             - 'null'
           description: The git author e-mail of published op files.
+    ProfileDatabaseUnlinkResult:
+      type: object
+      required:
+        - name
+        - moved
+      properties:
+        name:
+          type: string
+          description: The unlinked database.
+        moved:
+          type: array
+          description: Entities cloned into Local, with the id of each clone.
+          items:
+            type: object
+            required:
+              - fromEntityId
+              - toEntityId
+              - kind
+              - name
+            properties:
+              fromEntityId:
+                type: integer
+                format: int64
+              toEntityId:
+                type: integer
+                format: int64
+              kind:
+                $ref: '#/components/schemas/ProfileAggregate'
+              name:
+                type: string
+                description: The clone's name in Local.
     ProfileDatabaseLinkInput:
       type: object
       additionalProperties: false

@@ -609,6 +609,30 @@ export class ProfileDatabases {
   }
 
   /** Re-reads the selected database and its pulls, to see the outcome of a queued job. */
+  /** Set when an unlink was refused because the database is in use (PRF-013). */
+  unlinkBlocked = $state<{ databaseId: number; detail: string }>();
+
+  /** Unlinks a database; moveInUse clones in-use profiles into Local first (PRF-013). */
+  async unlink(databaseId: number, moveInUse = false) {
+    await this.run(`unlink:${databaseId}`, async () => {
+      this.notice = '';
+      const { data, error, response } = await this.api.DELETE('/api/v1/profile-databases/{databaseId}', {
+        params: { path: { databaseId }, query: moveInUse ? { moveInUse: true } : {} } });
+      if (response.status === 409 && error?.code === 'profile_database_in_use') {
+        this.unlinkBlocked = { databaseId, detail: error.detail ?? '' };
+        return;
+      }
+      if (!response.ok || !data) throw new APIError(response.status, error);
+      this.unlinkBlocked = undefined;
+      this.databases = this.databases.filter((d) => d.id !== databaseId);
+      if (this.selectedId === databaseId) this.selectedId = undefined;
+      this.notice = data.moved.length
+        ? `Unlinked “${data.name}”; moved ${data.moved.length} in-use entit${data.moved.length === 1 ? 'y' : 'ies'} to Local.`
+        : `Unlinked “${data.name}”.`;
+      await this.refreshDatabases();
+    });
+  }
+
   async refresh(databaseId: number) {
     await this.run(`refresh:${databaseId}`, async () => {
       const [updated] = await Promise.all([
