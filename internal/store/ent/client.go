@@ -55,6 +55,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -208,6 +209,8 @@ type Client struct {
 	IndexerDiscoveredRelease *IndexerDiscoveredReleaseClient
 	// IndexerSearch is the client for interacting with the IndexerSearch builders.
 	IndexerSearch *IndexerSearchClient
+	// IndexerSession is the client for interacting with the IndexerSession builders.
+	IndexerSession *IndexerSessionClient
 	// IndexerState is the client for interacting with the IndexerState builders.
 	IndexerState *IndexerStateClient
 	// Item is the client for interacting with the Item builders.
@@ -390,6 +393,7 @@ func (c *Client) init() {
 	c.Indexer = NewIndexerClient(c.config)
 	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
 	c.IndexerSearch = NewIndexerSearchClient(c.config)
+	c.IndexerSession = NewIndexerSessionClient(c.config)
 	c.IndexerState = NewIndexerStateClient(c.config)
 	c.Item = NewItemClient(c.config)
 	c.ItemSlot = NewItemSlotClient(c.config)
@@ -587,6 +591,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
 		IndexerSearch:            NewIndexerSearchClient(cfg),
+		IndexerSession:           NewIndexerSessionClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
@@ -711,6 +716,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
 		IndexerSearch:            NewIndexerSearchClient(cfg),
+		IndexerSession:           NewIndexerSessionClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
@@ -814,21 +820,21 @@ func (c *Client) Use(hooks ...Hook) {
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
 		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
 		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerState, c.Item,
-		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
-		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
-		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
+		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV,
+		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -846,21 +852,21 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
 		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
 		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerState, c.Item,
-		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
-		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
-		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
-		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
-		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
+		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret,
+		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV,
+		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -947,6 +953,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IndexerDiscoveredRelease.mutate(ctx, m)
 	case *IndexerSearchMutation:
 		return c.IndexerSearch.mutate(ctx, m)
+	case *IndexerSessionMutation:
+		return c.IndexerSession.mutate(ctx, m)
 	case *IndexerStateMutation:
 		return c.IndexerState.mutate(ctx, m)
 	case *ItemMutation:
@@ -6796,6 +6804,139 @@ func (c *IndexerSearchClient) mutate(ctx context.Context, m *IndexerSearchMutati
 		return (&IndexerSearchDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown IndexerSearch mutation op: %q", m.Op())
+	}
+}
+
+// IndexerSessionClient is a client for the IndexerSession schema.
+type IndexerSessionClient struct {
+	config
+}
+
+// NewIndexerSessionClient returns a client for the IndexerSession from the given config.
+func NewIndexerSessionClient(c config) *IndexerSessionClient {
+	return &IndexerSessionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `indexersession.Hooks(f(g(h())))`.
+func (c *IndexerSessionClient) Use(hooks ...Hook) {
+	c.hooks.IndexerSession = append(c.hooks.IndexerSession, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `indexersession.Intercept(f(g(h())))`.
+func (c *IndexerSessionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IndexerSession = append(c.inters.IndexerSession, interceptors...)
+}
+
+// Create returns a builder for creating a IndexerSession entity.
+func (c *IndexerSessionClient) Create() *IndexerSessionCreate {
+	mutation := newIndexerSessionMutation(c.config, OpCreate)
+	return &IndexerSessionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IndexerSession entities.
+func (c *IndexerSessionClient) CreateBulk(builders ...*IndexerSessionCreate) *IndexerSessionCreateBulk {
+	return &IndexerSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IndexerSessionClient) MapCreateBulk(slice any, setFunc func(*IndexerSessionCreate, int)) *IndexerSessionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IndexerSessionCreateBulk{err: fmt.Errorf("calling to IndexerSessionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IndexerSessionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IndexerSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IndexerSession.
+func (c *IndexerSessionClient) Update() *IndexerSessionUpdate {
+	mutation := newIndexerSessionMutation(c.config, OpUpdate)
+	return &IndexerSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IndexerSessionClient) UpdateOne(_m *IndexerSession) *IndexerSessionUpdateOne {
+	mutation := newIndexerSessionMutation(c.config, OpUpdateOne, withIndexerSession(_m))
+	return &IndexerSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IndexerSessionClient) UpdateOneID(id int) *IndexerSessionUpdateOne {
+	mutation := newIndexerSessionMutation(c.config, OpUpdateOne, withIndexerSessionID(id))
+	return &IndexerSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IndexerSession.
+func (c *IndexerSessionClient) Delete() *IndexerSessionDelete {
+	mutation := newIndexerSessionMutation(c.config, OpDelete)
+	return &IndexerSessionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IndexerSessionClient) DeleteOne(_m *IndexerSession) *IndexerSessionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IndexerSessionClient) DeleteOneID(id int) *IndexerSessionDeleteOne {
+	builder := c.Delete().Where(indexersession.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IndexerSessionDeleteOne{builder}
+}
+
+// Query returns a query builder for IndexerSession.
+func (c *IndexerSessionClient) Query() *IndexerSessionQuery {
+	return &IndexerSessionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIndexerSession},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IndexerSession entity by its id.
+func (c *IndexerSessionClient) Get(ctx context.Context, id int) (*IndexerSession, error) {
+	return c.Query().Where(indexersession.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IndexerSessionClient) GetX(ctx context.Context, id int) *IndexerSession {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *IndexerSessionClient) Hooks() []Hook {
+	return c.hooks.IndexerSession
+}
+
+// Interceptors returns the client interceptors.
+func (c *IndexerSessionClient) Interceptors() []Interceptor {
+	return c.inters.IndexerSession
+}
+
+func (c *IndexerSessionClient) mutate(ctx context.Context, m *IndexerSessionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IndexerSessionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IndexerSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IndexerSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IndexerSessionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IndexerSession mutation op: %q", m.Op())
 	}
 }
 
@@ -16451,7 +16592,7 @@ type (
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
-		IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
@@ -16472,7 +16613,7 @@ type (
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
 		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
-		IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
+		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,

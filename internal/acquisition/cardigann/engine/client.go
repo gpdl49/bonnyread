@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"maps"
 	"net/http"
@@ -49,6 +50,11 @@ type Client struct {
 	Now    func() time.Time
 	// Sleep waits between requests for the definition's requestDelay.
 	Sleep func(context.Context, time.Duration) error
+
+	// LoginGate, when set, wraps every login so callers can make it
+	// single-flight across nodes and share the result (ACQ-120). It must
+	// either run login or restore a fresher session with SetCookies.
+	LoginGate func(ctx context.Context, login func(context.Context) error) error
 
 	mu       sync.Mutex
 	jar      *cookiejar.Jar
@@ -212,23 +218,52 @@ func (c *Client) templateValues() cardigann.SearchValues {
 // EnsureLogin logs in when the definition has a login block and the session
 // is new or older than the trust window (ACQ-119).
 func (c *Client) EnsureLogin(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.Def.login == nil {
 		return nil
 	}
-	if !c.loggedAt.IsZero() && c.now().Sub(c.loggedAt) < sessionTest {
+	c.mu.Lock()
+	loggedAt := c.loggedAt
+	c.mu.Unlock()
+	if !loggedAt.IsZero() && c.now().Sub(loggedAt) < sessionTest {
 		return nil
 	}
-	if !c.loggedAt.IsZero() {
+	if !loggedAt.IsZero() {
 		if ok, err := c.testLogin(ctx); err != nil || ok {
 			if ok {
+				c.mu.Lock()
 				c.loggedAt = c.now()
+				c.mu.Unlock()
 			}
 			return err
 		}
 	}
+	login := func(ctx context.Context) error {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.login(ctx)
+	}
+	if c.LoginGate != nil {
+		return c.LoginGate(ctx, login)
+	}
+	return login(ctx)
+}
+
+// EnsureLoginUngated logs in now without the LoginGate. Callers use it while
+// they already hold the gate, for example to fetch a fresh captcha.
+func (c *Client) EnsureLoginUngated(ctx context.Context) error {
+	if c.Def.login == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return c.login(ctx)
+}
+
+// LoggedAt is when the current session was obtained or last tested.
+func (c *Client) LoggedAt() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.loggedAt
 }
 
 // invalidate forgets the login so the next request logs in again.
@@ -380,13 +415,6 @@ func (c *Client) loginForm(ctx context.Context, login *yaml.Node, loginURL *url.
 	if err != nil || form == nil {
 		return nil, ErrAuthFailed
 	}
-	if captcha := field(login, "captcha"); captcha != nil {
-		if sel, ok := compileCSS(stringValue(field(captcha, "selector"))); ok {
-			if n, _ := m.queryFirst(doc, sel); n != nil {
-				return nil, ErrNeedsUser // image captcha needs the user (ACQ-122)
-			}
-		}
-	}
 	submit, query := map[string]string{}, map[string]string{}
 	inputSelector, _ := compileCSS("input, select, textarea")
 	fields, err := m.queryAll(form, inputSelector, 1024)
@@ -465,15 +493,128 @@ func (c *Client) loginForm(ctx context.Context, login *yaml.Node, loginURL *url.
 		target.RawQuery = q.Encode()
 	}
 	method, _ := attribute(form, "method")
-	if strings.EqualFold(method, "get") {
+	pending := LoginForm{URL: target.String(), Get: strings.EqualFold(method, "get"), Values: submit, Headers: headers}
+	if captcha := field(login, "captcha"); captcha != nil {
+		if sel, ok := compileCSS(stringValue(field(captcha, "selector"))); ok {
+			if n, _ := m.queryFirst(doc, sel); n != nil {
+				// An image captcha needs the user (ACQ-122): hand back the
+				// image and the form so the answer can resume the login.
+				return nil, c.captchaChallenge(ctx, page.URL, n, stringValue(field(captcha, "input")), pending, headers)
+			}
+		}
+	}
+	return c.submitForm(ctx, pending)
+}
+
+// LoginForm is a scraped login form ready to submit.
+type LoginForm struct {
+	URL     string            `json:"url"`
+	Get     bool              `json:"get,omitempty"`
+	Values  map[string]string `json:"values"`
+	Headers map[string]string `json:"headers,omitempty"`
+}
+
+func (c *Client) submitForm(ctx context.Context, form LoginForm) (*response, error) {
+	target, err := url.Parse(form.URL)
+	if err != nil || !isHTTP(target) {
+		return nil, definitionError("login-action")
+	}
+	if form.Get {
 		q := target.Query()
-		for k, v := range submit {
+		for k, v := range form.Values {
 			q.Set(k, v)
 		}
 		target.RawQuery = q.Encode()
-		return c.do(ctx, http.MethodGet, target, nil, headers, true)
+		return c.do(ctx, http.MethodGet, target, nil, form.Headers, true)
 	}
-	return c.do(ctx, http.MethodPost, target, formValues(submit), headers, true)
+	return c.do(ctx, http.MethodPost, target, formValues(form.Values), form.Headers, true)
+}
+
+// Captcha is a pending image captcha: the image for the user and the login
+// form its answer completes. It holds no credentials beyond the form values
+// the definition rendered, so callers store it as sensitive.
+type Captcha struct {
+	Image       []byte    `json:"image"`
+	ContentType string    `json:"contentType"`
+	Input       string    `json:"input"`
+	Form        LoginForm `json:"form"`
+}
+
+// CaptchaError reports that login needs the user to solve a captcha. It has
+// the needs_user class.
+type CaptchaError struct{ Captcha Captcha }
+
+func (e *CaptchaError) Error() string { return "cardigann: login needs a captcha answer" }
+
+// Unwrap lets errors.As find the needs_user RequestError.
+func (e *CaptchaError) Unwrap() error { return ErrNeedsUser }
+
+const maxCaptchaBytes = 1 << 20
+
+func (c *Client) captchaChallenge(ctx context.Context, page *url.URL, img *html.Node, input string, form LoginForm, headers map[string]string) error {
+	if input == "" {
+		return definitionError("login-captcha")
+	}
+	src, _ := attribute(img, "src")
+	challenge := Captcha{Input: input, Form: form}
+	if data, ok := strings.CutPrefix(src, "data:"); ok {
+		meta, payload, found := strings.Cut(data, ",")
+		kind, isBase64 := strings.CutSuffix(meta, ";base64")
+		if !found || !isBase64 {
+			return definitionError("login-captcha")
+		}
+		image, err := base64.StdEncoding.DecodeString(payload)
+		if err != nil || len(image) > maxCaptchaBytes {
+			return definitionError("login-captcha")
+		}
+		challenge.Image, challenge.ContentType = image, kind
+	} else {
+		link, err := page.Parse(src)
+		if err != nil || src == "" {
+			return definitionError("login-captcha")
+		}
+		resp, err := c.do(ctx, http.MethodGet, link, nil, headers, true)
+		if err != nil {
+			return err
+		}
+		if resp.Status != http.StatusOK || len(resp.Body) > maxCaptchaBytes {
+			return &acquisition.RequestError{Class: "transient"}
+		}
+		challenge.Image, challenge.ContentType = resp.Body, http.DetectContentType(resp.Body)
+	}
+	if !strings.HasPrefix(challenge.ContentType, "image/") {
+		return definitionError("login-captcha")
+	}
+	return &CaptchaError{Captcha: challenge}
+}
+
+// ResumeLogin submits a captcha answer with the stored login form and, when
+// the site accepts it, trusts the session (ACQ-122). The session cookies of
+// the challenge must have been restored with SetCookies first.
+func (c *Client) ResumeLogin(ctx context.Context, challenge Captcha, answer string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	form := challenge.Form
+	values := maps.Clone(form.Values)
+	if values == nil {
+		values = map[string]string{}
+	}
+	values[challenge.Input] = answer
+	form.Values = values
+	resp, err := c.submitForm(ctx, form)
+	if err != nil {
+		return err
+	}
+	if err := c.checkLoginErrors(resp, c.templateValues()); err != nil {
+		return err
+	}
+	if ok, err := c.testLogin(ctx); err != nil {
+		return err
+	} else if !ok {
+		return ErrAuthFailed
+	}
+	c.loggedAt = c.now()
+	return nil
 }
 
 // selectedOption returns the value a browser submits for a select element.

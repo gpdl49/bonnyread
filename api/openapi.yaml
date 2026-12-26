@@ -2780,10 +2780,57 @@ paths:
     post:
       operationId: testIndexer
       summary: Test an indexer and refresh capabilities
+      description: For a Cardigann indexer this also logs in. A login waiting on a captcha returns 409 `captcha_required`; fetch it from the captcha endpoint. Other login failures return 422 `session_needs_user`, `upstream_auth_failed` or `definition_error`.
       x-permission: indexer:execute
       responses:
         '200':
           description: Capabilities retrieved and stored.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Indexer'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/indexers/{indexerId}/captcha:
+    parameters:
+      - name: indexerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getIndexerCaptcha
+      summary: Get a Cardigann indexer's pending login captcha
+      description: The image captcha a Cardigann login is waiting on (ACQ-122). 404 when no captcha is pending.
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: The pending captcha.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexerCaptcha'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: solveIndexerCaptcha
+      summary: Answer a Cardigann indexer's login captcha
+      description: Submits the answer with the stored login form and, when the site accepts it, stores the session and clears the `needs_user` facets (ACQ-122). A rejected answer returns 422 `captcha_rejected`; a new captcha is then pending when the site offers one.
+      x-permission: indexer:execute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexerCaptchaAnswer'
+      responses:
+        '200':
+          description: Logged in.
           headers:
             ETag:
               schema:
@@ -7794,6 +7841,10 @@ components:
             - invalid_profile_entity
             - profile_entity_unsupported
             - conflict_not_pending
+            - captcha_required
+            - captcha_rejected
+            - session_needs_user
+            - definition_error
             - internal_error
         errors:
           type: array
@@ -8285,6 +8336,34 @@ components:
           type: integer
           minimum: 1
           maximum: 120
+    IndexerCaptcha:
+      type: object
+      additionalProperties: false
+      required:
+        - image
+        - contentType
+        - createdAt
+      properties:
+        image:
+          type: string
+          format: byte
+          description: Base64 image bytes.
+        contentType:
+          type: string
+          pattern: ^image/
+        createdAt:
+          type: string
+          format: date-time
+    IndexerCaptchaAnswer:
+      type: object
+      additionalProperties: false
+      required:
+        - answer
+      properties:
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 256
     DefinitionFeedPin:
       type: object
       additionalProperties: false

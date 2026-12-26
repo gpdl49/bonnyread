@@ -92,6 +92,8 @@ type Tx struct {
 	IndexerDiscoveredRelease *IndexerDiscoveredReleaseClient
 	// IndexerSearch is the client for interacting with the IndexerSearch builders.
 	IndexerSearch *IndexerSearchClient
+	// IndexerSession is the client for interacting with the IndexerSession builders.
+	IndexerSession *IndexerSessionClient
 	// IndexerState is the client for interacting with the IndexerState builders.
 	IndexerState *IndexerStateClient
 	// Item is the client for interacting with the Item builders.
@@ -394,6 +396,7 @@ func (tx *Tx) init() {
 	tx.Indexer = NewIndexerClient(tx.config)
 	tx.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(tx.config)
 	tx.IndexerSearch = NewIndexerSearchClient(tx.config)
+	tx.IndexerSession = NewIndexerSessionClient(tx.config)
 	tx.IndexerState = NewIndexerStateClient(tx.config)
 	tx.Item = NewItemClient(tx.config)
 	tx.ItemSlot = NewItemSlotClient(tx.config)

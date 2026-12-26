@@ -43,6 +43,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -1160,6 +1161,36 @@ func init() {
 	indexerdiscoveredreleaseDescDiscoveredAt := indexerdiscoveredreleaseFields[2].Descriptor()
 	// indexerdiscoveredrelease.DefaultDiscoveredAt holds the default value on creation for the discovered_at field.
 	indexerdiscoveredrelease.DefaultDiscoveredAt = indexerdiscoveredreleaseDescDiscoveredAt.Default.(func() time.Time)
+	indexersessionFields := schema.IndexerSession{}.Fields()
+	_ = indexersessionFields
+	// indexersessionDescFingerprint is the schema descriptor for fingerprint field.
+	indexersessionDescFingerprint := indexersessionFields[1].Descriptor()
+	// indexersession.DefaultFingerprint holds the default value on creation for the fingerprint field.
+	indexersession.DefaultFingerprint = indexersessionDescFingerprint.Default.(string)
+	// indexersessionDescUserAgent is the schema descriptor for user_agent field.
+	indexersessionDescUserAgent := indexersessionFields[3].Descriptor()
+	// indexersession.DefaultUserAgent holds the default value on creation for the user_agent field.
+	indexersession.DefaultUserAgent = indexersessionDescUserAgent.Default.(string)
+	// indexersessionDescObtainedAtMs is the schema descriptor for obtained_at_ms field.
+	indexersessionDescObtainedAtMs := indexersessionFields[4].Descriptor()
+	// indexersession.DefaultObtainedAtMs holds the default value on creation for the obtained_at_ms field.
+	indexersession.DefaultObtainedAtMs = indexersessionDescObtainedAtMs.Default.(int64)
+	// indexersessionDescObtainedBy is the schema descriptor for obtained_by field.
+	indexersessionDescObtainedBy := indexersessionFields[5].Descriptor()
+	// indexersession.DefaultObtainedBy holds the default value on creation for the obtained_by field.
+	indexersession.DefaultObtainedBy = indexersessionDescObtainedBy.Default.(string)
+	// indexersessionDescRevision is the schema descriptor for revision field.
+	indexersessionDescRevision := indexersessionFields[6].Descriptor()
+	// indexersession.DefaultRevision holds the default value on creation for the revision field.
+	indexersession.DefaultRevision = indexersessionDescRevision.Default.(string)
+	// indexersessionDescCaptchaAtMs is the schema descriptor for captcha_at_ms field.
+	indexersessionDescCaptchaAtMs := indexersessionFields[8].Descriptor()
+	// indexersession.DefaultCaptchaAtMs holds the default value on creation for the captcha_at_ms field.
+	indexersession.DefaultCaptchaAtMs = indexersessionDescCaptchaAtMs.Default.(int64)
+	// indexersessionDescLockUntilMs is the schema descriptor for lock_until_ms field.
+	indexersessionDescLockUntilMs := indexersessionFields[10].Descriptor()
+	// indexersession.DefaultLockUntilMs holds the default value on creation for the lock_until_ms field.
+	indexersession.DefaultLockUntilMs = indexersessionDescLockUntilMs.Default.(int64)
 	indexerstateFields := schema.IndexerState{}.Fields()
 	_ = indexerstateFields
 	// indexerstateDescNextSlotMs is the schema descriptor for next_slot_ms field.

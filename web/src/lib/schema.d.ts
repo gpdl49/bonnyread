@@ -1858,8 +1858,37 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test an indexer and refresh capabilities */
+        /**
+         * Test an indexer and refresh capabilities
+         * @description For a Cardigann indexer this also logs in. A login waiting on a captcha returns 409 `captcha_required`; fetch it from the captcha endpoint. Other login failures return 422 `session_needs_user`, `upstream_auth_failed` or `definition_error`.
+         */
         post: operations["testIndexer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/indexers/{indexerId}/captcha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a Cardigann indexer's pending login captcha
+         * @description The image captcha a Cardigann login is waiting on (ACQ-122). 404 when no captcha is pending.
+         */
+        get: operations["getIndexerCaptcha"];
+        put?: never;
+        /**
+         * Answer a Cardigann indexer's login captcha
+         * @description Submits the answer with the stored login form and, when the site accepts it, stores the session and clears the `needs_user` facets (ACQ-122). A rejected answer returns 422 `captcha_rejected`; a new captcha is then pending when the site offers one.
+         */
+        post: operations["solveIndexerCaptcha"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3936,7 +3965,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -4127,6 +4156,19 @@ export interface components {
             url?: string;
             maxSessions?: number;
             timeoutSeconds?: number;
+        };
+        IndexerCaptcha: {
+            /**
+             * Format: byte
+             * @description Base64 image bytes.
+             */
+            image: string;
+            contentType: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IndexerCaptchaAnswer: {
+            answer: string;
         };
         DefinitionFeedPin: {
             commit: string;
@@ -8640,6 +8682,57 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Capabilities retrieved and stored. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indexer"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getIndexerCaptcha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending captcha. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexerCaptcha"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    solveIndexerCaptcha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                indexerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndexerCaptchaAnswer"];
+            };
+        };
+        responses: {
+            /** @description Logged in. */
             200: {
                 headers: {
                     ETag?: string;

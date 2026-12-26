@@ -3,11 +3,9 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
@@ -29,22 +27,13 @@ type indexerDriver interface {
 
 var _ indexerDriver = (*acquisition.IndexerClient)(nil)
 
-// cardigannSession keeps one indexer's cookies between requests on this
-// node. Shared, persisted sessions (ACQ-118) are not delivered yet.
-type cardigannSession struct {
-	cookies  []*http.Cookie
-	obtained time.Time
-}
-
-var cardigannSessions sync.Map // key: indexer id + definition sha + version
-
 // cardigannIndexer adapts the Cardigann engine client to indexerDriver.
 type cardigannIndexer struct {
-	client     *engine.Client
-	http       *httpx.Client
-	solver     *httpx.Solver
-	sessionKey string
-	redact     func(string) string
+	client  *engine.Client
+	http    *httpx.Client
+	solver  *httpx.Solver
+	session *cardigannSession
+	redact  func(string) string
 }
 
 func (app *App) cardigannIndexer(ctx context.Context, row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*cardigannIndexer, error) {
@@ -83,18 +72,19 @@ func (app *App) cardigannIndexer(ctx context.Context, row *ent.Indexer, proxy *h
 		client.CloseIdleConnections()
 		return nil, &acquisition.RequestError{Class: "definition"}
 	}
-	key := fmt.Sprintf("%s:%s:%d", row.ID, resolved.SHA256, row.Version)
-	if saved, ok := cardigannSessions.Load(key); ok {
-		session := saved.(cardigannSession)
-		engineClient.SetCookies(session.cookies, session.obtained)
+	session := &cardigannSession{app: app, indexerID: row.ID, fingerprint: cardigannFingerprint(row, resolved.SHA256)}
+	if err := session.load(ctx, engineClient); err != nil {
+		client.CloseIdleConnections()
+		return nil, err
 	}
+	engineClient.LoginGate = session.gate(engineClient)
 	var secrets []string
 	for _, s := range def.Settings {
 		if s.Secret() && row.Settings[s.Name] != "" {
 			secrets = append(secrets, row.Settings[s.Name])
 		}
 	}
-	return &cardigannIndexer{client: engineClient, http: client, solver: solver, sessionKey: key,
+	return &cardigannIndexer{client: engineClient, http: client, solver: solver, session: session,
 		redact: httpx.Redactor(secrets...)}, nil
 }
 
@@ -102,10 +92,9 @@ type doerFunc func(*http.Request) (*http.Response, error)
 
 func (f doerFunc) Do(req *http.Request) (*http.Response, error) { return f(req) }
 
-func (c *cardigannIndexer) save() {
-	if cookies := c.client.Cookies(); len(cookies) > 0 {
-		cardigannSessions.Store(c.sessionKey, cardigannSession{cookies: cookies, obtained: time.Now().UTC()})
-	}
+// save persists cookies the site rotated during a request.
+func (c *cardigannIndexer) save(ctx context.Context) {
+	c.session.saveCookies(context.WithoutCancel(ctx), c.client)
 }
 
 func (c *cardigannIndexer) Capabilities(context.Context) (acquisition.Caps, error) {
@@ -119,7 +108,7 @@ func (c *cardigannIndexer) Query(ctx context.Context, values url.Values, offset,
 		return acquisition.Page{}, nil
 	}
 	releases, err := c.client.Search(ctx, values)
-	c.save()
+	c.save(ctx)
 	if err != nil {
 		return acquisition.Page{}, cardigannError(err)
 	}
@@ -127,6 +116,12 @@ func (c *cardigannIndexer) Query(ctx context.Context, values url.Values, offset,
 	for _, r := range releases[:min(len(releases), limit)] {
 		r.Title = c.redact(r.Title)
 		r.GUID = c.redact(r.GUID)
+		// A magnet's tracker URLs can carry a passkey, and only Download is
+		// kept from view (ACQ-062).
+		delete(r.Attributes, "magneturl")
+		for name, value := range r.Attributes {
+			r.Attributes[name] = c.redact(value)
+		}
 		page.Releases = append(page.Releases, r)
 	}
 	return page, nil
@@ -134,7 +129,7 @@ func (c *cardigannIndexer) Query(ctx context.Context, values url.Values, offset,
 
 func (c *cardigannIndexer) FetchTorrent(ctx context.Context, raw string) ([]byte, error) {
 	payload, err := c.client.Download(ctx, raw)
-	c.save()
+	c.save(ctx)
 	if err != nil {
 		return nil, cardigannError(err)
 	}
@@ -158,6 +153,9 @@ func (c *cardigannIndexer) CloseIdleConnections() {
 // cardigannError maps engine errors to acquisition classes; template and
 // extraction failures on a live response are definition errors (ACQ-032).
 func cardigannError(err error) error {
+	if err == nil {
+		return nil
+	}
 	var requestErr *acquisition.RequestError
 	if errors.As(err, &requestErr) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err

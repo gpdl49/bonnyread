@@ -477,6 +477,18 @@ func (f IndexerSearchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerSearchMutation", m)
 }
 
+// The IndexerSessionFunc type is an adapter to allow the use of ordinary
+// function as IndexerSession mutator.
+type IndexerSessionFunc func(context.Context, *ent.IndexerSessionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IndexerSessionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IndexerSessionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerSessionMutation", m)
+}
+
 // The IndexerStateFunc type is an adapter to allow the use of ordinary
 // function as IndexerState mutator.
 type IndexerStateFunc func(context.Context, *ent.IndexerStateMutation) (ent.Value, error)
