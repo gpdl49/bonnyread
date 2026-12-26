@@ -50,6 +50,33 @@ var defaultTemplates = map[string]contract.Template{
 			"Transfer: {{data.transferMethod}}\n" + downloadText + textFooter,
 		HTML: htmlPage("Media file imported", `<p><strong>{{data.file.path}}</strong> ({{data.file.sizeBytes}} bytes) in root folder {{data.file.rootId}}, by {{data.transferMethod}}.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}</p>`+"\n"+downloadHTML),
 	},
+	contract.FileUpgraded: {
+		Subject: "Upgraded: {{data.file.path}}",
+		Text: "Bonnyread upgraded a media file.\n\nNew file: {{data.file.path}}\nSize: {{data.file.sizeBytes}} bytes\nRoot folder: {{data.file.rootId}}\nSlot: {{data.slot}}\n" +
+			"{{#data.retired}}Replaced: {{path}}\n{{/data.retired}}" + textFooter,
+		HTML: htmlPage("Media file upgraded", `<p><strong>{{data.file.path}}</strong> ({{data.file.sizeBytes}} bytes) in root folder {{data.file.rootId}}, slot {{data.slot}}.</p>
+<ul>{{#data.retired}}<li>Replaced {{path}}</li>{{/data.retired}}</ul>`),
+	},
+	contract.FileDeleted: {
+		Subject: "Removed: {{data.file.path}}",
+		Text:    "A media file was removed from the library.\n\nFile: {{data.file.path}}\nRoot folder: {{data.file.rootId}}\nReason: {{data.reason}}\n" + textFooter,
+		HTML:    htmlPage("Media file removed", `<p><strong>{{data.file.path}}</strong> in root folder {{data.file.rootId}} was removed from the library (<code>{{data.reason}}</code>).</p>`),
+	},
+	contract.ExtractionFailed: {
+		Subject: "Extraction failed: {{data.releaseTitle}}",
+		Text:    "Extracting a completed download failed. Open Bonnyread for the reason.\n\n" + downloadText + textFooter,
+		HTML:    htmlPage("Extraction failed", `<p>Extracting a completed download failed. Open Bonnyread for the reason.</p>`+"\n"+downloadHTML),
+	},
+	contract.IRCDisconnected: {
+		Subject: "IRC disconnected: {{data.networkName}}",
+		Text:    "An IRC announce network lost its connection. Bonnyread keeps reconnecting and catches up through RSS meanwhile.\n\nNetwork: {{data.networkName}}\nState: {{data.state}}\n" + textFooter,
+		HTML:    htmlPage("IRC network disconnected", `<p>IRC network <strong>{{data.networkName}}</strong> is <code>{{data.state}}</code>. Bonnyread keeps reconnecting and catches up through RSS meanwhile.</p>`),
+	},
+	contract.SubtitleDownloaded: {
+		Subject: "Subtitle downloaded: {{data.file.path}} ({{data.language}})",
+		Text:    "Bonnyread downloaded a subtitle.\n\nFile: {{data.file.path}}\nLanguage: {{data.language}}\nProvider: {{data.provider}}\n" + textFooter,
+		HTML:    htmlPage("Subtitle downloaded", `<p>A {{data.language}} subtitle from {{data.provider}} was downloaded for <strong>{{data.file.path}}</strong>.</p>`),
+	},
 	contract.DownloadImported: {
 		Subject: "Download imported: {{data.releaseTitle}}",
 		Text:    "Bonnyread finished importing a download.\n\n" + downloadText + textFooter,

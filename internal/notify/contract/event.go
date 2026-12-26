@@ -13,16 +13,21 @@ import (
 const Version = "bonnyread.event/1"
 
 const (
-	Grabbed           = "download.grabbed"
-	DownloadFailed    = "download.failed"
-	ManualInteraction = "download.manual_interaction_required"
-	FileImported      = "file.imported"
-	DownloadImported  = "download.imported"
-	HealthFailed      = "health.failed"
-	HealthRestored    = "health.restored"
-	JobFailed         = "job.failed"
-	PluginDisabled    = "plugin.disabled"
-	Test              = "notification.test"
+	Grabbed            = "download.grabbed"
+	DownloadFailed     = "download.failed"
+	ManualInteraction  = "download.manual_interaction_required"
+	FileImported       = "file.imported"
+	FileUpgraded       = "file.upgraded"
+	FileDeleted        = "file.deleted"
+	ExtractionFailed   = "download.extraction_failed"
+	IRCDisconnected    = "irc.disconnected"
+	SubtitleDownloaded = "subtitle.downloaded"
+	DownloadImported   = "download.imported"
+	HealthFailed       = "health.failed"
+	HealthRestored     = "health.restored"
+	JobFailed          = "job.failed"
+	PluginDisabled     = "plugin.disabled"
+	Test               = "notification.test"
 
 	ProfileUpdateBlocked   = "profile.update_blocked"
 	ProfilePublishFailed   = "profile.publish_failed"
@@ -40,6 +45,16 @@ const (
 	IssueReopened  = "issue.reopened"
 )
 
+// File deletion reasons of file.deleted (IMP-095, DOM-085).
+const (
+	FileDeletedUpgrade        = "upgrade"
+	FileDeletedMissing        = "missing_from_disk"
+	FileDeletedUserDelete     = "user_delete"
+	FileDeletedManualOverride = "manual_override"
+	FileDeletedItemDeleted    = "item_deleted"
+	FileDeletedSlotRemoved    = "slot_removed"
+)
+
 type EventType struct {
 	ID          string `json:"id"`
 	Description string `json:"description"`
@@ -54,6 +69,11 @@ var Types = []EventType{
 	{ManualInteraction, "A download needs manual intervention.", "NotificationDownloadData", "activity:read", false},
 	{FileImported, "A media file was imported.", "NotificationImportData", "library:read", false},
 	{DownloadImported, "A download was imported.", "NotificationDownloadData", "activity:read", false},
+	{FileUpgraded, "A media file replaced the files it upgraded.", "NotificationFileUpgradedData", "library:read", false},
+	{FileDeleted, "A media file was removed from the library.", "NotificationFileDeletedData", "library:read", false},
+	{ExtractionFailed, "Extracting a completed download failed.", "NotificationDownloadData", "activity:read", false},
+	{IRCDisconnected, "An IRC announce network lost its connection.", "NotificationIRCData", "indexer:read", true},
+	{SubtitleDownloaded, "A subtitle was downloaded for a media file.", "NotificationSubtitleData", "library:read", false},
 	{HealthFailed, "A health issue opened or changed severity.", "NotificationHealthData", "system:read:health", true},
 	{HealthRestored, "A health issue resolved.", "NotificationHealthData", "system:read:health", true},
 	{JobFailed, "A workflow job exhausted its attempts.", "NotificationJobData", "system:read:jobs", true},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -25,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/lease"
 	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
@@ -372,6 +374,8 @@ func (app *App) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, 
 			channels[name] = string(state)
 		}
 		changed := row.State != string(status.State)
+		lost := row.State == string(irc.StateConnected) &&
+			(status.State == irc.StateDisconnected || status.State == irc.StateAuthFailed)
 		newHolder := status.State != irc.StateStopped && row.HolderNode != node
 		if err := row.Update().SetHolderNode(node).SetState(string(status.State)).SetStateError(status.Error).
 			SetStateSinceMs(status.Since.UnixMilli()).SetChannelStates(channels).Exec(ctx); err != nil {
@@ -380,6 +384,19 @@ func (app *App) ircStatus(ctx context.Context, n irc.Network, held lease.Lease, 
 		if changed {
 			if err := tx.Publish(ctx, "health", "acquisition.irc_state", map[string]any{
 				"type": "acquisition.irc_state", "network": n.ID, "state": string(status.State), "channels": channels,
+			}); err != nil {
+				return err
+			}
+		}
+		if lost {
+			// irc.disconnected (PLT-074) carries no server text: the state
+			// error can quote the server.
+			payload, err := json.Marshal(map[string]string{"networkId": n.ID, "networkName": row.Name, "state": string(status.State)})
+			if err != nil {
+				return err
+			}
+			if err := tx.Publish(ctx, "notifications", contract.IRCDisconnected, contract.Source{
+				Actor: contract.Actor{Type: "system", ID: "irc"}, Subject: contract.Subject{Kind: "irc_network", ID: n.ID}, Data: payload,
 			}); err != nil {
 				return err
 			}

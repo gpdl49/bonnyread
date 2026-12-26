@@ -122,6 +122,30 @@ var dataSchemas = map[string]*node{
 		f("inode", str("Source inode, when known.")), f("transferMethod", str("How the file was placed.")),
 		f("fromScan", boolean("True when a library scan found the file in place; the download fields are then empty.")),
 	)...),
+	contract.FileUpgraded: obj("Upgrade data.",
+		f("file", fileSchema("The new media file.")),
+		f("retired", list("Files the new file replaced.", obj("A retired file.",
+			f("id", str("Media file ID.")), f("rootId", str("Root folder ID.")),
+			f("path", str("Path relative to the root folder.")),
+			f("recyclePath", str("Path in the recycle bin, when the file was kept there."))))),
+		f("slot", str("Slot name.")), f("itemId", str("Item ID.")), f("downloadId", str("Download ID, when a download was imported.")),
+	),
+	contract.FileDeleted: obj("Deletion data.",
+		f("file", fileSchema("The removed media file.")),
+		f("reason", str("upgrade, missing_from_disk, user_delete, manual_override, item_deleted or slot_removed.")),
+		f("slot", str("Slot name, when known.")), f("itemId", str("Item ID, when known.")),
+	),
+	contract.ExtractionFailed: obj("Download data.", downloadFields()...),
+	contract.IRCDisconnected: obj("IRC network data.",
+		f("networkId", str("IRC network ID.")), f("networkName", str("IRC network name.")),
+		f("state", str("Connection state: disconnected or auth_failed.")),
+	),
+	contract.SubtitleDownloaded: obj("Subtitle data.",
+		f("file", fileSchema("The media file the subtitle belongs to.")),
+		f("language", str("Subtitle language (ISO 639).")), f("hearingImpaired", boolean("True for a hearing-impaired subtitle.")),
+		f("forced", boolean("True for a forced subtitle.")), f("provider", str("Subtitle provider ID.")),
+		f("itemId", str("Item ID.")), f("slot", str("Slot name.")),
+	),
 	contract.HealthFailed:   healthSchema(),
 	contract.HealthRestored: healthSchema(),
 	contract.JobFailed: obj("Job data.",
@@ -143,6 +167,12 @@ var dataSchemas = map[string]*node{
 	contract.IssueResolved:    issueSchema(),
 	contract.IssueReopened:    issueSchema(),
 	contract.Test:             obj("Empty for a test notification."),
+}
+
+func fileSchema(description string) *node {
+	return obj(description,
+		f("id", str("Media file ID.")), f("rootId", str("Root folder ID.")),
+		f("path", str("Path relative to the root folder.")), f("sizeBytes", num("File size in bytes.")))
 }
 
 func requestSchema() *node {

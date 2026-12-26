@@ -172,6 +172,177 @@ A download was imported.
 
 Default subject: `Download imported: {{data.releaseTitle}}`
 
+## `file.upgraded`
+
+A media file replaced the files it upgraded.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Upgrade data. |
+| `data.file` | object | The new media file. |
+| `data.file.id` | string | Media file ID. |
+| `data.file.rootId` | string | Root folder ID. |
+| `data.file.path` | string | Path relative to the root folder. |
+| `data.file.sizeBytes` | number | File size in bytes. |
+| `data.retired` | list | Files the new file replaced. |
+| `data.retired[].id` | string | Media file ID. |
+| `data.retired[].rootId` | string | Root folder ID. |
+| `data.retired[].path` | string | Path relative to the root folder. |
+| `data.retired[].recyclePath` | string | Path in the recycle bin, when the file was kept there. |
+| `data.slot` | string | Slot name. |
+| `data.itemId` | string | Item ID. |
+| `data.downloadId` | string | Download ID, when a download was imported. |
+
+Default subject: `Upgraded: {{data.file.path}}`
+
+## `file.deleted`
+
+A media file was removed from the library.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Deletion data. |
+| `data.file` | object | The removed media file. |
+| `data.file.id` | string | Media file ID. |
+| `data.file.rootId` | string | Root folder ID. |
+| `data.file.path` | string | Path relative to the root folder. |
+| `data.file.sizeBytes` | number | File size in bytes. |
+| `data.reason` | string | upgrade, missing_from_disk, user_delete, manual_override, item_deleted or slot_removed. |
+| `data.slot` | string | Slot name, when known. |
+| `data.itemId` | string | Item ID, when known. |
+
+Default subject: `Removed: {{data.file.path}}`
+
+## `download.extraction_failed`
+
+Extracting a completed download failed.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Download data. |
+| `data.downloadId` | string | Download ID. |
+| `data.releaseTitle` | string | Release title as grabbed. |
+| `data.targets` | list | Items and slots the download feeds. |
+| `data.targets[].itemId` | string | Item ID. |
+| `data.targets[].slot` | string | Slot name. |
+| `data.actions` | list | Manual actions offered for the download. |
+
+Default subject: `Extraction failed: {{data.releaseTitle}}`
+
+## `irc.disconnected`
+
+An IRC announce network lost its connection.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | IRC network data. |
+| `data.networkId` | string | IRC network ID. |
+| `data.networkName` | string | IRC network name. |
+| `data.state` | string | Connection state: disconnected or auth_failed. |
+
+Default subject: `IRC disconnected: {{data.networkName}}`
+
+## `subtitle.downloaded`
+
+A subtitle was downloaded for a media file.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Subtitle data. |
+| `data.file` | object | The media file the subtitle belongs to. |
+| `data.file.id` | string | Media file ID. |
+| `data.file.rootId` | string | Root folder ID. |
+| `data.file.path` | string | Path relative to the root folder. |
+| `data.file.sizeBytes` | number | File size in bytes. |
+| `data.language` | string | Subtitle language (ISO 639). |
+| `data.hearingImpaired` | boolean | True for a hearing-impaired subtitle. |
+| `data.forced` | boolean | True for a forced subtitle. |
+| `data.provider` | string | Subtitle provider ID. |
+| `data.itemId` | string | Item ID. |
+| `data.slot` | string | Slot name. |
+
+Default subject: `Subtitle downloaded: {{data.file.path}} ({{data.language}})`
+
 ## `health.failed`
 
 A health issue opened or changed severity.

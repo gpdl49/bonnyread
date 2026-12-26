@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -140,6 +141,11 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 		}
 		if types := eventTypes(scanEvents(t, core, mark)); !slices.Contains(types, string(gen.FileDeletedEvent)) {
 			t.Fatalf("expiry events = %v", types)
+		}
+		if notices := fileDeletedNotices(t, core, mark); len(notices) != 1 || notices[0].source.Subject.Kind != httpapi.KindTV ||
+			notices[0].data.Reason != gen.NotificationFileDeletedMissingFromDisk || notices[0].data.File.Path != existing ||
+			notices[0].data.Slot == nil || notices[0].source.Subject.Slot != *notices[0].data.Slot {
+			t.Fatalf("TV file.deleted notices = %+v", notices)
 		}
 
 		// The scan API lists the TV root with its kind.
