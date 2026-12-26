@@ -253,3 +253,15 @@ func TestEventStreamScopesPrincipalChanged(t *testing.T) {
 		t.Fatalf("stream %q", body)
 	}
 }
+
+// plugin.changed reaches administrators' streams (PLT-152).
+func TestEventStreamDeliversPluginChanged(t *testing.T) {
+	b := &fakeBackend{events: []Event{
+		{ID: 4, Topic: "plugins", Type: "plugin.changed", Permission: "system:manage",
+			Data: json.RawMessage(`{"type":"plugin.changed","id":"7d3c1c1e-1b40-4a8e-9d6c-3c3b8f0e9a11","pluginId":"example.guest","version":"1.0.0","action":"enabled"}`)},
+	}}
+	seen := streamEventTypes(t, b, "/api/v1/events?topics=plugins", 1)
+	if !slices.Equal(seen, []string{"plugin.changed"}) {
+		t.Fatalf("events %v", seen)
+	}
+}

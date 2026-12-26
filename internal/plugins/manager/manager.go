@@ -19,8 +19,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/plugins/trust"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 )
 
 const (
@@ -93,6 +91,7 @@ type Manager struct {
 	versions map[string]*version
 	traps    map[string][]time.Time // version row id → recent failures
 	closed   bool
+	notify   chan struct{}
 }
 
 type version struct {
@@ -493,52 +492,45 @@ func (m *Manager) Loaded(pluginID string) (string, bool) {
 	return v.id, true
 }
 
-// Watch tails the event log for plugin.changed from any node and reconciles,
-// with a full reconcile every resync as a safety net for events committed out
-// of id order. It returns when ctx ends.
-func (m *Manager) Watch(ctx context.Context, interval, resync time.Duration) error {
-	catalog := m.Registry.Store.Catalog
-	cursor := 0
-	if last, err := catalog.Event.Query().Order(ent.Desc(event.FieldID)).First(ctx); err == nil {
-		cursor = last.ID
-	} else if !ent.IsNotFound(err) {
-		return err
+// Notify tells Watch that plugin.changed was committed on some node. The
+// node's change-log tailer calls it (PLT-069, PLT-152). It never blocks.
+func (m *Manager) Notify() {
+	m.mu.Lock()
+	if m.notify == nil {
+		m.notify = make(chan struct{}, 1)
 	}
+	ch := m.notify
+	m.mu.Unlock()
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
+}
+
+// Watch reconciles after each Notify, and fully every resync as a safety
+// net when the change-log tailer is down or misses a change. It returns when
+// ctx ends.
+func (m *Manager) Watch(ctx context.Context, resync time.Duration) error {
+	m.mu.Lock()
+	if m.notify == nil {
+		m.notify = make(chan struct{}, 1)
+	}
+	notify := m.notify
+	m.mu.Unlock()
 	if err := m.Reconcile(ctx); err != nil {
 		return err
 	}
-	ticker := time.NewTicker(interval)
+	ticker := time.NewTicker(resync)
 	defer ticker.Stop()
-	lastFull := m.now()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-notify:
 		case <-ticker.C:
 		}
-		changed := false
-		for {
-			rows, err := catalog.Event.Query().Where(event.IDGT(cursor), event.Topic(registry.EventTopic)).
-				Order(ent.Asc(event.FieldID)).Limit(200).All(ctx)
-			if err != nil {
-				if ctx.Err() == nil {
-					m.logger().WarnContext(ctx, "Plug-in change poll failed", "error", err)
-				}
-				break
-			}
-			for _, row := range rows {
-				cursor = max(cursor, row.ID)
-				changed = changed || row.Type == registry.EventChanged
-			}
-			if len(rows) < 200 {
-				break
-			}
-		}
-		if changed || m.now().Sub(lastFull) >= resync {
-			lastFull = m.now()
-			if err := m.Reconcile(ctx); err != nil && ctx.Err() == nil {
-				m.logger().WarnContext(ctx, "Plug-in reconcile failed", "error", err)
-			}
+		if err := m.Reconcile(ctx); err != nil && ctx.Err() == nil {
+			m.logger().WarnContext(ctx, "Plug-in reconcile failed", "error", err)
 		}
 	}
 }

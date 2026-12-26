@@ -6,6 +6,8 @@
   type Plugin = Schema['PluginVersion'];
   type TrustKey = Schema['PluginTrustKey'];
 
+  // Bumped by the dashboard on plugin.changed from any node (PLT-152).
+  let { revision = 0 }: { revision?: number } = $props();
   const api = createAPI(base);
   const policies = {
     none: 'PLUGINS_ALLOW=none: third-party plug-ins cannot run.',
@@ -30,6 +32,14 @@
   let status = $state('');
 
   onMount(() => { void run(refresh); });
+
+  let seenRevision = 0;
+  $effect(() => {
+    if (revision === seenRevision) return;
+    seenRevision = revision;
+    // A stream event must not interrupt an action in progress.
+    if (!busy) void refresh().catch((cause) => { error = describe(cause); });
+  });
 
   async function run(work: () => Promise<void>) {
     if (busy) return;

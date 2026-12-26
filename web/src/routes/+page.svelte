@@ -676,7 +676,7 @@
       <LibraryGroupsPanel {security} />
       <AuditPanel {security} />
       {#if can(security.principal, 'system:manage')}<Backups />{/if}
-      {#if can(security.principal, 'system:manage')}<Plugins />{/if}
+      {#if can(security.principal, 'system:manage')}<Plugins revision={dashboard.pluginRevision} />{/if}
       {/if}
     </main>
   </div>

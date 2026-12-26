@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 	"log/slog"
 	"sync"
 	"time"
@@ -22,6 +23,9 @@ const eventLogLagLimit = 30 * time.Second
 func changeAudience(_ string, kind string, payload json.RawMessage) *store.Audience {
 	if isScanEvent(kind) {
 		return &store.Audience{Permission: "library:read", Kind: httpapi.KindMovie}
+	}
+	if kind == registry.EventChanged {
+		return &store.Audience{Permission: "system:manage"}
 	}
 	if kind != "resource.changed" && kind != downloadProgressKind {
 		return nil
@@ -163,7 +167,7 @@ func (app *App) stopChangeTailer() {
 func (app *App) setupChangeLog(config Config) {
 	app.store.NodeID = config.NodeID
 	app.store.Audience = changeAudience
-	app.tailer = &store.ChangeTailer{Store: app.store, OnLag: metrics.ObserveEventLogLag}
+	app.tailer = &store.ChangeTailer{Store: app.store, OnLag: metrics.ObserveEventLogLag, OnChanges: app.pluginChanges}
 }
 
 // eventLogLagCheck raises platform.event_log_lag while committed changes

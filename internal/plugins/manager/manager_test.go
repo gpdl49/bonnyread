@@ -248,7 +248,16 @@ func TestWatchFollowsOtherNodes(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	go func() { _ = f.manager.Watch(ctx, 20*time.Millisecond, time.Hour) }()
+	// The node's change-log tailer wakes the watcher (PLT-069, PLT-152).
+	tailer := &store.ChangeTailer{Store: f.store, Interval: 20 * time.Millisecond, OnChanges: func(rows []store.ChangeRow) {
+		for _, row := range rows {
+			if row.Topic == registry.EventTopic && row.Type == registry.EventChanged {
+				f.manager.Notify()
+			}
+		}
+	}}
+	go func() { _ = tailer.Run(ctx) }()
+	go func() { _ = f.manager.Watch(ctx, time.Hour) }()
 	time.Sleep(50 * time.Millisecond)
 	// Another node's registry upgrades the plug-in.
 	other := &registry.Registry{Store: f.store, Policy: trust.AllowAny}
