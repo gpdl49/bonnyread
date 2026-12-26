@@ -89,6 +89,7 @@ Two layers with no overlapping keys: bootstrap configuration (needed before the 
 | `READINESS_DRAIN`, `SHUTDOWN_GRACE` | `0s`/`25s` single node; `5s`/`25s` Kubernetes | shutdown timing (§3) |
 | `ALLOW_SCRIPTS` | `true` | deployment-wide switch for script targets |
 | `PLUGINS_ALLOW` | `signed` | ceiling for third-party plug-ins: `none` \| `signed` \| `any` |
+| `PLUGINS_MAX_MEMORY_MIB` | `256` | admin cap on plug-in memory requests, 1–256 (PLT-149) |
 | `OTEL_*` | unset | standard OpenTelemetry variables (§14) |
 
 Identity bootstrap keys (bootstrap owner, OIDC seed, argon2 parameters) are specified in `10-identity-and-access.md`. _Source: design/runtime.md §3.10; design/identity-api-deployment.md §3.10._
@@ -496,9 +497,9 @@ Every call **MUST** be checked against the manifest and grants. _Source: design/
 
 **PLT-150** (MUST) Each plug-in configuration **MUST** have a pool of instances sized by its concurrency limit (default 4); an instance serves one call at a time. Each call **MUST** carry a deadline set by the calling area (for example subtitle search 20 s, download 60 s, parse 2 s). Plug-ins **MUST NOT** rely on in-instance state surviving between calls; the host **MAY** reuse or replace instances at any time. _Source: design/runtime.md §3.12; design/metadata-and-subtitles.md §B10._
 
-**PLT-151** (MUST) On a trap, deadline or memory exhaustion the instance **MUST** be discarded and the failure fed into the provider's backoff. Five traps within 10 minutes **MUST** auto-disable the plug-in, raise `platform.plugin_disabled` and emit `plugin.disabled`. _Source: design/runtime.md §3.12._
+**PLT-151** (MUST) On a trap, deadline or memory exhaustion the instance **MUST** be discarded and the failure fed into the provider's backoff. Five traps within 10 minutes **MUST** auto-disable the plug-in, raise `platform.plugin_disabled` and emit `plugin.disabled`. P1 counts failures per node (a caller's own cancellation is not a failure); the disable itself is cluster-wide through the `plugin` row. _Source: design/runtime.md §3.12._
 
-**PLT-152** (MUST) Enabling, upgrading or disabling a plug-in **MUST** publish `plugin.changed`. Every node **MUST** then compile the new version, route new calls to it, drain old instances as their calls return and close the old module; disable closes the pools. _Source: design/runtime.md §3.12._
+**PLT-152** (MUST) Enabling, upgrading or disabling a plug-in **MUST** publish `plugin.changed`. Every node **MUST** then compile the new version, route new calls to it, drain old instances as their calls return and close the old module; disable closes the pools. Nodes follow `plugin.changed` by tailing the event log, with a full reconcile every minute; compilation on first use runs outside the caller's deadline so a short area deadline does not fail every first call. _Source: design/runtime.md §3.12._
 
 **PLT-153** (MUST) Each first-party plug-in **MUST** ship a conformance kit (recorded HTTP fixtures and expected outputs) that runs in CI. _Source: design/metadata-and-subtitles.md §B10._
 

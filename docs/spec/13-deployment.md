@@ -155,7 +155,7 @@ _Source: D18; design/identity-api-deployment.md §3.10._
 | `SETUP_URL_LOG` | `false` (`true` in the image and headless packages) | API-100 |
 | `BOOTSTRAP_OWNER_OIDC_GROUP`, `BOOTSTRAP_OWNER_USERNAME`, `BOOTSTRAP_OWNER_PASSWORD` | empty | password via `_FILE`; secret |
 | `OIDC_SEED` | empty | providers seeded into the database at first start: a JSON array of `OidcProviderInput` objects (`api/openapi.yaml`); each secret comes from its `clientSecretFile`, and an inline `clientSecret` is refused |
-| `PLUGINS_ALLOW`, `ALLOW_SCRIPTS` | | `12-platform.md` |
+| `PLUGINS_ALLOW`, `PLUGINS_MAX_MEMORY_MIB`, `ALLOW_SCRIPTS` | | `12-platform.md` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | tracing off | Any shared or trace-specific OTLP exporter setting enables tracing. A shared HTTP endpoint appends `/v1/traces`. A trace-specific HTTP endpoint includes the full path. Use the environment names verbatim. PLT-104. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | `http/protobuf` | Also accepts `grpc`. The trace-specific setting takes precedence. |
 | `OTEL_EXPORTER_OTLP_*`, `OTEL_EXPORTER_OTLP_TRACES_*` | exporter defaults | Standard exporter transport settings for headers, timeout, compression and TLS. Trace-specific settings take precedence. |

@@ -92,6 +92,10 @@ type Config struct {
 	PublicOrigin   string
 	MountPath      string
 	DisableScripts bool
+	// PluginsAllow is PLUGINS_ALLOW: none, signed (default) or any (PLT-145).
+	PluginsAllow string
+	// PluginMaxMemoryMiB caps plug-in memory requests; zero is 256 (PLT-149).
+	PluginMaxMemoryMiB uint32
 	// AuditRetentionDays defaults to 180 and may not be below 7 (IAM-092).
 	AuditRetentionDays int
 	// Roles are this node's roles (ARC-029); empty means api and worker.
@@ -119,6 +123,7 @@ type App struct {
 	integrityFailed bool
 	housekeeping    *housekeeping.Service
 	notifications   *notify.Service
+	plugins         *pluginService
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
 	localHTTPURL       string
@@ -269,6 +274,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	river.AddWorker(workers, &tvPackImportWorker{app: app})
 	app.setupNotifications(config)
 	app.notifications.RegisterWorkers(workers)
+	if err := app.setupPlugins(config); err != nil {
+		return err
+	}
 	if err := app.setupHealth(config, workers); err != nil {
 		return err
 	}
@@ -316,6 +324,7 @@ func (app *App) Start(ctx context.Context) error {
 	}
 	app.startChangeTailer(ctx)
 	app.startHealth(ctx)
+	app.startPlugins(ctx)
 	if app.isWorker() {
 		app.startScans(ctx)
 	}
@@ -328,6 +337,7 @@ func (app *App) Stop(ctx context.Context) error {
 	app.stopChangeTailer()
 	app.stopScans()
 	defer app.stopNode()
+	app.stopPlugins()
 	if !app.isWorker() {
 		return nil
 	}
@@ -336,6 +346,7 @@ func (app *App) Stop(ctx context.Context) error {
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
+	app.closePlugins()
 	app.stopChangeTailer()
 	app.stopNode()
 	app.closeOutboundHTTP()

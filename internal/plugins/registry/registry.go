@@ -434,6 +434,57 @@ func (r *Registry) Enabled(ctx context.Context) ([]Runnable, error) {
 	return out, err
 }
 
+// EnabledVersions maps each enabled, approved plug-in id to its row id. It
+// reads no modules, so nodes can poll it cheaply.
+func (r *Registry) EnabledVersions(ctx context.Context) (map[string]string, error) {
+	out := map[string]string{}
+	err := r.Store.Transact(ctx, func(tx *store.Tx) error {
+		rows, err := tx.Catalog.Plugin.Query().Where(entplugin.Enabled(true), entplugin.GrantedNotNil()).
+			Select(entplugin.FieldID, entplugin.FieldPluginID).All(ctx)
+		for _, row := range rows {
+			out[row.PluginID] = row.ID
+		}
+		return err
+	})
+	return out, err
+}
+
+// Module returns one version with its module.
+func (r *Registry) Module(ctx context.Context, id string) (Runnable, error) {
+	var out Runnable
+	err := r.Store.Transact(ctx, func(tx *store.Tx) error {
+		row, err := tx.Catalog.Plugin.Get(ctx, id)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		out = Runnable{Plugin: toPlugin(row), WASM: row.Wasm}
+		return nil
+	})
+	return out, err
+}
+
+// AutoDisabled returns the versions disabled by PLT-151 that are still
+// disabled, for the platform.plugin_disabled health check.
+func (r *Registry) AutoDisabled(ctx context.Context) ([]Plugin, error) {
+	var out []Plugin
+	err := r.Store.Transact(ctx, func(tx *store.Tx) error {
+		rows, err := tx.Catalog.Plugin.Query().
+			Where(entplugin.Enabled(false), entplugin.DisabledReason(DisabledAuto)).
+			Select(entplugin.FieldID, entplugin.FieldPluginID, entplugin.FieldVersion, entplugin.FieldKind,
+				entplugin.FieldManifest, entplugin.FieldSha256, entplugin.FieldSource, entplugin.FieldEnabled,
+				entplugin.FieldDisabledReason, entplugin.FieldDisabledAt, entplugin.FieldInstalledAt, entplugin.FieldRevision).
+			All(ctx)
+		for _, row := range rows {
+			out = append(out, toPlugin(row))
+		}
+		return err
+	})
+	return out, err
+}
+
 // AddTrustKey stores a minisign public key.
 func (r *Registry) AddTrustKey(ctx context.Context, name, publicKey, actor string) (TrustKey, error) {
 	key, err := trust.ParsePublicKey(publicKey)

@@ -1,0 +1,101 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/plugins"
+	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/plugins/manager"
+	"github.com/gpdl49/bonnyread/internal/plugins/registry"
+	"github.com/gpdl49/bonnyread/internal/plugins/trust"
+)
+
+// pluginResync bounds how stale a node's view of enabled plug-ins can get if
+// it misses a plugin.changed event (PLT-152).
+const pluginResync = time.Minute
+
+// pluginService is the WASM plug-in host of this node (PLT-139 to PLT-152).
+type pluginService struct {
+	host     *plugins.Host
+	registry *registry.Registry
+	manager  *manager.Manager
+	stop     context.CancelFunc
+	done     chan struct{}
+}
+
+func (app *App) setupPlugins(config Config) error {
+	policy, err := trust.ParsePolicy(config.PluginsAllow)
+	if err != nil {
+		return err
+	}
+	if config.PluginMaxMemoryMiB > 256 {
+		return errors.New("plug-in memory cap must be at most 256 MiB")
+	}
+	host, err := plugins.NewHost(app.stateDir)
+	if err != nil {
+		return err
+	}
+	reg := &registry.Registry{Store: app.store, Policy: policy}
+	reg.Validate = func(ctx context.Context, wasm []byte, _ bundle.Manifest) error {
+		p, err := host.Load(ctx, wasm, plugins.Config{})
+		if err != nil {
+			return err
+		}
+		return p.Close(context.WithoutCancel(ctx))
+	}
+	app.plugins = &pluginService{
+		host:     host,
+		registry: reg,
+		manager: &manager.Manager{
+			Host: host, Registry: reg, MaxMemoryMiB: config.PluginMaxMemoryMiB,
+			Services: manager.Services{Cache: plugins.NewNodeCache(0)},
+		},
+	}
+	return nil
+}
+
+func (app *App) pluginHealthChecks() []health.Check {
+	if app.plugins == nil {
+		return nil
+	}
+	return []health.Check{
+		manager.CacheCheck{StateDir: app.stateDir},
+		manager.DisabledCheck{Registry: app.plugins.registry},
+	}
+}
+
+// startPlugins follows plugin.changed from every node until stopPlugins.
+func (app *App) startPlugins(ctx context.Context) {
+	p := app.plugins
+	if p == nil || p.stop != nil {
+		return
+	}
+	ctx, p.stop = context.WithCancel(ctx)
+	p.done = make(chan struct{})
+	go func() {
+		defer close(p.done)
+		if err := p.manager.Watch(ctx, triggerPoll, pluginResync); err != nil && ctx.Err() == nil {
+			slog.WarnContext(ctx, "Plug-in watcher stopped", "error", err)
+		}
+	}()
+}
+
+func (app *App) stopPlugins() {
+	if p := app.plugins; p != nil && p.stop != nil {
+		p.stop()
+		<-p.done
+		p.stop = nil
+	}
+}
+
+func (app *App) closePlugins() {
+	if p := app.plugins; p != nil {
+		app.stopPlugins()
+		p.manager.Close()
+		_ = p.host.Close(context.Background())
+	}
+}
