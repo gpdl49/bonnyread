@@ -83,6 +83,9 @@ func OpenWithBackups(ctx context.Context, directory string, options BackupOption
 }
 
 func openSQLite(ctx context.Context, directory string, options BackupOptions, migrate bool) (*Store, error) {
+	if migrate {
+		seedTestCatalog(ctx, directory)
+	}
 	state, err := storage.Open(ctx, directory)
 	if err != nil {
 		return nil, err
