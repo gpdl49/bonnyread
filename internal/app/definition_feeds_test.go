@@ -58,10 +58,24 @@ func TestDefinitionFeedPinAndUpdate(t *testing.T) {
 	definitionArchiveOrigin = srv.URL
 	t.Cleanup(func() { definitionArchiveOrigin = previous })
 
+	// Feeds list by precedence and id: autobrr (with its embedded baseline
+	// active, ACQ-043) before the Prowlarr feed. prowlarrFirst puts the
+	// Prowlarr feed at index 0 for the checks below.
+	prowlarrFirst := func(feeds []gen.DefinitionFeed) []gen.DefinitionFeed {
+		if len(feeds) == 2 && feeds[0].Id == definitions.AutobrrFeed {
+			feeds[0], feeds[1] = feeds[1], feeds[0]
+		}
+		return feeds
+	}
 	feeds, err := app.ListDefinitionFeeds(ctx)
-	if err != nil || len(feeds) != 1 || feeds[0].Id != definitions.ProwlarrFeed || feeds[0].PinnedCommit != definitions.DefaultPin.Commit ||
+	feeds = prowlarrFirst(feeds)
+	if err != nil || len(feeds) != 2 || feeds[0].Id != definitions.ProwlarrFeed || feeds[0].PinnedCommit != definitions.DefaultPin.Commit ||
 		feeds[0].ActiveCommit != nil {
 		t.Fatalf("default feeds = %+v, %v", feeds, err)
+	}
+	if irc := feeds[1]; irc.Id != definitions.AutobrrFeed || irc.ActiveCommit == nil ||
+		*irc.ActiveCommit != definitions.BaselinePrefix+definitions.AutobrrPin.Commit || irc.ValidDefinitions == 0 {
+		t.Fatalf("autobrr feed = %+v", irc)
 	}
 	pin := gen.DefinitionFeedPin{Commit: sha, Tree: feed.TreeID(files)}
 	var problem *httpapi.Problem
@@ -91,6 +105,7 @@ func TestDefinitionFeedPinAndUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	feeds, err = app.ListDefinitionFeeds(ctx)
+	feeds = prowlarrFirst(feeds)
 	if err != nil || feeds[0].ActiveCommit == nil || *feeds[0].ActiveCommit != sha || feeds[0].Definitions != 1 ||
 		feeds[0].ValidDefinitions != 1 || feeds[0].LastChecked == nil || feeds[0].LastError != "" {
 		t.Fatalf("feeds after update = %+v, %v", feeds, err)

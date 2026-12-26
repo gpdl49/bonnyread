@@ -81,6 +81,13 @@ while IFS='	' read -r module _; do
 	done
 done <"$work/overrides"
 
+# Embedded third-party data: the autobrr IRC definition baseline (OPN-002,
+# GPL-2.0-or-later used under GPL-3.0 terms, D5a).
+rm -rf "$out/embedded"
+mkdir -p "$out/embedded/autobrr-irc-definitions"
+cp "$root/internal/acquisition/irc/baseline/NOTICE" "$root/internal/acquisition/irc/baseline/LICENSE.autobrr" \
+	"$out/embedded/autobrr-irc-definitions/"
+
 if [ -n "$tools" ]; then
 	# Columns: file, package, version, licence expression, verdict.
 	awk -F'\t' '$5 != "allowed" { print $2 " " $3 " (" $4 ")" }' "$tools" | sort -u >"$work/blocked-tools"
@@ -104,6 +111,10 @@ fi
 	cut -d, -f3 "$out/go-modules.csv" | sort | uniq -c | awk '{ print "| " $2 " | " $1 " |" }'
 	echo
 	echo "Hand-reviewed overrides: build/licenses/go-overrides.tsv. Licence texts: go/."
+	echo
+	echo "## Embedded data"
+	echo
+	echo "The binary embeds unmodified autobrr IRC announce definitions (GPL-2.0-or-later, used under GPL-3.0 terms). Notice and licence: embedded/autobrr-irc-definitions/."
 	if [ -n "$tools" ]; then
 		echo
 		echo "## Bundled native tools"

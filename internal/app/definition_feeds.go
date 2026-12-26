@@ -56,7 +56,8 @@ func (app *App) addDefinitionWorkers(workers *river.Workers) {
 var definitionArchiveOrigin = feed.DefaultOrigin
 
 func (app *App) definitionUpdater() *definitions.Updater {
-	return &definitions.Updater{Store: app.store, Origin: definitionArchiveOrigin, Client: app.definitionClient}
+	return &definitions.Updater{Store: app.store, Origin: definitionArchiveOrigin, Client: app.definitionClient,
+		Kinds: map[string]definitions.Kind{"irc": ircFeedKind}}
 }
 
 // definitionClient goes through the shared egress: the default proxy when
