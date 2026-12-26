@@ -1,0 +1,255 @@
+name: Packages
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/packages.yaml
+      - build/packaging/**
+      - build/licenses/**
+      - scripts/build-ldflags
+      - scripts/check-licenses
+      - LICENSE
+      - api/**
+      - cmd/**
+      - internal/**
+      - web/**
+      - go.mod
+      - go.sum
+  pull_request:
+    paths: *paths
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  # Headless deb, rpm and NSIS installer (DEP-033, DEP-035, DEP-038). The NSIS
+  # installer is built here too: makensis runs on Linux, so one job builds the
+  # web UI once for every package. Windows only runs the result.
+  build:
+    name: Build packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      NFPM_VERSION: 2.49.2
+      NFPM_SHA256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.22.3
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Build the web UI
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+      - name: Install nfpm and NSIS
+        run: |
+          set -eu
+          curl -fsSLo "$RUNNER_TEMP/nfpm.tar.gz" \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "${NFPM_SHA256}  $RUNNER_TEMP/nfpm.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C "$RUNNER_TEMP/bin" nfpm
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis rpm shellcheck
+      - run: shellcheck build/packaging/build.sh build/packaging/linux/*.sh
+      - name: Build the packages
+        run: build/packaging/build.sh "0.0.0-ci.$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/packages"
+      - name: List package contents
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/packages"
+          for deb in *.deb; do dpkg-deb -I "$deb"; done
+          for rpm in *.rpm; do
+            rpm -qpl "$rpm" | grep -x /usr/bin/bonnyread
+            rpm -qp --scripts "$rpm" | grep 'service install'
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: linux-packages
+          path: |
+            ${{ runner.temp }}/packages/*.deb
+            ${{ runner.temp }}/packages/*.rpm
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-installer
+          path: ${{ runner.temp }}/packages/*.exe
+          retention-days: 14
+          if-no-files-found: error
+
+  # Install, upgrade and remove the amd64 deb on a real systemd host.
+  deb:
+    name: deb on systemd
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: linux-packages
+          path: ${{ runner.temp }}/packages
+      # The core does not start without an indexer and an NZBFast setting, so
+      # placeholders go into a drop-in, as an administrator would add them.
+      - name: Placeholder upstreams
+        run: |
+          set -eu
+          sudo mkdir -p /etc/bonnyread-smoke /etc/systemd/system/bonnyread.service.d /srv/bonnyread-smoke/downloads /srv/bonnyread-smoke/library
+          sudo chmod 0777 /srv/bonnyread-smoke/downloads /srv/bonnyread-smoke/library
+          echo smoke-indexer-key | sudo tee /etc/bonnyread-smoke/indexer >/dev/null
+          echo smoke-nzbfast-key | sudo tee /etc/bonnyread-smoke/nzbfast >/dev/null
+          sudo tee /etc/systemd/system/bonnyread.service.d/smoke.conf >/dev/null <<'CONF'
+          [Service]
+          Environment=BONNYREAD_INDEXER_URL=http://127.0.0.1:9
+          Environment=BONNYREAD_INDEXER_KEY_FILE=/etc/bonnyread-smoke/indexer
+          Environment=BONNYREAD_NZBFAST_URL=http://127.0.0.1:9
+          Environment=BONNYREAD_NZBFAST_KEY_FILE=/etc/bonnyread-smoke/nzbfast
+          Environment=BONNYREAD_DOWNLOAD_DIR=/srv/bonnyread-smoke/downloads
+          Environment=BONNYREAD_LIBRARY_DIR=/srv/bonnyread-smoke/library
+          ReadWritePaths=/srv/bonnyread-smoke
+          CONF
+      - name: Install
+        run: sudo apt-get install -y "$RUNNER_TEMP"/packages/*_amd64.deb
+      - name: Check the installation
+        run: |
+          cat > "$RUNNER_TEMP/check-installed" <<'CHECK'
+          set -eu
+          unit=/etc/systemd/system/bonnyread.service
+          getent group bonnyread
+          [ "$(getent passwd bonnyread | cut -d: -f6,7)" = /var/lib/bonnyread:/usr/sbin/nologin ]
+          id -nG "$INSTALLER" | tr ' ' '\n' | grep -x bonnyread
+          [ "$(sudo stat -c '%U:%G %a' /var/lib/bonnyread)" = "bonnyread:bonnyread 750" ]
+          cat "$unit"
+          for line in User=bonnyread NoNewPrivileges=yes ProtectSystem=full ProtectHome=read-only PrivateTmp=yes \
+              Restart=on-failure ReadWritePaths=/var/lib/bonnyread Environment=SETUP_URL_LOG=true \
+              "Environment=LOCAL_PAIRING_PRINCIPALS=$INSTALLER"; do
+            grep -qxF "$line" "$unit" || { echo "unit lacks $line"; exit 1; }
+          done
+          live=
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:7979/livez; then live=yes; break; fi
+            sleep 1
+          done
+          if [ -z "$live" ] || [ "$(systemctl is-active bonnyread)" != active ]; then
+            sudo journalctl -u bonnyread --no-pager | tail -100
+            exit 1
+          fi
+          systemctl is-enabled bonnyread
+          CHECK
+          INSTALLER="$USER" bash "$RUNNER_TEMP/check-installed"
+      # An upgrade reinstalls the unit and keeps what it records, including an
+      # option the package did not set.
+      - name: Upgrade
+        run: |
+          set -eu
+          sudo sed -i 's/^Environment=SETUP_URL_LOG=true$/&\nEnvironment=BONNYREAD_SMOKE_KEPT=yes/' /etc/systemd/system/bonnyread.service
+          sudo systemctl daemon-reload
+          before=$(systemctl show -p MainPID --value bonnyread)
+          dpkg-deb -R "$RUNNER_TEMP"/packages/*_amd64.deb "$RUNNER_TEMP/next"
+          sed -i 's/^Version: .*/&+next/' "$RUNNER_TEMP/next/DEBIAN/control"
+          dpkg-deb --root-owner-group -b "$RUNNER_TEMP/next" "$RUNNER_TEMP/next.deb"
+          sudo apt-get install -y "$RUNNER_TEMP/next.deb"
+          INSTALLER="$USER" bash "$RUNNER_TEMP/check-installed"
+          grep -qxF Environment=BONNYREAD_SMOKE_KEPT=yes /etc/systemd/system/bonnyread.service
+          [ "$(systemctl show -p MainPID --value bonnyread)" != "$before" ]
+      - name: Remove
+        run: |
+          set -eu
+          sudo apt-get remove -y bonnyread
+          [ ! -e /etc/systemd/system/bonnyread.service ]
+          [ ! -e /usr/bin/bonnyread ]
+          if systemctl is-active bonnyread; then exit 1; fi
+          if curl -fsS http://127.0.0.1:7979/livez; then exit 1; fi
+          sudo test -s /var/lib/bonnyread/state/bonnyread.sqlite3
+
+  # No systemd in the container: the scripts must create the account and data
+  # directory and leave the service alone.
+  rpm:
+    name: rpm on Fedora
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: linux-packages
+          path: ${{ runner.temp }}/packages
+      - name: Install and remove
+        env:
+          FEDORA: fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/packages:/packages:ro" "$FEDORA" sh -euc '
+            dnf install -y /packages/*.x86_64.rpm
+            id bonnyread
+            [ "$(stat -c "%U:%G %a" /var/lib/bonnyread)" = "bonnyread:bonnyread 750" ]
+            [ ! -e /etc/systemd/system/bonnyread.service ]
+            [ ! -e /etc/init.d/bonnyread ]
+            rpm -ql bonnyread | grep -x /usr/bin/bonnyread
+            bonnyread service install --help 2>&1 | grep -q usage
+            dnf remove -y bonnyread
+            [ ! -e /usr/bin/bonnyread ]
+            [ -d /var/lib/bonnyread ]
+          '
+
+  # Registration only: whether the core stays up on Windows is asserted by the
+  # Service workflow, not here.
+  windows:
+    name: Windows installer
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-installer
+          path: ${{ runner.temp }}/installer
+      - name: Install, reinstall and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $setup = (Get-Item "$env:RUNNER_TEMP\installer\*.exe").FullName
+          $dir = "$env:ProgramFiles\bonnyread"
+          $data = "$env:ProgramData\bonnyread"
+          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\bonnyread'
+
+          function Install-Bonnyread {
+            $process = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "installer exited $($process.ExitCode)" }
+            sc.exe query bonnyread
+            if ($LASTEXITCODE -ne 0) { throw 'the service is not registered' }
+            $service = Get-CimInstance Win32_Service -Filter "Name='bonnyread'"
+            if ($service.StartName -ne 'NT SERVICE\bonnyread') { throw "service account is $($service.StartName)" }
+            if (-not $service.PathName.Contains("$dir\bonnyread.exe")) { throw "service runs $($service.PathName)" }
+            $acl = icacls.exe $data | Out-String
+            Write-Host $acl
+            if ($acl -match 'BUILTIN\\Users|Everyone|Authenticated Users') { throw 'other users can read the data directory' }
+            if ($acl -notmatch 'NT SERVICE\\bonnyread') { throw 'the service account has no access to the data directory' }
+            if (-not (Test-Path $key)) { throw 'no uninstall entry' }
+          }
+
+          Install-Bonnyread
+          Install-Bonnyread
+
+          $process = Start-Process "$dir\uninstall.exe" -ArgumentList "/S _?=$dir" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "uninstaller exited $($process.ExitCode)" }
+          for ($i = 0; $i -lt 30; $i++) {
+            sc.exe query bonnyread | Out-Null
+            if ($LASTEXITCODE -eq 1060) { break }
+            Start-Sleep -Seconds 1
+          }
+          if ($LASTEXITCODE -ne 1060) { throw 'the service is still registered' }
+          if (Test-Path "$dir\bonnyread.exe") { throw 'program files remain' }
+          if (Test-Path $key) { throw 'the uninstall entry remains' }
+          if (-not (Test-Path $data)) { throw 'the data directory was removed' }
+          exit 0

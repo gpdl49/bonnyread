@@ -1,0 +1,42 @@
+# Headless Linux packages (13-deployment.md DEP-035, DEP-038). build.sh runs
+# nfpm from a staging directory, so every src path is relative to that.
+name: bonnyread
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: "1"
+section: net
+priority: optional
+maintainer: Bonnyread maintainers <noreply@bonnyread.invalid>
+description: |
+  Bonnyread media automation core.
+  Headless server with the embedded web UI, run as a systemd service.
+homepage: https://github.com/gpdl49/bonnyread
+license: AGPL-3.0
+contents:
+  - src: ./bonnyread
+    dst: /usr/bin/bonnyread
+    file_info:
+      mode: 0755
+  - src: ./LICENSE
+    dst: /usr/share/licenses/bonnyread/LICENSE
+    file_info:
+      mode: 0644
+  - src: ./licenses
+    dst: /usr/share/licenses/bonnyread/third_party
+    type: tree
+# The scripts create the service user and data directory and call
+# `bonnyread service`; the package ships no unit file (DEP-032).
+scripts:
+  postinstall: ./postinstall.sh
+  preremove: ./preremove.sh
+overrides:
+  deb:
+    depends:
+      - ca-certificates
+      - passwd
+  rpm:
+    depends:
+      - ca-certificates
+      - shadow-utils
