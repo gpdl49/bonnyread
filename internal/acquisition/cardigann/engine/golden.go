@@ -351,7 +351,14 @@ rowsLoop:
 			continue
 		}
 		release, ok := toRelease(base, extracted, typed, c)
-		if !ok {
+		switch {
+		case !ok && isHTML:
+			// Cardigann catches any exception while building an HTML or XML
+			// row's release, logs the row and skips it (CardigannParser's
+			// per-row catch), so one bad row never fails the response.
+			continue
+		case !ok:
+			// JSON rows have no per-row catch in Cardigann.
 			return nil, "invalid-release"
 		}
 		if andmatch && !matchesTerms(release.Title, terms) {
