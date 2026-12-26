@@ -133,7 +133,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-209 | Signal that reports a search's grabs | Evaluation emits `SearchEvaluated{search_id, grabbed}` |
 | OPN-210 | Transmission transport | Closed 2026-12-22. Keep the native transport for Transmission 4.0.x (RPC v17) only. |
 | OPN-211 | Deluge and rTorrent transports | Closed 2026-12-26 (D29). Keep the native transports for the Deluge 2 Web UI and rTorrent 0.9.8 HTTP XML-RPC. |
-| OPN-212 | Deluge daemon identity behind the Web UI | Accept the gap for P1: identify a Deluge target by URL and mode, keep the existing per-torrent checks, document it, and add no deployment contract |
+| OPN-212 | Deluge daemon identity behind the Web UI | Closed 2026-12-26: accept the gap for P1. A Deluge target is identified by URL and mode, the per-torrent checks stay, the limit is documented, and there is no deployment contract |
 
 ## Concepts
 
@@ -931,11 +931,11 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 | Raised while writing the specification (no design-doc question) | OPN-101–142 |
 | Cross-file consistency review, needing a decision | OPN-201–209 |
 | Transport decisions, closed | OPN-210, OPN-211 |
-| Download client identity, needing a decision | OPN-212 |
+| Download client identity, closed | OPN-212 |
 
 ## Review findings needing a decision
 
-**OPN-212** (MUST) Deluge daemon identity behind the Web UI. Bonnyread reaches Deluge only through a Deluge 2 Web UI, which forwards every call to whichever daemon it is connected to at that moment. Stock Deluge 2.1.1 exposes no daemon identity bound to the Web session or checked as a condition of an add or resume (`internal/downloads/deluge/daemon-identity.md`). A Deluge target is therefore identified by its URL and mode, as for qBittorrent and Transmission, and a daemon swapped behind the same Web UI is not detected as a different client. Each torrent is still checked: an add is refused if the daemon already has the hash (never adopted), the paused add is confirmed by hash, save path and state before it is resumed, and observations match by hash and save path (DLD-034). After a swap, a submitted download therefore shows as `marker_absent` or a failed resume; it is never matched to someone else's torrent. Options:
+**OPN-212** (MUST) **Closed 2026-12-26** by the user: option (a), accept the gap for P1. Deluge daemon identity behind the Web UI. Bonnyread reaches Deluge only through a Deluge 2 Web UI, which forwards every call to whichever daemon it is connected to at that moment. Stock Deluge 2.1.1 exposes no daemon identity bound to the Web session or checked as a condition of an add or resume (`internal/downloads/deluge/daemon-identity.md`). A Deluge target is therefore identified by its URL and mode, as for qBittorrent and Transmission, and a daemon swapped behind the same Web UI is not detected as a different client. Each torrent is still checked: an add is refused if the daemon already has the hash (never adopted), the paused add is confirmed by hash, save path and state before it is resumed, and observations match by hash and save path (DLD-034). After a swap, a submitted download therefore shows as `marker_absent` or a failed resume; it is never matched to someone else's torrent. Options:
 - **(a) Accept the gap for P1 (proposed default).** Keep the current URL-and-mode identity and per-torrent checks, document the limit, and add no deployment contract.
 - **(b) Dedicated deployment contract.** Bonnyread issues an operator-managed target UUID bound to one daemon state directory and one dedicated Web UI, and suspends mutations whenever continuity is lost (the proposal in `daemon-identity.md`). This needs deployment controls outside the stock Web JSON-RPC, and documentation and support for them.
 - **(c) Gate Deluge.** Hide or refuse Deluge for managed dispatch until (b) exists.
