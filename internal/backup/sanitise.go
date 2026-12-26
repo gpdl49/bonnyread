@@ -11,7 +11,7 @@ var sanitisedColumns = map[string]map[string]any{
 	"entities":             {"attrs": nil},
 	"events":               {"data": "{}"},
 	"health_issues":        {"args": nil},
-	"indexers":             {"api_key": "", "base_url": "", "enable_interactive_search": false, "enable_rss": false, "enable_auto_search": false, "search_parameters": "{}"},
+	"indexers":             {"api_key": "", "base_url": "", "enable_interactive_search": false, "enable_rss": false, "enable_auto_search": false, "search_parameters": "{}", "settings": nil},
 	"indexer_states":       {"caps": nil, "facets": nil},
 	"notification_targets": {"urls": "[]", "signing_secret": "", "script_args": "[]", "smtp_username": "", "smtp_password": "", "access_token": "", "recipient": "", "last_error": "", "enabled": false},
 	"searches":             {"releases": nil},
