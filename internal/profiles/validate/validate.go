@@ -36,6 +36,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/profiles/pcdcodec"
 )
 
 // MaxPatternBytes bounds a locally written regex pattern (PRF-101).
@@ -346,6 +347,7 @@ func (v *validator) customFormat() {
 			v.add(CodeValueType, path, "the condition must be an object")
 			continue
 		}
+		v.announceCondition(path, condition)
 		if raw, ok := condition["domain"]; ok {
 			var domain string
 			if json.Unmarshal(raw, &domain) != nil || !validDomain(merge.Domain(domain)) {
@@ -362,6 +364,51 @@ func (v *validator) customFormat() {
 			continue
 		}
 		v.resolve(path, id, merge.AggregateRegex)
+	}
+}
+
+// announceCondition checks the parameters of an announce-metadata condition
+// of the extension schema (PRF-069, PRF-070). The values must be in the
+// canonical form, or publishing could not reproduce them.
+func (v *validator) announceCondition(path string, condition map[string]json.RawMessage) {
+	var typ string
+	if json.Unmarshal(condition["type"], &typ) != nil {
+		return
+	}
+	switch pcdcodec.Announce(typ) {
+	case pcdcodec.AnnounceRange:
+		var bounds []int64
+		for _, name := range []string{"min", "max"} {
+			raw, ok := condition[name]
+			if !ok {
+				continue
+			}
+			n, err := strconv.ParseInt(string(raw), 10, 64)
+			if err != nil || n < 0 || typ == "freeleech_percent" && n > 100 {
+				v.add(CodeValueType, path, "a %s bound is out of range", typ)
+				return
+			}
+			bounds = append(bounds, n)
+		}
+		if len(bounds) == 0 {
+			v.add(CodeRequired, path, "a %s condition needs min or max", typ)
+		} else if len(bounds) == 2 && bounds[0] > bounds[1] {
+			v.add(CodeValueType, path, "min is above max")
+		}
+	case pcdcodec.AnnounceValues:
+		var values []string
+		if json.Unmarshal(condition["values"], &values) != nil || len(values) == 0 {
+			v.add(CodeRequired, path, "a %s condition needs a list of values", typ)
+			return
+		}
+		for i, value := range values {
+			if !pcdcodec.AnnounceValueKnown(typ, value) || utf8.RuneCountInString(value) > pcdcodec.MaxConditionValue {
+				v.add(CodeValueType, path, "value %d is not a %s value", i, typ)
+			}
+			if i > 0 && values[i-1] >= value {
+				v.add(CodeValueType, path, "the values must be sorted and distinct")
+			}
+		}
 	}
 }
 

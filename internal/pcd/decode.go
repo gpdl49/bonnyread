@@ -37,6 +37,12 @@ import (
 //     "regex" (pattern types, a regex entity id), "value" (one canonical
 //     value; {"unknown": raw} when the codec cannot map it, PRF-005),
 //     "except" (language) or "min"/"max" (size in bytes, year);
+//   - the announce-metadata conditions of the extension schema (PRF-069)
+//     hold, by type: uploader "regex"; freeleech_percent (0-100), seeders,
+//     leechers and age (minutes) "min"/"max", inclusive, an absent bound is
+//     unbounded; announce_type, origin, protocol, indexer, category and
+//     tracker_tags "values", a sorted list of distinct strings (indexer
+//     values are "tag:<tag>" or "definition:<id>"); scene nothing;
 //   - delays are PCD minutes; the materialiser converts them to seconds.
 
 // Ref names another aggregate of the same database (PRF-052).
@@ -318,7 +324,10 @@ func decodeCustomFormats(ctx context.Context, s *Scratch, tags map[string]map[st
 				condition["max"] = hi.Int64
 			}
 		default:
-			doc.problem("unknown_value", path, "unknown condition type %q", typ)
+			// decodeExtension adds the parameters of announce conditions.
+			if pcdcodec.Announce(typ) == pcdcodec.NotAnnounce {
+				doc.problem("unknown_value", path, "unknown condition type %q", typ)
+			}
 		}
 		doc.Fields[path] = condition
 		return nil
