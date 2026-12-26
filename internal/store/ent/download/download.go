@@ -4,6 +4,7 @@ package download
 
 import (
 	"fmt"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -14,6 +15,10 @@ const (
 	Label = "download"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "created_at"
+	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
+	FieldUpdatedAt = "updated_at"
 	// FieldItemID holds the string denoting the item_id field in the database.
 	FieldItemID = "item_id"
 	// FieldItemSlotID holds the string denoting the item_slot_id field in the database.
@@ -24,6 +29,12 @@ const (
 	FieldReleaseID = "release_id"
 	// FieldNzbURL holds the string denoting the nzb_url field in the database.
 	FieldNzbURL = "nzb_url"
+	// FieldIndexerID holds the string denoting the indexer_id field in the database.
+	FieldIndexerID = "indexer_id"
+	// FieldReleaseSizeBytes holds the string denoting the release_size_bytes field in the database.
+	FieldReleaseSizeBytes = "release_size_bytes"
+	// FieldRootFolderID holds the string denoting the root_folder_id field in the database.
+	FieldRootFolderID = "root_folder_id"
 	// FieldPhase holds the string denoting the phase field in the database.
 	FieldPhase = "phase"
 	// FieldDetail holds the string denoting the detail field in the database.
@@ -84,11 +95,16 @@ const (
 // Columns holds all SQL columns for download fields.
 var Columns = []string{
 	FieldID,
+	FieldCreatedAt,
+	FieldUpdatedAt,
 	FieldItemID,
 	FieldItemSlotID,
 	FieldReleaseTitle,
 	FieldReleaseID,
 	FieldNzbURL,
+	FieldIndexerID,
+	FieldReleaseSizeBytes,
+	FieldRootFolderID,
 	FieldPhase,
 	FieldDetail,
 	FieldAddIntent,
@@ -124,6 +140,12 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
+	DefaultCreatedAt func() time.Time
+	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
+	DefaultUpdatedAt func() time.Time
+	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
+	UpdateDefaultUpdatedAt func() time.Time
 	// ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
 	ItemIDValidator func(int64) error
 	// ReleaseTitleValidator is a validator for the "release_title" field. It is called by the builders before save.
@@ -132,6 +154,12 @@ var (
 	ReleaseIDValidator func(string) error
 	// NzbURLValidator is a validator for the "nzb_url" field. It is called by the builders before save.
 	NzbURLValidator func(string) error
+	// IndexerIDValidator is a validator for the "indexer_id" field. It is called by the builders before save.
+	IndexerIDValidator func(string) error
+	// ReleaseSizeBytesValidator is a validator for the "release_size_bytes" field. It is called by the builders before save.
+	ReleaseSizeBytesValidator func(int64) error
+	// RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	RootFolderIDValidator func(string) error
 	// DefaultDetail holds the default value on creation for the "detail" field.
 	DefaultDetail string
 	// DefaultAddIntent holds the default value on creation for the "add_intent" field.
@@ -248,6 +276,16 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
 // ByItemID orders the results by the item_id field.
 func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldItemID, opts...).ToFunc()
@@ -271,6 +309,21 @@ func ByReleaseID(opts ...sql.OrderTermOption) OrderOption {
 // ByNzbURL orders the results by the nzb_url field.
 func ByNzbURL(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldNzbURL, opts...).ToFunc()
+}
+
+// ByIndexerID orders the results by the indexer_id field.
+func ByIndexerID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIndexerID, opts...).ToFunc()
+}
+
+// ByReleaseSizeBytes orders the results by the release_size_bytes field.
+func ByReleaseSizeBytes(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReleaseSizeBytes, opts...).ToFunc()
+}
+
+// ByRootFolderID orders the results by the root_folder_id field.
+func ByRootFolderID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRootFolderID, opts...).ToFunc()
 }
 
 // ByPhase orders the results by the phase field.

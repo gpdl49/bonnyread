@@ -16,9 +16,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 // pausedCopy holds a real placement after its checks, with the destination
@@ -139,7 +139,7 @@ func TestTVCopyLeavesRootFoldersResponsive(t *testing.T) {
 		})
 
 		// The import has already created this directory.
-		inside := filepath.Join(before.Path, filepath.Dir(filepath.FromSlash(*row.LibraryPath)))
+		inside := filepath.Join(before.Path, filepath.Dir(filepath.FromSlash(row.LibraryPath)))
 		alias := filepath.Join(base, "television-alias")
 		f.must(os.Symlink(before.Path, alias))
 		for path, status := range map[string]int{
@@ -161,9 +161,9 @@ func TestTVCopyLeavesRootFoldersResponsive(t *testing.T) {
 			return app.DeleteRootFolder(ctx, created.Id, httpapi.NamingETag(created.Version+1))
 		})
 
-		f.want(tvdownload.PhaseImporting, "history_settled")
+		f.want(download.PhaseImporting, "history_settled")
 		f.must(resume())
-		f.want(tvdownload.PhaseImported, "library_file_recorded")
+		f.want(download.PhaseImported, "library_file_recorded")
 		f.wantSlot(itemslot.CoverageComplete, 1)
 		if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
 			t.Errorf("placed file = %q, %v", content, err)
@@ -181,7 +181,7 @@ func TestTVImportKeepsFileThatAppearsDuringCopy(t *testing.T) {
 	resume := pauseTVCopy(f)
 	f.must(os.WriteFile(f.destination(row), []byte(foreign), 0600))
 	f.must(resume())
-	f.want(tvdownload.PhaseImportBlocked, "library_path_conflict")
+	f.want(download.PhaseImportBlocked, "library_path_conflict")
 	f.wantSlot(itemslot.CoverageNone, 0)
 	if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != foreign {
 		t.Errorf("the foreign file became %q, %v", content, err)
@@ -201,10 +201,10 @@ func TestTVImportRefusesUnreservedRoot(t *testing.T) {
 	f.must(placement.CreateMarker(dir, marker))
 	f.app.store.Catalog.RootFolder.Create().SetID("other-tv").SetPath(other).SetMediaKind(rootfolder.MediaKindTv).
 		SetMarker(marker).ExecX(t.Context())
-	_, err = f.app.store.State.DB.ExecContext(t.Context(), "UPDATE tv_downloads SET root_folder_id = 'other-tv' WHERE id = ?", row.ID)
+	_, err = f.app.store.State.DB.ExecContext(t.Context(), "UPDATE downloads SET root_folder_id = 'other-tv' WHERE id = ?", row.ID)
 	f.must(err)
 	f.run(tvImportAction)
-	f.want(tvdownload.PhaseImportBlocked, tvPlanRefusal(errTVImportRoot))
+	f.want(download.PhaseImportBlocked, tvPlanRefusal(errTVImportRoot))
 	if entries, err := os.ReadDir(other); err != nil || len(entries) != 1 || roots.commits != 0 {
 		t.Errorf("the refused root holds %v after %d placements, %v", entries, roots.commits, err)
 	}

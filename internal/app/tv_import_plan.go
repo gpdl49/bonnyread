@@ -21,11 +21,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 // A TV import is planned in two steps. inspectTVImport hashes the payload
@@ -51,7 +51,7 @@ var builtinTVTemplates = naming.TVTemplates{
 
 // inspectTVImport finds and fingerprints the one video of a finished download.
 // It reads only the TV download category. The effect has no destination yet.
-func (app *App) inspectTVImport(ctx context.Context, row *ent.TVDownload, storage string) (placement.Effect, error) {
+func (app *App) inspectTVImport(ctx context.Context, row *ent.Download, storage string) (placement.Effect, error) {
 	if err := checkTVImportPlannable(row); err != nil {
 		return placement.Effect{}, err
 	}
@@ -65,14 +65,18 @@ func (app *App) inspectTVImport(ctx context.Context, row *ent.TVDownload, storag
 // The wait for a real title (IMP-034) is not implemented yet.
 func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (store.TVImportJournal, error) {
 	var none store.TVImportJournal
-	row, err := tx.Catalog.TVDownload.Query().Where(tvdownload.IDEQ(payload.ID)).Only(ctx)
+	row, err := tx.Catalog.Download.Query().Where(download.IDEQ(payload.ID)).Only(ctx)
 	if err != nil {
 		return none, err
 	}
 	if err := checkTVImportPlannable(row); err != nil {
 		return none, err
 	}
-	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(row.ItemSlotID)).
+	slotID, err := store.DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	if err != nil {
+		return none, err
+	}
+	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slotID)).
 		WithItem(func(query *ent.ItemQuery) {
 			query.WithEpisodeInfo(func(info *ent.EpisodeInfoQuery) {
 				info.WithSeason(func(season *ent.EntityQuery) { season.WithParent() })
@@ -147,11 +151,11 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 
 // checkTVImportPlannable refuses restored, finished and already journaled
 // rows. It must run before any file or root is opened.
-func checkTVImportPlannable(row *ent.TVDownload) error {
+func checkTVImportPlannable(row *ent.Download) error {
 	if err := store.CheckTVDownloadResumable(row); err != nil {
 		return err
 	}
-	if row.ActiveItemSlotID == nil {
+	if store.DownloadTerminal(row.Phase) {
 		return store.ErrTVTransitionForbidden
 	}
 	if row.RootFolderID != nil {

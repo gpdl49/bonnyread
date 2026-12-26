@@ -10,7 +10,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 )
 
 const tvImportPermission = "library:execute:import"
@@ -19,16 +20,16 @@ const tvImportPermission = "library:execute:import"
 // current root and, if the series has moved since, also on the journaled root
 // that the import writes to.
 func authorizeTVImportRetry(ctx context.Context, catalog *ent.Client, id string) error {
-	row, err := catalog.TVDownload.Query().Where(tvdownload.IDEQ(id)).WithItemSlot(func(slot *ent.ItemSlotQuery) {
-		slot.WithTitleSlot()
-	}).Only(ctx)
+	row, err := catalog.Download.Query().Where(download.IDEQ(id), store.TargetsItemKind(item.KindEpisode)).
+		WithTargets(withTVTargetSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot() })).Only(ctx)
 	if err != nil {
 		return notFound(err, "TV download not found.")
 	}
-	if err := authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, row.Edges.ItemSlot); err != nil {
+	slot := tvTargetSlot(row)
+	if err := authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot); err != nil {
 		return err
 	}
-	if row.RootFolderID == nil || *row.RootFolderID == row.Edges.ItemSlot.Edges.TitleSlot.RootFolderID {
+	if row.RootFolderID == nil || *row.RootFolderID == slot.Edges.TitleSlot.RootFolderID {
 		return nil
 	}
 	groups, err := rootLibraryGroups(ctx, catalog, []string{*row.RootFolderID})
@@ -46,6 +47,10 @@ func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, audit *auditLog
 	row, err := tx.RetryTVImport(ctx, id, version)
 	if err != nil {
 		return httpapi.Reply{}, tvImportRetryProblem(err)
+	}
+	slotID, err := store.DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	if err != nil {
+		return httpapi.Reply{}, err
 	}
 	// enqueue dedupes per owner, so it cannot replace this check.
 	_, live, err := app.tvImportJobs(ctx, tx, id)
@@ -66,7 +71,7 @@ func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, audit *auditLog
 	// Identifiers only: the row also holds the NZB URL and journaled paths.
 	if err := audit.record(auditRecord{
 		action: "tv_download.import_retried", outcome: auditevent.OutcomeOk, targetType: "tv_download", targetID: row.ID,
-		diff: map[string]any{"itemSlotId": strconv.FormatInt(row.ItemSlotID, 10), "rootId": *row.RootFolderID, "version": row.Version,
+		diff: map[string]any{"itemSlotId": strconv.FormatInt(slotID, 10), "rootId": *row.RootFolderID, "version": row.Version,
 			"jobId": strconv.FormatInt(job.ID, 10)},
 	}); err != nil {
 		return httpapi.Reply{}, err

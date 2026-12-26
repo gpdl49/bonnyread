@@ -368,7 +368,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 			SetPreset(userrequest.PresetAll).SetSearchOnFulfil(false).SetStatus("pending").SaveX(ctx)
 		h.refused(uhd.ID)
 
-		if c.TVSearch.Query().CountX(ctx) != 0 || c.TVDownload.Query().CountX(ctx) != 0 {
+		if c.TVSearch.Query().CountX(ctx) != 0 || c.Download.Query().CountX(ctx) != 0 {
 			t.Fatal("fulfilment started acquisition")
 		}
 		h.stop()

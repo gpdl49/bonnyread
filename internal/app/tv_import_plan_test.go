@@ -17,9 +17,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -170,15 +170,15 @@ func newTVImportFixture(t *testing.T, database store.DatabaseConfig, extraEpisod
 }
 
 // download adds an active download whose directory holds the named files.
-func (f tvImportFixture) download(release string, names ...string) (*ent.TVDownload, string) {
+func (f tvImportFixture) download(release string, names ...string) (*ent.Download, string) {
 	f.Helper()
 	ctx := f.Context()
 	// One download is active per slot; retire the previous one.
-	if err := f.app.store.Catalog.TVDownload.Update().Where(tvdownload.ActiveItemSlotIDNotNil()).
-		SetPhase(tvdownload.PhaseFailed).ClearActiveItemSlotID().Exec(ctx); err != nil {
+	if err := f.app.store.Catalog.Download.Update().Where(store.DownloadNonTerminal()).
+		SetPhase(download.PhaseFailed).Exec(ctx); err != nil {
 		f.Fatal(err)
 	}
-	var row *ent.TVDownload
+	var row *ent.Download
 	err := f.app.store.Transact(ctx, func(tx *store.Tx) error {
 		var err error
 		row, _, err = tx.ClaimTVGrab(ctx, f.slot.ID, model.Release{Protocol: model.ProtocolUsenet, ID: "managed:fixture:" + uuid.NewString(),
@@ -255,7 +255,7 @@ func TestTVImportPlan(t *testing.T) {
 
 		// The store accepts the plan, and the written journal is final.
 		f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-			row, _, err = tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: tvdownload.PhaseImporting, Journal: &journal})
+			row, _, err = tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImporting, Journal: &journal})
 			return err
 		}))
 		if _, err := f.app.inspectTVImport(ctx, row, storage); !errors.Is(err, store.ErrTVJournalImmutable) {
@@ -452,7 +452,7 @@ func TestTVImportPlanRejections(t *testing.T) {
 	_, err = f.plan(payload)
 	f.must(err)
 
-	f.must(catalog.TVDownload.UpdateOneID(row.ID).SetPhase(tvdownload.PhaseFailed).ClearActiveItemSlotID().Exec(ctx))
+	f.must(catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseFailed).Exec(ctx))
 	if _, err := f.plan(payload); !errors.Is(err, store.ErrTVTransitionForbidden) {
 		t.Errorf("finished download: %v", err)
 	}
@@ -465,9 +465,9 @@ func TestTVImportPlanRestoredBeforeIO(t *testing.T) {
 	payload, err := f.app.inspectTVImport(ctx, row, storage)
 	f.must(err)
 	// A sanitized backup clears the immutable URL directly in the database.
-	_, err = f.app.store.State.DB.ExecContext(ctx, "UPDATE tv_downloads SET nzb_url = '' WHERE id = ?", row.ID)
+	_, err = f.app.store.State.DB.ExecContext(ctx, "UPDATE downloads SET nzb_url = '' WHERE id = ?", row.ID)
 	f.must(err)
-	row = f.app.store.Catalog.TVDownload.GetX(ctx, row.ID)
+	row = f.app.store.Catalog.Download.GetX(ctx, row.ID)
 	roots := &countingRoots{mediaRoots: f.app.files}
 	f.app.files = roots
 	if _, err := f.app.inspectTVImport(ctx, row, storage); !errors.Is(err, store.ErrTVDownloadRestored) || roots.calls != 0 {

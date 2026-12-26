@@ -1,0 +1,178 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+)
+
+// A Download feeds one or more (Item, slot) targets and has no slot of its
+// own (D20, DLD-047). These helpers keep the target columns consistent and
+// define the in-flight incumbent once (EVL-061).
+
+// ErrDownloadTargetsMissing reports a Download without targets where one is
+// required.
+var ErrDownloadTargetsMissing = errors.New("the download has no targets")
+
+// DownloadTerminalPhases are the phases after which a Download feeds nothing.
+var DownloadTerminalPhases = []download.Phase{download.PhaseImported, download.PhaseFailed}
+
+// DownloadTerminal reports whether phase is terminal.
+func DownloadTerminal(phase download.Phase) bool {
+	return slices.Contains(DownloadTerminalPhases, phase)
+}
+
+// DownloadNonTerminal matches Downloads that can still feed their targets.
+// import_blocked counts (EVL-061).
+func DownloadNonTerminal() predicate.Download { return download.PhaseNotIn(DownloadTerminalPhases...) }
+
+// InFlightTargets matches the InFlight incumbents of the ItemSlots: pending
+// targets of non-terminal Downloads (EVL-061).
+func InFlightTargets(itemSlotIDs ...int64) predicate.DownloadTarget {
+	return downloadtarget.And(downloadtarget.ItemSlotIDIn(itemSlotIDs...), downloadtarget.OutcomeEQ(downloadtarget.OutcomePending),
+		downloadtarget.HasDownloadWith(DownloadNonTerminal()))
+}
+
+// TargetsItemKind matches Downloads with a target of an item kind. A Download
+// feeds one Title, so all its targets share a kind.
+func TargetsItemKind(kind item.Kind) predicate.Download {
+	return download.HasTargetsWith(downloadtarget.HasItemWith(item.KindEQ(kind)))
+}
+
+// NotTVDownload excludes TV episode Downloads from movie-only paths.
+func NotTVDownload() predicate.Download { return download.Not(TargetsItemKind(item.KindEpisode)) }
+
+// LockItemSlots bumps the version of each ItemSlot in id order. A grab
+// touches its slots' incumbents (EVL-060, EVL-093), and on PostgreSQL the
+// row locks serialize concurrent grabs of the same slot.
+func (tx *Tx) LockItemSlots(ctx context.Context, ids ...int64) error {
+	for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
+		if err := tx.Catalog.ItemSlot.UpdateOneID(id).AddVersion(1).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AddDownloadTargets records one pending target per ItemSlot for the
+// Download. A slot it already targets is skipped.
+func (tx *Tx) AddDownloadTargets(ctx context.Context, downloadID string, itemSlotIDs ...int64) ([]*ent.DownloadTarget, error) {
+	ids := slices.Compact(slices.Sorted(slices.Values(itemSlotIDs)))
+	slots, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(ids...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(slots) != len(ids) {
+		return nil, &ent.NotFoundError{}
+	}
+	existing, err := tx.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	creates := make([]*ent.DownloadTargetCreate, 0, len(slots))
+	for _, slot := range slots {
+		if slices.ContainsFunc(existing, func(t *ent.DownloadTarget) bool { return t.ItemSlotID == slot.ID }) {
+			continue
+		}
+		creates = append(creates, tx.Catalog.DownloadTarget.Create().SetDownloadID(downloadID).
+			SetItemID(slot.ItemID).SetSlotDefinitionID(slot.SlotDefinitionID).SetItemSlotID(slot.ID))
+	}
+	if len(creates) == 0 {
+		return nil, nil
+	}
+	return tx.Catalog.DownloadTarget.CreateBulk(creates...).Save(ctx)
+}
+
+// DownloadItemSlotIDs returns the ItemSlots a Download targets, in id order.
+func DownloadItemSlotIDs(ctx context.Context, client *ent.Client, downloadID string) ([]int64, error) {
+	var ids []int64
+	err := client.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID)).
+		Order(ent.Asc(downloadtarget.FieldItemSlotID)).Select(downloadtarget.FieldItemSlotID).Scan(ctx, &ids)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, ErrDownloadTargetsMissing
+	}
+	return ids, nil
+}
+
+// DownloadItemSlot returns the one ItemSlot of a single-target Download.
+func DownloadItemSlot(ctx context.Context, client *ent.Client, downloadID string) (int64, error) {
+	ids, err := DownloadItemSlotIDs(ctx, client, downloadID)
+	if err != nil {
+		return 0, err
+	}
+	return ids[0], nil
+}
+
+// ImportDownloadTarget marks the Download's target for the ItemSlot imported
+// into file and records the Download on the file (DLD-047,
+// MediaFile.download_id).
+func (tx *Tx) ImportDownloadTarget(ctx context.Context, downloadID string, itemSlotID, fileID int64) error {
+	changed, err := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.DownloadIDEQ(downloadID), downloadtarget.ItemSlotIDEQ(itemSlotID)).
+		SetOutcome(downloadtarget.OutcomeImported).SetMediaFileID(fileID).ClearReason().Save(ctx)
+	if err != nil {
+		return err
+	}
+	if changed == 0 {
+		return ErrDownloadTargetsMissing
+	}
+	return tx.Catalog.CatalogFile.UpdateOneID(fileID).SetDownloadID(downloadID).Exec(ctx)
+}
+
+// DownloadAttachPhases are the phases in which a new grab of the same
+// release attaches targets instead of creating a Download (EVL-091, OPN-116).
+// This build has no extracting phase yet.
+var DownloadAttachPhases = []download.Phase{download.PhaseSubmitting, download.PhaseDownloading}
+
+// ErrDownloadTitleMismatch reports ItemSlots of more than one Title in one
+// grab; a release selected for several Titles is one grab per Title (EVL-092).
+var ErrDownloadTitleMismatch = errors.New("a grab's targets must belong to one title")
+
+// AttachDownloadTargets attaches the ItemSlots as pending targets of the
+// Download of releaseID for the same Title that is still submitting or
+// downloading (EVL-091, ACQ-133), so the release is fetched once. It locks
+// the slots first (EVL-093). It returns a nil Download when there is none to
+// attach to; the caller then creates one. Slots the Download already targets
+// are not added again.
+func (tx *Tx) AttachDownloadTargets(ctx context.Context, releaseID string, itemSlotIDs ...int64) (*ent.Download, []*ent.DownloadTarget, error) {
+	if len(itemSlotIDs) == 0 {
+		return nil, nil, ErrDownloadTargetsMissing
+	}
+	var titles []int64
+	err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(itemSlotIDs...)).QueryTitleSlot().
+		Unique(true).Select(titleslot.FieldTitleID).Scan(ctx, &titles)
+	if err != nil {
+		return nil, nil, err
+	}
+	titles = slices.Compact(slices.Sorted(slices.Values(titles)))
+	if len(titles) != 1 {
+		return nil, nil, ErrDownloadTitleMismatch
+	}
+	if err := tx.LockItemSlots(ctx, itemSlotIDs...); err != nil {
+		return nil, nil, err
+	}
+	row, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...),
+		download.HasTargetsWith(downloadtarget.HasItemSlotWith(itemslot.HasTitleSlotWith(titleslot.TitleIDEQ(titles[0]))))).
+		Order(ent.Asc(download.FieldID)).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	added, err := tx.AddDownloadTargets(ctx, row.ID, itemSlotIDs...)
+	if err != nil {
+		return nil, nil, err
+	}
+	return row, added, nil
+}

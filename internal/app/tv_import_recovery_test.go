@@ -19,31 +19,31 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 // wantFrozen checks that a transition kept the journal, slot and client IDs.
-func wantFrozen(t *testing.T, before, after *ent.TVDownload) {
+func wantFrozen(t *testing.T, before, after *ent.Download) {
 	t.Helper()
-	if after.ActiveItemSlotID == nil || *after.ActiveItemSlotID != before.ItemSlotID || after.RootFolderID == nil ||
-		*after.RootFolderID != *before.RootFolderID || *after.SourcePath != *before.SourcePath || *after.LibraryPath != *before.LibraryPath ||
-		*after.Sha256 != *before.Sha256 || *after.SizeBytes != *before.SizeBytes || after.ClientID != before.ClientID || !after.AddIntent {
+	if store.DownloadTerminal(after.Phase) || after.RootFolderID == nil ||
+		*after.RootFolderID != *before.RootFolderID || after.SourcePath != before.SourcePath || after.LibraryPath != before.LibraryPath ||
+		after.Sha256 != before.Sha256 || after.SizeBytes != before.SizeBytes || after.ClientID != before.ClientID || !after.AddIntent {
 		t.Errorf("the journal or slot changed:\n%s\nwant\n%s", after, before)
 	}
 }
 
-func (f *tvWorkerFixture) wantUnchanged(row *ent.TVDownload) {
+func (f *tvWorkerFixture) wantUnchanged(row *ent.Download) {
 	f.Helper()
-	if after := f.app.store.Catalog.TVDownload.GetX(f.Context(), row.ID); after.String() != row.String() {
+	if after := f.app.store.Catalog.Download.GetX(f.Context(), row.ID); after.String() != row.String() {
 		f.Errorf("the download changed:\n%s\nwant\n%s", after, row)
 	}
 }
 
 func TestTVImportPayloadFailureBlocks(t *testing.T) {
-	source := func(f *tvWorkerFixture, row *ent.TVDownload) string {
-		return filepath.Join(f.app.downloadDir, filepath.FromSlash(*row.SourcePath))
+	source := func(f *tvWorkerFixture, row *ent.Download) string {
+		return filepath.Join(f.app.downloadDir, filepath.FromSlash(row.SourcePath))
 	}
 	for name, test := range map[string]struct {
 		detail  string
@@ -68,7 +68,7 @@ func TestTVImportPayloadFailureBlocks(t *testing.T) {
 				test.prepare(f, source(f, row))
 				requests := len(f.requests)
 				f.run(tvImportAction)
-				blocked := f.want(tvdownload.PhaseImportBlocked, test.detail)
+				blocked := f.want(download.PhaseImportBlocked, test.detail)
 				wantFrozen(t, row, blocked)
 				if blocked.Version != row.Version+1 || len(f.requests) != requests {
 					t.Errorf("version %d after %d, requests %v", blocked.Version, row.Version, f.requests)
@@ -86,12 +86,12 @@ func TestTVImportPayloadFailureBlocks(t *testing.T) {
 // These failures may clear, so River retries them.
 func TestTVImportKeepsRetryableFailures(t *testing.T) {
 	synthetic := errors.New("synthetic failure")
-	for name, prepare := range map[string]func(*tvWorkerFixture, *importRoots, *ent.TVDownload){
-		"download root unavailable": func(f *tvWorkerFixture, _ *importRoots, _ *ent.TVDownload) {
+	for name, prepare := range map[string]func(*tvWorkerFixture, *importRoots, *ent.Download){
+		"download root unavailable": func(f *tvWorkerFixture, _ *importRoots, _ *ent.Download) {
 			category := filepath.Join(f.app.downloadDir, nzbfast.TVCategory)
 			f.must(os.Rename(category, category+"-offline"))
 		},
-		"published, payload already removed": func(f *tvWorkerFixture, roots *importRoots, row *ent.TVDownload) {
+		"published, payload already removed": func(f *tvWorkerFixture, roots *importRoots, row *ent.Download) {
 			roots.interrupt = synthetic
 			if err := f.work(f.start(tvImportAction)); !errors.Is(err, synthetic) {
 				f.Fatal(err)
@@ -102,7 +102,7 @@ func TestTVImportKeepsRetryableFailures(t *testing.T) {
 			_, err := f.app.store.State.DB.ExecContext(f.Context(), "UPDATE river_job SET state = 'available' WHERE state = 'running' AND kind = 'first_live'")
 			f.must(err)
 		},
-		"healthy payload": func(_ *tvWorkerFixture, roots *importRoots, _ *ent.TVDownload) {
+		"healthy payload": func(_ *tvWorkerFixture, roots *importRoots, _ *ent.Download) {
 			roots.mediaRoots = failingCommit{roots.mediaRoots, synthetic}
 		},
 	} {
@@ -196,7 +196,7 @@ func TestTVImportRecoveryBlocksDiscardedImport(t *testing.T) {
 		f.wantUnchanged(row)
 		wantTVNotifications(t, f.app, row.NzbURL)
 		f.must(f.recoverImports())
-		blocked := f.want(tvdownload.PhaseImportBlocked, tvRetriesExhausted)
+		blocked := f.want(download.PhaseImportBlocked, tvRetriesExhausted)
 		wantFrozen(t, row, blocked)
 		if blocked.Version != row.Version+1 || len(f.requests) != requests || roots.commits != 0 {
 			t.Errorf("version %d after %d, %d placements, requests %v", blocked.Version, row.Version, roots.commits, f.requests)
@@ -234,14 +234,14 @@ func TestTVImportRecoveryLeavesOtherImports(t *testing.T) {
 
 		// A restored row is another installation's history.
 		f.setJob(first.job.ID, rivertype.JobStateDiscarded)
-		_, err := f.app.store.State.DB.ExecContext(t.Context(), "UPDATE tv_downloads SET nzb_url = ''")
+		_, err := f.app.store.State.DB.ExecContext(t.Context(), "UPDATE downloads SET nzb_url = ''")
 		f.must(err)
-		restored := f.app.store.Catalog.TVDownload.GetX(t.Context(), row.ID)
+		restored := f.app.store.Catalog.Download.GetX(t.Context(), row.ID)
 		f.must(f.recoverImports())
 		f.wantUnchanged(restored)
 		wantTVNotifications(t, f.app, row.NzbURL)
 		_, err = f.app.store.State.DB.ExecContext(t.Context(),
-			store.Bind(f.app.store.IsPostgres(), "UPDATE tv_downloads SET nzb_url = ?"), row.NzbURL)
+			store.Bind(f.app.store.IsPostgres(), "UPDATE downloads SET nzb_url = ?"), row.NzbURL)
 		f.must(err)
 
 		// A newer live job owns the import again.
@@ -283,9 +283,9 @@ func TestTVImportLastAttemptInRiver(t *testing.T) {
 			_, err := f.app.store.Queue.Insert(ctx, tvImportRecoveryArgs{}, nil)
 			f.must(err)
 			waitUntil(t, ctx, func() bool {
-				return f.app.store.Catalog.TVDownload.GetX(ctx, row.ID).Phase == tvdownload.PhaseImportBlocked
+				return f.app.store.Catalog.Download.GetX(ctx, row.ID).Phase == download.PhaseImportBlocked
 			})
-			wantFrozen(t, row, f.want(tvdownload.PhaseImportBlocked, tvRetriesExhausted))
+			wantFrozen(t, row, f.want(download.PhaseImportBlocked, tvRetriesExhausted))
 		})
 	})
 	for name, test := range map[string]struct {

@@ -12,27 +12,38 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 // authorizeTVDownloadJob requires the slot's grab permission. An import job can
 // also be read with the permission that retries it.
 func authorizeTVDownloadJob(ctx context.Context, catalog *ent.Client, args workArgs) error {
-	row, err := catalog.TVDownload.Query().Where(tvdownload.IDEQ(args.Target)).Select(tvdownload.FieldItemSlotID).WithItemSlot(func(slot *ent.ItemSlotQuery) {
-		slot.WithTitleSlot()
-	}).Only(ctx)
+	row, err := catalog.Download.Query().Where(download.IDEQ(args.Target), store.TargetsItemKind(item.KindEpisode)).Select(download.FieldID).
+		WithTargets(withTVTargetSlot(func(slot *ent.ItemSlotQuery) { slot.WithTitleSlot() })).Only(ctx)
 	if err != nil {
 		return notFound(err, "Job not found")
 	}
-	if args.Action == tvImportAction && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, row.Edges.ItemSlot) == nil {
+	slot := tvTargetSlot(row)
+	if args.Action == tvImportAction && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot) == nil {
 		return nil
 	}
-	return authorizeTVAcquisitionSlot(ctx, catalog, tvGrabPermission, row.Edges.ItemSlot)
+	return authorizeTVAcquisitionSlot(ctx, catalog, tvGrabPermission, slot)
 }
+
+// withTVTargetSlot loads a TV download's one target with its ItemSlot.
+func withTVTargetSlot(slot func(*ent.ItemSlotQuery)) func(*ent.DownloadTargetQuery) {
+	return func(target *ent.DownloadTargetQuery) { target.WithItemSlot(slot) }
+}
+
+// tvTargetSlot is the ItemSlot of a TV download loaded with withTVTargetSlot.
+// A TV episode download has exactly one target.
+func tvTargetSlot(row *ent.Download) *ent.ItemSlot { return row.Edges.Targets[0].Edges.ItemSlot }
 
 func (app *App) listTVDownloads(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
 	result := gen.TVDownloads{Items: []gen.TVDownload{}, NextCursor: nullable.NewNullNullable[string]()}
@@ -44,7 +55,7 @@ func (app *App) listTVDownloads(ctx context.Context, call httpapi.Call) (httpapi
 		limit = 50
 	}
 	const scope = "tv-downloads\x00"
-	query := app.store.Catalog.TVDownload.Query().Order(tvdownload.ByID()).Limit(limit + 1)
+	query := app.store.Catalog.Download.Query().Where(store.TargetsItemKind(item.KindEpisode)).Order(download.ByID()).Limit(limit + 1)
 	if call.Cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(call.Cursor)
 		after, found := strings.CutPrefix(string(raw), scope)
@@ -52,20 +63,20 @@ func (app *App) listTVDownloads(ctx context.Context, call httpapi.Call) (httpapi
 		if err != nil || !found || parseErr != nil || marker.String() != after {
 			return httpapi.Reply{}, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this list.")
 		}
-		query.Where(tvdownload.IDGT(after))
+		query.Where(download.IDGT(after))
 	}
 	// Project the public activity fields. The row's credentials, provenance
 	// and import journal stay private to the worker.
-	rows, err := query.Select(tvdownload.FieldID, tvdownload.FieldReleaseTitle, tvdownload.FieldPhase, tvdownload.FieldDetail,
-		tvdownload.FieldVersion, tvdownload.FieldClientID, tvdownload.FieldHeldClientID, tvdownload.FieldItemSlotID).
-		WithItemSlot(func(slot *ent.ItemSlotQuery) {
+	rows, err := query.Select(download.FieldID, download.FieldReleaseTitle, download.FieldPhase, download.FieldDetail,
+		download.FieldVersion, download.FieldClientID, download.FieldHeldClientID).
+		WithTargets(withTVTargetSlot(func(slot *ent.ItemSlotQuery) {
 			slot.Select(itemslot.FieldItemID, itemslot.FieldTitleSlotID).
 				WithTitleSlot(func(placement *ent.TitleSlotQuery) {
 					placement.Select(titleslot.FieldTitleID).WithTitle(func(series *ent.TitleQuery) {
 						series.Select(title.FieldEntityID)
 					})
 				})
-		}).All(ctx)
+		})).All(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -79,7 +90,7 @@ func (app *App) listTVDownloads(ctx context.Context, call httpapi.Call) (httpapi
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
-		slot := row.Edges.ItemSlot
+		slot := tvTargetSlot(row)
 		series := slot.Edges.TitleSlot.Edges.Title
 		download := gen.TVDownload{Id: id, SeriesId: strconv.FormatInt(valueOf(series.EntityID), 10),
 			EpisodeId: strconv.FormatInt(slot.ItemID, 10), ReleaseTitle: row.ReleaseTitle,

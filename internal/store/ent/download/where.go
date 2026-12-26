@@ -65,6 +65,16 @@ func IDContainsFold(id string) predicate.Download {
 	return predicate.Download(sql.FieldContainsFold(FieldID, id))
 }
 
+// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
+func CreatedAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
+func UpdatedAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
 // ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
 func ItemID(v int64) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldItemID, v))
@@ -88,6 +98,21 @@ func ReleaseID(v string) predicate.Download {
 // NzbURL applies equality check predicate on the "nzb_url" field. It's identical to NzbURLEQ.
 func NzbURL(v string) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldNzbURL, v))
+}
+
+// IndexerID applies equality check predicate on the "indexer_id" field. It's identical to IndexerIDEQ.
+func IndexerID(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldIndexerID, v))
+}
+
+// ReleaseSizeBytes applies equality check predicate on the "release_size_bytes" field. It's identical to ReleaseSizeBytesEQ.
+func ReleaseSizeBytes(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldReleaseSizeBytes, v))
+}
+
+// RootFolderID applies equality check predicate on the "root_folder_id" field. It's identical to RootFolderIDEQ.
+func RootFolderID(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldRootFolderID, v))
 }
 
 // Detail applies equality check predicate on the "detail" field. It's identical to DetailEQ.
@@ -173,6 +198,106 @@ func RetentionDetail(v string) predicate.Download {
 // FailedAt applies equality check predicate on the "failed_at" field. It's identical to FailedAtEQ.
 func FailedAt(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldFailedAt, v))
+}
+
+// CreatedAtEQ applies the EQ predicate on the "created_at" field.
+func CreatedAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
+func CreatedAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtIn applies the In predicate on the "created_at" field.
+func CreatedAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
+func CreatedAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtGT applies the GT predicate on the "created_at" field.
+func CreatedAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldCreatedAt, v))
+}
+
+// CreatedAtGTE applies the GTE predicate on the "created_at" field.
+func CreatedAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldCreatedAt, v))
+}
+
+// CreatedAtLT applies the LT predicate on the "created_at" field.
+func CreatedAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldCreatedAt, v))
+}
+
+// CreatedAtLTE applies the LTE predicate on the "created_at" field.
+func CreatedAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// CreatedAtIsNil applies the IsNil predicate on the "created_at" field.
+func CreatedAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldCreatedAt))
+}
+
+// CreatedAtNotNil applies the NotNil predicate on the "created_at" field.
+func CreatedAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldCreatedAt))
+}
+
+// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
+func UpdatedAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
+func UpdatedAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtIn applies the In predicate on the "updated_at" field.
+func UpdatedAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
+func UpdatedAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtGT applies the GT predicate on the "updated_at" field.
+func UpdatedAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
+func UpdatedAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLT applies the LT predicate on the "updated_at" field.
+func UpdatedAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
+func UpdatedAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldUpdatedAt, v))
+}
+
+// UpdatedAtIsNil applies the IsNil predicate on the "updated_at" field.
+func UpdatedAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldUpdatedAt))
+}
+
+// UpdatedAtNotNil applies the NotNil predicate on the "updated_at" field.
+func UpdatedAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldUpdatedAt))
 }
 
 // ItemIDEQ applies the EQ predicate on the "item_id" field.
@@ -458,6 +583,206 @@ func NzbURLEqualFold(v string) predicate.Download {
 // NzbURLContainsFold applies the ContainsFold predicate on the "nzb_url" field.
 func NzbURLContainsFold(v string) predicate.Download {
 	return predicate.Download(sql.FieldContainsFold(FieldNzbURL, v))
+}
+
+// IndexerIDEQ applies the EQ predicate on the "indexer_id" field.
+func IndexerIDEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldIndexerID, v))
+}
+
+// IndexerIDNEQ applies the NEQ predicate on the "indexer_id" field.
+func IndexerIDNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldIndexerID, v))
+}
+
+// IndexerIDIn applies the In predicate on the "indexer_id" field.
+func IndexerIDIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldIndexerID, vs...))
+}
+
+// IndexerIDNotIn applies the NotIn predicate on the "indexer_id" field.
+func IndexerIDNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldIndexerID, vs...))
+}
+
+// IndexerIDGT applies the GT predicate on the "indexer_id" field.
+func IndexerIDGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldIndexerID, v))
+}
+
+// IndexerIDGTE applies the GTE predicate on the "indexer_id" field.
+func IndexerIDGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldIndexerID, v))
+}
+
+// IndexerIDLT applies the LT predicate on the "indexer_id" field.
+func IndexerIDLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldIndexerID, v))
+}
+
+// IndexerIDLTE applies the LTE predicate on the "indexer_id" field.
+func IndexerIDLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldIndexerID, v))
+}
+
+// IndexerIDContains applies the Contains predicate on the "indexer_id" field.
+func IndexerIDContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldIndexerID, v))
+}
+
+// IndexerIDHasPrefix applies the HasPrefix predicate on the "indexer_id" field.
+func IndexerIDHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldIndexerID, v))
+}
+
+// IndexerIDHasSuffix applies the HasSuffix predicate on the "indexer_id" field.
+func IndexerIDHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldIndexerID, v))
+}
+
+// IndexerIDIsNil applies the IsNil predicate on the "indexer_id" field.
+func IndexerIDIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldIndexerID))
+}
+
+// IndexerIDNotNil applies the NotNil predicate on the "indexer_id" field.
+func IndexerIDNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldIndexerID))
+}
+
+// IndexerIDEqualFold applies the EqualFold predicate on the "indexer_id" field.
+func IndexerIDEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldIndexerID, v))
+}
+
+// IndexerIDContainsFold applies the ContainsFold predicate on the "indexer_id" field.
+func IndexerIDContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldIndexerID, v))
+}
+
+// ReleaseSizeBytesEQ applies the EQ predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldReleaseSizeBytes, v))
+}
+
+// ReleaseSizeBytesNEQ applies the NEQ predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldReleaseSizeBytes, v))
+}
+
+// ReleaseSizeBytesIn applies the In predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldReleaseSizeBytes, vs...))
+}
+
+// ReleaseSizeBytesNotIn applies the NotIn predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldReleaseSizeBytes, vs...))
+}
+
+// ReleaseSizeBytesGT applies the GT predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldReleaseSizeBytes, v))
+}
+
+// ReleaseSizeBytesGTE applies the GTE predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldReleaseSizeBytes, v))
+}
+
+// ReleaseSizeBytesLT applies the LT predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldReleaseSizeBytes, v))
+}
+
+// ReleaseSizeBytesLTE applies the LTE predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldReleaseSizeBytes, v))
+}
+
+// ReleaseSizeBytesIsNil applies the IsNil predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldReleaseSizeBytes))
+}
+
+// ReleaseSizeBytesNotNil applies the NotNil predicate on the "release_size_bytes" field.
+func ReleaseSizeBytesNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldReleaseSizeBytes))
+}
+
+// RootFolderIDEQ applies the EQ predicate on the "root_folder_id" field.
+func RootFolderIDEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldRootFolderID, v))
+}
+
+// RootFolderIDNEQ applies the NEQ predicate on the "root_folder_id" field.
+func RootFolderIDNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldRootFolderID, v))
+}
+
+// RootFolderIDIn applies the In predicate on the "root_folder_id" field.
+func RootFolderIDIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldRootFolderID, vs...))
+}
+
+// RootFolderIDNotIn applies the NotIn predicate on the "root_folder_id" field.
+func RootFolderIDNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldRootFolderID, vs...))
+}
+
+// RootFolderIDGT applies the GT predicate on the "root_folder_id" field.
+func RootFolderIDGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldRootFolderID, v))
+}
+
+// RootFolderIDGTE applies the GTE predicate on the "root_folder_id" field.
+func RootFolderIDGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldRootFolderID, v))
+}
+
+// RootFolderIDLT applies the LT predicate on the "root_folder_id" field.
+func RootFolderIDLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldRootFolderID, v))
+}
+
+// RootFolderIDLTE applies the LTE predicate on the "root_folder_id" field.
+func RootFolderIDLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldRootFolderID, v))
+}
+
+// RootFolderIDContains applies the Contains predicate on the "root_folder_id" field.
+func RootFolderIDContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldRootFolderID, v))
+}
+
+// RootFolderIDHasPrefix applies the HasPrefix predicate on the "root_folder_id" field.
+func RootFolderIDHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldRootFolderID, v))
+}
+
+// RootFolderIDHasSuffix applies the HasSuffix predicate on the "root_folder_id" field.
+func RootFolderIDHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldRootFolderID, v))
+}
+
+// RootFolderIDIsNil applies the IsNil predicate on the "root_folder_id" field.
+func RootFolderIDIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldRootFolderID))
+}
+
+// RootFolderIDNotNil applies the NotNil predicate on the "root_folder_id" field.
+func RootFolderIDNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldRootFolderID))
+}
+
+// RootFolderIDEqualFold applies the EqualFold predicate on the "root_folder_id" field.
+func RootFolderIDEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldRootFolderID, v))
+}
+
+// RootFolderIDContainsFold applies the ContainsFold predicate on the "root_folder_id" field.
+func RootFolderIDContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldRootFolderID, v))
 }
 
 // PhaseEQ applies the EQ predicate on the "phase" field.

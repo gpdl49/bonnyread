@@ -16,7 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
 // Workflow details of an import that no further attempt can finish. The row
@@ -30,7 +30,7 @@ const (
 // tvPayloadRefusal returns the workflow detail if a failed placement is
 // explained by a payload that is gone or no longer matches the journal, or ""
 // if another attempt may succeed. It only reads.
-func (work attempt) tvPayloadRefusal(ctx context.Context, row *ent.TVDownload, root *ent.RootFolder, cause error) string {
+func (work attempt) tvPayloadRefusal(ctx context.Context, row *ent.Download, root *ent.RootFolder, cause error) string {
 	if ctx.Err() != nil {
 		return ""
 	}
@@ -38,10 +38,10 @@ func (work attempt) tvPayloadRefusal(ctx context.Context, row *ent.TVDownload, r
 	if issue, _ := inspectRoot(root); issue != "" {
 		return ""
 	}
-	if _, err := os.Lstat(filepath.Join(root.Path, filepath.FromSlash(*row.LibraryPath))); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Lstat(filepath.Join(root.Path, filepath.FromSlash(row.LibraryPath))); !errors.Is(err, fs.ErrNotExist) {
 		return ""
 	}
-	source := filepath.FromSlash(*row.SourcePath)
+	source := filepath.FromSlash(row.SourcePath)
 	info, err := os.Lstat(filepath.Join(work.app.downloadDir, source))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -67,7 +67,7 @@ func (work attempt) tvPayloadRefusal(ctx context.Context, row *ent.TVDownload, r
 	if errors.As(cause, &operation) {
 		return ""
 	}
-	journaled := placement.Fingerprint{Size: *row.SizeBytes, SHA256: *row.Sha256}
+	journaled := placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256}
 	if found, err := work.app.files.Inspect(ctx, source); err == nil && found != journaled {
 		return tvPayloadChanged
 	}
@@ -94,8 +94,8 @@ type tvImportRecoveryWorker struct {
 }
 
 func (w *tvImportRecoveryWorker) Work(ctx context.Context, job *river.Job[tvImportRecoveryArgs]) error {
-	rows, err := w.app.store.Catalog.TVDownload.Query().
-		Where(tvdownload.PhaseEQ(tvdownload.PhaseImporting), tvdownload.NzbURLNEQ("")).All(ctx)
+	rows, err := w.app.store.Catalog.Download.Query().
+		Where(download.PhaseEQ(download.PhaseImporting), download.NzbURLNEQ("")).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -135,15 +135,15 @@ func (w *tvImportRecoveryWorker) block(ctx context.Context, job *rivertype.JobRo
 		if err := json.Unmarshal(stranded.EncodedArgs, &args); err != nil {
 			return err
 		}
-		row, err := tx.Catalog.TVDownload.Get(ctx, id)
+		row, err := tx.Catalog.Download.Get(ctx, id)
 		if err != nil {
 			return err
 		}
-		if row.Phase != tvdownload.PhaseImporting || store.CheckTVDownloadResumable(row) != nil {
+		if row.Phase != download.PhaseImporting || store.CheckTVDownloadResumable(row) != nil {
 			return nil
 		}
 		updated, _, err := tx.RecordTVObservation(ctx, id, row.Version,
-			store.TVObservation{Phase: tvdownload.PhaseImportBlocked, Detail: tvRetriesExhausted})
+			store.TVObservation{Phase: download.PhaseImportBlocked, Detail: tvRetriesExhausted})
 		if err != nil {
 			return err
 		}

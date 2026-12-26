@@ -14,24 +14,24 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 var tvTestJournal = TVImportJournal{RootFolderID: tvAcquisitionRoot, SourcePath: "bonnyread-tv/x/a.mkv",
 	LibraryPath: "tvdb-900/Season 1/a.mkv", SHA256: strings.Repeat("a", 64), SizeBytes: 42}
 
-func (db tvAcquisitionFixture) mustImporting(t *testing.T) *ent.TVDownload {
+func (db tvAcquisitionFixture) mustImporting(t *testing.T) *ent.Download {
 	t.Helper()
-	return db.mustObserve(t, db.mustDownload(t, "chosen"), TVObservation{Phase: tvdownload.PhaseImporting, Journal: &tvTestJournal})
+	return db.mustObserve(t, db.mustDownload(t, "chosen"), TVObservation{Phase: download.PhaseImporting, Journal: &tvTestJournal})
 }
 
-func (db tvAcquisitionFixture) completeImport(ctx context.Context, id string, version int64) (row *ent.TVDownload, file *ent.CatalogFile, err error) {
+func (db tvAcquisitionFixture) completeImport(ctx context.Context, id string, version int64) (row *ent.Download, file *ent.CatalogFile, err error) {
 	err = db.Transact(ctx, func(tx *Tx) error {
 		row, file, err = tx.CompleteTVImport(ctx, id, version)
 		return err
@@ -40,11 +40,11 @@ func (db tvAcquisitionFixture) completeImport(ctx context.Context, id string, ve
 }
 
 // wantNothingRecorded checks that a refusal left no trace.
-func (db tvAcquisitionFixture) wantNothingRecorded(t *testing.T, name string, before *ent.TVDownload) {
+func (db tvAcquisitionFixture) wantNothingRecorded(t *testing.T, name string, before *ent.Download) {
 	t.Helper()
 	ctx := t.Context()
 	files, links := db.Catalog.CatalogFile.Query().CountX(ctx), db.Catalog.CatalogFileLink.Query().CountX(ctx)
-	if after := db.Catalog.TVDownload.GetX(ctx, before.ID); files != 0 || links != 0 || after.String() != before.String() {
+	if after := db.Catalog.Download.GetX(ctx, before.ID); files != 0 || links != 0 || after.String() != before.String() {
 		t.Errorf("%s: %d files, %d links and download\n%s\nwant\n%s", name, files, links, after, before)
 	}
 }
@@ -71,7 +71,7 @@ func TestCompleteTVImport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if done.Phase != tvdownload.PhaseImported || done.ActiveItemSlotID != nil || done.Version != row.Version+1 || *done.LibraryPath != tvTestJournal.LibraryPath {
+		if done.Phase != download.PhaseImported || !DownloadTerminal(done.Phase) || done.Version != row.Version+1 || done.LibraryPath != tvTestJournal.LibraryPath {
 			t.Errorf("completed download: %+v", done)
 		}
 		file = db.Catalog.CatalogFile.GetX(ctx, file.ID)
@@ -115,12 +115,12 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 		if _, _, err := db.completeImport(ctx, row.ID, row.Version); !errors.Is(err, ErrTVTransitionForbidden) {
 			t.Errorf("import without a journal: %v", err)
 		}
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseImporting, Journal: &tvTestJournal})
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseImportBlocked})
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseImporting, Journal: &tvTestJournal})
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseImportBlocked})
 		if _, _, err := db.completeImport(ctx, row.ID, row.Version); !errors.Is(err, ErrTVTransitionForbidden) {
 			t.Errorf("blocked import: %v", err)
 		}
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseImporting})
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseImporting})
 		refuse := func(name string, want error) {
 			t.Helper()
 			before := db.Catalog.ItemSlot.GetX(ctx, db.first.ID)
@@ -144,10 +144,10 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 		// A sanitized backup blanks the URL and keeps the journal.
 		setURL := func(url string) {
 			t.Helper()
-			if _, err := db.State.DB.ExecContext(ctx, Bind(db.IsPostgres(), "UPDATE tv_downloads SET nzb_url = ? WHERE id = ?"), url, row.ID); err != nil {
+			if _, err := db.State.DB.ExecContext(ctx, Bind(db.IsPostgres(), "UPDATE downloads SET nzb_url = ? WHERE id = ?"), url, row.ID); err != nil {
 				t.Fatal(err)
 			}
-			row = db.Catalog.TVDownload.GetX(ctx, row.ID)
+			row = db.Catalog.Download.GetX(ctx, row.ID)
 		}
 		url := row.NzbURL
 		setURL("")
@@ -181,12 +181,12 @@ func TestCompleteTVImportRefusals(t *testing.T) {
 			if _, _, err := tx.CompleteTVImport(ctx, row.ID, row.Version); !errors.Is(err, ErrTVImportPathTaken) {
 				t.Errorf("taken path: %v", err)
 			}
-			_, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, TVObservation{Phase: tvdownload.PhaseImportBlocked, Detail: "library_path_conflict"})
+			_, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, TVObservation{Phase: download.PhaseImportBlocked, Detail: "library_path_conflict"})
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if after := db.Catalog.TVDownload.GetX(ctx, row.ID); after.Phase != tvdownload.PhaseImportBlocked || db.Catalog.CatalogFileLink.Query().CountX(ctx) != 0 {
+		if after := db.Catalog.Download.GetX(ctx, row.ID); after.Phase != download.PhaseImportBlocked || db.Catalog.CatalogFileLink.Query().CountX(ctx) != 0 {
 			t.Errorf("after a path conflict: %+v", after)
 		}
 	})

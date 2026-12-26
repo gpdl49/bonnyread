@@ -116,7 +116,7 @@ func (f *tvWorkerFixture) wantPack(phase tvpackgrab.Phase, detail string, intent
 		f.Fatal("worker changed the pack footprint")
 	}
 	f.wantLibraryUntouched()
-	if db.CatalogFile.Query().CountX(ctx) != 1 || db.TVDownload.Query().ExistX(ctx) {
+	if db.CatalogFile.Query().CountX(ctx) != 1 || db.Download.Query().ExistX(ctx) {
 		f.Fatal("worker created files or episode downloads")
 	}
 	return row

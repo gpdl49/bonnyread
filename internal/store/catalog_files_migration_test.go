@@ -11,9 +11,10 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 
+	"github.com/google/uuid"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
 const catalogFilesMigration = "_catalog_files.sql"
@@ -116,13 +117,7 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 		fixture := seedTVAcquisition(t, old)
 		// Seed the historical grab row directly. Today's grab command also
 		// consults the pack reservation tables added later.
-		const key = "chosen"
-		grab := fixture.download(fixture.first, key).SetReleaseSizeBytes(tvTestRelease(key).SizeBytes).SaveX(ctx)
-		intent, err := fixture.claimIntent(ctx, grab.ID, grab.Version)
-		if err != nil {
-			t.Fatal(err)
-		}
-		pending := fixture.mustObserve(t, intent, TVObservation{Phase: tvdownload.PhaseImporting, Journal: &tvTestJournal})
+		pending := insertLegacyTVImport(t, old.State.DB, config.IsPostgres(), fixture.first.ID, "chosen")
 		later("DROP COLUMN ?")
 		dropItemSlotColumns()
 		for _, statement := range []string{
@@ -149,7 +144,7 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 				t.Fatalf("%s: %v", statement, err)
 			}
 		}
-		tables := []string{"root_folders", "tv_downloads"}
+		tables := []string{"root_folders"}
 		// The drop's catch-up projection adds the movie's title and slots.
 		grown := []string{"titles", "title_slots", "item_slots"}
 		before := make(map[string][]string)
@@ -190,11 +185,43 @@ func TestCatalogFilesUpgradeKeepsRowsAndPendingImport(t *testing.T) {
 			t.Errorf("movie subtitle extras after the upgrade = %d", n)
 		}
 		fixture.Store = upgraded
-		done, file, err := fixture.completeImport(ctx, pending.ID, pending.Version)
-		if err != nil || done.Phase != tvdownload.PhaseImported || file.Path != tvTestJournal.LibraryPath {
+		done, file, err := fixture.completeImport(ctx, pending, 2)
+		if err != nil || done.Phase != download.PhaseImported || file.Path != tvTestJournal.LibraryPath {
 			t.Fatalf("pending import after the upgrade: %+v, %+v, %v", done, file, err)
 		}
 	})
+}
+
+// insertLegacyTVImport writes a tv_downloads row, from before TV downloads
+// moved onto downloads, that is importing under tvTestJournal at version 2,
+// and returns its id.
+func insertLegacyTVImport(t *testing.T, db *sql.DB, postgres bool, itemSlotID int64, key string) string {
+	t.Helper()
+	id, now := uuid.NewString(), time.Now().UTC()
+	j := tvTestJournal
+	_, err := db.ExecContext(t.Context(), Bind(postgres, `INSERT INTO tv_downloads (id, created_at, updated_at, item_slot_id, active_item_slot_id,
+		release_id, indexer_id, release_title, release_size_bytes, nzb_url, phase, detail, add_intent, client_id,
+		root_folder_id, source_path, library_path, sha256, size_bytes, version)
+		VALUES (?, ?, ?, ?, ?, ?, ?, 'The.Paper.Lighthouse.S01E01.1080p.WEB-DL', ?, ?, 'importing', 'import_planned', ?, 'NZB-1', ?, ?, ?, ?, ?, 2)`),
+		id, now, now, itemSlotID, itemSlotID, "managed:"+tvAcquisitionIndexer+":"+key, tvAcquisitionIndexer, tvTestRelease(key).SizeBytes,
+		"http://127.0.0.1/api?t=get&id="+key, true, j.RootFolderID, j.SourcePath, j.LibraryPath, j.SHA256, j.SizeBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// insertLegacyTVActive writes a submitting tv_downloads row, from before TV
+// downloads moved onto downloads, that holds its slot.
+func insertLegacyTVActive(t *testing.T, db *sql.DB, postgres bool, itemSlotID int64, key string) {
+	t.Helper()
+	now := time.Now().UTC()
+	_, err := db.ExecContext(t.Context(), Bind(postgres, `INSERT INTO tv_downloads (id, created_at, updated_at, item_slot_id, active_item_slot_id,
+		release_id, indexer_id, release_title, nzb_url) VALUES (?, ?, ?, ?, ?, ?, ?, 'The.Paper.Lighthouse.S01E02.1080p.WEB-DL', ?)`),
+		uuid.NewString(), now, now, itemSlotID, itemSlotID, "managed:"+tvAcquisitionIndexer+":"+key, tvAcquisitionIndexer, "http://127.0.0.1/api?t=get&id="+key)
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // addLaterItemSlotColumns lets today's client use item_slots on an older

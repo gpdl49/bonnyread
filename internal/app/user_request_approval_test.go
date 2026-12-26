@@ -99,7 +99,7 @@ func TestStagedRequestApproval(t *testing.T) {
 		if got, err := app.ApproveUserRequest(httpapi.WithPrincipal(ctx, hidden), id(a), ap, nil); requestProblemCode(t, err) != "not_found" || got.Body != nil {
 			t.Fatalf("out-of-scope replay: %+v %v", got, err)
 		}
-		if c.ItemSlot.GetX(ctx, s.ID).Version != s.Version || countChanges() != before+1 || c.TVSearch.Query().CountX(ctx) != 0 || c.TVDownload.Query().CountX(ctx) != 0 || c.AuditEvent.Query().Where(auditevent.OperationIDEQ("approveUserRequest")).CountX(ctx) != 2 {
+		if c.ItemSlot.GetX(ctx, s.ID).Version != s.Version || countChanges() != before+1 || c.TVSearch.Query().CountX(ctx) != 0 || c.Download.Query().CountX(ctx) != 0 || c.AuditEvent.Query().Where(auditevent.OperationIDEQ("approveUserRequest")).CountX(ctx) != 2 {
 			t.Fatal("overlap or replay repeated effects")
 		}
 	})

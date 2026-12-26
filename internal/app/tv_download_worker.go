@@ -13,7 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
 // TV jobs use workArgs with a TVDownload ID as the target and no movie ID.
@@ -55,7 +55,7 @@ var _ tvDownloader = (*nzbfast.Client)(nil)
 // downloadTV advances one TV download. A row whose add intent is committed is
 // only ever observed, so a lost response or a retried job cannot add it twice.
 func (work attempt) downloadTV(ctx context.Context) error {
-	row, err := work.app.store.Catalog.TVDownload.Get(ctx, work.job.Args.Target)
+	row, err := work.app.store.Catalog.Download.Get(ctx, work.job.Args.Target)
 	if ent.IsNotFound(err) {
 		return river.JobCancel(errors.New("TV download no longer exists"))
 	}
@@ -66,7 +66,7 @@ func (work attempt) downloadTV(ctx context.Context) error {
 		return river.JobCancel(err)
 	}
 	// A journaled import belongs to the import worker, whatever the client says.
-	if row.ActiveItemSlotID == nil || row.RootFolderID != nil {
+	if store.DownloadTerminal(row.Phase) || row.RootFolderID != nil {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	client, ok := work.app.downloader.(tvDownloader)
@@ -79,9 +79,9 @@ func (work attempt) downloadTV(ctx context.Context) error {
 	return work.submitTV(ctx, row, client)
 }
 
-func (work attempt) submitTV(ctx context.Context, row *ent.TVDownload, client tvDownloader) error {
+func (work attempt) submitTV(ctx context.Context, row *ent.Download, client tvDownloader) error {
 	retry := func(detail string, delay time.Duration) error {
-		return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseSubmitting, Detail: detail}, tvSubmitAction, delay)
+		return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseSubmitting, Detail: detail}, tvSubmitAction, delay)
 	}
 	if err := client.VerifyForCategory(ctx, nzbfast.TVCategory, work.app.downloadDir); err != nil {
 		return retry("downloader_settings_unverified", observationDelay)
@@ -90,7 +90,7 @@ func (work attempt) submitTV(ctx context.Context, row *ent.TVDownload, client tv
 	if err != nil {
 		return retry("client_observation_unavailable", observationDelay)
 	}
-	if found.Phase != string(tvdownload.PhaseSubmissionUnknown) || found.Detail != "marker_absent" {
+	if found.Phase != string(download.PhaseSubmissionUnknown) || found.Detail != "marker_absent" {
 		// The client already has this marker, for example after a database
 		// rollback. Spend the intent so that it is never added again.
 		if row, err = work.claimTVIntent(ctx, row); err != nil {
@@ -110,7 +110,7 @@ func (work attempt) submitTV(ctx context.Context, row *ent.TVDownload, client tv
 			return err
 		}
 		if detail := permanentTVFetchFailure(err); detail != "" {
-			return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseFailed, Detail: detail}, "", 0)
+			return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: detail}, "", 0)
 		}
 		delay := observationDelay
 		var upstream *acquisition.RequestError
@@ -126,14 +126,14 @@ func (work attempt) submitTV(ctx context.Context, row *ent.TVDownload, client tv
 	receipt, err := client.AddForCategory(ctx, nzbfast.TVCategory, row.ID, nzb)
 	switch {
 	case errors.Is(err, nzbfast.ErrRejected):
-		return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseFailed, Detail: "add_rejected"}, "", 0)
+		return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: "add_rejected"}, "", 0)
 	case err != nil:
-		return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseSubmissionUnknown, Detail: "add_response_unknown"}, tvObserveAction, 0)
+		return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseSubmissionUnknown, Detail: "add_response_unknown"}, tvObserveAction, 0)
 	case receipt.Held:
-		return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseDuplicateHeld, Detail: "duplicate_acknowledged",
+		return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseDuplicateHeld, Detail: "duplicate_acknowledged",
 			HeldClientID: receipt.ClientID}, tvObserveAction, 0)
 	default:
-		return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseDownloading, Detail: "add_acknowledged",
+		return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseDownloading, Detail: "add_acknowledged",
 			ClientID: receipt.ClientID}, tvObserveAction, 0)
 	}
 }
@@ -158,8 +158,8 @@ func permanentTVFetchFailure(err error) string {
 
 // claimTVIntent commits the download's only add request before the caller
 // sends it.
-func (work attempt) claimTVIntent(ctx context.Context, row *ent.TVDownload) (*ent.TVDownload, error) {
-	var updated *ent.TVDownload
+func (work attempt) claimTVIntent(ctx context.Context, row *ent.Download) (*ent.Download, error) {
+	var updated *ent.Download
 	err := work.app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
@@ -173,7 +173,7 @@ func (work attempt) claimTVIntent(ctx context.Context, row *ent.TVDownload) (*en
 	return updated, err
 }
 
-func (work attempt) observeTV(ctx context.Context, row *ent.TVDownload, client tvDownloader) error {
+func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvDownloader) error {
 	known := row.ClientID
 	if known == "" {
 		known = row.HeldClientID
@@ -181,8 +181,8 @@ func (work attempt) observeTV(ctx context.Context, row *ent.TVDownload, client t
 	found, err := client.Observe(ctx, row.ID, known)
 	if err != nil {
 		phase := row.Phase
-		if phase == tvdownload.PhaseSubmitting {
-			phase = tvdownload.PhaseSubmissionUnknown
+		if phase == download.PhaseSubmitting {
+			phase = download.PhaseSubmissionUnknown
 		}
 		return work.recordTV(ctx, row, store.TVObservation{Phase: phase, Detail: "client_observation_unavailable"}, tvObserveAction, observationDelay)
 	}
@@ -192,13 +192,13 @@ func (work attempt) observeTV(ctx context.Context, row *ent.TVDownload, client t
 // recordTVClient records a complete client observation. The client reports
 // "importing" when its payload is finished. That says nothing about the
 // library, so it goes through the planner and never becomes imported here.
-func (work attempt) recordTVClient(ctx context.Context, row *ent.TVDownload, found nzbfast.Observation) error {
-	next := store.TVObservation{Phase: tvdownload.Phase(found.Phase), Detail: found.Detail,
+func (work attempt) recordTVClient(ctx context.Context, row *ent.Download, found nzbfast.Observation) error {
+	next := store.TVObservation{Phase: download.Phase(found.Phase), Detail: found.Detail,
 		ClientID: found.ClientID, HeldClientID: found.HeldID}
 	switch next.Phase {
-	case tvdownload.PhaseFailed:
+	case download.PhaseFailed:
 		return work.recordTV(ctx, row, next, "", 0)
-	case tvdownload.PhaseImporting:
+	case download.PhaseImporting:
 		return work.recordTVPayload(ctx, row, next, found.Storage)
 	default:
 		return work.recordTV(ctx, row, next, tvObserveAction, observationDelay)
@@ -207,13 +207,13 @@ func (work attempt) recordTVClient(ctx context.Context, row *ent.TVDownload, fou
 
 // recordTVPayload journals the import of a finished payload and hands it to
 // the import worker. A payload that cannot be planned blocks the import.
-func (work attempt) recordTVPayload(ctx context.Context, row *ent.TVDownload, next store.TVObservation, storage string) error {
+func (work attempt) recordTVPayload(ctx context.Context, row *ent.Download, next store.TVObservation, storage string) error {
 	payload, err := work.app.inspectTVImport(ctx, row, storage)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err != nil {
-		next.Phase, next.Detail = tvdownload.PhaseImportBlocked, "unsafe_or_missing_payload"
+		next.Phase, next.Detail = download.PhaseImportBlocked, "unsafe_or_missing_payload"
 		return work.recordTV(ctx, row, next, tvObserveAction, observationDelay)
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
@@ -226,7 +226,7 @@ func (work attempt) recordTVPayload(ctx context.Context, row *ent.TVDownload, ne
 		if detail == "" {
 			return err
 		}
-		next.Phase, next.Detail = tvdownload.PhaseImportBlocked, detail
+		next.Phase, next.Detail = download.PhaseImportBlocked, detail
 		return work.applyTV(ctx, tx, row, next, tvObserveAction, tvPlanRetryDelay)
 	})
 }
@@ -248,7 +248,7 @@ func tvPlanRefusal(err error) string {
 	}
 }
 
-func (work attempt) recordTV(ctx context.Context, row *ent.TVDownload, next store.TVObservation, action string, delay time.Duration) error {
+func (work attempt) recordTV(ctx context.Context, row *ent.Download, next store.TVObservation, action string, delay time.Duration) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		return work.applyTV(ctx, tx, row, next, action, delay)
 	})
@@ -256,7 +256,7 @@ func (work attempt) recordTV(ctx context.Context, row *ent.TVDownload, next stor
 
 // applyTV commits the state change, its event and the follow-up job with the
 // completion of the current job. A stale row rolls all of them back.
-func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.TVDownload, next store.TVObservation, action string, delay time.Duration) error {
+func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.Download, next store.TVObservation, action string, delay time.Duration) error {
 	updated, changed, err := tx.RecordTVObservation(ctx, row.ID, row.Version, next)
 	if err != nil {
 		return err
@@ -280,6 +280,6 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.TVDownlo
 	return err
 }
 
-func publishTVDownload(ctx context.Context, tx *store.Tx, row *ent.TVDownload, action string) error {
+func publishTVDownload(ctx context.Context, tx *store.Tx, row *ent.Download, action string) error {
 	return publishChange(ctx, tx, "activity", "tv_download", row.ID, action, row.Version)
 }

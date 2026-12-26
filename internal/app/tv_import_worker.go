@@ -12,10 +12,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 // importTV places a journaled payload and records it. Placement is replayable:
@@ -28,7 +28,7 @@ import (
 // API refuses a movie root that overlaps or aliases it.
 func (work attempt) importTV(ctx context.Context) error {
 	catalog := work.app.store.Catalog
-	row, err := catalog.TVDownload.Get(ctx, work.job.Args.Target)
+	row, err := catalog.Download.Get(ctx, work.job.Args.Target)
 	if ent.IsNotFound(err) {
 		return river.JobCancel(errors.New("TV download no longer exists"))
 	}
@@ -40,12 +40,16 @@ func (work attempt) importTV(ctx context.Context) error {
 	if err := store.CheckTVDownloadResumable(row); err != nil {
 		return river.JobCancel(err)
 	}
-	if row.ActiveItemSlotID == nil || row.Phase != tvdownload.PhaseImporting {
+	if row.Phase != download.PhaseImporting {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	// CompleteTVImport repeats these checks in its Tx. Checking first avoids
 	// placing a file that the catalog would then refuse.
-	slot, err := catalog.ItemSlot.Query().Where(itemslot.IDEQ(row.ItemSlotID)).WithItem().Only(ctx)
+	slotID, err := store.DownloadItemSlot(ctx, catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	slot, err := catalog.ItemSlot.Query().Where(itemslot.IDEQ(slotID)).WithItem().Only(ctx)
 	if err != nil {
 		return err
 	}
@@ -76,9 +80,9 @@ func (work attempt) importTV(ctx context.Context) error {
 	adoption := work.app.adoption
 	work.app.rootMu.RUnlock()
 	err = work.placeImport(ctx, root, adoption, placement.Effect{
-		ID: row.ID, Source: filepath.FromSlash(*row.SourcePath), Destination: filepath.FromSlash(*row.LibraryPath),
-		Fingerprint: placement.Fingerprint{Size: *row.SizeBytes, SHA256: *row.Sha256},
-		BeforeCopy:  importSpaceCheck(availableDirectoryBytes, *row.SizeBytes, reserve),
+		ID: row.ID, Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(row.LibraryPath),
+		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+		BeforeCopy:  importSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
 	})
 	switch {
 	case errors.Is(err, errMinimumFreeSpace):
@@ -100,12 +104,12 @@ func (work attempt) importTV(ctx context.Context) error {
 	dir, unavailable := openScanRoot(root)
 	if unavailable == "" {
 		defer dir.Close()
-		subtitles = work.app.observeImportedSubtitles(ctx, root, dir, *row.LibraryPath, *row.SizeBytes)
+		subtitles = work.app.observeImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version)
 		if detail := tvImportRefusal(err); detail != "" {
-			return work.applyTV(ctx, tx, row, store.TVObservation{Phase: tvdownload.PhaseImportBlocked, Detail: detail}, "", 0)
+			return work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0)
 		}
 		if err != nil {
 			return err
@@ -141,14 +145,14 @@ func tvImportRefusal(err error) string {
 	}
 }
 
-func (work attempt) blockTVImport(ctx context.Context, row *ent.TVDownload, detail string) error {
-	return work.recordTV(ctx, row, store.TVObservation{Phase: tvdownload.PhaseImportBlocked, Detail: detail}, "", 0)
+func (work attempt) blockTVImport(ctx context.Context, row *ent.Download, detail string) error {
+	return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0)
 }
 
 // retryTVImport waits for the library to become usable and blocks the import
 // after a day. It snoozes the same job, because a running import is its own
 // duplicate and could not enqueue a successor.
-func (work attempt) retryTVImport(ctx context.Context, row *ent.TVDownload, detail string) error {
+func (work attempt) retryTVImport(ctx context.Context, row *ent.Download, detail string) error {
 	delay, ok := importRetryDelay(time.Since(work.job.CreatedAt))
 	if !ok {
 		return work.blockTVImport(ctx, row, detail)
@@ -157,7 +161,7 @@ func (work attempt) retryTVImport(ctx context.Context, row *ent.TVDownload, deta
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
 		}
-		return work.applyTV(ctx, tx, row, store.TVObservation{Phase: tvdownload.PhaseImporting, Detail: detail}, "", 0)
+		return work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseImporting, Detail: detail}, "", 0)
 	})
 	if err != nil {
 		return err

@@ -11,8 +11,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, kind contract.EventType, source contract.Source) (bool, error) {
@@ -43,29 +43,33 @@ func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal 
 
 // notifyTVObservation reports a phase that needs attention. The caller must
 // have just moved the row to it in tx, or the notification would repeat.
-func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.TVDownload, owner string) error {
+func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner string) error {
 	var kind string
 	switch row.Phase {
-	case tvdownload.PhaseFailed:
+	case download.PhaseFailed:
 		switch row.Detail {
 		case "protocol_unsupported", "nzb_fetch_unavailable", "add_rejected", "native_failed":
 		default:
 			return nil
 		}
 		kind = contract.DownloadFailed
-	case tvdownload.PhaseImportBlocked:
+	case download.PhaseImportBlocked:
 		kind = contract.ManualInteraction
 	default:
 		return nil
 	}
-	slot, err := tx.Catalog.ItemSlot.Get(ctx, row.ItemSlotID)
+	slotID, err := store.DownloadItemSlot(ctx, tx.Catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)
 	if err != nil {
 		return err
 	}
 	return notifyTVDownload(ctx, tx, kind, row, slot, owner, nil)
 }
 
-func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.TVDownload, slot *ent.ItemSlot, owner string, file *ent.CatalogFile) error {
+func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, slot *ent.ItemSlot, owner string, file *ent.CatalogFile) error {
 	subject := contract.Subject{Kind: httpapi.KindTV, ID: strconv.FormatInt(slot.ItemID, 10), Slot: slot.SlotDefinitionID}
 	redactURL := httpx.Redactor(row.NzbURL)
 	scrub := func(value string) string { return metrics.Secrets.String(redactURL(value)) }
@@ -86,7 +90,7 @@ func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.T
 			"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID,
 			"path": scrub(file.Path), "sizeBytes": file.SizeBytes,
 		}
-		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(*row.SourcePath), "copy"
+		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(row.SourcePath), "copy"
 	}
 	payload, err := json.Marshal(data)
 	if err != nil {

@@ -663,11 +663,16 @@ var (
 	// DownloadsColumns holds the columns for the "downloads" table.
 	DownloadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime, Nullable: true},
+		{Name: "updated_at", Type: field.TypeTime, Nullable: true},
 		{Name: "item_id", Type: field.TypeInt64},
 		{Name: "item_slot_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "release_title", Type: field.TypeString},
 		{Name: "release_id", Type: field.TypeString},
 		{Name: "nzb_url", Type: field.TypeString},
+		{Name: "indexer_id", Type: field.TypeString, Nullable: true},
+		{Name: "release_size_bytes", Type: field.TypeInt64, Nullable: true},
+		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
 		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "import_blocked", "importing", "imported", "failed"}, Default: "submitting"},
 		{Name: "detail", Type: field.TypeString, Default: "queued"},
 		{Name: "add_intent", Type: field.TypeBool, Default: false},
@@ -699,13 +704,23 @@ var (
 		Indexes: []*schema.Index{
 			{
 				Name:    "download_item_id_release_id",
-				Unique:  true,
-				Columns: []*schema.Column{DownloadsColumns[1], DownloadsColumns[4]},
+				Unique:  false,
+				Columns: []*schema.Column{DownloadsColumns[3], DownloadsColumns[6]},
+			},
+			{
+				Name:    "download_release_id",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadsColumns[6]},
 			},
 			{
 				Name:    "download_retention",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[16]},
+				Columns: []*schema.Column{DownloadsColumns[21]},
+			},
+			{
+				Name:    "download_root_folder_id",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadsColumns[10]},
 			},
 		},
 	}
@@ -3474,67 +3489,6 @@ var (
 			},
 		},
 	}
-	// TvDownloadsColumns holds the columns for the "tv_downloads" table.
-	TvDownloadsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "created_at", Type: field.TypeTime},
-		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "active_item_slot_id", Type: field.TypeInt64, Nullable: true},
-		{Name: "release_id", Type: field.TypeString},
-		{Name: "indexer_id", Type: field.TypeString},
-		{Name: "release_title", Type: field.TypeString},
-		{Name: "release_size_bytes", Type: field.TypeInt64, Nullable: true},
-		{Name: "nzb_url", Type: field.TypeString},
-		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "import_blocked", "importing", "imported", "failed"}, Default: "submitting"},
-		{Name: "detail", Type: field.TypeString, Default: "queued"},
-		{Name: "add_intent", Type: field.TypeBool, Default: false},
-		{Name: "client_id", Type: field.TypeString, Nullable: true},
-		{Name: "held_client_id", Type: field.TypeString, Nullable: true},
-		{Name: "source_path", Type: field.TypeString, Nullable: true},
-		{Name: "library_path", Type: field.TypeString, Nullable: true},
-		{Name: "sha256", Type: field.TypeString, Nullable: true},
-		{Name: "size_bytes", Type: field.TypeInt64, Nullable: true},
-		{Name: "version", Type: field.TypeInt64, Default: 1},
-		{Name: "item_slot_id", Type: field.TypeInt64},
-		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
-	}
-	// TvDownloadsTable holds the schema information for the "tv_downloads" table.
-	TvDownloadsTable = &schema.Table{
-		Name:       "tv_downloads",
-		Columns:    TvDownloadsColumns,
-		PrimaryKey: []*schema.Column{TvDownloadsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "tv_downloads_item_slots_item_slot",
-				Columns:    []*schema.Column{TvDownloadsColumns[19]},
-				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-			{
-				Symbol:     "tv_downloads_root_folders_root_folder",
-				Columns:    []*schema.Column{TvDownloadsColumns[20]},
-				RefColumns: []*schema.Column{RootFoldersColumns[0]},
-				OnDelete:   schema.Restrict,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "tvdownload_item_slot_id_release_id",
-				Unique:  true,
-				Columns: []*schema.Column{TvDownloadsColumns[19], TvDownloadsColumns[4]},
-			},
-			{
-				Name:    "tvdownload_active_item_slot_id",
-				Unique:  true,
-				Columns: []*schema.Column{TvDownloadsColumns[3]},
-			},
-			{
-				Name:    "tvdownload_root_folder_id",
-				Unique:  false,
-				Columns: []*schema.Column{TvDownloadsColumns[20]},
-			},
-		},
-	}
 	// TvPackGrabsColumns holds the columns for the "tv_pack_grabs" table.
 	TvPackGrabsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -4160,7 +4114,6 @@ var (
 		SolverClearancesTable,
 		SubjectsTable,
 		SubtitlesTable,
-		TvDownloadsTable,
 		TvPackGrabsTable,
 		TvPackGrabTargetsTable,
 		TvPackPlacementsTable,
@@ -4345,16 +4298,6 @@ func init() {
 	SubtitlesTable.Annotation = &entsql.Annotation{}
 	SubtitlesTable.Annotation.Checks = map[string]string{
 		"subtitle_stream_index": "((origin = 'embedded' AND stream_index IS NOT NULL AND stream_index >= 0) OR (origin <> 'embedded' AND stream_index IS NULL))",
-	}
-	TvDownloadsTable.ForeignKeys[0].RefTable = ItemSlotsTable
-	TvDownloadsTable.ForeignKeys[1].RefTable = RootFoldersTable
-	TvDownloadsTable.Annotation = &entsql.Annotation{}
-	TvDownloadsTable.Annotation.Checks = map[string]string{
-		"tv_download_active_slot":      "((phase IN ('imported', 'failed') AND active_item_slot_id IS NULL) OR (phase NOT IN ('imported', 'failed') AND active_item_slot_id IS NOT NULL AND active_item_slot_id = item_slot_id))",
-		"tv_download_add_intent":       "add_intent OR phase IN ('submitting', 'failed')",
-		"tv_download_journal":          "((root_folder_id IS NULL AND source_path IS NULL AND library_path IS NULL AND sha256 IS NULL AND size_bytes IS NULL AND phase NOT IN ('importing', 'imported')) OR (root_folder_id IS NOT NULL AND source_path IS NOT NULL AND library_path IS NOT NULL AND sha256 IS NOT NULL AND size_bytes IS NOT NULL))",
-		"tv_download_provenance":       "substr(release_id, 1, length(indexer_id) + 9) = 'managed:' || indexer_id || ':' AND length(release_id) > length(indexer_id) + 9",
-		"tv_download_version_positive": "version >= 1",
 	}
 	TvPackGrabsTable.ForeignKeys[0].RefTable = TitleSlotsTable
 	TvPackGrabsTable.ForeignKeys[1].RefTable = EntitiesTable

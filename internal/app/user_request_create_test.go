@@ -308,7 +308,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	if ok(replay, err); !replay.Replayed || replay.ETag != done.ETag || changes() != before+24 {
 		t.Fatalf("replay: %+v", replay)
 	}
-	if c.TVSearch.Query().CountX(ctx) != 0 || c.TVDownload.Query().CountX(ctx) != 0 {
+	if c.TVSearch.Query().CountX(ctx) != 0 || c.Download.Query().CountX(ctx) != 0 {
 		t.Fatal("approval started acquisition")
 	}
 

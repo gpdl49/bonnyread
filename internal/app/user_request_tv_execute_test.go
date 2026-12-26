@@ -141,7 +141,7 @@ func testExecuteTVRequestPlan(t *testing.T, config store.DatabaseConfig) {
 	if targets, err := execute(noSearch, quietPlan, opts); err != nil || len(targets) != 0 {
 		t.Fatalf("search disabled: %+v %v", targets, err)
 	}
-	if c.ItemSlot.GetX(ctx, initial.ID).Version != initial.Version || changeCount() != before+3 || c.Follow.Query().CountX(ctx) != 3 || c.ItemSlot.Query().CountX(ctx) != 4 || c.TVSearch.Query().CountX(ctx) != 0 || c.TVDownload.Query().CountX(ctx) != 0 {
+	if c.ItemSlot.GetX(ctx, initial.ID).Version != initial.Version || changeCount() != before+3 || c.Follow.Query().CountX(ctx) != 3 || c.ItemSlot.Query().CountX(ctx) != 4 || c.TVSearch.Query().CountX(ctx) != 0 || c.Download.Query().CountX(ctx) != 0 {
 		t.Fatal("repeat or overlap duplicated effects")
 	}
 }

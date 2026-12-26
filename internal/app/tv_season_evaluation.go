@@ -16,12 +16,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -221,27 +222,29 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 	for id := range slotEpisodes {
 		slotIDs = append(slotIDs, id)
 	}
-	downloads, err := catalog.TVDownload.Query().Where(tvdownload.ItemSlotIDIn(slotIDs...)).
-		Order(tvdownload.ByID()).All(ctx)
+	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...)).
+		WithDownload().Order(downloadtarget.ByDownloadID(), downloadtarget.ByItemSlotID()).All(ctx)
 	if err != nil {
 		return err
 	}
 	episodes := snapshot.target.Season.Episodes
 	imported := map[string]bool{}
 	importedTitles := map[string]string{}
-	for _, download := range downloads {
-		episode := &episodes[slotEpisodes[download.ItemSlotID]]
-		switch download.Phase {
-		case tvdownload.PhaseImported:
-			imported[download.ReleaseID] = true
-			if valueOf(download.RootFolderID) == placement.RootFolderID && download.LibraryPath != nil {
-				importedTitles[*download.LibraryPath] = download.ReleaseTitle
+	for _, target := range targets {
+		episode, row := &episodes[slotEpisodes[target.ItemSlotID]], target.Edges.Download
+		switch {
+		case row.Phase == download.PhaseImported:
+			imported[row.ReleaseID] = true
+			if valueOf(row.RootFolderID) == placement.RootFolderID && row.LibraryPath != "" {
+				importedTitles[row.LibraryPath] = row.ReleaseTitle
 			}
-		case tvdownload.PhaseFailed:
-			// Failed attempts neither occupy the slot nor represent a file.
+		case row.Phase == download.PhaseFailed, target.Outcome != downloadtarget.OutcomePending:
+			// Failed attempts and resolved targets neither occupy the slot
+			// nor represent a file.
 		default:
-			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(evaluate.InFlight, download.ID,
-				download.ReleaseTitle, download.CreatedAt, facts.Item{}))
+			// A pending target of a non-terminal Download (EVL-061).
+			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(evaluate.InFlight, row.ID,
+				row.ReleaseTitle, valueOf(row.CreatedAt), facts.Item{}))
 		}
 	}
 	snapshot.target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }

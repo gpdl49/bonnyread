@@ -299,12 +299,12 @@ func (_q *DownloadQuery) WithTargets(opts ...func(*DownloadTargetQuery)) *Downlo
 // Example:
 //
 //	var v []struct {
-//		ItemID int64 `json:"item_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Download.Query().
-//		GroupBy(download.FieldItemID).
+//		GroupBy(download.FieldCreatedAt).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *DownloadQuery) GroupBy(field string, fields ...string) *DownloadGroupBy {
@@ -322,11 +322,11 @@ func (_q *DownloadQuery) GroupBy(field string, fields ...string) *DownloadGroupB
 // Example:
 //
 //	var v []struct {
-//		ItemID int64 `json:"item_id,omitempty"`
+//		CreatedAt time.Time `json:"created_at,omitempty"`
 //	}
 //
 //	client.Download.Query().
-//		Select(download.FieldItemID).
+//		Select(download.FieldCreatedAt).
 //		Scan(ctx, &v)
 func (_q *DownloadQuery) Select(fields ...string) *DownloadSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

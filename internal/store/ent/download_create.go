@@ -22,6 +22,34 @@ type DownloadCreate struct {
 	hooks    []Hook
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *DownloadCreate) SetCreatedAt(v time.Time) *DownloadCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableCreatedAt(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *DownloadCreate) SetUpdatedAt(v time.Time) *DownloadCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableUpdatedAt(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
 // SetItemID sets the "item_id" field.
 func (_c *DownloadCreate) SetItemID(v int64) *DownloadCreate {
 	_c.mutation.SetItemID(v)
@@ -57,6 +85,48 @@ func (_c *DownloadCreate) SetReleaseID(v string) *DownloadCreate {
 // SetNzbURL sets the "nzb_url" field.
 func (_c *DownloadCreate) SetNzbURL(v string) *DownloadCreate {
 	_c.mutation.SetNzbURL(v)
+	return _c
+}
+
+// SetIndexerID sets the "indexer_id" field.
+func (_c *DownloadCreate) SetIndexerID(v string) *DownloadCreate {
+	_c.mutation.SetIndexerID(v)
+	return _c
+}
+
+// SetNillableIndexerID sets the "indexer_id" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableIndexerID(v *string) *DownloadCreate {
+	if v != nil {
+		_c.SetIndexerID(*v)
+	}
+	return _c
+}
+
+// SetReleaseSizeBytes sets the "release_size_bytes" field.
+func (_c *DownloadCreate) SetReleaseSizeBytes(v int64) *DownloadCreate {
+	_c.mutation.SetReleaseSizeBytes(v)
+	return _c
+}
+
+// SetNillableReleaseSizeBytes sets the "release_size_bytes" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableReleaseSizeBytes(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetReleaseSizeBytes(*v)
+	}
+	return _c
+}
+
+// SetRootFolderID sets the "root_folder_id" field.
+func (_c *DownloadCreate) SetRootFolderID(v string) *DownloadCreate {
+	_c.mutation.SetRootFolderID(v)
+	return _c
+}
+
+// SetNillableRootFolderID sets the "root_folder_id" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableRootFolderID(v *string) *DownloadCreate {
+	if v != nil {
+		_c.SetRootFolderID(*v)
+	}
 	return _c
 }
 
@@ -408,6 +478,14 @@ func (_c *DownloadCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *DownloadCreate) defaults() {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := download.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		v := download.DefaultUpdatedAt()
+		_c.mutation.SetUpdatedAt(v)
+	}
 	if _, ok := _c.mutation.Phase(); !ok {
 		v := download.DefaultPhase
 		_c.mutation.SetPhase(v)
@@ -474,6 +552,21 @@ func (_c *DownloadCreate) check() error {
 	if v, ok := _c.mutation.NzbURL(); ok {
 		if err := download.NzbURLValidator(v); err != nil {
 			return &ValidationError{Name: "nzb_url", err: fmt.Errorf(`ent: validator failed for field "Download.nzb_url": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.IndexerID(); ok {
+		if err := download.IndexerIDValidator(v); err != nil {
+			return &ValidationError{Name: "indexer_id", err: fmt.Errorf(`ent: validator failed for field "Download.indexer_id": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.ReleaseSizeBytes(); ok {
+		if err := download.ReleaseSizeBytesValidator(v); err != nil {
+			return &ValidationError{Name: "release_size_bytes", err: fmt.Errorf(`ent: validator failed for field "Download.release_size_bytes": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.RootFolderID(); ok {
+		if err := download.RootFolderIDValidator(v); err != nil {
+			return &ValidationError{Name: "root_folder_id", err: fmt.Errorf(`ent: validator failed for field "Download.root_folder_id": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Phase(); !ok {
@@ -575,6 +668,14 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(download.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = &value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(download.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = &value
+	}
 	if value, ok := _c.mutation.ItemID(); ok {
 		_spec.SetField(download.FieldItemID, field.TypeInt64, value)
 		_node.ItemID = value
@@ -594,6 +695,18 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.NzbURL(); ok {
 		_spec.SetField(download.FieldNzbURL, field.TypeString, value)
 		_node.NzbURL = value
+	}
+	if value, ok := _c.mutation.IndexerID(); ok {
+		_spec.SetField(download.FieldIndexerID, field.TypeString, value)
+		_node.IndexerID = &value
+	}
+	if value, ok := _c.mutation.ReleaseSizeBytes(); ok {
+		_spec.SetField(download.FieldReleaseSizeBytes, field.TypeInt64, value)
+		_node.ReleaseSizeBytes = &value
+	}
+	if value, ok := _c.mutation.RootFolderID(); ok {
+		_spec.SetField(download.FieldRootFolderID, field.TypeString, value)
+		_node.RootFolderID = &value
 	}
 	if value, ok := _c.mutation.Phase(); ok {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)

@@ -958,7 +958,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 			AND slots.slot_definition_id = 'tv-hd' AND items.container_id = ?`, season)
 	searches := s.count("SELECT COUNT(*) FROM tv_searches")
 	jobs := s.count("SELECT COUNT(*) FROM river_job WHERE kind = 'first_live' AND args ->> 'action' = 'tv_search'")
-	downloads := s.count("SELECT COUNT(*) FROM tv_downloads")
+	downloads := s.count("SELECT COUNT(*) FROM downloads")
 	if scoped != 2 || searches != 2 || jobs != 2 || downloads != 0 {
 		t.Fatalf("request acquisition: %d episode targets, %d searches, %d jobs, %d downloads", scoped, searches, jobs, downloads)
 	}

@@ -147,7 +147,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 }
 
 func importedNamingDownloads(catalog *ent.Client) *ent.DownloadQuery {
-	return catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported), download.LibraryPathNEQ(""), download.SourcePathNEQ("")).
+	return catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported), download.LibraryPathNEQ(""), download.SourcePathNEQ(""), store.NotTVDownload()).
 		Order(ent.Desc(download.FieldID))
 }
 

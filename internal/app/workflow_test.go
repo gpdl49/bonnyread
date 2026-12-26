@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 )
 
@@ -196,6 +197,17 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 		count, err := app.store.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported)).Count(ctx)
 		return err == nil && count == 1
 	})
+	// The grab's one target is the movie in its slot; the import resolves it
+	// to the placed file, which records its Download (D20, DLD-047).
+	row := app.store.Catalog.Download.Query().OnlyX(ctx)
+	target := app.store.Catalog.DownloadTarget.Query().OnlyX(ctx)
+	if target.DownloadID != row.ID || target.ItemID != row.ItemID || target.Outcome != downloadtarget.OutcomeImported || target.MediaFileID == nil {
+		t.Fatalf("download target = %+v", target)
+	}
+	if file := app.store.Catalog.CatalogFile.GetX(ctx, *target.MediaFileID); file.DownloadID == nil || *file.DownloadID != row.ID ||
+		file.Path != row.LibraryPath {
+		t.Fatalf("imported file = %+v", file)
+	}
 	exec(httpapi.Call{Operation: "reindexLibrary", IdempotencyKey: "scan-1"}, 202)
 	waitUntil(t, ctx, func() bool {
 		files, err := store.MovieFiles(ctx, app.store.Catalog)

@@ -12,7 +12,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -41,7 +40,11 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	if err != nil {
 		return nil, err
 	}
-	busy, err := tx.Catalog.TVDownload.Query().Where(tvdownload.ActiveItemSlotIDIn(slotIDs...)).Exist(ctx)
+	// The slot locks serialize grabs of these slots before the busy checks.
+	if err := tx.LockItemSlots(ctx, slotIDs...); err != nil {
+		return nil, err
+	}
+	busy, err := tx.Catalog.DownloadTarget.Query().Where(InFlightTargets(slotIDs...)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +77,6 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	}
 	row.Edges.Targets, err = tx.Catalog.TVPackGrabTarget.CreateBulk(creates...).Save(ctx)
 	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.Catalog.ItemSlot.Update().Where(itemslot.IDIn(slotIDs...)).AddVersion(1).Save(ctx); err != nil {
 		return nil, err
 	}
 	return row, nil

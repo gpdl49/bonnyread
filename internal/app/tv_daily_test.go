@@ -17,10 +17,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 // The daily fixture's episode airs at 23:30 New York time on 2021-03-04, which
@@ -259,13 +259,13 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	f.expect(grab, http.StatusAccepted, "")
 	id := decode[gen.Job](t, grab).Target.Id
 	waitUntil(t, ctx, func() bool {
-		phase := catalog.TVDownload.GetX(ctx, id).Phase
-		return phase == tvdownload.PhaseImported || phase == tvdownload.PhaseFailed || phase == tvdownload.PhaseImportBlocked
+		phase := catalog.Download.GetX(ctx, id).Phase
+		return phase == download.PhaseImported || phase == download.PhaseFailed || phase == download.PhaseImportBlocked
 	})
-	download := catalog.TVDownload.GetX(ctx, id)
+	got := catalog.Download.GetX(ctx, id)
 	want := "tvdb-909/Season 2021/Evening Ledger - 2021-03-04 - Late Ballots.mkv"
-	if download.Phase != tvdownload.PhaseImported || download.LibraryPath == nil || *download.LibraryPath != want {
-		t.Fatalf("download ended %s/%s at %q, want imported at %q", download.Phase, download.Detail, valueOf(download.LibraryPath), want)
+	if got.Phase != download.PhaseImported || got.LibraryPath != want {
+		t.Fatalf("download ended %s/%s at %q, want imported at %q", got.Phase, got.Detail, got.LibraryPath, want)
 	}
 	content, err := os.ReadFile(filepath.Join(library, filepath.FromSlash(want)))
 	if err != nil || !bytes.Equal(content, services.payload) {
@@ -287,8 +287,8 @@ func checkTVDailyEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	if after := catalog.CatalogFileLink.Query().WithFile().OnlyX(ctx); after.Edges.File.Path != link.Edges.File.Path {
 		t.Fatalf("the catalog file moved from %q to %q", link.Edges.File.Path, after.Edges.File.Path)
 	}
-	if path := catalog.TVDownload.GetX(ctx, id).LibraryPath; path == nil || *path != want {
-		t.Fatalf("the download's library path changed to %q", valueOf(path))
+	if path := catalog.Download.GetX(ctx, id).LibraryPath; path != want {
+		t.Fatalf("the download's library path changed to %q", path)
 	}
 }
 

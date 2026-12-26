@@ -189,7 +189,7 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 
 		var jobs int
 		f.must(s.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE kind IN ('tv_pack_submission', 'tv_pack_import')").Scan(&jobs))
-		if jobs != 0 || db.TVDownload.Query().ExistX(ctx) || db.TVPackGrabTarget.Query().CountX(ctx) != 2 ||
+		if jobs != 0 || db.Download.Query().ExistX(ctx) || db.TVPackGrabTarget.Query().CountX(ctx) != 2 ||
 			db.TVPackGrab.GetX(ctx, f.pack.ID).Version != f.pack.Version {
 			t.Fatal("status changed pack state or scheduled pack work")
 		}

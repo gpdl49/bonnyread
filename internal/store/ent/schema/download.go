@@ -13,7 +13,7 @@ import (
 type Download struct{ ent.Schema }
 
 func (Download) Fields() []ent.Field {
-	return []ent.Field{
+	return append(downloadTimestamps(),
 		field.String("id").NotEmpty().Immutable(),
 		field.Int64("item_id").Positive().Immutable(),
 		// item_id is the movie Item and item_slot_id the ItemSlot this
@@ -22,6 +22,15 @@ func (Download) Fields() []ent.Field {
 		field.String("release_title").NotEmpty().Immutable(),
 		field.String("release_id").NotEmpty().Immutable(),
 		field.String("nzb_url").NotEmpty().Immutable(),
+		// The indexer of a managed release ("managed:<indexer>:<key>"). Not a
+		// foreign key, so the record outlives its indexer.
+		field.String("indexer_id").NotEmpty().Optional().Nillable().Immutable(),
+		// The advertised size; null when the indexer did not report one.
+		field.Int64("release_size_bytes").Positive().Optional().Nillable().Immutable(),
+		// root_folder_id pins an import journal's destination even if the
+		// TitleSlot later moves to another root. Movie journals leave it null.
+		// Not a foreign key: SQLite cannot add one without a table rebuild.
+		field.String("root_folder_id").NotEmpty().Optional().Nillable(),
 		field.Enum("phase").Values("submitting", "submission_unknown", "downloading", "duplicate_held", "import_blocked", "importing", "imported", "failed").Default("submitting"),
 		field.String("detail").Default("queued"),
 		field.Bool("add_intent").Default(false),
@@ -53,6 +62,16 @@ func (Download) Fields() []ent.Field {
 		// example a removal demoted because a library hardlink shares the data.
 		field.String("retention_detail").Optional(),
 		field.Time("failed_at").Optional().Nillable(),
+	)
+}
+
+// downloadTimestamps are null on movie downloads recorded before the columns
+// existed. A SQLite table rebuild would cascade into the targets, because
+// migrations run in one transaction with foreign keys enforced.
+func downloadTimestamps() []ent.Field {
+	return []ent.Field{
+		field.Time("created_at").Default(domainNow).Optional().Nillable().Immutable(),
+		field.Time("updated_at").Default(domainNow).UpdateDefault(domainNow).Optional().Nillable(),
 	}
 }
 
@@ -64,5 +83,7 @@ func (Download) Edges() []ent.Edge {
 }
 
 func (Download) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("item_id", "release_id").Unique(), index.Fields("retention")}
+	// A release may feed several slots of one item, so (item_id, release_id)
+	// is not unique; the grab checks reuse through the targets (EVL-091).
+	return []ent.Index{index.Fields("item_id", "release_id"), index.Fields("release_id"), index.Fields("retention"), index.Fields("root_folder_id")}
 }

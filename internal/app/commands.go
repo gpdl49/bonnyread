@@ -446,10 +446,20 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if err != nil {
 		return nil, nil, err
 	}
-	if projection, err := store.RefreshMovie(ctx, tx, movieID); err != nil {
+	projection, err := store.RefreshMovie(ctx, tx, movieID)
+	if err != nil {
 		return nil, nil, err
-	} else if projection.ItemSlotID != 0 {
+	}
+	if projection.ItemSlotID != 0 {
 		row.ItemSlotID = &projection.ItemSlotID
+		// The grab's one target is the movie in its slot (D20, DLD-008),
+		// committed with the ItemSlot's version bump (EVL-093).
+		if err := tx.LockItemSlots(ctx, projection.ItemSlotID); err != nil {
+			return nil, nil, err
+		}
+		if _, err := tx.AddDownloadTargets(ctx, row.ID, projection.ItemSlotID); err != nil {
+			return nil, nil, err
+		}
 	}
 	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
 		return nil, nil, err
@@ -726,7 +736,8 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	var rows []*ent.Download
 	var err error
 	if all, _ := httpapi.ScopeFilter(requestPrincipal(ctx), "activity:read").LibraryGroups(httpapi.KindMovie); all {
-		rows, err = app.store.Catalog.Download.Query().Order(ent.Asc("id")).All(ctx)
+		// TV episode downloads are listed by listTVDownloads.
+		rows, err = app.store.Catalog.Download.Query().Where(store.NotTVDownload()).Order(ent.Asc("id")).All(ctx)
 	}
 	if err != nil {
 		return httpapi.Reply{}, err

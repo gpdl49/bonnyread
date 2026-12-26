@@ -260,6 +260,12 @@ func rootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (boo
 	if inUse || err != nil {
 		return inUse, err
 	}
+	// An import journal pins its root (downloads.root_folder_id is not a
+	// foreign key).
+	inUse, err = tx.Catalog.Download.Query().Where(download.RootFolderIDEQ(row.ID)).Exist(ctx)
+	if inUse || err != nil {
+		return inUse, err
+	}
 	// A library slot keeps its root even after its files are gone.
 	inUse, err = tx.Catalog.TitleSlot.Query().Where(titleslot.RootFolderIDEQ(row.ID)).Exist(ctx)
 	if inUse || err != nil || !row.DefaultImport {

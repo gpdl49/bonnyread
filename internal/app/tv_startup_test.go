@@ -21,7 +21,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 // TestTVRootStartsDegraded restarts with an unavailable registered TV root
@@ -94,8 +93,8 @@ func TestTVRootStartsDegraded(t *testing.T) {
 				// Movies import while the episode waits.
 				waitUntil(t, ctx, func() bool { return catalog.Download.GetX(ctx, movie).Phase == download.PhaseImported })
 				waitUntil(t, ctx, func() bool {
-					row := catalog.TVDownload.GetX(ctx, episode)
-					return row.Phase == tvdownload.PhaseImporting && row.Detail == "library_root_unavailable"
+					row := catalog.Download.GetX(ctx, episode)
+					return row.Phase == download.PhaseImporting && row.Detail == "library_root_unavailable"
 				})
 				h.expect(h.send("GET", "/readyz", "", credential{}), 204, "")
 				waitUntil(t, ctx, func() bool {
@@ -133,7 +132,7 @@ func TestTVRootStartsDegraded(t *testing.T) {
 						_, err := h.core.store.Queue.JobRetry(ctx, job.ID)
 						f.must(err)
 					}
-					return catalog.TVDownload.GetX(ctx, episode).Phase == tvdownload.PhaseImported
+					return catalog.Download.GetX(ctx, episode).Phase == download.PhaseImported
 				})
 				path := filepath.Join(f.library, "shows/tvdb-101/Season 1", tvImportName)
 				if content, err := os.ReadFile(path); err != nil || string(content) != tvImportContent {
@@ -155,7 +154,7 @@ func queueTVImport(f tvImportFixture) string {
 	journal, err := f.plan(payload)
 	f.must(err)
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if _, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: tvdownload.PhaseImporting, Journal: &journal}); err != nil {
+		if _, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, store.TVObservation{Phase: download.PhaseImporting, Journal: &journal}); err != nil {
 			return err
 		}
 		_, err := f.app.enqueue(ctx, tx, workArgs{Action: tvImportAction, Target: row.ID, Owner: "fixture-owner"}, 0)

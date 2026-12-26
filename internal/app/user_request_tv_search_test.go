@@ -55,7 +55,7 @@ func requestTVSearchJobs(h *fulfilHarness, want int) []*rivertype.JobRow {
 	if rows := h.catalog().TVSearch.Query().CountX(ctx); rows != want || len(jobs.Jobs) != want {
 		h.t.Fatalf("searches = %d, jobs = %d, want %d of each", rows, len(jobs.Jobs), want)
 	}
-	if h.catalog().TVDownload.Query().ExistX(ctx) {
+	if h.catalog().Download.Query().ExistX(ctx) {
 		h.t.Fatal("a request search created a download")
 	}
 	return jobs.Jobs

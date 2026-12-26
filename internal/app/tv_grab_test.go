@@ -24,9 +24,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -208,7 +208,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	if err := catalog.QualityProfile.UpdateOneID(profile).SetMinCfScore(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if count, err := catalog.TVDownload.Query().Count(ctx); err != nil || count != 0 {
+	if count, err := catalog.Download.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("refused grabs created %d downloads: %v", count, err)
 	}
 	// Force a failure after the queue insert. The claim, enqueue and future
@@ -229,7 +229,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	if !errors.Is(err, publishErr) {
 		t.Fatalf("grab did not return the enqueue failure: %v", err)
 	}
-	if count, err := catalog.TVDownload.Query().Count(ctx); err != nil || count != 0 {
+	if count, err := catalog.Download.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("failed handoff left %d download claims: %v", count, err)
 	}
 	wantTVNotifications(t, app, "")
@@ -292,8 +292,8 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 		args.Requester != operator.UserID || args.Owner != app.server.OwnerName {
 		t.Fatalf("incorrect job handoff: %+v %v", args, err)
 	}
-	row, err := catalog.TVDownload.Get(ctx, args.Target)
-	if err != nil || row.ReleaseID != valid.ID || row.IndexerID != indexerID || row.NzbURL != valid.NZBURL || row.Phase != tvdownload.PhaseSubmitting {
+	row, err := catalog.Download.Get(ctx, args.Target)
+	if err != nil || row.ReleaseID != valid.ID || valueOf(row.IndexerID) != indexerID || row.NzbURL != valid.NZBURL || row.Phase != download.PhaseSubmitting {
 		t.Fatalf("download claim does not match the selected release: %v", err)
 	}
 	routes := wantTVNotifications(t, app, row.NzbURL, contract.Grabbed)
@@ -326,7 +326,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 			return err
 		}
 		_, _, err = tx.RecordTVObservation(ctx, claimed.ID, claimed.Version, store.TVObservation{
-			Phase: tvdownload.PhaseImporting, Detail: "ready", ClientID: "client-1", HeldClientID: "held-2",
+			Phase: download.PhaseImporting, Detail: "ready", ClientID: "client-1", HeldClientID: "held-2",
 			Journal: &store.TVImportJournal{RootFolderID: tvMonitoringRootID, SourcePath: source, LibraryPath: destination, SHA256: digest, SizeBytes: 42},
 		})
 		return err
@@ -351,7 +351,7 @@ func checkTVGrabAndDownloads(t *testing.T, db store.DatabaseConfig) {
 	f.expect(firstPage, http.StatusOK, "")
 	page := decode[gen.TVDownloads](t, firstPage)
 	if len(page.Items) != 1 || page.Items[0].Id.String() != row.ID || page.Items[0].SeriesId != seriesID ||
-		page.Items[0].EpisodeId != episodes[0].Id || page.Items[0].Phase != gen.TVDownloadPhase(tvdownload.PhaseImporting) ||
+		page.Items[0].EpisodeId != episodes[0].Id || page.Items[0].Phase != gen.TVDownloadPhase(download.PhaseImporting) ||
 		valueOf(page.Items[0].ClientId) != "client-1" || valueOf(page.Items[0].HeldClientId) != "held-2" {
 		t.Fatalf("unexpected TV download response: %s", firstPage.Body)
 	}
