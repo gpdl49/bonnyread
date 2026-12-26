@@ -18,6 +18,9 @@ type AnimeIDMap func(*sql.Selector)
 // AuditEvent is the predicate function for auditevent builders.
 type AuditEvent func(*sql.Selector)
 
+// BacklogRule is the predicate function for backlogrule builders.
+type BacklogRule func(*sql.Selector)
+
 // BackupSettings is the predicate function for backupsettings builders.
 type BackupSettings func(*sql.Selector)
 
@@ -296,6 +299,12 @@ type Schedule func(*sql.Selector)
 
 // Search is the predicate function for search builders.
 type Search func(*sql.Selector)
+
+// SearchIntent is the predicate function for searchintent builders.
+type SearchIntent func(*sql.Selector)
+
+// SearchLedger is the predicate function for searchledger builders.
+type SearchLedger func(*sql.Selector)
 
 // SeriesInfo is the predicate function for seriesinfo builders.
 type SeriesInfo func(*sql.Selector)

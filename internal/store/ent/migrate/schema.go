@@ -190,6 +190,42 @@ var (
 			},
 		},
 	}
+	// BacklogRulesColumns holds the columns for the "backlog_rules" table.
+	BacklogRulesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "media_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "reasons", Type: field.TypeJSON},
+		{Name: "filter", Type: field.TypeJSON, Nullable: true},
+		{Name: "selector", Type: field.TypeEnum, Enums: []string{"balanced_weighted", "oldest_search_first", "newest_first", "lowest_score", "random"}, Default: "balanced_weighted"},
+		{Name: "batch", Type: field.TypeInt, Default: 1},
+		{Name: "interval_s", Type: field.TypeInt, Default: 600},
+		{Name: "min_cycle_s", Type: field.TypeInt, Default: 604800},
+		{Name: "post_release_grace_s", Type: field.TypeInt, Default: 21600},
+		{Name: "active_download_cap", Type: field.TypeInt, Default: 3},
+		{Name: "cycle", Type: field.TypeInt64, Default: 1},
+		{Name: "cycle_started_at", Type: field.TypeTime},
+		{Name: "last_run_at", Type: field.TypeTime, Nullable: true},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "slot_definition_id", Type: field.TypeString, Nullable: true},
+	}
+	// BacklogRulesTable holds the schema information for the "backlog_rules" table.
+	BacklogRulesTable = &schema.Table{
+		Name:       "backlog_rules",
+		Columns:    BacklogRulesColumns,
+		PrimaryKey: []*schema.Column{BacklogRulesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "backlog_rules_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{BacklogRulesColumns[18]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// BackupSettingsColumns holds the columns for the "backup_settings" table.
 	BackupSettingsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3387,6 +3423,123 @@ var (
 		Columns:    SearchesColumns,
 		PrimaryKey: []*schema.Column{SearchesColumns[0]},
 	}
+	// SearchIntentsColumns holds the columns for the "search_intents" table.
+	SearchIntentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "lane", Type: field.TypeEnum, Enums: []string{"user", "redownload", "added", "backlog"}},
+		{Name: "reason", Type: field.TypeString, Default: ""},
+		{Name: "not_before", Type: field.TypeTime, Nullable: true},
+		{Name: "dedupe_key", Type: field.TypeString, Nullable: true},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"queued", "dispatched", "done", "dropped"}, Default: "queued"},
+		{Name: "search_id", Type: field.TypeString, Nullable: true},
+		{Name: "dispatched_at", Type: field.TypeTime, Nullable: true},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "outcome", Type: field.TypeJSON, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64},
+		{Name: "slot_definition_id", Type: field.TypeString},
+		{Name: "created_by", Type: field.TypeString, Nullable: true},
+		{Name: "rule_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// SearchIntentsTable holds the schema information for the "search_intents" table.
+	SearchIntentsTable = &schema.Table{
+		Name:       "search_intents",
+		Columns:    SearchIntentsColumns,
+		PrimaryKey: []*schema.Column{SearchIntentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "search_intents_items_item",
+				Columns:    []*schema.Column{SearchIntentsColumns[12]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "search_intents_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{SearchIntentsColumns[13]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "search_intents_users_creator",
+				Columns:    []*schema.Column{SearchIntentsColumns[14]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "search_intents_backlog_rules_rule",
+				Columns:    []*schema.Column{SearchIntentsColumns[15]},
+				RefColumns: []*schema.Column{BacklogRulesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "searchintent_dedupe_key",
+				Unique:  true,
+				Columns: []*schema.Column{SearchIntentsColumns[6]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "dedupe_key IS NOT NULL",
+				},
+			},
+			{
+				Name:    "searchintent_state_lane_id",
+				Unique:  false,
+				Columns: []*schema.Column{SearchIntentsColumns[7], SearchIntentsColumns[3], SearchIntentsColumns[0]},
+			},
+			{
+				Name:    "searchintent_search_id",
+				Unique:  false,
+				Columns: []*schema.Column{SearchIntentsColumns[8]},
+			},
+		},
+	}
+	// SearchLedgersColumns holds the columns for the "search_ledgers" table.
+	SearchLedgersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "cycle_id", Type: field.TypeInt64, Default: 0},
+		{Name: "last_searched_at", Type: field.TypeTime},
+		{Name: "last_outcome", Type: field.TypeString, Default: ""},
+		{Name: "recurrence_ack_at", Type: field.TypeTime, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64},
+		{Name: "slot_definition_id", Type: field.TypeString},
+		{Name: "rule_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// SearchLedgersTable holds the schema information for the "search_ledgers" table.
+	SearchLedgersTable = &schema.Table{
+		Name:       "search_ledgers",
+		Columns:    SearchLedgersColumns,
+		PrimaryKey: []*schema.Column{SearchLedgersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "search_ledgers_items_item",
+				Columns:    []*schema.Column{SearchLedgersColumns[7]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "search_ledgers_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{SearchLedgersColumns[8]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "search_ledgers_backlog_rules_rule",
+				Columns:    []*schema.Column{SearchLedgersColumns[9]},
+				RefColumns: []*schema.Column{BacklogRulesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "searchledger_item_id_slot_definition_id",
+				Unique:  true,
+				Columns: []*schema.Column{SearchLedgersColumns[7], SearchLedgersColumns[8]},
+			},
+		},
+	}
 	// SeriesInfosColumns holds the columns for the "series_infos" table.
 	SeriesInfosColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64},
@@ -4152,6 +4305,7 @@ var (
 		AltTitlesTable,
 		AnimeIDMapsTable,
 		AuditEventsTable,
+		BacklogRulesTable,
 		BackupSettingsTable,
 		BlackholeStatesTable,
 		BlocklistsTable,
@@ -4245,6 +4399,8 @@ var (
 		SceneMappingsTable,
 		SchedulesTable,
 		SearchesTable,
+		SearchIntentsTable,
+		SearchLedgersTable,
 		SeriesInfosTable,
 		ServersTable,
 		SessionsTable,
@@ -4280,6 +4436,13 @@ func init() {
 		"alt_title_season_scope": "season_scope IS NULL OR season_scope >= 0",
 	}
 	AnimeIDMapsTable.ForeignKeys[0].RefTable = MappingDatasetsTable
+	BacklogRulesTable.ForeignKeys[0].RefTable = SlotDefinitionsTable
+	BacklogRulesTable.Annotation = &entsql.Annotation{}
+	BacklogRulesTable.Annotation.Checks = map[string]string{
+		"backlog_rule_batch":    "batch >= 1",
+		"backlog_rule_interval": "interval_s >= 60",
+		"backlog_rule_selector": "selector IN ('balanced_weighted', 'oldest_search_first', 'newest_first', 'lowest_score', 'random')",
+	}
 	BlackholeStatesTable.ForeignKeys[0].RefTable = DownloadsTable
 	CatalogExtraFilesTable.ForeignKeys[0].RefTable = SubtitlesTable
 	CatalogFilesTable.ForeignKeys[0].RefTable = RootFoldersTable
@@ -4438,6 +4601,17 @@ func init() {
 	SceneMappingsTable.Annotation.Checks = map[string]string{
 		"scene_mapping_origin": "((origin = 'dataset') = (dataset_id IS NOT NULL))",
 	}
+	SearchIntentsTable.ForeignKeys[0].RefTable = ItemsTable
+	SearchIntentsTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
+	SearchIntentsTable.ForeignKeys[2].RefTable = UsersTable
+	SearchIntentsTable.ForeignKeys[3].RefTable = BacklogRulesTable
+	SearchIntentsTable.Annotation = &entsql.Annotation{}
+	SearchIntentsTable.Annotation.Checks = map[string]string{
+		"search_intent_open_key": "((state IN ('queued', 'dispatched')) = (dedupe_key IS NOT NULL))",
+	}
+	SearchLedgersTable.ForeignKeys[0].RefTable = ItemsTable
+	SearchLedgersTable.ForeignKeys[1].RefTable = SlotDefinitionsTable
+	SearchLedgersTable.ForeignKeys[2].RefTable = BacklogRulesTable
 	SeriesInfosTable.ForeignKeys[0].RefTable = EntitiesTable
 	SlotProfilesTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	SubtitlesTable.ForeignKeys[0].RefTable = CatalogFilesTable

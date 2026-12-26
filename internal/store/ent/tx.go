@@ -22,6 +22,8 @@ type Tx struct {
 	AnimeIDMap *AnimeIDMapClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// BacklogRule is the client for interacting with the BacklogRule builders.
+	BacklogRule *BacklogRuleClient
 	// BackupSettings is the client for interacting with the BackupSettings builders.
 	BackupSettings *BackupSettingsClient
 	// BlackholeState is the client for interacting with the BlackholeState builders.
@@ -208,6 +210,10 @@ type Tx struct {
 	Schedule *ScheduleClient
 	// Search is the client for interacting with the Search builders.
 	Search *SearchClient
+	// SearchIntent is the client for interacting with the SearchIntent builders.
+	SearchIntent *SearchIntentClient
+	// SearchLedger is the client for interacting with the SearchLedger builders.
+	SearchLedger *SearchLedgerClient
 	// SeriesInfo is the client for interacting with the SeriesInfo builders.
 	SeriesInfo *SeriesInfoClient
 	// Server is the client for interacting with the Server builders.
@@ -389,6 +395,7 @@ func (tx *Tx) init() {
 	tx.AltTitle = NewAltTitleClient(tx.config)
 	tx.AnimeIDMap = NewAnimeIDMapClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
+	tx.BacklogRule = NewBacklogRuleClient(tx.config)
 	tx.BackupSettings = NewBackupSettingsClient(tx.config)
 	tx.BlackholeState = NewBlackholeStateClient(tx.config)
 	tx.Blocklist = NewBlocklistClient(tx.config)
@@ -482,6 +489,8 @@ func (tx *Tx) init() {
 	tx.SceneMapping = NewSceneMappingClient(tx.config)
 	tx.Schedule = NewScheduleClient(tx.config)
 	tx.Search = NewSearchClient(tx.config)
+	tx.SearchIntent = NewSearchIntentClient(tx.config)
+	tx.SearchLedger = NewSearchLedgerClient(tx.config)
 	tx.SeriesInfo = NewSeriesInfoClient(tx.config)
 	tx.Server = NewServerClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)

@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/backlogrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
@@ -99,6 +100,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -236,6 +239,72 @@ func init() {
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	auditevent.IDValidator = auditeventDescID.Validators[0].(func(string) error)
+	backlogruleFields := schema.BacklogRule{}.Fields()
+	_ = backlogruleFields
+	// backlogruleDescCreatedAt is the schema descriptor for created_at field.
+	backlogruleDescCreatedAt := backlogruleFields[0].Descriptor()
+	// backlogrule.DefaultCreatedAt holds the default value on creation for the created_at field.
+	backlogrule.DefaultCreatedAt = backlogruleDescCreatedAt.Default.(func() time.Time)
+	// backlogruleDescUpdatedAt is the schema descriptor for updated_at field.
+	backlogruleDescUpdatedAt := backlogruleFields[1].Descriptor()
+	// backlogrule.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	backlogrule.DefaultUpdatedAt = backlogruleDescUpdatedAt.Default.(func() time.Time)
+	// backlogrule.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	backlogrule.UpdateDefaultUpdatedAt = backlogruleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// backlogruleDescName is the schema descriptor for name field.
+	backlogruleDescName := backlogruleFields[3].Descriptor()
+	// backlogrule.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	backlogrule.NameValidator = backlogruleDescName.Validators[0].(func(string) error)
+	// backlogruleDescEnabled is the schema descriptor for enabled field.
+	backlogruleDescEnabled := backlogruleFields[4].Descriptor()
+	// backlogrule.DefaultEnabled holds the default value on creation for the enabled field.
+	backlogrule.DefaultEnabled = backlogruleDescEnabled.Default.(bool)
+	// backlogruleDescBatch is the schema descriptor for batch field.
+	backlogruleDescBatch := backlogruleFields[10].Descriptor()
+	// backlogrule.DefaultBatch holds the default value on creation for the batch field.
+	backlogrule.DefaultBatch = backlogruleDescBatch.Default.(int)
+	// backlogrule.BatchValidator is a validator for the "batch" field. It is called by the builders before save.
+	backlogrule.BatchValidator = backlogruleDescBatch.Validators[0].(func(int) error)
+	// backlogruleDescIntervalS is the schema descriptor for interval_s field.
+	backlogruleDescIntervalS := backlogruleFields[11].Descriptor()
+	// backlogrule.DefaultIntervalS holds the default value on creation for the interval_s field.
+	backlogrule.DefaultIntervalS = backlogruleDescIntervalS.Default.(int)
+	// backlogrule.IntervalSValidator is a validator for the "interval_s" field. It is called by the builders before save.
+	backlogrule.IntervalSValidator = backlogruleDescIntervalS.Validators[0].(func(int) error)
+	// backlogruleDescMinCycleS is the schema descriptor for min_cycle_s field.
+	backlogruleDescMinCycleS := backlogruleFields[12].Descriptor()
+	// backlogrule.DefaultMinCycleS holds the default value on creation for the min_cycle_s field.
+	backlogrule.DefaultMinCycleS = backlogruleDescMinCycleS.Default.(int)
+	// backlogrule.MinCycleSValidator is a validator for the "min_cycle_s" field. It is called by the builders before save.
+	backlogrule.MinCycleSValidator = backlogruleDescMinCycleS.Validators[0].(func(int) error)
+	// backlogruleDescPostReleaseGraceS is the schema descriptor for post_release_grace_s field.
+	backlogruleDescPostReleaseGraceS := backlogruleFields[13].Descriptor()
+	// backlogrule.DefaultPostReleaseGraceS holds the default value on creation for the post_release_grace_s field.
+	backlogrule.DefaultPostReleaseGraceS = backlogruleDescPostReleaseGraceS.Default.(int)
+	// backlogrule.PostReleaseGraceSValidator is a validator for the "post_release_grace_s" field. It is called by the builders before save.
+	backlogrule.PostReleaseGraceSValidator = backlogruleDescPostReleaseGraceS.Validators[0].(func(int) error)
+	// backlogruleDescActiveDownloadCap is the schema descriptor for active_download_cap field.
+	backlogruleDescActiveDownloadCap := backlogruleFields[14].Descriptor()
+	// backlogrule.DefaultActiveDownloadCap holds the default value on creation for the active_download_cap field.
+	backlogrule.DefaultActiveDownloadCap = backlogruleDescActiveDownloadCap.Default.(int)
+	// backlogrule.ActiveDownloadCapValidator is a validator for the "active_download_cap" field. It is called by the builders before save.
+	backlogrule.ActiveDownloadCapValidator = backlogruleDescActiveDownloadCap.Validators[0].(func(int) error)
+	// backlogruleDescCycle is the schema descriptor for cycle field.
+	backlogruleDescCycle := backlogruleFields[15].Descriptor()
+	// backlogrule.DefaultCycle holds the default value on creation for the cycle field.
+	backlogrule.DefaultCycle = backlogruleDescCycle.Default.(int64)
+	// backlogrule.CycleValidator is a validator for the "cycle" field. It is called by the builders before save.
+	backlogrule.CycleValidator = backlogruleDescCycle.Validators[0].(func(int64) error)
+	// backlogruleDescCycleStartedAt is the schema descriptor for cycle_started_at field.
+	backlogruleDescCycleStartedAt := backlogruleFields[16].Descriptor()
+	// backlogrule.DefaultCycleStartedAt holds the default value on creation for the cycle_started_at field.
+	backlogrule.DefaultCycleStartedAt = backlogruleDescCycleStartedAt.Default.(func() time.Time)
+	// backlogruleDescVersion is the schema descriptor for version field.
+	backlogruleDescVersion := backlogruleFields[18].Descriptor()
+	// backlogrule.DefaultVersion holds the default value on creation for the version field.
+	backlogrule.DefaultVersion = backlogruleDescVersion.Default.(int64)
+	// backlogrule.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	backlogrule.VersionValidator = backlogruleDescVersion.Validators[0].(func(int64) error)
 	backupsettingsFields := schema.BackupSettings{}.Fields()
 	_ = backupsettingsFields
 	// backupsettingsDescVersion is the schema descriptor for version field.
@@ -2936,6 +3005,52 @@ func init() {
 	searchDescID := searchFields[0].Descriptor()
 	// search.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	search.IDValidator = searchDescID.Validators[0].(func(string) error)
+	searchintentFields := schema.SearchIntent{}.Fields()
+	_ = searchintentFields
+	// searchintentDescCreatedAt is the schema descriptor for created_at field.
+	searchintentDescCreatedAt := searchintentFields[0].Descriptor()
+	// searchintent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	searchintent.DefaultCreatedAt = searchintentDescCreatedAt.Default.(func() time.Time)
+	// searchintentDescUpdatedAt is the schema descriptor for updated_at field.
+	searchintentDescUpdatedAt := searchintentFields[1].Descriptor()
+	// searchintent.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	searchintent.DefaultUpdatedAt = searchintentDescUpdatedAt.Default.(func() time.Time)
+	// searchintent.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	searchintent.UpdateDefaultUpdatedAt = searchintentDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// searchintentDescSlotDefinitionID is the schema descriptor for slot_definition_id field.
+	searchintentDescSlotDefinitionID := searchintentFields[4].Descriptor()
+	// searchintent.SlotDefinitionIDValidator is a validator for the "slot_definition_id" field. It is called by the builders before save.
+	searchintent.SlotDefinitionIDValidator = searchintentDescSlotDefinitionID.Validators[0].(func(string) error)
+	// searchintentDescReason is the schema descriptor for reason field.
+	searchintentDescReason := searchintentFields[6].Descriptor()
+	// searchintent.DefaultReason holds the default value on creation for the reason field.
+	searchintent.DefaultReason = searchintentDescReason.Default.(string)
+	searchledgerFields := schema.SearchLedger{}.Fields()
+	_ = searchledgerFields
+	// searchledgerDescCreatedAt is the schema descriptor for created_at field.
+	searchledgerDescCreatedAt := searchledgerFields[0].Descriptor()
+	// searchledger.DefaultCreatedAt holds the default value on creation for the created_at field.
+	searchledger.DefaultCreatedAt = searchledgerDescCreatedAt.Default.(func() time.Time)
+	// searchledgerDescUpdatedAt is the schema descriptor for updated_at field.
+	searchledgerDescUpdatedAt := searchledgerFields[1].Descriptor()
+	// searchledger.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	searchledger.DefaultUpdatedAt = searchledgerDescUpdatedAt.Default.(func() time.Time)
+	// searchledger.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	searchledger.UpdateDefaultUpdatedAt = searchledgerDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// searchledgerDescSlotDefinitionID is the schema descriptor for slot_definition_id field.
+	searchledgerDescSlotDefinitionID := searchledgerFields[4].Descriptor()
+	// searchledger.SlotDefinitionIDValidator is a validator for the "slot_definition_id" field. It is called by the builders before save.
+	searchledger.SlotDefinitionIDValidator = searchledgerDescSlotDefinitionID.Validators[0].(func(string) error)
+	// searchledgerDescCycleID is the schema descriptor for cycle_id field.
+	searchledgerDescCycleID := searchledgerFields[6].Descriptor()
+	// searchledger.DefaultCycleID holds the default value on creation for the cycle_id field.
+	searchledger.DefaultCycleID = searchledgerDescCycleID.Default.(int64)
+	// searchledger.CycleIDValidator is a validator for the "cycle_id" field. It is called by the builders before save.
+	searchledger.CycleIDValidator = searchledgerDescCycleID.Validators[0].(func(int64) error)
+	// searchledgerDescLastOutcome is the schema descriptor for last_outcome field.
+	searchledgerDescLastOutcome := searchledgerFields[8].Descriptor()
+	// searchledger.DefaultLastOutcome holds the default value on creation for the last_outcome field.
+	searchledger.DefaultLastOutcome = searchledgerDescLastOutcome.Default.(string)
 	seriesinfoFields := schema.SeriesInfo{}.Fields()
 	_ = seriesinfoFields
 	// seriesinfoDescCreatedAt is the schema descriptor for created_at field.

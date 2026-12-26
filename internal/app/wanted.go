@@ -73,9 +73,12 @@ func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 				holder.Quality.Quality = f.Quality
 				holder.Facts.Quality = cond.Is(f.Quality)
 			}
-			quality, format := c.HolderCutoff(ctx, holder)
+			quality, format, score := c.HolderCutoff(ctx, holder)
 			out.Quality = out.Quality || quality
 			out.Format = out.Format || format
+			if out.Score == nil || score < *out.Score {
+				out.Score = &score
+			}
 		}
 		return out, nil
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/backlogrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
@@ -109,6 +110,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -196,6 +199,7 @@ func checkColumn(t, c string) error {
 			alttitle.Table:                 alttitle.ValidColumn,
 			animeidmap.Table:               animeidmap.ValidColumn,
 			auditevent.Table:               auditevent.ValidColumn,
+			backlogrule.Table:              backlogrule.ValidColumn,
 			backupsettings.Table:           backupsettings.ValidColumn,
 			blackholestate.Table:           blackholestate.ValidColumn,
 			blocklist.Table:                blocklist.ValidColumn,
@@ -289,6 +293,8 @@ func checkColumn(t, c string) error {
 			scenemapping.Table:             scenemapping.ValidColumn,
 			schedule.Table:                 schedule.ValidColumn,
 			search.Table:                   search.ValidColumn,
+			searchintent.Table:             searchintent.ValidColumn,
+			searchledger.Table:             searchledger.ValidColumn,
 			seriesinfo.Table:               seriesinfo.ValidColumn,
 			server.Table:                   server.ValidColumn,
 			session.Table:                  session.ValidColumn,

@@ -992,6 +992,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backlog-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List backlog rules */
+        get: operations["listBacklogRules"];
+        put?: never;
+        /**
+         * Create a backlog rule
+         * @description A backlog rule chooses which wanted (item, slot) pairs the backlog lane of the search queue searches, and how fast (05-downloads.md DLD-113 to DLD-117). Omitted fields take the defaults: every reason, selector `balanced_weighted`, batch 1, interval 600 s, minimum cycle 7 days, post-release grace 6 h, active download cap 3. An invalid filter returns 422 `invalid_filter` with the failing node path; a taken name returns 409 `conflict`.
+         */
+        post: operations["createBacklogRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backlog-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a backlog rule's candidates
+         * @description Builds the candidate set for an unsaved rule with the evaluator the scheduler uses (DLD-114): wanted pairs with one of the rule's reasons, without a non-terminal download, past the post-release grace, outside the recurrence guard (DLD-093) and matching the filter. Returns the first `limit` candidates in ID order, with whether each is still eligible in a new cycle, and the counts of excluded pairs by cause. Rows are not limited to library groups: rules act on the whole library.
+         */
+        post: operations["previewBacklogRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backlog-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: number;
+            };
+            cookie?: never;
+        };
+        /** Read a backlog rule */
+        get: operations["getBacklogRule"];
+        /**
+         * Replace a backlog rule
+         * @description Changing the interval reschedules the rule. The current cycle is kept.
+         */
+        put: operations["replaceBacklogRule"];
+        post?: never;
+        /**
+         * Delete a backlog rule
+         * @description Deletes the rule and its schedule. Its queued backlog intents are dropped.
+         */
+        delete: operations["deleteBacklogRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv/series/{seriesId}/episodes/{episodeId}/searches": {
         parameters: {
             query?: never;
@@ -4266,6 +4334,87 @@ export interface components {
         SetTVEpisodeMonitoring: {
             monitored: boolean;
         };
+        /** @description A node of Profilarr's upgrade filter shape: a `group` combines `children` with `match` all (AND) or any (OR); a `rule` compares `field` with `operator` and `value`. Fields: media_kind, slot, item_kind, title, series_title, series_status, coverage (strings: is, is_not, in, not_in, contains, not_contains, starts_with, ends_with); monitored, special (is, is_not); reason, quality, release_group (contains, not_contains, is_empty, is_not_empty); quality_profile, year, season_number, episode_number, size (eq, neq, gt, gte, lt, lte, between, in, not_in); release_date, last_searched (before, after, in_last and not_in_last in days, between, is_empty, is_not_empty). Groups nest at most 8 deep and a filter has at most 200 nodes. */
+        BacklogFilterNode: {
+            /** @enum {string} */
+            type: "group" | "rule";
+            /** @enum {string} */
+            match?: "all" | "any";
+            children?: components["schemas"]["BacklogFilterNode"][];
+            field?: string;
+            operator?: string;
+            value?: unknown;
+        };
+        BacklogRuleInput: {
+            name: string;
+            /** @default true */
+            enabled: boolean;
+            /** @enum {string} */
+            mediaKind?: "tv" | "movie" | "music" | "book" | "adult" | "comic";
+            /** @description Only this slot definition. */
+            slot?: string;
+            reasons?: ("missing" | "cutoff_unmet" | "cf_below_cutoff")[];
+            filter?: components["schemas"]["BacklogFilterNode"];
+            /** @enum {string} */
+            selector?: "balanced_weighted" | "oldest_search_first" | "newest_first" | "lowest_score" | "random";
+            batch?: number;
+            intervalSeconds?: number;
+            minCycleSeconds?: number;
+            postReleaseGraceSeconds?: number;
+            /** @description 0 turns the cap off. */
+            activeDownloadCap?: number;
+        };
+        BacklogRule: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            enabled: boolean;
+            mediaKind?: string;
+            slot?: string;
+            reasons: string[];
+            filter?: components["schemas"]["BacklogFilterNode"];
+            selector: string;
+            batch: number;
+            intervalSeconds: number;
+            minCycleSeconds: number;
+            postReleaseGraceSeconds: number;
+            activeDownloadCap: number;
+            /**
+             * Format: int64
+             * @description The current cycle; each pair is searched at most once per cycle.
+             */
+            cycle: number;
+            /** Format: date-time */
+            cycleStartedAt: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            version: number;
+        };
+        BacklogRuleList: {
+            items: components["schemas"]["BacklogRule"][];
+        };
+        BacklogPreview: {
+            candidates: components["schemas"]["BacklogCandidate"][];
+            /** @description Candidates in the set. */
+            total: number;
+            /** @description Candidates not yet searched in a cycle starting now. */
+            eligible: number;
+            excluded: {
+                /** @description Wanted pairs considered. */
+                wanted: number;
+                reason: number;
+                inFlight: number;
+                grace: number;
+                recurrence: number;
+                filter: number;
+            };
+        };
+        BacklogCandidate: {
+            item: components["schemas"]["WantedItem"];
+            /** Format: date-time */
+            lastSearchedAt?: string;
+            eligible: boolean;
+        };
         WantedPage: {
             items: components["schemas"]["WantedItem"][];
             nextCursor: string | null;
@@ -4736,7 +4885,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "host_not_allowed" | "origin_not_allowed" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "host_not_allowed" | "origin_not_allowed" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "invalid_filter" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -8437,6 +8586,157 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Availability"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBacklogRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every backlog rule, by ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogRuleList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBacklogRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BacklogRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The created rule. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewBacklogRule: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BacklogRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The candidates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogPreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBacklogRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceBacklogRule: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                ruleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BacklogRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The updated rule. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteBacklogRule: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                ruleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

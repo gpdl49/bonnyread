@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/backlogrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
@@ -115,6 +116,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -154,6 +157,7 @@ const (
 	TypeAltTitle                 = "AltTitle"
 	TypeAnimeIDMap               = "AnimeIDMap"
 	TypeAuditEvent               = "AuditEvent"
+	TypeBacklogRule              = "BacklogRule"
 	TypeBackupSettings           = "BackupSettings"
 	TypeBlackholeState           = "BlackholeState"
 	TypeBlocklist                = "Blocklist"
@@ -247,6 +251,8 @@ const (
 	TypeSceneMapping             = "SceneMapping"
 	TypeSchedule                 = "Schedule"
 	TypeSearch                   = "Search"
+	TypeSearchIntent             = "SearchIntent"
+	TypeSearchLedger             = "SearchLedger"
 	TypeSeriesInfo               = "SeriesInfo"
 	TypeServer                   = "Server"
 	TypeSession                  = "Session"
@@ -4947,6 +4953,1639 @@ func (m *AuditEventMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditEventMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown AuditEvent edge %s", name)
+}
+
+// BacklogRuleMutation represents an operation that mutates the BacklogRule nodes in the graph.
+type BacklogRuleMutation struct {
+	config
+	op                      Op
+	typ                     string
+	id                      *int64
+	created_at              *time.Time
+	updated_at              *time.Time
+	name                    *string
+	enabled                 *bool
+	media_kind              *backlogrule.MediaKind
+	reasons                 *[]string
+	appendreasons           []string
+	filter                  **model.FilterNode
+	selector                *backlogrule.Selector
+	batch                   *int
+	addbatch                *int
+	interval_s              *int
+	addinterval_s           *int
+	min_cycle_s             *int
+	addmin_cycle_s          *int
+	post_release_grace_s    *int
+	addpost_release_grace_s *int
+	active_download_cap     *int
+	addactive_download_cap  *int
+	cycle                   *int64
+	addcycle                *int64
+	cycle_started_at        *time.Time
+	last_run_at             *time.Time
+	version                 *int64
+	addversion              *int64
+	clearedFields           map[string]struct{}
+	slot_definition         *string
+	clearedslot_definition  bool
+	done                    bool
+	oldValue                func(context.Context) (*BacklogRule, error)
+	predicates              []predicate.BacklogRule
+}
+
+var _ ent.Mutation = (*BacklogRuleMutation)(nil)
+
+// backlogruleOption allows management of the mutation configuration using functional options.
+type backlogruleOption func(*BacklogRuleMutation)
+
+// newBacklogRuleMutation creates new mutation for the BacklogRule entity.
+func newBacklogRuleMutation(c config, op Op, opts ...backlogruleOption) *BacklogRuleMutation {
+	m := &BacklogRuleMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBacklogRule,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBacklogRuleID sets the ID field of the mutation.
+func withBacklogRuleID(id int64) backlogruleOption {
+	return func(m *BacklogRuleMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BacklogRule
+		)
+		m.oldValue = func(ctx context.Context) (*BacklogRule, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BacklogRule.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBacklogRule sets the old BacklogRule of the mutation.
+func withBacklogRule(node *BacklogRule) backlogruleOption {
+	return func(m *BacklogRuleMutation) {
+		m.oldValue = func(context.Context) (*BacklogRule, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BacklogRuleMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BacklogRuleMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BacklogRule entities.
+func (m *BacklogRuleMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BacklogRuleMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BacklogRuleMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BacklogRule.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *BacklogRuleMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *BacklogRuleMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *BacklogRuleMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *BacklogRuleMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *BacklogRuleMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *BacklogRuleMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetName sets the "name" field.
+func (m *BacklogRuleMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *BacklogRuleMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *BacklogRuleMutation) ResetName() {
+	m.name = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *BacklogRuleMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *BacklogRuleMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *BacklogRuleMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetMediaKind sets the "media_kind" field.
+func (m *BacklogRuleMutation) SetMediaKind(bk backlogrule.MediaKind) {
+	m.media_kind = &bk
+}
+
+// MediaKind returns the value of the "media_kind" field in the mutation.
+func (m *BacklogRuleMutation) MediaKind() (r backlogrule.MediaKind, exists bool) {
+	v := m.media_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaKind returns the old "media_kind" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldMediaKind(ctx context.Context) (v *backlogrule.MediaKind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaKind: %w", err)
+	}
+	return oldValue.MediaKind, nil
+}
+
+// ClearMediaKind clears the value of the "media_kind" field.
+func (m *BacklogRuleMutation) ClearMediaKind() {
+	m.media_kind = nil
+	m.clearedFields[backlogrule.FieldMediaKind] = struct{}{}
+}
+
+// MediaKindCleared returns if the "media_kind" field was cleared in this mutation.
+func (m *BacklogRuleMutation) MediaKindCleared() bool {
+	_, ok := m.clearedFields[backlogrule.FieldMediaKind]
+	return ok
+}
+
+// ResetMediaKind resets all changes to the "media_kind" field.
+func (m *BacklogRuleMutation) ResetMediaKind() {
+	m.media_kind = nil
+	delete(m.clearedFields, backlogrule.FieldMediaKind)
+}
+
+// SetSlotDefinitionID sets the "slot_definition_id" field.
+func (m *BacklogRuleMutation) SetSlotDefinitionID(s string) {
+	m.slot_definition = &s
+}
+
+// SlotDefinitionID returns the value of the "slot_definition_id" field in the mutation.
+func (m *BacklogRuleMutation) SlotDefinitionID() (r string, exists bool) {
+	v := m.slot_definition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlotDefinitionID returns the old "slot_definition_id" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldSlotDefinitionID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlotDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlotDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlotDefinitionID: %w", err)
+	}
+	return oldValue.SlotDefinitionID, nil
+}
+
+// ClearSlotDefinitionID clears the value of the "slot_definition_id" field.
+func (m *BacklogRuleMutation) ClearSlotDefinitionID() {
+	m.slot_definition = nil
+	m.clearedFields[backlogrule.FieldSlotDefinitionID] = struct{}{}
+}
+
+// SlotDefinitionIDCleared returns if the "slot_definition_id" field was cleared in this mutation.
+func (m *BacklogRuleMutation) SlotDefinitionIDCleared() bool {
+	_, ok := m.clearedFields[backlogrule.FieldSlotDefinitionID]
+	return ok
+}
+
+// ResetSlotDefinitionID resets all changes to the "slot_definition_id" field.
+func (m *BacklogRuleMutation) ResetSlotDefinitionID() {
+	m.slot_definition = nil
+	delete(m.clearedFields, backlogrule.FieldSlotDefinitionID)
+}
+
+// SetReasons sets the "reasons" field.
+func (m *BacklogRuleMutation) SetReasons(s []string) {
+	m.reasons = &s
+	m.appendreasons = nil
+}
+
+// Reasons returns the value of the "reasons" field in the mutation.
+func (m *BacklogRuleMutation) Reasons() (r []string, exists bool) {
+	v := m.reasons
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReasons returns the old "reasons" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldReasons(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReasons is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReasons requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReasons: %w", err)
+	}
+	return oldValue.Reasons, nil
+}
+
+// AppendReasons adds s to the "reasons" field.
+func (m *BacklogRuleMutation) AppendReasons(s []string) {
+	m.appendreasons = append(m.appendreasons, s...)
+}
+
+// AppendedReasons returns the list of values that were appended to the "reasons" field in this mutation.
+func (m *BacklogRuleMutation) AppendedReasons() ([]string, bool) {
+	if len(m.appendreasons) == 0 {
+		return nil, false
+	}
+	return m.appendreasons, true
+}
+
+// ResetReasons resets all changes to the "reasons" field.
+func (m *BacklogRuleMutation) ResetReasons() {
+	m.reasons = nil
+	m.appendreasons = nil
+}
+
+// SetFilter sets the "filter" field.
+func (m *BacklogRuleMutation) SetFilter(mn *model.FilterNode) {
+	m.filter = &mn
+}
+
+// Filter returns the value of the "filter" field in the mutation.
+func (m *BacklogRuleMutation) Filter() (r *model.FilterNode, exists bool) {
+	v := m.filter
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFilter returns the old "filter" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldFilter(ctx context.Context) (v *model.FilterNode, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFilter is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFilter requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFilter: %w", err)
+	}
+	return oldValue.Filter, nil
+}
+
+// ClearFilter clears the value of the "filter" field.
+func (m *BacklogRuleMutation) ClearFilter() {
+	m.filter = nil
+	m.clearedFields[backlogrule.FieldFilter] = struct{}{}
+}
+
+// FilterCleared returns if the "filter" field was cleared in this mutation.
+func (m *BacklogRuleMutation) FilterCleared() bool {
+	_, ok := m.clearedFields[backlogrule.FieldFilter]
+	return ok
+}
+
+// ResetFilter resets all changes to the "filter" field.
+func (m *BacklogRuleMutation) ResetFilter() {
+	m.filter = nil
+	delete(m.clearedFields, backlogrule.FieldFilter)
+}
+
+// SetSelector sets the "selector" field.
+func (m *BacklogRuleMutation) SetSelector(b backlogrule.Selector) {
+	m.selector = &b
+}
+
+// Selector returns the value of the "selector" field in the mutation.
+func (m *BacklogRuleMutation) Selector() (r backlogrule.Selector, exists bool) {
+	v := m.selector
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSelector returns the old "selector" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldSelector(ctx context.Context) (v backlogrule.Selector, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSelector is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSelector requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSelector: %w", err)
+	}
+	return oldValue.Selector, nil
+}
+
+// ResetSelector resets all changes to the "selector" field.
+func (m *BacklogRuleMutation) ResetSelector() {
+	m.selector = nil
+}
+
+// SetBatch sets the "batch" field.
+func (m *BacklogRuleMutation) SetBatch(i int) {
+	m.batch = &i
+	m.addbatch = nil
+}
+
+// Batch returns the value of the "batch" field in the mutation.
+func (m *BacklogRuleMutation) Batch() (r int, exists bool) {
+	v := m.batch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBatch returns the old "batch" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldBatch(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBatch is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBatch requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBatch: %w", err)
+	}
+	return oldValue.Batch, nil
+}
+
+// AddBatch adds i to the "batch" field.
+func (m *BacklogRuleMutation) AddBatch(i int) {
+	if m.addbatch != nil {
+		*m.addbatch += i
+	} else {
+		m.addbatch = &i
+	}
+}
+
+// AddedBatch returns the value that was added to the "batch" field in this mutation.
+func (m *BacklogRuleMutation) AddedBatch() (r int, exists bool) {
+	v := m.addbatch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBatch resets all changes to the "batch" field.
+func (m *BacklogRuleMutation) ResetBatch() {
+	m.batch = nil
+	m.addbatch = nil
+}
+
+// SetIntervalS sets the "interval_s" field.
+func (m *BacklogRuleMutation) SetIntervalS(i int) {
+	m.interval_s = &i
+	m.addinterval_s = nil
+}
+
+// IntervalS returns the value of the "interval_s" field in the mutation.
+func (m *BacklogRuleMutation) IntervalS() (r int, exists bool) {
+	v := m.interval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIntervalS returns the old "interval_s" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldIntervalS(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIntervalS is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIntervalS requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIntervalS: %w", err)
+	}
+	return oldValue.IntervalS, nil
+}
+
+// AddIntervalS adds i to the "interval_s" field.
+func (m *BacklogRuleMutation) AddIntervalS(i int) {
+	if m.addinterval_s != nil {
+		*m.addinterval_s += i
+	} else {
+		m.addinterval_s = &i
+	}
+}
+
+// AddedIntervalS returns the value that was added to the "interval_s" field in this mutation.
+func (m *BacklogRuleMutation) AddedIntervalS() (r int, exists bool) {
+	v := m.addinterval_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetIntervalS resets all changes to the "interval_s" field.
+func (m *BacklogRuleMutation) ResetIntervalS() {
+	m.interval_s = nil
+	m.addinterval_s = nil
+}
+
+// SetMinCycleS sets the "min_cycle_s" field.
+func (m *BacklogRuleMutation) SetMinCycleS(i int) {
+	m.min_cycle_s = &i
+	m.addmin_cycle_s = nil
+}
+
+// MinCycleS returns the value of the "min_cycle_s" field in the mutation.
+func (m *BacklogRuleMutation) MinCycleS() (r int, exists bool) {
+	v := m.min_cycle_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinCycleS returns the old "min_cycle_s" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldMinCycleS(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinCycleS is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinCycleS requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinCycleS: %w", err)
+	}
+	return oldValue.MinCycleS, nil
+}
+
+// AddMinCycleS adds i to the "min_cycle_s" field.
+func (m *BacklogRuleMutation) AddMinCycleS(i int) {
+	if m.addmin_cycle_s != nil {
+		*m.addmin_cycle_s += i
+	} else {
+		m.addmin_cycle_s = &i
+	}
+}
+
+// AddedMinCycleS returns the value that was added to the "min_cycle_s" field in this mutation.
+func (m *BacklogRuleMutation) AddedMinCycleS() (r int, exists bool) {
+	v := m.addmin_cycle_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMinCycleS resets all changes to the "min_cycle_s" field.
+func (m *BacklogRuleMutation) ResetMinCycleS() {
+	m.min_cycle_s = nil
+	m.addmin_cycle_s = nil
+}
+
+// SetPostReleaseGraceS sets the "post_release_grace_s" field.
+func (m *BacklogRuleMutation) SetPostReleaseGraceS(i int) {
+	m.post_release_grace_s = &i
+	m.addpost_release_grace_s = nil
+}
+
+// PostReleaseGraceS returns the value of the "post_release_grace_s" field in the mutation.
+func (m *BacklogRuleMutation) PostReleaseGraceS() (r int, exists bool) {
+	v := m.post_release_grace_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostReleaseGraceS returns the old "post_release_grace_s" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldPostReleaseGraceS(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostReleaseGraceS is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostReleaseGraceS requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostReleaseGraceS: %w", err)
+	}
+	return oldValue.PostReleaseGraceS, nil
+}
+
+// AddPostReleaseGraceS adds i to the "post_release_grace_s" field.
+func (m *BacklogRuleMutation) AddPostReleaseGraceS(i int) {
+	if m.addpost_release_grace_s != nil {
+		*m.addpost_release_grace_s += i
+	} else {
+		m.addpost_release_grace_s = &i
+	}
+}
+
+// AddedPostReleaseGraceS returns the value that was added to the "post_release_grace_s" field in this mutation.
+func (m *BacklogRuleMutation) AddedPostReleaseGraceS() (r int, exists bool) {
+	v := m.addpost_release_grace_s
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPostReleaseGraceS resets all changes to the "post_release_grace_s" field.
+func (m *BacklogRuleMutation) ResetPostReleaseGraceS() {
+	m.post_release_grace_s = nil
+	m.addpost_release_grace_s = nil
+}
+
+// SetActiveDownloadCap sets the "active_download_cap" field.
+func (m *BacklogRuleMutation) SetActiveDownloadCap(i int) {
+	m.active_download_cap = &i
+	m.addactive_download_cap = nil
+}
+
+// ActiveDownloadCap returns the value of the "active_download_cap" field in the mutation.
+func (m *BacklogRuleMutation) ActiveDownloadCap() (r int, exists bool) {
+	v := m.active_download_cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActiveDownloadCap returns the old "active_download_cap" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldActiveDownloadCap(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActiveDownloadCap is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActiveDownloadCap requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActiveDownloadCap: %w", err)
+	}
+	return oldValue.ActiveDownloadCap, nil
+}
+
+// AddActiveDownloadCap adds i to the "active_download_cap" field.
+func (m *BacklogRuleMutation) AddActiveDownloadCap(i int) {
+	if m.addactive_download_cap != nil {
+		*m.addactive_download_cap += i
+	} else {
+		m.addactive_download_cap = &i
+	}
+}
+
+// AddedActiveDownloadCap returns the value that was added to the "active_download_cap" field in this mutation.
+func (m *BacklogRuleMutation) AddedActiveDownloadCap() (r int, exists bool) {
+	v := m.addactive_download_cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetActiveDownloadCap resets all changes to the "active_download_cap" field.
+func (m *BacklogRuleMutation) ResetActiveDownloadCap() {
+	m.active_download_cap = nil
+	m.addactive_download_cap = nil
+}
+
+// SetCycle sets the "cycle" field.
+func (m *BacklogRuleMutation) SetCycle(i int64) {
+	m.cycle = &i
+	m.addcycle = nil
+}
+
+// Cycle returns the value of the "cycle" field in the mutation.
+func (m *BacklogRuleMutation) Cycle() (r int64, exists bool) {
+	v := m.cycle
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCycle returns the old "cycle" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldCycle(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCycle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCycle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCycle: %w", err)
+	}
+	return oldValue.Cycle, nil
+}
+
+// AddCycle adds i to the "cycle" field.
+func (m *BacklogRuleMutation) AddCycle(i int64) {
+	if m.addcycle != nil {
+		*m.addcycle += i
+	} else {
+		m.addcycle = &i
+	}
+}
+
+// AddedCycle returns the value that was added to the "cycle" field in this mutation.
+func (m *BacklogRuleMutation) AddedCycle() (r int64, exists bool) {
+	v := m.addcycle
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCycle resets all changes to the "cycle" field.
+func (m *BacklogRuleMutation) ResetCycle() {
+	m.cycle = nil
+	m.addcycle = nil
+}
+
+// SetCycleStartedAt sets the "cycle_started_at" field.
+func (m *BacklogRuleMutation) SetCycleStartedAt(t time.Time) {
+	m.cycle_started_at = &t
+}
+
+// CycleStartedAt returns the value of the "cycle_started_at" field in the mutation.
+func (m *BacklogRuleMutation) CycleStartedAt() (r time.Time, exists bool) {
+	v := m.cycle_started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCycleStartedAt returns the old "cycle_started_at" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldCycleStartedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCycleStartedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCycleStartedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCycleStartedAt: %w", err)
+	}
+	return oldValue.CycleStartedAt, nil
+}
+
+// ResetCycleStartedAt resets all changes to the "cycle_started_at" field.
+func (m *BacklogRuleMutation) ResetCycleStartedAt() {
+	m.cycle_started_at = nil
+}
+
+// SetLastRunAt sets the "last_run_at" field.
+func (m *BacklogRuleMutation) SetLastRunAt(t time.Time) {
+	m.last_run_at = &t
+}
+
+// LastRunAt returns the value of the "last_run_at" field in the mutation.
+func (m *BacklogRuleMutation) LastRunAt() (r time.Time, exists bool) {
+	v := m.last_run_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastRunAt returns the old "last_run_at" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldLastRunAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastRunAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastRunAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastRunAt: %w", err)
+	}
+	return oldValue.LastRunAt, nil
+}
+
+// ClearLastRunAt clears the value of the "last_run_at" field.
+func (m *BacklogRuleMutation) ClearLastRunAt() {
+	m.last_run_at = nil
+	m.clearedFields[backlogrule.FieldLastRunAt] = struct{}{}
+}
+
+// LastRunAtCleared returns if the "last_run_at" field was cleared in this mutation.
+func (m *BacklogRuleMutation) LastRunAtCleared() bool {
+	_, ok := m.clearedFields[backlogrule.FieldLastRunAt]
+	return ok
+}
+
+// ResetLastRunAt resets all changes to the "last_run_at" field.
+func (m *BacklogRuleMutation) ResetLastRunAt() {
+	m.last_run_at = nil
+	delete(m.clearedFields, backlogrule.FieldLastRunAt)
+}
+
+// SetVersion sets the "version" field.
+func (m *BacklogRuleMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *BacklogRuleMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the BacklogRule entity.
+// If the BacklogRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BacklogRuleMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *BacklogRuleMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *BacklogRuleMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *BacklogRuleMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// ClearSlotDefinition clears the "slot_definition" edge to the SlotDefinition entity.
+func (m *BacklogRuleMutation) ClearSlotDefinition() {
+	m.clearedslot_definition = true
+	m.clearedFields[backlogrule.FieldSlotDefinitionID] = struct{}{}
+}
+
+// SlotDefinitionCleared reports if the "slot_definition" edge to the SlotDefinition entity was cleared.
+func (m *BacklogRuleMutation) SlotDefinitionCleared() bool {
+	return m.SlotDefinitionIDCleared() || m.clearedslot_definition
+}
+
+// SlotDefinitionIDs returns the "slot_definition" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SlotDefinitionID instead. It exists only for internal usage by the builders.
+func (m *BacklogRuleMutation) SlotDefinitionIDs() (ids []string) {
+	if id := m.slot_definition; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSlotDefinition resets all changes to the "slot_definition" edge.
+func (m *BacklogRuleMutation) ResetSlotDefinition() {
+	m.slot_definition = nil
+	m.clearedslot_definition = false
+}
+
+// Where appends a list predicates to the BacklogRuleMutation builder.
+func (m *BacklogRuleMutation) Where(ps ...predicate.BacklogRule) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BacklogRuleMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BacklogRuleMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BacklogRule, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BacklogRuleMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BacklogRuleMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BacklogRule).
+func (m *BacklogRuleMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BacklogRuleMutation) Fields() []string {
+	fields := make([]string, 0, 18)
+	if m.created_at != nil {
+		fields = append(fields, backlogrule.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, backlogrule.FieldUpdatedAt)
+	}
+	if m.name != nil {
+		fields = append(fields, backlogrule.FieldName)
+	}
+	if m.enabled != nil {
+		fields = append(fields, backlogrule.FieldEnabled)
+	}
+	if m.media_kind != nil {
+		fields = append(fields, backlogrule.FieldMediaKind)
+	}
+	if m.slot_definition != nil {
+		fields = append(fields, backlogrule.FieldSlotDefinitionID)
+	}
+	if m.reasons != nil {
+		fields = append(fields, backlogrule.FieldReasons)
+	}
+	if m.filter != nil {
+		fields = append(fields, backlogrule.FieldFilter)
+	}
+	if m.selector != nil {
+		fields = append(fields, backlogrule.FieldSelector)
+	}
+	if m.batch != nil {
+		fields = append(fields, backlogrule.FieldBatch)
+	}
+	if m.interval_s != nil {
+		fields = append(fields, backlogrule.FieldIntervalS)
+	}
+	if m.min_cycle_s != nil {
+		fields = append(fields, backlogrule.FieldMinCycleS)
+	}
+	if m.post_release_grace_s != nil {
+		fields = append(fields, backlogrule.FieldPostReleaseGraceS)
+	}
+	if m.active_download_cap != nil {
+		fields = append(fields, backlogrule.FieldActiveDownloadCap)
+	}
+	if m.cycle != nil {
+		fields = append(fields, backlogrule.FieldCycle)
+	}
+	if m.cycle_started_at != nil {
+		fields = append(fields, backlogrule.FieldCycleStartedAt)
+	}
+	if m.last_run_at != nil {
+		fields = append(fields, backlogrule.FieldLastRunAt)
+	}
+	if m.version != nil {
+		fields = append(fields, backlogrule.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BacklogRuleMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case backlogrule.FieldCreatedAt:
+		return m.CreatedAt()
+	case backlogrule.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case backlogrule.FieldName:
+		return m.Name()
+	case backlogrule.FieldEnabled:
+		return m.Enabled()
+	case backlogrule.FieldMediaKind:
+		return m.MediaKind()
+	case backlogrule.FieldSlotDefinitionID:
+		return m.SlotDefinitionID()
+	case backlogrule.FieldReasons:
+		return m.Reasons()
+	case backlogrule.FieldFilter:
+		return m.Filter()
+	case backlogrule.FieldSelector:
+		return m.Selector()
+	case backlogrule.FieldBatch:
+		return m.Batch()
+	case backlogrule.FieldIntervalS:
+		return m.IntervalS()
+	case backlogrule.FieldMinCycleS:
+		return m.MinCycleS()
+	case backlogrule.FieldPostReleaseGraceS:
+		return m.PostReleaseGraceS()
+	case backlogrule.FieldActiveDownloadCap:
+		return m.ActiveDownloadCap()
+	case backlogrule.FieldCycle:
+		return m.Cycle()
+	case backlogrule.FieldCycleStartedAt:
+		return m.CycleStartedAt()
+	case backlogrule.FieldLastRunAt:
+		return m.LastRunAt()
+	case backlogrule.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BacklogRuleMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case backlogrule.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case backlogrule.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case backlogrule.FieldName:
+		return m.OldName(ctx)
+	case backlogrule.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case backlogrule.FieldMediaKind:
+		return m.OldMediaKind(ctx)
+	case backlogrule.FieldSlotDefinitionID:
+		return m.OldSlotDefinitionID(ctx)
+	case backlogrule.FieldReasons:
+		return m.OldReasons(ctx)
+	case backlogrule.FieldFilter:
+		return m.OldFilter(ctx)
+	case backlogrule.FieldSelector:
+		return m.OldSelector(ctx)
+	case backlogrule.FieldBatch:
+		return m.OldBatch(ctx)
+	case backlogrule.FieldIntervalS:
+		return m.OldIntervalS(ctx)
+	case backlogrule.FieldMinCycleS:
+		return m.OldMinCycleS(ctx)
+	case backlogrule.FieldPostReleaseGraceS:
+		return m.OldPostReleaseGraceS(ctx)
+	case backlogrule.FieldActiveDownloadCap:
+		return m.OldActiveDownloadCap(ctx)
+	case backlogrule.FieldCycle:
+		return m.OldCycle(ctx)
+	case backlogrule.FieldCycleStartedAt:
+		return m.OldCycleStartedAt(ctx)
+	case backlogrule.FieldLastRunAt:
+		return m.OldLastRunAt(ctx)
+	case backlogrule.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown BacklogRule field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BacklogRuleMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case backlogrule.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case backlogrule.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case backlogrule.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case backlogrule.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case backlogrule.FieldMediaKind:
+		v, ok := value.(backlogrule.MediaKind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaKind(v)
+		return nil
+	case backlogrule.FieldSlotDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlotDefinitionID(v)
+		return nil
+	case backlogrule.FieldReasons:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReasons(v)
+		return nil
+	case backlogrule.FieldFilter:
+		v, ok := value.(*model.FilterNode)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFilter(v)
+		return nil
+	case backlogrule.FieldSelector:
+		v, ok := value.(backlogrule.Selector)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSelector(v)
+		return nil
+	case backlogrule.FieldBatch:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBatch(v)
+		return nil
+	case backlogrule.FieldIntervalS:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIntervalS(v)
+		return nil
+	case backlogrule.FieldMinCycleS:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinCycleS(v)
+		return nil
+	case backlogrule.FieldPostReleaseGraceS:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostReleaseGraceS(v)
+		return nil
+	case backlogrule.FieldActiveDownloadCap:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActiveDownloadCap(v)
+		return nil
+	case backlogrule.FieldCycle:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCycle(v)
+		return nil
+	case backlogrule.FieldCycleStartedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCycleStartedAt(v)
+		return nil
+	case backlogrule.FieldLastRunAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastRunAt(v)
+		return nil
+	case backlogrule.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BacklogRule field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BacklogRuleMutation) AddedFields() []string {
+	var fields []string
+	if m.addbatch != nil {
+		fields = append(fields, backlogrule.FieldBatch)
+	}
+	if m.addinterval_s != nil {
+		fields = append(fields, backlogrule.FieldIntervalS)
+	}
+	if m.addmin_cycle_s != nil {
+		fields = append(fields, backlogrule.FieldMinCycleS)
+	}
+	if m.addpost_release_grace_s != nil {
+		fields = append(fields, backlogrule.FieldPostReleaseGraceS)
+	}
+	if m.addactive_download_cap != nil {
+		fields = append(fields, backlogrule.FieldActiveDownloadCap)
+	}
+	if m.addcycle != nil {
+		fields = append(fields, backlogrule.FieldCycle)
+	}
+	if m.addversion != nil {
+		fields = append(fields, backlogrule.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BacklogRuleMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case backlogrule.FieldBatch:
+		return m.AddedBatch()
+	case backlogrule.FieldIntervalS:
+		return m.AddedIntervalS()
+	case backlogrule.FieldMinCycleS:
+		return m.AddedMinCycleS()
+	case backlogrule.FieldPostReleaseGraceS:
+		return m.AddedPostReleaseGraceS()
+	case backlogrule.FieldActiveDownloadCap:
+		return m.AddedActiveDownloadCap()
+	case backlogrule.FieldCycle:
+		return m.AddedCycle()
+	case backlogrule.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BacklogRuleMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case backlogrule.FieldBatch:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBatch(v)
+		return nil
+	case backlogrule.FieldIntervalS:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddIntervalS(v)
+		return nil
+	case backlogrule.FieldMinCycleS:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMinCycleS(v)
+		return nil
+	case backlogrule.FieldPostReleaseGraceS:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPostReleaseGraceS(v)
+		return nil
+	case backlogrule.FieldActiveDownloadCap:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddActiveDownloadCap(v)
+		return nil
+	case backlogrule.FieldCycle:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCycle(v)
+		return nil
+	case backlogrule.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BacklogRule numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BacklogRuleMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(backlogrule.FieldMediaKind) {
+		fields = append(fields, backlogrule.FieldMediaKind)
+	}
+	if m.FieldCleared(backlogrule.FieldSlotDefinitionID) {
+		fields = append(fields, backlogrule.FieldSlotDefinitionID)
+	}
+	if m.FieldCleared(backlogrule.FieldFilter) {
+		fields = append(fields, backlogrule.FieldFilter)
+	}
+	if m.FieldCleared(backlogrule.FieldLastRunAt) {
+		fields = append(fields, backlogrule.FieldLastRunAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BacklogRuleMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BacklogRuleMutation) ClearField(name string) error {
+	switch name {
+	case backlogrule.FieldMediaKind:
+		m.ClearMediaKind()
+		return nil
+	case backlogrule.FieldSlotDefinitionID:
+		m.ClearSlotDefinitionID()
+		return nil
+	case backlogrule.FieldFilter:
+		m.ClearFilter()
+		return nil
+	case backlogrule.FieldLastRunAt:
+		m.ClearLastRunAt()
+		return nil
+	}
+	return fmt.Errorf("unknown BacklogRule nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BacklogRuleMutation) ResetField(name string) error {
+	switch name {
+	case backlogrule.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case backlogrule.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case backlogrule.FieldName:
+		m.ResetName()
+		return nil
+	case backlogrule.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case backlogrule.FieldMediaKind:
+		m.ResetMediaKind()
+		return nil
+	case backlogrule.FieldSlotDefinitionID:
+		m.ResetSlotDefinitionID()
+		return nil
+	case backlogrule.FieldReasons:
+		m.ResetReasons()
+		return nil
+	case backlogrule.FieldFilter:
+		m.ResetFilter()
+		return nil
+	case backlogrule.FieldSelector:
+		m.ResetSelector()
+		return nil
+	case backlogrule.FieldBatch:
+		m.ResetBatch()
+		return nil
+	case backlogrule.FieldIntervalS:
+		m.ResetIntervalS()
+		return nil
+	case backlogrule.FieldMinCycleS:
+		m.ResetMinCycleS()
+		return nil
+	case backlogrule.FieldPostReleaseGraceS:
+		m.ResetPostReleaseGraceS()
+		return nil
+	case backlogrule.FieldActiveDownloadCap:
+		m.ResetActiveDownloadCap()
+		return nil
+	case backlogrule.FieldCycle:
+		m.ResetCycle()
+		return nil
+	case backlogrule.FieldCycleStartedAt:
+		m.ResetCycleStartedAt()
+		return nil
+	case backlogrule.FieldLastRunAt:
+		m.ResetLastRunAt()
+		return nil
+	case backlogrule.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown BacklogRule field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BacklogRuleMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.slot_definition != nil {
+		edges = append(edges, backlogrule.EdgeSlotDefinition)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BacklogRuleMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case backlogrule.EdgeSlotDefinition:
+		if id := m.slot_definition; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BacklogRuleMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BacklogRuleMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BacklogRuleMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedslot_definition {
+		edges = append(edges, backlogrule.EdgeSlotDefinition)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BacklogRuleMutation) EdgeCleared(name string) bool {
+	switch name {
+	case backlogrule.EdgeSlotDefinition:
+		return m.clearedslot_definition
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BacklogRuleMutation) ClearEdge(name string) error {
+	switch name {
+	case backlogrule.EdgeSlotDefinition:
+		m.ClearSlotDefinition()
+		return nil
+	}
+	return fmt.Errorf("unknown BacklogRule unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BacklogRuleMutation) ResetEdge(name string) error {
+	switch name {
+	case backlogrule.EdgeSlotDefinition:
+		m.ResetSlotDefinition()
+		return nil
+	}
+	return fmt.Errorf("unknown BacklogRule edge %s", name)
 }
 
 // BackupSettingsMutation represents an operation that mutates the BackupSettings nodes in the graph.
@@ -93485,6 +95124,2444 @@ func (m *SearchMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *SearchMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Search edge %s", name)
+}
+
+// SearchIntentMutation represents an operation that mutates the SearchIntent nodes in the graph.
+type SearchIntentMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int64
+	created_at             *time.Time
+	updated_at             *time.Time
+	lane                   *searchintent.Lane
+	reason                 *string
+	not_before             *time.Time
+	dedupe_key             *string
+	state                  *searchintent.State
+	search_id              *string
+	dispatched_at          *time.Time
+	finished_at            *time.Time
+	outcome                **model.SearchOutcome
+	clearedFields          map[string]struct{}
+	item                   *int64
+	cleareditem            bool
+	slot_definition        *string
+	clearedslot_definition bool
+	creator                *string
+	clearedcreator         bool
+	rule                   *int64
+	clearedrule            bool
+	done                   bool
+	oldValue               func(context.Context) (*SearchIntent, error)
+	predicates             []predicate.SearchIntent
+}
+
+var _ ent.Mutation = (*SearchIntentMutation)(nil)
+
+// searchintentOption allows management of the mutation configuration using functional options.
+type searchintentOption func(*SearchIntentMutation)
+
+// newSearchIntentMutation creates new mutation for the SearchIntent entity.
+func newSearchIntentMutation(c config, op Op, opts ...searchintentOption) *SearchIntentMutation {
+	m := &SearchIntentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSearchIntent,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSearchIntentID sets the ID field of the mutation.
+func withSearchIntentID(id int64) searchintentOption {
+	return func(m *SearchIntentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SearchIntent
+		)
+		m.oldValue = func(ctx context.Context) (*SearchIntent, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SearchIntent.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSearchIntent sets the old SearchIntent of the mutation.
+func withSearchIntent(node *SearchIntent) searchintentOption {
+	return func(m *SearchIntentMutation) {
+		m.oldValue = func(context.Context) (*SearchIntent, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SearchIntentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SearchIntentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SearchIntent entities.
+func (m *SearchIntentMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SearchIntentMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SearchIntentMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SearchIntent.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SearchIntentMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SearchIntentMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SearchIntentMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *SearchIntentMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *SearchIntentMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *SearchIntentMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *SearchIntentMutation) SetItemID(i int64) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *SearchIntentMutation) ItemID() (r int64, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldItemID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *SearchIntentMutation) ResetItemID() {
+	m.item = nil
+}
+
+// SetSlotDefinitionID sets the "slot_definition_id" field.
+func (m *SearchIntentMutation) SetSlotDefinitionID(s string) {
+	m.slot_definition = &s
+}
+
+// SlotDefinitionID returns the value of the "slot_definition_id" field in the mutation.
+func (m *SearchIntentMutation) SlotDefinitionID() (r string, exists bool) {
+	v := m.slot_definition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlotDefinitionID returns the old "slot_definition_id" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldSlotDefinitionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlotDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlotDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlotDefinitionID: %w", err)
+	}
+	return oldValue.SlotDefinitionID, nil
+}
+
+// ResetSlotDefinitionID resets all changes to the "slot_definition_id" field.
+func (m *SearchIntentMutation) ResetSlotDefinitionID() {
+	m.slot_definition = nil
+}
+
+// SetLane sets the "lane" field.
+func (m *SearchIntentMutation) SetLane(s searchintent.Lane) {
+	m.lane = &s
+}
+
+// Lane returns the value of the "lane" field in the mutation.
+func (m *SearchIntentMutation) Lane() (r searchintent.Lane, exists bool) {
+	v := m.lane
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLane returns the old "lane" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldLane(ctx context.Context) (v searchintent.Lane, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLane is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLane requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLane: %w", err)
+	}
+	return oldValue.Lane, nil
+}
+
+// ResetLane resets all changes to the "lane" field.
+func (m *SearchIntentMutation) ResetLane() {
+	m.lane = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *SearchIntentMutation) SetReason(s string) {
+	m.reason = &s
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *SearchIntentMutation) Reason() (r string, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *SearchIntentMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetNotBefore sets the "not_before" field.
+func (m *SearchIntentMutation) SetNotBefore(t time.Time) {
+	m.not_before = &t
+}
+
+// NotBefore returns the value of the "not_before" field in the mutation.
+func (m *SearchIntentMutation) NotBefore() (r time.Time, exists bool) {
+	v := m.not_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNotBefore returns the old "not_before" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldNotBefore(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNotBefore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNotBefore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNotBefore: %w", err)
+	}
+	return oldValue.NotBefore, nil
+}
+
+// ClearNotBefore clears the value of the "not_before" field.
+func (m *SearchIntentMutation) ClearNotBefore() {
+	m.not_before = nil
+	m.clearedFields[searchintent.FieldNotBefore] = struct{}{}
+}
+
+// NotBeforeCleared returns if the "not_before" field was cleared in this mutation.
+func (m *SearchIntentMutation) NotBeforeCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldNotBefore]
+	return ok
+}
+
+// ResetNotBefore resets all changes to the "not_before" field.
+func (m *SearchIntentMutation) ResetNotBefore() {
+	m.not_before = nil
+	delete(m.clearedFields, searchintent.FieldNotBefore)
+}
+
+// SetDedupeKey sets the "dedupe_key" field.
+func (m *SearchIntentMutation) SetDedupeKey(s string) {
+	m.dedupe_key = &s
+}
+
+// DedupeKey returns the value of the "dedupe_key" field in the mutation.
+func (m *SearchIntentMutation) DedupeKey() (r string, exists bool) {
+	v := m.dedupe_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDedupeKey returns the old "dedupe_key" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldDedupeKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDedupeKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDedupeKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDedupeKey: %w", err)
+	}
+	return oldValue.DedupeKey, nil
+}
+
+// ClearDedupeKey clears the value of the "dedupe_key" field.
+func (m *SearchIntentMutation) ClearDedupeKey() {
+	m.dedupe_key = nil
+	m.clearedFields[searchintent.FieldDedupeKey] = struct{}{}
+}
+
+// DedupeKeyCleared returns if the "dedupe_key" field was cleared in this mutation.
+func (m *SearchIntentMutation) DedupeKeyCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldDedupeKey]
+	return ok
+}
+
+// ResetDedupeKey resets all changes to the "dedupe_key" field.
+func (m *SearchIntentMutation) ResetDedupeKey() {
+	m.dedupe_key = nil
+	delete(m.clearedFields, searchintent.FieldDedupeKey)
+}
+
+// SetCreatedBy sets the "created_by" field.
+func (m *SearchIntentMutation) SetCreatedBy(s string) {
+	m.creator = &s
+}
+
+// CreatedBy returns the value of the "created_by" field in the mutation.
+func (m *SearchIntentMutation) CreatedBy() (r string, exists bool) {
+	v := m.creator
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedBy returns the old "created_by" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldCreatedBy(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedBy: %w", err)
+	}
+	return oldValue.CreatedBy, nil
+}
+
+// ClearCreatedBy clears the value of the "created_by" field.
+func (m *SearchIntentMutation) ClearCreatedBy() {
+	m.creator = nil
+	m.clearedFields[searchintent.FieldCreatedBy] = struct{}{}
+}
+
+// CreatedByCleared returns if the "created_by" field was cleared in this mutation.
+func (m *SearchIntentMutation) CreatedByCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldCreatedBy]
+	return ok
+}
+
+// ResetCreatedBy resets all changes to the "created_by" field.
+func (m *SearchIntentMutation) ResetCreatedBy() {
+	m.creator = nil
+	delete(m.clearedFields, searchintent.FieldCreatedBy)
+}
+
+// SetRuleID sets the "rule_id" field.
+func (m *SearchIntentMutation) SetRuleID(i int64) {
+	m.rule = &i
+}
+
+// RuleID returns the value of the "rule_id" field in the mutation.
+func (m *SearchIntentMutation) RuleID() (r int64, exists bool) {
+	v := m.rule
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRuleID returns the old "rule_id" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldRuleID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRuleID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRuleID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRuleID: %w", err)
+	}
+	return oldValue.RuleID, nil
+}
+
+// ClearRuleID clears the value of the "rule_id" field.
+func (m *SearchIntentMutation) ClearRuleID() {
+	m.rule = nil
+	m.clearedFields[searchintent.FieldRuleID] = struct{}{}
+}
+
+// RuleIDCleared returns if the "rule_id" field was cleared in this mutation.
+func (m *SearchIntentMutation) RuleIDCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldRuleID]
+	return ok
+}
+
+// ResetRuleID resets all changes to the "rule_id" field.
+func (m *SearchIntentMutation) ResetRuleID() {
+	m.rule = nil
+	delete(m.clearedFields, searchintent.FieldRuleID)
+}
+
+// SetState sets the "state" field.
+func (m *SearchIntentMutation) SetState(s searchintent.State) {
+	m.state = &s
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *SearchIntentMutation) State() (r searchintent.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldState(ctx context.Context) (v searchintent.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *SearchIntentMutation) ResetState() {
+	m.state = nil
+}
+
+// SetSearchID sets the "search_id" field.
+func (m *SearchIntentMutation) SetSearchID(s string) {
+	m.search_id = &s
+}
+
+// SearchID returns the value of the "search_id" field in the mutation.
+func (m *SearchIntentMutation) SearchID() (r string, exists bool) {
+	v := m.search_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSearchID returns the old "search_id" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldSearchID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSearchID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSearchID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSearchID: %w", err)
+	}
+	return oldValue.SearchID, nil
+}
+
+// ClearSearchID clears the value of the "search_id" field.
+func (m *SearchIntentMutation) ClearSearchID() {
+	m.search_id = nil
+	m.clearedFields[searchintent.FieldSearchID] = struct{}{}
+}
+
+// SearchIDCleared returns if the "search_id" field was cleared in this mutation.
+func (m *SearchIntentMutation) SearchIDCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldSearchID]
+	return ok
+}
+
+// ResetSearchID resets all changes to the "search_id" field.
+func (m *SearchIntentMutation) ResetSearchID() {
+	m.search_id = nil
+	delete(m.clearedFields, searchintent.FieldSearchID)
+}
+
+// SetDispatchedAt sets the "dispatched_at" field.
+func (m *SearchIntentMutation) SetDispatchedAt(t time.Time) {
+	m.dispatched_at = &t
+}
+
+// DispatchedAt returns the value of the "dispatched_at" field in the mutation.
+func (m *SearchIntentMutation) DispatchedAt() (r time.Time, exists bool) {
+	v := m.dispatched_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDispatchedAt returns the old "dispatched_at" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldDispatchedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDispatchedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDispatchedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDispatchedAt: %w", err)
+	}
+	return oldValue.DispatchedAt, nil
+}
+
+// ClearDispatchedAt clears the value of the "dispatched_at" field.
+func (m *SearchIntentMutation) ClearDispatchedAt() {
+	m.dispatched_at = nil
+	m.clearedFields[searchintent.FieldDispatchedAt] = struct{}{}
+}
+
+// DispatchedAtCleared returns if the "dispatched_at" field was cleared in this mutation.
+func (m *SearchIntentMutation) DispatchedAtCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldDispatchedAt]
+	return ok
+}
+
+// ResetDispatchedAt resets all changes to the "dispatched_at" field.
+func (m *SearchIntentMutation) ResetDispatchedAt() {
+	m.dispatched_at = nil
+	delete(m.clearedFields, searchintent.FieldDispatchedAt)
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (m *SearchIntentMutation) SetFinishedAt(t time.Time) {
+	m.finished_at = &t
+}
+
+// FinishedAt returns the value of the "finished_at" field in the mutation.
+func (m *SearchIntentMutation) FinishedAt() (r time.Time, exists bool) {
+	v := m.finished_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFinishedAt returns the old "finished_at" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldFinishedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFinishedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFinishedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFinishedAt: %w", err)
+	}
+	return oldValue.FinishedAt, nil
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (m *SearchIntentMutation) ClearFinishedAt() {
+	m.finished_at = nil
+	m.clearedFields[searchintent.FieldFinishedAt] = struct{}{}
+}
+
+// FinishedAtCleared returns if the "finished_at" field was cleared in this mutation.
+func (m *SearchIntentMutation) FinishedAtCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldFinishedAt]
+	return ok
+}
+
+// ResetFinishedAt resets all changes to the "finished_at" field.
+func (m *SearchIntentMutation) ResetFinishedAt() {
+	m.finished_at = nil
+	delete(m.clearedFields, searchintent.FieldFinishedAt)
+}
+
+// SetOutcome sets the "outcome" field.
+func (m *SearchIntentMutation) SetOutcome(mo *model.SearchOutcome) {
+	m.outcome = &mo
+}
+
+// Outcome returns the value of the "outcome" field in the mutation.
+func (m *SearchIntentMutation) Outcome() (r *model.SearchOutcome, exists bool) {
+	v := m.outcome
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutcome returns the old "outcome" field's value of the SearchIntent entity.
+// If the SearchIntent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchIntentMutation) OldOutcome(ctx context.Context) (v *model.SearchOutcome, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutcome is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutcome requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutcome: %w", err)
+	}
+	return oldValue.Outcome, nil
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (m *SearchIntentMutation) ClearOutcome() {
+	m.outcome = nil
+	m.clearedFields[searchintent.FieldOutcome] = struct{}{}
+}
+
+// OutcomeCleared returns if the "outcome" field was cleared in this mutation.
+func (m *SearchIntentMutation) OutcomeCleared() bool {
+	_, ok := m.clearedFields[searchintent.FieldOutcome]
+	return ok
+}
+
+// ResetOutcome resets all changes to the "outcome" field.
+func (m *SearchIntentMutation) ResetOutcome() {
+	m.outcome = nil
+	delete(m.clearedFields, searchintent.FieldOutcome)
+}
+
+// ClearItem clears the "item" edge to the Item entity.
+func (m *SearchIntentMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[searchintent.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *SearchIntentMutation) ItemCleared() bool {
+	return m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *SearchIntentMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *SearchIntentMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// ClearSlotDefinition clears the "slot_definition" edge to the SlotDefinition entity.
+func (m *SearchIntentMutation) ClearSlotDefinition() {
+	m.clearedslot_definition = true
+	m.clearedFields[searchintent.FieldSlotDefinitionID] = struct{}{}
+}
+
+// SlotDefinitionCleared reports if the "slot_definition" edge to the SlotDefinition entity was cleared.
+func (m *SearchIntentMutation) SlotDefinitionCleared() bool {
+	return m.clearedslot_definition
+}
+
+// SlotDefinitionIDs returns the "slot_definition" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SlotDefinitionID instead. It exists only for internal usage by the builders.
+func (m *SearchIntentMutation) SlotDefinitionIDs() (ids []string) {
+	if id := m.slot_definition; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSlotDefinition resets all changes to the "slot_definition" edge.
+func (m *SearchIntentMutation) ResetSlotDefinition() {
+	m.slot_definition = nil
+	m.clearedslot_definition = false
+}
+
+// SetCreatorID sets the "creator" edge to the User entity by id.
+func (m *SearchIntentMutation) SetCreatorID(id string) {
+	m.creator = &id
+}
+
+// ClearCreator clears the "creator" edge to the User entity.
+func (m *SearchIntentMutation) ClearCreator() {
+	m.clearedcreator = true
+	m.clearedFields[searchintent.FieldCreatedBy] = struct{}{}
+}
+
+// CreatorCleared reports if the "creator" edge to the User entity was cleared.
+func (m *SearchIntentMutation) CreatorCleared() bool {
+	return m.CreatedByCleared() || m.clearedcreator
+}
+
+// CreatorID returns the "creator" edge ID in the mutation.
+func (m *SearchIntentMutation) CreatorID() (id string, exists bool) {
+	if m.creator != nil {
+		return *m.creator, true
+	}
+	return
+}
+
+// CreatorIDs returns the "creator" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CreatorID instead. It exists only for internal usage by the builders.
+func (m *SearchIntentMutation) CreatorIDs() (ids []string) {
+	if id := m.creator; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCreator resets all changes to the "creator" edge.
+func (m *SearchIntentMutation) ResetCreator() {
+	m.creator = nil
+	m.clearedcreator = false
+}
+
+// ClearRule clears the "rule" edge to the BacklogRule entity.
+func (m *SearchIntentMutation) ClearRule() {
+	m.clearedrule = true
+	m.clearedFields[searchintent.FieldRuleID] = struct{}{}
+}
+
+// RuleCleared reports if the "rule" edge to the BacklogRule entity was cleared.
+func (m *SearchIntentMutation) RuleCleared() bool {
+	return m.RuleIDCleared() || m.clearedrule
+}
+
+// RuleIDs returns the "rule" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// RuleID instead. It exists only for internal usage by the builders.
+func (m *SearchIntentMutation) RuleIDs() (ids []int64) {
+	if id := m.rule; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRule resets all changes to the "rule" edge.
+func (m *SearchIntentMutation) ResetRule() {
+	m.rule = nil
+	m.clearedrule = false
+}
+
+// Where appends a list predicates to the SearchIntentMutation builder.
+func (m *SearchIntentMutation) Where(ps ...predicate.SearchIntent) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SearchIntentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SearchIntentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SearchIntent, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SearchIntentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SearchIntentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SearchIntent).
+func (m *SearchIntentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SearchIntentMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.created_at != nil {
+		fields = append(fields, searchintent.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, searchintent.FieldUpdatedAt)
+	}
+	if m.item != nil {
+		fields = append(fields, searchintent.FieldItemID)
+	}
+	if m.slot_definition != nil {
+		fields = append(fields, searchintent.FieldSlotDefinitionID)
+	}
+	if m.lane != nil {
+		fields = append(fields, searchintent.FieldLane)
+	}
+	if m.reason != nil {
+		fields = append(fields, searchintent.FieldReason)
+	}
+	if m.not_before != nil {
+		fields = append(fields, searchintent.FieldNotBefore)
+	}
+	if m.dedupe_key != nil {
+		fields = append(fields, searchintent.FieldDedupeKey)
+	}
+	if m.creator != nil {
+		fields = append(fields, searchintent.FieldCreatedBy)
+	}
+	if m.rule != nil {
+		fields = append(fields, searchintent.FieldRuleID)
+	}
+	if m.state != nil {
+		fields = append(fields, searchintent.FieldState)
+	}
+	if m.search_id != nil {
+		fields = append(fields, searchintent.FieldSearchID)
+	}
+	if m.dispatched_at != nil {
+		fields = append(fields, searchintent.FieldDispatchedAt)
+	}
+	if m.finished_at != nil {
+		fields = append(fields, searchintent.FieldFinishedAt)
+	}
+	if m.outcome != nil {
+		fields = append(fields, searchintent.FieldOutcome)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SearchIntentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case searchintent.FieldCreatedAt:
+		return m.CreatedAt()
+	case searchintent.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case searchintent.FieldItemID:
+		return m.ItemID()
+	case searchintent.FieldSlotDefinitionID:
+		return m.SlotDefinitionID()
+	case searchintent.FieldLane:
+		return m.Lane()
+	case searchintent.FieldReason:
+		return m.Reason()
+	case searchintent.FieldNotBefore:
+		return m.NotBefore()
+	case searchintent.FieldDedupeKey:
+		return m.DedupeKey()
+	case searchintent.FieldCreatedBy:
+		return m.CreatedBy()
+	case searchintent.FieldRuleID:
+		return m.RuleID()
+	case searchintent.FieldState:
+		return m.State()
+	case searchintent.FieldSearchID:
+		return m.SearchID()
+	case searchintent.FieldDispatchedAt:
+		return m.DispatchedAt()
+	case searchintent.FieldFinishedAt:
+		return m.FinishedAt()
+	case searchintent.FieldOutcome:
+		return m.Outcome()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SearchIntentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case searchintent.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case searchintent.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case searchintent.FieldItemID:
+		return m.OldItemID(ctx)
+	case searchintent.FieldSlotDefinitionID:
+		return m.OldSlotDefinitionID(ctx)
+	case searchintent.FieldLane:
+		return m.OldLane(ctx)
+	case searchintent.FieldReason:
+		return m.OldReason(ctx)
+	case searchintent.FieldNotBefore:
+		return m.OldNotBefore(ctx)
+	case searchintent.FieldDedupeKey:
+		return m.OldDedupeKey(ctx)
+	case searchintent.FieldCreatedBy:
+		return m.OldCreatedBy(ctx)
+	case searchintent.FieldRuleID:
+		return m.OldRuleID(ctx)
+	case searchintent.FieldState:
+		return m.OldState(ctx)
+	case searchintent.FieldSearchID:
+		return m.OldSearchID(ctx)
+	case searchintent.FieldDispatchedAt:
+		return m.OldDispatchedAt(ctx)
+	case searchintent.FieldFinishedAt:
+		return m.OldFinishedAt(ctx)
+	case searchintent.FieldOutcome:
+		return m.OldOutcome(ctx)
+	}
+	return nil, fmt.Errorf("unknown SearchIntent field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SearchIntentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case searchintent.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case searchintent.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case searchintent.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case searchintent.FieldSlotDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlotDefinitionID(v)
+		return nil
+	case searchintent.FieldLane:
+		v, ok := value.(searchintent.Lane)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLane(v)
+		return nil
+	case searchintent.FieldReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case searchintent.FieldNotBefore:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNotBefore(v)
+		return nil
+	case searchintent.FieldDedupeKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDedupeKey(v)
+		return nil
+	case searchintent.FieldCreatedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedBy(v)
+		return nil
+	case searchintent.FieldRuleID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRuleID(v)
+		return nil
+	case searchintent.FieldState:
+		v, ok := value.(searchintent.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case searchintent.FieldSearchID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSearchID(v)
+		return nil
+	case searchintent.FieldDispatchedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDispatchedAt(v)
+		return nil
+	case searchintent.FieldFinishedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFinishedAt(v)
+		return nil
+	case searchintent.FieldOutcome:
+		v, ok := value.(*model.SearchOutcome)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutcome(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SearchIntent field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SearchIntentMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SearchIntentMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SearchIntentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown SearchIntent numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SearchIntentMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(searchintent.FieldNotBefore) {
+		fields = append(fields, searchintent.FieldNotBefore)
+	}
+	if m.FieldCleared(searchintent.FieldDedupeKey) {
+		fields = append(fields, searchintent.FieldDedupeKey)
+	}
+	if m.FieldCleared(searchintent.FieldCreatedBy) {
+		fields = append(fields, searchintent.FieldCreatedBy)
+	}
+	if m.FieldCleared(searchintent.FieldRuleID) {
+		fields = append(fields, searchintent.FieldRuleID)
+	}
+	if m.FieldCleared(searchintent.FieldSearchID) {
+		fields = append(fields, searchintent.FieldSearchID)
+	}
+	if m.FieldCleared(searchintent.FieldDispatchedAt) {
+		fields = append(fields, searchintent.FieldDispatchedAt)
+	}
+	if m.FieldCleared(searchintent.FieldFinishedAt) {
+		fields = append(fields, searchintent.FieldFinishedAt)
+	}
+	if m.FieldCleared(searchintent.FieldOutcome) {
+		fields = append(fields, searchintent.FieldOutcome)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SearchIntentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SearchIntentMutation) ClearField(name string) error {
+	switch name {
+	case searchintent.FieldNotBefore:
+		m.ClearNotBefore()
+		return nil
+	case searchintent.FieldDedupeKey:
+		m.ClearDedupeKey()
+		return nil
+	case searchintent.FieldCreatedBy:
+		m.ClearCreatedBy()
+		return nil
+	case searchintent.FieldRuleID:
+		m.ClearRuleID()
+		return nil
+	case searchintent.FieldSearchID:
+		m.ClearSearchID()
+		return nil
+	case searchintent.FieldDispatchedAt:
+		m.ClearDispatchedAt()
+		return nil
+	case searchintent.FieldFinishedAt:
+		m.ClearFinishedAt()
+		return nil
+	case searchintent.FieldOutcome:
+		m.ClearOutcome()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchIntent nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SearchIntentMutation) ResetField(name string) error {
+	switch name {
+	case searchintent.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case searchintent.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case searchintent.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case searchintent.FieldSlotDefinitionID:
+		m.ResetSlotDefinitionID()
+		return nil
+	case searchintent.FieldLane:
+		m.ResetLane()
+		return nil
+	case searchintent.FieldReason:
+		m.ResetReason()
+		return nil
+	case searchintent.FieldNotBefore:
+		m.ResetNotBefore()
+		return nil
+	case searchintent.FieldDedupeKey:
+		m.ResetDedupeKey()
+		return nil
+	case searchintent.FieldCreatedBy:
+		m.ResetCreatedBy()
+		return nil
+	case searchintent.FieldRuleID:
+		m.ResetRuleID()
+		return nil
+	case searchintent.FieldState:
+		m.ResetState()
+		return nil
+	case searchintent.FieldSearchID:
+		m.ResetSearchID()
+		return nil
+	case searchintent.FieldDispatchedAt:
+		m.ResetDispatchedAt()
+		return nil
+	case searchintent.FieldFinishedAt:
+		m.ResetFinishedAt()
+		return nil
+	case searchintent.FieldOutcome:
+		m.ResetOutcome()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchIntent field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SearchIntentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 4)
+	if m.item != nil {
+		edges = append(edges, searchintent.EdgeItem)
+	}
+	if m.slot_definition != nil {
+		edges = append(edges, searchintent.EdgeSlotDefinition)
+	}
+	if m.creator != nil {
+		edges = append(edges, searchintent.EdgeCreator)
+	}
+	if m.rule != nil {
+		edges = append(edges, searchintent.EdgeRule)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SearchIntentMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case searchintent.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	case searchintent.EdgeSlotDefinition:
+		if id := m.slot_definition; id != nil {
+			return []ent.Value{*id}
+		}
+	case searchintent.EdgeCreator:
+		if id := m.creator; id != nil {
+			return []ent.Value{*id}
+		}
+	case searchintent.EdgeRule:
+		if id := m.rule; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SearchIntentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 4)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SearchIntentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SearchIntentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 4)
+	if m.cleareditem {
+		edges = append(edges, searchintent.EdgeItem)
+	}
+	if m.clearedslot_definition {
+		edges = append(edges, searchintent.EdgeSlotDefinition)
+	}
+	if m.clearedcreator {
+		edges = append(edges, searchintent.EdgeCreator)
+	}
+	if m.clearedrule {
+		edges = append(edges, searchintent.EdgeRule)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SearchIntentMutation) EdgeCleared(name string) bool {
+	switch name {
+	case searchintent.EdgeItem:
+		return m.cleareditem
+	case searchintent.EdgeSlotDefinition:
+		return m.clearedslot_definition
+	case searchintent.EdgeCreator:
+		return m.clearedcreator
+	case searchintent.EdgeRule:
+		return m.clearedrule
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SearchIntentMutation) ClearEdge(name string) error {
+	switch name {
+	case searchintent.EdgeItem:
+		m.ClearItem()
+		return nil
+	case searchintent.EdgeSlotDefinition:
+		m.ClearSlotDefinition()
+		return nil
+	case searchintent.EdgeCreator:
+		m.ClearCreator()
+		return nil
+	case searchintent.EdgeRule:
+		m.ClearRule()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchIntent unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SearchIntentMutation) ResetEdge(name string) error {
+	switch name {
+	case searchintent.EdgeItem:
+		m.ResetItem()
+		return nil
+	case searchintent.EdgeSlotDefinition:
+		m.ResetSlotDefinition()
+		return nil
+	case searchintent.EdgeCreator:
+		m.ResetCreator()
+		return nil
+	case searchintent.EdgeRule:
+		m.ResetRule()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchIntent edge %s", name)
+}
+
+// SearchLedgerMutation represents an operation that mutates the SearchLedger nodes in the graph.
+type SearchLedgerMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int64
+	created_at             *time.Time
+	updated_at             *time.Time
+	cycle_id               *int64
+	addcycle_id            *int64
+	last_searched_at       *time.Time
+	last_outcome           *string
+	recurrence_ack_at      *time.Time
+	clearedFields          map[string]struct{}
+	item                   *int64
+	cleareditem            bool
+	slot_definition        *string
+	clearedslot_definition bool
+	rule                   *int64
+	clearedrule            bool
+	done                   bool
+	oldValue               func(context.Context) (*SearchLedger, error)
+	predicates             []predicate.SearchLedger
+}
+
+var _ ent.Mutation = (*SearchLedgerMutation)(nil)
+
+// searchledgerOption allows management of the mutation configuration using functional options.
+type searchledgerOption func(*SearchLedgerMutation)
+
+// newSearchLedgerMutation creates new mutation for the SearchLedger entity.
+func newSearchLedgerMutation(c config, op Op, opts ...searchledgerOption) *SearchLedgerMutation {
+	m := &SearchLedgerMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSearchLedger,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSearchLedgerID sets the ID field of the mutation.
+func withSearchLedgerID(id int64) searchledgerOption {
+	return func(m *SearchLedgerMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SearchLedger
+		)
+		m.oldValue = func(ctx context.Context) (*SearchLedger, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SearchLedger.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSearchLedger sets the old SearchLedger of the mutation.
+func withSearchLedger(node *SearchLedger) searchledgerOption {
+	return func(m *SearchLedgerMutation) {
+		m.oldValue = func(context.Context) (*SearchLedger, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SearchLedgerMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SearchLedgerMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SearchLedger entities.
+func (m *SearchLedgerMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SearchLedgerMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SearchLedgerMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SearchLedger.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SearchLedgerMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SearchLedgerMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SearchLedgerMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *SearchLedgerMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *SearchLedgerMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *SearchLedgerMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *SearchLedgerMutation) SetItemID(i int64) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *SearchLedgerMutation) ItemID() (r int64, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldItemID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *SearchLedgerMutation) ResetItemID() {
+	m.item = nil
+}
+
+// SetSlotDefinitionID sets the "slot_definition_id" field.
+func (m *SearchLedgerMutation) SetSlotDefinitionID(s string) {
+	m.slot_definition = &s
+}
+
+// SlotDefinitionID returns the value of the "slot_definition_id" field in the mutation.
+func (m *SearchLedgerMutation) SlotDefinitionID() (r string, exists bool) {
+	v := m.slot_definition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlotDefinitionID returns the old "slot_definition_id" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldSlotDefinitionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlotDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlotDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlotDefinitionID: %w", err)
+	}
+	return oldValue.SlotDefinitionID, nil
+}
+
+// ResetSlotDefinitionID resets all changes to the "slot_definition_id" field.
+func (m *SearchLedgerMutation) ResetSlotDefinitionID() {
+	m.slot_definition = nil
+}
+
+// SetRuleID sets the "rule_id" field.
+func (m *SearchLedgerMutation) SetRuleID(i int64) {
+	m.rule = &i
+}
+
+// RuleID returns the value of the "rule_id" field in the mutation.
+func (m *SearchLedgerMutation) RuleID() (r int64, exists bool) {
+	v := m.rule
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRuleID returns the old "rule_id" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldRuleID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRuleID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRuleID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRuleID: %w", err)
+	}
+	return oldValue.RuleID, nil
+}
+
+// ClearRuleID clears the value of the "rule_id" field.
+func (m *SearchLedgerMutation) ClearRuleID() {
+	m.rule = nil
+	m.clearedFields[searchledger.FieldRuleID] = struct{}{}
+}
+
+// RuleIDCleared returns if the "rule_id" field was cleared in this mutation.
+func (m *SearchLedgerMutation) RuleIDCleared() bool {
+	_, ok := m.clearedFields[searchledger.FieldRuleID]
+	return ok
+}
+
+// ResetRuleID resets all changes to the "rule_id" field.
+func (m *SearchLedgerMutation) ResetRuleID() {
+	m.rule = nil
+	delete(m.clearedFields, searchledger.FieldRuleID)
+}
+
+// SetCycleID sets the "cycle_id" field.
+func (m *SearchLedgerMutation) SetCycleID(i int64) {
+	m.cycle_id = &i
+	m.addcycle_id = nil
+}
+
+// CycleID returns the value of the "cycle_id" field in the mutation.
+func (m *SearchLedgerMutation) CycleID() (r int64, exists bool) {
+	v := m.cycle_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCycleID returns the old "cycle_id" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldCycleID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCycleID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCycleID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCycleID: %w", err)
+	}
+	return oldValue.CycleID, nil
+}
+
+// AddCycleID adds i to the "cycle_id" field.
+func (m *SearchLedgerMutation) AddCycleID(i int64) {
+	if m.addcycle_id != nil {
+		*m.addcycle_id += i
+	} else {
+		m.addcycle_id = &i
+	}
+}
+
+// AddedCycleID returns the value that was added to the "cycle_id" field in this mutation.
+func (m *SearchLedgerMutation) AddedCycleID() (r int64, exists bool) {
+	v := m.addcycle_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCycleID resets all changes to the "cycle_id" field.
+func (m *SearchLedgerMutation) ResetCycleID() {
+	m.cycle_id = nil
+	m.addcycle_id = nil
+}
+
+// SetLastSearchedAt sets the "last_searched_at" field.
+func (m *SearchLedgerMutation) SetLastSearchedAt(t time.Time) {
+	m.last_searched_at = &t
+}
+
+// LastSearchedAt returns the value of the "last_searched_at" field in the mutation.
+func (m *SearchLedgerMutation) LastSearchedAt() (r time.Time, exists bool) {
+	v := m.last_searched_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSearchedAt returns the old "last_searched_at" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldLastSearchedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSearchedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSearchedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSearchedAt: %w", err)
+	}
+	return oldValue.LastSearchedAt, nil
+}
+
+// ResetLastSearchedAt resets all changes to the "last_searched_at" field.
+func (m *SearchLedgerMutation) ResetLastSearchedAt() {
+	m.last_searched_at = nil
+}
+
+// SetLastOutcome sets the "last_outcome" field.
+func (m *SearchLedgerMutation) SetLastOutcome(s string) {
+	m.last_outcome = &s
+}
+
+// LastOutcome returns the value of the "last_outcome" field in the mutation.
+func (m *SearchLedgerMutation) LastOutcome() (r string, exists bool) {
+	v := m.last_outcome
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastOutcome returns the old "last_outcome" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldLastOutcome(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastOutcome is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastOutcome requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastOutcome: %w", err)
+	}
+	return oldValue.LastOutcome, nil
+}
+
+// ResetLastOutcome resets all changes to the "last_outcome" field.
+func (m *SearchLedgerMutation) ResetLastOutcome() {
+	m.last_outcome = nil
+}
+
+// SetRecurrenceAckAt sets the "recurrence_ack_at" field.
+func (m *SearchLedgerMutation) SetRecurrenceAckAt(t time.Time) {
+	m.recurrence_ack_at = &t
+}
+
+// RecurrenceAckAt returns the value of the "recurrence_ack_at" field in the mutation.
+func (m *SearchLedgerMutation) RecurrenceAckAt() (r time.Time, exists bool) {
+	v := m.recurrence_ack_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecurrenceAckAt returns the old "recurrence_ack_at" field's value of the SearchLedger entity.
+// If the SearchLedger object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SearchLedgerMutation) OldRecurrenceAckAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecurrenceAckAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecurrenceAckAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecurrenceAckAt: %w", err)
+	}
+	return oldValue.RecurrenceAckAt, nil
+}
+
+// ClearRecurrenceAckAt clears the value of the "recurrence_ack_at" field.
+func (m *SearchLedgerMutation) ClearRecurrenceAckAt() {
+	m.recurrence_ack_at = nil
+	m.clearedFields[searchledger.FieldRecurrenceAckAt] = struct{}{}
+}
+
+// RecurrenceAckAtCleared returns if the "recurrence_ack_at" field was cleared in this mutation.
+func (m *SearchLedgerMutation) RecurrenceAckAtCleared() bool {
+	_, ok := m.clearedFields[searchledger.FieldRecurrenceAckAt]
+	return ok
+}
+
+// ResetRecurrenceAckAt resets all changes to the "recurrence_ack_at" field.
+func (m *SearchLedgerMutation) ResetRecurrenceAckAt() {
+	m.recurrence_ack_at = nil
+	delete(m.clearedFields, searchledger.FieldRecurrenceAckAt)
+}
+
+// ClearItem clears the "item" edge to the Item entity.
+func (m *SearchLedgerMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[searchledger.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *SearchLedgerMutation) ItemCleared() bool {
+	return m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *SearchLedgerMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *SearchLedgerMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// ClearSlotDefinition clears the "slot_definition" edge to the SlotDefinition entity.
+func (m *SearchLedgerMutation) ClearSlotDefinition() {
+	m.clearedslot_definition = true
+	m.clearedFields[searchledger.FieldSlotDefinitionID] = struct{}{}
+}
+
+// SlotDefinitionCleared reports if the "slot_definition" edge to the SlotDefinition entity was cleared.
+func (m *SearchLedgerMutation) SlotDefinitionCleared() bool {
+	return m.clearedslot_definition
+}
+
+// SlotDefinitionIDs returns the "slot_definition" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SlotDefinitionID instead. It exists only for internal usage by the builders.
+func (m *SearchLedgerMutation) SlotDefinitionIDs() (ids []string) {
+	if id := m.slot_definition; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSlotDefinition resets all changes to the "slot_definition" edge.
+func (m *SearchLedgerMutation) ResetSlotDefinition() {
+	m.slot_definition = nil
+	m.clearedslot_definition = false
+}
+
+// ClearRule clears the "rule" edge to the BacklogRule entity.
+func (m *SearchLedgerMutation) ClearRule() {
+	m.clearedrule = true
+	m.clearedFields[searchledger.FieldRuleID] = struct{}{}
+}
+
+// RuleCleared reports if the "rule" edge to the BacklogRule entity was cleared.
+func (m *SearchLedgerMutation) RuleCleared() bool {
+	return m.RuleIDCleared() || m.clearedrule
+}
+
+// RuleIDs returns the "rule" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// RuleID instead. It exists only for internal usage by the builders.
+func (m *SearchLedgerMutation) RuleIDs() (ids []int64) {
+	if id := m.rule; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRule resets all changes to the "rule" edge.
+func (m *SearchLedgerMutation) ResetRule() {
+	m.rule = nil
+	m.clearedrule = false
+}
+
+// Where appends a list predicates to the SearchLedgerMutation builder.
+func (m *SearchLedgerMutation) Where(ps ...predicate.SearchLedger) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SearchLedgerMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SearchLedgerMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SearchLedger, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SearchLedgerMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SearchLedgerMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SearchLedger).
+func (m *SearchLedgerMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SearchLedgerMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.created_at != nil {
+		fields = append(fields, searchledger.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, searchledger.FieldUpdatedAt)
+	}
+	if m.item != nil {
+		fields = append(fields, searchledger.FieldItemID)
+	}
+	if m.slot_definition != nil {
+		fields = append(fields, searchledger.FieldSlotDefinitionID)
+	}
+	if m.rule != nil {
+		fields = append(fields, searchledger.FieldRuleID)
+	}
+	if m.cycle_id != nil {
+		fields = append(fields, searchledger.FieldCycleID)
+	}
+	if m.last_searched_at != nil {
+		fields = append(fields, searchledger.FieldLastSearchedAt)
+	}
+	if m.last_outcome != nil {
+		fields = append(fields, searchledger.FieldLastOutcome)
+	}
+	if m.recurrence_ack_at != nil {
+		fields = append(fields, searchledger.FieldRecurrenceAckAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SearchLedgerMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case searchledger.FieldCreatedAt:
+		return m.CreatedAt()
+	case searchledger.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case searchledger.FieldItemID:
+		return m.ItemID()
+	case searchledger.FieldSlotDefinitionID:
+		return m.SlotDefinitionID()
+	case searchledger.FieldRuleID:
+		return m.RuleID()
+	case searchledger.FieldCycleID:
+		return m.CycleID()
+	case searchledger.FieldLastSearchedAt:
+		return m.LastSearchedAt()
+	case searchledger.FieldLastOutcome:
+		return m.LastOutcome()
+	case searchledger.FieldRecurrenceAckAt:
+		return m.RecurrenceAckAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SearchLedgerMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case searchledger.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case searchledger.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case searchledger.FieldItemID:
+		return m.OldItemID(ctx)
+	case searchledger.FieldSlotDefinitionID:
+		return m.OldSlotDefinitionID(ctx)
+	case searchledger.FieldRuleID:
+		return m.OldRuleID(ctx)
+	case searchledger.FieldCycleID:
+		return m.OldCycleID(ctx)
+	case searchledger.FieldLastSearchedAt:
+		return m.OldLastSearchedAt(ctx)
+	case searchledger.FieldLastOutcome:
+		return m.OldLastOutcome(ctx)
+	case searchledger.FieldRecurrenceAckAt:
+		return m.OldRecurrenceAckAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SearchLedger field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SearchLedgerMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case searchledger.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case searchledger.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case searchledger.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case searchledger.FieldSlotDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlotDefinitionID(v)
+		return nil
+	case searchledger.FieldRuleID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRuleID(v)
+		return nil
+	case searchledger.FieldCycleID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCycleID(v)
+		return nil
+	case searchledger.FieldLastSearchedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSearchedAt(v)
+		return nil
+	case searchledger.FieldLastOutcome:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastOutcome(v)
+		return nil
+	case searchledger.FieldRecurrenceAckAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecurrenceAckAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SearchLedger field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SearchLedgerMutation) AddedFields() []string {
+	var fields []string
+	if m.addcycle_id != nil {
+		fields = append(fields, searchledger.FieldCycleID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SearchLedgerMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case searchledger.FieldCycleID:
+		return m.AddedCycleID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SearchLedgerMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case searchledger.FieldCycleID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCycleID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SearchLedger numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SearchLedgerMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(searchledger.FieldRuleID) {
+		fields = append(fields, searchledger.FieldRuleID)
+	}
+	if m.FieldCleared(searchledger.FieldRecurrenceAckAt) {
+		fields = append(fields, searchledger.FieldRecurrenceAckAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SearchLedgerMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SearchLedgerMutation) ClearField(name string) error {
+	switch name {
+	case searchledger.FieldRuleID:
+		m.ClearRuleID()
+		return nil
+	case searchledger.FieldRecurrenceAckAt:
+		m.ClearRecurrenceAckAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchLedger nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SearchLedgerMutation) ResetField(name string) error {
+	switch name {
+	case searchledger.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case searchledger.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case searchledger.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case searchledger.FieldSlotDefinitionID:
+		m.ResetSlotDefinitionID()
+		return nil
+	case searchledger.FieldRuleID:
+		m.ResetRuleID()
+		return nil
+	case searchledger.FieldCycleID:
+		m.ResetCycleID()
+		return nil
+	case searchledger.FieldLastSearchedAt:
+		m.ResetLastSearchedAt()
+		return nil
+	case searchledger.FieldLastOutcome:
+		m.ResetLastOutcome()
+		return nil
+	case searchledger.FieldRecurrenceAckAt:
+		m.ResetRecurrenceAckAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchLedger field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SearchLedgerMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.item != nil {
+		edges = append(edges, searchledger.EdgeItem)
+	}
+	if m.slot_definition != nil {
+		edges = append(edges, searchledger.EdgeSlotDefinition)
+	}
+	if m.rule != nil {
+		edges = append(edges, searchledger.EdgeRule)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SearchLedgerMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case searchledger.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	case searchledger.EdgeSlotDefinition:
+		if id := m.slot_definition; id != nil {
+			return []ent.Value{*id}
+		}
+	case searchledger.EdgeRule:
+		if id := m.rule; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SearchLedgerMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SearchLedgerMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SearchLedgerMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.cleareditem {
+		edges = append(edges, searchledger.EdgeItem)
+	}
+	if m.clearedslot_definition {
+		edges = append(edges, searchledger.EdgeSlotDefinition)
+	}
+	if m.clearedrule {
+		edges = append(edges, searchledger.EdgeRule)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SearchLedgerMutation) EdgeCleared(name string) bool {
+	switch name {
+	case searchledger.EdgeItem:
+		return m.cleareditem
+	case searchledger.EdgeSlotDefinition:
+		return m.clearedslot_definition
+	case searchledger.EdgeRule:
+		return m.clearedrule
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SearchLedgerMutation) ClearEdge(name string) error {
+	switch name {
+	case searchledger.EdgeItem:
+		m.ClearItem()
+		return nil
+	case searchledger.EdgeSlotDefinition:
+		m.ClearSlotDefinition()
+		return nil
+	case searchledger.EdgeRule:
+		m.ClearRule()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchLedger unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SearchLedgerMutation) ResetEdge(name string) error {
+	switch name {
+	case searchledger.EdgeItem:
+		m.ResetItem()
+		return nil
+	case searchledger.EdgeSlotDefinition:
+		m.ResetSlotDefinition()
+		return nil
+	case searchledger.EdgeRule:
+		m.ResetRule()
+		return nil
+	}
+	return fmt.Errorf("unknown SearchLedger edge %s", name)
 }
 
 // SeriesInfoMutation represents an operation that mutates the SeriesInfo nodes in the graph.
