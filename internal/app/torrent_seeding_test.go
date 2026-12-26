@@ -19,6 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -413,10 +414,22 @@ func TestTorrentRedownloadRecurrenceGuard(t *testing.T) {
 	h := newAutograbHarness(t)
 	autoSearchIndexer(t, h.app)
 	now := time.Now().UTC()
+	// Failures count per target (DLD-048), so each failed download targets the movie's slot.
+	slot, err := h.app.store.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(h.movie)).Only(h.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := range redownloadLimit {
-		if err := h.app.store.Catalog.Download.Create().SetID(uuid.NewString()).SetItemID(h.movie).SetReleaseID(uuid.NewString()).
+		id := uuid.NewString()
+		if err := h.app.store.Catalog.Download.Create().SetID(id).SetItemID(h.movie).SetReleaseID(uuid.NewString()).
 			SetReleaseTitle(webAlpha).SetNzbURL("magnet:?xt=urn:btih:x").SetPhase(download.PhaseFailed).
 			SetFailedAt(now.Add(-time.Duration(i) * time.Hour)).Exec(h.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.app.store.Transact(h.ctx, func(tx *store.Tx) error {
+			_, err := tx.AddDownloadTargets(h.ctx, id, slot.ID)
+			return err
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}
