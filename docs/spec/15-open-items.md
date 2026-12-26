@@ -361,7 +361,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/import.md §3.6, §6.2 Q5.
 - Used by: 06-import.md.
 
-**OPN-033** (MUST) Missing-file grace period. A MediaFile found missing on scan is marked missing and kept for 7 days before its row is deleted (`file.deleted{reason: missing_from_disk}`); a health alert fires if a whole root is empty or unreachable.
+**OPN-033** (MUST) Missing-file grace period. A MediaFile found missing on scan is marked missing and kept for 7 days before its row is deleted (`file.deleted{reason: missing_from_disk}`); a health alert fires if a whole root is empty or unreachable. **Status:** implemented for movie and TV roots (TV since the TV library parity work: a missing episode file uncovers its episode ItemSlot and never changes monitoring, IMP-080); locally tested on SQLite and PostgreSQL.
 - Question: the grace period length.
 - Phase: P1.
 - Source: design/import.md §3.7, §6.2 Q6.

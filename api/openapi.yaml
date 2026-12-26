@@ -2266,11 +2266,11 @@ paths:
           maxLength: 64
     post:
       operationId: scanRootFolder
-      summary: Rescan a movie root folder
-      description: 'Queues a scan of the root (06-import.md §18). The scan only reads the root: it records new, changed, moved and missing files and their extras in the catalog and never writes, moves or deletes a file. A request while the same scan is queued returns the queued scan.'
+      summary: Rescan a movie or TV root folder
+      description: 'Queues a scan of the root (06-import.md §18). The scan only reads the root: it records new, changed, moved and missing files and their extras in the catalog and never writes, moves or deletes a file. In a TV root a new video inside a series folder is linked to the episodes its name identifies when none of them has a file; other videos are listed as unmapped. A missing episode file never changes monitoring (IMP-080). A request while the same scan is queued returns the queued scan.'
       x-permission: library:execute:import
       x-scope:
-        kind: movie
+        kind: root.mediaKind
       requestBody:
         required: false
         content:
@@ -2289,13 +2289,13 @@ paths:
   /api/v1/library/scans:
     get:
       operationId: listLibraryScans
-      summary: List the scan status of each movie root folder
+      summary: List the scan status of each movie and TV root folder
       x-permission: library:read
       x-scope:
-        kind: movie
+        kind: root.mediaKind
       responses:
         '200':
-          description: Scan status of the movie roots in the caller's scope, ordered by path.
+          description: Scan status of the movie and TV roots in the caller's scope, ordered by path.
           content:
             application/json:
               schema:
@@ -2306,10 +2306,10 @@ paths:
     get:
       operationId: listMissingFiles
       summary: List catalogued files that a scan no longer finds
-      description: Missing files keep their row for the grace period (7 days) and are then removed from the catalog with `file.deleted{reason=missing_from_disk}`. A file that reappears in the grace period returns to present.
+      description: Missing files keep their row for the grace period (7 days) and are then removed from the catalog with `file.deleted{reason=missing_from_disk}`. A file that reappears in the grace period returns to present. TV episode files are listed with the series title and year and their episode numbers.
       x-permission: library:read
       x-scope:
-        kind: movie
+        kind: root.mediaKind
       parameters:
         - name: rootId
           in: query
@@ -2329,10 +2329,10 @@ paths:
   /api/v1/library/unmapped-files:
     get:
       operationId: listUnmappedFiles
-      summary: List video files on disk that no movie owns
+      summary: List video files on disk that no movie or episode owns
       x-permission: library:read
       x-scope:
-        kind: movie
+        kind: root.mediaKind
       parameters:
         - name: rootId
           in: query
@@ -12017,6 +12017,8 @@ components:
           type: string
         path:
           type: string
+        mediaKind:
+          $ref: '#/components/schemas/LibraryMediaKind'
         readOnly:
           type: boolean
         status:
@@ -12087,10 +12089,18 @@ components:
           type: string
         itemId:
           type: string
+          description: The movie, or for TV the first episode the file holds.
         title:
           type: string
+          description: The movie or series title.
         year:
           type: integer
+          description: The movie or series year; 0 when unknown.
+        mediaKind:
+          $ref: '#/components/schemas/LibraryMediaKind'
+        episodes:
+          type: string
+          description: TV only. The canonical episode numbers the file holds, for example `S01E02` or `S01E02-E03`.
         sizeBytes:
           type: integer
           format: int64
@@ -12102,6 +12112,15 @@ components:
           type: string
           format: date-time
           description: When a scan removes the row if the file has not reappeared.
+    LibraryMediaKind:
+      type: string
+      description: The media kind of a scanned root folder.
+      enum:
+        - movie
+        - tv
+      x-enum-varnames:
+        - LibraryMediaKindMovie
+        - LibraryMediaKindTv
     MissingFileList:
       type: object
       required:
@@ -12129,7 +12148,7 @@ components:
           type: string
         reason:
           type: string
-          description: '`item_folder`: a new file in a movie''s folder that was not auto-accepted. `new_folder`: a file outside every movie folder, a library import proposal.'
+          description: '`item_folder`: a new file in a movie''s or series'' folder that was not auto-accepted. `new_folder`: a file outside every movie or series folder, a library import proposal; in a TV root its folder is the top-level folder under the root.'
           enum:
             - item_folder
             - new_folder

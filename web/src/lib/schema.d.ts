@@ -1557,8 +1557,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Rescan a movie root folder
-         * @description Queues a scan of the root (06-import.md §18). The scan only reads the root: it records new, changed, moved and missing files and their extras in the catalog and never writes, moves or deletes a file. A request while the same scan is queued returns the queued scan.
+         * Rescan a movie or TV root folder
+         * @description Queues a scan of the root (06-import.md §18). The scan only reads the root: it records new, changed, moved and missing files and their extras in the catalog and never writes, moves or deletes a file. In a TV root a new video inside a series folder is linked to the episodes its name identifies when none of them has a file; other videos are listed as unmapped. A missing episode file never changes monitoring (IMP-080). A request while the same scan is queued returns the queued scan.
          */
         post: operations["scanRootFolder"];
         delete?: never;
@@ -1574,7 +1574,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the scan status of each movie root folder */
+        /** List the scan status of each movie and TV root folder */
         get: operations["listLibraryScans"];
         put?: never;
         post?: never;
@@ -1593,7 +1593,7 @@ export interface paths {
         };
         /**
          * List catalogued files that a scan no longer finds
-         * @description Missing files keep their row for the grace period (7 days) and are then removed from the catalog with `file.deleted{reason=missing_from_disk}`. A file that reappears in the grace period returns to present.
+         * @description Missing files keep their row for the grace period (7 days) and are then removed from the catalog with `file.deleted{reason=missing_from_disk}`. A file that reappears in the grace period returns to present. TV episode files are listed with the series title and year and their episode numbers.
          */
         get: operations["listMissingFiles"];
         put?: never;
@@ -1611,7 +1611,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List video files on disk that no movie owns */
+        /** List video files on disk that no movie or episode owns */
         get: operations["listUnmappedFiles"];
         put?: never;
         post?: never;
@@ -5750,6 +5750,7 @@ export interface components {
         LibraryScanResource: {
             rootId: string;
             path: string;
+            mediaKind?: components["schemas"]["LibraryMediaKind"];
             readOnly: boolean;
             status: components["schemas"]["LibraryScanStatus"];
             mode?: components["schemas"]["LibraryScanMode"];
@@ -5780,9 +5781,15 @@ export interface components {
             id: string;
             rootId: string;
             path: string;
+            /** @description The movie, or for TV the first episode the file holds. */
             itemId: string;
+            /** @description The movie or series title. */
             title: string;
+            /** @description The movie or series year; 0 when unknown. */
             year: number;
+            mediaKind?: components["schemas"]["LibraryMediaKind"];
+            /** @description TV only. The canonical episode numbers the file holds, for example `S01E02` or `S01E02-E03`. */
+            episodes?: string;
             /** Format: int64 */
             sizeBytes: number;
             /** Format: date-time */
@@ -5793,6 +5800,11 @@ export interface components {
              */
             deleteAfter: string;
         };
+        /**
+         * @description The media kind of a scanned root folder.
+         * @enum {string}
+         */
+        LibraryMediaKind: "movie" | "tv";
         MissingFileList: {
             files: components["schemas"]["MissingFile"][];
         };
@@ -5801,7 +5813,7 @@ export interface components {
             path: string;
             folder: string;
             /**
-             * @description `item_folder`: a new file in a movie's folder that was not auto-accepted. `new_folder`: a file outside every movie folder, a library import proposal.
+             * @description `item_folder`: a new file in a movie's or series' folder that was not auto-accepted. `new_folder`: a file outside every movie or series folder, a library import proposal; in a TV root its folder is the top-level folder under the root.
              * @enum {string}
              */
             reason: "item_folder" | "new_folder";
@@ -9727,7 +9739,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Scan status of the movie roots in the caller's scope, ordered by path. */
+            /** @description Scan status of the movie and TV roots in the caller's scope, ordered by path. */
             200: {
                 headers: {
                     [name: string]: unknown;
