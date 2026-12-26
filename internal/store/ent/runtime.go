@@ -53,6 +53,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
+	"github.com/gpdl49/bonnyread/internal/store/ent/issue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/issuecomment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -1613,6 +1615,32 @@ func init() {
 	ircnetworkDescID := ircnetworkFields[0].Descriptor()
 	// ircnetwork.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	ircnetwork.IDValidator = ircnetworkDescID.Validators[0].(func(string) error)
+	issueFields := schema.Issue{}.Fields()
+	_ = issueFields
+	// issueDescCreatedAt is the schema descriptor for created_at field.
+	issueDescCreatedAt := issueFields[0].Descriptor()
+	// issue.DefaultCreatedAt holds the default value on creation for the created_at field.
+	issue.DefaultCreatedAt = issueDescCreatedAt.Default.(func() time.Time)
+	// issueDescUpdatedAt is the schema descriptor for updated_at field.
+	issueDescUpdatedAt := issueFields[1].Descriptor()
+	// issue.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	issue.DefaultUpdatedAt = issueDescUpdatedAt.Default.(func() time.Time)
+	// issue.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	issue.UpdateDefaultUpdatedAt = issueDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// issueDescMessage is the schema descriptor for message field.
+	issueDescMessage := issueFields[8].Descriptor()
+	// issue.MessageValidator is a validator for the "message" field. It is called by the builders before save.
+	issue.MessageValidator = issueDescMessage.Validators[0].(func(string) error)
+	issuecommentFields := schema.IssueComment{}.Fields()
+	_ = issuecommentFields
+	// issuecommentDescCreatedAt is the schema descriptor for created_at field.
+	issuecommentDescCreatedAt := issuecommentFields[1].Descriptor()
+	// issuecomment.DefaultCreatedAt holds the default value on creation for the created_at field.
+	issuecomment.DefaultCreatedAt = issuecommentDescCreatedAt.Default.(func() time.Time)
+	// issuecommentDescMessage is the schema descriptor for message field.
+	issuecommentDescMessage := issuecommentFields[4].Descriptor()
+	// issuecomment.MessageValidator is a validator for the "message" field. It is called by the builders before save.
+	issuecomment.MessageValidator = issuecommentDescMessage.Validators[0].(func(string) error)
 	itemFields := schema.Item{}.Fields()
 	_ = itemFields
 	// itemDescCreatedAt is the schema descriptor for created_at field.

@@ -95,6 +95,46 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "An approved request cannot be fulfilled until someone acts. Open Bonnyread for details.\n\nRequest: {{data.requestId}}\nSlot: {{subject.slot}}\nState: {{data.state}}\nReason: {{data.reason}}\n" + textFooter,
 		HTML:    htmlPage("Request cannot be fulfilled", `<p>Approved request {{data.requestId}} in slot {{subject.slot}} is {{data.state}} because of <code>{{data.reason}}</code>. Open Bonnyread for details.</p>`),
 	},
+	contract.RequestCreated: {
+		Subject: "Request {{data.requestId}} is waiting for approval",
+		Text:    "A request is waiting for approval. Open Bonnyread for details.\n\nRequest {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) is waiting for approval.\n" + textFooter,
+		HTML:    htmlPage("Request waiting for approval", `<p>Request {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) is waiting for approval. Open Bonnyread for details.</p>`),
+	},
+	contract.RequestApproved: {
+		Subject: "Request {{data.requestId}} approved",
+		Text:    "A request was approved. Open Bonnyread for details.\n\nRequest {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) was approved.\n" + textFooter,
+		HTML:    htmlPage("Request approved", `<p>Request {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) was approved. Open Bonnyread for details.</p>`),
+	},
+	contract.RequestDeclined: {
+		Subject: "Request {{data.requestId}} declined",
+		Text:    "A request was declined. Open Bonnyread for details.\n\nRequest {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) was declined.\n" + textFooter,
+		HTML:    htmlPage("Request declined", `<p>Request {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) was declined. Open Bonnyread for details.</p>`),
+	},
+	contract.RequestWithdrawn: {
+		Subject: "Request {{data.requestId}} withdrawn",
+		Text:    "A request was withdrawn. Open Bonnyread for details.\n\nRequest {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) was withdrawn.\n" + textFooter,
+		HTML:    htmlPage("Request withdrawn", `<p>Request {{data.requestId}} ({{data.mediaKind}}, slot {{data.slotId}}) was withdrawn. Open Bonnyread for details.</p>`),
+	},
+	contract.IssueCreated: {
+		Subject: "Issue {{data.issueId}} reported",
+		Text:    "A problem with a library title was reported. Open Bonnyread for details.\n\nA {{data.kind}} issue ({{data.issueId}}) was reported on title {{data.titleId}}.\n" + textFooter,
+		HTML:    htmlPage("Issue reported", `<p>A {{data.kind}} issue ({{data.issueId}}) was reported on title {{data.titleId}}. Open Bonnyread for details.</p>`),
+	},
+	contract.IssueCommented: {
+		Subject: "New comment on issue {{data.issueId}}",
+		Text:    "Someone commented on an issue. Open Bonnyread for details.\n\nIssue {{data.issueId}} on title {{data.titleId}} has a new comment.\n" + textFooter,
+		HTML:    htmlPage("Issue comment", `<p>Issue {{data.issueId}} on title {{data.titleId}} has a new comment. Open Bonnyread for details.</p>`),
+	},
+	contract.IssueResolved: {
+		Subject: "Issue {{data.issueId}} resolved",
+		Text:    "An issue was resolved. Open Bonnyread for details.\n\nIssue {{data.issueId}} on title {{data.titleId}} was resolved.\n" + textFooter,
+		HTML:    htmlPage("Issue resolved", `<p>Issue {{data.issueId}} on title {{data.titleId}} was resolved. Open Bonnyread for details.</p>`),
+	},
+	contract.IssueReopened: {
+		Subject: "Issue {{data.issueId}} reopened",
+		Text:    "An issue was reopened. Open Bonnyread for details.\n\nIssue {{data.issueId}} on title {{data.titleId}} was reopened.\n" + textFooter,
+		HTML:    htmlPage("Issue reopened", `<p>Issue {{data.issueId}} on title {{data.titleId}} was reopened. Open Bonnyread for details.</p>`),
+	},
 	contract.Test: {
 		Subject: "Bonnyread test notification",
 		Text:    "This is a test notification from {{instance.name}}. Email delivery works.\n" + textFooter,
@@ -160,6 +200,26 @@ func SyntheticEvent(eventType string, instance contract.Instance, now time.Time)
 		source.Actor = contract.Actor{Type: "system", ID: "request_fulfil"}
 		source.Subject = contract.Subject{Kind: "request", ID: "5", Slot: "tv-hd"}
 		data = map[string]any{"requestId": "5", "state": "blocked", "reason": "monitoring_conflict"}
+	case contract.RequestCreated, contract.RequestApproved, contract.RequestDeclined, contract.RequestWithdrawn:
+		source.Actor = contract.Actor{Type: "user", ID: "preview"}
+		source.Subject = contract.Subject{Kind: "request", ID: "5", Slot: "tv-hd"}
+		status := strings.TrimPrefix(eventType, "request.")
+		if status == "created" {
+			status = "pending"
+		}
+		data = map[string]any{"requestId": "5", "status": status, "mediaKind": "tv", "slotId": "tv-hd", "autoApproved": false}
+	case contract.IssueCreated, contract.IssueCommented, contract.IssueResolved, contract.IssueReopened:
+		source.Actor = contract.Actor{Type: "user", ID: "preview"}
+		source.Subject = contract.Subject{Kind: "issue", ID: "3"}
+		status := "open"
+		if eventType == contract.IssueResolved {
+			status = "resolved"
+		}
+		issue := map[string]any{"issueId": "3", "titleId": "42", "kind": "subtitles", "status": status}
+		if eventType == contract.IssueCommented {
+			issue["commentId"] = "9"
+		}
+		data = issue
 	case contract.Test:
 		source.Actor = contract.Actor{Type: "user", ID: "preview"}
 		source.Subject = contract.Subject{Kind: "notification_target", ID: "preview"}

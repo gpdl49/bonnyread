@@ -60,6 +60,132 @@ func (e DiscoverySlotStatusStatus) Valid() bool {
 	}
 }
 
+// Defines values for IssueMediaKind.
+const (
+	IssueAdult IssueMediaKind = "adult"
+	IssueBook  IssueMediaKind = "book"
+	IssueComic IssueMediaKind = "comic"
+	IssueMovie IssueMediaKind = "movie"
+	IssueMusic IssueMediaKind = "music"
+	IssueTV    IssueMediaKind = "tv"
+)
+
+// Valid indicates whether the value is a known member of the IssueMediaKind enum.
+func (e IssueMediaKind) Valid() bool {
+	switch e {
+	case IssueAdult:
+		return true
+	case IssueBook:
+		return true
+	case IssueComic:
+		return true
+	case IssueMovie:
+		return true
+	case IssueMusic:
+		return true
+	case IssueTV:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueKind.
+const (
+	IssueKindAudio     IssueKind = "audio"
+	IssueKindOther     IssueKind = "other"
+	IssueKindSubtitles IssueKind = "subtitles"
+	IssueKindVideo     IssueKind = "video"
+)
+
+// Valid indicates whether the value is a known member of the IssueKind enum.
+func (e IssueKind) Valid() bool {
+	switch e {
+	case IssueKindAudio:
+		return true
+	case IssueKindOther:
+		return true
+	case IssueKindSubtitles:
+		return true
+	case IssueKindVideo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueStatus.
+const (
+	IssueStatusIssueOpen     IssueStatus = "open"
+	IssueStatusIssueResolved IssueStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the IssueStatus enum.
+func (e IssueStatus) Valid() bool {
+	switch e {
+	case IssueStatusIssueOpen:
+		return true
+	case IssueStatusIssueResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationRequestDataMediaKind.
+const (
+	RequestEventAdult NotificationRequestDataMediaKind = "adult"
+	RequestEventBook  NotificationRequestDataMediaKind = "book"
+	RequestEventComic NotificationRequestDataMediaKind = "comic"
+	RequestEventMovie NotificationRequestDataMediaKind = "movie"
+	RequestEventMusic NotificationRequestDataMediaKind = "music"
+	RequestEventTV    NotificationRequestDataMediaKind = "tv"
+)
+
+// Valid indicates whether the value is a known member of the NotificationRequestDataMediaKind enum.
+func (e NotificationRequestDataMediaKind) Valid() bool {
+	switch e {
+	case RequestEventAdult:
+		return true
+	case RequestEventBook:
+		return true
+	case RequestEventComic:
+		return true
+	case RequestEventMovie:
+		return true
+	case RequestEventMusic:
+		return true
+	case RequestEventTV:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationRequestDataStatus.
+const (
+	RequestEventApproved  NotificationRequestDataStatus = "approved"
+	RequestEventDeclined  NotificationRequestDataStatus = "declined"
+	RequestEventPending   NotificationRequestDataStatus = "pending"
+	RequestEventWithdrawn NotificationRequestDataStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the NotificationRequestDataStatus enum.
+func (e NotificationRequestDataStatus) Valid() bool {
+	switch e {
+	case RequestEventApproved:
+		return true
+	case RequestEventDeclined:
+		return true
+	case RequestEventPending:
+		return true
+	case RequestEventWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuotaExceededCode.
 const (
 	QuotaExceededCodeQuotaExceeded QuotaExceededCode = "quota_exceeded"
@@ -606,6 +732,111 @@ func (e ListUserRequestsParamsInclude) Valid() bool {
 	}
 }
 
+// Defines values for ReceiveIssueCommentedJSONBodyType.
+const (
+	IssueCommented ReceiveIssueCommentedJSONBodyType = "issue.commented"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveIssueCommentedJSONBodyType enum.
+func (e ReceiveIssueCommentedJSONBodyType) Valid() bool {
+	switch e {
+	case IssueCommented:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiveIssueCreatedJSONBodyType.
+const (
+	IssueCreated ReceiveIssueCreatedJSONBodyType = "issue.created"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveIssueCreatedJSONBodyType enum.
+func (e ReceiveIssueCreatedJSONBodyType) Valid() bool {
+	switch e {
+	case IssueCreated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiveIssueReopenedJSONBodyType.
+const (
+	IssueReopened ReceiveIssueReopenedJSONBodyType = "issue.reopened"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveIssueReopenedJSONBodyType enum.
+func (e ReceiveIssueReopenedJSONBodyType) Valid() bool {
+	switch e {
+	case IssueReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiveIssueResolvedJSONBodyType.
+const (
+	ReceiveIssueResolvedJSONBodyTypeIssueResolved ReceiveIssueResolvedJSONBodyType = "issue.resolved"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveIssueResolvedJSONBodyType enum.
+func (e ReceiveIssueResolvedJSONBodyType) Valid() bool {
+	switch e {
+	case ReceiveIssueResolvedJSONBodyTypeIssueResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiveRequestApprovedJSONBodyType.
+const (
+	RequestApproved ReceiveRequestApprovedJSONBodyType = "request.approved"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveRequestApprovedJSONBodyType enum.
+func (e ReceiveRequestApprovedJSONBodyType) Valid() bool {
+	switch e {
+	case RequestApproved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiveRequestCreatedJSONBodyType.
+const (
+	RequestCreated ReceiveRequestCreatedJSONBodyType = "request.created"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveRequestCreatedJSONBodyType enum.
+func (e ReceiveRequestCreatedJSONBodyType) Valid() bool {
+	switch e {
+	case RequestCreated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiveRequestDeclinedJSONBodyType.
+const (
+	RequestDeclined ReceiveRequestDeclinedJSONBodyType = "request.declined"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveRequestDeclinedJSONBodyType enum.
+func (e ReceiveRequestDeclinedJSONBodyType) Valid() bool {
+	switch e {
+	case RequestDeclined:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReceiveRequestFulfilmentFailedJSONBodyType.
 const (
 	RequestFulfilmentFailed ReceiveRequestFulfilmentFailedJSONBodyType = "request.fulfilment_failed"
@@ -621,6 +852,21 @@ func (e ReceiveRequestFulfilmentFailedJSONBodyType) Valid() bool {
 	}
 }
 
+// Defines values for ReceiveRequestWithdrawnJSONBodyType.
+const (
+	RequestWithdrawn ReceiveRequestWithdrawnJSONBodyType = "request.withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveRequestWithdrawnJSONBodyType enum.
+func (e ReceiveRequestWithdrawnJSONBodyType) Valid() bool {
+	switch e {
+	case RequestWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // ApproveRequest defines model for ApproveRequest.
 type ApproveRequest struct {
 	BypassQuota *bool   `json:"bypassQuota,omitempty"`
@@ -630,6 +876,26 @@ type ApproveRequest struct {
 // ConfiguredRequestQuota defines model for ConfiguredRequestQuota.
 type ConfiguredRequestQuota struct {
 	Configured nullable.Nullable[NullableRequestQuotaSetting] `json:"configured"`
+}
+
+// CreateIssue defines model for CreateIssue.
+type CreateIssue struct {
+	// EntityId The canonical local catalog ID.
+	EntityId *IssueLocalID `json:"entityId,omitempty"`
+
+	// ItemId The canonical local catalog ID.
+	ItemId  *IssueLocalID `json:"itemId,omitempty"`
+	Kind    IssueKind     `json:"kind"`
+	Message string        `json:"message"`
+	SlotId  *string       `json:"slotId,omitempty"`
+
+	// TitleId The canonical local catalog ID.
+	TitleId IssueLocalID `json:"titleId"`
+}
+
+// CreateIssueComment defines model for CreateIssueComment.
+type CreateIssueComment struct {
+	Message string `json:"message"`
 }
 
 // CreateUserRequest defines model for CreateUserRequest.
@@ -691,6 +957,77 @@ type EffectiveSlotRequestRights struct {
 	RequestableBy  []SlotRequestRole `json:"requestableBy"`
 }
 
+// Issue defines model for Issue.
+type Issue struct {
+	CommentCount int       `json:"commentCount"`
+	CreatedAt    time.Time `json:"createdAt"`
+
+	// EntityId The canonical local catalog ID.
+	EntityId      *IssueLocalID `json:"entityId,omitempty"`
+	EpisodeNumber *int          `json:"episodeNumber,omitempty"`
+
+	// Id The canonical local catalog ID.
+	Id IssueLocalID `json:"id"`
+
+	// ItemId The canonical local catalog ID.
+	ItemId    *IssueLocalID  `json:"itemId,omitempty"`
+	Kind      IssueKind      `json:"kind"`
+	MediaKind IssueMediaKind `json:"mediaKind"`
+	Message   string         `json:"message"`
+
+	// ReportedBy The reporter's user id; empty once the user is deleted.
+	ReportedBy   string      `json:"reportedBy"`
+	ReporterName *string     `json:"reporterName,omitempty"`
+	ResolvedAt   *time.Time  `json:"resolvedAt,omitempty"`
+	ResolvedBy   *string     `json:"resolvedBy,omitempty"`
+	SeasonNumber *int        `json:"seasonNumber,omitempty"`
+	SlotId       *string     `json:"slotId,omitempty"`
+	Status       IssueStatus `json:"status"`
+
+	// TitleId The canonical local catalog ID.
+	TitleId   IssueLocalID `json:"titleId"`
+	TitleName string       `json:"titleName"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+}
+
+// IssueMediaKind defines model for Issue.MediaKind.
+type IssueMediaKind string
+
+// IssueComment defines model for IssueComment.
+type IssueComment struct {
+	// AuthorId Empty once the user is deleted.
+	AuthorId   string    `json:"authorId"`
+	AuthorName *string   `json:"authorName,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+
+	// Id The canonical local catalog ID.
+	Id IssueLocalID `json:"id"`
+
+	// IssueId The canonical local catalog ID.
+	IssueId IssueLocalID `json:"issueId"`
+	Message string       `json:"message"`
+}
+
+// IssueCommentList defines model for IssueCommentList.
+type IssueCommentList struct {
+	Items []IssueComment `json:"items"`
+}
+
+// IssueKind defines model for IssueKind.
+type IssueKind string
+
+// IssueLocalID The canonical local catalog ID.
+type IssueLocalID = externalRef0.TVCatalogID
+
+// IssuePage defines model for IssuePage.
+type IssuePage struct {
+	Items      []Issue                   `json:"items"`
+	NextCursor nullable.Nullable[string] `json:"nextCursor"`
+}
+
+// IssueStatus defines model for IssueStatus.
+type IssueStatus string
+
 // KindQuota defines model for KindQuota.
 type KindQuota struct {
 	Days      int                          `json:"days"`
@@ -702,6 +1039,31 @@ type KindQuota struct {
 
 // LocalID The canonical local catalog ID.
 type LocalID = externalRef0.TVCatalogID
+
+// NotificationIssueData The issue an issue.* event is about. It carries no message text (DOM-115).
+type NotificationIssueData struct {
+	// CommentId Set on issue.commented.
+	CommentId *string     `json:"commentId,omitempty"`
+	IssueId   string      `json:"issueId"`
+	Kind      IssueKind   `json:"kind"`
+	Status    IssueStatus `json:"status"`
+	TitleId   string      `json:"titleId"`
+}
+
+// NotificationRequestData The request a request lifecycle event is about (DOM-117).
+type NotificationRequestData struct {
+	AutoApproved *bool                            `json:"autoApproved,omitempty"`
+	MediaKind    NotificationRequestDataMediaKind `json:"mediaKind"`
+	RequestId    string                           `json:"requestId"`
+	SlotId       string                           `json:"slotId"`
+	Status       NotificationRequestDataStatus    `json:"status"`
+}
+
+// NotificationRequestDataMediaKind defines model for NotificationRequestData.MediaKind.
+type NotificationRequestDataMediaKind string
+
+// NotificationRequestDataStatus defines model for NotificationRequestData.Status.
+type NotificationRequestDataStatus string
 
 // NotificationRequestFulfilmentData Sent once when the job of an approved request first finds it blocked, and once if the job is discarded. state is blocked or stopped.
 type NotificationRequestFulfilmentData struct {
@@ -958,6 +1320,9 @@ type UserRequestStatus string
 // DiscoveryPageNumber defines model for DiscoveryPageNumber.
 type DiscoveryPageNumber = int
 
+// IssueID The canonical local catalog ID.
+type IssueID = IssueLocalID
+
 // QuotaDefaultSubject defines model for QuotaDefaultSubject.
 type QuotaDefaultSubject string
 
@@ -1088,6 +1453,34 @@ type GetTVRequestTargetParams struct {
 	SlotId string `form:"slotId" json:"slotId"`
 }
 
+// ListIssuesParams defines parameters for ListIssues.
+type ListIssuesParams struct {
+	Limit   *externalRef0.Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor  *externalRef0.Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Status  *IssueStatus         `form:"status,omitempty" json:"status,omitempty"`
+	TitleId *IssueLocalID        `form:"titleId,omitempty" json:"titleId,omitempty"`
+}
+
+// CreateIssueParams defines parameters for CreateIssue.
+type CreateIssueParams struct {
+	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// CreateIssueCommentParams defines parameters for CreateIssueComment.
+type CreateIssueCommentParams struct {
+	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ReopenIssueParams defines parameters for ReopenIssue.
+type ReopenIssueParams struct {
+	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ResolveIssueParams defines parameters for ResolveIssue.
+type ResolveIssueParams struct {
+	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListUserRequestsParams defines parameters for ListUserRequests.
 type ListUserRequestsParams struct {
 	Limit   *externalRef0.Limit            `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1140,6 +1533,76 @@ type WithdrawUserRequestParams struct {
 	IfMatch RequestIfMatch `json:"If-Match,omitempty"`
 }
 
+// ReceiveIssueCommentedJSONBody defines body for ReceiveIssueCommented for application/json ContentType.
+type ReceiveIssueCommentedJSONBody struct {
+	// Data The issue an issue.* event is about. It carries no message text (DOM-115).
+	Data NotificationIssueData             `json:"data"`
+	Type ReceiveIssueCommentedJSONBodyType `json:"type"`
+}
+
+// ReceiveIssueCommentedJSONBodyType defines model for ReceiveIssueCommentedJSONBody.Type.
+type ReceiveIssueCommentedJSONBodyType string
+
+// ReceiveIssueCreatedJSONBody defines body for ReceiveIssueCreated for application/json ContentType.
+type ReceiveIssueCreatedJSONBody struct {
+	// Data The issue an issue.* event is about. It carries no message text (DOM-115).
+	Data NotificationIssueData           `json:"data"`
+	Type ReceiveIssueCreatedJSONBodyType `json:"type"`
+}
+
+// ReceiveIssueCreatedJSONBodyType defines model for ReceiveIssueCreatedJSONBody.Type.
+type ReceiveIssueCreatedJSONBodyType string
+
+// ReceiveIssueReopenedJSONBody defines body for ReceiveIssueReopened for application/json ContentType.
+type ReceiveIssueReopenedJSONBody struct {
+	// Data The issue an issue.* event is about. It carries no message text (DOM-115).
+	Data NotificationIssueData            `json:"data"`
+	Type ReceiveIssueReopenedJSONBodyType `json:"type"`
+}
+
+// ReceiveIssueReopenedJSONBodyType defines model for ReceiveIssueReopenedJSONBody.Type.
+type ReceiveIssueReopenedJSONBodyType string
+
+// ReceiveIssueResolvedJSONBody defines body for ReceiveIssueResolved for application/json ContentType.
+type ReceiveIssueResolvedJSONBody struct {
+	// Data The issue an issue.* event is about. It carries no message text (DOM-115).
+	Data NotificationIssueData            `json:"data"`
+	Type ReceiveIssueResolvedJSONBodyType `json:"type"`
+}
+
+// ReceiveIssueResolvedJSONBodyType defines model for ReceiveIssueResolvedJSONBody.Type.
+type ReceiveIssueResolvedJSONBodyType string
+
+// ReceiveRequestApprovedJSONBody defines body for ReceiveRequestApproved for application/json ContentType.
+type ReceiveRequestApprovedJSONBody struct {
+	// Data The request a request lifecycle event is about (DOM-117).
+	Data NotificationRequestData            `json:"data"`
+	Type ReceiveRequestApprovedJSONBodyType `json:"type"`
+}
+
+// ReceiveRequestApprovedJSONBodyType defines model for ReceiveRequestApprovedJSONBody.Type.
+type ReceiveRequestApprovedJSONBodyType string
+
+// ReceiveRequestCreatedJSONBody defines body for ReceiveRequestCreated for application/json ContentType.
+type ReceiveRequestCreatedJSONBody struct {
+	// Data The request a request lifecycle event is about (DOM-117).
+	Data NotificationRequestData           `json:"data"`
+	Type ReceiveRequestCreatedJSONBodyType `json:"type"`
+}
+
+// ReceiveRequestCreatedJSONBodyType defines model for ReceiveRequestCreatedJSONBody.Type.
+type ReceiveRequestCreatedJSONBodyType string
+
+// ReceiveRequestDeclinedJSONBody defines body for ReceiveRequestDeclined for application/json ContentType.
+type ReceiveRequestDeclinedJSONBody struct {
+	// Data The request a request lifecycle event is about (DOM-117).
+	Data NotificationRequestData            `json:"data"`
+	Type ReceiveRequestDeclinedJSONBodyType `json:"type"`
+}
+
+// ReceiveRequestDeclinedJSONBodyType defines model for ReceiveRequestDeclinedJSONBody.Type.
+type ReceiveRequestDeclinedJSONBodyType string
+
 // ReceiveRequestFulfilmentFailedJSONBody defines body for ReceiveRequestFulfilmentFailed for application/json ContentType.
 type ReceiveRequestFulfilmentFailedJSONBody struct {
 	// Data Sent once when the job of an approved request first finds it blocked, and once if the job is discarded. state is blocked or stopped.
@@ -1149,6 +1612,22 @@ type ReceiveRequestFulfilmentFailedJSONBody struct {
 
 // ReceiveRequestFulfilmentFailedJSONBodyType defines model for ReceiveRequestFulfilmentFailedJSONBody.Type.
 type ReceiveRequestFulfilmentFailedJSONBodyType string
+
+// ReceiveRequestWithdrawnJSONBody defines body for ReceiveRequestWithdrawn for application/json ContentType.
+type ReceiveRequestWithdrawnJSONBody struct {
+	// Data The request a request lifecycle event is about (DOM-117).
+	Data NotificationRequestData             `json:"data"`
+	Type ReceiveRequestWithdrawnJSONBodyType `json:"type"`
+}
+
+// ReceiveRequestWithdrawnJSONBodyType defines model for ReceiveRequestWithdrawnJSONBody.Type.
+type ReceiveRequestWithdrawnJSONBodyType string
+
+// CreateIssueJSONRequestBody defines body for CreateIssue for application/json ContentType.
+type CreateIssueJSONRequestBody = CreateIssue
+
+// CreateIssueCommentJSONRequestBody defines body for CreateIssueComment for application/json ContentType.
+type CreateIssueCommentJSONRequestBody = CreateIssueComment
 
 // PutRequestQuotaDefaultJSONRequestBody defines body for PutRequestQuotaDefault for application/json ContentType.
 type PutRequestQuotaDefaultJSONRequestBody = RequestQuotaSetting
@@ -1168,8 +1647,32 @@ type PutSlotRequestRightsJSONRequestBody = SlotRequestRightsSetting
 // PutUserQuotaOverrideJSONRequestBody defines body for PutUserQuotaOverride for application/json ContentType.
 type PutUserQuotaOverrideJSONRequestBody = RequestQuotaSetting
 
+// ReceiveIssueCommentedJSONRequestBody defines body for ReceiveIssueCommented for application/json ContentType.
+type ReceiveIssueCommentedJSONRequestBody ReceiveIssueCommentedJSONBody
+
+// ReceiveIssueCreatedJSONRequestBody defines body for ReceiveIssueCreated for application/json ContentType.
+type ReceiveIssueCreatedJSONRequestBody ReceiveIssueCreatedJSONBody
+
+// ReceiveIssueReopenedJSONRequestBody defines body for ReceiveIssueReopened for application/json ContentType.
+type ReceiveIssueReopenedJSONRequestBody ReceiveIssueReopenedJSONBody
+
+// ReceiveIssueResolvedJSONRequestBody defines body for ReceiveIssueResolved for application/json ContentType.
+type ReceiveIssueResolvedJSONRequestBody ReceiveIssueResolvedJSONBody
+
+// ReceiveRequestApprovedJSONRequestBody defines body for ReceiveRequestApproved for application/json ContentType.
+type ReceiveRequestApprovedJSONRequestBody ReceiveRequestApprovedJSONBody
+
+// ReceiveRequestCreatedJSONRequestBody defines body for ReceiveRequestCreated for application/json ContentType.
+type ReceiveRequestCreatedJSONRequestBody ReceiveRequestCreatedJSONBody
+
+// ReceiveRequestDeclinedJSONRequestBody defines body for ReceiveRequestDeclined for application/json ContentType.
+type ReceiveRequestDeclinedJSONRequestBody ReceiveRequestDeclinedJSONBody
+
 // ReceiveRequestFulfilmentFailedJSONRequestBody defines body for ReceiveRequestFulfilmentFailed for application/json ContentType.
 type ReceiveRequestFulfilmentFailedJSONRequestBody ReceiveRequestFulfilmentFailedJSONBody
+
+// ReceiveRequestWithdrawnJSONRequestBody defines body for ReceiveRequestWithdrawn for application/json ContentType.
+type ReceiveRequestWithdrawnJSONRequestBody ReceiveRequestWithdrawnJSONBody
 
 // AsRequestEntityTarget returns the union data inside the RequestTarget as a RequestEntityTarget
 func (t RequestTarget) AsRequestEntityTarget() (RequestEntityTarget, error) {
@@ -1435,6 +1938,27 @@ type ServerInterface interface {
 	// GetTVRequestTarget Resolve a discovered TV series to a request target
 	// (GET /api/v1/discover/tv/{tmdbId}/request-target)
 	GetTVRequestTarget(w http.ResponseWriter, r *http.Request, tmdbId string, params GetTVRequestTargetParams)
+	// ListIssues List visible issues
+	// (GET /api/v1/issues)
+	ListIssues(w http.ResponseWriter, r *http.Request, params ListIssuesParams)
+	// CreateIssue Report a problem with a library Title
+	// (POST /api/v1/issues)
+	CreateIssue(w http.ResponseWriter, r *http.Request, params CreateIssueParams)
+	// GetIssue Read an issue
+	// (GET /api/v1/issues/{id})
+	GetIssue(w http.ResponseWriter, r *http.Request, id IssueID)
+	// ListIssueComments List an issue's comments, oldest first
+	// (GET /api/v1/issues/{id}/comments)
+	ListIssueComments(w http.ResponseWriter, r *http.Request, id IssueID)
+	// CreateIssueComment Comment on an issue
+	// (POST /api/v1/issues/{id}/comments)
+	CreateIssueComment(w http.ResponseWriter, r *http.Request, id IssueID, params CreateIssueCommentParams)
+	// ReopenIssue Reopen a resolved issue
+	// (POST /api/v1/issues/{id}/reopen)
+	ReopenIssue(w http.ResponseWriter, r *http.Request, id IssueID, params ReopenIssueParams)
+	// ResolveIssue Resolve an open issue
+	// (POST /api/v1/issues/{id}/resolve)
+	ResolveIssue(w http.ResponseWriter, r *http.Request, id IssueID, params ResolveIssueParams)
 	// DeleteRequestQuotaDefault Remove the configured quota for the global fallback or a built-in role and restore inheritance.
 	// (DELETE /api/v1/request-quota-defaults/{subject}/{kind})
 	DeleteRequestQuotaDefault(w http.ResponseWriter, r *http.Request, subject QuotaDefaultSubject, kind QuotaPolicyKind)
@@ -1945,6 +2469,321 @@ func (siw *ServerInterfaceWrapper) GetTVRequestTarget(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTVRequestTarget(w, r, tmdbId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIssues operation middleware
+func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIssuesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "titleId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "titleId", r.URL.Query(), &params.TitleId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "titleId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "titleId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIssues(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIssue operation middleware
+func (siw *ServerInterfaceWrapper) CreateIssue(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateIssueParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey externalRef0.IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIssue(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIssue operation middleware
+func (siw *ServerInterfaceWrapper) GetIssue(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IssueID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIssue(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIssueComments operation middleware
+func (siw *ServerInterfaceWrapper) ListIssueComments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IssueID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIssueComments(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIssueComment operation middleware
+func (siw *ServerInterfaceWrapper) CreateIssueComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IssueID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateIssueCommentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey externalRef0.IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIssueComment(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReopenIssue operation middleware
+func (siw *ServerInterfaceWrapper) ReopenIssue(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IssueID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReopenIssueParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey externalRef0.IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReopenIssue(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveIssue operation middleware
+func (siw *ServerInterfaceWrapper) ResolveIssue(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id IssueID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ResolveIssueParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey externalRef0.IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveIssue(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2847,6 +3686,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/tv", wrapper.DiscoverTV)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/movie/{tmdbId}/related/{relation}", wrapper.ListRelatedMovies)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/discover/tv/{tmdbId}/related/{relation}", wrapper.ListRelatedTV)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/issues", wrapper.ListIssues)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/issues", wrapper.CreateIssue)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/issues/{id}", wrapper.GetIssue)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/issues/{id}/comments", wrapper.ListIssueComments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/issues/{id}/comments", wrapper.CreateIssueComment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/issues/{id}/resolve", wrapper.ResolveIssue)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/issues/{id}/reopen", wrapper.ReopenIssue)
 
 	return m
 }
@@ -2857,14 +3703,178 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // webhook http.Handler returned by {Op}WebhookHandler at
 // whatever URL path they advertise to senders.
 type WebhookReceiverInterface interface {
+	// Receive a issue.commented event
+	// HandleReceiveIssueCommentedWebhook handles the POST webhook for issueCommented.
+	HandleReceiveIssueCommentedWebhook(w http.ResponseWriter, r *http.Request)
+	// Receive a issue.created event
+	// HandleReceiveIssueCreatedWebhook handles the POST webhook for issueCreated.
+	HandleReceiveIssueCreatedWebhook(w http.ResponseWriter, r *http.Request)
+	// Receive a issue.reopened event
+	// HandleReceiveIssueReopenedWebhook handles the POST webhook for issueReopened.
+	HandleReceiveIssueReopenedWebhook(w http.ResponseWriter, r *http.Request)
+	// Receive a issue.resolved event
+	// HandleReceiveIssueResolvedWebhook handles the POST webhook for issueResolved.
+	HandleReceiveIssueResolvedWebhook(w http.ResponseWriter, r *http.Request)
+	// Receive a request.approved event
+	// HandleReceiveRequestApprovedWebhook handles the POST webhook for requestApproved.
+	HandleReceiveRequestApprovedWebhook(w http.ResponseWriter, r *http.Request)
+	// Receive a request.created event
+	// HandleReceiveRequestCreatedWebhook handles the POST webhook for requestCreated.
+	HandleReceiveRequestCreatedWebhook(w http.ResponseWriter, r *http.Request)
+	// Receive a request.declined event
+	// HandleReceiveRequestDeclinedWebhook handles the POST webhook for requestDeclined.
+	HandleReceiveRequestDeclinedWebhook(w http.ResponseWriter, r *http.Request)
 	// Receive a request.fulfilment_failed event
 	// HandleReceiveRequestFulfilmentFailedWebhook handles the POST webhook for requestFulfilmentFailed.
 	HandleReceiveRequestFulfilmentFailedWebhook(w http.ResponseWriter, r *http.Request)
+	// Receive a request.withdrawn event
+	// HandleReceiveRequestWithdrawnWebhook handles the POST webhook for requestWithdrawn.
+	HandleReceiveRequestWithdrawnWebhook(w http.ResponseWriter, r *http.Request)
 }
 
 // WebhookReceiverMiddlewareFunc wraps an http.Handler with cross-
 // cutting behavior (signature verification, logging, rate limiting, ...).
 type WebhookReceiverMiddlewareFunc func(http.Handler) http.Handler
+
+// ReceiveIssueCommentedWebhookHandler returns the http.Handler for the issueCommented webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveIssueCommentedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveIssueCommentedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// ReceiveIssueCreatedWebhookHandler returns the http.Handler for the issueCreated webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveIssueCreatedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveIssueCreatedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// ReceiveIssueReopenedWebhookHandler returns the http.Handler for the issueReopened webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveIssueReopenedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveIssueReopenedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// ReceiveIssueResolvedWebhookHandler returns the http.Handler for the issueResolved webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveIssueResolvedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveIssueResolvedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// ReceiveRequestApprovedWebhookHandler returns the http.Handler for the requestApproved webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveRequestApprovedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveRequestApprovedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// ReceiveRequestCreatedWebhookHandler returns the http.Handler for the requestCreated webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveRequestCreatedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveRequestCreatedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// ReceiveRequestDeclinedWebhookHandler returns the http.Handler for the requestDeclined webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveRequestDeclinedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveRequestDeclinedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
 
 // ReceiveRequestFulfilmentFailedWebhookHandler returns the http.Handler for the requestFulfilmentFailed webhook.
 // Mount this at the URL path advertised to webhook senders. errHandler
@@ -2879,6 +3889,26 @@ func ReceiveRequestFulfilmentFailedWebhookHandler(si WebhookReceiverInterface, e
 	}
 	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		si.HandleReceiveRequestFulfilmentFailedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// ReceiveRequestWithdrawnWebhookHandler returns the http.Handler for the requestWithdrawn webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveRequestWithdrawnWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		si.HandleReceiveRequestWithdrawnWebhook(w, r)
 	})
 	for _, mw := range middlewares {
 		h = mw(h)
@@ -3240,6 +4270,450 @@ type GetTVRequestTargetdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetTVRequestTargetdefaultApplicationProblemPlusJSONResponse) VisitGetTVRequestTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIssuesRequestObject struct {
+	Params ListIssuesParams
+}
+
+type ListIssuesResponseObject interface {
+	VisitListIssuesResponse(w http.ResponseWriter) error
+}
+
+type ListIssues200JSONResponse IssuePage
+
+func (response ListIssues200JSONResponse) VisitListIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIssuesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ListIssuesdefaultApplicationProblemPlusJSONResponse) VisitListIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssueRequestObject struct {
+	Params CreateIssueParams
+	Body   *CreateIssueJSONRequestBody
+}
+
+type CreateIssueResponseObject interface {
+	VisitCreateIssueResponse(w http.ResponseWriter) error
+}
+
+type CreateIssue201ResponseHeaders struct {
+	Location string
+}
+
+type CreateIssue201JSONResponse struct {
+	Body    Issue
+	Headers CreateIssue201ResponseHeaders
+}
+
+func (response CreateIssue201JSONResponse) VisitCreateIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssue404ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateIssue404ApplicationProblemPlusJSONResponse) VisitCreateIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssue422ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response CreateIssue422ApplicationProblemPlusJSONResponse) VisitCreateIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssuedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response CreateIssuedefaultApplicationProblemPlusJSONResponse) VisitCreateIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssueRequestObject struct {
+	Id IssueID `json:"id"`
+}
+
+type GetIssueResponseObject interface {
+	VisitGetIssueResponse(w http.ResponseWriter) error
+}
+
+type GetIssue200JSONResponse Issue
+
+func (response GetIssue200JSONResponse) VisitGetIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssue404ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetIssue404ApplicationProblemPlusJSONResponse) VisitGetIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssuedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response GetIssuedefaultApplicationProblemPlusJSONResponse) VisitGetIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIssueCommentsRequestObject struct {
+	Id IssueID `json:"id"`
+}
+
+type ListIssueCommentsResponseObject interface {
+	VisitListIssueCommentsResponse(w http.ResponseWriter) error
+}
+
+type ListIssueComments200JSONResponse IssueCommentList
+
+func (response ListIssueComments200JSONResponse) VisitListIssueCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIssueComments404ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListIssueComments404ApplicationProblemPlusJSONResponse) VisitListIssueCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIssueCommentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ListIssueCommentsdefaultApplicationProblemPlusJSONResponse) VisitListIssueCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssueCommentRequestObject struct {
+	Id     IssueID `json:"id"`
+	Params CreateIssueCommentParams
+	Body   *CreateIssueCommentJSONRequestBody
+}
+
+type CreateIssueCommentResponseObject interface {
+	VisitCreateIssueCommentResponse(w http.ResponseWriter) error
+}
+
+type CreateIssueComment201JSONResponse IssueComment
+
+func (response CreateIssueComment201JSONResponse) VisitCreateIssueCommentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssueComment404ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateIssueComment404ApplicationProblemPlusJSONResponse) VisitCreateIssueCommentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssueComment422ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response CreateIssueComment422ApplicationProblemPlusJSONResponse) VisitCreateIssueCommentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateIssueCommentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response CreateIssueCommentdefaultApplicationProblemPlusJSONResponse) VisitCreateIssueCommentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenIssueRequestObject struct {
+	Id     IssueID `json:"id"`
+	Params ReopenIssueParams
+}
+
+type ReopenIssueResponseObject interface {
+	VisitReopenIssueResponse(w http.ResponseWriter) error
+}
+
+type ReopenIssue200JSONResponse Issue
+
+func (response ReopenIssue200JSONResponse) VisitReopenIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenIssue404ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenIssue404ApplicationProblemPlusJSONResponse) VisitReopenIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenIssue409ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response ReopenIssue409ApplicationProblemPlusJSONResponse) VisitReopenIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenIssuedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ReopenIssuedefaultApplicationProblemPlusJSONResponse) VisitReopenIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveIssueRequestObject struct {
+	Id     IssueID `json:"id"`
+	Params ResolveIssueParams
+}
+
+type ResolveIssueResponseObject interface {
+	VisitResolveIssueResponse(w http.ResponseWriter) error
+}
+
+type ResolveIssue200JSONResponse Issue
+
+func (response ResolveIssue200JSONResponse) VisitResolveIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveIssue404ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveIssue404ApplicationProblemPlusJSONResponse) VisitResolveIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveIssue409ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response ResolveIssue409ApplicationProblemPlusJSONResponse) VisitResolveIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveIssuedefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response ResolveIssuedefaultApplicationProblemPlusJSONResponse) VisitResolveIssueResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4561,6 +6035,27 @@ type StrictServerInterface interface {
 	// GetTVRequestTarget Resolve a discovered TV series to a request target
 	// (GET /api/v1/discover/tv/{tmdbId}/request-target)
 	GetTVRequestTarget(ctx context.Context, request GetTVRequestTargetRequestObject) (GetTVRequestTargetResponseObject, error)
+	// ListIssues List visible issues
+	// (GET /api/v1/issues)
+	ListIssues(ctx context.Context, request ListIssuesRequestObject) (ListIssuesResponseObject, error)
+	// CreateIssue Report a problem with a library Title
+	// (POST /api/v1/issues)
+	CreateIssue(ctx context.Context, request CreateIssueRequestObject) (CreateIssueResponseObject, error)
+	// GetIssue Read an issue
+	// (GET /api/v1/issues/{id})
+	GetIssue(ctx context.Context, request GetIssueRequestObject) (GetIssueResponseObject, error)
+	// ListIssueComments List an issue's comments, oldest first
+	// (GET /api/v1/issues/{id}/comments)
+	ListIssueComments(ctx context.Context, request ListIssueCommentsRequestObject) (ListIssueCommentsResponseObject, error)
+	// CreateIssueComment Comment on an issue
+	// (POST /api/v1/issues/{id}/comments)
+	CreateIssueComment(ctx context.Context, request CreateIssueCommentRequestObject) (CreateIssueCommentResponseObject, error)
+	// ReopenIssue Reopen a resolved issue
+	// (POST /api/v1/issues/{id}/reopen)
+	ReopenIssue(ctx context.Context, request ReopenIssueRequestObject) (ReopenIssueResponseObject, error)
+	// ResolveIssue Resolve an open issue
+	// (POST /api/v1/issues/{id}/resolve)
+	ResolveIssue(ctx context.Context, request ResolveIssueRequestObject) (ResolveIssueResponseObject, error)
 	// DeleteRequestQuotaDefault Remove the configured quota for the global fallback or a built-in role and restore inheritance.
 	// (DELETE /api/v1/request-quota-defaults/{subject}/{kind})
 	DeleteRequestQuotaDefault(ctx context.Context, request DeleteRequestQuotaDefaultRequestObject) (DeleteRequestQuotaDefaultResponseObject, error)
@@ -4864,6 +6359,205 @@ func (sh *strictHandler) GetTVRequestTarget(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTVRequestTargetResponseObject); ok {
 		if err := validResponse.VisitGetTVRequestTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIssues operation middleware
+func (sh *strictHandler) ListIssues(w http.ResponseWriter, r *http.Request, params ListIssuesParams) {
+	var request ListIssuesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIssues(ctx, request.(ListIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIssuesResponseObject); ok {
+		if err := validResponse.VisitListIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIssue operation middleware
+func (sh *strictHandler) CreateIssue(w http.ResponseWriter, r *http.Request, params CreateIssueParams) {
+	var request CreateIssueRequestObject
+
+	request.Params = params
+
+	var body CreateIssueJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateIssue(ctx, request.(CreateIssueRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIssue")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIssueResponseObject); ok {
+		if err := validResponse.VisitCreateIssueResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIssue operation middleware
+func (sh *strictHandler) GetIssue(w http.ResponseWriter, r *http.Request, id IssueID) {
+	var request GetIssueRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIssue(ctx, request.(GetIssueRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIssue")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIssueResponseObject); ok {
+		if err := validResponse.VisitGetIssueResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIssueComments operation middleware
+func (sh *strictHandler) ListIssueComments(w http.ResponseWriter, r *http.Request, id IssueID) {
+	var request ListIssueCommentsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIssueComments(ctx, request.(ListIssueCommentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIssueComments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIssueCommentsResponseObject); ok {
+		if err := validResponse.VisitListIssueCommentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateIssueComment operation middleware
+func (sh *strictHandler) CreateIssueComment(w http.ResponseWriter, r *http.Request, id IssueID, params CreateIssueCommentParams) {
+	var request CreateIssueCommentRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body CreateIssueCommentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateIssueComment(ctx, request.(CreateIssueCommentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateIssueComment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateIssueCommentResponseObject); ok {
+		if err := validResponse.VisitCreateIssueCommentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReopenIssue operation middleware
+func (sh *strictHandler) ReopenIssue(w http.ResponseWriter, r *http.Request, id IssueID, params ReopenIssueParams) {
+	var request ReopenIssueRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReopenIssue(ctx, request.(ReopenIssueRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReopenIssue")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReopenIssueResponseObject); ok {
+		if err := validResponse.VisitReopenIssueResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResolveIssue operation middleware
+func (sh *strictHandler) ResolveIssue(w http.ResponseWriter, r *http.Request, id IssueID, params ResolveIssueParams) {
+	var request ResolveIssueRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResolveIssue(ctx, request.(ResolveIssueRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveIssue")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResolveIssueResponseObject); ok {
+		if err := validResponse.VisitResolveIssueResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

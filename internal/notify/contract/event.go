@@ -29,6 +29,15 @@ const (
 	ProfileConflictPending = "profile.conflict_pending"
 
 	RequestFulfilmentFailed = "request.fulfilment_failed"
+	RequestCreated          = "request.created"
+	RequestApproved         = "request.approved"
+	RequestDeclined         = "request.declined"
+	RequestWithdrawn        = "request.withdrawn"
+
+	IssueCreated   = "issue.created"
+	IssueCommented = "issue.commented"
+	IssueResolved  = "issue.resolved"
+	IssueReopened  = "issue.reopened"
 )
 
 type EventType struct {
@@ -54,11 +63,19 @@ var Types = []EventType{
 	{ProfileConflictPending, "A profile database pull left local changes in conflict.", "NotificationProfileData", "profile:read", false},
 }
 
-// staged types belong to the request contract. The server lists them with
-// Types through internal/requestapi (api/openapi/p1-request-notifications.yaml);
+// staged types belong to the request and issue contracts. The server lists them
+// with Types through internal/requestapi (api/openapi/p1-request-notifications.yaml);
 // a catalog without the request contract omits them.
 var staged = []EventType{
 	{RequestFulfilmentFailed, "An approved request cannot be fulfilled until someone acts.", "NotificationRequestFulfilmentData", "request:read", false},
+	{RequestCreated, "A request is waiting for approval.", "NotificationRequestData", "request:read", false},
+	{RequestApproved, "A request was approved, by a person or automatically.", "NotificationRequestData", "request:read", false},
+	{RequestDeclined, "A request was declined.", "NotificationRequestData", "request:read", false},
+	{RequestWithdrawn, "A request was withdrawn.", "NotificationRequestData", "request:read", false},
+	{IssueCreated, "A problem with a library title was reported.", "NotificationIssueData", "issue:read", false},
+	{IssueCommented, "Someone commented on an issue.", "NotificationIssueData", "issue:read", false},
+	{IssueResolved, "An issue was resolved.", "NotificationIssueData", "issue:read", false},
+	{IssueReopened, "An issue was reopened.", "NotificationIssueData", "issue:read", false},
 }
 
 // StagedTypes lists the request contract's types, which the server adds to the

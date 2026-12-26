@@ -235,11 +235,12 @@ func TestStagedNotificationIsNotListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(stagedList.Items) != len(list.Items)+1 || string(stagedList.Items[len(list.Items)].Id) != kind.ID ||
+	// The request and issue types follow the published ones (DOM-115, DOM-117).
+	if len(stagedList.Items) != len(list.Items)+9 || string(stagedList.Items[len(list.Items)].Id) != kind.ID ||
 		stagedList.Items[len(list.Items)].Audience != "media" {
 		t.Fatalf("staged event catalog: %+v", stagedList.Items)
 	}
-	if len(stagedTemplates.Items) != len(templates.Items)+1 || stagedTemplates.Items[len(templates.Items)].EventType != kind.ID {
+	if len(stagedTemplates.Items) != len(templates.Items)+9 || stagedTemplates.Items[len(templates.Items)].EventType != kind.ID {
 		t.Fatalf("staged template catalog: %+v", stagedTemplates.Items)
 	}
 	template := notify.DefaultTemplate(kind.ID)

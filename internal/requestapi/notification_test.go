@@ -53,7 +53,7 @@ func (k *sinks) connect(owner caller, name, ownerID, filter string) {
 		fields = `,"ownerUserId":"` + ownerID + `"`
 	}
 	k.created(k.send(owner, "POST", "/api/v1/notification-targets", fmt.Sprintf(
-		`{"name":%q,"driver":"webhook","urls":["%s/%s"],"subscriptions":[{"eventPattern":"request.*"%s}]%s}`, name, k.http.URL, name, filter, fields)))
+		`{"name":%q,"driver":"webhook","urls":["%s/%s"],"subscriptions":[{"eventPattern":"request.fulfilment_failed"%s}]%s}`, name, k.http.URL, name, filter, fields)))
 }
 
 // received waits for every delivery, and checks who got the one event since the

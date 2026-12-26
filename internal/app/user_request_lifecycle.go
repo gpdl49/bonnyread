@@ -11,6 +11,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -93,6 +94,13 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 			}
 			current, err := requestRecordQuery(tx.Catalog).Where(intent.IDEQ(row.ID)).Only(ctx)
 			if err != nil {
+				return err
+			}
+			event := contract.RequestWithdrawn
+			if next == request.Declined {
+				event = contract.RequestDeclined
+			}
+			if err := publishRequestEvent(ctx, tx, event, current, p.UserID, false); err != nil {
 				return err
 			}
 			view = requestView{row: current}

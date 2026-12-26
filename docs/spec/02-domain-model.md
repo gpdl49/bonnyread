@@ -423,6 +423,22 @@ _Source: design/import.md §3.1; design/metadata-and-subtitles.md §A1; design/e
 
 **DOM-111** (MUST) A `MediaServer` row **MUST** describe one media-server connection (`kind` `plex`, `jellyfin`, `emby`, `kodi`, `subsonic`, `audiobookshelf`, `kavita`, `komga` or `stash`; name; URL; write-only credential; enabled flag). It is the single connection record used by media-server refresh (`06-import.md` IMP-078), media-server sign-in (`10-identity-and-access.md` IAM-040, `MediaServerSignInPolicy`) and media-server watchlist import lists (DOM-096). The refresh implementation per kind is registered as a provider in the notification-target registry (`12-platform.md` PLT-079). _Source: design/import.md §3.9; design/identity-api-deployment.md §3.2; D17._
 
+### 2.20 Issues
+
+**DOM-112** (MUST) An `Issue` **MUST** record one user-reported problem with a library Title: the Title (required), optionally one season entity, episode or movie item of that Title, an optional SlotDefinition, `kind` (`video`, `audio`, `subtitles`, `other`), a message (1–4000 characters), `status` (`open`, `resolved`), `reported_by`, and `resolved_by` with `resolved_at` while resolved. Its media kind is its Title's, so the `issue` scope of `10-identity-and-access.md` (kind, ownership) applies to it, including the adult opt-in (IAM-067). _Source: Seerr issues (design/identity-api-deployment.md §3.4 `issue`; analysis/seerr.md §2); new for the catalog shape._
+
+**DOM-113** (MUST) Issue status **MUST** follow `open → resolved` and `resolved → open` (reopen). Resolving and reopening **MUST** require `issue:update`; the change **MUST** record the actor and time and be audited. _Source: Seerr `issue/:id/{resolved|open}`._
+
+**DOM-114** (MUST) An `IssueComment` **MUST** belong to one Issue and record its author, a message (1–4000 characters) and its creation time. Comments **MUST** be append-only. Anyone who may read an Issue **MAY** comment on it. _Source: Seerr `IssueComment`._
+
+**DOM-115** (MUST) Creating an Issue, commenting, resolving and reopening **MUST** publish `issue.created`, `issue.commented`, `issue.resolved` and `issue.reopened` (`12-platform.md` PLT-074) in the same transaction (ARC-043). The subject is the Issue and its owner the reporter; a connection receives the event only while its owner may read the Issue. Payloads **MUST** carry ids, kind and status, never message text. _Source: Seerr ISSUE_CREATED, ISSUE_COMMENT, ISSUE_RESOLVED, ISSUE_REOPENED._
+
+**DOM-116** (MUST) Removing a Title **MUST** delete its Issues and their comments. A tombstoned or deleted season or item named by an Issue **MUST NOT** block catalog purges: the Issue keeps its Title and loses the narrower reference. _New; issues are library annotations, not catalog references (DOM-034)._
+
+**DOM-117** (MUST) Request lifecycle changes **MUST** publish `request.created` (a pending request), `request.approved` (including auto-approval), `request.declined` and `request.withdrawn` in the transaction that makes them, with the request as subject and the requester as owner; a connection receives them only while its owner may read the request. _Source: Seerr MEDIA_PENDING, MEDIA_APPROVED, MEDIA_AUTO_APPROVED, MEDIA_DECLINED; PLT-074 `request.*`._
+
+**Status (2026-12-26).** DOM-112 to DOM-117 are implemented: tables `issues` and `issue_comments`; the staged contract `api/openapi/p1-issues.yaml` (`/api/v1/issues`, comments, resolve and reopen); and the eight event types in the notification catalog, with default templates. Requesters and Viewers read only their own issues (`issue:read` own). A request withdrawn by the system, such as by Title removal or a list retraction, publishes no `request.withdrawn` event yet. Only user withdrawals do.
+
 ---
 
 ## 3. Data model

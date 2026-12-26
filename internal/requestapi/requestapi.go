@@ -15,7 +15,7 @@ import (
 
 // New is httpapi.New with the joined request contract (api/openapi/p1-staged.yaml):
 // request lifecycle, quota reads, quota and slot-right policy, TV discovery,
-// and the request event in the notification catalogs.
+// issues, and the request and issue events in the notification catalogs.
 func New(core *app.App, publicOrigin string) (http.Handler, error) {
 	return httpapi.NewWithContracts(app.StagedNotificationBackend{App: core}, publicOrigin, Contract(core))
 }
@@ -23,7 +23,7 @@ func New(core *app.App, publicOrigin string) (http.Handler, error) {
 // Contract binds every request operation to core.
 func Contract(core *app.App) httpapi.Contract {
 	return httpapi.Contract{Document: openapi.Staged, Register: func(b httpapi.Bindings) {
-		strict := wire.NewStrictHandlerWithOptions(server{requests{core}, quotas{core}, policies{core}, discovery{core}}, nil,
+		strict := wire.NewStrictHandlerWithOptions(server{requests{core}, quotas{core}, policies{core}, discovery{core}, issues{core}}, nil,
 			wire.StrictHTTPServerOptions{RequestErrorHandlerFunc: b.RequestError, ResponseErrorHandlerFunc: b.ResponseError})
 		wire.HandlerWithOptions(strict, wire.StdHTTPServerOptions{BaseRouter: b.Router, ErrorHandlerFunc: b.RequestError})
 	}}
@@ -35,6 +35,7 @@ type server struct {
 	quotas
 	policies
 	discovery
+	issues
 }
 
 var _ wire.StrictServerInterface = server{}

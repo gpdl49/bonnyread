@@ -84,8 +84,8 @@ func TestDraftContractsExtendTheLiveOne(t *testing.T) {
 	if err := merged.Validate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	// Requests (6), quota reads (2), policy (3) and discovery (8).
-	if got, want := merged.Paths.Len(), live.Paths.Len()+19; got != want {
+	// Requests (6), quota reads (2), policy (3), discovery (8) and issues (5).
+	if got, want := merged.Paths.Len(), live.Paths.Len()+24; got != want {
 		t.Fatalf("%d paths, want %d", got, want)
 	}
 	// The staged catalog lists the request event; the published one does not.
@@ -97,7 +97,7 @@ func TestDraftContractsExtendTheLiveOne(t *testing.T) {
 		t.Fatalf("event enum: staged %v, published %v", eventID(merged).Enum, eventID(live).Enum)
 	}
 	if names := eventID(merged).Extensions["x-enum-varnames"].([]any); len(names) != len(eventID(merged).Enum) ||
-		names[len(names)-1] != "NotificationEventRequestFulfilmentFailed" {
+		!slices.Contains(names, any("NotificationEventRequestFulfilmentFailed")) || names[len(names)-1] != "NotificationEventRequestWithdrawn" {
 		t.Fatalf("event varnames: %v", names)
 	}
 	if merged.Components.Schemas["NotificationRequestFulfilmentData"] == nil || live.Components.Schemas["NotificationRequestFulfilmentData"] != nil {

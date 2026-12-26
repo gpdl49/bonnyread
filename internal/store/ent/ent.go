@@ -62,6 +62,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intentscope"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
+	"github.com/gpdl49/bonnyread/internal/store/ent/issue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/issuecomment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -246,6 +248,8 @@ func checkColumn(t, c string) error {
 			intentscope.Table:              intentscope.ValidColumn,
 			ircchannel.Table:               ircchannel.ValidColumn,
 			ircnetwork.Table:               ircnetwork.ValidColumn,
+			issue.Table:                    issue.ValidColumn,
+			issuecomment.Table:             issuecomment.ValidColumn,
 			item.Table:                     item.ValidColumn,
 			itemslot.Table:                 itemslot.ValidColumn,
 			lease.Table:                    lease.ValidColumn,

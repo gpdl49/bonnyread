@@ -10,6 +10,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -75,6 +76,9 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params wire.A
 			}
 			current, err := app.approveAndFulfil(ctx, tx, row, p.UserID)
 			if err != nil {
+				return err
+			}
+			if err := publishRequestEvent(ctx, tx, contract.RequestApproved, current, p.UserID, false); err != nil {
 				return err
 			}
 			if view, err = app.requestView(ctx, tx, current); err != nil {
