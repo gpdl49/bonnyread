@@ -41,6 +41,7 @@ var requestCalls = map[string]struct{ method, path, body string }{
 	"resolveIssue":              {"POST", "/api/v1/issues/1/resolve", ""},
 	"reopenIssue":               {"POST", "/api/v1/issues/1/reopen", ""},
 	"getMyRequestQuota":         {"GET", "/api/v1/users/me/quota", ""},
+	"listMyRequestSlots":        {"GET", "/api/v1/users/me/request-slots/tv", ""},
 	"getUserRequestQuota":       {"GET", "/api/v1/users/00000000-0000-0000-0000-000000000001/quota", ""},
 	"getRequestQuotaDefault":    {"GET", "/api/v1/request-quota-defaults/global/tv", ""},
 	"putRequestQuotaDefault":    {"PUT", "/api/v1/request-quota-defaults/global/tv", `{"days":7,"limit":1}`},

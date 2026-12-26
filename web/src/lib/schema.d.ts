@@ -4435,6 +4435,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/request-slots/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the slots in which the caller may request a media kind
+         * @description The slots of one media kind whose requestableBy includes a role in which the caller holds request:create for that kind (IAM-068, IAM-069), the default slot first, then by position. autoApprove reports whether such a role is also in the slot's autoApproveFor. Library-group scope is checked when a request is created, so a listed slot can still refuse a target outside the caller's library groups. A caller without request:create for the kind gets 403.
+         */
+        get: operations["listMyRequestSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{id}/quota": {
         parameters: {
             query?: never;
@@ -9135,6 +9155,17 @@ export interface components {
             code: "request_overlap";
             /** @description The requester's overlapping requests in ascending order. Requests outside the principal's current request:read scope are left out, so the list can be empty. */
             requestIds: components["schemas"]["LocalID"][];
+        };
+        RequestSlotList: {
+            items: components["schemas"]["RequestSlot"][];
+        };
+        RequestSlot: {
+            id: string;
+            name: string;
+            /** @description Whether this is the media kind's default slot for requests. */
+            default: boolean;
+            /** @description Whether the caller's requests in this slot are approved at creation. */
+            autoApprove: boolean;
         };
         /** @description Only kinds for which the subject can create requests and the caller may read the entire aggregate are included. */
         RequestQuotas: {
@@ -16718,6 +16749,29 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Quotas"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMyRequestSlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "movie" | "tv" | "music" | "book" | "adult" | "comic";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requestable slots, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestSlotList"];
+                };
+            };
             default: components["responses"]["Problem"];
         };
     };

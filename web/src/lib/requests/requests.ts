@@ -16,6 +16,7 @@ export type TVRequestTarget = DiscoverySchema['TVRequestTarget'];
 export type MovieDiscoveryResult = DiscoverySchema['DiscoveryResult'];
 export type ExternalTarget = RequestSchema['RequestExternalTarget'];
 export type RequestKind = ExternalTarget['mediaKind'];
+export type RequestSlot = RequestSchema['RequestSlot'];
 
 /** The request operations this client uses, as the contracts define them. */
 const operations = {
@@ -27,6 +28,7 @@ const operations = {
   declineUserRequest: { path: '/api/v1/requests/{id}/decline', method: 'post', status: '200' },
   retryUserRequest: { path: '/api/v1/requests/{id}/retry', method: 'post', status: '200' },
   getMyRequestQuota: { path: '/api/v1/users/me/quota', method: 'get', status: '200' },
+  listMyRequestSlots: { path: '/api/v1/users/me/request-slots/{kind}', method: 'get', status: '200' },
   searchRequestableTV: { path: '/api/v1/discover/tv/search', method: 'get', status: '200' },
   getTVRequestTarget: { path: '/api/v1/discover/tv/{tmdbId}/request-target', method: 'get', status: '200' },
   listMovieDiscovery: { path: '/api/v1/discover/lists/movie/{list}', method: 'get', status: '200' },
@@ -84,7 +86,7 @@ export type RequestAccess = {
   quota: boolean;
   /** Find TV series in TMDb and resolve them to catalog request targets, without library:read. */
   discover: boolean;
-  /** Browse TMDb movie lists and request a movie from them. */
+  /** Browse TMDb movie lists and request a movie from them, in one of the principal's requestable slots. */
   discoverMovies: boolean;
   /** Review other principals' TV requests: list them, and approve or decline pending ones with If-Match. */
   review: boolean;
@@ -135,7 +137,7 @@ export function requestAccess(support: RequestSupport | undefined, principal: Sc
     quota: has('getMyRequestQuota'),
     // A discovered series is only useful if it can be requested from here.
     discover: has('searchRequestableTV') && has('getTVRequestTarget') && has('createUserRequest') && canDiscover(principal, 'tv'),
-    discoverMovies: has('listMovieDiscovery') && has('createUserRequest') && canDiscover(principal, 'movie'),
+    discoverMovies: has('listMovieDiscovery') && has('listMyRequestSlots') && has('createUserRequest') && canDiscover(principal, 'movie'),
     review: has('listUserRequests') && has('getUserRequest') && has('approveUserRequest') && has('declineUserRequest') && canApproveTV(principal),
     retry: has('listUserRequests') && has('getUserRequest') && has('retryUserRequest') && canApproveTV(principal)
   };
@@ -154,9 +156,6 @@ export function createRequestAPI(base: string) {
 
 /** The built-in TV slot that the first implementation marks as the default for requests (DOM-041). */
 export const tvRequestSlotId = 'tv-hd';
-
-/** The built-in movie slot, the default for movie requests (DOM-041). */
-export const movieRequestSlotId = 'movie-1080p';
 
 function newKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');

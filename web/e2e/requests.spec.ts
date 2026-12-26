@@ -20,7 +20,7 @@ function recordRequestCalls(page: Page) {
 const requestOperations = [
   'approveUserRequest', 'createUserRequest', 'declineUserRequest', 'deleteRequestQuotaDefault', 'deleteUserQuotaOverride',
   'discoverMovies', 'discoverTV', 'getMyRequestQuota', 'getRequestQuotaDefault', 'getSlotRequestRights', 'getTVRequestTarget',
-  'getUserQuotaOverride', 'getUserRequest', 'getUserRequestQuota', 'listMovieDiscovery', 'listRelatedMovies', 'listRelatedTV',
+  'getUserQuotaOverride', 'getUserRequest', 'getUserRequestQuota', 'listMovieDiscovery', 'listMyRequestSlots', 'listRelatedMovies', 'listRelatedTV',
   'listTVDiscovery', 'listUserRequests', 'putRequestQuotaDefault', 'putSlotRequestRights', 'putUserQuotaOverride', 'retryUserRequest',
   'searchRequestableTV', 'withdrawUserRequest'
 ];

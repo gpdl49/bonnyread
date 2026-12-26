@@ -123,6 +123,8 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/RequestExternalTarget/properties/mediaKind/enum":   true,
 	"#/components/schemas/NotificationRequestData/properties/mediaKind/enum": true,
 	"#/components/schemas/Issue/properties/mediaKind/enum":                   true,
+	// The slots a caller may request TV in (IAM-068).
+	"#/paths//api/v1/users/me/request-slots/{kind}/get/parameters/schema/enum": true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {

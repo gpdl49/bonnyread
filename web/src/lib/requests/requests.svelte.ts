@@ -3,13 +3,13 @@ import {
   IdempotencyKeys,
   createRequestAPI,
   noRequestAccess,
-  movieRequestSlotId,
   requestProblem,
   tvRequestSlotId,
   type ExternalTarget,
   type KindQuota,
   type RequestAccess,
   type RequestSchema,
+  type RequestSlot,
   type UserRequest
 } from './requests';
 
@@ -37,7 +37,12 @@ export type TVRequestDraft = {
 };
 
 /** The choices for a request that names a discovery result; the preset and specials are TV only. */
-export type ExternalRequestOptions = { includeSpecials?: boolean; searchOnFulfil: boolean };
+export type ExternalRequestOptions = {
+  includeSpecials?: boolean;
+  searchOnFulfil: boolean;
+  /** The slot of a movie request, from movieSlots. */
+  slotId?: string;
+};
 
 /**
  * The principal's own requests, their ETags and quotas. Every call is gated
@@ -49,6 +54,8 @@ export class RequestBook {
   loaded = $state(false);
   quota = $state<KindQuota>();
   movieQuota = $state<KindQuota>();
+  /** The slots this principal may request movies in, default first; undefined until loaded. */
+  movieSlots = $state<RequestSlot[]>();
   /** Titles of targets requested here, keyed by catalog ID, so the list can name them. */
   names = $state<Record<string, string>>({});
   quotaLoaded = $state(false);
@@ -107,6 +114,19 @@ export class RequestBook {
       this.quotaLoaded = true;
     } catch (cause) {
       this.fail(cause, 'Could not load your request quota.');
+    }
+  }
+
+  /** Loads the slots this principal may request movies in (listMyRequestSlots). */
+  async loadMovieSlots() {
+    if (!this.access.discoverMovies) return;
+    try {
+      const { data } = await settle(this.api.GET('/api/v1/users/me/request-slots/{kind}', {
+        params: { path: { kind: 'movie' } }, signal: this.requests.signal
+      }));
+      this.movieSlots = data.items;
+    } catch (cause) {
+      this.fail(cause, 'Could not load the slots you can request movies in.');
     }
   }
 
@@ -240,13 +260,14 @@ export class RequestBook {
    */
   async createExternal(target: ExternalTarget, title: string, options: ExternalRequestOptions) {
     if (!this.access.create || this.busy) return undefined;
+    if (target.mediaKind === 'movie' && !options.slotId) return { ok: false, message: 'Choose a slot for the movie.' };
     const action = `create:${target.provider}:${target.mediaKind}:${target.id}`;
     this.busy = action;
     this.error = '';
     this.notice = '';
     this.overlap = [];
     const body: RequestSchema['CreateUserRequest'] = target.mediaKind === 'movie'
-      ? { target, slotId: movieRequestSlotId, searchOnFulfil: options.searchOnFulfil }
+      ? { target, slotId: options.slotId!, searchOnFulfil: options.searchOnFulfil }
       : {
           target, slotId: tvRequestSlotId, preset: 'all',
           includeSpecials: options.includeSpecials ?? false, searchOnFulfil: options.searchOnFulfil

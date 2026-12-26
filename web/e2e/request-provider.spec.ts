@@ -35,9 +35,13 @@ test('a series outside the library and a movie are requested by TMDb id', async 
 
   const movies = region(page, 'Find movies to request');
   await movies.getByRole('button', { name: 'Show movies' }).click();
+  // The slot comes from the principal's requestable slots, default first.
+  const slot = movies.getByLabel('Movie slot');
+  await expect(slot).toHaveValue('movie-1080p');
+  await slot.selectOption('movie-2160p');
   await movies.getByRole('button', { name: 'Request Paper Lighthouse (2023)' }).click();
   await expect(movies.getByRole('status')).toHaveText('Paper Lighthouse (2023): Request submitted for approval.');
-  expect(fake.createBodies[1]).toEqual({ target: { provider: 'tmdb', id: '42', mediaKind: 'movie' }, slotId: 'movie-1080p', searchOnFulfil: true });
+  expect(fake.createBodies[1]).toEqual({ target: { provider: 'tmdb', id: '42', mediaKind: 'movie' }, slotId: 'movie-2160p', searchOnFulfil: true });
   const row = mine.getByRole('listitem').filter({ hasText: 'Paper Lighthouse (2023)' });
   await expect(row.getByText('1 movie ·')).toBeVisible();
 
