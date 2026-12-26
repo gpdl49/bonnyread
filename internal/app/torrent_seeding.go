@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -189,6 +190,18 @@ func (work attempt) recordTorrentClock(ctx context.Context, row *ent.Download, o
 		updated, err = update.Save(ctx)
 		return err
 	})
+	if err == nil {
+		// Progress is observation state: peers and streams learn it
+		// ephemerally, never through the change log (PLT-071).
+		observation := observationOf(observed)
+		if perr := work.app.store.PublishEphemeral(ctx, "activity", downloadProgressKind, map[string]any{
+			"type": downloadProgressKind, "resource": "download", "id": row.ID, "observedAt": now,
+			"state": observation.State, "progress": observation.Progress, "ratio": observation.Ratio,
+			"seeds": observation.Seeds, "peers": observation.Peers,
+		}); perr != nil {
+			slog.DebugContext(ctx, "Could not publish download progress", "download", row.ID, "error", perr)
+		}
+	}
 	return updated, err
 }
 

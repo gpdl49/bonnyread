@@ -154,6 +154,12 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 	if !send("retry: 3000\n\n") || (reset && !send("id: %s\nevent: reset\ndata: {\"type\":\"reset\"}\n\n", cursor)) {
 		return nil
 	}
+	var ephemeral <-chan Event
+	if source, ok := s.backend.(EphemeralSource); ok {
+		var stop func()
+		ephemeral, stop = source.SubscribeEphemeral()
+		defer stop()
+	}
 	poll := time.NewTicker(s.poll)
 	defer poll.Stop()
 	heartbeat := time.NewTicker(s.heartbeat)
@@ -251,6 +257,10 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 				waiting = false
 			case <-changed:
 				waiting = false
+			case event := <-ephemeral:
+				if !s.sendEphemeral(info, event, send) {
+					return nil
+				}
 			case <-heartbeat.C:
 				if !s.heartbeatFrame(info, send) {
 					return nil
@@ -259,6 +269,36 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 		}
 	}
 	return nil
+}
+
+// sendEphemeral writes an ephemeral change the principal may see, with no
+// SSE id (PLT-071). It reports false when the stream should end.
+func (s eventStream) sendEphemeral(info requestInfo, event Event, send func(string, ...any) bool) bool {
+	if s.topics != nil && !s.topics[event.Topic] {
+		return true
+	}
+	if event.Permission != "" && !info.principal.Can(event.Permission) {
+		return true
+	}
+	switch event.Type {
+	case "download.progress", "job.progress", "resync":
+	default:
+		return true
+	}
+	if scoped, ok := s.backend.(EventScope); ok {
+		visible, err := scoped.EventVisible(s.ctx, info.principal, event)
+		if err != nil {
+			return false
+		}
+		if !visible {
+			return true
+		}
+	}
+	var payload bytes.Buffer
+	if err := json.Compact(&payload, event.Data); err != nil {
+		return true
+	}
+	return send("event: %s\ndata: %s\n\n", event.Type, payload.Bytes())
 }
 
 // heartbeatFrame re-resolves the stream's credential, so a revoked session or

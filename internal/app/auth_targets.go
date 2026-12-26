@@ -229,7 +229,7 @@ func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, e
 	if isScanEvent(event.Type) {
 		return app.scanEventVisible(ctx, principal, event)
 	}
-	if event.Type != "resource.changed" {
+	if event.Type != "resource.changed" && event.Type != downloadProgressKind {
 		return true, nil
 	}
 	var change struct {

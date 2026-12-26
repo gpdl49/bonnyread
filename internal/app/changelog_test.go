@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ func TestChangeAudienceRules(t *testing.T) {
 		{"resource.changed", `{"resource":"download"}`, "activity:read", "movie"},
 		{"resource.changed", `{"resource":"tv_download"}`, "activity:read", "tv"},
 		{"resource.changed", `{"resource":"item"}`, "library:read", "movie"},
+		{downloadProgressKind, `{"resource":"download"}`, "activity:read", "movie"},
 		{"library.scan_completed", `{}`, "library:read", "movie"},
 		{"resource.changed", `{"resource":"other"}`, "", ""},
 		{"job", `{}`, "", ""},
@@ -122,3 +125,50 @@ func TestPlatformChangeLogResumeAndLag(t *testing.T) {
 }
 
 type eventCheck struct{ cursor, permission string }
+
+// TestPlatformReadinessAndEphemeralProgress checks readiness (ARC-031,
+// PLT-095, PLT-026 step 1) and that ephemeral download progress reaches
+// streams with its audience permission (PLT-071).
+func TestPlatformReadinessAndEphemeralProgress(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+		defer cancel()
+		config := rootFolderTestConfig(t, false)
+		config.Database, config.NodeID = database, "ready-a"
+		node := openTestApp(t, config)
+		if err := node.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = node.Stop(stop)
+		}()
+		// On PostgreSQL the node is ready once its LISTEN session subscribes.
+		waitUntil(t, ctx, func() bool { return node.Ready(ctx) == nil })
+		if database.IsPostgres() != node.store.ListenerSubscribed() {
+			t.Fatalf("ready with listener subscribed = %v", node.store.ListenerSubscribed())
+		}
+
+		events, stop := node.SubscribeEphemeral()
+		defer stop()
+		if err := node.store.PublishEphemeral(ctx, "activity", downloadProgressKind, map[string]any{
+			"type": downloadProgressKind, "resource": "download", "id": "d1", "progress": 0.5,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case event := <-events:
+			if event.Type != downloadProgressKind || event.Topic != "activity" || event.Permission != "activity:read" || event.Cursor != "" {
+				t.Fatalf("event = %+v", event)
+			}
+		case <-ctx.Done():
+			t.Fatal("no ephemeral event")
+		}
+
+		node.Drain()
+		if err := node.Ready(ctx); !errors.Is(err, errDraining) {
+			t.Fatalf("draining node ready: %v", err)
+		}
+	})
+}

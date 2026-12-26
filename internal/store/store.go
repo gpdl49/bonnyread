@@ -39,7 +39,8 @@ type Store struct {
 	// pass one (PLT-067). Set before workers start.
 	Audience func(topic, kind string, payload json.RawMessage) *Audience
 
-	bells doorbells
+	bells     doorbells
+	ephemeral ephemeralHub
 }
 
 // State holds the database and its shutdown and snapshot operations.

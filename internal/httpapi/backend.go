@@ -111,6 +111,15 @@ type EventLog interface {
 	EventsChanged() <-chan struct{}
 }
 
+// EphemeralSource is the stream of changes a backend does not write to the
+// change log, such as download progress (PLT-071). Streams send them
+// without an SSE id, so they never move a client's resume position, and
+// drop them while catching up: clients refetch current state on reconnect.
+// A change too large to carry has Type "resync" and names its Topic.
+type EphemeralSource interface {
+	SubscribeEphemeral() (<-chan Event, func())
+}
+
 type Backend interface {
 	Login(context.Context, string, string) (LoginSession, error)
 	// LoginTOTP completes a TOTP challenge with a code or a recovery code.

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -152,6 +153,9 @@ type App struct {
 	node     *node.Registry
 	nodeStop context.CancelFunc
 	nodeDone chan struct{}
+
+	draining atomic.Bool
+	started  atomic.Bool
 
 	scheduler     *schedule.Scheduler
 	schedulerOnce sync.Once
@@ -325,6 +329,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 }
 
 func (app *App) Start(ctx context.Context) error {
+	defer app.started.Store(true)
 	if err := app.markRunning(); err != nil {
 		return fmt.Errorf("write unclean-shutdown marker: %w", err)
 	}
@@ -379,9 +384,31 @@ func (app *App) Close() error {
 	return errors.Join(err, app.store.Close())
 }
 
+// Ready reports whether this node can serve (ARC-031, PLT-095): the
+// database answers, the node is not draining and, on PostgreSQL, the LISTEN
+// session is subscribed once the node has started. Domain health never
+// affects it.
 func (app *App) Ready(ctx context.Context) error {
-	return app.store.State.DB.PingContext(ctx)
+	if app.draining.Load() {
+		return errDraining
+	}
+	if err := app.store.State.DB.PingContext(ctx); err != nil {
+		return err
+	}
+	if app.store.IsPostgres() && app.started.Load() && !app.store.ListenerSubscribed() {
+		return errListenerDown
+	}
+	return nil
 }
+
+var (
+	errDraining     = errors.New("node is draining")
+	errListenerDown = errors.New("PostgreSQL LISTEN session is not subscribed")
+)
+
+// Drain makes Ready fail so load balancers stop routing to this node before
+// it stops (PLT-026 step 1).
+func (app *App) Drain() { app.draining.Store(true) }
 
 func (app *App) Backup(ctx context.Context, path string) error {
 	app.rootMu.RLock()

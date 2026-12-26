@@ -136,3 +136,82 @@ func TestEventStreamRejectsMalformedCursor(t *testing.T) {
 		}
 	}
 }
+
+// ephemeralBackend adds an EphemeralSource to cursorBackend (PLT-071).
+type ephemeralBackend struct {
+	*cursorBackend
+	events     chan Event
+	subscribed chan struct{}
+	stopped    chan struct{}
+}
+
+func (b *ephemeralBackend) SubscribeEphemeral() (<-chan Event, func()) {
+	close(b.subscribed)
+	return b.events, func() { close(b.stopped) }
+}
+
+func TestEventStreamDeliversEphemeralChangesWithoutIDs(t *testing.T) {
+	const first = "7500000000000000000042"
+	b := &ephemeralBackend{
+		cursorBackend: &cursorBackend{fakeBackend: &fakeBackend{}, changed: make(chan struct{}), log: []Event{
+			{Cursor: first, Topic: "jobs", Type: "job", Data: []byte(`{}`)},
+		}},
+		events: make(chan Event, 8), subscribed: make(chan struct{}), stopped: make(chan struct{}),
+	}
+	h, err := newHandler(b, testOrigin, time.Hour, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	r, _ := http.NewRequestWithContext(ctx, "GET", ts.URL+"/api/v1/events", nil)
+	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: "session-token"})
+	resp, err := ts.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := bufio.NewReader(resp.Body)
+	frame := func() string {
+		t.Helper()
+		var result strings.Builder
+		for {
+			line, err := reader.ReadString('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			if line == "\n" {
+				return result.String()
+			}
+			result.WriteString(line)
+		}
+	}
+	if got := frame(); got != "retry: 3000\n" {
+		t.Fatalf("initial frame %q", got)
+	}
+	<-b.subscribed
+	// Skipped: a permission the viewer lacks, and a type streams do not carry.
+	b.events <- Event{Type: "download.progress", Topic: "activity", Data: []byte(`{"id":"hidden"}`), Permission: "activity:read"}
+	b.events <- Event{Type: "debug.noise", Topic: "activity", Data: []byte(`{}`)}
+	b.events <- Event{Type: "download.progress", Topic: "activity", Data: []byte(`{ "id": "d1", "progress": 0.5 }`), Permission: "library:read"}
+	if got := frame(); got != "event: download.progress\ndata: {\"id\":\"d1\",\"progress\":0.5}\n" {
+		t.Fatalf("ephemeral frame %q", got)
+	}
+	b.events <- Event{Type: "resync", Topic: "activity", Data: []byte(`{"type":"resync","topic":"activity"}`)}
+	if got := frame(); got != "event: resync\ndata: {\"type\":\"resync\",\"topic\":\"activity\"}\n" {
+		t.Fatalf("resync frame %q", got)
+	}
+	// Logged changes keep their cursors alongside ephemeral ones.
+	b.append(Event{Cursor: "7510000000000000000040", Topic: "jobs", Type: "job", Data: []byte(`{"n":1}`)})
+	if got := frame(); got != "id: 7510000000000000000040\nevent: job\ndata: {\"n\":1}\n" {
+		t.Fatalf("logged frame %q", got)
+	}
+	_ = resp.Body.Close()
+	cancel()
+	select {
+	case <-b.stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stream did not end its ephemeral subscription")
+	}
+}
