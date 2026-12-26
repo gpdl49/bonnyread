@@ -128,7 +128,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, sourc
 		_, err := tx.Catalog.PendingGrab.Delete().Where(pendinggrab.ItemIDEQ(movie.ID), pendinggrab.SlotEQ(slot)).Exec(ctx)
 		return result, err
 	}
-	policy, err := loadDelayPolicy(ctx, tx.Catalog, slot)
+	policy, err := loadDelayPolicy(ctx, tx.Catalog, slot, eval.profile)
 	if err != nil {
 		return result, err
 	}

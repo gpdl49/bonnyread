@@ -10762,12 +10762,16 @@ components:
       allOf:
         - $ref: '#/components/schemas/QualityProfileInput'
         - type: object
-          required: [id, version, origin, mediaKind, family, slots, createdAt, updatedAt]
+          required: [id, version, origin, mediaKind, family, slots, delayProfileId, createdAt, updatedAt]
           properties:
             id: {type: integer, format: int64}
             version: {type: integer, minimum: 1}
             origin: {type: string, enum: [local, upstream, detached], x-enum-varnames: [QualityProfileOriginLocal, QualityProfileOriginUpstream, QualityProfileOriginDetached], description: 'Local, or materialised from a linked profile database (07-profiles.md §3.16). Upstream and detached profiles are named <database short name>/<name>, are read-only here and are edited under Profile databases.'}
             profileEntityId: {type: integer, format: int64, description: 'The PCD entity a materialised profile comes from; absent for local profiles.'}
+            delayProfileId:
+              type: [integer, 'null']
+              format: int64
+              description: The delay profile attached to this quality profile, used when the slot has no delay profile of its own. Set from the profile database's extension schema.
             mediaKind: {type: string, description: 'Always `movie` in this release.'}
             family: {type: string, enum: [video]}
             slots:
@@ -11953,13 +11957,26 @@ components:
       allOf:
         - $ref: '#/components/schemas/DelayProfileInput'
         - type: object
-          required: [id, version, slots, createdAt, updatedAt]
+          required: [id, version, slots, ddlDelaySeconds, tags, appliesToSlots, createdAt, updatedAt]
           properties:
             id: {type: integer, format: int64}
             version: {type: integer, minimum: 1}
             slots:
               type: array
               description: Movie slots that use this delay profile.
+              items: {type: string}
+            ddlDelaySeconds:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Delay for direct downloads. Stored for when bonnyread downloads them.
+            tags:
+              type: array
+              description: Tags of a materialised delay profile. Not used to choose a delay yet.
+              items: {type: string}
+            appliesToSlots:
+              type: array
+              description: Version slots this delay profile is limited to when a quality profile's delay applies; empty means every slot.
               items: {type: string}
             createdAt: {type: string, format: date-time}
             updatedAt: {type: string, format: date-time}

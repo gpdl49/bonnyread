@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
@@ -229,6 +230,63 @@ func (_u *DelayProfileUpdate) SetNillableOnlyProtocol(v *bool) *DelayProfileUpda
 	return _u
 }
 
+// SetDdlDelaySeconds sets the "ddl_delay_seconds" field.
+func (_u *DelayProfileUpdate) SetDdlDelaySeconds(v int64) *DelayProfileUpdate {
+	_u.mutation.ResetDdlDelaySeconds()
+	_u.mutation.SetDdlDelaySeconds(v)
+	return _u
+}
+
+// SetNillableDdlDelaySeconds sets the "ddl_delay_seconds" field if the given value is not nil.
+func (_u *DelayProfileUpdate) SetNillableDdlDelaySeconds(v *int64) *DelayProfileUpdate {
+	if v != nil {
+		_u.SetDdlDelaySeconds(*v)
+	}
+	return _u
+}
+
+// AddDdlDelaySeconds adds value to the "ddl_delay_seconds" field.
+func (_u *DelayProfileUpdate) AddDdlDelaySeconds(v int64) *DelayProfileUpdate {
+	_u.mutation.AddDdlDelaySeconds(v)
+	return _u
+}
+
+// SetTags sets the "tags" field.
+func (_u *DelayProfileUpdate) SetTags(v []string) *DelayProfileUpdate {
+	_u.mutation.SetTags(v)
+	return _u
+}
+
+// AppendTags appends value to the "tags" field.
+func (_u *DelayProfileUpdate) AppendTags(v []string) *DelayProfileUpdate {
+	_u.mutation.AppendTags(v)
+	return _u
+}
+
+// ClearTags clears the value of the "tags" field.
+func (_u *DelayProfileUpdate) ClearTags() *DelayProfileUpdate {
+	_u.mutation.ClearTags()
+	return _u
+}
+
+// SetSlots sets the "slots" field.
+func (_u *DelayProfileUpdate) SetSlots(v []string) *DelayProfileUpdate {
+	_u.mutation.SetSlots(v)
+	return _u
+}
+
+// AppendSlots appends value to the "slots" field.
+func (_u *DelayProfileUpdate) AppendSlots(v []string) *DelayProfileUpdate {
+	_u.mutation.AppendSlots(v)
+	return _u
+}
+
+// ClearSlots clears the value of the "slots" field.
+func (_u *DelayProfileUpdate) ClearSlots() *DelayProfileUpdate {
+	_u.mutation.ClearSlots()
+	return _u
+}
+
 // Mutation returns the DelayProfileMutation object of the builder.
 func (_u *DelayProfileUpdate) Mutation() *DelayProfileMutation {
 	return _u.mutation
@@ -302,6 +360,11 @@ func (_u *DelayProfileUpdate) check() error {
 			return &ValidationError{Name: "origin", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.origin": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.DdlDelaySeconds(); ok {
+		if err := delayprofile.DdlDelaySecondsValidator(v); err != nil {
+			return &ValidationError{Name: "ddl_delay_seconds", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.ddl_delay_seconds": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -370,6 +433,34 @@ func (_u *DelayProfileUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.OnlyProtocol(); ok {
 		_spec.SetField(delayprofile.FieldOnlyProtocol, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DdlDelaySeconds(); ok {
+		_spec.SetField(delayprofile.FieldDdlDelaySeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDdlDelaySeconds(); ok {
+		_spec.AddField(delayprofile.FieldDdlDelaySeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Tags(); ok {
+		_spec.SetField(delayprofile.FieldTags, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTags(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, delayprofile.FieldTags, value)
+		})
+	}
+	if _u.mutation.TagsCleared() {
+		_spec.ClearField(delayprofile.FieldTags, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.Slots(); ok {
+		_spec.SetField(delayprofile.FieldSlots, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedSlots(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, delayprofile.FieldSlots, value)
+		})
+	}
+	if _u.mutation.SlotsCleared() {
+		_spec.ClearField(delayprofile.FieldSlots, field.TypeJSON)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -592,6 +683,63 @@ func (_u *DelayProfileUpdateOne) SetNillableOnlyProtocol(v *bool) *DelayProfileU
 	return _u
 }
 
+// SetDdlDelaySeconds sets the "ddl_delay_seconds" field.
+func (_u *DelayProfileUpdateOne) SetDdlDelaySeconds(v int64) *DelayProfileUpdateOne {
+	_u.mutation.ResetDdlDelaySeconds()
+	_u.mutation.SetDdlDelaySeconds(v)
+	return _u
+}
+
+// SetNillableDdlDelaySeconds sets the "ddl_delay_seconds" field if the given value is not nil.
+func (_u *DelayProfileUpdateOne) SetNillableDdlDelaySeconds(v *int64) *DelayProfileUpdateOne {
+	if v != nil {
+		_u.SetDdlDelaySeconds(*v)
+	}
+	return _u
+}
+
+// AddDdlDelaySeconds adds value to the "ddl_delay_seconds" field.
+func (_u *DelayProfileUpdateOne) AddDdlDelaySeconds(v int64) *DelayProfileUpdateOne {
+	_u.mutation.AddDdlDelaySeconds(v)
+	return _u
+}
+
+// SetTags sets the "tags" field.
+func (_u *DelayProfileUpdateOne) SetTags(v []string) *DelayProfileUpdateOne {
+	_u.mutation.SetTags(v)
+	return _u
+}
+
+// AppendTags appends value to the "tags" field.
+func (_u *DelayProfileUpdateOne) AppendTags(v []string) *DelayProfileUpdateOne {
+	_u.mutation.AppendTags(v)
+	return _u
+}
+
+// ClearTags clears the value of the "tags" field.
+func (_u *DelayProfileUpdateOne) ClearTags() *DelayProfileUpdateOne {
+	_u.mutation.ClearTags()
+	return _u
+}
+
+// SetSlots sets the "slots" field.
+func (_u *DelayProfileUpdateOne) SetSlots(v []string) *DelayProfileUpdateOne {
+	_u.mutation.SetSlots(v)
+	return _u
+}
+
+// AppendSlots appends value to the "slots" field.
+func (_u *DelayProfileUpdateOne) AppendSlots(v []string) *DelayProfileUpdateOne {
+	_u.mutation.AppendSlots(v)
+	return _u
+}
+
+// ClearSlots clears the value of the "slots" field.
+func (_u *DelayProfileUpdateOne) ClearSlots() *DelayProfileUpdateOne {
+	_u.mutation.ClearSlots()
+	return _u
+}
+
 // Mutation returns the DelayProfileMutation object of the builder.
 func (_u *DelayProfileUpdateOne) Mutation() *DelayProfileMutation {
 	return _u.mutation
@@ -676,6 +824,11 @@ func (_u *DelayProfileUpdateOne) check() error {
 	if v, ok := _u.mutation.Origin(); ok {
 		if err := delayprofile.OriginValidator(v); err != nil {
 			return &ValidationError{Name: "origin", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.origin": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.DdlDelaySeconds(); ok {
+		if err := delayprofile.DdlDelaySecondsValidator(v); err != nil {
+			return &ValidationError{Name: "ddl_delay_seconds", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.ddl_delay_seconds": %w`, err)}
 		}
 	}
 	return nil
@@ -763,6 +916,34 @@ func (_u *DelayProfileUpdateOne) sqlSave(ctx context.Context) (_node *DelayProfi
 	}
 	if value, ok := _u.mutation.OnlyProtocol(); ok {
 		_spec.SetField(delayprofile.FieldOnlyProtocol, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DdlDelaySeconds(); ok {
+		_spec.SetField(delayprofile.FieldDdlDelaySeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDdlDelaySeconds(); ok {
+		_spec.AddField(delayprofile.FieldDdlDelaySeconds, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Tags(); ok {
+		_spec.SetField(delayprofile.FieldTags, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedTags(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, delayprofile.FieldTags, value)
+		})
+	}
+	if _u.mutation.TagsCleared() {
+		_spec.ClearField(delayprofile.FieldTags, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.Slots(); ok {
+		_spec.SetField(delayprofile.FieldSlots, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedSlots(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, delayprofile.FieldSlots, value)
+		})
+	}
+	if _u.mutation.SlotsCleared() {
+		_spec.ClearField(delayprofile.FieldSlots, field.TypeJSON)
 	}
 	_node = &DelayProfile{config: _u.config}
 	_spec.Assign = _node.assignValues

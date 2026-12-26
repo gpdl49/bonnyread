@@ -48,9 +48,16 @@ type EmitNames func(id int64) (string, bool)
 var kindOrder = []merge.Aggregate{merge.AggregateRegex, merge.AggregateCustomFormat, merge.AggregateDelayProfile, merge.AggregateQualityProfile,
 	merge.AggregateNaming, merge.AggregateMediaSettings, merge.AggregateQualitySize}
 
+// EmitTarget describes the database an op file is for.
+type EmitTarget struct {
+	// Extension reports that its manifest declares the extension schema.
+	// Only then are bx_ statements written (PRF-068).
+	Extension bool
+}
+
 // EmitOps returns the op file for changes. title is recorded in the header.
-func EmitOps(title string, changes []EmitChange, names EmitNames) ([]byte, error) {
-	e := &emitter{names: names}
+func EmitOps(title string, changes []EmitChange, names EmitNames, target EmitTarget) ([]byte, error) {
+	e := &emitter{names: names, extension: target.Extension}
 	var renames, creates, updates, deletes [][]string
 	order := func(kind merge.Aggregate) int { return slices.Index(kindOrder, kind) }
 	sorted := slices.Clone(changes)
@@ -90,7 +97,8 @@ func EmitOps(title string, changes []EmitChange, names EmitNames) ([]byte, error
 			}
 			creates = append(creates, stmts)
 		case c.After == nil:
-			deletes = append([][]string{{fmt.Sprintf("DELETE FROM %s WHERE name = %s;", table, lit(docText(c.Before, nil, "name")))}}, deletes...)
+			stmts := append(e.dropExtension(c.Kind, c.Before), fmt.Sprintf("DELETE FROM %s WHERE name = %s;", table, lit(docText(c.Before, nil, "name"))))
+			deletes = append([][]string{stmts}, deletes...)
 		default:
 			oldName, newName := docText(c.Before, nil, "name"), docText(c.After, nil, "name")
 			if oldName != newName {
@@ -177,7 +185,10 @@ func tagTable(kind merge.Aggregate) (table, column string) {
 	return "", ""
 }
 
-type emitter struct{ names EmitNames }
+type emitter struct {
+	names     EmitNames
+	extension bool
+}
 
 // ---- values ----
 
@@ -297,9 +308,6 @@ func (e *emitter) create(kind merge.Aggregate, doc map[string]merge.Value) ([]st
 			out = append(out, stmt)
 		}
 	case merge.AggregateQualityProfile:
-		if err := upstreamProfile(doc); err != nil {
-			return nil, err
-		}
 		increment := decodeValue(doc["upgrade_score_increment"])
 		if increment == nil {
 			increment = json.Number("1")
@@ -324,6 +332,11 @@ func (e *emitter) create(kind merge.Aggregate, doc map[string]merge.Value) ([]st
 			}
 			out = append(out, stmt...)
 		}
+		link, err := e.delayLink(name, merge.Absent, doc["delay_profile"])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, link...)
 	case merge.AggregateDelayProfile:
 		cols, err := delayColumns(doc)
 		if err != nil {
@@ -331,9 +344,18 @@ func (e *emitter) create(kind merge.Aggregate, doc map[string]merge.Value) ([]st
 		}
 		out = append(out, fmt.Sprintf("INSERT INTO delay_profiles (name, preferred_protocol, usenet_delay, torrent_delay, bypass_if_highest_quality, bypass_if_above_custom_format_score, minimum_custom_format_score) VALUES (%s, %s);",
 			lit(name), strings.Join(cols, ", ")))
+		ext, err := e.delayExtension(name, nil, doc)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ext...)
 	}
 	for _, tag := range slices.Sorted(maps.Keys(keyed(doc, "tags"))) {
-		out = append(out, e.tag(kind, name, tag, true)...)
+		stmts, err := e.tag(kind, name, tag, true)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, stmts...)
 	}
 	return out, nil
 }
@@ -345,18 +367,24 @@ func numberOr(v merge.Value) string {
 	return "0"
 }
 
-func (e *emitter) tag(kind merge.Aggregate, owner, tag string, add bool) []string {
+func (e *emitter) tag(kind merge.Aggregate, owner, tag string, add bool) ([]string, error) {
 	table, column := tagTable(kind)
+	if kind == merge.AggregateDelayProfile {
+		if !e.extension {
+			return nil, needsExtension("a delay profile's tags")
+		}
+		table, column = "bx_delay_profile_tags", "delay_profile_name"
+	}
 	if table == "" {
-		return nil
+		return nil, nil
 	}
 	if !add {
-		return []string{fmt.Sprintf("DELETE FROM %s WHERE %s = %s AND tag_name = %s;", table, column, lit(owner), lit(tag))}
+		return []string{fmt.Sprintf("DELETE FROM %s WHERE %s = %s AND tag_name = %s;", table, column, lit(owner), lit(tag))}, nil
 	}
 	return []string{
 		fmt.Sprintf("INSERT OR IGNORE INTO tags (name) VALUES (%s);", lit(tag)),
 		fmt.Sprintf("INSERT OR IGNORE INTO %s (%s, tag_name) VALUES (%s, %s);", table, column, lit(owner), lit(tag)),
-	}
+	}, nil
 }
 
 var enumConditions = map[string][2]string{
@@ -604,9 +632,19 @@ func (e *emitter) update(kind merge.Aggregate, name string, before, after map[st
 				out = append(out, stmt)
 			}
 		}
-	case merge.AggregateQualityProfile:
-		if err := upstreamProfile(after); err != nil {
+	case merge.AggregateDelayProfile:
+		ext, err := e.delayExtension(name, before, after)
+		if err != nil {
 			return nil, err
+		}
+		out = append(out, ext...)
+	case merge.AggregateQualityProfile:
+		if before["delay_profile"] != after["delay_profile"] {
+			link, err := e.delayLink(name, before["delay_profile"], after["delay_profile"])
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, link...)
 		}
 		if before["items"] != after["items"] {
 			out = append(out, fmt.Sprintf("DELETE FROM quality_profile_qualities WHERE quality_profile_name = %s;", lit(name)),
@@ -640,19 +678,14 @@ func (e *emitter) update(kind merge.Aggregate, name string, before, after map[st
 	b, a := keyed(before, "tags"), keyed(after, "tags")
 	for _, tag := range unionKeys(b, a) {
 		if b[tag].IsAbsent() != a[tag].IsAbsent() {
-			out = append(out, e.tag(kind, name, tag, !a[tag].IsAbsent())...)
+			stmts, err := e.tag(kind, name, tag, !a[tag].IsAbsent())
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, stmts...)
 		}
 	}
 	return out, nil
-}
-
-// upstreamProfile rejects profile fields that only the extension schema can
-// express (PRF-069, PRF-071).
-func upstreamProfile(doc map[string]merge.Value) error {
-	if v := decodeValue(doc["delay_profile"]); v != nil {
-		return fmt.Errorf("%w: a profile's delay profile needs the extension schema", ErrNotPublishable)
-	}
-	return nil
 }
 
 // ErrReplayMismatch reports an emitted op whose replay does not yield the
@@ -688,7 +721,7 @@ func VerifyReplay(p *Prepared, ids map[Key]int64, want map[int64]map[string]merg
 			continue
 		}
 		for _, path := range unionKeys(expected, doc) {
-			if expected[path] == doc[path] || created[id] && expected[path].IsAbsent() {
+			if expected[path] == doc[path] || created[id] && expected[path].IsAbsent() || unset(path, expected[path], doc[path]) {
 				continue
 			}
 			diffs = append(diffs, fmt.Sprintf("%s %q %s: replay %s, intended %s", d.Kind, d.Name, path, doc[path], expected[path]))
@@ -708,18 +741,33 @@ func VerifyReplay(p *Prepared, ids map[Key]int64, want map[int64]map[string]merg
 	return nil
 }
 
+// unset reports that a removed delay setting, kept as null in the intended
+// doc, replays as no row at all.
+func unset(path string, expected, replayed merge.Value) bool {
+	return (path == "delay_profile" || path == "delay_seconds") && replayed.IsAbsent() && decodeValue(expected) == nil
+}
+
 // PublishSchemaSpec is the schema dependency a first publish declares
 // (PRF-063): the upstream schema bonnyread targets.
 const PublishSchemaSpec = "^1.1.0"
 
+// PublishExtensionSpec is the extension schema dependency a first publish
+// declares when something it publishes needs it (PRF-063, PRF-071).
+const PublishExtensionSpec = "^0.1.0"
+
 // InitialFiles is the tree of a first publish (PRF-063): pcd.json with the
 // schema dependency, ops/0.initial.sql and README.md. schemaURL is the
-// upstream schema repository; tests pass a local one.
-func InitialFiles(name, schemaURL string, op []byte) (map[string][]byte, error) {
+// upstream schema repository; tests pass a local one. extensionURL is the
+// extension schema repository, or empty to stay Profilarr-compatible.
+func InitialFiles(name, schemaURL, extensionURL string, op []byte) (map[string][]byte, error) {
+	dependencies := map[string]string{schemaURL: PublishSchemaSpec}
+	if extensionURL != "" {
+		dependencies[extensionURL] = PublishExtensionSpec
+	}
 	manifest, err := json.MarshalIndent(map[string]any{
 		"name": name, "version": "1.0.0",
 		"description":  "Profiles published by bonnyread.",
-		"dependencies": map[string]string{schemaURL: PublishSchemaSpec},
+		"dependencies": dependencies,
 		"profilarr":    map[string]string{"minimum_version": "2.0.0"},
 	}, "", "  ")
 	if err != nil {

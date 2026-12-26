@@ -563,7 +563,8 @@ func qualityProfileBody(ctx context.Context, client *ent.Client, row *ent.Qualit
 		MediaKind: string(row.MediaKind), Family: gen.QualityProfileFamily(row.Family),
 		Cutoff: row.Cutoff, UpgradesAllowed: row.UpgradesAllowed, MinFormatScore: row.MinCfScore,
 		UpgradeUntilScore: row.UpgradeUntilScore, UpgradeScoreIncrement: row.UpgradeScoreIncrement,
-		Items: make([]gen.QualityProfileItem, 0, len(row.Items)), FormatScores: make([]gen.FormatScore, 0, len(scores)),
+		DelayProfileId: nullableOf(row.DelayProfileID),
+		Items:          make([]gen.QualityProfileItem, 0, len(row.Items)), FormatScores: make([]gen.FormatScore, 0, len(scores)),
 		Slots: append(make([]string, 0, len(slots)), slots...), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 	if row.Description != "" {

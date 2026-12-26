@@ -194,6 +194,32 @@ func (_c *DelayProfileCreate) SetNillableOnlyProtocol(v *bool) *DelayProfileCrea
 	return _c
 }
 
+// SetDdlDelaySeconds sets the "ddl_delay_seconds" field.
+func (_c *DelayProfileCreate) SetDdlDelaySeconds(v int64) *DelayProfileCreate {
+	_c.mutation.SetDdlDelaySeconds(v)
+	return _c
+}
+
+// SetNillableDdlDelaySeconds sets the "ddl_delay_seconds" field if the given value is not nil.
+func (_c *DelayProfileCreate) SetNillableDdlDelaySeconds(v *int64) *DelayProfileCreate {
+	if v != nil {
+		_c.SetDdlDelaySeconds(*v)
+	}
+	return _c
+}
+
+// SetTags sets the "tags" field.
+func (_c *DelayProfileCreate) SetTags(v []string) *DelayProfileCreate {
+	_c.mutation.SetTags(v)
+	return _c
+}
+
+// SetSlots sets the "slots" field.
+func (_c *DelayProfileCreate) SetSlots(v []string) *DelayProfileCreate {
+	_c.mutation.SetSlots(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *DelayProfileCreate) SetID(v int64) *DelayProfileCreate {
 	_c.mutation.SetID(v)
@@ -279,6 +305,10 @@ func (_c *DelayProfileCreate) defaults() {
 		v := delayprofile.DefaultOnlyProtocol
 		_c.mutation.SetOnlyProtocol(v)
 	}
+	if _, ok := _c.mutation.DdlDelaySeconds(); !ok {
+		v := delayprofile.DefaultDdlDelaySeconds
+		_c.mutation.SetDdlDelaySeconds(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -348,6 +378,14 @@ func (_c *DelayProfileCreate) check() error {
 	}
 	if _, ok := _c.mutation.OnlyProtocol(); !ok {
 		return &ValidationError{Name: "only_protocol", err: errors.New(`ent: missing required field "DelayProfile.only_protocol"`)}
+	}
+	if _, ok := _c.mutation.DdlDelaySeconds(); !ok {
+		return &ValidationError{Name: "ddl_delay_seconds", err: errors.New(`ent: missing required field "DelayProfile.ddl_delay_seconds"`)}
+	}
+	if v, ok := _c.mutation.DdlDelaySeconds(); ok {
+		if err := delayprofile.DdlDelaySecondsValidator(v); err != nil {
+			return &ValidationError{Name: "ddl_delay_seconds", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.ddl_delay_seconds": %w`, err)}
+		}
 	}
 	return nil
 }
@@ -432,6 +470,18 @@ func (_c *DelayProfileCreate) createSpec() (*DelayProfile, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.OnlyProtocol(); ok {
 		_spec.SetField(delayprofile.FieldOnlyProtocol, field.TypeBool, value)
 		_node.OnlyProtocol = value
+	}
+	if value, ok := _c.mutation.DdlDelaySeconds(); ok {
+		_spec.SetField(delayprofile.FieldDdlDelaySeconds, field.TypeInt64, value)
+		_node.DdlDelaySeconds = value
+	}
+	if value, ok := _c.mutation.Tags(); ok {
+		_spec.SetField(delayprofile.FieldTags, field.TypeJSON, value)
+		_node.Tags = value
+	}
+	if value, ok := _c.mutation.Slots(); ok {
+		_spec.SetField(delayprofile.FieldSlots, field.TypeJSON, value)
+		_node.Slots = value
 	}
 	return _node, _spec
 }

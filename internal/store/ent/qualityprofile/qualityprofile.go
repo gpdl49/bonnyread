@@ -46,6 +46,8 @@ const (
 	FieldLanguage = "language"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldDelayProfileID holds the string denoting the delay_profile_id field in the database.
+	FieldDelayProfileID = "delay_profile_id"
 	// Table holds the table name of the qualityprofile in the database.
 	Table = "quality_profiles"
 )
@@ -69,6 +71,7 @@ var Columns = []string{
 	FieldUpgradeScoreIncrement,
 	FieldLanguage,
 	FieldVersion,
+	FieldDelayProfileID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -278,4 +281,9 @@ func ByLanguage(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByDelayProfileID orders the results by the delay_profile_id field.
+func ByDelayProfileID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDelayProfileID, opts...).ToFunc()
 }

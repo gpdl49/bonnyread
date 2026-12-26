@@ -40,6 +40,12 @@ const (
 	FieldPcdEntityID = "pcd_entity_id"
 	// FieldOnlyProtocol holds the string denoting the only_protocol field in the database.
 	FieldOnlyProtocol = "only_protocol"
+	// FieldDdlDelaySeconds holds the string denoting the ddl_delay_seconds field in the database.
+	FieldDdlDelaySeconds = "ddl_delay_seconds"
+	// FieldTags holds the string denoting the tags field in the database.
+	FieldTags = "tags"
+	// FieldSlots holds the string denoting the slots field in the database.
+	FieldSlots = "slots"
 	// Table holds the table name of the delayprofile in the database.
 	Table = "delay_profiles"
 )
@@ -60,6 +66,9 @@ var Columns = []string{
 	FieldOrigin,
 	FieldPcdEntityID,
 	FieldOnlyProtocol,
+	FieldDdlDelaySeconds,
+	FieldTags,
+	FieldSlots,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -101,6 +110,10 @@ var (
 	VersionValidator func(int64) error
 	// DefaultOnlyProtocol holds the default value on creation for the "only_protocol" field.
 	DefaultOnlyProtocol bool
+	// DefaultDdlDelaySeconds holds the default value on creation for the "ddl_delay_seconds" field.
+	DefaultDdlDelaySeconds int64
+	// DdlDelaySecondsValidator is a validator for the "ddl_delay_seconds" field. It is called by the builders before save.
+	DdlDelaySecondsValidator func(int64) error
 )
 
 // PreferredProtocol defines the type for the "preferred_protocol" enum field.
@@ -227,4 +240,9 @@ func ByPcdEntityID(opts ...sql.OrderTermOption) OrderOption {
 // ByOnlyProtocol orders the results by the only_protocol field.
 func ByOnlyProtocol(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOnlyProtocol, opts...).ToFunc()
+}
+
+// ByDdlDelaySeconds orders the results by the ddl_delay_seconds field.
+func ByDdlDelaySeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDdlDelaySeconds, opts...).ToFunc()
 }

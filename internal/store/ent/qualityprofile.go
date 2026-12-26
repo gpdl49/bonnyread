@@ -50,8 +50,10 @@ type QualityProfile struct {
 	// Language holds the value of the "language" field.
 	Language string `json:"language,omitempty"`
 	// Version holds the value of the "version" field.
-	Version      int64 `json:"version,omitempty"`
-	selectValues sql.SelectValues
+	Version int64 `json:"version,omitempty"`
+	// DelayProfileID holds the value of the "delay_profile_id" field.
+	DelayProfileID *int64 `json:"delay_profile_id,omitempty"`
+	selectValues   sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -63,7 +65,7 @@ func (*QualityProfile) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case qualityprofile.FieldUpgradesAllowed:
 			values[i] = new(sql.NullBool)
-		case qualityprofile.FieldID, qualityprofile.FieldPcdEntityID, qualityprofile.FieldMinCfScore, qualityprofile.FieldUpgradeUntilScore, qualityprofile.FieldUpgradeScoreIncrement, qualityprofile.FieldVersion:
+		case qualityprofile.FieldID, qualityprofile.FieldPcdEntityID, qualityprofile.FieldMinCfScore, qualityprofile.FieldUpgradeUntilScore, qualityprofile.FieldUpgradeScoreIncrement, qualityprofile.FieldVersion, qualityprofile.FieldDelayProfileID:
 			values[i] = new(sql.NullInt64)
 		case qualityprofile.FieldName, qualityprofile.FieldDescription, qualityprofile.FieldMediaKind, qualityprofile.FieldFamily, qualityprofile.FieldOrigin, qualityprofile.FieldCutoff, qualityprofile.FieldLanguage:
 			values[i] = new(sql.NullString)
@@ -189,6 +191,13 @@ func (_m *QualityProfile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Version = value.Int64
 			}
+		case qualityprofile.FieldDelayProfileID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field delay_profile_id", values[i])
+			} else if value.Valid {
+				_m.DelayProfileID = new(int64)
+				*_m.DelayProfileID = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -274,6 +283,11 @@ func (_m *QualityProfile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))
+	builder.WriteString(", ")
+	if v := _m.DelayProfileID; v != nil {
+		builder.WriteString("delay_profile_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

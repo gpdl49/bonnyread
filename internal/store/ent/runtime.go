@@ -618,6 +618,12 @@ func init() {
 	delayprofileDescOnlyProtocol := delayprofileFields[13].Descriptor()
 	// delayprofile.DefaultOnlyProtocol holds the default value on creation for the only_protocol field.
 	delayprofile.DefaultOnlyProtocol = delayprofileDescOnlyProtocol.Default.(bool)
+	// delayprofileDescDdlDelaySeconds is the schema descriptor for ddl_delay_seconds field.
+	delayprofileDescDdlDelaySeconds := delayprofileFields[14].Descriptor()
+	// delayprofile.DefaultDdlDelaySeconds holds the default value on creation for the ddl_delay_seconds field.
+	delayprofile.DefaultDdlDelaySeconds = delayprofileDescDdlDelaySeconds.Default.(int64)
+	// delayprofile.DdlDelaySecondsValidator is a validator for the "ddl_delay_seconds" field. It is called by the builders before save.
+	delayprofile.DdlDelaySecondsValidator = delayprofileDescDdlDelaySeconds.Validators[0].(func(int64) error)
 	delayslotFields := schema.DelaySlot{}.Fields()
 	_ = delayslotFields
 	// delayslotDescCreatedAt is the schema descriptor for created_at field.

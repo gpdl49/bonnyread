@@ -105,7 +105,7 @@ func TestEmitOpsRoundTrip(t *testing.T) {
 	op, err := EmitOps("Round trip", changes, func(id int64) (string, bool) {
 		n, ok := names[id]
 		return n, ok
-	})
+	}, EmitTarget{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestEmitOpsRoundTrip(t *testing.T) {
 func TestEmitRejectsExtensionOnlyValues(t *testing.T) {
 	_, err := EmitOps("x", []EmitChange{{Kind: merge.AggregateQualityProfile, After: map[string]merge.Value{
 		"name": pv(t, `"P"`), "delay_profile": pv(t, "3"),
-	}}}, func(int64) (string, bool) { return "D", true })
+	}}}, func(int64) (string, bool) { return "D", true }, EmitTarget{})
 	if !errors.Is(err, ErrNotPublishable) {
 		t.Fatalf("err = %v", err)
 	}

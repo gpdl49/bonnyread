@@ -30,6 +30,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/cases"
 
@@ -480,6 +481,7 @@ func (v *validator) delay(field string) (present bool) {
 // bypass_if_highest_quality, bypass_if_above_custom_format_score and
 // minimum_custom_format_score, as the PCD columns are named.
 func (v *validator) delayProfile() {
+	v.delayExtension()
 	usenet, torrent := v.delay("usenet_delay"), v.delay("torrent_delay")
 	pairing := []string{"protocol", "usenet_delay", "torrent_delay"}
 	value, ok := v.scalar("protocol")
@@ -531,5 +533,42 @@ func (v *validator) delayProfile() {
 	}
 	if *bypass.AboveScore != hasMin {
 		v.add(CodeDelayBypass, "bypass", "minimum_custom_format_score is set exactly when bypass_if_above_custom_format_score is on")
+	}
+}
+
+// maxSlotLength is the width of bx_delay_profile_slots.slot.
+const maxSlotLength = 50
+
+// delayExtension checks the extension-schema fields: slot names fit their
+// column, and delay_seconds states all three protocols, usenet and torrent
+// null or not negative and ddl not negative.
+func (v *validator) delayExtension() {
+	for _, path := range v.members("slots") {
+		parsed, _ := merge.ParsePath(v.a, path)
+		if strings.TrimSpace(parsed.Key) == "" || utf8.RuneCountInString(parsed.Key) > maxSlotLength {
+			v.add(CodeValueType, path, "a slot name has 1 to %d characters", maxSlotLength)
+		}
+	}
+	value, ok := v.scalar("delay_seconds")
+	if !ok || isNull(value) {
+		return
+	}
+	var seconds map[string]*json.Number
+	if decode(value, &seconds) != nil || len(seconds) != 3 {
+		v.add(CodeValueType, "delay_seconds", "delay_seconds must hold usenet, torrent and ddl")
+		return
+	}
+	for _, protocol := range []string{"usenet", "torrent", "ddl"} {
+		n, ok := seconds[protocol]
+		if !ok || n == nil && protocol == "ddl" {
+			v.add(CodeValueType, "delay_seconds", "delay_seconds must hold usenet, torrent and ddl")
+			return
+		}
+		if n == nil {
+			continue
+		}
+		if x, err := n.Int64(); err != nil || x < 0 {
+			v.add(CodeDelayProtocol, "delay_seconds", "%s delay seconds must not be negative", protocol)
+		}
 	}
 }

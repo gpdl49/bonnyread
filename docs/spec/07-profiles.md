@@ -129,7 +129,7 @@ A manual "pin to commit X" **MUST** be accepted under every policy. _Source: des
 | Regex | `pattern`, `regex101_id` |
 | CustomFormat | `include_in_rename`; `conditions[<name>]` (whole condition object); `tests[<title>\|<domain>]` |
 | QualityProfile | `upgrades_allowed`, `min_cf_score`, `upgrade_until_score`, `upgrade_score_increment`, `language`, `delay_profile` (extension, §3.11); `items` (whole ordered list); `scores[<cf_id>][<domain>]` |
-| DelayProfile | `protocol` (paired with the delays it constrains), `usenet_delay`, `torrent_delay`, `bypass` (paired with `min_score`), `tags` (extension) |
+| DelayProfile | `protocol` (paired with the delays it constrains), `usenet_delay`, `torrent_delay`, `bypass` (paired with `min_score`); `tags`, `slots[<discriminator>]`, `delay_seconds` (extension) |
 | NamingPreset, MediaSettingsPreset | one path per field |
 | QualitySizePreset | `rows[<quality>]` (min, max, preferred together) |
 | AutograbRule | one path per top-level field; `conditions[<name>]`; `limits[<key>]` |
@@ -257,6 +257,8 @@ The exact column shapes are defined in the extension schema's own repository; bo
 **PRF-072** (SHOULD) When an upstream schema release adopts a feature that the extension schema provides, both representations **MUST** decode to the same canonical docs, and bonnyread **SHOULD** offer authors a generated conversion op file that moves a database from the extension representation to the upstream one. _Source: D20 (upstream-first)._
 
 **PRF-073** (MUST) Delay settings **MUST** attach to the quality profile (`QualityProfile.delay_profile`, a reference to a `DelayProfile` in the same database). A slot **MAY** override it: `SlotDefinition.delay_profile_override` and `TitleSlot.delay_profile_override` (edges owned by `02-domain-model.md`). The delay in effect for a slot is resolved in this order: TitleSlot override → SlotDefinition override → the highest-priority tag-scoped DelayProfile of the profile's database whose tags intersect the title's tags → the profile's `delay_profile` → no delay. Autograb rules carry their own delay reference. [OPN-113] _Source: D20; open-issues.md B3; design/evaluation.md §3.14, §6 I4._
+
+Status of PRF-073 (2026-12-26): partial. The extension schema's quality-profile delay reference, delay-profile tags, slots and delays in seconds are decoded, materialised and published. A movie slot resolves its SlotDefinition override, then the profile's `delay_profile` (skipped when the delay profile lists other slots), then no delay. TitleSlot overrides and tag-scoped resolution are not applied (titles have no tags yet; delay-profile tags are only stored), TV has no delay evaluation, and the DDL delay is stored but unused because there is no DDL protocol.
 
 ### 3.12 Starter databases
 

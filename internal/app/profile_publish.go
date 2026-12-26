@@ -45,8 +45,9 @@ const pcdPublishTimeout = 15 * time.Minute
 // pcdDefaultAuthor signs published commits when the database sets none.
 var pcdDefaultAuthor = pcd.Author{Name: "bonnyread", Email: "bonnyread@localhost"}
 
-// pcdSchemaURL is the schema dependency of a first publish; tests replace it.
-var pcdSchemaURL = pcd.UpstreamSchemaURL
+// pcdSchemaURL and pcdExtensionURL are the schema dependencies of a first
+// publish; tests replace them.
+var pcdSchemaURL, pcdExtensionURL = pcd.UpstreamSchemaURL, pcd.ExtensionSchemaURL
 
 type pcdPublishArgs struct {
 	DatabaseID int64   `json:"databaseId" river:"unique"`
@@ -124,7 +125,8 @@ func (app *App) publishProfileDatabase(ctx context.Context, args pcdPublishArgs)
 		if err != nil {
 			return fail("fetch", pcd.PushFailed, err, nil)
 		}
-		op, path, err := app.emitAndVerify(ctx, plan, snap.Files, remote.Token, row.AppliedOps, args.Message, false)
+		op, path, err := app.emitAndVerify(ctx, plan, snap.Files, remote.Token, row.AppliedOps, args.Message, false,
+			pcd.EmitTarget{Extension: row.ExtensionVersion != nil})
 		if err != nil {
 			return fail("verify", pcd.PushFailed, err, nil)
 		}
@@ -163,7 +165,7 @@ func publishAuthor(row *ent.PcdDatabase) pcd.Author {
 // replay (PRF-058, PRF-059). initial writes the first tree of an empty
 // repository instead (PRF-063), returning its files in place of the op.
 func (app *App) emitAndVerify(ctx context.Context, plan store.PcdPublishPlan, files map[string][]byte, token string,
-	applied []model.PcdAppliedOp, message string, initial bool,
+	applied []model.PcdAppliedOp, message string, initial bool, target pcd.EmitTarget,
 ) ([]byte, string, error) {
 	changes := make([]pcd.EmitChange, len(plan.Changes))
 	want := map[int64]map[string]merge.Value{}
@@ -182,14 +184,18 @@ func (app *App) emitAndVerify(ctx context.Context, plan store.PcdPublishPlan, fi
 	op, err := pcd.EmitOps(message, changes, func(id int64) (string, bool) {
 		name, ok := plan.Names[id]
 		return name, ok
-	})
+	}, target)
 	if err != nil {
 		return nil, "", err
 	}
 	tree := stdmaps.Clone(files)
 	path := "ops/0.initial.sql"
 	if initial {
-		if tree, err = pcd.InitialFiles(message, pcdSchemaURL, op); err != nil {
+		extensionURL := ""
+		if target.Extension {
+			extensionURL = pcdExtensionURL
+		}
+		if tree, err = pcd.InitialFiles(message, pcdSchemaURL, extensionURL, op); err != nil {
 			return nil, "", err
 		}
 	} else {
@@ -208,6 +214,14 @@ func (app *App) emitAndVerify(ctx context.Context, plan store.PcdPublishPlan, fi
 		return nil, "", err
 	}
 	return op, path, nil
+}
+
+func planNeedsExtension(plan store.PcdPublishPlan) bool {
+	changes := make([]pcd.EmitChange, len(plan.Changes))
+	for i, c := range plan.Changes {
+		changes[i] = pcd.EmitChange{Kind: c.Kind, Before: c.Before, After: c.After}
+	}
+	return pcd.NeedsExtension(changes)
 }
 
 // ---- HTTP ----
@@ -323,11 +337,18 @@ func (app *App) PublishProfileDatabaseRepository(ctx context.Context, id int64, 
 	if err != nil {
 		return gen.ProfileDatabase{}, publishProblem(err)
 	}
-	op, _, err := app.emitAndVerify(ctx, plan, nil, token, nil, input.Name, true)
+	// The extension dependency makes the repository Profilarr-incompatible,
+	// so it is declared only when something published needs it (PRF-063).
+	target := pcd.EmitTarget{Extension: planNeedsExtension(plan)}
+	op, _, err := app.emitAndVerify(ctx, plan, nil, token, nil, input.Name, true, target)
 	if err != nil {
 		return gen.ProfileDatabase{}, publishProblem(err)
 	}
-	files, err := pcd.InitialFiles(input.Name, pcdSchemaURL, op)
+	extensionURL := ""
+	if target.Extension {
+		extensionURL = pcdExtensionURL
+	}
+	files, err := pcd.InitialFiles(input.Name, pcdSchemaURL, extensionURL, op)
 	if err != nil {
 		return gen.ProfileDatabase{}, err
 	}

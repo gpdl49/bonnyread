@@ -29,19 +29,34 @@ import (
 
 var _ httpapi.DelayBackend = (*App)(nil)
 
-// loadDelayPolicy resolves the delay in effect for a movie slot: the slot
-// override, else no delay. Quality-profile attachment and tag-scoped
-// profiles are not stored yet.
-func loadDelayPolicy(ctx context.Context, client *ent.Client, slot string) (*evaluate.DelayPolicy, error) {
+// loadDelayPolicy resolves the delay in effect for a movie slot (PRF-073):
+// the slot override, else the delay profile of the quality profile bound to
+// the slot, unless that delay profile is limited to other slots, else no
+// delay. profile may be nil. TitleSlot overrides and tag-scoped profiles
+// are not resolved yet.
+func loadDelayPolicy(ctx context.Context, client *ent.Client, slot string, profile *ent.QualityProfile) (*evaluate.DelayPolicy, error) {
 	link, err := client.DelaySlot.Query().Where(delayslot.MediaKindEQ(delayslot.MediaKindMovie), delayslot.SlotEQ(slot)).
 		WithDelayProfile().Only(ctx)
+	switch {
+	case err == nil:
+		return delayPolicyOf(link.Edges.DelayProfile), nil
+	case !ent.IsNotFound(err):
+		return nil, err
+	case profile == nil || profile.DelayProfileID == nil:
+		return nil, nil
+	}
+	p, err := client.DelayProfile.Get(ctx, *profile.DelayProfileID)
 	if ent.IsNotFound(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return delayPolicyOf(link.Edges.DelayProfile), nil
+	// A movie slot's name is its discriminator.
+	if len(p.Slots) > 0 && !slices.ContainsFunc(p.Slots, func(s string) bool { return strings.EqualFold(s, slot) }) {
+		return nil, nil
+	}
+	return delayPolicyOf(p), nil
 }
 
 func (app *App) ListDelayProfiles(ctx context.Context) (gen.DelayProfiles, error) {
@@ -237,7 +252,9 @@ func delayProfileBody(ctx context.Context, client *ent.Client, row *ent.DelayPro
 	if slots == nil {
 		slots = []string{}
 	}
+	tags, appliesTo := append([]string{}, row.Tags...), append([]string{}, row.Slots...)
 	return gen.DelayProfile{
+		DdlDelaySeconds: row.DdlDelaySeconds, Tags: tags, AppliesToSlots: appliesTo,
 		Id: row.ID, Name: row.Name, Version: int(row.Version), Slots: slots, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		PreferredProtocol: gen.DelayProfilePreferredProtocol(row.PreferredProtocol), OnlyProtocol: new(row.OnlyProtocol),
 		UsenetDelaySeconds: row.UsenetDelaySeconds, TorrentDelaySeconds: row.TorrentDelaySeconds,

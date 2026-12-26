@@ -7511,6 +7511,11 @@ export interface components {
              * @description The PCD entity a materialised profile comes from; absent for local profiles.
              */
             profileEntityId?: number;
+            /**
+             * Format: int64
+             * @description The delay profile attached to this quality profile, used when the slot has no delay profile of its own. Set from the profile database's extension schema.
+             */
+            delayProfileId: number | null;
             /** @description Always `movie` in this release. */
             mediaKind: string;
             /** @enum {string} */
@@ -8434,6 +8439,15 @@ export interface components {
             version: number;
             /** @description Movie slots that use this delay profile. */
             slots: string[];
+            /**
+             * Format: int64
+             * @description Delay for direct downloads. Stored for when bonnyread downloads them.
+             */
+            ddlDelaySeconds: number;
+            /** @description Tags of a materialised delay profile. Not used to choose a delay yet. */
+            tags: string[];
+            /** @description Version slots this delay profile is limited to when a quality profile's delay applies; empty means every slot. */
+            appliesToSlots: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

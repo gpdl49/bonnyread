@@ -42,6 +42,10 @@ func (QualityProfile) Fields() []ent.Field {
 		field.Int("upgrade_score_increment").Positive().Default(1),
 		field.String("language").Default(""),
 		field.Int64("version").Positive().Default(1),
+		// The delay in effect when no slot overrides it (PRF-073). Columns
+		// added to existing tables carry no foreign key, so the migration
+		// stays expand-only; the materialiser keeps the reference valid.
+		field.Int64("delay_profile_id").Optional().Nillable(),
 	)
 }
 
