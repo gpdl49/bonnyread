@@ -34,6 +34,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
+	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/groupmappingrule"
@@ -855,6 +856,68 @@ func init() {
 	follow.DefaultUpdatedAt = followDescUpdatedAt.Default.(func() time.Time)
 	// follow.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	follow.UpdateDefaultUpdatedAt = followDescUpdatedAt.UpdateDefault.(func() time.Time)
+	forwardauthsettingsFields := schema.ForwardAuthSettings{}.Fields()
+	_ = forwardauthsettingsFields
+	// forwardauthsettingsDescEnabled is the schema descriptor for enabled field.
+	forwardauthsettingsDescEnabled := forwardauthsettingsFields[1].Descriptor()
+	// forwardauthsettings.DefaultEnabled holds the default value on creation for the enabled field.
+	forwardauthsettings.DefaultEnabled = forwardauthsettingsDescEnabled.Default.(bool)
+	// forwardauthsettingsDescUserHeader is the schema descriptor for user_header field.
+	forwardauthsettingsDescUserHeader := forwardauthsettingsFields[2].Descriptor()
+	// forwardauthsettings.DefaultUserHeader holds the default value on creation for the user_header field.
+	forwardauthsettings.DefaultUserHeader = forwardauthsettingsDescUserHeader.Default.(string)
+	// forwardauthsettings.UserHeaderValidator is a validator for the "user_header" field. It is called by the builders before save.
+	forwardauthsettings.UserHeaderValidator = func() func(string) error {
+		validators := forwardauthsettingsDescUserHeader.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(user_header string) error {
+			for _, fn := range fns {
+				if err := fn(user_header); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// forwardauthsettingsDescGroupsHeader is the schema descriptor for groups_header field.
+	forwardauthsettingsDescGroupsHeader := forwardauthsettingsFields[3].Descriptor()
+	// forwardauthsettings.DefaultGroupsHeader holds the default value on creation for the groups_header field.
+	forwardauthsettings.DefaultGroupsHeader = forwardauthsettingsDescGroupsHeader.Default.(string)
+	// forwardauthsettings.GroupsHeaderValidator is a validator for the "groups_header" field. It is called by the builders before save.
+	forwardauthsettings.GroupsHeaderValidator = forwardauthsettingsDescGroupsHeader.Validators[0].(func(string) error)
+	// forwardauthsettingsDescEmailHeader is the schema descriptor for email_header field.
+	forwardauthsettingsDescEmailHeader := forwardauthsettingsFields[4].Descriptor()
+	// forwardauthsettings.DefaultEmailHeader holds the default value on creation for the email_header field.
+	forwardauthsettings.DefaultEmailHeader = forwardauthsettingsDescEmailHeader.Default.(string)
+	// forwardauthsettings.EmailHeaderValidator is a validator for the "email_header" field. It is called by the builders before save.
+	forwardauthsettings.EmailHeaderValidator = forwardauthsettingsDescEmailHeader.Validators[0].(func(string) error)
+	// forwardauthsettingsDescNameHeader is the schema descriptor for name_header field.
+	forwardauthsettingsDescNameHeader := forwardauthsettingsFields[5].Descriptor()
+	// forwardauthsettings.DefaultNameHeader holds the default value on creation for the name_header field.
+	forwardauthsettings.DefaultNameHeader = forwardauthsettingsDescNameHeader.Default.(string)
+	// forwardauthsettings.NameHeaderValidator is a validator for the "name_header" field. It is called by the builders before save.
+	forwardauthsettings.NameHeaderValidator = forwardauthsettingsDescNameHeader.Validators[0].(func(string) error)
+	// forwardauthsettingsDescMatchByUsername is the schema descriptor for match_by_username field.
+	forwardauthsettingsDescMatchByUsername := forwardauthsettingsFields[6].Descriptor()
+	// forwardauthsettings.DefaultMatchByUsername holds the default value on creation for the match_by_username field.
+	forwardauthsettings.DefaultMatchByUsername = forwardauthsettingsDescMatchByUsername.Default.(bool)
+	// forwardauthsettingsDescJit is the schema descriptor for jit field.
+	forwardauthsettingsDescJit := forwardauthsettingsFields[7].Descriptor()
+	// forwardauthsettings.DefaultJit holds the default value on creation for the jit field.
+	forwardauthsettings.DefaultJit = forwardauthsettingsDescJit.Default.(bool)
+	// forwardauthsettingsDescVersion is the schema descriptor for version field.
+	forwardauthsettingsDescVersion := forwardauthsettingsFields[10].Descriptor()
+	// forwardauthsettings.DefaultVersion holds the default value on creation for the version field.
+	forwardauthsettings.DefaultVersion = forwardauthsettingsDescVersion.Default.(int)
+	// forwardauthsettings.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	forwardauthsettings.VersionValidator = forwardauthsettingsDescVersion.Validators[0].(func(int) error)
+	// forwardauthsettingsDescID is the schema descriptor for id field.
+	forwardauthsettingsDescID := forwardauthsettingsFields[0].Descriptor()
+	// forwardauthsettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	forwardauthsettings.IDValidator = forwardauthsettingsDescID.Validators[0].(func(string) error)
 	grabdecisionFields := schema.GrabDecision{}.Fields()
 	_ = grabdecisionFields
 	// grabdecisionDescItemID is the schema descriptor for item_id field.

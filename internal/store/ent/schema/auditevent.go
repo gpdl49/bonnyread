@@ -18,7 +18,7 @@ func (AuditEvent) Fields() []ent.Field {
 		field.Time("at").Default(time.Now).Immutable(),
 		field.String("actor_user_id").Optional().Immutable(),
 		field.String("actor_credential_id").Optional().Immutable(),
-		field.Enum("actor_credential_kind").Values("session", "api_key", "device").Optional().Immutable(),
+		field.Enum("actor_credential_kind").Values("session", "api_key", "device", "forward_auth").Optional().Immutable(),
 		field.String("actor_system").Optional().Immutable(),
 		field.String("action").NotEmpty().Immutable(),
 		field.String("operation_id").Optional().Immutable(),

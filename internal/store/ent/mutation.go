@@ -46,6 +46,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
+	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/groupmappingrule"
@@ -163,6 +164,7 @@ const (
 	TypeExternalID               = "ExternalID"
 	TypeExtraFile                = "ExtraFile"
 	TypeFollow                   = "Follow"
+	TypeForwardAuthSettings      = "ForwardAuthSettings"
 	TypeGrabDecision             = "GrabDecision"
 	TypeGrabSlot                 = "GrabSlot"
 	TypeGroupMappingRule         = "GroupMappingRule"
@@ -27917,6 +27919,901 @@ func (m *FollowMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Follow edge %s", name)
+}
+
+// ForwardAuthSettingsMutation represents an operation that mutates the ForwardAuthSettings nodes in the graph.
+type ForwardAuthSettingsMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	enabled           *bool
+	user_header       *string
+	groups_header     *string
+	email_header      *string
+	name_header       *string
+	match_by_username *bool
+	jit               *bool
+	default_role      *forwardauthsettings.DefaultRole
+	default_scope     *schema.AssignmentScope
+	version           *int
+	addversion        *int
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*ForwardAuthSettings, error)
+	predicates        []predicate.ForwardAuthSettings
+}
+
+var _ ent.Mutation = (*ForwardAuthSettingsMutation)(nil)
+
+// forwardauthsettingsOption allows management of the mutation configuration using functional options.
+type forwardauthsettingsOption func(*ForwardAuthSettingsMutation)
+
+// newForwardAuthSettingsMutation creates new mutation for the ForwardAuthSettings entity.
+func newForwardAuthSettingsMutation(c config, op Op, opts ...forwardauthsettingsOption) *ForwardAuthSettingsMutation {
+	m := &ForwardAuthSettingsMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeForwardAuthSettings,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withForwardAuthSettingsID sets the ID field of the mutation.
+func withForwardAuthSettingsID(id string) forwardauthsettingsOption {
+	return func(m *ForwardAuthSettingsMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ForwardAuthSettings
+		)
+		m.oldValue = func(ctx context.Context) (*ForwardAuthSettings, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ForwardAuthSettings.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withForwardAuthSettings sets the old ForwardAuthSettings of the mutation.
+func withForwardAuthSettings(node *ForwardAuthSettings) forwardauthsettingsOption {
+	return func(m *ForwardAuthSettingsMutation) {
+		m.oldValue = func(context.Context) (*ForwardAuthSettings, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ForwardAuthSettingsMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ForwardAuthSettingsMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ForwardAuthSettings entities.
+func (m *ForwardAuthSettingsMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ForwardAuthSettingsMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ForwardAuthSettingsMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ForwardAuthSettings.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *ForwardAuthSettingsMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *ForwardAuthSettingsMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *ForwardAuthSettingsMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetUserHeader sets the "user_header" field.
+func (m *ForwardAuthSettingsMutation) SetUserHeader(s string) {
+	m.user_header = &s
+}
+
+// UserHeader returns the value of the "user_header" field in the mutation.
+func (m *ForwardAuthSettingsMutation) UserHeader() (r string, exists bool) {
+	v := m.user_header
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserHeader returns the old "user_header" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldUserHeader(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserHeader is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserHeader requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserHeader: %w", err)
+	}
+	return oldValue.UserHeader, nil
+}
+
+// ResetUserHeader resets all changes to the "user_header" field.
+func (m *ForwardAuthSettingsMutation) ResetUserHeader() {
+	m.user_header = nil
+}
+
+// SetGroupsHeader sets the "groups_header" field.
+func (m *ForwardAuthSettingsMutation) SetGroupsHeader(s string) {
+	m.groups_header = &s
+}
+
+// GroupsHeader returns the value of the "groups_header" field in the mutation.
+func (m *ForwardAuthSettingsMutation) GroupsHeader() (r string, exists bool) {
+	v := m.groups_header
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupsHeader returns the old "groups_header" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldGroupsHeader(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupsHeader is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupsHeader requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupsHeader: %w", err)
+	}
+	return oldValue.GroupsHeader, nil
+}
+
+// ResetGroupsHeader resets all changes to the "groups_header" field.
+func (m *ForwardAuthSettingsMutation) ResetGroupsHeader() {
+	m.groups_header = nil
+}
+
+// SetEmailHeader sets the "email_header" field.
+func (m *ForwardAuthSettingsMutation) SetEmailHeader(s string) {
+	m.email_header = &s
+}
+
+// EmailHeader returns the value of the "email_header" field in the mutation.
+func (m *ForwardAuthSettingsMutation) EmailHeader() (r string, exists bool) {
+	v := m.email_header
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmailHeader returns the old "email_header" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldEmailHeader(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmailHeader is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmailHeader requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmailHeader: %w", err)
+	}
+	return oldValue.EmailHeader, nil
+}
+
+// ResetEmailHeader resets all changes to the "email_header" field.
+func (m *ForwardAuthSettingsMutation) ResetEmailHeader() {
+	m.email_header = nil
+}
+
+// SetNameHeader sets the "name_header" field.
+func (m *ForwardAuthSettingsMutation) SetNameHeader(s string) {
+	m.name_header = &s
+}
+
+// NameHeader returns the value of the "name_header" field in the mutation.
+func (m *ForwardAuthSettingsMutation) NameHeader() (r string, exists bool) {
+	v := m.name_header
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNameHeader returns the old "name_header" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldNameHeader(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNameHeader is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNameHeader requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNameHeader: %w", err)
+	}
+	return oldValue.NameHeader, nil
+}
+
+// ResetNameHeader resets all changes to the "name_header" field.
+func (m *ForwardAuthSettingsMutation) ResetNameHeader() {
+	m.name_header = nil
+}
+
+// SetMatchByUsername sets the "match_by_username" field.
+func (m *ForwardAuthSettingsMutation) SetMatchByUsername(b bool) {
+	m.match_by_username = &b
+}
+
+// MatchByUsername returns the value of the "match_by_username" field in the mutation.
+func (m *ForwardAuthSettingsMutation) MatchByUsername() (r bool, exists bool) {
+	v := m.match_by_username
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMatchByUsername returns the old "match_by_username" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldMatchByUsername(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMatchByUsername is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMatchByUsername requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMatchByUsername: %w", err)
+	}
+	return oldValue.MatchByUsername, nil
+}
+
+// ResetMatchByUsername resets all changes to the "match_by_username" field.
+func (m *ForwardAuthSettingsMutation) ResetMatchByUsername() {
+	m.match_by_username = nil
+}
+
+// SetJit sets the "jit" field.
+func (m *ForwardAuthSettingsMutation) SetJit(b bool) {
+	m.jit = &b
+}
+
+// Jit returns the value of the "jit" field in the mutation.
+func (m *ForwardAuthSettingsMutation) Jit() (r bool, exists bool) {
+	v := m.jit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldJit returns the old "jit" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldJit(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldJit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldJit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldJit: %w", err)
+	}
+	return oldValue.Jit, nil
+}
+
+// ResetJit resets all changes to the "jit" field.
+func (m *ForwardAuthSettingsMutation) ResetJit() {
+	m.jit = nil
+}
+
+// SetDefaultRole sets the "default_role" field.
+func (m *ForwardAuthSettingsMutation) SetDefaultRole(fr forwardauthsettings.DefaultRole) {
+	m.default_role = &fr
+}
+
+// DefaultRole returns the value of the "default_role" field in the mutation.
+func (m *ForwardAuthSettingsMutation) DefaultRole() (r forwardauthsettings.DefaultRole, exists bool) {
+	v := m.default_role
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultRole returns the old "default_role" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldDefaultRole(ctx context.Context) (v *forwardauthsettings.DefaultRole, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultRole is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultRole requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultRole: %w", err)
+	}
+	return oldValue.DefaultRole, nil
+}
+
+// ClearDefaultRole clears the value of the "default_role" field.
+func (m *ForwardAuthSettingsMutation) ClearDefaultRole() {
+	m.default_role = nil
+	m.clearedFields[forwardauthsettings.FieldDefaultRole] = struct{}{}
+}
+
+// DefaultRoleCleared returns if the "default_role" field was cleared in this mutation.
+func (m *ForwardAuthSettingsMutation) DefaultRoleCleared() bool {
+	_, ok := m.clearedFields[forwardauthsettings.FieldDefaultRole]
+	return ok
+}
+
+// ResetDefaultRole resets all changes to the "default_role" field.
+func (m *ForwardAuthSettingsMutation) ResetDefaultRole() {
+	m.default_role = nil
+	delete(m.clearedFields, forwardauthsettings.FieldDefaultRole)
+}
+
+// SetDefaultScope sets the "default_scope" field.
+func (m *ForwardAuthSettingsMutation) SetDefaultScope(ss schema.AssignmentScope) {
+	m.default_scope = &ss
+}
+
+// DefaultScope returns the value of the "default_scope" field in the mutation.
+func (m *ForwardAuthSettingsMutation) DefaultScope() (r schema.AssignmentScope, exists bool) {
+	v := m.default_scope
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultScope returns the old "default_scope" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldDefaultScope(ctx context.Context) (v schema.AssignmentScope, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultScope is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultScope requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultScope: %w", err)
+	}
+	return oldValue.DefaultScope, nil
+}
+
+// ClearDefaultScope clears the value of the "default_scope" field.
+func (m *ForwardAuthSettingsMutation) ClearDefaultScope() {
+	m.default_scope = nil
+	m.clearedFields[forwardauthsettings.FieldDefaultScope] = struct{}{}
+}
+
+// DefaultScopeCleared returns if the "default_scope" field was cleared in this mutation.
+func (m *ForwardAuthSettingsMutation) DefaultScopeCleared() bool {
+	_, ok := m.clearedFields[forwardauthsettings.FieldDefaultScope]
+	return ok
+}
+
+// ResetDefaultScope resets all changes to the "default_scope" field.
+func (m *ForwardAuthSettingsMutation) ResetDefaultScope() {
+	m.default_scope = nil
+	delete(m.clearedFields, forwardauthsettings.FieldDefaultScope)
+}
+
+// SetVersion sets the "version" field.
+func (m *ForwardAuthSettingsMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *ForwardAuthSettingsMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the ForwardAuthSettings entity.
+// If the ForwardAuthSettings object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ForwardAuthSettingsMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *ForwardAuthSettingsMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *ForwardAuthSettingsMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *ForwardAuthSettingsMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// Where appends a list predicates to the ForwardAuthSettingsMutation builder.
+func (m *ForwardAuthSettingsMutation) Where(ps ...predicate.ForwardAuthSettings) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ForwardAuthSettingsMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ForwardAuthSettingsMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ForwardAuthSettings, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ForwardAuthSettingsMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ForwardAuthSettingsMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ForwardAuthSettings).
+func (m *ForwardAuthSettingsMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ForwardAuthSettingsMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.enabled != nil {
+		fields = append(fields, forwardauthsettings.FieldEnabled)
+	}
+	if m.user_header != nil {
+		fields = append(fields, forwardauthsettings.FieldUserHeader)
+	}
+	if m.groups_header != nil {
+		fields = append(fields, forwardauthsettings.FieldGroupsHeader)
+	}
+	if m.email_header != nil {
+		fields = append(fields, forwardauthsettings.FieldEmailHeader)
+	}
+	if m.name_header != nil {
+		fields = append(fields, forwardauthsettings.FieldNameHeader)
+	}
+	if m.match_by_username != nil {
+		fields = append(fields, forwardauthsettings.FieldMatchByUsername)
+	}
+	if m.jit != nil {
+		fields = append(fields, forwardauthsettings.FieldJit)
+	}
+	if m.default_role != nil {
+		fields = append(fields, forwardauthsettings.FieldDefaultRole)
+	}
+	if m.default_scope != nil {
+		fields = append(fields, forwardauthsettings.FieldDefaultScope)
+	}
+	if m.version != nil {
+		fields = append(fields, forwardauthsettings.FieldVersion)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ForwardAuthSettingsMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case forwardauthsettings.FieldEnabled:
+		return m.Enabled()
+	case forwardauthsettings.FieldUserHeader:
+		return m.UserHeader()
+	case forwardauthsettings.FieldGroupsHeader:
+		return m.GroupsHeader()
+	case forwardauthsettings.FieldEmailHeader:
+		return m.EmailHeader()
+	case forwardauthsettings.FieldNameHeader:
+		return m.NameHeader()
+	case forwardauthsettings.FieldMatchByUsername:
+		return m.MatchByUsername()
+	case forwardauthsettings.FieldJit:
+		return m.Jit()
+	case forwardauthsettings.FieldDefaultRole:
+		return m.DefaultRole()
+	case forwardauthsettings.FieldDefaultScope:
+		return m.DefaultScope()
+	case forwardauthsettings.FieldVersion:
+		return m.Version()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ForwardAuthSettingsMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case forwardauthsettings.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case forwardauthsettings.FieldUserHeader:
+		return m.OldUserHeader(ctx)
+	case forwardauthsettings.FieldGroupsHeader:
+		return m.OldGroupsHeader(ctx)
+	case forwardauthsettings.FieldEmailHeader:
+		return m.OldEmailHeader(ctx)
+	case forwardauthsettings.FieldNameHeader:
+		return m.OldNameHeader(ctx)
+	case forwardauthsettings.FieldMatchByUsername:
+		return m.OldMatchByUsername(ctx)
+	case forwardauthsettings.FieldJit:
+		return m.OldJit(ctx)
+	case forwardauthsettings.FieldDefaultRole:
+		return m.OldDefaultRole(ctx)
+	case forwardauthsettings.FieldDefaultScope:
+		return m.OldDefaultScope(ctx)
+	case forwardauthsettings.FieldVersion:
+		return m.OldVersion(ctx)
+	}
+	return nil, fmt.Errorf("unknown ForwardAuthSettings field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ForwardAuthSettingsMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case forwardauthsettings.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case forwardauthsettings.FieldUserHeader:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserHeader(v)
+		return nil
+	case forwardauthsettings.FieldGroupsHeader:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupsHeader(v)
+		return nil
+	case forwardauthsettings.FieldEmailHeader:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmailHeader(v)
+		return nil
+	case forwardauthsettings.FieldNameHeader:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNameHeader(v)
+		return nil
+	case forwardauthsettings.FieldMatchByUsername:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMatchByUsername(v)
+		return nil
+	case forwardauthsettings.FieldJit:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetJit(v)
+		return nil
+	case forwardauthsettings.FieldDefaultRole:
+		v, ok := value.(forwardauthsettings.DefaultRole)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultRole(v)
+		return nil
+	case forwardauthsettings.FieldDefaultScope:
+		v, ok := value.(schema.AssignmentScope)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultScope(v)
+		return nil
+	case forwardauthsettings.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ForwardAuthSettings field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ForwardAuthSettingsMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, forwardauthsettings.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ForwardAuthSettingsMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case forwardauthsettings.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ForwardAuthSettingsMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case forwardauthsettings.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ForwardAuthSettings numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ForwardAuthSettingsMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(forwardauthsettings.FieldDefaultRole) {
+		fields = append(fields, forwardauthsettings.FieldDefaultRole)
+	}
+	if m.FieldCleared(forwardauthsettings.FieldDefaultScope) {
+		fields = append(fields, forwardauthsettings.FieldDefaultScope)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ForwardAuthSettingsMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ForwardAuthSettingsMutation) ClearField(name string) error {
+	switch name {
+	case forwardauthsettings.FieldDefaultRole:
+		m.ClearDefaultRole()
+		return nil
+	case forwardauthsettings.FieldDefaultScope:
+		m.ClearDefaultScope()
+		return nil
+	}
+	return fmt.Errorf("unknown ForwardAuthSettings nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ForwardAuthSettingsMutation) ResetField(name string) error {
+	switch name {
+	case forwardauthsettings.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case forwardauthsettings.FieldUserHeader:
+		m.ResetUserHeader()
+		return nil
+	case forwardauthsettings.FieldGroupsHeader:
+		m.ResetGroupsHeader()
+		return nil
+	case forwardauthsettings.FieldEmailHeader:
+		m.ResetEmailHeader()
+		return nil
+	case forwardauthsettings.FieldNameHeader:
+		m.ResetNameHeader()
+		return nil
+	case forwardauthsettings.FieldMatchByUsername:
+		m.ResetMatchByUsername()
+		return nil
+	case forwardauthsettings.FieldJit:
+		m.ResetJit()
+		return nil
+	case forwardauthsettings.FieldDefaultRole:
+		m.ResetDefaultRole()
+		return nil
+	case forwardauthsettings.FieldDefaultScope:
+		m.ResetDefaultScope()
+		return nil
+	case forwardauthsettings.FieldVersion:
+		m.ResetVersion()
+		return nil
+	}
+	return fmt.Errorf("unknown ForwardAuthSettings field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ForwardAuthSettingsMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ForwardAuthSettingsMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ForwardAuthSettingsMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ForwardAuthSettingsMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ForwardAuthSettingsMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ForwardAuthSettingsMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ForwardAuthSettingsMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ForwardAuthSettings unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ForwardAuthSettingsMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ForwardAuthSettings edge %s", name)
 }
 
 // GrabDecisionMutation represents an operation that mutates the GrabDecision nodes in the graph.

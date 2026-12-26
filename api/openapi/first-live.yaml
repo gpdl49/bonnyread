@@ -597,6 +597,51 @@ paths:
           description: Deleted.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/auth/forward-auth:
+    get:
+      operationId: getForwardAuthSettings
+      summary: Read forward-auth settings
+      description: >-
+        Forward-auth sign-in through an authenticating reverse proxy (IAM-045).
+        `trustedProxies` shows `TRUSTED_PROXIES`, which only the deployment
+        sets.
+      x-permission: auth_settings:read
+      responses:
+        '200':
+          description: Current settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForwardAuthSettings'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceForwardAuthSettings
+      summary: Replace forward-auth settings
+      description: >-
+        Owner only (`auth_settings:manage`). Off by default (IAM-045).
+        Enabling it while `TRUSTED_PROXIES` is empty returns 422
+        `validation_failed` (IAM-046). Group rules and the default role may
+        not be Owner or Admin (IAM-048). Trusted headers are honoured only
+        from peers inside `TRUSTED_PROXIES`; a request with both a trusted
+        user header and a credential for a different user is rejected with
+        400 `ambiguous_credentials`.
+      x-permission: auth_settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForwardAuthSettingsInput'
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForwardAuthSettings'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/api-keys:
     get:
       operationId: listApiKeys
@@ -4681,6 +4726,57 @@ components:
         redirectUri: {type: string, description: The callback URL to register at the provider.}
         healthy: {type: boolean}
         healthDetail: {type: string}
+    ForwardAuthRole:
+      type: string
+      description: A built-in role other than Owner, Admin and Service (IAM-048).
+      enum: [manager, member, requester, viewer]
+    ForwardAuthGroupRule:
+      type: object
+      additionalProperties: false
+      required: [claimValue, role]
+      properties:
+        claimValue: {type: string, minLength: 1, maxLength: 256}
+        role: {$ref: '#/components/schemas/ForwardAuthRole'}
+        scope: {$ref: '#/components/schemas/AssignmentScope'}
+    ForwardAuthSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+        userHeader: {type: string, pattern: '^[A-Za-z0-9-]{1,128}$', default: Remote-User}
+        groupsHeader: {type: string, pattern: '^[A-Za-z0-9-]{0,128}$', default: Remote-Groups}
+        emailHeader: {type: string, pattern: '^[A-Za-z0-9-]{0,128}$', default: Remote-Email}
+        nameHeader: {type: string, pattern: '^[A-Za-z0-9-]{0,128}$', default: Remote-Name}
+        matchByUsername: {type: boolean, default: false, description: Map the user header to a human user with that username when no forward-auth identity exists.}
+        jit: {type: boolean, default: false, description: Create unknown users at their first request (IAM-047).}
+        defaultRole: {$ref: '#/components/schemas/ForwardAuthRole'}
+        defaultScope: {$ref: '#/components/schemas/AssignmentScope'}
+        groupRules:
+          type: array
+          maxItems: 128
+          items: {$ref: '#/components/schemas/ForwardAuthGroupRule'}
+    ForwardAuthSettings:
+      type: object
+      required: [enabled, userHeader, groupsHeader, emailHeader, nameHeader, matchByUsername, jit, groupRules, trustedProxies, version]
+      properties:
+        enabled: {type: boolean}
+        userHeader: {type: string}
+        groupsHeader: {type: string}
+        emailHeader: {type: string}
+        nameHeader: {type: string}
+        matchByUsername: {type: boolean}
+        jit: {type: boolean}
+        defaultRole: {$ref: '#/components/schemas/ForwardAuthRole'}
+        defaultScope: {$ref: '#/components/schemas/AssignmentScope'}
+        groupRules:
+          type: array
+          items: {$ref: '#/components/schemas/ForwardAuthGroupRule'}
+        trustedProxies:
+          type: array
+          description: The `TRUSTED_PROXIES` CIDRs (DEP-061).
+          items: {type: string}
+        version: {type: integer}
     OidcProviders:
       type: object
       required: [items]
@@ -4887,7 +4983,7 @@ components:
           description: The caller's role assignments and their scopes (IAM-063).
           items:
             $ref: '#/components/schemas/RoleAssignment'
-        credentialKind: {type: string, enum: [session, api_key, device]}
+        credentialKind: {type: string, enum: [session, api_key, device, forward_auth]}
         permissions:
           type: array
           description: Effective permission grants; `*` grants everything.
@@ -4973,7 +5069,7 @@ components:
             userId: {type: string, format: uuid}
             username: {type: string}
             credentialId: {type: string}
-            credentialKind: {type: string, enum: [session, api_key, device]}
+            credentialKind: {type: string, enum: [session, api_key, device, forward_auth]}
             system: {type: string}
         action: {type: string}
         operationId: {type: string}

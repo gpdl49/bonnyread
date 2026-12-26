@@ -112,7 +112,8 @@ func loopbackHost(host string) bool {
 }
 
 func (app *App) setupIdentity(config Config) error {
-	app.loopbackOnly = loopbackOnly(config.ListenAddress, config.PublicOrigin)
+	// A trusted reverse proxy makes the server reachable from elsewhere.
+	app.loopbackOnly = loopbackOnly(config.ListenAddress, config.PublicOrigin) && len(config.TrustedProxies) == 0
 	app.localHTTPURL = config.PublicOrigin
 	if app.localHTTPURL == "" {
 		app.localHTTPURL = "http://127.0.0.1:7979"

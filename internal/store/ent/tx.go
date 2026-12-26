@@ -72,6 +72,8 @@ type Tx struct {
 	ExtraFile *ExtraFileClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
+	// ForwardAuthSettings is the client for interacting with the ForwardAuthSettings builders.
+	ForwardAuthSettings *ForwardAuthSettingsClient
 	// GrabDecision is the client for interacting with the GrabDecision builders.
 	GrabDecision *GrabDecisionClient
 	// GrabSlot is the client for interacting with the GrabSlot builders.
@@ -382,6 +384,7 @@ func (tx *Tx) init() {
 	tx.ExternalID = NewExternalIDClient(tx.config)
 	tx.ExtraFile = NewExtraFileClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
+	tx.ForwardAuthSettings = NewForwardAuthSettingsClient(tx.config)
 	tx.GrabDecision = NewGrabDecisionClient(tx.config)
 	tx.GrabSlot = NewGrabSlotClient(tx.config)
 	tx.GroupMappingRule = NewGroupMappingRuleClient(tx.config)

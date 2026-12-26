@@ -94,7 +94,7 @@ var (
 		{Name: "at", Type: field.TypeTime},
 		{Name: "actor_user_id", Type: field.TypeString, Nullable: true},
 		{Name: "actor_credential_id", Type: field.TypeString, Nullable: true},
-		{Name: "actor_credential_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"session", "api_key", "device"}},
+		{Name: "actor_credential_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"session", "api_key", "device", "forward_auth"}},
 		{Name: "actor_system", Type: field.TypeString, Nullable: true},
 		{Name: "action", Type: field.TypeString},
 		{Name: "operation_id", Type: field.TypeString, Nullable: true},
@@ -1030,6 +1030,26 @@ var (
 				Columns: []*schema.Column{FollowsColumns[6], FollowsColumns[7]},
 			},
 		},
+	}
+	// ForwardAuthSettingsColumns holds the columns for the "forward_auth_settings" table.
+	ForwardAuthSettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "enabled", Type: field.TypeBool, Default: false},
+		{Name: "user_header", Type: field.TypeString, Size: 128, Default: "Remote-User"},
+		{Name: "groups_header", Type: field.TypeString, Size: 128, Default: "Remote-Groups"},
+		{Name: "email_header", Type: field.TypeString, Size: 128, Default: "Remote-Email"},
+		{Name: "name_header", Type: field.TypeString, Size: 128, Default: "Remote-Name"},
+		{Name: "match_by_username", Type: field.TypeBool, Default: false},
+		{Name: "jit", Type: field.TypeBool, Default: false},
+		{Name: "default_role", Type: field.TypeEnum, Nullable: true, Enums: []string{"manager", "member", "requester", "viewer"}},
+		{Name: "default_scope", Type: field.TypeJSON, Nullable: true},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+	}
+	// ForwardAuthSettingsTable holds the schema information for the "forward_auth_settings" table.
+	ForwardAuthSettingsTable = &schema.Table{
+		Name:       "forward_auth_settings",
+		Columns:    ForwardAuthSettingsColumns,
+		PrimaryKey: []*schema.Column{ForwardAuthSettingsColumns[0]},
 	}
 	// GrabDecisionsColumns holds the columns for the "grab_decisions" table.
 	GrabDecisionsColumns = []*schema.Column{
@@ -3397,6 +3417,7 @@ var (
 		ExternalIdsTable,
 		ExtraFilesTable,
 		FollowsTable,
+		ForwardAuthSettingsTable,
 		GrabDecisionsTable,
 		GrabSlotsTable,
 		GroupMappingRulesTable,

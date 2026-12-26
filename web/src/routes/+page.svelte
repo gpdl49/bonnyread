@@ -27,6 +27,7 @@
   import UsersPanel from '$lib/security/UsersPanel.svelte';
   import IdentitySettings from '$lib/security/IdentitySettings.svelte';
   import OidcProviders from '$lib/security/OidcProviders.svelte';
+  import ForwardAuthSettings from '$lib/security/ForwardAuthSettings.svelte';
   import { oidcStartURL, takeSignInError } from '$lib/security/oidc';
   import { can, canAccessTV, isOwner } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
@@ -618,6 +619,7 @@
           {#if can(security.principal, 'credential:read')}<MetadataCredentials principal={security.principal} />{/if}
           <IdentitySettings principal={security.principal} />
           <OidcProviders principal={security.principal} />
+          <ForwardAuthSettings principal={security.principal} />
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">
