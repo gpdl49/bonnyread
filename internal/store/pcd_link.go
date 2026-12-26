@@ -136,6 +136,8 @@ type PcdSettings struct {
 	// AuthorName and AuthorEmail set the publishing identity; an empty
 	// string clears it.
 	AuthorName, AuthorEmail *string
+	// Writable lets a git database take drafts (PRF-036).
+	Writable *bool
 }
 
 // UpdatePcdSettings applies settings under the database lock (PRF-104).
@@ -180,6 +182,12 @@ func (store *Store) UpdatePcdSettingsTx(ctx context.Context, tx *Tx, id int64, s
 		} else {
 			update.SetAccessToken(*settings.Token)
 		}
+	}
+	if settings.Writable != nil {
+		if database.Kind != pcddatabase.KindGit {
+			return fmt.Errorf("%w: only a git database can be writable", ErrPcdUnsupported)
+		}
+		update.SetWritable(*settings.Writable)
 	}
 	setOrClearText(settings.AuthorName, update.SetGitAuthorName, update.ClearGitAuthorName)
 	setOrClearText(settings.AuthorEmail, update.SetGitAuthorEmail, update.ClearGitAuthorEmail)

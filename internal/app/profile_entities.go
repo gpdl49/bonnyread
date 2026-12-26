@@ -29,9 +29,10 @@ import (
 // transaction (store.MaterialisePcd), so evaluation reads the new state and
 // profiles.changed is published only when an effective row changed.
 //
-// Not served yet: the draft layer (its profile:execute:publish permission
-// facet is not defined, OPN-205) and local and detached entities. Database,
-// entity and conflict listings are in profile_listings.go.
+// Draft-layer writes need profile:execute:publish (OPN-205 proposed
+// default) on top of the route's permission. Local entities are created
+// and deleted here (PRF-035, PRF-050); publishing is in profile_publish.go.
+// Database, entity and conflict listings are in profile_listings.go.
 
 const profileEntityTarget = "profile_entity"
 
@@ -43,11 +44,11 @@ func (app *App) GetProfileEntity(ctx context.Context, id int64) (gen.ProfileEnti
 	return profileEntityBody(state)
 }
 
-func (app *App) ReplaceProfileEntity(ctx context.Context, id int64, ifMatch string, input gen.ProfileEntityInput) (gen.ProfileEntityWrite, error) {
-	candidate := make(map[string]merge.Value, len(input.Doc))
+func parseDoc(doc map[string]json.RawMessage) (map[string]merge.Value, error) {
+	candidate := make(map[string]merge.Value, len(doc))
 	var fields []httpapi.FieldError
-	for _, path := range slices.Sorted(stdmaps.Keys(input.Doc)) {
-		v, err := merge.ParseValue(input.Doc[path])
+	for _, path := range slices.Sorted(stdmaps.Keys(doc)) {
+		v, err := merge.ParseValue(doc[path])
 		if err != nil {
 			fields = append(fields, httpapi.FieldError{Pointer: "/doc/" + pointerToken(path), Code: "value_type", Message: "The value is not valid JSON."})
 			continue
@@ -55,11 +56,116 @@ func (app *App) ReplaceProfileEntity(ctx context.Context, id int64, ifMatch stri
 		candidate[path] = v
 	}
 	if len(fields) > 0 {
-		return gen.ProfileEntityWrite{}, invalidProfileEntity(fields)
+		return nil, invalidProfileEntity(fields)
+	}
+	return candidate, nil
+}
+
+// writeLayer maps the layer query parameter; draft needs the publish facet.
+func writeLayer(ctx context.Context, layer *string) (merge.Layer, error) {
+	if layer == nil || *layer == "" || *layer == string(merge.LayerLocal) {
+		return merge.LayerLocal, nil
+	}
+	if *layer != string(merge.LayerDraft) {
+		return "", problem(http.StatusBadRequest, "validation_failed", "layer must be local or draft.")
+	}
+	return merge.LayerDraft, requirePublishPermission(ctx)
+}
+
+func (app *App) ReplaceProfileEntity(ctx context.Context, id int64, ifMatch string, layer *string, input gen.ProfileEntityInput) (gen.ProfileEntityWrite, error) {
+	candidate, err := parseDoc(input.Doc)
+	if err != nil {
+		return gen.ProfileEntityWrite{}, err
+	}
+	target, err := writeLayer(ctx, layer)
+	if err != nil {
+		return gen.ProfileEntityWrite{}, err
 	}
 	return app.writeProfileEntity(ctx, id, ifMatch, "edited", "/doc/", func(tx *store.Tx, revision int64, author string) (store.PcdWriteResult, error) {
-		return tx.EditPcdEntity(ctx, store.PcdEdit{EntityID: id, ExpectedRevision: revision, Layer: merge.LayerLocal, Candidate: candidate, AuthorID: author})
+		return tx.EditPcdEntity(ctx, store.PcdEdit{EntityID: id, ExpectedRevision: revision, Layer: target, Candidate: candidate, AuthorID: author})
 	})
+}
+
+// CreateProfileEntity creates a local entity (PRF-035): in the local layer
+// by default, in the draft layer for publishing. The Local database always
+// takes drafts (PRF-016).
+func (app *App) CreateProfileEntity(ctx context.Context, databaseID int64, input gen.ProfileEntityCreateInput) (gen.ProfileEntityWrite, error) {
+	doc, err := parseDoc(input.Doc)
+	if err != nil {
+		return gen.ProfileEntityWrite{}, err
+	}
+	var requested *string
+	if input.Layer != nil {
+		l := string(*input.Layer)
+		requested = &l
+	}
+	layer, err := writeLayer(ctx, requested)
+	if err != nil {
+		return gen.ProfileEntityWrite{}, err
+	}
+	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
+	var body gen.ProfileEntityWrite
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		database, err := tx.Catalog.PcdDatabase.Get(ctx, databaseID)
+		if err != nil {
+			return err
+		}
+		if target, err := store.PcdLayerFor(database, layer); err != nil {
+			return err
+		} else if target == merge.LayerDraft {
+			if err := requirePublishPermission(ctx); err != nil {
+				return err
+			}
+		}
+		id, err := tx.CreatePcdLocalEntity(ctx, store.PcdLocalCreate{DatabaseID: databaseID, Kind: merge.Aggregate(input.Kind), Layer: layer, Doc: doc, AuthorID: author})
+		if err != nil {
+			return err
+		}
+		after, err := tx.LoadPcdEntity(ctx, id)
+		if err != nil {
+			return err
+		}
+		entity, err := profileEntityBody(after)
+		if err != nil {
+			return err
+		}
+		body = gen.ProfileEntityWrite{Entity: entity, Changed: true, Shadowed: []string{}}
+		return audit.record(auditRecord{action: profileEntityTarget + ".created", targetType: profileEntityTarget, targetID: fmt.Sprint(id),
+			targetName: after.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"kind": string(input.Kind), "layer": string(layer)}})
+	})
+	if err != nil {
+		return gen.ProfileEntityWrite{}, profileEntityProblem(err, "/doc/")
+	}
+	return body, nil
+}
+
+// DeleteProfileEntity deletes a local entity, or stores a delete patch on
+// an upstream one in the chosen layer (PRF-050).
+func (app *App) DeleteProfileEntity(ctx context.Context, id int64, ifMatch string, layer *string) error {
+	revision := httpapi.ParseProfileEntityETag(ifMatch)
+	if revision == 0 {
+		return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not name a profile entity revision.")
+	}
+	target, err := writeLayer(ctx, layer)
+	if err != nil {
+		return err
+	}
+	author := httpapi.RequestMetaFrom(ctx).Principal.UserID
+	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		before, err := tx.LoadPcdEntity(ctx, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.DeletePcdEntity(ctx, store.PcdDelete{EntityID: id, ExpectedRevision: revision, Layer: target, AuthorID: author}); err != nil {
+			return err
+		}
+		return audit.record(auditRecord{action: profileEntityTarget + ".deleted", targetType: profileEntityTarget, targetID: fmt.Sprint(id),
+			targetName: before.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"origin": string(before.Origin), "layer": string(target)}})
+	})
+	if err != nil {
+		return profileEntityProblem(err, "")
+	}
+	return nil
 }
 
 func (app *App) ResetProfileEntity(ctx context.Context, id int64, ifMatch string, input gen.ProfileEntityResetInput) (gen.ProfileEntityWrite, error) {
@@ -162,11 +268,15 @@ func patchDiff(before, after store.PcdEntityState) map[string]any {
 }
 
 func profileEntityBody(state store.PcdEntityState) (gen.ProfileEntity, error) {
-	if state.Origin != pcdentity.OriginUpstream || !state.UpstreamPresent {
+	if state.Origin == pcdentity.OriginUpstream && !state.UpstreamPresent {
 		return gen.ProfileEntity{}, problem(http.StatusConflict, "profile_entity_unsupported",
-			"Only entities that upstream still has are served; local and detached entities are not.")
+			"Upstream removed this entity; it is no longer served.")
 	}
-	merged, err := merge.Merge(state.Upstream, state.Patches, state.Strategy)
+	base := state.Upstream
+	if state.Create != nil {
+		base = state.Create.Doc
+	}
+	merged, err := merge.Merge(base, state.Patches, state.Strategy)
 	if err != nil {
 		return gen.ProfileEntity{}, err
 	}
@@ -174,8 +284,14 @@ func profileEntityBody(state store.PcdEntityState) (gen.ProfileEntity, error) {
 		Id: state.ID, DatabaseId: state.DatabaseID, Kind: gen.ProfileAggregate(state.Kind), Name: state.Name,
 		Origin: gen.ProfileEntityOrigin(state.Origin), Revision: state.Revision,
 		Strategy: gen.ProfileEntityStrategy(state.Strategy), Writable: state.Writable,
+		Deleted:   new(state.Delete != nil && state.Delete.Patch.State != merge.StatePending),
 		Effective: make(map[string]any, len(merged.Effective)),
-		Patches:   make([]gen.ProfilePatch, 0, len(state.Patches)),
+		Patches:   make([]gen.ProfilePatch, 0, len(state.Patches)+2),
+	}
+	for _, entry := range []*store.PcdEntityPatch{state.Create, state.Delete} {
+		if entry != nil {
+			body.Patches = append(body.Patches, patchBody(entry.Patch))
+		}
 	}
 	paths := map[string]*gen.ProfileEntityPath{}
 	at := func(path string) *gen.ProfileEntityPath {
@@ -250,6 +366,10 @@ func profileEntityProblem(err error, pointer string) error {
 		return problem(http.StatusPreconditionFailed, "precondition_failed", "The profile entity changed. Reload it and try again.")
 	case errors.Is(err, store.ErrPcdUnsupported):
 		return problem(http.StatusConflict, "profile_entity_unsupported", "This profile entity cannot be changed this way.")
+	case errors.As(err, new(*store.ErrPcdReferenced)):
+		var referenced *store.ErrPcdReferenced
+		errors.As(err, &referenced)
+		return problem(http.StatusConflict, "profile_entity_in_use", referenced.Error())
 	case errors.Is(err, merge.ErrStaleConflict):
 		return problem(http.StatusConflict, "conflict_not_pending", "A selected path has no pending conflict. Reload the entity and try again.")
 	case errors.As(err, &invalid):

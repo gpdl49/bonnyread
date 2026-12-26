@@ -161,11 +161,15 @@ func (tx *Tx) MaterialisePcd(ctx context.Context, databaseID int64) (PcdMaterial
 		if err != nil {
 			return out, err
 		}
-		merged, err := merge.Merge(state.Upstream, state.Patches, merge.Strategy(database.ConflictStrategy))
+		state.Strategy = merge.Strategy(database.ConflictStrategy)
+		effective, ok, err := EffectivePcdDoc(state)
 		if err != nil {
 			return out, fmt.Errorf("entity %d: %w", row.ID, err)
 		}
-		live[row.ID] = &pcdEffective{row: row, effective: merged.Effective}
+		if !ok {
+			continue // deleted by an entity-level delete patch
+		}
+		live[row.ID] = &pcdEffective{row: row, effective: effective}
 	}
 	m := &materialiser{tx: tx, database: database, live: live, entityIDs: entityIDs, changedProfiles: map[int64]bool{}}
 	if err := m.formats(ctx); err != nil {

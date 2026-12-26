@@ -61,9 +61,21 @@ type PcdEntityState struct {
 	// Writable reports whether the database accepts draft-layer writes.
 	Writable bool
 	Upstream map[string]merge.Value
-	// Patches holds every stored patch of the entity, sorted by path, then
-	// draft before local.
+	// Patches holds every stored path-level patch of the entity, sorted by
+	// path, then draft before local.
 	Patches []merge.Patch
+	// Create is the entity-level create patch of a local entity, whose
+	// value is the whole doc (PRF-033); Delete is an entity-level delete
+	// (tombstone) patch on an upstream entity. Either may be nil.
+	Create, Delete *PcdEntityPatch
+}
+
+// PcdEntityPatch is an entity-level create or delete patch.
+type PcdEntityPatch struct {
+	ID    int64
+	Patch merge.Patch
+	// Doc is the decoded value of a create patch.
+	Doc map[string]merge.Value
 }
 
 // PcdEdit is a user write of one entity (PRF-035). Candidate maps each present
@@ -193,9 +205,17 @@ func (tx *Tx) EditPcdEntity(ctx context.Context, edit PcdEdit) (PcdWriteResult, 
 	if edit.ExpectedRevision <= 0 {
 		return PcdWriteResult{}, errNoRevision
 	}
+	if row, err := tx.Catalog.PcdEntity.Get(ctx, edit.EntityID); err != nil {
+		return PcdWriteResult{}, err
+	} else if row.Origin == pcdentity.OriginLocal {
+		return tx.editPcdLocalEntity(ctx, edit)
+	}
 	state, rows, err := tx.lockPcdEntity(ctx, edit.EntityID, edit.ExpectedRevision)
 	if err != nil {
 		return PcdWriteResult{}, err
+	}
+	if state.Delete != nil {
+		return PcdWriteResult{}, fmt.Errorf("%w: entity %d is deleted in the %s layer", ErrPcdUnsupported, state.ID, state.Delete.Patch.Layer)
 	}
 	// The caller checks profiles:author and the "edit as draft" choice.
 	if edit.Layer == merge.LayerDraft && !state.Writable {
@@ -383,7 +403,27 @@ func (tx *Tx) loadPcdEntityForWrite(ctx context.Context, database *ent.PcdDataba
 		return PcdEntityState{}, nil, err
 	}
 	state, err := entityState(row, rows)
-	return state, rows, err
+	// Entity-level patches are not part of a path re-merge; the caller
+	// handles them.
+	return state, pathRows(rows), err
+}
+
+// The paths of entity-level create and delete patches (merge's pseudo-paths).
+const (
+	pcdCreatePath = "create"
+	pcdDeletePath = "delete"
+)
+
+func entityPath(path string) bool { return path == pcdCreatePath || path == pcdDeletePath }
+
+func pathRows(rows []*ent.PcdPatch) []*ent.PcdPatch {
+	out := make([]*ent.PcdPatch, 0, len(rows))
+	for _, r := range rows {
+		if !entityPath(r.Path) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // pcdValidationDatabase lists the effective identities of every entity of
@@ -522,7 +562,7 @@ func (tx *Tx) storePcdOutcomes(ctx context.Context, state PcdEntityState, rows [
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
-	patches, err := sortedPatches(after)
+	patches, err := sortedPatches(pathRows(after))
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
@@ -537,13 +577,33 @@ func entityState(row *ent.PcdEntity, rows []*ent.PcdPatch) (PcdEntityState, erro
 	if err != nil {
 		return PcdEntityState{}, fmt.Errorf("entity %d upstream doc: %w", row.ID, err)
 	}
-	patches, err := sortedPatches(rows)
+	patches, err := sortedPatches(pathRows(rows))
 	if err != nil {
 		return PcdEntityState{}, fmt.Errorf("entity %d: %w", row.ID, err)
 	}
 	state := PcdEntityState{
 		ID: row.ID, DatabaseID: row.DatabaseID, Kind: merge.Aggregate(row.Kind), Name: row.Name,
 		Origin: row.Origin, UpstreamPresent: row.UpstreamPresent, Revision: row.Revision, Upstream: upstream, Patches: patches,
+	}
+	for _, r := range rows {
+		if !entityPath(r.Path) {
+			continue
+		}
+		p, err := patchFromRow(r)
+		if err != nil {
+			return PcdEntityState{}, err
+		}
+		entry := &PcdEntityPatch{ID: r.ID, Patch: p}
+		switch p.Op {
+		case merge.OpCreate:
+			raw := string(p.Value.JSON())
+			if entry.Doc, err = decodeDoc(&raw); err != nil {
+				return PcdEntityState{}, fmt.Errorf("entity %d create patch: %w", row.ID, err)
+			}
+			state.Create = entry
+		case merge.OpDelete:
+			state.Delete = entry
+		}
 	}
 	if row.Edges.Database != nil {
 		state.Strategy = merge.Strategy(row.Edges.Database.ConflictStrategy)

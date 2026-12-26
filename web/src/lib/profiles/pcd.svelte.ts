@@ -140,6 +140,9 @@ export class ProfileDatabases {
   /** Exact JSON text of the open entity's values; the parsed `entity` may have rounded numbers. */
   entityRaw = $state.raw<EntityRaw>();
 
+  /** Draft-layer patches of the selected database (PRF-056), loaded on demand. */
+  drafts = $state<Schema['ProfileDraft'][]>([]);
+
   /** Pull records of the selected git database, newest first (PRF-103). */
   pulls = $state<Pull[]>([]);
   pullsCursor = $state<string | null>(null);
@@ -161,6 +164,16 @@ export class ProfileDatabases {
   /** Local-layer edits and resets need the same permission as resolutions (OPN-205 `profiles:write`). */
   get canEdit() {
     return this.allowed('profile:update');
+  }
+
+  /** Drafts and publishing need the publish facet (OPN-205 proposed default). */
+  get canPublish() {
+    return this.allowed('profile:execute:publish');
+  }
+
+  /** Publishing the Local database to a new repository is administration. */
+  get canManage() {
+    return this.allowed('profile:manage');
   }
 
   /** Linking a repository needs the profile create permission. */
@@ -534,6 +547,47 @@ export class ProfileDatabases {
   }
 
   /** Queues a pull of the branch head, or of one commit to pin (PRF-009, PRF-107). */
+  async loadDrafts(databaseId: number) {
+    await this.run(`drafts:${databaseId}`, async () => {
+      const list = await this.read(this.api.GET('/api/v1/profile-databases/{databaseId}/drafts', { params: { path: { databaseId } } }));
+      this.drafts = list.items;
+    });
+  }
+
+  async discardDrafts(databaseId: number, patchIds: number[]) {
+    await this.run(`discard:${databaseId}`, async () => {
+      this.notice = '';
+      const list = await this.read(this.api.POST('/api/v1/profile-databases/{databaseId}/drafts/discard', {
+        params: { path: { databaseId } }, body: { patchIds } }));
+      this.drafts = list.items;
+      this.notice = `Discarded ${patchIds.length} draft${patchIds.length === 1 ? '' : 's'}.`;
+    });
+  }
+
+  /** Queues a publish of the selected drafts, or of every draft (PRF-057). */
+  async publish(databaseId: number, message: string, patchIds?: number[]) {
+    await this.run(`publish:${databaseId}`, async () => {
+      this.notice = '';
+      const updated = await this.read(this.api.POST('/api/v1/profile-databases/{databaseId}/publish', {
+        params: { path: { databaseId } }, body: { message, ...(patchIds?.length ? { patchIds } : {}) } }));
+      this.replace(updated);
+      this.notice = `Queued a publish to “${updated.name}”. Its events show the result.`;
+    });
+  }
+
+  /** Publishes the Local database to an empty repository (PRF-063). */
+  async publishRepository(databaseId: number, input: Schema['ProfileRepositoryPublishInput']) {
+    await this.run(`publish-repository:${databaseId}`, async () => {
+      this.notice = '';
+      const updated = await this.read(this.api.POST('/api/v1/profile-databases/{databaseId}/publish-repository', {
+        params: { path: { databaseId } }, body: input }));
+      this.replace(updated);
+      this.drafts = [];
+      this.notice = `Published “${updated.name}” to ${updated.repoUrl ?? 'the repository'}.`;
+      await this.refreshDatabases();
+    });
+  }
+
   async pull(databaseId: number, commit?: string) {
     await this.run(`pull:${databaseId}`, async () => {
       this.notice = '';

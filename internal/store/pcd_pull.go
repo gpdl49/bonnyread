@@ -228,8 +228,35 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 
 	// Removals (PRF-046, PRF-047).
 	for key, row := range byKey {
-		if _, upstream := docs[key]; upstream || row.Origin != pcdentity.OriginUpstream || !row.UpstreamPresent {
+		if _, upstream := docs[key]; upstream {
 			continue
+		}
+		if row.Origin == pcdentity.OriginLocal && row.UpstreamPresent {
+			// Upstream dropped the entity a pending local create collided
+			// with: the create is in effect again, unconflicted.
+			if _, err := tx.Catalog.PcdPatch.Update().Where(pcdpatch.EntityID(row.ID), pcdpatch.Path(pcdCreatePath)).
+				SetState(pcdpatch.StateActive).ClearConflictReason().ClearPendingUpstream().Save(ctx); err != nil {
+				return PcdPullResult{}, err
+			}
+			if err := tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetUpstreamPresent(false).ClearUpstreamDoc().AddRevision(1).Exec(ctx); err != nil {
+				return PcdPullResult{}, err
+			}
+			continue
+		}
+		if row.Origin != pcdentity.OriginUpstream || !row.UpstreamPresent {
+			continue
+		}
+		// A delete patch is satisfied once upstream removes the entity
+		// (PRF-038), for example after its draft was published.
+		deletes, err := tx.Catalog.PcdPatch.Delete().Where(pcdpatch.EntityID(row.ID), pcdpatch.Path(pcdDeletePath)).Exec(ctx)
+		if err != nil {
+			return PcdPullResult{}, err
+		}
+		if deletes > 0 {
+			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeSatisfied,
+				Detail: map[string]any{"path": pcdDeletePath, "class": string(merge.ClassSatisfied)}}); err != nil {
+				return PcdPullResult{}, err
+			}
 		}
 		patched, err := tx.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(row.ID)).Exist(ctx)
 		if err != nil {
@@ -413,6 +440,32 @@ func (tx *Tx) applyPcdDoc(ctx context.Context, database *ent.PcdDatabase, row *e
 	encoded, err := encodeDoc(doc)
 	if err != nil {
 		return err
+	}
+	if row.Origin == pcdentity.OriginLocal {
+		// A local entity of the same name (PRF-041 duplicate_key), or a
+		// published draft coming back (PRF-061).
+		rows, err := tx.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(row.ID)).All(ctx)
+		if err != nil {
+			return err
+		}
+		row.Edges.Database = database
+		state, err := entityState(row, rows)
+		if err != nil {
+			return err
+		}
+		if state.Create != nil {
+			if row.UpstreamDoc != nil && *row.UpstreamDoc == encoded && state.Create.Patch.State == merge.StatePending {
+				stats.Unchanged++
+				return nil
+			}
+			var counters PcdPullCounters
+			if err := tx.reconcileLocalCreate(ctx, database, row, state, doc, encoded, &counters); err != nil {
+				return err
+			}
+			stats.Changed++
+			stats.Conflicts += counters.Conflicts
+			return tx.Catalog.PcdEntity.UpdateOneID(row.ID).SetProblems(problems).Exec(ctx)
+		}
 	}
 	if row.UpstreamDoc == nil && row.Origin == pcdentity.OriginUpstream {
 		// Added by this pull.
