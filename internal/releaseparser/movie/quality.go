@@ -4,6 +4,7 @@
 package movie
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/dlclark/regexp2"
@@ -63,6 +64,14 @@ var (
 		`)(?:\b|$|[ .])`)
 	qualityRawHD = compile(`\b(?<rawhd>RawHD|Raw[-_. ]HD)\b`)
 	qualityMPEG2 = compile(`(?-i:\b(?<mpeg2>MPEG[-_. ]?2)\b)`)
+	// Radarr's German remux alternative,
+	// ((?<=\d{4}).*German.*([DM]L)?)(?=.*\b(AVC|HEVC|VC[_. -]?1|MVC|MPEG[_. -]?2))(?=.*Blu-?ray),
+	// backtracks cubically on long names. isGermanRemux evaluates the same
+	// predicate with these linear scans.
+	germanRemuxYear   = compile(`(?<=\d{4})`)
+	germanRemuxCodec  = compile(`\b(?:AVC|HEVC|VC[_. -]?1|MVC|MPEG[_. -]?2)`)
+	germanRemuxBluray = compile(`Blu-?ray`)
+
 	// Radarr's BRDISKRegex nests unbounded lookaheads and backtracks
 	// quadratically or worse on long names. isBRDisk evaluates the same
 	// predicate as a fixed sequence of linear scans; see its comments.
@@ -89,7 +98,6 @@ var (
 	qualityAnimeWebDL    = compile(`\[WEB\]|[\[\(]WEB[ .]`)
 	qualityHighDefPDTV   = compile(`hr[-_. ]ws`)
 	qualityRemux         = compile(`(?:[_. \[]|\d{4}p-|\bHybrid-)(?<remux>(?:(BD|UHD)[-_. ]?)?Remux)\b|(?<remux>(?:(BD|UHD)[-_. ]?)?Remux[_. ]\d{4}p)`)
-	qualityGermanRemux   = compile(`((?<=\d{4}).*German.*([DM]L)?)(?=.*\b(AVC|HEVC|VC[_. -]?1|MVC|MPEG[_. -]?2))(?=.*Blu-?ray)`)
 )
 
 // extensionQualities mirrors Radarr's MediaFileExtensions table.
@@ -163,7 +171,7 @@ func (m *matcher) parseQualityName(name string) quality {
 	}
 	resolution := m.qualityResolution(normalized)
 	codec := m.find(qualityCodec, normalized)
-	remux := m.find(qualityRemux, normalized) != nil || m.find(qualityGermanRemux, normalized) != nil
+	remux := m.find(qualityRemux, normalized) != nil || m.isGermanRemux(normalized)
 	brdisk := m.isBRDisk(normalized)
 
 	if m.find(qualityRawHD, normalized) != nil && !brdisk {
@@ -443,4 +451,29 @@ func (m *matcher) isBRDisk(name []rune) bool {
 	return m.find(brdiskMarker, name) != nil ||
 		m.find(brdiskComplete, name) != nil && m.find(brdiskBluray, name) != nil ||
 		wordStart && m.find(brdiskSize, name) != nil
+}
+
+// isGermanRemux reports whether, on one line, German follows a four-digit run
+// and both a disc video codec and Blu-ray follow German. The first such run
+// and the first German after it leave the most room for the other two.
+func (m *matcher) isGermanRemux(name []rune) bool {
+	for {
+		end := slices.Index(name, '\n')
+		line := name
+		if end >= 0 {
+			line = name[:end]
+		}
+		if year := m.find(germanRemuxYear, line); year != nil {
+			if german := m.findFrom(brdiskGermanPlain, line, year.Index); german != nil {
+				after := german.Index + german.Length
+				if m.findFrom(germanRemuxCodec, line, after) != nil && m.findFrom(germanRemuxBluray, line, after) != nil {
+					return true
+				}
+			}
+		}
+		if end < 0 {
+			return false
+		}
+		name = name[end+1:]
+	}
 }

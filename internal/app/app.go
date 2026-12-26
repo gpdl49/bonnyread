@@ -203,11 +203,13 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupSettingsPreview(config); err != nil {
 		return err
 	}
-	var err error
-	app.files, err = placement.OpenDownloads(config.DownloadDir)
+	// Assign only on success: a nil *placement.Roots in the interface field
+	// would not compare equal to nil.
+	files, err := placement.OpenDownloads(config.DownloadDir)
 	if err != nil {
 		return err
 	}
+	app.files = files
 	app.downloadDir, err = filepath.EvalSymlinks(config.DownloadDir)
 	if err != nil {
 		return err
