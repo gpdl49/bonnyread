@@ -119,8 +119,8 @@ func TestTVUpgradeFromD8D47D0(t *testing.T) {
 		t.Fatalf("movies = %+v (%v)", movies, err)
 	}
 	movie := movies[0]
-	if movie.MetadataID != "library:imdb:tt000001" || movie.Title != "Fixture Movie" || movie.SlotPath != "/fixtures/movies/Fixture Movie" ||
-		movie.Monitored || !slices.Equal(movie.ExternalIds, []string{"imdb:tt000001"}) {
+	if movie.MetadataID != "library:fixture:movie" || movie.Title != "Fixture Movie" || movie.SlotPath != "/fixtures/movies/Fixture Movie" ||
+		movie.Monitored || !slices.Equal(movie.ExternalIds, []string{"fixture:movie", "imdb:tt000001"}) {
 		t.Fatalf("movie changed: %v (%v)", movie, err)
 	}
 	if root, err := upgraded.Catalog.RootFolder.Get(ctx, "old-root"); err != nil || root.Path != "/fixtures/movies" {
