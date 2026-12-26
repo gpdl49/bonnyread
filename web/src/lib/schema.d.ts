@@ -1828,6 +1828,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indexer-drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List native indexer drivers
+         * @description Native tracker drivers (03-acquisition §2.3) with their settings. Every driver is fixture-tested only; none has been validated against a live account.
+         */
+        get: operations["listNativeIndexerDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indexers": {
         parameters: {
             query?: never;
@@ -4358,11 +4378,32 @@ export interface components {
             searchParameters?: components["schemas"]["IndexerSearchParameters"];
             limits?: components["schemas"]["IndexerLimits"];
             rssIntervalMinutes?: number;
-            /** @description Cardigann definition id (file name without .yml) for the cardigann driver. */
+            /** @description Cardigann definition id (file name without .yml) for the cardigann driver, or the native driver id for the native driver. */
             definitionId?: string;
         };
         /** @enum {string} */
-        IndexerDriver: "newznab" | "torznab" | "cardigann";
+        IndexerDriver: "newznab" | "torznab" | "cardigann" | "native";
+        NativeIndexerDriver: {
+            id: string;
+            name: string;
+            baseUrl: string;
+            /** @enum {string} */
+            protocol: "torrent";
+            /** @description Cardigann definition ids this driver replaces (ACQ-015). */
+            supersedes: string[];
+            requestDelaySeconds: number;
+            /** @description API details taken from documentation that no live request has confirmed. */
+            assumptions: string[];
+            settings: components["schemas"]["NativeIndexerSetting"][];
+        };
+        NativeIndexerSetting: {
+            name: string;
+            label: string;
+            help?: string;
+            /** @description Secret values are write-only. */
+            secret: boolean;
+            required: boolean;
+        };
         /** @description Per-mode parameter overrides. An empty object uses the advertised capabilities. */
         IndexerSearchParameters: {
             movie?: ("q" | "year" | "imdbid" | "tmdbid")[];
@@ -4381,7 +4422,7 @@ export interface components {
         };
         IndexerCreate: components["schemas"]["IndexerFields"] & {
             apiKey?: string | null;
-            /** @description Cardigann definition settings. Values are never returned; see settingsSet. */
+            /** @description Cardigann definition or native driver settings. Values are never returned; see settingsSet. */
             settings?: {
                 [key: string]: string;
             };
@@ -4389,7 +4430,7 @@ export interface components {
         IndexerUpdate: components["schemas"]["IndexerFields"] & {
             /** @description Omit to keep the stored key or send null to clear it. */
             apiKey?: string | null;
-            /** @description Cardigann definition settings. Replaces the stored settings when sent. Values are never returned; see settingsSet. */
+            /** @description Cardigann definition or native driver settings. Replaces the stored settings when sent. Values are never returned; see settingsSet. */
             settings?: {
                 [key: string]: string;
             };
@@ -4404,7 +4445,7 @@ export interface components {
             capabilities?: components["schemas"]["IndexerCapabilities"];
             /** Format: date-time */
             capsFetchedAt?: string;
-            /** @description Names of the stored Cardigann settings, without their values. */
+            /** @description Names of the stored Cardigann or native settings, without their values. */
             settingsSet?: string[];
         };
         IndexerCategory: {
@@ -8856,6 +8897,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetadataSources"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNativeIndexerDrivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Native drivers ordered by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeIndexerDriver"][];
                 };
             };
             default: components["responses"]["Problem"];

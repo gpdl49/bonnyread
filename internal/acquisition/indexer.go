@@ -24,6 +24,9 @@ const (
 	Newznab   = "newznab"
 	Torznab   = "torznab"
 	Cardigann = "cardigann"
+	// Native is a native tracker driver (§2.3); every P1 native is a
+	// torrent tracker.
+	Native = "native"
 
 	TorrentClientUnavailable = "torrent_client_unavailable"
 )
@@ -453,7 +456,7 @@ func (c *IndexerClient) FetchNZB(ctx context.Context, raw string) ([]byte, error
 }
 
 func IndexerProtocol(driver string) model.ReleaseProtocol {
-	if driver == Torznab || driver == Cardigann {
+	if driver == Torznab || driver == Cardigann || driver == Native {
 		return model.ProtocolTorrent
 	}
 	return model.ProtocolUsenet

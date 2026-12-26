@@ -100,6 +100,8 @@ _Source: design/acquisition.md §3.4._
 
 _Source: design/acquisition.md §3.13; D2._
 
+_Status (2026-12-26):_ the native driver contract is implemented in `internal/acquisition/native` (`Driver` with `Supersedes`, `Settings`, code-defined `Caps`, `RequestDelay` and recorded `Assumptions`; `Tracker` with `Query`, `Fetch` and `Test`), listed by `native/drivers` and plugged into search, RSS and grab through the same per-indexer tracker HTTP client, egress proxy, solver and rate slot as Cardigann (`internal/app/native_indexer.go`). The indexer `driver` enum has `native`; `definition_id` holds the native id and the write-only `settings` hold credentials. A native indexer is spaced at least by its driver's delay (2 s by default, ACQ-064). `GET /api/v1/indexer-drivers` lists the drivers and their settings for the UI. Drivers: BroadcasTheNet (`native/btn`) and PassThePopcorn (`native/ptp`). Both are **fixture-only**: their tests use hand-written responses based on public API notes, each driver lists its unconfirmed assumptions, and live validation is blocked until accounts are available. HDBits, BeyondHD, AnimeBytes, FileList, the Avistaz family and the IPT/TorrentDay assessment are not yet implemented. `Supersedes` is declared but not yet consulted by definition resolution (ACQ-054).
+
 ### 2.4 Newznab and Torznab
 
 **ACQ-017** (MUST) The Newznab/Torznab driver **MUST** discover caps with `t=caps`, cache them for 24 h in `IndexerState.caps`, and refresh them on settings edit and on `Test`. Users **MUST** be able to override categories and supported parameters. _Source: design/acquisition.md §3.4; O3._

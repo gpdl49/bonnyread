@@ -71,7 +71,7 @@ func indexerRateKey(id string) string { return "acq:indexer:" + id }
 // the queries reserved for RSS polls (ACQ-064 to ACQ-066).
 func indexerRateConfig(row *ent.Indexer) ratelimit.KeyConfig {
 	config := ratelimit.KeyConfig{Key: indexerRateKey(row.ID), Scope: ratelimit.Global,
-		Interval: time.Duration(row.Limits.MinIntervalSeconds) * time.Second}
+		Interval: nativeMinInterval(row, time.Duration(row.Limits.MinIntervalSeconds)*time.Second)}
 	for _, budget := range []struct {
 		kind, window string
 		limit        int

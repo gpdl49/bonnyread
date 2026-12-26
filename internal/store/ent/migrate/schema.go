@@ -1233,7 +1233,7 @@ var (
 		{Name: "name", Type: field.TypeString},
 		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
 		{Name: "solver_id", Type: field.TypeString, Nullable: true},
-		{Name: "driver", Type: field.TypeEnum, Enums: []string{"newznab", "torznab", "cardigann"}},
+		{Name: "driver", Type: field.TypeEnum, Enums: []string{"newznab", "torznab", "cardigann", "native"}},
 		{Name: "base_url", Type: field.TypeString},
 		{Name: "api_key", Type: field.TypeString, Default: ""},
 		{Name: "enable_interactive_search", Type: field.TypeBool, Default: true},

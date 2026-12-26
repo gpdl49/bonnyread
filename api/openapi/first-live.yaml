@@ -2639,6 +2639,25 @@ paths:
               schema: {$ref: '#/components/schemas/MetadataSources'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/indexer-drivers:
+    get:
+      operationId: listNativeIndexerDrivers
+      summary: List native indexer drivers
+      description: >-
+        Native tracker drivers (03-acquisition §2.3) with their settings.
+        Every driver is fixture-tested only; none has been validated against
+        a live account.
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: Native drivers ordered by id.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/NativeIndexerDriver'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/indexers:
     get:
       operationId: listIndexers
@@ -6313,10 +6332,41 @@ components:
           type: string
           maxLength: 128
           pattern: '^[A-Za-z0-9_.-]*$'
-          description: Cardigann definition id (file name without .yml) for the cardigann driver.
+          description: Cardigann definition id (file name without .yml) for the cardigann driver, or the native driver id for the native driver.
     IndexerDriver:
       type: string
-      enum: [newznab, torznab, cardigann]
+      enum: [newznab, torznab, cardigann, native]
+    NativeIndexerDriver:
+      type: object
+      additionalProperties: false
+      required: [id, name, baseUrl, protocol, supersedes, settings, requestDelaySeconds, assumptions]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        baseUrl: {type: string}
+        protocol: {type: string, enum: [torrent]}
+        supersedes:
+          type: array
+          description: Cardigann definition ids this driver replaces (ACQ-015).
+          items: {type: string}
+        requestDelaySeconds: {type: number, minimum: 0}
+        assumptions:
+          type: array
+          description: API details taken from documentation that no live request has confirmed.
+          items: {type: string}
+        settings:
+          type: array
+          items: {$ref: '#/components/schemas/NativeIndexerSetting'}
+    NativeIndexerSetting:
+      type: object
+      additionalProperties: false
+      required: [name, label, secret, required]
+      properties:
+        name: {type: string}
+        label: {type: string}
+        help: {type: string}
+        secret: {type: boolean, description: Secret values are write-only.}
+        required: {type: boolean}
     IndexerSearchParameters:
       type: object
       description: Per-mode parameter overrides. An empty object uses the advertised capabilities.
@@ -6352,7 +6402,7 @@ components:
               writeOnly: true
               maxProperties: 64
               additionalProperties: {type: string, maxLength: 4096}
-              description: Cardigann definition settings. Values are never returned; see settingsSet.
+              description: Cardigann definition or native driver settings. Values are never returned; see settingsSet.
     IndexerUpdate:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -6369,7 +6419,7 @@ components:
               writeOnly: true
               maxProperties: 64
               additionalProperties: {type: string, maxLength: 4096}
-              description: Cardigann definition settings. Replaces the stored settings when sent. Values are never returned; see settingsSet.
+              description: Cardigann definition or native driver settings. Replaces the stored settings when sent. Values are never returned; see settingsSet.
     Indexer:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -6385,7 +6435,7 @@ components:
             settingsSet:
               type: array
               items: {type: string}
-              description: Names of the stored Cardigann settings, without their values.
+              description: Names of the stored Cardigann or native settings, without their values.
     IndexerCategory:
       type: object
       required: [id, name]
