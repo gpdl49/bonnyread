@@ -769,7 +769,6 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "created_at", Type: field.TypeTime, Nullable: true},
 		{Name: "updated_at", Type: field.TypeTime, Nullable: true},
-		{Name: "item_id", Type: field.TypeInt64},
 		{Name: "release_title", Type: field.TypeString},
 		{Name: "release_id", Type: field.TypeString},
 		{Name: "nzb_url", Type: field.TypeString},
@@ -806,24 +805,19 @@ var (
 		PrimaryKey: []*schema.Column{DownloadsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "download_item_id_release_id",
-				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[3], DownloadsColumns[5]},
-			},
-			{
 				Name:    "download_release_id",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[5]},
+				Columns: []*schema.Column{DownloadsColumns[4]},
 			},
 			{
 				Name:    "download_retention",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[20]},
+				Columns: []*schema.Column{DownloadsColumns[19]},
 			},
 			{
 				Name:    "download_root_folder_id",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadsColumns[9]},
+				Columns: []*schema.Column{DownloadsColumns[8]},
 			},
 		},
 	}

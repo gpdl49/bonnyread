@@ -106,6 +106,20 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 				VALUES(60,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'Lanterns (2025)/Lanterns.mkv',42,'present','library',40,0,'','reindex')`, nil},
 			{`INSERT INTO catalog_file_links(created_at,file_id,item_slot_id) VALUES(CURRENT_TIMESTAMP,60,50)`, nil},
 		}...)
+		// After drop_download_item the Download's item is its target's item.
+		var itemColumn int
+		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('downloads') WHERE name = 'item_id'`).Scan(&itemColumn); err != nil {
+			t.Fatalf("seed catalog: %v", err)
+		}
+		if itemColumn == 0 {
+			for i := range commands {
+				if strings.HasPrefix(commands[i].sql, "INSERT INTO downloads(") {
+					commands[i].sql = strings.Replace(strings.Replace(commands[i].sql, "id,item_id,", "id,", 1), "VALUES('d1',20,", "VALUES('d1',", 1)
+				}
+			}
+			commands = append(commands, command{`INSERT INTO download_targets(download_id,item_id,slot_definition_id,item_slot_id,outcome,created_at)
+				VALUES('d1',20,'synthetic-movie-hd',50,'pending',CURRENT_TIMESTAMP)`, nil})
+		}
 	}
 	// Older-schema fixtures predate the torrent client table.
 	var torrentClients int
@@ -180,7 +194,7 @@ func seedTVDownloads(t *testing.T, catalog *store.Store) []*ent.Download {
 			SetSlotDefinitionID(slot.SlotDefinitionID).SetItemSlotID(slot.ID).ExecX(ctx)
 	}
 	create := func(id string) *ent.DownloadCreate {
-		return catalog.Catalog.Download.Create().SetID(id).SetItemID(slot.ItemID).
+		return catalog.Catalog.Download.Create().SetID(id).
 			SetIndexerID("idx").SetReleaseID("managed:idx:" + id).SetReleaseTitle("Synthetic.Series.S01E01").
 			SetNzbURL("https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-" + id + "-url").
 			SetDetail("upstream error echoed " + syntheticSecret + "-" + id + "-detail")
@@ -249,8 +263,8 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 			if sanitised {
 				wantOperations = 0
 			}
-			if _, hasJobs := counts["river_job"]; hasJobs || counts["operations"] != wantOperations || counts["download_targets"] != 2 {
-				t.Fatalf("export counted %d TV downloads, %d operations, River jobs present: %t", counts["download_targets"], counts["operations"], hasJobs)
+			if _, hasJobs := counts["river_job"]; hasJobs || counts["operations"] != wantOperations || counts["download_targets"] != 3 {
+				t.Fatalf("export counted %d download targets (2 TV, 1 movie), %d operations, River jobs present: %t", counts["download_targets"], counts["operations"], hasJobs)
 			}
 			file, err := os.Open(path)
 			if err != nil {

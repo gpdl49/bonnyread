@@ -307,7 +307,11 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, observation nzbfast.Observation, effect *placement.Effect, next string, delay time.Duration) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		if effect != nil {
-			movie, err := store.MovieByID(ctx, tx.Catalog, row.ItemID)
+			movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+			if err != nil {
+				return err
+			}
+			movie, err := store.MovieByID(ctx, tx.Catalog, movieID)
 			if err != nil {
 				return err
 			}
@@ -363,7 +367,11 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			}
 			// A failed grab promotes the slot's best fallback hold now (EVL-079).
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed {
-				if err := work.app.promoteFallback(ctx, tx, row.ItemID, time.Now()); err != nil {
+				movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+				if err != nil {
+					return err
+				}
+				if err := work.app.promoteFallback(ctx, tx, movieID, time.Now()); err != nil {
 					return err
 				}
 			}
@@ -433,7 +441,11 @@ func (work attempt) importFile(ctx context.Context) error {
 	if row.Phase != "importing" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
-	item, err := store.MovieByID(ctx, work.app.store.Catalog, row.ItemID)
+	movieID, err := store.DownloadItemID(ctx, work.app.store.Catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	item, err := store.MovieByID(ctx, work.app.store.Catalog, movieID)
 	if err != nil {
 		return err
 	}
@@ -468,14 +480,14 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		fileID, err := writeImportedFile(ctx, tx, root.ID, row.ItemID, row.LibraryPath, row.SizeBytes, fileTransfer(transfer))
+		fileID, err := writeImportedFile(ctx, tx, root.ID, movieID, row.LibraryPath, row.SizeBytes, fileTransfer(transfer))
 		if err != nil {
 			return err
 		}
-		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, row.ItemID, row.ID, root.ID); err != nil {
+		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, movieID, row.ID, root.ID); err != nil {
 			return err
 		}
-		if err := work.app.enqueueMetadata(ctx, tx, writeMetadataAction, row.ItemID, row.ID, work.job.Args.Owner, root.ID); err != nil {
+		if err := work.app.enqueueMetadata(ctx, tx, writeMetadataAction, movieID, row.ID, work.job.Args.Owner, root.ID); err != nil {
 			return err
 		}
 		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {
@@ -496,7 +508,7 @@ func (work attempt) importFile(ctx context.Context) error {
 				return err
 			}
 		}
-		return publishFiles(ctx, tx, row.ItemID)
+		return publishFiles(ctx, tx, movieID)
 	})
 }
 

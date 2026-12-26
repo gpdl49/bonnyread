@@ -201,7 +201,7 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 	// to the placed file, which records its Download (D20, DLD-047).
 	row := app.store.Catalog.Download.Query().OnlyX(ctx)
 	target := app.store.Catalog.DownloadTarget.Query().OnlyX(ctx)
-	if target.DownloadID != row.ID || target.ItemID != row.ItemID || target.Outcome != downloadtarget.OutcomeImported || target.MediaFileID == nil {
+	if target.DownloadID != row.ID || target.Outcome != downloadtarget.OutcomeImported || target.MediaFileID == nil {
 		t.Fatalf("download target = %+v", target)
 	}
 	if file := app.store.Catalog.CatalogFile.GetX(ctx, *target.MediaFileID); file.DownloadID == nil || *file.DownloadID != row.ID ||

@@ -93,7 +93,11 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 }
 
 func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, owner, reason string, file *ent.CatalogFile) error {
-	item := strconv.FormatInt(row.ItemID, 10)
+	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	item := strconv.FormatInt(movieID, 10)
 	data := map[string]any{
 		"downloadId": row.ID, "releaseTitle": row.ReleaseTitle,
 		"targets": []map[string]string{{"itemId": item, "slot": Slot}},

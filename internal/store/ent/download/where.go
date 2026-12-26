@@ -75,11 +75,6 @@ func UpdatedAt(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldUpdatedAt, v))
 }
 
-// ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
-func ItemID(v int64) predicate.Download {
-	return predicate.Download(sql.FieldEQ(FieldItemID, v))
-}
-
 // ReleaseTitle applies equality check predicate on the "release_title" field. It's identical to ReleaseTitleEQ.
 func ReleaseTitle(v string) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldReleaseTitle, v))
@@ -293,46 +288,6 @@ func UpdatedAtIsNil() predicate.Download {
 // UpdatedAtNotNil applies the NotNil predicate on the "updated_at" field.
 func UpdatedAtNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldUpdatedAt))
-}
-
-// ItemIDEQ applies the EQ predicate on the "item_id" field.
-func ItemIDEQ(v int64) predicate.Download {
-	return predicate.Download(sql.FieldEQ(FieldItemID, v))
-}
-
-// ItemIDNEQ applies the NEQ predicate on the "item_id" field.
-func ItemIDNEQ(v int64) predicate.Download {
-	return predicate.Download(sql.FieldNEQ(FieldItemID, v))
-}
-
-// ItemIDIn applies the In predicate on the "item_id" field.
-func ItemIDIn(vs ...int64) predicate.Download {
-	return predicate.Download(sql.FieldIn(FieldItemID, vs...))
-}
-
-// ItemIDNotIn applies the NotIn predicate on the "item_id" field.
-func ItemIDNotIn(vs ...int64) predicate.Download {
-	return predicate.Download(sql.FieldNotIn(FieldItemID, vs...))
-}
-
-// ItemIDGT applies the GT predicate on the "item_id" field.
-func ItemIDGT(v int64) predicate.Download {
-	return predicate.Download(sql.FieldGT(FieldItemID, v))
-}
-
-// ItemIDGTE applies the GTE predicate on the "item_id" field.
-func ItemIDGTE(v int64) predicate.Download {
-	return predicate.Download(sql.FieldGTE(FieldItemID, v))
-}
-
-// ItemIDLT applies the LT predicate on the "item_id" field.
-func ItemIDLT(v int64) predicate.Download {
-	return predicate.Download(sql.FieldLT(FieldItemID, v))
-}
-
-// ItemIDLTE applies the LTE predicate on the "item_id" field.
-func ItemIDLTE(v int64) predicate.Download {
-	return predicate.Download(sql.FieldLTE(FieldItemID, v))
 }
 
 // ReleaseTitleEQ applies the EQ predicate on the "release_title" field.

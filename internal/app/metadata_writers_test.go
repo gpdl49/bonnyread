@@ -209,10 +209,13 @@ func testMovieMetadata(t *testing.T, database store.DatabaseConfig, enabled bool
 		if err != nil {
 			return err
 		}
-		err = tx.Catalog.Download.Create().SetID(marker).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
+		err = tx.Catalog.Download.Create().SetID(marker).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Harbor.Light.2024").SetReleaseID("fixture:light").
 			SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx)
 		if err != nil {
+			return err
+		}
+		if err := targetMovie(ctx, tx, marker, movie); err != nil {
 			return err
 		}
 		_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)

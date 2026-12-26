@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -93,8 +94,15 @@ func blocklistRelease(ctx context.Context, tx *store.Tx, row *ent.Download, reas
 		return err
 	}
 	identity := identityOf(row.ReleaseID, "")
+	// item_id is for display: the Download's one item, if it has one.
+	var itemID *int64
+	if id, err := store.DownloadItemID(ctx, tx.Catalog, row.ID); err == nil {
+		itemID = &id
+	} else if !errors.Is(err, store.ErrDownloadTargetsMissing) && !errors.Is(err, store.ErrDownloadItemsDiffer) {
+		return err
+	}
 	saved, err := tx.Catalog.Blocklist.Create().SetProtocol(protocol).SetIndexerID(identity.indexer).
-		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetItemID(row.ItemID).
+		SetReleaseKey(identity.key).SetTitle(row.ReleaseTitle).SetReason(reason).SetNillableItemID(itemID).
 		SetDownloadID(row.ID).SetNillableExpiresAt(blocklistExpiration(protocol, public, reason, now)).Save(ctx)
 	if err != nil {
 		return err

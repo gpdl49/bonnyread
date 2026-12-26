@@ -441,7 +441,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if err != nil {
 		return nil, nil, err
 	}
-	create := tx.Catalog.Download.Create().SetID(id.String()).SetItemID(movieID).SetReleaseID(candidate.ID).
+	create := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseID(candidate.ID).
 		SetReleaseTitle(candidate.Title).SetNzbURL(candidate.NZBURL)
 	if obligation != nil {
 		create.SetTorrentTarget(clientTarget).SetSeedObligation(obligation)
@@ -745,7 +745,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	var err error
 	if all, _ := httpapi.ScopeFilter(requestPrincipal(ctx), "activity:read").LibraryGroups(httpapi.KindMovie); all {
 		// TV episode downloads are listed by listTVDownloads.
-		rows, err = app.store.Catalog.Download.Query().Where(store.NotTVDownload()).Order(ent.Asc("id")).All(ctx)
+		rows, err = app.store.Catalog.Download.Query().Where(store.NotTVDownload()).WithTargets().Order(ent.Asc("id")).All(ctx)
 	}
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -756,7 +756,11 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	}
 	bodies := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		itemID := strconv.FormatInt(row.ItemID, 10)
+		// A movie Download's item is its target's item (DLD-047).
+		itemID := ""
+		if len(row.Edges.Targets) > 0 {
+			itemID = strconv.FormatInt(row.Edges.Targets[0].ItemID, 10)
+		}
 		body := map[string]any{"id": row.ID, "itemId": itemID, "phase": row.Phase, "detail": row.Detail, "releaseTitle": row.ReleaseTitle, "version": row.Version}
 		if row.ClientID != "" {
 			body["clientId"] = row.ClientID

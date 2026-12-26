@@ -241,10 +241,15 @@ func dumpTestColumns(t *testing.T, db *sql.DB, table, header string) []string {
 func dumpMovieRefsAsAnchor(t *testing.T, db *sql.DB, table, header string, itemID, movieID int64) []string {
 	t.Helper()
 	columns := strings.Split(header, ",")
+	item := "item_id"
+	if table == "downloads" {
+		// A Download's item is its target's item (DLD-047).
+		item = "(SELECT min(t.item_id) FROM download_targets t WHERE t.download_id = downloads.id)"
+	}
 	for i, column := range columns {
 		switch {
 		case column == "movie_id":
-			columns[i] = fmt.Sprintf("CASE WHEN item_id = %d THEN %d END AS movie_id", itemID, movieID)
+			columns[i] = fmt.Sprintf("CASE WHEN %s = %d THEN %d END AS movie_id", item, itemID, movieID)
 		default:
 			columns[i] = `"` + column + `"`
 		}
@@ -346,7 +351,7 @@ func seedTVAcquisition(t *testing.T, db *Store) tvAcquisitionFixture {
 func (db tvAcquisitionFixture) download(t *testing.T, slot *ent.ItemSlot, key string) *ent.Download {
 	t.Helper()
 	ctx := t.Context()
-	row := db.Catalog.Download.Create().SetID(uuid.NewString()).SetItemID(slot.ItemID).
+	row := db.Catalog.Download.Create().SetID(uuid.NewString()).
 		SetReleaseID("managed:" + tvAcquisitionIndexer + ":" + key).SetIndexerID(tvAcquisitionIndexer).
 		SetReleaseTitle("The.Paper.Lighthouse.S01E01.1080p.WEB-DL").SetNzbURL("http://127.0.0.1/api?t=get&id=" + key).SaveX(ctx)
 	db.Catalog.DownloadTarget.Create().SetDownloadID(row.ID).SetItemID(slot.ItemID).

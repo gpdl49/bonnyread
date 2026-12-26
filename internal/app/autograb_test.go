@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
@@ -110,7 +111,7 @@ func (h *autograbHarness) run(source grabdecision.Source, at time.Time, offered 
 
 func (h *autograbHarness) downloads() []*ent.Download {
 	h.t.Helper()
-	rows, err := h.app.store.Catalog.Download.Query().Where(download.ItemIDEQ(h.movie)).All(h.ctx)
+	rows, err := h.app.store.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(h.movie))).All(h.ctx)
 	if err != nil {
 		h.t.Fatal(err)
 	}

@@ -19,8 +19,6 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
-	// FieldItemID holds the string denoting the item_id field in the database.
-	FieldItemID = "item_id"
 	// FieldReleaseTitle holds the string denoting the release_title field in the database.
 	FieldReleaseTitle = "release_title"
 	// FieldReleaseID holds the string denoting the release_id field in the database.
@@ -95,7 +93,6 @@ var Columns = []string{
 	FieldID,
 	FieldCreatedAt,
 	FieldUpdatedAt,
-	FieldItemID,
 	FieldReleaseTitle,
 	FieldReleaseID,
 	FieldNzbURL,
@@ -143,8 +140,6 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
-	// ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
-	ItemIDValidator func(int64) error
 	// ReleaseTitleValidator is a validator for the "release_title" field. It is called by the builders before save.
 	ReleaseTitleValidator func(string) error
 	// ReleaseIDValidator is a validator for the "release_id" field. It is called by the builders before save.
@@ -281,11 +276,6 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
-}
-
-// ByItemID orders the results by the item_id field.
-func ByItemID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
 // ByReleaseTitle orders the results by the release_title field.

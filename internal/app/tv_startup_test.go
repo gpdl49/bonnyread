@@ -175,9 +175,12 @@ func queueMovieImport(f tvImportFixture) string {
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(id).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(id).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Movie Release").SetReleaseID("fixture:download").SetNzbURL("http://127.0.0.1:1/example").
 			SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
+			return err
+		}
+		if err := targetMovie(ctx, tx, id, movie); err != nil {
 			return err
 		}
 		_, err = f.app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: id, Owner: "fixture-owner"}, 0)

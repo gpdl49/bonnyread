@@ -67,7 +67,10 @@ func TestTVDownloadsUnifiedMigration(t *testing.T) {
 			t.Error("tv_downloads still exists")
 		}
 		imported := c.Download.GetX(ctx, "tv-imported")
-		if imported.ItemID != 200 || imported.Phase != download.PhaseImported || imported.Version != 5 || !imported.AddIntent ||
+		if items, err := DownloadItemIDs(ctx, c, imported.ID); err != nil || len(items) != 1 || items[0] != 200 {
+			t.Errorf("imported download items = %v, %v", items, err)
+		}
+		if imported.Phase != download.PhaseImported || imported.Version != 5 || !imported.AddIntent ||
 			imported.IndexerID == nil || *imported.IndexerID != "idx" || imported.ReleaseSizeBytes == nil || *imported.ReleaseSizeBytes != 4242 ||
 			imported.RootFolderID == nil || *imported.RootFolderID != "tv-root" || imported.LibraryPath != "Show/Season 1/E01.mkv" ||
 			imported.SourcePath != "done/a.mkv" || imported.Sha256 != "ab12" || imported.SizeBytes != 42 || imported.ClientID != "NZB-1" ||

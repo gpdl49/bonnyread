@@ -114,6 +114,38 @@ func DownloadItemSlot(ctx context.Context, client *ent.Client, downloadID string
 	return ids[0], nil
 }
 
+// ErrDownloadItemsDiffer is returned by DownloadItemID for a Download whose
+// targets name more than one item, such as a season pack.
+var ErrDownloadItemsDiffer = errors.New("download targets more than one item")
+
+// DownloadItemIDs returns the distinct items of the Download's targets in id
+// order; a Download has no item column of its own (DLD-047).
+func DownloadItemIDs(ctx context.Context, client *ent.Client, downloadID string) ([]int64, error) {
+	var ids []int64
+	err := client.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID)).Unique(true).
+		Order(ent.Asc(downloadtarget.FieldItemID)).Select(downloadtarget.FieldItemID).Scan(ctx, &ids)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, ErrDownloadTargetsMissing
+	}
+	return ids, nil
+}
+
+// DownloadItemID returns the one item of a Download that targets a single
+// item, such as a movie download.
+func DownloadItemID(ctx context.Context, client *ent.Client, downloadID string) (int64, error) {
+	ids, err := DownloadItemIDs(ctx, client, downloadID)
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) != 1 {
+		return 0, ErrDownloadItemsDiffer
+	}
+	return ids[0], nil
+}
+
 // ImportDownloadTarget marks the Download's target for the ItemSlot imported
 // into file and records the Download on the file (DLD-047,
 // MediaFile.download_id).

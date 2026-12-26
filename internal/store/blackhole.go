@@ -10,7 +10,6 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
@@ -36,8 +35,9 @@ func (b localBlackholeStore) check(ctx context.Context, tx *Tx) error {
 		return ErrStaleClaim
 	}
 	if b.fence.Subject != "download:"+b.id.String() {
-		row, err := tx.Catalog.Download.Get(ctx, b.id.String())
-		if ent.IsNotFound(err) || (err == nil && b.fence.Subject != "movie:"+strconv.FormatInt(row.ItemID, 10)) {
+		itemID, err := DownloadItemID(ctx, tx.Catalog, b.id.String())
+		if errors.Is(err, ErrDownloadTargetsMissing) || errors.Is(err, ErrDownloadItemsDiffer) ||
+			(err == nil && b.fence.Subject != "movie:"+strconv.FormatInt(itemID, 10)) {
 			return ErrStaleClaim
 		}
 		if err != nil {

@@ -188,8 +188,8 @@ func (b busySet) has(row wanted.Row) bool {
 var terminalDownload = []download.Phase{download.PhaseImported, download.PhaseFailed}
 
 // inFlight collects the item slots a non-terminal download targets:
-// the pending DownloadTargets of Downloads (D20; a download without
-// targets holds its whole item) and TV pack grabs.
+// the pending DownloadTargets of Downloads (D20; every Download has
+// targets, DLD-047) and TV pack grabs.
 func inFlight(ctx context.Context, client *ent.Client) (busySet, error) {
 	b := busySet{slots: map[int64]bool{}, items: map[int64]bool{}}
 	downloads, err := client.Download.Query().Where(download.PhaseNotIn(terminalDownload...)).
@@ -198,9 +198,6 @@ func inFlight(ctx context.Context, client *ent.Client) (busySet, error) {
 		return b, err
 	}
 	for _, d := range downloads {
-		if len(d.Edges.Targets) == 0 {
-			b.items[d.ItemID] = true
-		}
 		for _, t := range d.Edges.Targets {
 			if t.Outcome == downloadtarget.OutcomePending {
 				b.slots[t.ItemSlotID] = true
@@ -241,9 +238,6 @@ func failedDownloads(ctx context.Context, client *ent.Client, now time.Time) (fa
 		}
 		for id := range slots {
 			f.slots[id] = append(f.slots[id], *d.FailedAt)
-		}
-		if len(slots) == 0 {
-			f.items[d.ItemID] = append(f.items[d.ItemID], *d.FailedAt)
 		}
 	}
 	return f, nil
