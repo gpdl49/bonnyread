@@ -235,7 +235,7 @@ The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/c
 
 ### Native sign-in
 
-**API-102** (MUST) Native apps sign in with OIDC via the system browser (RFC 8252): `GET /api/v1/auth/oidc/{slug}/start?client=native&redirect=<uri>&codeChallenge=<S256>`, where `redirect` is `bonnyread://auth` or a loopback `http://127.0.0.1:<port>/…` URI. After the provider login the core redirects to it with a one-time exchange code (single use, 60 seconds). `POST /api/v1/auth/native/exchange {code, codeVerifier, device}` returns a device credential. Password and media-server sign-ins with `client: native` and a `device` object also return a device credential instead of a cookie.
+**API-102** (MUST) Native apps sign in with OIDC via the system browser (RFC 8252): `GET /api/v1/auth/oidc/{slug}/start?client=native&redirect=<uri>&codeChallenge=<S256>`, where `redirect` is `bonnyread://auth` or a loopback `http://127.0.0.1:<port>/…` URI. After the provider login the core redirects to it with a one-time exchange code (single use, 60 seconds). `POST /api/v1/auth/native/exchange {code, codeVerifier, device}` returns a device credential. Password and media-server sign-ins with `client: native` and a `device` object also return a device credential instead of a cookie. A native client sends neither `Origin` nor `Sec-Fetch-Site`. A `POST` with neither header and no cookie may reach native sign-in, its TOTP step, the exchange and `POST /api/v1/pairing/claim`, which return a credential in the body and set no cookie. The web sign-in variants still need the same-origin check (IAM-009).
 
 ### Offline and degraded behaviour
 

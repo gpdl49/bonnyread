@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -213,4 +214,33 @@ func TestNativeOIDCSignInEndToEnd(t *testing.T) {
 	if loc := w.Header().Get("Location"); w.Code != http.StatusFound || !strings.HasPrefix(loc, "bonnyread://auth?error=") {
 		t.Fatalf("failed native callback: %d %q", w.Code, loc)
 	}
+}
+
+// A native client sends neither Origin nor Sec-Fetch-Site. It may reach the
+// operations that return a credential in the body; the web sign-in, which
+// sets a cookie, still needs the same-origin check (IAM-009).
+func TestNativeCallerWithoutOriginHeaders(t *testing.T) {
+	h := openIdentityApp(t, nil)
+	h.rotatePeers = true
+	bare := func(route, body string, cookie bool) *httptest.ResponseRecorder {
+		t.Helper()
+		r := h.request("POST", route, body, credential{})
+		r.Header.Del("Origin")
+		if cookie {
+			r.AddCookie(&http.Cookie{Name: "bonnyread_session", Value: "x"})
+		}
+		w := httptest.NewRecorder()
+		h.handler.ServeHTTP(w, r)
+		return w
+	}
+	w := bare("/api/v1/auth/login", nativeLoginBody("fixture-owner", identityPassword), false)
+	h.expect(w, 200, "")
+	h.expectDevice(decode[struct{ DeviceCredential string }](t, w).DeviceCredential)
+
+	h.expect(bare("/api/v1/auth/login", loginBody("fixture-owner", identityPassword), false), 403, "csrf_rejected")
+	h.expect(bare("/api/v1/auth/login", nativeLoginBody("fixture-owner", identityPassword), true), 403, "csrf_rejected")
+	h.expect(bare("/api/v1/auth/login/totp", `{"challenge":"x","code":"000000"}`, false), 403, "csrf_rejected")
+	h.expect(bare("/api/v1/auth/native/exchange", `{"code":"x","codeVerifier":"`+strings.Repeat("v", 43)+`","device":{"name":"d"}}`, false), 401, "invalid_credentials")
+	h.expect(bare("/api/v1/pairing/claim", `{"code":"ABCD-EFGH-JK","device":{"name":"d"}}`, false), 401, "")
+	h.expect(bare("/api/v1/setup/complete", `{"username":"x","password":"fixture testing password"}`, false), 403, "csrf_rejected")
 }
