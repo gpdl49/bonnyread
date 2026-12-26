@@ -18,8 +18,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
-	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 )

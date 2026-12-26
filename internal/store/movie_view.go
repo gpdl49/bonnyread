@@ -21,9 +21,9 @@ type Movie struct {
 	Title          string
 	Year           int
 	RuntimeMinutes *int
-	// MetadataID is "<provider>:<value>" of the movie's TMDb id, else its
-	// IMDb id, prefixed "library:" for an adopted movie. An adopted movie
-	// without either has LocalMovieMetadataID.
+	// MetadataID is "<provider>:<value>" of the movie's metadata fixture id,
+	// else its TMDb id, else its IMDb id, prefixed "library:" for an adopted
+	// movie. An adopted movie without any has LocalMovieMetadataID.
 	MetadataID  string
 	ExternalIds []string
 	// Slot is the slot definition name, such as "1080p".
@@ -117,7 +117,7 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 	if it.ReleaseAt != nil {
 		m.Year = it.ReleaseAt.Year()
 	}
-	var tmdb, imdb string
+	var tmdb, imdb, fixtureID string
 	for _, id := range externals {
 		value := id.Provider + ":" + id.Value
 		switch id.Provider {
@@ -128,6 +128,10 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 		case "imdb":
 			if imdb == "" {
 				imdb = value
+			}
+		case "fixture":
+			if fixtureID == "" {
+				fixtureID = value
 			}
 		default:
 			continue
@@ -141,7 +145,12 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 			m.SlotPath = filepath.Join(ts.Edges.RootFolder.Path, filepath.FromSlash(ts.Path))
 		}
 	}
-	primary := tmdb
+	// The metadata id is the metadata fixture service's id, else the TMDb
+	// id, else the IMDb id.
+	primary := fixtureID
+	if primary == "" {
+		primary = tmdb
+	}
 	if primary == "" {
 		primary = imdb
 	}

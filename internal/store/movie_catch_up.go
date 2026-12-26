@@ -299,6 +299,8 @@ func (c catchUp) projectItem(ctx context.Context, m legacyMovie) error {
 			namespace = "movie"
 		case "imdb":
 			namespace = "title"
+		case "fixture":
+			namespace = "movie"
 		default:
 			continue
 		}
