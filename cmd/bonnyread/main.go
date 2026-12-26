@@ -49,6 +49,8 @@ func run(ctx context.Context, args []string) error {
 			return runSetupURL(ctx, args[1:], os.Stdout)
 		case "service":
 			return runServiceCommand(ctx, args[1:], os.Stdout)
+		case "admin":
+			return runAdminCommand(ctx, args[1:], os.Stdout, os.Stderr)
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
@@ -92,6 +94,14 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	database, err := databaseConfig()
+	if err != nil {
+		return err
+	}
+	if database, err = deployConfig(database); err != nil {
+		return err
+	}
+	adminAddress := bootstrapValue("ADMIN_ADDR")
+	enablePprof, err := pprofEnabled()
 	if err != nil {
 		return err
 	}
@@ -142,7 +152,7 @@ func run(ctx context.Context, args []string) error {
 	// READINESS_DRAIN: how long /readyz fails before shutdown proceeds
 	// (PLT-026 step 1); 0s on a single node.
 	var drain time.Duration
-	if value := os.Getenv("READINESS_DRAIN"); value != "" {
+	if value := bootstrapValue("READINESS_DRAIN"); value != "" {
 		if drain, err = time.ParseDuration(value); err != nil || drain < 0 {
 			return errors.New("READINESS_DRAIN must be a non-negative duration")
 		}
@@ -171,6 +181,11 @@ func run(ctx context.Context, args []string) error {
 			return errors.New("BONNYREAD_AUDIT_RETENTION_DAYS must be a whole number of days")
 		}
 		config.AuditRetentionDays = days
+	}
+	if database.MigrationsOff() {
+		if err := waitForSchema(ctx, database, config.StateDir, listen, adminAddress); err != nil {
+			return err
+		}
 	}
 	setup, cancelSetup := context.WithTimeout(ctx, 25*time.Second)
 	core, err := app.Open(setup, config)
@@ -223,8 +238,21 @@ func run(ctx context.Context, args []string) error {
 		Addr: listen, Handler: handler,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 	}
-	done := make(chan error, 1)
+	done := make(chan error, 2)
 	go func() { done <- server.ListenAndServe() }()
+	if adminAddress != "" {
+		admin := &http.Server{
+			Addr: adminAddress, Handler: adminHandler(api, core, enablePprof),
+			ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second,
+		}
+		defer admin.Close()
+		go func() {
+			if err := admin.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+				done <- fmt.Errorf("admin listener: %w", err)
+			}
+		}()
+		slog.Info("Admin listener ready", "address", adminAddress, "pprof", enablePprof)
+	}
 	slog.Info("Bonnyread ready", "address", server.Addr)
 	select {
 	case err := <-done:

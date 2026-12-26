@@ -54,5 +54,14 @@ func runMigration(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if !database.IsPostgres() {
+		// The SQLite catalog migrates when it opens, behind the writer lock
+		// and a DEP-093 pre-migration snapshot.
+		db, err := store.Open(ctx, stateDirectory())
+		if err != nil {
+			return err
+		}
+		return db.Close()
+	}
 	return database.MigratePostgres(ctx)
 }

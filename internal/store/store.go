@@ -29,6 +29,9 @@ var ErrStaleClaim = errors.New("stale River job claim")
 type Store struct {
 	State    *State
 	postgres *pgxpool.Pool
+	// listener serves LISTEN sessions (DB_LISTEN_DSN, DEP-018); it is
+	// postgres unless a separate DSN is configured.
+	listener *pgxpool.Pool
 	Catalog  *ent.Client
 	Queue    *river.Client[*sql.Tx]
 	// OnPublish participates in the caller's outbox transaction. Set before workers start.
@@ -63,16 +66,36 @@ func (state *State) Backup(ctx context.Context, path string) error {
 
 func (store *Store) IsPostgres() bool { return store.postgres != nil }
 
+// listenPool is the pool for LISTEN sessions (DB_LISTEN_DSN, DEP-018).
+func (store *Store) listenPool() *pgxpool.Pool {
+	if store.listener != nil {
+		return store.listener
+	}
+	return store.postgres
+}
+
 func Open(ctx context.Context, directory string) (*Store, error) {
 	return OpenWithBackups(ctx, directory, BackupOptions{})
 }
 
 func OpenWithBackups(ctx context.Context, directory string, options BackupOptions) (*Store, error) {
+	return openSQLite(ctx, directory, options, true)
+}
+
+func openSQLite(ctx context.Context, directory string, options BackupOptions, migrate bool) (*Store, error) {
 	state, err := storage.Open(ctx, directory)
 	if err != nil {
 		return nil, err
 	}
-	if err := migrateState(ctx, state, directory, options); err != nil {
+	if migrate {
+		err = migrateState(ctx, state, directory, options)
+	} else {
+		var reason string
+		if reason, err = sqlitePending(ctx, state.DB); err == nil && reason != "" {
+			err = fmt.Errorf("%w: %s", ErrMigrationsPending, reason)
+		}
+	}
+	if err != nil {
 		state.Close()
 		return nil, err
 	}
@@ -92,7 +115,7 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 	}
 	var driver riverdriver.Driver[*sql.Tx] = riversqlite.New(store.State.DB)
 	if store.IsPostgres() {
-		driver = riverdatabasesql.NewWithPgxListener(store.State.DB, store.postgres)
+		driver = riverdatabasesql.NewWithPgxListener(store.State.DB, store.listenPool())
 	}
 	var err error
 	store.Queue, err = river.NewClient(driver, &river.Config{

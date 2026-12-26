@@ -54,10 +54,46 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- fail "set image.tag (for example sha-<commit>) or image.digest" }}
 {{- end }}
 {{- if or .Values.metrics.podMonitor.enabled .Values.metrics.serviceMonitor.enabled }}
-{{- if not .Values.metrics.bearerTokenSecret.name }}
-{{- fail "metrics monitors need metrics.bearerTokenSecret.name: an API key with metrics:read (DEP-060)" }}
+{{- if not (include "bonnyread.metricsSecretName" .) }}
+{{- fail "metrics monitors need metrics.bearerTokenSecret.name (an API key with metrics:read) or, with PostgreSQL, metrics.scraperKey.create (DEP-060)" }}
 {{- end }}
 {{- end }}
+{{- end }}
+
+{{/* The chart generates and registers the Metrics scraper key (DEP-060). */}}
+{{- define "bonnyread.scraperKeyGenerated" -}}
+{{- if and .Values.metrics.scraperKey.create (eq .Values.database.driver "postgres") (not .Values.metrics.bearerTokenSecret.name) }}true{{ end }}
+{{- end }}
+
+{{- define "bonnyread.metricsSecretName" -}}
+{{- if .Values.metrics.bearerTokenSecret.name }}{{ .Values.metrics.bearerTokenSecret.name }}
+{{- else if include "bonnyread.scraperKeyGenerated" . }}{{ include "bonnyread.fullname" . }}-metrics-scraper{{ end }}
+{{- end }}
+
+{{- define "bonnyread.metricsSecretKey" -}}
+{{- if .Values.metrics.bearerTokenSecret.name }}{{ .Values.metrics.bearerTokenSecret.key }}{{ else }}token{{ end }}
+{{- end }}
+
+{{/* Pods leave migrations to the hook Job (DEP-053) whenever it runs on install. */}}
+{{- define "bonnyread.migrateOff" -}}
+{{- if and .Values.migrations.enabled (eq .Values.database.driver "postgres") (not .Values.database.cnpg.enabled) }}true{{ end }}
+{{- end }}
+
+{{/* OIDC_SEED: the providers with clientSecretRef replaced by the mounted file (DEP-060). */}}
+{{- define "bonnyread.oidcSeed" -}}
+{{- $seed := list }}
+{{- range .Values.auth.oidc.providers }}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9-]*$" (toString .slug)) }}
+{{- fail "auth.oidc.providers[].slug must be lower-case letters, digits and hyphens" }}
+{{- end }}
+{{- if hasKey . "clientSecret" }}
+{{- fail "auth.oidc.providers[]: use clientSecretRef, never an inline clientSecret" }}
+{{- end }}
+{{- $provider := omit . "clientSecretRef" }}
+{{- $_ := set $provider "clientSecretFile" (printf "/run/secrets/bonnyread-oidc/%s" .slug) }}
+{{- $seed = append $seed $provider }}
+{{- end }}
+{{- toJson $seed }}
 {{- end }}
 
 {{- define "bonnyread.image" -}}
@@ -98,6 +134,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if eq .Values.database.driver "postgres" }}
 - name: BONNYREAD_DB_DSN_FILE
   value: /run/secrets/bonnyread-db/dsn
+{{- if .Values.database.listenDsnKey }}
+- name: BONNYREAD_DB_LISTEN_DSN_FILE
+  value: /run/secrets/bonnyread-db/listen-dsn
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -110,6 +150,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
     items:
       - key: {{ include "bonnyread.dsnSecretKey" . }}
         path: dsn
+      {{- with .Values.database.listenDsnKey }}
+      - key: {{ . }}
+        path: listen-dsn
+      {{- end }}
 {{- end }}
 {{- end }}
 

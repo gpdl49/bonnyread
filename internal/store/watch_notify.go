@@ -146,7 +146,7 @@ func (store *Store) runDoorbells(ctx context.Context, done chan<- struct{}) {
 }
 
 func (store *Store) listenDoorbells(ctx context.Context) error {
-	conn, err := store.postgres.Acquire(ctx)
+	conn, err := store.listenPool().Acquire(ctx)
 	if err != nil {
 		return err
 	}

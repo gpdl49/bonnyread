@@ -1,0 +1,36 @@
+# PostgreSQL with a chart-generated Metrics scraper key, a separate LISTEN
+# DSN and pprof on the admin listener.
+image:
+  tag: sha-0000000
+database:
+  driver: postgres
+  existingSecret: bonnyread-db
+  listenDsnKey: listen-dsn
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  url: http://nzbfast.example.invalid
+secrets:
+  existingSecret: bonnyread-secrets
+adminListener:
+  pprof: true
+metrics:
+  podMonitor:
+    enabled: true
+  serviceMonitor:
+    enabled: true
+auth:
+  bootstrapOwner:
+    oidcGroup: media-admins
+  oidc:
+    providers:
+      - slug: authentik
+        displayName: Authentik
+        issuer: https://auth.example.invalid/application/o/bonnyread/
+        clientId: bonnyread
+        clientSecretRef:
+          name: bonnyread-oidc
+          key: client-secret
+        groupRules:
+          - claimValue: media-admins
+            role: admin

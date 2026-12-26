@@ -847,6 +847,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DEP-011 (design/identity-api-deployment.md O10).
 - Used by: 12-platform.md, 13-deployment.md.
+- Status (2026-12-26): the admin listener is implemented as specified (`BONNYREAD_ADMIN_ADDR`, off by default; the Helm chart sets `:9979`). `/metrics` and `/metrics/cluster` go through the API authoriser with `metrics:read`, probes are unauthenticated, and `/debug/pprof` exists only with `PPROF=true` behind `system:manage` (`cmd/bonnyread/deploy.go`, `httpapi.RequirePermission`). The chart's post-install hook registers a Metrics scraper key with `bonnyread admin create-service-account --preset metrics --key-file`. No unauthenticated option was added.
 
 **OPN-138** (MUST) Probe endpoint paths. Health probes are `/livez` (process responsive) and `/readyz` (database reachable, schema compatible, LISTEN subscribed, not draining), unauthenticated, served on both the main and admin listeners.
 - Question: are these paths and semantics right?

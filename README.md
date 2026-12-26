@@ -102,6 +102,19 @@ For a manually provisioned test instance, set the following configuration.
 | `BONNYREAD_NODE_ID` | Node name on node-scoped health issues, default the host name |
 | `BONNYREAD_BACKUP_MAX_AGE` | Optional Go duration such as `192h`; enables a health warning when the newest `bonnyread-*.tar.zst` archive is older |
 | `BONNYREAD_BACKUP_DIR` | Directory the backup-age check reads, default `<state>/backups` |
+| `BONNYREAD_ADMIN_ADDR` | Optional admin listener (DEP-011), for example `:9979`: `/metrics`, `/metrics/cluster` (both need `metrics:read`), `/livez`, `/readyz` |
+| `BONNYREAD_PPROF` | `true` adds `/debug/pprof` to the admin listener; it requires a `system:manage` credential |
+| `BONNYREAD_MIGRATE` | `auto` (default) migrates at startup; `off` never migrates and keeps the node live but not ready while migrations it needs are pending (DEP-092) |
+| `BONNYREAD_READINESS_DRAIN` | Go duration `/readyz` fails after SIGTERM before shutdown, default `0s` (the Helm chart sets `5s`) |
+| `BONNYREAD_DB_LISTEN_DSN` / `_FILE` | PostgreSQL connection for LISTEN sessions, default the main DSN; must be direct or session-pooled (DEP-018) |
+
+`bonnyread migrate up` applies pending migrations without starting the core
+(PostgreSQL under the advisory lock; SQLite behind the writer lock and a
+pre-migration snapshot). `bonnyread admin create-service-account --preset
+metrics` creates a Metrics scraper service account and prints its
+non-expiring key; `--key-file` registers a supplied key instead and is
+idempotent (the Helm hook uses it). It opens the database directly, so stop
+a SQLite core first.
 
 SQLite is locked to one writer process. To back up manually, stop the service
 and run `bonnyread backup /absolute/path/to/backups/` or
