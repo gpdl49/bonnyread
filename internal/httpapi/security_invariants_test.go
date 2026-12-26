@@ -295,3 +295,131 @@ func TestOIDCUnavailableWithoutBackend(t *testing.T) {
 	h := handlerFor(t, &fakeBackend{})
 	checkProblem(t, serve(h, oidcRequest("/api/v1/auth/oidc/corp/start", "")), 404, "not_found")
 }
+
+// mediaServerBackend records media-server calls on top of fakeBackend.
+type mediaServerBackend struct {
+	fakeBackend
+	calls []string
+}
+
+func (b *mediaServerBackend) SignInWithMediaServer(ctx context.Context, serverID string, input gen.MediaServerSignIn) (LoginSession, error) {
+	principal := RequestMetaFrom(ctx).Principal
+	b.calls = append(b.calls, "signIn:"+serverID+":"+principal.UserID)
+	if deref(input.PlexToken) != "plex-token" {
+		return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
+	}
+	return LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
+}
+
+func (b *mediaServerBackend) LinkMediaServer(ctx context.Context, serverID string, _ gen.MediaServerSignIn) error {
+	b.calls = append(b.calls, "link:"+RequestMetaFrom(ctx).Principal.UserID)
+	return nil
+}
+
+func (b *mediaServerBackend) ListMediaServers(context.Context) (gen.MediaServers, error) {
+	b.calls = append(b.calls, "list")
+	return gen.MediaServers{Items: []gen.MediaServer{}}, nil
+}
+
+func (b *mediaServerBackend) CreateMediaServer(context.Context, gen.MediaServerInput) (gen.MediaServer, error) {
+	b.calls = append(b.calls, "create")
+	return gen.MediaServer{}, nil
+}
+
+func (b *mediaServerBackend) ReplaceMediaServer(context.Context, string, gen.MediaServerInput) (gen.MediaServer, error) {
+	b.calls = append(b.calls, "replace")
+	return gen.MediaServer{}, nil
+}
+
+func (b *mediaServerBackend) DeleteMediaServer(context.Context, string) error {
+	b.calls = append(b.calls, "delete")
+	return nil
+}
+
+const mediaServerPath = "/api/v1/auth/media-server/0194c1f2-7b6a-7c3d-8e9f-0a1b2c3d4e5f"
+
+func mediaServerRequest(path, body string) *http.Request {
+	r := request("POST", path, body)
+	r.Header.Del("Cookie")
+	return r
+}
+
+// TestMediaServerSignInRejectsQueryCredentials: the public media-server
+// sign-in takes no credential from the query string (IAM-003).
+func TestMediaServerSignInRejectsQueryCredentials(t *testing.T) {
+	b := &mediaServerBackend{}
+	h := handlerFor(t, b)
+	for _, query := range []string{"plexToken=fixture-secret", "X-Plex-Token=fixture-secret", "token=fixture-secret",
+		"password=fixture-secret", "access_token=fixture-secret", "x=brd_fixture-secret", "bonnyread_session=fixture-secret"} {
+		for _, path := range []string{mediaServerPath, mediaServerPath + "/link"} {
+			w := serve(h, mediaServerRequest(path+"?"+query, `{"plexToken":"plex-token"}`))
+			checkProblem(t, w, 400, "query_credential_rejected")
+			if strings.Contains(w.Body.String(), "fixture-secret") {
+				t.Fatal("response included a query credential")
+			}
+		}
+	}
+	if len(b.calls) != 0 {
+		t.Fatalf("backend reached with a query credential: %v", b.calls)
+	}
+}
+
+// TestMediaServerSignInRequiresSameOrigin: a cross-origin or originless
+// POST is refused before the backend (IAM-009).
+func TestMediaServerSignInRequiresSameOrigin(t *testing.T) {
+	b := &mediaServerBackend{}
+	h := handlerFor(t, b)
+	for _, path := range []string{mediaServerPath, mediaServerPath + "/link"} {
+		r := mediaServerRequest(path, `{"plexToken":"plex-token"}`)
+		r.Header.Set("Origin", "https://other.example")
+		checkProblem(t, serve(h, r), 403, "csrf_rejected")
+		r = mediaServerRequest(path, `{"plexToken":"plex-token"}`)
+		r.Header.Del("Origin")
+		checkProblem(t, serve(h, r), 403, "csrf_rejected")
+	}
+	if len(b.calls) != 0 {
+		t.Fatalf("backend reached cross-origin: %v", b.calls)
+	}
+}
+
+// TestMediaServerSignInHasNoUnauthenticatedMode: forged forward-auth
+// headers neither authenticate the public sign-in nor reach linking, which
+// needs a session (IAM-001, IAM-045, IAM-011); the body must carry exactly
+// one of a Plex token and a username; success sets the session cookie.
+func TestMediaServerSignInHasNoUnauthenticatedMode(t *testing.T) {
+	b := &mediaServerBackend{}
+	h := handlerFor(t, b)
+	forge := func(r *http.Request) *http.Request {
+		r.Header.Set("Remote-User", "owner")
+		r.Header.Set("Remote-Groups", "owners")
+		r.Header.Set("X-Forwarded-For", "127.0.0.1")
+		return r
+	}
+	checkProblem(t, serve(h, forge(mediaServerRequest(mediaServerPath, `{"plexToken":"forged"}`))), 401, "invalid_credentials")
+	checkProblem(t, serve(h, forge(mediaServerRequest(mediaServerPath+"/link", `{"plexToken":"plex-token"}`))), 401, "unauthenticated")
+	r := mediaServerRequest(mediaServerPath+"/link", `{"plexToken":"plex-token"}`)
+	r.Header.Set("Authorization", "Bearer brd_device")
+	checkProblem(t, serve(h, r), 401, "unauthenticated")
+	if len(b.calls) != 1 || b.calls[0] != "signIn:0194c1f2-7b6a-7c3d-8e9f-0a1b2c3d4e5f:" {
+		t.Fatalf("calls %v", b.calls)
+	}
+	checkProblem(t, serve(h, mediaServerRequest(mediaServerPath, `{}`)), 422, "validation_failed")
+	checkProblem(t, serve(h, mediaServerRequest(mediaServerPath, `{"plexToken":"p","username":"u"}`)), 422, "validation_failed")
+	w := serve(h, mediaServerRequest(mediaServerPath, `{"plexToken":"plex-token"}`))
+	cookies := w.Result().Cookies()
+	if w.Code != 204 || len(cookies) != 1 || cookies[0].Name != sessionCookie || !cookies[0].HttpOnly || cookies[0].Value != "session-token" {
+		t.Fatalf("sign-in: %d %v", w.Code, w.Header().Values("Set-Cookie"))
+	}
+	r = mediaServerRequest("/api/v1/media-servers", "")
+	r.Method = http.MethodGet
+	checkProblem(t, serve(h, forge(r)), 401, "unauthenticated")
+	if w := serve(h, request("POST", mediaServerPath+"/link", `{"plexToken":"plex-token"}`)); w.Code != 204 {
+		t.Fatalf("session link: %d %s", w.Code, w.Body)
+	}
+}
+
+// TestMediaServerSignInUnavailableWithoutBackend reports 404.
+func TestMediaServerSignInUnavailableWithoutBackend(t *testing.T) {
+	h := handlerFor(t, &fakeBackend{})
+	checkProblem(t, serve(h, mediaServerRequest(mediaServerPath, `{"plexToken":"plex-token"}`)), 404, "not_found")
+}

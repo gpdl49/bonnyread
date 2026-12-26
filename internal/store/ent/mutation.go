@@ -67,6 +67,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -189,6 +190,7 @@ const (
 	TypeLocalOSIdentity          = "LocalOSIdentity"
 	TypeLoginChallenge           = "LoginChallenge"
 	TypeLoginThrottle            = "LoginThrottle"
+	TypeMediaServer              = "MediaServer"
 	TypeMetadataDoc              = "MetadataDoc"
 	TypeMetadataRefresh          = "MetadataRefresh"
 	TypeNamingScheme             = "NamingScheme"
@@ -32120,6 +32122,7 @@ type IdentityMutation struct {
 	provider         *string
 	subject          *string
 	oidc_provider_id *string
+	media_server_id  *string
 	claims           *map[string]interface{}
 	disabled         *bool
 	created_at       *time.Time
@@ -32391,6 +32394,55 @@ func (m *IdentityMutation) ResetOidcProviderID() {
 	delete(m.clearedFields, identity.FieldOidcProviderID)
 }
 
+// SetMediaServerID sets the "media_server_id" field.
+func (m *IdentityMutation) SetMediaServerID(s string) {
+	m.media_server_id = &s
+}
+
+// MediaServerID returns the value of the "media_server_id" field in the mutation.
+func (m *IdentityMutation) MediaServerID() (r string, exists bool) {
+	v := m.media_server_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaServerID returns the old "media_server_id" field's value of the Identity entity.
+// If the Identity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityMutation) OldMediaServerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaServerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaServerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaServerID: %w", err)
+	}
+	return oldValue.MediaServerID, nil
+}
+
+// ClearMediaServerID clears the value of the "media_server_id" field.
+func (m *IdentityMutation) ClearMediaServerID() {
+	m.media_server_id = nil
+	m.clearedFields[identity.FieldMediaServerID] = struct{}{}
+}
+
+// MediaServerIDCleared returns if the "media_server_id" field was cleared in this mutation.
+func (m *IdentityMutation) MediaServerIDCleared() bool {
+	_, ok := m.clearedFields[identity.FieldMediaServerID]
+	return ok
+}
+
+// ResetMediaServerID resets all changes to the "media_server_id" field.
+func (m *IdentityMutation) ResetMediaServerID() {
+	m.media_server_id = nil
+	delete(m.clearedFields, identity.FieldMediaServerID)
+}
+
 // SetClaims sets the "claims" field.
 func (m *IdentityMutation) SetClaims(value map[string]interface{}) {
 	m.claims = &value
@@ -32595,7 +32647,7 @@ func (m *IdentityMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IdentityMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.user_id != nil {
 		fields = append(fields, identity.FieldUserID)
 	}
@@ -32607,6 +32659,9 @@ func (m *IdentityMutation) Fields() []string {
 	}
 	if m.oidc_provider_id != nil {
 		fields = append(fields, identity.FieldOidcProviderID)
+	}
+	if m.media_server_id != nil {
+		fields = append(fields, identity.FieldMediaServerID)
 	}
 	if m.claims != nil {
 		fields = append(fields, identity.FieldClaims)
@@ -32636,6 +32691,8 @@ func (m *IdentityMutation) Field(name string) (ent.Value, bool) {
 		return m.Subject()
 	case identity.FieldOidcProviderID:
 		return m.OidcProviderID()
+	case identity.FieldMediaServerID:
+		return m.MediaServerID()
 	case identity.FieldClaims:
 		return m.Claims()
 	case identity.FieldDisabled:
@@ -32661,6 +32718,8 @@ func (m *IdentityMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldSubject(ctx)
 	case identity.FieldOidcProviderID:
 		return m.OldOidcProviderID(ctx)
+	case identity.FieldMediaServerID:
+		return m.OldMediaServerID(ctx)
 	case identity.FieldClaims:
 		return m.OldClaims(ctx)
 	case identity.FieldDisabled:
@@ -32705,6 +32764,13 @@ func (m *IdentityMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOidcProviderID(v)
+		return nil
+	case identity.FieldMediaServerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaServerID(v)
 		return nil
 	case identity.FieldClaims:
 		v, ok := value.(map[string]interface{})
@@ -32767,6 +32833,9 @@ func (m *IdentityMutation) ClearedFields() []string {
 	if m.FieldCleared(identity.FieldOidcProviderID) {
 		fields = append(fields, identity.FieldOidcProviderID)
 	}
+	if m.FieldCleared(identity.FieldMediaServerID) {
+		fields = append(fields, identity.FieldMediaServerID)
+	}
 	if m.FieldCleared(identity.FieldClaims) {
 		fields = append(fields, identity.FieldClaims)
 	}
@@ -32789,6 +32858,9 @@ func (m *IdentityMutation) ClearField(name string) error {
 	switch name {
 	case identity.FieldOidcProviderID:
 		m.ClearOidcProviderID()
+		return nil
+	case identity.FieldMediaServerID:
+		m.ClearMediaServerID()
 		return nil
 	case identity.FieldClaims:
 		m.ClearClaims()
@@ -32815,6 +32887,9 @@ func (m *IdentityMutation) ResetField(name string) error {
 		return nil
 	case identity.FieldOidcProviderID:
 		m.ResetOidcProviderID()
+		return nil
+	case identity.FieldMediaServerID:
+		m.ResetMediaServerID()
 		return nil
 	case identity.FieldClaims:
 		m.ResetClaims()
@@ -45410,6 +45485,974 @@ func (m *LoginThrottleMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *LoginThrottleMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown LoginThrottle edge %s", name)
+}
+
+// MediaServerMutation represents an operation that mutates the MediaServer nodes in the graph.
+type MediaServerMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	kind               *mediaserver.Kind
+	name               *string
+	url                *string
+	machine_identifier *string
+	sign_in_policy     *mediaserver.SignInPolicy
+	default_role       *mediaserver.DefaultRole
+	default_scope      *schema.AssignmentScope
+	ca_certificates    *string
+	version            *int
+	addversion         *int
+	created_at         *time.Time
+	updated_at         *time.Time
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*MediaServer, error)
+	predicates         []predicate.MediaServer
+}
+
+var _ ent.Mutation = (*MediaServerMutation)(nil)
+
+// mediaserverOption allows management of the mutation configuration using functional options.
+type mediaserverOption func(*MediaServerMutation)
+
+// newMediaServerMutation creates new mutation for the MediaServer entity.
+func newMediaServerMutation(c config, op Op, opts ...mediaserverOption) *MediaServerMutation {
+	m := &MediaServerMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMediaServer,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMediaServerID sets the ID field of the mutation.
+func withMediaServerID(id string) mediaserverOption {
+	return func(m *MediaServerMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MediaServer
+		)
+		m.oldValue = func(ctx context.Context) (*MediaServer, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MediaServer.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMediaServer sets the old MediaServer of the mutation.
+func withMediaServer(node *MediaServer) mediaserverOption {
+	return func(m *MediaServerMutation) {
+		m.oldValue = func(context.Context) (*MediaServer, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MediaServerMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MediaServerMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MediaServer entities.
+func (m *MediaServerMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MediaServerMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MediaServerMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MediaServer.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetKind sets the "kind" field.
+func (m *MediaServerMutation) SetKind(value mediaserver.Kind) {
+	m.kind = &value
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *MediaServerMutation) Kind() (r mediaserver.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldKind(ctx context.Context) (v mediaserver.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *MediaServerMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetName sets the "name" field.
+func (m *MediaServerMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *MediaServerMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *MediaServerMutation) ResetName() {
+	m.name = nil
+}
+
+// SetURL sets the "url" field.
+func (m *MediaServerMutation) SetURL(s string) {
+	m.url = &s
+}
+
+// URL returns the value of the "url" field in the mutation.
+func (m *MediaServerMutation) URL() (r string, exists bool) {
+	v := m.url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldURL returns the old "url" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldURL: %w", err)
+	}
+	return oldValue.URL, nil
+}
+
+// ResetURL resets all changes to the "url" field.
+func (m *MediaServerMutation) ResetURL() {
+	m.url = nil
+}
+
+// SetMachineIdentifier sets the "machine_identifier" field.
+func (m *MediaServerMutation) SetMachineIdentifier(s string) {
+	m.machine_identifier = &s
+}
+
+// MachineIdentifier returns the value of the "machine_identifier" field in the mutation.
+func (m *MediaServerMutation) MachineIdentifier() (r string, exists bool) {
+	v := m.machine_identifier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMachineIdentifier returns the old "machine_identifier" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldMachineIdentifier(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMachineIdentifier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMachineIdentifier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMachineIdentifier: %w", err)
+	}
+	return oldValue.MachineIdentifier, nil
+}
+
+// ClearMachineIdentifier clears the value of the "machine_identifier" field.
+func (m *MediaServerMutation) ClearMachineIdentifier() {
+	m.machine_identifier = nil
+	m.clearedFields[mediaserver.FieldMachineIdentifier] = struct{}{}
+}
+
+// MachineIdentifierCleared returns if the "machine_identifier" field was cleared in this mutation.
+func (m *MediaServerMutation) MachineIdentifierCleared() bool {
+	_, ok := m.clearedFields[mediaserver.FieldMachineIdentifier]
+	return ok
+}
+
+// ResetMachineIdentifier resets all changes to the "machine_identifier" field.
+func (m *MediaServerMutation) ResetMachineIdentifier() {
+	m.machine_identifier = nil
+	delete(m.clearedFields, mediaserver.FieldMachineIdentifier)
+}
+
+// SetSignInPolicy sets the "sign_in_policy" field.
+func (m *MediaServerMutation) SetSignInPolicy(mip mediaserver.SignInPolicy) {
+	m.sign_in_policy = &mip
+}
+
+// SignInPolicy returns the value of the "sign_in_policy" field in the mutation.
+func (m *MediaServerMutation) SignInPolicy() (r mediaserver.SignInPolicy, exists bool) {
+	v := m.sign_in_policy
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSignInPolicy returns the old "sign_in_policy" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldSignInPolicy(ctx context.Context) (v mediaserver.SignInPolicy, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSignInPolicy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSignInPolicy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignInPolicy: %w", err)
+	}
+	return oldValue.SignInPolicy, nil
+}
+
+// ResetSignInPolicy resets all changes to the "sign_in_policy" field.
+func (m *MediaServerMutation) ResetSignInPolicy() {
+	m.sign_in_policy = nil
+}
+
+// SetDefaultRole sets the "default_role" field.
+func (m *MediaServerMutation) SetDefaultRole(mr mediaserver.DefaultRole) {
+	m.default_role = &mr
+}
+
+// DefaultRole returns the value of the "default_role" field in the mutation.
+func (m *MediaServerMutation) DefaultRole() (r mediaserver.DefaultRole, exists bool) {
+	v := m.default_role
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultRole returns the old "default_role" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldDefaultRole(ctx context.Context) (v mediaserver.DefaultRole, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultRole is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultRole requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultRole: %w", err)
+	}
+	return oldValue.DefaultRole, nil
+}
+
+// ResetDefaultRole resets all changes to the "default_role" field.
+func (m *MediaServerMutation) ResetDefaultRole() {
+	m.default_role = nil
+}
+
+// SetDefaultScope sets the "default_scope" field.
+func (m *MediaServerMutation) SetDefaultScope(ss schema.AssignmentScope) {
+	m.default_scope = &ss
+}
+
+// DefaultScope returns the value of the "default_scope" field in the mutation.
+func (m *MediaServerMutation) DefaultScope() (r schema.AssignmentScope, exists bool) {
+	v := m.default_scope
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultScope returns the old "default_scope" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldDefaultScope(ctx context.Context) (v schema.AssignmentScope, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultScope is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultScope requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultScope: %w", err)
+	}
+	return oldValue.DefaultScope, nil
+}
+
+// ClearDefaultScope clears the value of the "default_scope" field.
+func (m *MediaServerMutation) ClearDefaultScope() {
+	m.default_scope = nil
+	m.clearedFields[mediaserver.FieldDefaultScope] = struct{}{}
+}
+
+// DefaultScopeCleared returns if the "default_scope" field was cleared in this mutation.
+func (m *MediaServerMutation) DefaultScopeCleared() bool {
+	_, ok := m.clearedFields[mediaserver.FieldDefaultScope]
+	return ok
+}
+
+// ResetDefaultScope resets all changes to the "default_scope" field.
+func (m *MediaServerMutation) ResetDefaultScope() {
+	m.default_scope = nil
+	delete(m.clearedFields, mediaserver.FieldDefaultScope)
+}
+
+// SetCaCertificates sets the "ca_certificates" field.
+func (m *MediaServerMutation) SetCaCertificates(s string) {
+	m.ca_certificates = &s
+}
+
+// CaCertificates returns the value of the "ca_certificates" field in the mutation.
+func (m *MediaServerMutation) CaCertificates() (r string, exists bool) {
+	v := m.ca_certificates
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCaCertificates returns the old "ca_certificates" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldCaCertificates(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCaCertificates is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCaCertificates requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCaCertificates: %w", err)
+	}
+	return oldValue.CaCertificates, nil
+}
+
+// ClearCaCertificates clears the value of the "ca_certificates" field.
+func (m *MediaServerMutation) ClearCaCertificates() {
+	m.ca_certificates = nil
+	m.clearedFields[mediaserver.FieldCaCertificates] = struct{}{}
+}
+
+// CaCertificatesCleared returns if the "ca_certificates" field was cleared in this mutation.
+func (m *MediaServerMutation) CaCertificatesCleared() bool {
+	_, ok := m.clearedFields[mediaserver.FieldCaCertificates]
+	return ok
+}
+
+// ResetCaCertificates resets all changes to the "ca_certificates" field.
+func (m *MediaServerMutation) ResetCaCertificates() {
+	m.ca_certificates = nil
+	delete(m.clearedFields, mediaserver.FieldCaCertificates)
+}
+
+// SetVersion sets the "version" field.
+func (m *MediaServerMutation) SetVersion(i int) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *MediaServerMutation) Version() (r int, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *MediaServerMutation) AddVersion(i int) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *MediaServerMutation) AddedVersion() (r int, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *MediaServerMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MediaServerMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MediaServerMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MediaServerMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *MediaServerMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *MediaServerMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the MediaServer entity.
+// If the MediaServer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaServerMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *MediaServerMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the MediaServerMutation builder.
+func (m *MediaServerMutation) Where(ps ...predicate.MediaServer) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MediaServerMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MediaServerMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MediaServer, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MediaServerMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MediaServerMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MediaServer).
+func (m *MediaServerMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MediaServerMutation) Fields() []string {
+	fields := make([]string, 0, 11)
+	if m.kind != nil {
+		fields = append(fields, mediaserver.FieldKind)
+	}
+	if m.name != nil {
+		fields = append(fields, mediaserver.FieldName)
+	}
+	if m.url != nil {
+		fields = append(fields, mediaserver.FieldURL)
+	}
+	if m.machine_identifier != nil {
+		fields = append(fields, mediaserver.FieldMachineIdentifier)
+	}
+	if m.sign_in_policy != nil {
+		fields = append(fields, mediaserver.FieldSignInPolicy)
+	}
+	if m.default_role != nil {
+		fields = append(fields, mediaserver.FieldDefaultRole)
+	}
+	if m.default_scope != nil {
+		fields = append(fields, mediaserver.FieldDefaultScope)
+	}
+	if m.ca_certificates != nil {
+		fields = append(fields, mediaserver.FieldCaCertificates)
+	}
+	if m.version != nil {
+		fields = append(fields, mediaserver.FieldVersion)
+	}
+	if m.created_at != nil {
+		fields = append(fields, mediaserver.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, mediaserver.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MediaServerMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case mediaserver.FieldKind:
+		return m.Kind()
+	case mediaserver.FieldName:
+		return m.Name()
+	case mediaserver.FieldURL:
+		return m.URL()
+	case mediaserver.FieldMachineIdentifier:
+		return m.MachineIdentifier()
+	case mediaserver.FieldSignInPolicy:
+		return m.SignInPolicy()
+	case mediaserver.FieldDefaultRole:
+		return m.DefaultRole()
+	case mediaserver.FieldDefaultScope:
+		return m.DefaultScope()
+	case mediaserver.FieldCaCertificates:
+		return m.CaCertificates()
+	case mediaserver.FieldVersion:
+		return m.Version()
+	case mediaserver.FieldCreatedAt:
+		return m.CreatedAt()
+	case mediaserver.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MediaServerMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case mediaserver.FieldKind:
+		return m.OldKind(ctx)
+	case mediaserver.FieldName:
+		return m.OldName(ctx)
+	case mediaserver.FieldURL:
+		return m.OldURL(ctx)
+	case mediaserver.FieldMachineIdentifier:
+		return m.OldMachineIdentifier(ctx)
+	case mediaserver.FieldSignInPolicy:
+		return m.OldSignInPolicy(ctx)
+	case mediaserver.FieldDefaultRole:
+		return m.OldDefaultRole(ctx)
+	case mediaserver.FieldDefaultScope:
+		return m.OldDefaultScope(ctx)
+	case mediaserver.FieldCaCertificates:
+		return m.OldCaCertificates(ctx)
+	case mediaserver.FieldVersion:
+		return m.OldVersion(ctx)
+	case mediaserver.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case mediaserver.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown MediaServer field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MediaServerMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case mediaserver.FieldKind:
+		v, ok := value.(mediaserver.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case mediaserver.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case mediaserver.FieldURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetURL(v)
+		return nil
+	case mediaserver.FieldMachineIdentifier:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMachineIdentifier(v)
+		return nil
+	case mediaserver.FieldSignInPolicy:
+		v, ok := value.(mediaserver.SignInPolicy)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSignInPolicy(v)
+		return nil
+	case mediaserver.FieldDefaultRole:
+		v, ok := value.(mediaserver.DefaultRole)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultRole(v)
+		return nil
+	case mediaserver.FieldDefaultScope:
+		v, ok := value.(schema.AssignmentScope)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultScope(v)
+		return nil
+	case mediaserver.FieldCaCertificates:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCaCertificates(v)
+		return nil
+	case mediaserver.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
+	case mediaserver.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case mediaserver.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MediaServer field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MediaServerMutation) AddedFields() []string {
+	var fields []string
+	if m.addversion != nil {
+		fields = append(fields, mediaserver.FieldVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MediaServerMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case mediaserver.FieldVersion:
+		return m.AddedVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MediaServerMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case mediaserver.FieldVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MediaServer numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MediaServerMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(mediaserver.FieldMachineIdentifier) {
+		fields = append(fields, mediaserver.FieldMachineIdentifier)
+	}
+	if m.FieldCleared(mediaserver.FieldDefaultScope) {
+		fields = append(fields, mediaserver.FieldDefaultScope)
+	}
+	if m.FieldCleared(mediaserver.FieldCaCertificates) {
+		fields = append(fields, mediaserver.FieldCaCertificates)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MediaServerMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MediaServerMutation) ClearField(name string) error {
+	switch name {
+	case mediaserver.FieldMachineIdentifier:
+		m.ClearMachineIdentifier()
+		return nil
+	case mediaserver.FieldDefaultScope:
+		m.ClearDefaultScope()
+		return nil
+	case mediaserver.FieldCaCertificates:
+		m.ClearCaCertificates()
+		return nil
+	}
+	return fmt.Errorf("unknown MediaServer nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MediaServerMutation) ResetField(name string) error {
+	switch name {
+	case mediaserver.FieldKind:
+		m.ResetKind()
+		return nil
+	case mediaserver.FieldName:
+		m.ResetName()
+		return nil
+	case mediaserver.FieldURL:
+		m.ResetURL()
+		return nil
+	case mediaserver.FieldMachineIdentifier:
+		m.ResetMachineIdentifier()
+		return nil
+	case mediaserver.FieldSignInPolicy:
+		m.ResetSignInPolicy()
+		return nil
+	case mediaserver.FieldDefaultRole:
+		m.ResetDefaultRole()
+		return nil
+	case mediaserver.FieldDefaultScope:
+		m.ResetDefaultScope()
+		return nil
+	case mediaserver.FieldCaCertificates:
+		m.ResetCaCertificates()
+		return nil
+	case mediaserver.FieldVersion:
+		m.ResetVersion()
+		return nil
+	case mediaserver.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case mediaserver.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MediaServer field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MediaServerMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MediaServerMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MediaServerMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MediaServerMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MediaServerMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MediaServerMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MediaServerMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MediaServer unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MediaServerMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MediaServer edge %s", name)
 }
 
 // MetadataDocMutation represents an operation that mutates the MetadataDoc nodes in the graph.
@@ -78960,6 +80003,7 @@ type SessionMutation struct {
 	principal_version    *int64
 	addprincipal_version *int64
 	created_at           *time.Time
+	identity_id          *string
 	clearedFields        map[string]struct{}
 	done                 bool
 	oldValue             func(context.Context) (*Session, error)
@@ -79260,6 +80304,55 @@ func (m *SessionMutation) ResetCreatedAt() {
 	delete(m.clearedFields, session.FieldCreatedAt)
 }
 
+// SetIdentityID sets the "identity_id" field.
+func (m *SessionMutation) SetIdentityID(s string) {
+	m.identity_id = &s
+}
+
+// IdentityID returns the value of the "identity_id" field in the mutation.
+func (m *SessionMutation) IdentityID() (r string, exists bool) {
+	v := m.identity_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIdentityID returns the old "identity_id" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldIdentityID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIdentityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIdentityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIdentityID: %w", err)
+	}
+	return oldValue.IdentityID, nil
+}
+
+// ClearIdentityID clears the value of the "identity_id" field.
+func (m *SessionMutation) ClearIdentityID() {
+	m.identity_id = nil
+	m.clearedFields[session.FieldIdentityID] = struct{}{}
+}
+
+// IdentityIDCleared returns if the "identity_id" field was cleared in this mutation.
+func (m *SessionMutation) IdentityIDCleared() bool {
+	_, ok := m.clearedFields[session.FieldIdentityID]
+	return ok
+}
+
+// ResetIdentityID resets all changes to the "identity_id" field.
+func (m *SessionMutation) ResetIdentityID() {
+	m.identity_id = nil
+	delete(m.clearedFields, session.FieldIdentityID)
+}
+
 // Where appends a list predicates to the SessionMutation builder.
 func (m *SessionMutation) Where(ps ...predicate.Session) {
 	m.predicates = append(m.predicates, ps...)
@@ -79294,7 +80387,7 @@ func (m *SessionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.expires_at != nil {
 		fields = append(fields, session.FieldExpiresAt)
 	}
@@ -79306,6 +80399,9 @@ func (m *SessionMutation) Fields() []string {
 	}
 	if m.created_at != nil {
 		fields = append(fields, session.FieldCreatedAt)
+	}
+	if m.identity_id != nil {
+		fields = append(fields, session.FieldIdentityID)
 	}
 	return fields
 }
@@ -79323,6 +80419,8 @@ func (m *SessionMutation) Field(name string) (ent.Value, bool) {
 		return m.PrincipalVersion()
 	case session.FieldCreatedAt:
 		return m.CreatedAt()
+	case session.FieldIdentityID:
+		return m.IdentityID()
 	}
 	return nil, false
 }
@@ -79340,6 +80438,8 @@ func (m *SessionMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldPrincipalVersion(ctx)
 	case session.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case session.FieldIdentityID:
+		return m.OldIdentityID(ctx)
 	}
 	return nil, fmt.Errorf("unknown Session field %s", name)
 }
@@ -79376,6 +80476,13 @@ func (m *SessionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCreatedAt(v)
+		return nil
+	case session.FieldIdentityID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIdentityID(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)
@@ -79428,6 +80535,9 @@ func (m *SessionMutation) ClearedFields() []string {
 	if m.FieldCleared(session.FieldCreatedAt) {
 		fields = append(fields, session.FieldCreatedAt)
 	}
+	if m.FieldCleared(session.FieldIdentityID) {
+		fields = append(fields, session.FieldIdentityID)
+	}
 	return fields
 }
 
@@ -79448,6 +80558,9 @@ func (m *SessionMutation) ClearField(name string) error {
 	case session.FieldCreatedAt:
 		m.ClearCreatedAt()
 		return nil
+	case session.FieldIdentityID:
+		m.ClearIdentityID()
+		return nil
 	}
 	return fmt.Errorf("unknown Session nullable field %s", name)
 }
@@ -79467,6 +80580,9 @@ func (m *SessionMutation) ResetField(name string) error {
 		return nil
 	case session.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case session.FieldIdentityID:
+		m.ResetIdentityID()
 		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)

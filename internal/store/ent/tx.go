@@ -114,6 +114,8 @@ type Tx struct {
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
 	LoginThrottle *LoginThrottleClient
+	// MediaServer is the client for interacting with the MediaServer builders.
+	MediaServer *MediaServerClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
@@ -413,6 +415,7 @@ func (tx *Tx) init() {
 	tx.LocalOSIdentity = NewLocalOSIdentityClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
+	tx.MediaServer = NewMediaServerClient(tx.config)
 	tx.MetadataDoc = NewMetadataDocClient(tx.config)
 	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)

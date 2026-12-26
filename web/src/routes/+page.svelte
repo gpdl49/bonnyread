@@ -31,6 +31,8 @@
   import IdentitySettings from '$lib/security/IdentitySettings.svelte';
   import OidcProviders from '$lib/security/OidcProviders.svelte';
   import ForwardAuthSettings from '$lib/security/ForwardAuthSettings.svelte';
+  import MediaServers from '$lib/security/MediaServers.svelte';
+  import MediaServerSignIn from '$lib/security/MediaServerSignIn.svelte';
   import { oidcStartURL, takeSignInError } from '$lib/security/oidc';
   import { can, canAccessTV, isOwner } from '$lib/security/permissions';
   import { Security, SignIn } from '$lib/security/security.svelte';
@@ -78,6 +80,7 @@
   const authNotice = $derived(signIn.notice || dashboard.notice);
   const canSignIn = $derived(dashboard.meta?.setupComplete && dashboard.meta.signInMethods.includes('password'));
   const oidcProviders = $derived(dashboard.meta?.signInMethods.includes('oidc') ? dashboard.meta.oidcProviders ?? [] : []);
+  const mediaServers = $derived(dashboard.meta?.signInMethods.includes('media_server') ? dashboard.meta.mediaServers ?? [] : []);
   const adoptionCandidates = $derived(dashboard.adoptionScan?.candidates ?? []);
   const adoptionIssues = $derived(dashboard.adoptionScan?.issues ?? []);
   const settingsPreview = $derived(dashboard.settingsPreview);
@@ -152,6 +155,7 @@
       {/each}
     </div>
   {/if}
+  <MediaServerSignIn servers={mediaServers} {signIn} />
 {/snippet}
 
 {#snippet offlineRetry()}
@@ -645,6 +649,7 @@
           <IdentitySettings principal={security.principal} />
           <OidcProviders principal={security.principal} />
           <ForwardAuthSettings principal={security.principal} />
+          <MediaServers principal={security.principal} />
           {#if can(security.principal, 'library:read')}<LibraryScans principal={security.principal} />{/if}
 
           <section id="jobs" class="panel" aria-labelledby="jobs-title">
@@ -752,7 +757,7 @@
             <button class="button primary" disabled={busy || signIn.busy}>{busy || signIn.busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
           {@render providerButtons()}
-        {:else if oidcProviders.length}
+        {:else if oidcProviders.length || mediaServers.length}
           {#if authError}<p class="banner error" role="alert">{authError}</p>{/if}
           {@render providerButtons()}
         {:else}

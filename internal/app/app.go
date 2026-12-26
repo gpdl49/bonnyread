@@ -77,8 +77,11 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// OIDCHTTPClient replaces the providers' HTTP client. Test-only.
 	OIDCHTTPClient *http.Client
-	RadarrPreview  SettingsPreviewSource
-	SonarrPreview  SettingsPreviewSource
+	// PlexTVOrigin replaces https://plex.tv for media-server sign-in.
+	// Test-only: there is no environment variable for it.
+	PlexTVOrigin  string
+	RadarrPreview SettingsPreviewSource
+	SonarrPreview SettingsPreviewSource
 	// TVDBOrigin replaces TheTVDB's production origin. Test-only: the e2e
 	// suite points it at a fake (BONNYREAD_TVDB_ORIGIN).
 	TVDBOrigin string
@@ -149,9 +152,10 @@ type App struct {
 	loopbackOnly       bool
 	localHTTPURL       string
 	localPairing       localPairingState
-	setupURLs          setupState       // auth_bootstrap.go
-	oidc               oidcRegistry     // auth_oidc.go
-	forward            forwardAuthState // auth_forward.go
+	setupURLs          setupState          // auth_bootstrap.go
+	oidc               oidcRegistry        // auth_oidc.go
+	forward            forwardAuthState    // auth_forward.go
+	mediaServers       mediaServerRegistry // auth_media_server.go
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)

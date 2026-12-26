@@ -9,7 +9,9 @@ import (
 )
 
 // Identity is a linked external login method of a user (IAM-011): OIDC
-// (`oidc:<issuer>`), and later `forward_auth`, `plex`, `jellyfin` and `emby`.
+// (`oidc:<issuer>`), Plex (`plex`, subject the plex.tv account id), Jellyfin
+// and Emby (`jellyfin:<serverId>`, `emby:<serverId>`, subject the user id on
+// that server), and later `forward_auth`.
 // Password, TOTP and local OS identities keep their own tables.
 type Identity struct{ ent.Schema }
 
@@ -21,6 +23,9 @@ func (Identity) Fields() []ent.Field {
 		field.String("subject").NotEmpty().MaxLen(512).Immutable(),
 		// The OIDC provider row that verified it, when provider is oidc:*.
 		field.String("oidc_provider_id").Optional().Immutable(),
+		// The media server whose sign-in created it, for plex, jellyfin:*
+		// and emby:* identities (IAM-042).
+		field.String("media_server_id").Optional(),
 		// Last claims snapshot, limited to mapped claims (no tokens).
 		field.JSON("claims", map[string]any{}).Optional(),
 		field.Bool("disabled").Default(false),

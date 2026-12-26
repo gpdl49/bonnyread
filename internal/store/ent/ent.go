@@ -62,6 +62,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -231,6 +232,7 @@ func checkColumn(t, c string) error {
 			localosidentity.Table:          localosidentity.ValidColumn,
 			loginchallenge.Table:           loginchallenge.ValidColumn,
 			loginthrottle.Table:            loginthrottle.ValidColumn,
+			mediaserver.Table:              mediaserver.ValidColumn,
 			metadatadoc.Table:              metadatadoc.ValidColumn,
 			metadatarefresh.Table:          metadatarefresh.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,

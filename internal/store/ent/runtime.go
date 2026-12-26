@@ -54,6 +54,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -1043,11 +1044,11 @@ func init() {
 		}
 	}()
 	// identityDescDisabled is the schema descriptor for disabled field.
-	identityDescDisabled := identityFields[6].Descriptor()
+	identityDescDisabled := identityFields[7].Descriptor()
 	// identity.DefaultDisabled holds the default value on creation for the disabled field.
 	identity.DefaultDisabled = identityDescDisabled.Default.(bool)
 	// identityDescCreatedAt is the schema descriptor for created_at field.
-	identityDescCreatedAt := identityFields[7].Descriptor()
+	identityDescCreatedAt := identityFields[8].Descriptor()
 	// identity.DefaultCreatedAt holds the default value on creation for the created_at field.
 	identity.DefaultCreatedAt = identityDescCreatedAt.Default.(func() time.Time)
 	// identityDescID is the schema descriptor for id field.
@@ -1454,6 +1455,66 @@ func init() {
 	loginthrottleDescID := loginthrottleFields[0].Descriptor()
 	// loginthrottle.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	loginthrottle.IDValidator = loginthrottleDescID.Validators[0].(func(string) error)
+	mediaserverFields := schema.MediaServer{}.Fields()
+	_ = mediaserverFields
+	// mediaserverDescName is the schema descriptor for name field.
+	mediaserverDescName := mediaserverFields[2].Descriptor()
+	// mediaserver.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	mediaserver.NameValidator = func() func(string) error {
+		validators := mediaserverDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// mediaserverDescURL is the schema descriptor for url field.
+	mediaserverDescURL := mediaserverFields[3].Descriptor()
+	// mediaserver.URLValidator is a validator for the "url" field. It is called by the builders before save.
+	mediaserver.URLValidator = func() func(string) error {
+		validators := mediaserverDescURL.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(url string) error {
+			for _, fn := range fns {
+				if err := fn(url); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// mediaserverDescMachineIdentifier is the schema descriptor for machine_identifier field.
+	mediaserverDescMachineIdentifier := mediaserverFields[4].Descriptor()
+	// mediaserver.MachineIdentifierValidator is a validator for the "machine_identifier" field. It is called by the builders before save.
+	mediaserver.MachineIdentifierValidator = mediaserverDescMachineIdentifier.Validators[0].(func(string) error)
+	// mediaserverDescVersion is the schema descriptor for version field.
+	mediaserverDescVersion := mediaserverFields[9].Descriptor()
+	// mediaserver.DefaultVersion holds the default value on creation for the version field.
+	mediaserver.DefaultVersion = mediaserverDescVersion.Default.(int)
+	// mediaserver.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	mediaserver.VersionValidator = mediaserverDescVersion.Validators[0].(func(int) error)
+	// mediaserverDescCreatedAt is the schema descriptor for created_at field.
+	mediaserverDescCreatedAt := mediaserverFields[10].Descriptor()
+	// mediaserver.DefaultCreatedAt holds the default value on creation for the created_at field.
+	mediaserver.DefaultCreatedAt = mediaserverDescCreatedAt.Default.(func() time.Time)
+	// mediaserverDescUpdatedAt is the schema descriptor for updated_at field.
+	mediaserverDescUpdatedAt := mediaserverFields[11].Descriptor()
+	// mediaserver.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	mediaserver.DefaultUpdatedAt = mediaserverDescUpdatedAt.Default.(func() time.Time)
+	// mediaserverDescID is the schema descriptor for id field.
+	mediaserverDescID := mediaserverFields[0].Descriptor()
+	// mediaserver.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	mediaserver.IDValidator = mediaserverDescID.Validators[0].(func(string) error)
 	metadatadocFields := schema.MetadataDoc{}.Fields()
 	_ = metadatadocFields
 	// metadatadocDescCreatedAt is the schema descriptor for created_at field.

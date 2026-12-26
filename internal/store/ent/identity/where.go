@@ -84,6 +84,11 @@ func OidcProviderID(v string) predicate.Identity {
 	return predicate.Identity(sql.FieldEQ(FieldOidcProviderID, v))
 }
 
+// MediaServerID applies equality check predicate on the "media_server_id" field. It's identical to MediaServerIDEQ.
+func MediaServerID(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldEQ(FieldMediaServerID, v))
+}
+
 // Disabled applies equality check predicate on the "disabled" field. It's identical to DisabledEQ.
 func Disabled(v bool) predicate.Identity {
 	return predicate.Identity(sql.FieldEQ(FieldDisabled, v))
@@ -367,6 +372,81 @@ func OidcProviderIDEqualFold(v string) predicate.Identity {
 // OidcProviderIDContainsFold applies the ContainsFold predicate on the "oidc_provider_id" field.
 func OidcProviderIDContainsFold(v string) predicate.Identity {
 	return predicate.Identity(sql.FieldContainsFold(FieldOidcProviderID, v))
+}
+
+// MediaServerIDEQ applies the EQ predicate on the "media_server_id" field.
+func MediaServerIDEQ(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldEQ(FieldMediaServerID, v))
+}
+
+// MediaServerIDNEQ applies the NEQ predicate on the "media_server_id" field.
+func MediaServerIDNEQ(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldNEQ(FieldMediaServerID, v))
+}
+
+// MediaServerIDIn applies the In predicate on the "media_server_id" field.
+func MediaServerIDIn(vs ...string) predicate.Identity {
+	return predicate.Identity(sql.FieldIn(FieldMediaServerID, vs...))
+}
+
+// MediaServerIDNotIn applies the NotIn predicate on the "media_server_id" field.
+func MediaServerIDNotIn(vs ...string) predicate.Identity {
+	return predicate.Identity(sql.FieldNotIn(FieldMediaServerID, vs...))
+}
+
+// MediaServerIDGT applies the GT predicate on the "media_server_id" field.
+func MediaServerIDGT(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldGT(FieldMediaServerID, v))
+}
+
+// MediaServerIDGTE applies the GTE predicate on the "media_server_id" field.
+func MediaServerIDGTE(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldGTE(FieldMediaServerID, v))
+}
+
+// MediaServerIDLT applies the LT predicate on the "media_server_id" field.
+func MediaServerIDLT(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldLT(FieldMediaServerID, v))
+}
+
+// MediaServerIDLTE applies the LTE predicate on the "media_server_id" field.
+func MediaServerIDLTE(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldLTE(FieldMediaServerID, v))
+}
+
+// MediaServerIDContains applies the Contains predicate on the "media_server_id" field.
+func MediaServerIDContains(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldContains(FieldMediaServerID, v))
+}
+
+// MediaServerIDHasPrefix applies the HasPrefix predicate on the "media_server_id" field.
+func MediaServerIDHasPrefix(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldHasPrefix(FieldMediaServerID, v))
+}
+
+// MediaServerIDHasSuffix applies the HasSuffix predicate on the "media_server_id" field.
+func MediaServerIDHasSuffix(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldHasSuffix(FieldMediaServerID, v))
+}
+
+// MediaServerIDIsNil applies the IsNil predicate on the "media_server_id" field.
+func MediaServerIDIsNil() predicate.Identity {
+	return predicate.Identity(sql.FieldIsNull(FieldMediaServerID))
+}
+
+// MediaServerIDNotNil applies the NotNil predicate on the "media_server_id" field.
+func MediaServerIDNotNil() predicate.Identity {
+	return predicate.Identity(sql.FieldNotNull(FieldMediaServerID))
+}
+
+// MediaServerIDEqualFold applies the EqualFold predicate on the "media_server_id" field.
+func MediaServerIDEqualFold(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldEqualFold(FieldMediaServerID, v))
+}
+
+// MediaServerIDContainsFold applies the ContainsFold predicate on the "media_server_id" field.
+func MediaServerIDContainsFold(v string) predicate.Identity {
+	return predicate.Identity(sql.FieldContainsFold(FieldMediaServerID, v))
 }
 
 // ClaimsIsNil applies the IsNil predicate on the "claims" field.

@@ -102,7 +102,7 @@ func (w *routingProblemWriter) Write(p []byte) (int, error) {
 
 func queryCredential(name string, values []string) bool {
 	switch strings.ToLower(name) {
-	case "apikey", "api_key", "access_token", "token", "session", "password", sessionCookie, setupCookie, oidcCookie:
+	case "apikey", "api_key", "access_token", "token", "session", "password", "plextoken", "x-plex-token", sessionCookie, setupCookie, oidcCookie:
 		return true
 	}
 	if credentialPrefix(name) {

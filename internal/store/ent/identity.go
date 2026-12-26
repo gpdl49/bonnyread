@@ -26,6 +26,8 @@ type Identity struct {
 	Subject string `json:"subject,omitempty"`
 	// OidcProviderID holds the value of the "oidc_provider_id" field.
 	OidcProviderID string `json:"oidc_provider_id,omitempty"`
+	// MediaServerID holds the value of the "media_server_id" field.
+	MediaServerID string `json:"media_server_id,omitempty"`
 	// Claims holds the value of the "claims" field.
 	Claims map[string]interface{} `json:"claims,omitempty"`
 	// Disabled holds the value of the "disabled" field.
@@ -46,7 +48,7 @@ func (*Identity) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case identity.FieldDisabled:
 			values[i] = new(sql.NullBool)
-		case identity.FieldID, identity.FieldUserID, identity.FieldProvider, identity.FieldSubject, identity.FieldOidcProviderID:
+		case identity.FieldID, identity.FieldUserID, identity.FieldProvider, identity.FieldSubject, identity.FieldOidcProviderID, identity.FieldMediaServerID:
 			values[i] = new(sql.NullString)
 		case identity.FieldCreatedAt, identity.FieldLastVerifiedAt:
 			values[i] = new(sql.NullTime)
@@ -94,6 +96,12 @@ func (_m *Identity) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field oidc_provider_id", values[i])
 			} else if value.Valid {
 				_m.OidcProviderID = value.String
+			}
+		case identity.FieldMediaServerID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field media_server_id", values[i])
+			} else if value.Valid {
+				_m.MediaServerID = value.String
 			}
 		case identity.FieldClaims:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -169,6 +177,9 @@ func (_m *Identity) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("oidc_provider_id=")
 	builder.WriteString(_m.OidcProviderID)
+	builder.WriteString(", ")
+	builder.WriteString("media_server_id=")
+	builder.WriteString(_m.MediaServerID)
 	builder.WriteString(", ")
 	builder.WriteString("claims=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Claims))

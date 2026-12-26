@@ -481,6 +481,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/media-server/{serverId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a Plex, Jellyfin or Emby account
+         * @description Plex: send the `plexToken` the browser obtained with the plex.tv PIN flow. The token is validated with plex.tv and the account must reach this server as its owner, a Plex Home user or a shared user. Jellyfin and Emby: send `username` and `password`, which are checked by the server (IAM-041). The token or password is not stored (IAM-042). The user is found by its media-server identity (F3). Without one, policy `anyone_with_access` creates a user with one role assignment of source `media_server_default` from the server's default role and scope (IAM-043), and `existing_users` returns 403 `not_provisioned`. A server whose policy is `off`, or an unknown server, returns 404. An account without access returns 403 `no_server_access`; when it holds an identity from this server, that identity is disabled and the sessions it issued are revoked (IAM-042). Wrong credentials return 401 `invalid_credentials`; failures count against the sign-in limiter (IAM-058), which may return 429 `login_throttled`. plex.tv or a server that cannot be reached returns 503 `provider_unavailable`. Success answers like `POST /api/v1/auth/login`: 204 with the session cookie, or 200 `{step: enrol-totp}` with a limited session cookie when TOTP is mandatory for the user (IAM-024).
+         */
+        post: operations["signInWithMediaServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/media-server/{serverId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a Plex, Jellyfin or Emby account to your user
+         * @description The signed-in user proves the media-server account in the same request, with the same body as sign-in (IAM-011). An identity that already belongs to another user returns 409 `conflict`; linking the same identity again succeeds without change. Service accounts cannot hold media-server identities (IAM-010). Wrong credentials return 422 `validation_failed` and count against the sign-in limiter (IAM-058). A server whose policy is `off` returns 404.
+         */
+        post: operations["linkMediaServerIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List media servers configured for sign-in */
+        get: operations["listMediaServers"];
+        put?: never;
+        /**
+         * Add a media server for sign-in
+         * @description Owner only (`auth_settings:manage`, IAM-073). The default role may not be Owner or Service; it defaults to Requester, and the default scope to every media kind except adult (IAM-040, IAM-066). A Plex server without `machineIdentifier` is asked for it at `<url>/identity`.
+         */
+        post: operations["createMediaServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media-servers/{serverId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a media server's sign-in settings
+         * @description Owner only. The kind cannot change. A new default role or scope applies to users created afterwards; existing assignments are not changed (IAM-043).
+         */
+        put: operations["replaceMediaServer"];
+        post?: never;
+        /**
+         * Delete a media server
+         * @description Owner only. Removes the server and the identities its sign-in created, and revokes the sessions those identities issued. Users keep their accounts and role assignments.
+         */
+        delete: operations["deleteMediaServer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-keys": {
         parameters: {
             query?: never;
@@ -3215,9 +3300,11 @@ export interface components {
             apiVersion: string;
             minClientApiVersion: string;
             setupComplete: boolean;
-            signInMethods: ("password" | "oidc")[];
+            signInMethods: ("password" | "oidc" | "media_server")[];
             /** @description Providers offered on the sign-in page. */
             oidcProviders?: components["schemas"]["OidcProviderSummary"][];
+            /** @description Media servers offered on the sign-in page (policy other than `off`). */
+            mediaServers?: components["schemas"]["MediaServerSummary"][];
         };
         Login: {
             username: string;
@@ -3415,6 +3502,52 @@ export interface components {
         };
         OidcProviders: {
             items: components["schemas"]["OidcProvider"][];
+        };
+        /** @enum {string} */
+        MediaServerKind: "plex" | "jellyfin" | "emby";
+        /**
+         * @description Who may sign in with the server (IAM-040).
+         * @enum {string}
+         */
+        MediaServerSignInPolicy: "off" | "existing_users" | "anyone_with_access";
+        MediaServerSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["MediaServerKind"];
+        };
+        /** @description Send `plexToken` for Plex, or `username` and `password` for Jellyfin and Emby. */
+        MediaServerSignIn: {
+            plexToken?: string;
+            username?: string;
+            password?: string;
+        };
+        MediaServerInput: {
+            kind: components["schemas"]["MediaServerKind"];
+            name: string;
+            url: string;
+            /** @description Plex only. Read from `<url>/identity` when omitted. */
+            machineIdentifier?: string;
+            signInPolicy?: components["schemas"]["MediaServerSignInPolicy"];
+            defaultRole?: components["schemas"]["AssignableRole"];
+            defaultScope?: components["schemas"]["AssignmentScope"];
+            /** @description Optional PEM CA bundle for the server (IAM-004). */
+            caCertificates?: string;
+        };
+        MediaServer: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["MediaServerKind"];
+            name: string;
+            url: string;
+            machineIdentifier?: string;
+            signInPolicy: components["schemas"]["MediaServerSignInPolicy"];
+            defaultRole: components["schemas"]["AssignableRole"];
+            defaultScope: components["schemas"]["AssignmentScope"];
+            caCertificates?: string;
+        };
+        MediaServers: {
+            items: components["schemas"]["MediaServer"][];
         };
         TotpEnrolment: {
             /** @description Base32 TOTP secret for manual entry. */
@@ -4123,7 +4256,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -5940,6 +6073,7 @@ export interface components {
         OidcSlug: string;
         OidcProviderId: string;
         PluginVersionId: string;
+        MediaServerId: string;
         TVSeriesID: components["schemas"]["TVCatalogID"];
         TVEpisodeID: components["schemas"]["TVCatalogID"];
         ProfileDatabaseId: number;
@@ -6602,6 +6736,161 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ForwardAuthSettings"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    signInWithMediaServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: components["parameters"]["MediaServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaServerSignIn"];
+            };
+        };
+        responses: {
+            /** @description TOTP enrolment is required before other operations. */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStep"];
+                };
+            };
+            /** @description Signed in. Sets the HttpOnly session cookie. */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    linkMediaServerIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: components["parameters"]["MediaServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaServerSignIn"];
+            };
+        };
+        responses: {
+            /** @description The identity is linked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMediaServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured media servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaServers"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createMediaServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaServerInput"];
+            };
+        };
+        responses: {
+            /** @description The new media server. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaServer"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceMediaServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: components["parameters"]["MediaServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaServerInput"];
+            };
+        };
+        responses: {
+            /** @description The saved media server. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaServer"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMediaServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: components["parameters"]["MediaServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

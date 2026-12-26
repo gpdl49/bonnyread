@@ -66,6 +66,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -234,6 +235,8 @@ type Client struct {
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
 	LoginThrottle *LoginThrottleClient
+	// MediaServer is the client for interacting with the MediaServer builders.
+	MediaServer *MediaServerClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
@@ -413,6 +416,7 @@ func (c *Client) init() {
 	c.LocalOSIdentity = NewLocalOSIdentityClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
+	c.MediaServer = NewMediaServerClient(c.config)
 	c.MetadataDoc = NewMetadataDocClient(c.config)
 	c.MetadataRefresh = NewMetadataRefreshClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
@@ -614,6 +618,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
+		MediaServer:              NewMediaServerClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
@@ -742,6 +747,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
+		MediaServer:              NewMediaServerClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
@@ -841,19 +847,19 @@ func (c *Client) Use(hooks ...Hook) {
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.LoginThrottle, c.MediaServer, c.MetadataDoc, c.MetadataRefresh,
+		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
+		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
+		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -874,19 +880,19 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.LoginThrottle, c.MediaServer, c.MetadataDoc, c.MetadataRefresh,
+		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
+		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
+		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
+		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
+		c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -995,6 +1001,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LoginChallenge.mutate(ctx, m)
 	case *LoginThrottleMutation:
 		return c.LoginThrottle.mutate(ctx, m)
+	case *MediaServerMutation:
+		return c.MediaServer.mutate(ctx, m)
 	case *MetadataDocMutation:
 		return c.MetadataDoc.mutate(ctx, m)
 	case *MetadataRefreshMutation:
@@ -8421,6 +8429,139 @@ func (c *LoginThrottleClient) mutate(ctx context.Context, m *LoginThrottleMutati
 		return (&LoginThrottleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown LoginThrottle mutation op: %q", m.Op())
+	}
+}
+
+// MediaServerClient is a client for the MediaServer schema.
+type MediaServerClient struct {
+	config
+}
+
+// NewMediaServerClient returns a client for the MediaServer from the given config.
+func NewMediaServerClient(c config) *MediaServerClient {
+	return &MediaServerClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mediaserver.Hooks(f(g(h())))`.
+func (c *MediaServerClient) Use(hooks ...Hook) {
+	c.hooks.MediaServer = append(c.hooks.MediaServer, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mediaserver.Intercept(f(g(h())))`.
+func (c *MediaServerClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MediaServer = append(c.inters.MediaServer, interceptors...)
+}
+
+// Create returns a builder for creating a MediaServer entity.
+func (c *MediaServerClient) Create() *MediaServerCreate {
+	mutation := newMediaServerMutation(c.config, OpCreate)
+	return &MediaServerCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MediaServer entities.
+func (c *MediaServerClient) CreateBulk(builders ...*MediaServerCreate) *MediaServerCreateBulk {
+	return &MediaServerCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MediaServerClient) MapCreateBulk(slice any, setFunc func(*MediaServerCreate, int)) *MediaServerCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MediaServerCreateBulk{err: fmt.Errorf("calling to MediaServerClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MediaServerCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MediaServerCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MediaServer.
+func (c *MediaServerClient) Update() *MediaServerUpdate {
+	mutation := newMediaServerMutation(c.config, OpUpdate)
+	return &MediaServerUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MediaServerClient) UpdateOne(_m *MediaServer) *MediaServerUpdateOne {
+	mutation := newMediaServerMutation(c.config, OpUpdateOne, withMediaServer(_m))
+	return &MediaServerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MediaServerClient) UpdateOneID(id string) *MediaServerUpdateOne {
+	mutation := newMediaServerMutation(c.config, OpUpdateOne, withMediaServerID(id))
+	return &MediaServerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MediaServer.
+func (c *MediaServerClient) Delete() *MediaServerDelete {
+	mutation := newMediaServerMutation(c.config, OpDelete)
+	return &MediaServerDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MediaServerClient) DeleteOne(_m *MediaServer) *MediaServerDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MediaServerClient) DeleteOneID(id string) *MediaServerDeleteOne {
+	builder := c.Delete().Where(mediaserver.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MediaServerDeleteOne{builder}
+}
+
+// Query returns a query builder for MediaServer.
+func (c *MediaServerClient) Query() *MediaServerQuery {
+	return &MediaServerQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMediaServer},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MediaServer entity by its id.
+func (c *MediaServerClient) Get(ctx context.Context, id string) (*MediaServer, error) {
+	return c.Query().Where(mediaserver.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MediaServerClient) GetX(ctx context.Context, id string) *MediaServer {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MediaServerClient) Hooks() []Hook {
+	return c.hooks.MediaServer
+}
+
+// Interceptors returns the client interceptors.
+func (c *MediaServerClient) Interceptors() []Interceptor {
+	return c.inters.MediaServer
+}
+
+func (c *MediaServerClient) mutate(ctx context.Context, m *MediaServerMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MediaServerCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MediaServerUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MediaServerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MediaServerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MediaServer mutation op: %q", m.Op())
 	}
 }
 
@@ -17131,7 +17272,7 @@ type (
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
 		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
 		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
@@ -17153,7 +17294,7 @@ type (
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
 		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
 		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,

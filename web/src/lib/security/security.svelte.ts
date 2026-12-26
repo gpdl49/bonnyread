@@ -101,6 +101,28 @@ export class SignIn {
     }
   }
 
+  /**
+   * Signs in with a media server (F3): a Plex token from the PIN flow, or a
+   * Jellyfin/Emby username and password. Answers like password sign-in.
+   */
+  async mediaServer(serverId: string, body: Schema['MediaServerSignIn'] | (() => Promise<Schema['MediaServerSignIn']>)) {
+    if (this.busy) return;
+    this.busy = true;
+    this.error = '';
+    this.notice = '';
+    try {
+      const payload = typeof body === 'function' ? await body() : body;
+      const next = await request(this.api.POST('/api/v1/auth/media-server/{serverId}', { params: { path: { serverId } }, body: payload }));
+      if (next?.step === 'enrol-totp') this.step = 'enrol';
+      else if (next) throw new Error('The server asked for an unknown sign-in step.');
+      else await this.connect();
+    } catch (error) {
+      this.error = describe(error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
   async verify(proof: Proof) {
     if (this.busy || this.step !== 'totp') return;
     this.busy = true;

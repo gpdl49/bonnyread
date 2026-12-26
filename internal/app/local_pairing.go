@@ -39,14 +39,21 @@ func (app *App) serverMeta(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	servers, err := app.mediaServerSummaries(ctx)
+	if err != nil {
+		return nil, err
+	}
 	methods := []string{"password"}
 	if len(providers) > 0 {
 		methods = append(methods, "oidc")
 	}
+	if len(servers) > 0 {
+		methods = append(methods, "media_server")
+	}
 	return map[string]any{
 		"serverId": app.server.InstanceID, "name": "Bonnyread", "version": BuildVersion,
 		"apiVersion": BuildVersion, "minClientApiVersion": MinClientAPIVersion,
-		"signInMethods": methods, "oidcProviders": providers, "setupComplete": complete,
+		"signInMethods": methods, "oidcProviders": providers, "mediaServers": servers, "setupComplete": complete,
 	}, nil
 }
 

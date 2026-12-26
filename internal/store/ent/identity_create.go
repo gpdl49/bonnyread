@@ -52,6 +52,20 @@ func (_c *IdentityCreate) SetNillableOidcProviderID(v *string) *IdentityCreate {
 	return _c
 }
 
+// SetMediaServerID sets the "media_server_id" field.
+func (_c *IdentityCreate) SetMediaServerID(v string) *IdentityCreate {
+	_c.mutation.SetMediaServerID(v)
+	return _c
+}
+
+// SetNillableMediaServerID sets the "media_server_id" field if the given value is not nil.
+func (_c *IdentityCreate) SetNillableMediaServerID(v *string) *IdentityCreate {
+	if v != nil {
+		_c.SetMediaServerID(*v)
+	}
+	return _c
+}
+
 // SetClaims sets the "claims" field.
 func (_c *IdentityCreate) SetClaims(v map[string]interface{}) *IdentityCreate {
 	_c.mutation.SetClaims(v)
@@ -238,6 +252,10 @@ func (_c *IdentityCreate) createSpec() (*Identity, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.OidcProviderID(); ok {
 		_spec.SetField(identity.FieldOidcProviderID, field.TypeString, value)
 		_node.OidcProviderID = value
+	}
+	if value, ok := _c.mutation.MediaServerID(); ok {
+		_spec.SetField(identity.FieldMediaServerID, field.TypeString, value)
+		_node.MediaServerID = value
 	}
 	if value, ok := _c.mutation.Claims(); ok {
 		_spec.SetField(identity.FieldClaims, field.TypeJSON, value)
