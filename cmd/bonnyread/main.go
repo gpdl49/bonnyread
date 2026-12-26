@@ -75,11 +75,11 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	indexerKey, err := readSecret("BONNYREAD_INDEXER_KEY_FILE")
+	indexerKey, err := optionalSecret("BONNYREAD_INDEXER_KEY_FILE")
 	if err != nil {
 		return err
 	}
-	nzbKey, err := readSecret("BONNYREAD_NZBFAST_KEY_FILE")
+	nzbKey, err := optionalSecret("BONNYREAD_NZBFAST_KEY_FILE")
 	if err != nil {
 		return err
 	}
@@ -337,6 +337,14 @@ func environment(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// optionalSecret reads a key file that a fresh install may not have yet.
+func optionalSecret(name string) (string, error) {
+	if os.Getenv(name) == "" {
+		return "", nil
+	}
+	return readSecret(name)
 }
 
 func readSecret(name string) (string, error) {

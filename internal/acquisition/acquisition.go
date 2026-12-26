@@ -58,7 +58,14 @@ func New(origin, key string) (*Client, error) {
 	return &Client{base: base, key: key, http: indexer, metadata: metadata}, nil
 }
 
+// ErrNotConfigured means no fixture indexer is configured. A nil *Client
+// returns it from every call, so a fresh install runs without one.
+var ErrNotConfigured = errors.New("no indexer is configured (BONNYREAD_INDEXER_URL and BONNYREAD_INDEXER_KEY_FILE)")
+
 func (client *Client) CloseIdleConnections() {
+	if client == nil {
+		return
+	}
 	client.http.CloseIdleConnections()
 	client.metadata.CloseIdleConnections()
 }
@@ -76,6 +83,9 @@ func (client *Client) Metadata(ctx context.Context, metadataID string) (Movie, e
 
 // CatalogMovie returns the single movie exposed by the configured fixture catalog.
 func (client *Client) CatalogMovie(ctx context.Context) (Movie, error) {
+	if client == nil {
+		return Movie{}, ErrNotConfigured
+	}
 	data, err := client.get(ctx, client.metadata, client.base.JoinPath("metadata", "movie"))
 	if err != nil {
 		return Movie{}, err
@@ -101,6 +111,9 @@ var ErrNotFound = errors.New("fixture metadata ID not found")
 // quality profile happens in the caller (04-evaluation). A release whose NZB
 // link is outside the fixture endpoint has no Download URL.
 func (client *Client) Search(ctx context.Context, movie Movie) ([]Release, error) {
+	if client == nil {
+		return nil, ErrNotConfigured
+	}
 	path := client.base.JoinPath("api")
 	path.RawQuery = url.Values{"t": {"movie"}, "q": {movie.Title}, "year": {strconv.Itoa(movie.Year)}, "apikey": {client.key}}.Encode()
 	data, err := client.get(ctx, client.http, path)
@@ -175,6 +188,9 @@ func (client *Client) nzbURL(raw string) (*url.URL, error) {
 }
 
 func (client *Client) Fetch(ctx context.Context, raw string) ([]byte, error) {
+	if client == nil {
+		return nil, ErrNotConfigured
+	}
 	path, err := client.nzbURL(raw)
 	if err != nil {
 		return nil, err

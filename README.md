@@ -83,18 +83,18 @@ listeners, credentials, SQLite file, downloader state and media directories.
 ./scripts/qualify-nzbfast.py --nzbfast /absolute/path/to/nzbfast --bonnyread /tmp/bonnyread --fixture /tmp/bonnyread-fixture
 ```
 
-For a manually provisioned test instance, set the following configuration.
+For a manually provisioned test instance, set the following configuration. Only the state directory is needed to start: a fresh install without an indexer, download client or library still serves setup and first run, and health reports `indexer_not_configured`, `download_client_not_configured` and `library_not_configured` until they are added.
 
 | Variable | Role |
 | --- | --- |
 | `BONNYREAD_STATE_DIR` | Local state directory, default `./state` |
-| `BONNYREAD_DOWNLOAD_DIR` | Dedicated NZBFast output root, mounted at the same absolute path in both processes |
-| `BONNYREAD_LIBRARY_DIR` | Dedicated movie library root, separate from the download root |
+| `BONNYREAD_DOWNLOAD_DIR` | Dedicated NZBFast output root, mounted at the same absolute path in both processes. Default `<state>/downloads` |
+| `BONNYREAD_LIBRARY_DIR` | Optional. Dedicated movie library root, separate from the download root; without it, add the library in first run |
 | `BONNYREAD_BLACKHOLE_NODE_ID`, `BONNYREAD_BLACKHOLE_NAMESPACE_ID` | Optional. Two different UUIDs that identify this node and its local filesystem for the torrent blackhole. Generate them once per node and never copy them to another node or a cloned volume. |
-| `BONNYREAD_INDEXER_URL` | Fixture HTTP origin |
-| `BONNYREAD_INDEXER_KEY_FILE` | File containing the fixture Newznab credential |
-| `BONNYREAD_NZBFAST_URL` | Dedicated NZBFast HTTP origin |
-| `BONNYREAD_NZBFAST_KEY_FILE` | File containing the dedicated downloader API key |
+| `BONNYREAD_INDEXER_URL` | Optional. Fixture HTTP origin; set it together with the key file |
+| `BONNYREAD_INDEXER_KEY_FILE` | Optional. File containing the fixture Newznab credential |
+| `BONNYREAD_NZBFAST_URL` | Optional. Dedicated NZBFast HTTP origin; set it together with the key file |
+| `BONNYREAD_NZBFAST_KEY_FILE` | Optional. File containing the dedicated downloader API key |
 | `BOOTSTRAP_OWNER_USERNAME` | Initial Owner name, used on the first open |
 | `BOOTSTRAP_OWNER_PASSWORD_FILE` | File containing the initial Owner password, used on the first open |
 | `BONNYREAD_LISTEN` | Listen address, default `127.0.0.1:7979` |
