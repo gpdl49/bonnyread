@@ -104,6 +104,7 @@ function dashboardReads(principal) {
     '/api/v1/settings/proxies': [grant('settings:read'), []],
     '/api/v1/settings/solvers': [grant('settings:read'), []],
     '/api/v1/settings/download-client': [grant('settings:read'), { configured: false }],
+    '/api/v1/settings/download-client/path-mappings': [grant('settings:read'), { items: [] }],
     '/api/v1/settings/identity': [owner, { breachedPasswordOnlineCheck: false, bundledBreachedPasswords: 100_000, version: 1 }],
     '/api/v1/auth/oidc-providers': [owner, { items: [] }],
     '/api/v1/media-servers': [owner, { items: [] }],
