@@ -62,6 +62,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 | `credential_revoked`, `credential_expired` | 401 | Credential no longer valid |
 | `forbidden` | 403 | Permission missing |
 | `csrf_rejected` | 403 | Same-origin check failed |
+| `origin_not_allowed` | 403 | `Origin` names a host this desktop server does not answer to (`13-deployment.md` DEP-003) |
 | `quota_exceeded`, `slot_not_requestable` | 403 | Request rules (IAM-069, IAM-083) |
 | `not_found` | 404 | Absent or out of scope |
 | `conflict`, `last_owner` | 409 | State conflict |
@@ -76,6 +77,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 | `precondition_required` | 428 | `If-Match` missing where required |
 | `rate_limited`, `login_throttled` | 429 | With `Retry-After` |
 | `query_credential_rejected`, `cursor_mismatch`, `ambiguous_credentials` | 400 | Request malformed |
+| `host_not_allowed` | 421 | `Host` is not a name of this desktop server (DNS-rebinding guard, `13-deployment.md` DEP-003) |
 | `provider_unavailable` | 503 | OIDC or media server unreachable |
 
 **API-023** (MUST) Responses **MUST NOT** include stack traces or internal error text. The request id is returned in `X-Request-Id` on every response and logged.
@@ -203,6 +205,8 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 
 **API-089** (MUST) Discovery candidates, in order: (1) **local**: the local endpoint at its default path (API-091) answers `GET /api/v1/meta` with an added `local: {httpUrls[], certFingerprint?}`; (2) **LAN**: mDNS/DNS-SD `_bonnyread._tcp`, advertised only when LAN access is enabled; (3) **manual URL**; (4) **QR code or deep link** carrying URLs, `serverId` and fingerprint.
 
+The advertisement's SRV target is `bonnyread-<host>.local`, distinct from the OS's own `.local` name, and its TXT keys are `id` (`serverId`), `fp` (lowercase hex SPKI SHA-256), `path` (base path, `/` without one), `tls=1` and `v` (API version). mDNS is unauthenticated, so a client pins `fp` only after showing it to the user, and still verifies `serverId` (API-090). The local candidate is authenticated by API-095, so a client updates the URLs and fingerprint of its profile for the local server from `local` whenever they change.
+
 **API-090** (MUST) Connecting tries a profile's URLs in order (loopback, LAN, remote) with a 2-second timeout each and verifies that `/meta.serverId` matches the profile **before** sending any credential. A mismatch stops the connection and warns the user.
 
 ### Local endpoint and desktop pairing
@@ -252,6 +256,8 @@ The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/c
 | Operation | `x-permission` | Defined by |
 |---|---|---|
 | `GET /livez`, `GET /readyz` | `public` | API-006; `12-platform.md` PLT-095; `13-deployment.md` DEP-012 |
+| `GET /api/v1/system/lan-access` | `system:read` | `13-deployment.md` DEP-003 |
+| `PUT /api/v1/system/lan-access` (Owner only; enabling needs the Owner's TOTP) | `system:manage` | `13-deployment.md` DEP-003; `10-identity-and-access.md` IAM-024 |
 | `GET /metrics`, `GET /metrics/cluster` | `metrics:read` | `12-platform.md` PLT-096, PLT-097, PLT-099 |
 | `POST /api/v1/items/{id}/search` (automatic search, returns a job) | `library:execute:search` | `01-architecture.md` F2; `05-downloads.md` DLD-110 |
 | `POST /api/v1/searches`, `GET /api/v1/searches/{searchId}/results` (interactive search, API-107) | `library:execute:search` | `03-acquisition.md` ACQ-091, ACQ-092; `04-evaluation.md` EVL-100 |

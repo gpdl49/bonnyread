@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/lan"
 	"github.com/gpdl49/bonnyread/internal/service"
 )
 
@@ -103,7 +104,17 @@ func runServiceCommand(ctx context.Context, args []string, stdout io.Writer) err
 			fmt.Fprintln(stdout, status)
 			return nil
 		}
-		return service.Control(config, action)
+		if err := service.Control(config, action); err != nil {
+			return err
+		}
+		if action == "uninstall" && lan.FirewallSupported {
+			// DEP-003: the uninstaller is elevated, so it also removes the
+			// LAN access rule the desktop app may have added.
+			if err := lan.RemoveFirewallRule(); err != nil {
+				fmt.Fprintln(stdout, "Could not remove the firewall rule:", err)
+			}
+		}
+		return nil
 	}
 	return errors.New(serviceUsage)
 }

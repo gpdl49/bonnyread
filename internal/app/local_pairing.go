@@ -62,7 +62,12 @@ func (app *App) LocalMeta(ctx context.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	meta["local"] = map[string]any{"httpUrls": []string{app.localHTTPURL}}
+	urls, fingerprint := app.reachableURLs()
+	local := map[string]any{"httpUrls": urls}
+	if fingerprint != "" {
+		local["certFingerprint"] = fingerprint
+	}
+	meta["local"] = local
 	return meta, nil
 }
 
@@ -190,7 +195,7 @@ func (app *App) CompleteLocalPair(ctx context.Context, input httpapi.LocalPairCo
 	if err := checkOfflinePasswordPolicy(input.Password); err != nil {
 		return httpapi.LocalPairResult{}, problem(422, "validation_failed", err.Error())
 	}
-	if input.TOTP == nil && !app.loopbackOnly {
+	if input.TOTP == nil && !app.serverLoopbackOnly() {
 		return httpapi.LocalPairResult{}, problem(422, "validation_failed", "Set up two-step verification before completing pairing.")
 	}
 	expires, err := app.localPairing.claim(input.PairingID, peer.Subject, input.Device, app.now())

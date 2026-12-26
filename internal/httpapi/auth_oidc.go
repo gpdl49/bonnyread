@@ -53,7 +53,7 @@ func (s *server) oidcCookiePath(ctx context.Context) string {
 func (s *server) expiredOIDCCookie(ctx context.Context) string {
 	return (&http.Cookie{
 		Name: oidcCookie, Path: s.oidcCookiePath(ctx), MaxAge: -1, Expires: time.Unix(0, 0).UTC(),
-		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteLaxMode,
 	}).String()
 }
 
@@ -112,7 +112,7 @@ func (s *server) StartOidcSignIn(ctx context.Context, req gen.StartOidcSignInReq
 	}
 	cookie := &http.Cookie{
 		Name: oidcCookie, Value: start.Cookie, Path: s.oidcCookiePath(ctx), Expires: start.Expires.UTC(),
-		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteLaxMode,
 	}
 	if start.Cookie == "" || !cookie.Expires.After(time.Now()) || cookie.Valid() != nil {
 		return nil, errors.New("backend returned an invalid OIDC state")

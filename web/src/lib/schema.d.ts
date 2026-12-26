@@ -1642,6 +1642,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/lan-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get "Allow access from other devices"
+         * @description Desktop LAN access (DEP-003). `available` is false when the listener is configured by the deployment (a non-loopback `BONNYREAD_LISTEN` or public origin, `TRUSTED_PROXIES` or an explicit `TLS_MODE`); then the toggle cannot be changed here.
+         */
+        get: operations["getLanAccess"];
+        /**
+         * Turn "Allow access from other devices" on or off
+         * @description Only an Owner may change it; other callers get 403 `forbidden`. Enabling requires the calling Owner to have confirmed TOTP (IAM-024), otherwise 409 `totp_required`; it creates the self-signed certificate on first use (DEP-013), moves the main listener to `0.0.0.0:<port>` with TLS, and starts the `_bonnyread._tcp` advertisement. Plain HTTP stays available to loopback peers only. Disabling reverses each step. A listener that cannot be bound returns 409 `conflict` and leaves the previous state in place. The change is audited as `lan_access.enabled` or `lan_access.disabled` and announced as `resource.changed` for resource `lan_access` on the `system` topic, so the desktop app can add or remove its Windows firewall rule. Returns 409 `conflict` when `available` is false.
+         */
+        put: operations["replaceLanAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/backup": {
         parameters: {
             query?: never;
@@ -3778,7 +3802,7 @@ export interface components {
             secret: string;
             /** @description The 10-character entry code, grouped as `XXXX-XXXX-XX`. */
             code: string;
-            /** @description `bonnyread://pair?s=<serverId>&u=<url>&c=<secret>` for a QR code. */
+            /** @description `bonnyread://pair?s=<serverId>&u=<url1>,<url2>&fp=<fingerprint>&c=<secret>` for a QR code. `u` lists the server's URLs, loopback first; `fp` is present while TLS mode is `self-signed` (API-099). */
             link: string;
             /** Format: date-time */
             expiresAt: string;
@@ -4712,7 +4736,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "host_not_allowed" | "origin_not_allowed" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -6394,6 +6418,25 @@ export interface components {
         };
         MetadataCredentials: {
             sources: components["schemas"]["MetadataSourceCredentials"][];
+        };
+        LanAccessInput: {
+            enabled: boolean;
+        };
+        LanAccess: {
+            /** @description Whether this server's listener can be changed here (desktop topology A). */
+            available: boolean;
+            enabled: boolean;
+            port: number;
+            /** @description Addresses other devices can use, loopback first. With LAN access on, every non-loopback URL is `https://` and served with the certificate whose SPKI hash is `certFingerprint`. */
+            urls: string[];
+            /** @description Lowercase hex SHA-256 of the self-signed certificate's SubjectPublicKeyInfo (DEP-013, API-082). Present while TLS mode is `self-signed`. */
+            certFingerprint?: string;
+            /** @description Whether the `_bonnyread._tcp` mDNS advertisement is running (API-089). */
+            advertising: boolean;
+            /** @description Why the advertisement could not start, when enabled and not advertising. */
+            advertiseError?: string;
+            /** @description Name of the Windows inbound firewall rule that the desktop app adds through its elevated helper (DEP-003). */
+            firewallRuleName: string;
         };
         IdentitySettings: {
             /** @description Whether the online Have I Been Pwned range check is on. */
@@ -9559,6 +9602,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdentitySettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getLanAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current LAN access state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanAccess"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceLanAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanAccessInput"];
+            };
+        };
+        responses: {
+            /** @description The new LAN access state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanAccess"];
                 };
             };
             default: components["responses"]["Problem"];

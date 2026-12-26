@@ -59,7 +59,7 @@ func (s *server) ClaimSetup(ctx context.Context, req gen.ClaimSetupRequestObject
 	}
 	cookie := &http.Cookie{
 		Name: setupCookie, Value: token, Path: mountPath(ctx) + "/api/v1/setup/", Expires: expires.UTC(),
-		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode,
+		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteStrictMode,
 	}
 	if token == "" || !cookie.Expires.After(time.Now()) || cookie.Valid() != nil {
 		return nil, errors.New("backend returned an invalid setup token")
@@ -92,7 +92,7 @@ func (s *server) CompleteSetup(ctx context.Context, req gen.CompleteSetupRequest
 func (s *server) expiredSetupCookie(ctx context.Context) string {
 	return (&http.Cookie{
 		Name: setupCookie, Path: mountPath(ctx) + "/api/v1/setup/", MaxAge: -1, Expires: time.Unix(0, 0).UTC(),
-		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteStrictMode,
+		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteStrictMode,
 	}).String()
 }
 
