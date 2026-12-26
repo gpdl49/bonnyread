@@ -20,7 +20,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
@@ -58,7 +58,7 @@ func (k *sinks) connect(owner caller, name, ownerID, filter string) {
 
 // received waits for every delivery, and checks who got the one event since the
 // last call and that it says nothing but its request, state and reason.
-func (k *sinks) received(request string, state wire.RequestFulfilmentState, reason wire.RequestFulfilmentReason, want ...string) {
+func (k *sinks) received(request string, state gen.RequestFulfilmentState, reason gen.RequestFulfilmentReason, want ...string) {
 	k.Helper()
 	for deadline := time.Now().Add(30 * time.Second); k.count(`SELECT COUNT(*) FROM river_job WHERE kind IN ('alerts.tick', 'event:notify.route', 'notify.deliver') AND finalized_at IS NULL`) != 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
@@ -180,7 +180,7 @@ func (m *requestMail) connect(owner caller, recipient, ownerID string) {
 		recipient, ownerID, m.port, recipient+"@example.invalid", contract.RequestFulfilmentFailed, contract.RequestFulfilmentFailed)))
 }
 
-func (m *requestMail) received(request string, state wire.RequestFulfilmentState, reason wire.RequestFulfilmentReason, want ...string) {
+func (m *requestMail) received(request string, state gen.RequestFulfilmentState, reason gen.RequestFulfilmentReason, want ...string) {
 	m.Helper()
 	var got []string
 	for len(m.messages) > 0 {
@@ -268,7 +268,7 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 		s.must(os.Rename(s.library, s.library+"-offline"))
 		s.ok(s.act(mod, row.Id, "approve", tag, ""), 200)
 		s.runJob(row.Id, "scheduled")
-		s.progress(alice, row.Id, wire.Waiting, wire.StorageUnavailable)
+		s.progress(alice, row.Id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable)
 		s.must(os.Rename(s.library+"-offline", s.library))
 		return row.Id
 	}
@@ -283,8 +283,8 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	for range 3 {
 		s.runJob(placed, "scheduled")
 	}
-	k.received(placed, wire.Blocked, wire.CatalogRemoved, "system", "alice", "mod", "tv-mod")
-	mail.received(placed, wire.Blocked, wire.CatalogRemoved, "alice", "tv-mod")
+	k.received(placed, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonCatalogRemoved, "system", "alice", "mod", "tv-mod")
+	mail.received(placed, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonCatalogRemoved, "alice", "tv-mod")
 
 	// Its library moves to the other group, and then the job is given up.
 	s.exec("UPDATE library_group_members SET library_group_id = ? WHERE root_folder_id = 'tv-library'", other)
@@ -297,15 +297,15 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	}
 	discard(placed)
 	tick()
-	k.received(placed, wire.Stopped, wire.JobDiscarded, "system", "errors", "alice", "mod", "other-mod")
-	mail.received(placed, wire.Stopped, wire.JobDiscarded, "alice", "other-mod")
+	k.received(placed, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded, "system", "errors", "alice", "mod", "other-mod")
+	mail.received(placed, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded, "alice", "other-mod")
 	tick()
 	k.received(placed, "", "")
 	mail.received(placed, "", "")
 
 	// A retry succeeds without another event.
 	catalog(s.series[0][2], "complete")
-	s.ok(s.act(mod, placed, "retry", s.progress(mod, placed, wire.Stopped, wire.JobDiscarded), ""), 200)
+	s.ok(s.act(mod, placed, "retry", s.progress(mod, placed, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded), ""), 200)
 	s.runJob(placed, "completed")
 	tick()
 	k.received(placed, "", "")
@@ -315,12 +315,12 @@ func testRequestNotificationsOverHTTP(t *testing.T, database store.DatabaseConfi
 	unplaced := deferred(s.series[6][1])
 	catalog(s.series[6][1], "tombstoned")
 	s.runJob(unplaced, "scheduled")
-	k.received(unplaced, wire.Blocked, wire.CatalogRemoved, "system", "alice", "mod")
-	mail.received(unplaced, wire.Blocked, wire.CatalogRemoved, "alice")
+	k.received(unplaced, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonCatalogRemoved, "system", "alice", "mod")
+	mail.received(unplaced, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonCatalogRemoved, "alice")
 
 	// A withdrawal before the next look leaves nothing to report.
 	discard(unplaced)
-	s.ok(s.act(alice, unplaced, "withdraw", s.progress(alice, unplaced, wire.Stopped, wire.JobDiscarded), ""), 200)
+	s.ok(s.act(alice, unplaced, "withdraw", s.progress(alice, unplaced, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded), ""), 200)
 	tick()
 	k.received(unplaced, "", "")
 	mail.received(unplaced, "", "")

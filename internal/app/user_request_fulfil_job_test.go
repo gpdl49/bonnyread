@@ -19,7 +19,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -87,16 +87,16 @@ func (h *fulfilHarness) ingest() []int64 {
 
 func (h *fulfilHarness) create(p httpapi.Principal, target int64) (RequestResult, error) {
 	h.keys++
-	no, all := false, wire.RequestPresetAll
-	body := wire.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
-	h.must(body.Target.FromRequestEntityTarget(wire.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}))
-	return h.core.CreateUserRequest(httpapi.WithPrincipal(h.t.Context(), p), wire.CreateUserRequestParams{IdempotencyKey: fmt.Sprint("k", h.keys)}, body)
+	no, all := false, gen.RequestPresetAll
+	body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
+	h.must(body.Target.FromRequestEntityTarget(gen.RequestEntityTarget{EntityId: strconv.FormatInt(target, 10)}))
+	return h.core.CreateUserRequest(httpapi.WithPrincipal(h.t.Context(), p), gen.CreateUserRequestParams{IdempotencyKey: fmt.Sprint("k", h.keys)}, body)
 }
 
 func (h *fulfilHarness) request(target int64) int64 {
 	h.t.Helper()
 	res, err := h.create(h.alice, target)
-	if err != nil || res.Body.Status != wire.Pending {
+	if err != nil || res.Body.Status != gen.UserRequestStatusPending {
 		h.t.Fatalf("create: %+v %v", res.Body, err)
 	}
 	id, err := strconv.ParseInt(res.Body.Id, 10, 64)
@@ -110,30 +110,30 @@ func (h *fulfilHarness) row(id int64) *ent.Intent {
 
 func (h *fulfilHarness) read(id int64) RequestResult {
 	h.t.Helper()
-	res, err := h.core.GetUserRequest(httpapi.WithPrincipal(h.t.Context(), h.mod), strconv.FormatInt(id, 10), wire.GetUserRequestParams{})
+	res, err := h.core.GetUserRequest(httpapi.WithPrincipal(h.t.Context(), h.mod), strconv.FormatInt(id, 10), gen.GetUserRequestParams{})
 	h.must(err)
 	return res
 }
 
 // reports checks why an approved request is not fulfilled.
-func (h *fulfilHarness) reports(id int64, state wire.RequestFulfilmentState, reason wire.RequestFulfilmentReason) {
+func (h *fulfilHarness) reports(id int64, state gen.RequestFulfilmentState, reason gen.RequestFulfilmentReason) {
 	h.t.Helper()
 	body := h.read(id).Body
-	if got := body.Fulfilment; body.Status != wire.Approved || got == nil || got.State != state || got.Reason == nil || *got.Reason != reason {
+	if got := body.Fulfilment; body.Status != gen.UserRequestStatusApproved || got == nil || got.State != state || got.Reason == nil || *got.Reason != reason {
 		h.t.Fatalf("request is %s with %+v, want %s because of %s", body.Status, got, state, reason)
 	}
 }
 
 func (h *fulfilHarness) approveAs(p httpapi.Principal, id int64, key string) (RequestResult, error) {
 	return h.core.ApproveUserRequest(httpapi.WithPrincipal(h.t.Context(), p), strconv.FormatInt(id, 10),
-		wire.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: h.read(id).ETag}, nil)
+		gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: h.read(id).ETag}, nil)
 }
 
 // approve expects a deferred approval and returns its job.
 func (h *fulfilHarness) approve(id int64) *rivertype.JobRow {
 	h.t.Helper()
 	res, err := h.approveAs(h.mod, id, fmt.Sprint("approve-", id))
-	if err != nil || res.Body.Status != wire.Approved || res.Body.FulfilledAt != nil {
+	if err != nil || res.Body.Status != gen.UserRequestStatusApproved || res.Body.FulfilledAt != nil {
 		h.t.Fatalf("deferred approval: %+v %v", res.Body, err)
 	}
 	if row := h.row(id); row.FulfilmentRootID == nil || *row.FulfilmentRootID != tvMonitoringRootID || *row.DecidedBy != "mod" {
@@ -148,7 +148,7 @@ func (h *fulfilHarness) approve(id int64) *rivertype.JobRow {
 
 func (h *fulfilHarness) withdraw(id int64) error {
 	_, err := h.core.WithdrawUserRequest(httpapi.WithPrincipal(h.t.Context(), h.alice), strconv.FormatInt(id, 10),
-		wire.WithdrawUserRequestParams{IdempotencyKey: fmt.Sprint("withdraw-", id), IfMatch: h.read(id).ETag})
+		gen.WithdrawUserRequestParams{IdempotencyKey: fmt.Sprint("withdraw-", id), IfMatch: h.read(id).ETag})
 	return err
 }
 
@@ -258,7 +258,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 			t.Fatalf("waiting consumed attempts: %+v", job)
 		}
 		h.unchanged(start)
-		h.reports(id, wire.Waiting, wire.MetadataIncomplete)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonMetadataIncomplete)
 		stub(one[2], "complete")
 
 		// An unexpected error is not a refusal: River retries it.
@@ -266,18 +266,18 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		h.must(err)
 		_, err = h.core.store.Queue.JobRetry(ctx, job.ID)
 		h.must(err)
-		for deadline := time.Now().Add(30 * time.Second); *h.read(id).Body.Fulfilment.Reason != wire.TemporaryError; time.Sleep(20 * time.Millisecond) {
+		for deadline := time.Now().Add(30 * time.Second); *h.read(id).Body.Fulfilment.Reason != gen.RequestFulfilmentReasonTemporaryError; time.Sleep(20 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Fatal("the failed attempt was not reported")
 			}
 		}
-		h.reports(id, wire.Waiting, wire.TemporaryError)
+		h.reports(id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonTemporaryError)
 		_, err = h.core.store.State.DB.ExecContext(ctx, "ALTER TABLE follows_away RENAME TO follows")
 		h.must(err)
 		tag := requestTag(h.row(id))
 		h.await(job.ID, job.AttemptedAt, rivertype.JobStateCompleted)
 		h.unchanged(sum(start, [6]int{1, 1, 4, 3, 4, 1}))
-		if got := h.read(id).Body.Fulfilment; got.State != wire.Fulfilled || got.Reason != nil || got.JobId != nil {
+		if got := h.read(id).Body.Fulfilment; got.State != gen.RequestFulfilmentFulfilled || got.Reason != nil || got.JobId != nil {
 			t.Fatalf("fulfilled request reports %+v", got)
 		}
 		if row := h.row(id); row.Status != "approved" || row.FulfilledAt == nil || requestTag(row) == tag {
@@ -293,10 +293,10 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		// A job that was queued before reasons were recorded has none.
 		three := h.ingest()
 		old := h.deferred(three[1])
-		h.reports(jobRequest(t, old), wire.Waiting, wire.StorageUnavailable)
+		h.reports(jobRequest(t, old), gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable)
 		_, err = h.core.store.State.DB.ExecContext(ctx, store.Bind(h.core.store.IsPostgres(), "UPDATE river_job SET metadata = '{}' WHERE id = ?"), old.ID)
 		h.must(err)
-		h.reports(jobRequest(t, old), wire.Waiting, wire.Queued)
+		h.reports(jobRequest(t, old), gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonQueued)
 		h.run(old, rivertype.JobStateCompleted)
 		done = h.effects()
 
@@ -327,7 +327,7 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		blocked := h.effects()
 		job = h.run(job, rivertype.JobStateScheduled)
 		h.unchanged(blocked)
-		h.reports(id, wire.Blocked, wire.MonitoringConflict)
+		h.reports(id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonMonitoringConflict)
 		c.Follow.DeleteOne(conflict).ExecX(ctx)
 		h.run(job, rivertype.JobStateCompleted)
 		h.unchanged(sum(done, [6]int{1, 1, 4, 3, 4, 1}))
@@ -343,11 +343,11 @@ func TestDeferredRequestFulfilment(t *testing.T) {
 		moved := h.effects()
 		job = h.run(job, rivertype.JobStateScheduled)
 		h.unchanged(moved)
-		h.reports(id, wire.Blocked, wire.PlacementChanged)
+		h.reports(id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonPlacementChanged)
 		c.TitleSlot.UpdateOneID(placement.ID).SetRootFolderID(tvMonitoringRootID).SetMonitored(false).ExecX(ctx)
 		job = h.run(job, rivertype.JobStateScheduled)
 		h.unchanged(moved)
-		h.reports(id, wire.Blocked, wire.PlacementPaused)
+		h.reports(id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonPlacementPaused)
 		c.TitleSlot.UpdateOneID(placement.ID).SetMonitored(true).ExecX(ctx)
 		h.run(job, rivertype.JobStateCompleted)
 
@@ -399,7 +399,7 @@ func TestDeferredRequestContention(t *testing.T) {
 		for i := range approvals {
 			approvals[i] = func() error {
 				_, err := h.core.ApproveUserRequest(httpapi.WithPrincipal(ctx, h.mod), strconv.FormatInt(id, 10),
-					wire.ApproveUserRequestParams{IdempotencyKey: fmt.Sprint("race", i), IfMatch: tag}, nil)
+					gen.ApproveUserRequestParams{IdempotencyKey: fmt.Sprint("race", i), IfMatch: tag}, nil)
 				return err
 			}
 		}

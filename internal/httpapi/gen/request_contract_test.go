@@ -1,4 +1,4 @@
-package stagedcontract
+package gen
 
 import (
 	"encoding/json"
@@ -11,15 +11,11 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers/legacy"
-
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
 
 func planned(t *testing.T) *openapi3.T {
 	t.Helper()
-	loader := openapi3.NewLoader()
-	loader.IsExternalRefsAllowed = true
-	doc, err := loader.LoadFromFile("../../../api/openapi/p1-requests.yaml")
+	doc, err := GetSwagger()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,15 +25,6 @@ func planned(t *testing.T) *openapi3.T {
 func TestRequestOperations(t *testing.T) {
 	const base = "/api/v1/requests"
 	doc := planned(t)
-	live, err := gen.GetSwagger()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for path := range live.Paths.Map() {
-		if path == base || strings.HasPrefix(path, base+"/") {
-			t.Fatalf("request path exposed in first-live: %s", path)
-		}
-	}
 	permissions := map[string]string{
 		"listUserRequests": "request:read", "getUserRequest": "request:read",
 		"createUserRequest": "request:create", "approveUserRequest": "request:approve",
@@ -45,6 +32,9 @@ func TestRequestOperations(t *testing.T) {
 		"retryUserRequest": "request:approve",
 	}
 	for path, item := range doc.Paths.Map() {
+		if path != base && !strings.HasPrefix(path, base+"/") {
+			continue
+		}
 		for method, op := range item.Operations() {
 			perm, ok := permissions[op.OperationID]
 			if !ok || op.Extensions["x-permission"] != perm {

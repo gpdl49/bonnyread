@@ -12,7 +12,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
@@ -29,12 +29,12 @@ const (
 // report its problem.
 type deferredFulfilment struct {
 	*httpapi.Problem
-	reason wire.RequestFulfilmentReason
+	reason gen.RequestFulfilmentReason
 }
 
 func (e *deferredFulfilment) Unwrap() error { return e.Problem }
 
-func deferFulfilment(reason wire.RequestFulfilmentReason, detail string) error {
+func deferFulfilment(reason gen.RequestFulfilmentReason, detail string) error {
 	return &deferredFulfilment{&httpapi.Problem{Status: 409, Code: "conflict", Detail: detail}, reason}
 }
 
@@ -42,18 +42,18 @@ func deferFulfilment(reason wire.RequestFulfilmentReason, detail string) error {
 // or the catalog, so approval refuses it.
 type blockedFulfilment struct {
 	*httpapi.Problem
-	reason wire.RequestFulfilmentReason
+	reason gen.RequestFulfilmentReason
 }
 
 func (e *blockedFulfilment) Unwrap() error { return e.Problem }
 
-func blockFulfilment(reason wire.RequestFulfilmentReason, detail string) error {
+func blockFulfilment(reason gen.RequestFulfilmentReason, detail string) error {
 	return &blockedFulfilment{&httpapi.Problem{Status: 409, Code: "conflict", Detail: detail}, reason}
 }
 
 // fulfilmentReason classifies an error of a fulfilment attempt. It is false for
 // unexpected errors, which River retries.
-func fulfilmentReason(err error) (wire.RequestFulfilmentReason, bool) {
+func fulfilmentReason(err error) (gen.RequestFulfilmentReason, bool) {
 	var waiting *deferredFulfilment
 	var blocked *blockedFulfilment
 	switch {
@@ -62,16 +62,16 @@ func fulfilmentReason(err error) (wire.RequestFulfilmentReason, bool) {
 	case errors.As(err, &blocked):
 		return blocked.reason, true
 	case errors.As(err, new(*httpapi.Problem)):
-		return wire.UnsupportedRequest, true
+		return gen.RequestFulfilmentReasonUnsupportedRequest, true
 	default:
-		return wire.TemporaryError, false
+		return gen.RequestFulfilmentReasonTemporaryError, false
 	}
 }
 
 // requestFulfilOutput is the job's River output: why its last run did not
 // fulfil the request. River stores it together with the outcome of the run.
 type requestFulfilOutput struct {
-	Reason wire.RequestFulfilmentReason `json:"reason"`
+	Reason gen.RequestFulfilmentReason `json:"reason"`
 	// Notified means that the job has published that it is blocked. Later runs
 	// keep it, so that a job which stays or gets blocked again does not repeat it.
 	Notified bool `json:"notified,omitempty"`
@@ -103,7 +103,7 @@ func (requestFulfilArgs) InsertOpts() river.InsertOpts {
 
 // deferRequestFulfilment records the authorized root of a request approved in
 // this transaction and queues its job, which starts with the reason for waiting.
-func (app *App) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, root string, reason wire.RequestFulfilmentReason) error {
+func (app *App) deferRequestFulfilment(ctx context.Context, tx *store.Tx, id int64, root string, reason gen.RequestFulfilmentReason) error {
 	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
 		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDIsNil()).SetFulfilmentRootID(root).Save(ctx)
 	if err != nil {
@@ -173,7 +173,7 @@ func (w *requestFulfilWorker) Work(ctx context.Context, job *river.Job[requestFu
 	}
 	reason, known := fulfilmentReason(err)
 	output := requestFulfilOutput{Reason: reason, Notified: fulfilmentNotified(job.JobRow)}
-	if reasonState(reason) == wire.Blocked && !output.Notified {
+	if reasonState(reason) == gen.RequestFulfilmentBlocked && !output.Notified {
 		notifyErr := w.app.notifyBlockedFulfilment(ctx, job.JobRow, job.Args.RequestID, reason)
 		if errors.Is(notifyErr, errFulfilmentMoot) {
 			return river.JobCancel(notifyErr)
@@ -200,13 +200,13 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 	// respond would otherwise hold open on every attempt.
 	folder, err := db.Catalog.RootFolder.Get(ctx, root)
 	if ent.IsNotFound(err) {
-		return blockFulfilment(wire.PlacementChanged, "The library root no longer exists.")
+		return blockFulfilment(gen.RequestFulfilmentReasonPlacementChanged, "The library root no longer exists.")
 	}
 	if err != nil {
 		return err
 	}
 	if issue, _ := inspectRoot(folder); issue != "" {
-		return deferFulfilment(wire.StorageUnavailable, "The library root is unavailable.")
+		return deferFulfilment(gen.RequestFulfilmentReasonStorageUnavailable, "The library root is unavailable.")
 	}
 	fence, err := db.Claim(ctx, "request:"+strconv.FormatInt(job.Args.RequestID, 10), job.JobRow)
 	if err != nil {

@@ -12,7 +12,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/gpdl49/bonnyread/internal/app"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
@@ -62,10 +62,10 @@ func TestDiscoveryListsOverHTTP(t *testing.T) {
 		now, now, s.series[0][0])
 	s.request(owner, s.series[0][0])
 
-	page := func(who caller, path string) (wire.DiscoveryPage, []byte) {
+	page := func(who caller, path string) (gen.DiscoveryPage, []byte) {
 		t.Helper()
 		res := s.send(who, "GET", path, "")
-		var body wire.DiscoveryPage
+		var body gen.DiscoveryPage
 		if res.StatusCode != 200 || json.Unmarshal(res.body, &body) != nil {
 			t.Fatalf("%s: %d %s", path, res.StatusCode, res.body)
 		}
@@ -74,12 +74,12 @@ func TestDiscoveryListsOverHTTP(t *testing.T) {
 
 	// Unscoped library:read sees status per slot (MET-102).
 	got, _ := page(owner, "/api/v1/discover/lists/tv/trending")
-	if got.LibraryStatus != wire.Included || got.TotalPages != 3 || len(got.Results) != 2 || got.Results[0].Library == nil ||
+	if got.LibraryStatus != gen.Included || got.TotalPages != 3 || len(got.Results) != 2 || got.Results[0].Library == nil ||
 		got.Results[1].Library == nil || len(*got.Results[1].Library) != 0 {
 		t.Fatalf("owner trending: %+v", got)
 	}
 	slots := *got.Results[0].Library
-	if len(slots) != 1 || slots[0].SlotId != "tv-hd" || !slots[0].Monitored || slots[0].Status != wire.None {
+	if len(slots) != 1 || slots[0].SlotId != "tv-hd" || !slots[0].Monitored || slots[0].Status != gen.DiscoverySlotStatusStatusNone {
 		t.Fatalf("series 0 slots: %+v", slots)
 	}
 	if got.Results[0].Year == nil || *got.Results[0].Year != 2019 || got.Results[0].Overview == nil {
@@ -88,7 +88,7 @@ func TestDiscoveryListsOverHTTP(t *testing.T) {
 
 	// Without library:read the status is withheld, whatever the scope.
 	withheld, body := page(alice, "/api/v1/discover/lists/tv/trending")
-	if withheld.LibraryStatus != wire.Withheld || withheld.Results[0].Library != nil {
+	if withheld.LibraryStatus != gen.Withheld || withheld.Results[0].Library != nil {
 		t.Fatalf("requester trending: %+v", withheld)
 	}
 	if _, again := page(carol, "/api/v1/discover/lists/tv/trending"); !bytes.Equal(again, body) {

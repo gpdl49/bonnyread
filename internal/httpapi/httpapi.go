@@ -18,6 +18,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
+	"github.com/gpdl49/bonnyread/api"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
@@ -74,21 +75,21 @@ func (s *server) secureCookies(ctx context.Context) bool {
 }
 
 // New serves the first-live API at the paths in the OpenAPI contract.
+// It does not register the routes of the operations that httpapi does not
+// implement itself (see NewWithOperations).
 func New(backend Backend, publicOrigin string) (http.Handler, error) {
-	return newHandler(backend, publicOrigin, 500*time.Millisecond, 15*time.Second)
+	return newHandler(backend, publicOrigin, 500*time.Millisecond, 15*time.Second, nil)
 }
 
-func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Duration) (http.Handler, error) {
-	spec, err := gen.GetSwagger()
+// newHandler serves the contract. The routes of the operations that the server
+// does not implement are registered only with ops, which serves them.
+func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Duration, ops gen.StrictServerInterface) (http.Handler, error) {
+	// The published bundle, unlike the generated embedded spec, keeps component
+	// aliases ($ref) as written.
+	spec, err := openapi3.NewLoader().LoadFromData(api.OpenAPI)
 	if err != nil {
 		return nil, fmt.Errorf("httpapi: load OpenAPI: %w", err)
 	}
-	return newContractHandler(backend, publicOrigin, spec, poll, heartbeat, nil)
-}
-
-// newContractHandler serves spec. The first-live routes are always registered;
-// NewWithContracts also registers the bindings of further contracts.
-func newContractHandler(backend Backend, publicOrigin string, spec *openapi3.T, poll, heartbeat time.Duration, register func(*contractMux)) (http.Handler, error) {
 	if backend == nil {
 		return nil, errors.New("httpapi: backend is required")
 	}
@@ -104,17 +105,14 @@ func newContractHandler(backend Backend, publicOrigin string, spec *openapi3.T, 
 		return nil, fmt.Errorf("httpapi: encode OpenAPI: %w", err)
 	}
 	s := &server{backend: backend, origin: origin, secure: strings.HasPrefix(origin, "https://"), poll: poll, heartbeat: heartbeat}
-	mux := &contractMux{ServeMux: http.NewServeMux(), server: s, spec: spec}
-	strict := gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
+	mux := &contractMux{ServeMux: http.NewServeMux(), server: s, spec: spec, others: ops != nil}
+	strict := gen.NewStrictHandlerWithOptions(operations{s, others{ops}}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: bindingError,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			writeError(w, r.Context(), err)
 		},
 	})
 	generated := gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: bindingError})
-	if register != nil {
-		register(mux)
-	}
 	if mux.err != nil {
 		return nil, mux.err
 	}
@@ -138,7 +136,10 @@ type contractMux struct {
 	*http.ServeMux
 	*server
 	spec *openapi3.T
-	err  error
+	// others registers the routes of the operations that the server does not
+	// implement itself.
+	others bool
+	err    error
 }
 
 func (m *contractMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
@@ -146,6 +147,9 @@ func (m *contractMux) HandleFunc(pattern string, handler func(http.ResponseWrite
 	item := m.spec.Paths.Value(path)
 	if item == nil || item.GetOperation(method) == nil {
 		m.err = fmt.Errorf("httpapi: generated route %q missing from OpenAPI", pattern)
+		return
+	}
+	if !m.others && !servesOperationID(item.GetOperation(method).OperationID) {
 		return
 	}
 	route := &routers.Route{Spec: m.spec, Path: path, PathItem: item, Method: method, Operation: item.GetOperation(method)}

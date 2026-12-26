@@ -43,6 +43,12 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/library-import":                 {"POST"},
 	"/api/v1/tv-delay-slots":                    {"GET"},
 	"/api/v1/tv-delay-slots/{slotDefinitionId}": {"PUT"},
+	// Requester TV discovery (MET-100, IAM-062), served by internal/requestapi.
+	"/api/v1/discover/tv":                             {"GET"},
+	"/api/v1/discover/tv/search":                      {"GET"},
+	"/api/v1/discover/tv/{tmdbId}/request-target":     {"GET"},
+	"/api/v1/discover/tv/{tmdbId}/related/{relation}": {"GET"},
+	"/api/v1/discover/lists/tv/{list}":                {"GET"},
 }
 
 var tvCatalogOpenAPIFields = map[string]string{
@@ -109,6 +115,14 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/NamingPreviewRequest/properties/kind/enum": true,
 	// Rename plans list TV episode files beside movie files (IMP-068).
 	"#/components/schemas/RenamePlanEntry/properties/kind/enum": true,
+	// TV requests, their quotas and notifications, and issues on TV Titles
+	// (DOM-065 to DOM-070, DOM-112), served by internal/requestapi.
+	"#/components/parameters/QuotaPolicyKind/schema/enum":                    true,
+	"#/components/schemas/RequestQuotas/propertyNames/enum":                  true,
+	"#/components/schemas/UserRequest/properties/mediaKind/enum":             true,
+	"#/components/schemas/RequestExternalTarget/properties/mediaKind/enum":   true,
+	"#/components/schemas/NotificationRequestData/properties/mediaKind/enum": true,
+	"#/components/schemas/Issue/properties/mediaKind/enum":                   true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {
@@ -135,7 +149,8 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 		}
 	case string:
 		if (value == "tv" || value == "episode") && tvEnumValueLocations[location] ||
-			value == "tv_download" && location == "#/components/schemas/ResourceChangedEvent/properties/resource/enum" {
+			value == "tv_download" && location == "#/components/schemas/ResourceChangedEvent/properties/resource/enum" ||
+			value == "unsupported_series" && location == "#/components/schemas/RequestFulfilmentReason/enum" {
 			return
 		}
 		if isTVIdentifier(value) && tvCatalogOpenAPIFields[strings.TrimSuffix(location, "/required")] != value {

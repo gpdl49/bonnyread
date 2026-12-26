@@ -4,7 +4,7 @@ import type { Page, Route } from '@playwright/test';
 import type { Issue, IssueComment, IssueSchema } from '../../src/lib/issues/issues';
 import { repo } from './stack';
 
-// A contract-shaped stand-in for the issue API (api/openapi/p1-issues.yaml), for
+// A contract-shaped stand-in for the issue API (api/openapi/first-live.yaml), for
 // browser tests that need library titles without building a library. It
 // advertises every issue operation and routes their paths. Responses are typed
 // with the generated issue types.
@@ -25,7 +25,7 @@ const advertised = {
 
 /** Fails if an operation this fake advertises is not in the issue contract at that path. */
 export async function assertAdvertisedMatchesContract() {
-  const contract = await readFile(join(repo, 'api/openapi/p1-issues.yaml'), 'utf8');
+  const contract = await readFile(join(repo, 'api/openapi/first-live.yaml'), 'utf8');
   for (const [path, methods] of Object.entries(advertised)) {
     const start = contract.indexOf(`\n  ${path}:\n`);
     if (start < 0) throw new Error(`${path} is not in the issue contract`);

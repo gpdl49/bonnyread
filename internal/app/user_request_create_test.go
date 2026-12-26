@@ -11,10 +11,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/library"
 
-	"github.com/getkin/kin-openapi/openapi3"
-
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -33,9 +31,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	ctx := t.Context()
 	f := newTVImportFixture(t, config)
 	app, c := f.app, f.app.store.Catalog
-	loader := openapi3.NewLoader()
-	loader.IsExternalRefsAllowed = true
-	doc, err := loader.LoadFromFile("../../api/openapi/p1-requests.yaml")
+	doc, err := gen.GetSwagger()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,24 +73,24 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	}
 	series, seasons := ingest(510, 3)
 	str := func(id int64) string { return strconv.FormatInt(id, 10) }
-	target := func(raw string) (out wire.RequestTarget) {
+	target := func(raw string) (out gen.RequestTarget) {
 		t.Helper()
 		if err := json.Unmarshal([]byte(raw), &out); err != nil {
 			t.Fatal(err)
 		}
 		return out
 	}
-	no, yes, all := false, true, wire.RequestPresetAll
-	request := func(entityID int64, children ...int64) wire.CreateUserRequest {
+	no, yes, all := false, true, gen.RequestPresetAll
+	request := func(entityID int64, children ...int64) gen.CreateUserRequest {
 		ids := make([]string, len(children))
 		for i, id := range children {
 			ids[i] = strconv.Quote(str(id))
 		}
-		return wire.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no,
+		return gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no,
 			Target: target(fmt.Sprintf(`{"entityId":"%d","childEntityIds":[%s]}`, entityID, strings.Join(ids, ",")))}
 	}
-	create := func(p httpapi.Principal, key string, body wire.CreateUserRequest) (RequestResult, error) {
-		return app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), wire.CreateUserRequestParams{IdempotencyKey: key}, body)
+	create := func(p httpapi.Principal, key string, body gen.CreateUserRequest) (RequestResult, error) {
+		return app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), gen.CreateUserRequestParams{IdempotencyKey: key}, body)
 	}
 	fails := func(err error, code string) *requestProblem {
 		t.Helper()
@@ -105,7 +101,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 		errors.As(err, &detailed)
 		return detailed
 	}
-	ok := func(res RequestResult, err error) wire.UserRequest {
+	ok := func(res RequestResult, err error) gen.UserRequest {
 		t.Helper()
 		if err != nil {
 			t.Fatal(err)
@@ -126,7 +122,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	}
 
 	// Every refusal leaves no request, receipt or audit entry behind.
-	with := func(body wire.CreateUserRequest, change func(*wire.CreateUserRequest)) wire.CreateUserRequest {
+	with := func(body gen.CreateUserRequest, change func(*gen.CreateUserRequest)) gen.CreateUserRequest {
 		change(&body)
 		return body
 	}
@@ -140,25 +136,25 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	for _, tc := range []struct {
 		name string
 		p    httpapi.Principal
-		body wire.CreateUserRequest
+		body gen.CreateUserRequest
 		code string
 	}{
 		{"signed out", httpapi.Principal{}, first, "unauthenticated"},
 		{"viewer", as("carol", "viewer"), first, "forbidden"},
 		{"unplaced series outside library", as("alice", "requester", "other"), first, "not_found"},
 		{"placed series outside library", as("alice", "requester", "other"), request(f.info.SeasonID), "not_found"},
-		{"bypass without approval right", alice, with(first, func(b *wire.CreateUserRequest) { b.BypassQuota = &yes }), "forbidden"},
-		{"unknown slot", alice, with(first, func(b *wire.CreateUserRequest) { b.SlotId = "missing" }), "not_found"},
-		{"slot of another kind", alice, with(first, func(b *wire.CreateUserRequest) { b.SlotId = "films" }), "not_found"},
+		{"bypass without approval right", alice, with(first, func(b *gen.CreateUserRequest) { b.BypassQuota = &yes }), "forbidden"},
+		{"unknown slot", alice, with(first, func(b *gen.CreateUserRequest) { b.SlotId = "missing" }), "not_found"},
+		{"slot of another kind", alice, with(first, func(b *gen.CreateUserRequest) { b.SlotId = "films" }), "not_found"},
 		{"unknown entity", alice, request(999999), "not_found"},
-		{"two targets", alice, with(first, func(b *wire.CreateUserRequest) { b.Target = target(`{"entityId":"1","itemId":"1"}`) }), "validation_failed"},
-		{"malformed ID", alice, with(first, func(b *wire.CreateUserRequest) { b.Target = target(`{"entityId":"01"}`) }), "validation_failed"},
-		{"movie", alice, with(first, func(b *wire.CreateUserRequest) {
+		{"two targets", alice, with(first, func(b *gen.CreateUserRequest) { b.Target = target(`{"entityId":"1","itemId":"1"}`) }), "validation_failed"},
+		{"malformed ID", alice, with(first, func(b *gen.CreateUserRequest) { b.Target = target(`{"entityId":"01"}`) }), "validation_failed"},
+		{"movie", alice, with(first, func(b *gen.CreateUserRequest) {
 			b.SlotId, b.Target = "films", target(fmt.Sprintf(`{"itemId":"%d"}`, movie.ID))
 		}), "validation_failed"},
-		{"single episode", alice, with(first, func(b *wire.CreateUserRequest) { b.Target = target(fmt.Sprintf(`{"itemId":"%d"}`, f.info.ID)) }), "validation_failed"},
-		{"no preset", alice, with(first, func(b *wire.CreateUserRequest) { b.Preset = nil }), "validation_failed"},
-		{"no search choice", alice, with(first, func(b *wire.CreateUserRequest) { b.SearchOnFulfil = nil }), "validation_failed"},
+		{"single episode", alice, with(first, func(b *gen.CreateUserRequest) { b.Target = target(fmt.Sprintf(`{"itemId":"%d"}`, f.info.ID)) }), "validation_failed"},
+		{"no preset", alice, with(first, func(b *gen.CreateUserRequest) { b.Preset = nil }), "validation_failed"},
+		{"no search choice", alice, with(first, func(b *gen.CreateUserRequest) { b.SearchOnFulfil = nil }), "validation_failed"},
 		{"season of another series", alice, request(series, f.info.SeasonID), "validation_failed"},
 		{"specials without opt-in", alice, request(series, seasons[0]), "validation_failed"},
 		{"stub series", alice, request(stubSeasons[1]), "conflict"},
@@ -201,7 +197,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	if fresh != 1 || c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).CountX(ctx) != 1 || len(audits("createUserRequest")) != 1 {
 		t.Fatalf("%d fresh submissions", fresh)
 	}
-	if a.Status != wire.Pending || a.QuotaUnits != 1 || a.RequestedBy != "alice" || *a.Preset != all || *a.SearchOnFulfil || *a.IgnoreQuota {
+	if a.Status != gen.UserRequestStatusPending || a.QuotaUnits != 1 || a.RequestedBy != "alice" || *a.Preset != all || *a.SearchOnFulfil || *a.IgnoreQuota {
 		t.Fatalf("created: %+v", a)
 	}
 	_, err = create(alice, "one", request(series, seasons[2]))
@@ -225,9 +221,9 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	conforms("RequestOverlap", overlap.ProblemBody("req"))
 	// A role that may bypass is also auto-approved for the slot.
 	_, modSeasons := ingest(540, 2)
-	modFirst := with(request(modSeasons[1]), func(b *wire.CreateUserRequest) { b.BypassQuota = &yes })
+	modFirst := with(request(modSeasons[1]), func(b *gen.CreateUserRequest) { b.BypassQuota = &yes })
 	m := ok(create(mod, "mod-1", modFirst))
-	if m.Status != wire.Approved || !*m.IgnoreQuota || audits("createUserRequest")[1].Diff["bypassQuota"] != true {
+	if m.Status != gen.UserRequestStatusApproved || !*m.IgnoreQuota || audits("createUserRequest")[1].Diff["bypassQuota"] != true {
 		t.Fatalf("bypassed creation: %+v", m)
 	}
 	fails(errorOf(create(mod, "mod-2", modFirst)), "request_overlap")
@@ -235,7 +231,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	// Quota: a request larger than the whole limit has no reset time.
 	long, longSeasons := ingest(530, 12)
 	quota := fails(errorOf(create(bob, "long", request(long))), "quota_exceeded")
-	if body := quota.ProblemBody("req").(wire.QuotaExceeded); !body.ResetsAt.IsNull() || body.Used != 0 || body.Limit != 10 || body.Remaining != 10 {
+	if body := quota.ProblemBody("req").(gen.QuotaExceededProblem); !body.ResetsAt.IsNull() || body.Used != 0 || body.Limit != 10 || body.Remaining != 10 {
 		t.Fatalf("empty window: %+v", body)
 	}
 	conforms("QuotaExceeded", quota.ProblemBody("req"))
@@ -244,13 +240,13 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 		t.Fatalf("units: %+v", b)
 	}
 	quota = fails(errorOf(create(bob, "one-more", request(series, seasons[1]))), "quota_exceeded")
-	if body := quota.ProblemBody("req").(wire.QuotaExceeded); body.ResetsAt.IsNull() || body.Used != 10 || body.Remaining != 0 {
+	if body := quota.ProblemBody("req").(gen.QuotaExceededProblem); body.ResetsAt.IsNull() || body.Used != 10 || body.Remaining != 0 {
 		t.Fatalf("full window: %+v", body)
 	}
 	conforms("QuotaExceeded", quota.ProblemBody("req"))
 
-	approve := func(p httpapi.Principal, id, key string, body *wire.ApproveRequest) (RequestResult, error) {
-		return app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: requestTag(row(id))}, body)
+	approve := func(p httpapi.Principal, id, key string, body *gen.ApproveRequest) (RequestResult, error) {
+		return app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: requestTag(row(id))}, body)
 	}
 	changes := func() int { return c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx) }
 	before, slots, follows := changes(), c.ItemSlot.Query().CountX(ctx), c.Follow.Query().CountX(ctx)
@@ -261,11 +257,11 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 			t.Fatalf("failed approval left effects: %+v", r)
 		}
 	}
-	bypass := &wire.ApproveRequest{BypassQuota: &yes}
+	bypass := &gen.ApproveRequest{BypassQuota: &yes}
 	fails(errorOf(approve(bob, b.Id, "no", bypass)), "forbidden")
 	fails(errorOf(approve(as("mod", "manager", "other"), b.Id, "no", bypass)), "not_found")
 	other := "films"
-	fails(errorOf(approve(mod, b.Id, "no", &wire.ApproveRequest{SlotId: &other})), "conflict")
+	fails(errorOf(approve(mod, b.Id, "no", &gen.ApproveRequest{SlotId: &other})), "conflict")
 	// Rows without stored choices fail closed.
 	old := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("dave").SetEntityID(seasons[2]).SetTargetKey(library.EntityTargetKey(seasons[2])).SetSlotDefinitionID(tvMonitoringSlotID).SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 	fails(errorOf(approve(mod, str(old.ID), "no", nil)), "conflict")
@@ -283,7 +279,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	unfulfilled(b.Id)
 
 	done, err := approve(mod, b.Id, "b", bypass)
-	if got := ok(done, err); got.Status != wire.Approved || got.FulfilledAt == nil || !*got.IgnoreQuota || got.RequestedBy != "bob" {
+	if got := ok(done, err); got.Status != gen.UserRequestStatusApproved || got.FulfilledAt == nil || !*got.IgnoreQuota || got.RequestedBy != "bob" {
 		t.Fatalf("approved: %+v", got)
 	}
 	if got := audits("approveUserRequest"); len(got) != 1 || got[0].Diff["bypassQuota"] != true || got[0].ActorUserID != "mod" {
@@ -302,7 +298,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	}
 	ok(approve(mod, b2.Id, "b2", nil))
 	whole := ok(create(as("carol", "member"), "whole", request(series)))
-	if whole.Status != wire.Approved || whole.QuotaUnits != 2 {
+	if whole.Status != gen.UserRequestStatusApproved || whole.QuotaUnits != 2 {
 		t.Fatalf("whole series: %+v", whole)
 	}
 	if changes() != before+24 || c.ItemSlot.Query().CountX(ctx) != slots+24 {

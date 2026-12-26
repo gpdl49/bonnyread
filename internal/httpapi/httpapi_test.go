@@ -368,7 +368,7 @@ func TestEventStream(t *testing.T) {
 		{ID: 6, Topic: "items", Type: "resource.changed", Data: json.RawMessage(`{"type":"resource.changed","resource":"item","id":"6","action":"created","version":1}`)},
 		jobEvent(7, "running"),
 	}}
-	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond)
+	h, err := newHandler(b, testOrigin, 10*time.Millisecond, 75*time.Millisecond, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

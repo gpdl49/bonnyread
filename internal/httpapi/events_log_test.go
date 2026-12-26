@@ -80,7 +80,7 @@ func TestEventStreamUsesOpaqueCursorsAndWakes(t *testing.T) {
 		{Cursor: first, Topic: "jobs", Type: "job", Data: []byte(`{"n":1}`)},
 	}}
 	// A long poll interval shows that delivery follows EventsChanged.
-	h, err := newHandler(b, testOrigin, time.Hour, time.Hour)
+	h, err := newHandler(b, testOrigin, time.Hour, time.Hour, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestEventStreamDeliversEphemeralChangesWithoutIDs(t *testing.T) {
 		}},
 		events: make(chan Event, 8), subscribed: make(chan struct{}), stopped: make(chan struct{}),
 	}
-	h, err := newHandler(b, testOrigin, time.Hour, time.Hour)
+	h, err := newHandler(b, testOrigin, time.Hour, time.Hour, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

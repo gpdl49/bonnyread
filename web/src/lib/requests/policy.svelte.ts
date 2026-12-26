@@ -1,12 +1,12 @@
 import createClient from 'openapi-fetch';
 import { APIError, createAPI, reachability, type Schema } from '$lib/api';
 import { can, roleLabels, type Role } from '$lib/security/permissions';
-import type { components, paths } from './policy-schema';
+import type { components, paths } from '$lib/schema';
 import { tvRequestSlotId, type RequestSupport } from './requests';
 
-// Request quota and slot rights administration (api/openapi/p1-request-policy.yaml,
-// published in api/openapi.yaml). Nothing here runs unless the server
-// advertises the operations, so an older server shows no policy controls.
+// Request quota and slot rights administration (api/openapi.yaml). Nothing
+// here runs unless the server advertises the operations, so an older server
+// shows no policy controls.
 type PolicySchema = components['schemas'];
 export type QuotaSetting = PolicySchema['RequestQuotaSetting'];
 export type ConfiguredQuota = PolicySchema['ConfiguredRequestQuota']['configured'];

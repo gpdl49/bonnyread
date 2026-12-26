@@ -8,7 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -40,29 +40,29 @@ func TestStagedRequestDenials(t *testing.T) {
 		}
 		create := func(slot string, bypass bool) func(httpapi.Principal) error {
 			return func(p httpapi.Principal) error {
-				no, all := false, wire.RequestPresetAll
-				body := wire.CreateUserRequest{SlotId: slot, Preset: &all, SearchOnFulfil: &no, BypassQuota: &bypass}
-				if err := body.Target.FromRequestEntityTarget(wire.RequestEntityTarget{EntityId: strconv.FormatInt(f.info.SeasonID, 10)}); err != nil {
+				no, all := false, gen.RequestPresetAll
+				body := gen.CreateUserRequest{SlotId: slot, Preset: &all, SearchOnFulfil: &no, BypassQuota: &bypass}
+				if err := body.Target.FromRequestEntityTarget(gen.RequestEntityTarget{EntityId: strconv.FormatInt(f.info.SeasonID, 10)}); err != nil {
 					t.Fatal(err)
 				}
 				// An empty key stops an authorized submission before any effect.
-				return errorOf(app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), wire.CreateUserRequestParams{}, body))
+				return errorOf(app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), gen.CreateUserRequestParams{}, body))
 			}
 		}
 		approve := func(p httpapi.Principal) error {
-			return errorOf(app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.ApproveUserRequestParams{IfMatch: tag}, nil))
+			return errorOf(app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IfMatch: tag}, nil))
 		}
 		decline := func(p httpapi.Principal) error {
-			return errorOf(app.DeclineUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.DeclineUserRequestParams{IfMatch: tag}, nil))
+			return errorOf(app.DeclineUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.DeclineUserRequestParams{IfMatch: tag}, nil))
 		}
 		withdraw := func(p httpapi.Principal) error {
-			return errorOf(app.WithdrawUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.WithdrawUserRequestParams{IfMatch: tag}))
+			return errorOf(app.WithdrawUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.WithdrawUserRequestParams{IfMatch: tag}))
 		}
 		get := func(p httpapi.Principal) error {
-			return errorOf(app.GetUserRequest(httpapi.WithPrincipal(ctx, p), id, wire.GetUserRequestParams{}))
+			return errorOf(app.GetUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.GetUserRequestParams{}))
 		}
 		list := func(p httpapi.Principal) error {
-			_, err := app.ListUserRequests(httpapi.WithPrincipal(ctx, p), wire.ListUserRequestsParams{})
+			_, err := app.ListUserRequests(httpapi.WithPrincipal(ctx, p), gen.ListUserRequestsParams{})
 			return err
 		}
 		unenrolled := as("owner")

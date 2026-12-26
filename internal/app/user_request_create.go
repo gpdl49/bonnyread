@@ -12,7 +12,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -39,7 +39,7 @@ import (
 // state for this case.
 //
 // Single episodes and stubs are refused.
-func (app *App) CreateUserRequest(ctx context.Context, params wire.CreateUserRequestParams, body wire.CreateUserRequest) (RequestResult, error) {
+func (app *App) CreateUserRequest(ctx context.Context, params gen.CreateUserRequestParams, body gen.CreateUserRequest) (RequestResult, error) {
 	const op = "createUserRequest"
 	var result RequestResult
 	p := requestPrincipal(ctx)
@@ -164,7 +164,7 @@ func requestCreateWrite(ctx context.Context, tx *store.Tx, scope *request.Scope,
 // requestScope reads the target strictly, since the generated union accepts
 // either shape for any object. The media kind comes from the catalog later. A
 // provider target is returned separately; its scope is filled in later.
-func requestScope(body wire.CreateUserRequest) (request.Scope, *externalRequestTarget, error) {
+func requestScope(body gen.CreateUserRequest) (request.Scope, *externalRequestTarget, error) {
 	invalid := problem(422, "validation_failed", "Choose one catalog entity or item, or one provider id, and a slot.")
 	scope := request.Scope{SlotID: body.SlotId, IncludeSpecials: body.IncludeSpecials != nil && *body.IncludeSpecials}
 	raw, err := body.Target.MarshalJSON()
@@ -304,7 +304,7 @@ func requestSeriesRoot(ctx context.Context, tx *store.Tx, seriesID int64, slotID
 
 // checkRequestSupport refuses anything that approval could not fulfil, or
 // that an exclusion covers, so that no units are charged for it.
-func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body wire.CreateUserRequest) error {
+func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body gen.CreateUserRequest) error {
 	excluded, err := tx.RequestExcluded(ctx, scope.EntityID, scope.ItemID)
 	if err != nil {
 		return err
@@ -318,7 +318,7 @@ func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, sc
 	if scope.Kind != slotdefinition.MediaKindTv || scope.EntityID == 0 {
 		return problem(422, "validation_failed", "Only movies, TV series and seasons can be requested.")
 	}
-	if body.Preset == nil || *body.Preset != wire.RequestPresetAll {
+	if body.Preset == nil || *body.Preset != gen.RequestPresetAll {
 		return problem(422, "validation_failed", "State the preset. Only all is supported.")
 	}
 	if body.SearchOnFulfil == nil {
@@ -340,7 +340,7 @@ func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, sc
 
 // checkMovieRequestSupport accepts a complete movie that is not yet monitored
 // in the slot.
-func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.Scope, body wire.CreateUserRequest) error {
+func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.Scope, body gen.CreateUserRequest) error {
 	if body.Preset != nil || (body.IncludeSpecials != nil && *body.IncludeSpecials) {
 		return problem(422, "validation_failed", "A movie request takes no preset or includeSpecials.")
 	}
@@ -381,16 +381,16 @@ func (e *requestProblem) Unwrap() error { return e.Problem }
 func (e *requestProblem) ProblemBody(instance string) any {
 	uri, name := "https://bonnyread.dev/problems/"+e.Code, http.StatusText(e.Status)
 	if e.quota == nil {
-		return wire.RequestOverlap{Type: uri, Title: name, Status: wire.RequestOverlapStatus(e.Status), Detail: e.Detail,
-			Instance: instance, Code: wire.RequestOverlapCode(e.Code), RequestIds: e.overlap}
+		return gen.RequestOverlapProblem{Type: uri, Title: name, Status: gen.RequestOverlapStatus(e.Status), Detail: e.Detail,
+			Instance: instance, Code: gen.RequestOverlapCode(e.Code), RequestIds: e.overlap}
 	}
 	usage := e.quota.Usage
 	resets := nullable.NewNullNullable[time.Time]()
 	if usage.ResetsAt != nil {
 		resets = nullable.NewNullableWithValue(usage.ResetsAt.UTC())
 	}
-	return wire.QuotaExceeded{Type: uri, Title: name, Status: wire.QuotaExceededStatus(e.Status), Detail: e.Detail, Instance: instance,
-		Code: wire.QuotaExceededCode(e.Code), Limit: int(*usage.Limit), Used: int(usage.Used), Remaining: int(*usage.Remaining), ResetsAt: resets}
+	return gen.QuotaExceededProblem{Type: uri, Title: name, Status: gen.QuotaExceededStatus(e.Status), Detail: e.Detail, Instance: instance,
+		Code: gen.QuotaExceededCode(e.Code), Limit: int(*usage.Limit), Used: int(usage.Used), Remaining: int(*usage.Remaining), ResetsAt: resets}
 }
 
 // requestRefusal translates a store refusal. It names only those overlapping

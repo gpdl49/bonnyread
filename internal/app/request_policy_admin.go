@@ -9,7 +9,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -46,8 +46,8 @@ func (t RequestQuotaTarget) user(ctx context.Context, c *ent.Client) (*ent.User,
 	return u, err
 }
 
-func (app *App) ReadRequestQuotaSetting(ctx context.Context, t RequestQuotaTarget) (wire.ConfiguredRequestQuota, error) {
-	var body wire.ConfiguredRequestQuota
+func (app *App) ReadRequestQuotaSetting(ctx context.Context, t RequestQuotaTarget) (gen.ConfiguredRequestQuota, error) {
+	var body gen.ConfiguredRequestQuota
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := authorizeQuotaSetting(ctx, "user:read", t); err != nil {
 			return err
@@ -68,8 +68,8 @@ func (app *App) ReadRequestQuotaSetting(ctx context.Context, t RequestQuotaTarge
 // WriteRequestQuotaSetting replaces the configuration, or restores inheritance
 // when setting is nil. The shared store writer lock covers validation, mutation
 // and audit, including when two administrators edit different role defaults.
-func (app *App) WriteRequestQuotaSetting(ctx context.Context, t RequestQuotaTarget, setting *wire.RequestQuotaSetting) (wire.ConfiguredRequestQuota, error) {
-	var body wire.ConfiguredRequestQuota
+func (app *App) WriteRequestQuotaSetting(ctx context.Context, t RequestQuotaTarget, setting *gen.RequestQuotaSetting) (gen.ConfiguredRequestQuota, error) {
+	var body gen.ConfiguredRequestQuota
 	const permission = "user:update"
 	err := app.userChange(ctx, permission, func(tx *store.Tx, log *auditLog, actor *ent.User) error {
 		if err := authorizeQuotaSetting(ctx, permission, t); err != nil {
@@ -136,12 +136,12 @@ func authorizeQuotaSetting(ctx context.Context, permission string, t RequestQuot
 	return nil
 }
 
-func quotaSettingBody(row *ent.RequestQuota) wire.ConfiguredRequestQuota {
-	var q *wire.NullableRequestQuotaSetting
+func quotaSettingBody(row *ent.RequestQuota) gen.ConfiguredRequestQuota {
+	var q *gen.NullableRequestQuotaSetting
 	if row != nil {
-		q = &wire.NullableRequestQuotaSetting{Days: row.Days, Limit: quotaNullable(row.UnitLimit)}
+		q = &gen.NullableRequestQuotaSetting{Days: row.Days, Limit: quotaNullable(row.UnitLimit)}
 	}
-	return wire.ConfiguredRequestQuota{Configured: quotaNullable(q)}
+	return gen.ConfiguredRequestQuota{Configured: quotaNullable(q)}
 }
 
 func saveQuotaSetting(ctx context.Context, c *ent.Client, t RequestQuotaTarget, before *ent.RequestQuota, q *request.Quota) (*ent.RequestQuota, error) {
@@ -210,8 +210,8 @@ func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t RequestQuotaT
 	return nil
 }
 
-func (app *App) ReadSlotRequestRights(ctx context.Context, id string) (wire.SlotRequestRights, error) {
-	var body wire.SlotRequestRights
+func (app *App) ReadSlotRequestRights(ctx context.Context, id string) (gen.SlotRequestRights, error) {
+	var body gen.SlotRequestRights
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		slot, err := authorizedRequestSlot(ctx, tx.Catalog, "library:read", id)
 		if err == nil {
@@ -222,8 +222,8 @@ func (app *App) ReadSlotRequestRights(ctx context.Context, id string) (wire.Slot
 	return body, app.recordScopeDenied(ctx, err)
 }
 
-func (app *App) WriteSlotRequestRights(ctx context.Context, id string, setting wire.SlotRequestRightsSetting) (wire.SlotRequestRights, error) {
-	var body wire.SlotRequestRights
+func (app *App) WriteSlotRequestRights(ctx context.Context, id string, setting gen.SlotRequestRightsSetting) (gen.SlotRequestRights, error) {
+	var body gen.SlotRequestRights
 	const permission = "library:update"
 	err := app.userChange(ctx, permission, func(tx *store.Tx, log *auditLog, _ *ent.User) error {
 		slot, err := authorizedRequestSlot(ctx, tx.Catalog, permission, id)
@@ -271,37 +271,37 @@ func authorizedRequestSlot(ctx context.Context, c *ent.Client, permission, id st
 	return slot, nil
 }
 
-func slotRequestRightsBody(slot *ent.SlotDefinition) wire.SlotRequestRights {
+func slotRequestRightsBody(slot *ent.SlotDefinition) gen.SlotRequestRights {
 	rights := resolveRequestSlotRights(slot.DefaultForRequests, httpapi.RequestSlotRights{
 		RequestableBy: slot.RequestableBy, AutoApproveFor: slot.AutoApproveFor,
 	})
-	return wire.SlotRequestRights{
-		Configured: wire.SlotRequestRightsSetting{
+	return gen.SlotRequestRights{
+		Configured: gen.SlotRequestRightsSetting{
 			RequestableBy: slotRoleSetting(slot.RequestableBy), AutoApproveFor: slotRoleSetting(slot.AutoApproveFor),
 		},
-		Effective: wire.EffectiveSlotRequestRights{
+		Effective: gen.EffectiveSlotRequestRights{
 			RequestableBy: toSlotRoles(rights.RequestableBy), AutoApproveFor: toSlotRoles(rights.AutoApproveFor),
 		},
 	}
 }
 
-func slotRoleSetting(roles []string) nullable.Nullable[[]wire.SlotRequestRole] {
+func slotRoleSetting(roles []string) nullable.Nullable[[]gen.SlotRequestRole] {
 	if roles == nil {
-		return quotaNullable[[]wire.SlotRequestRole](nil)
+		return quotaNullable[[]gen.SlotRequestRole](nil)
 	}
 	out := toSlotRoles(roles)
 	return quotaNullable(&out)
 }
 
-func toSlotRoles(roles []string) []wire.SlotRequestRole {
-	out := make([]wire.SlotRequestRole, 0, len(roles))
+func toSlotRoles(roles []string) []gen.SlotRequestRole {
+	out := make([]gen.SlotRequestRole, 0, len(roles))
 	for _, role := range roles {
-		out = append(out, wire.SlotRequestRole(role))
+		out = append(out, gen.SlotRequestRole(role))
 	}
 	return out
 }
 
-func readSlotRoles(setting nullable.Nullable[[]wire.SlotRequestRole]) []string {
+func readSlotRoles(setting nullable.Nullable[[]gen.SlotRequestRole]) []string {
 	roles, err := setting.Get()
 	if err != nil {
 		return nil

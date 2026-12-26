@@ -14,7 +14,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/gpdl49/bonnyread/internal/app"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -123,10 +123,10 @@ func testRequestDiscoveryOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	carol, dave := s.user(owner, "carol", "requester", other), s.user(owner, "dave", "requester", tv)
 	vera := s.user(owner, "vera", "viewer", "")
 
-	resolve := func(who caller, tmdbID, slot string) (wire.TVRequestTarget, []byte) {
+	resolve := func(who caller, tmdbID, slot string) (gen.TVRequestTarget, []byte) {
 		t.Helper()
 		res := s.send(who, "GET", path(tmdbID, slot), "")
-		var body wire.TVRequestTarget
+		var body gen.TVRequestTarget
 		if res.StatusCode != 200 || json.Unmarshal(res.body, &body) != nil || body.TmdbId != tmdbID || body.SlotId != slot {
 			t.Fatalf("request target %s: %d %s", tmdbID, res.StatusCode, res.body)
 		}
@@ -148,7 +148,7 @@ func testRequestDiscoveryOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// A Requester finds titles without library:read. Results carry TMDb data
 	// only, deduplicated and without blank names.
 	res := s.send(alice, "GET", search+"invented", "")
-	var found wire.TVDiscoveryResults
+	var found gen.TVDiscoveryResults
 	s.must(json.Unmarshal(res.body, &found))
 	if first := found.Results; res.StatusCode != 200 || len(first) != 3 || first[0].TmdbId != "7000" || first[0].Title != "Invented Harbour" || first[0].Year == nil || *first[0].Year != 2019 ||
 		found.Results[1].TmdbId != "7010" || found.Results[2].TmdbId != "7020" || found.Results[2].Year != nil {
@@ -164,13 +164,13 @@ func testRequestDiscoveryOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// An unscoped Requester gets the catalog IDs of an unplaced series, and
 	// creation accepts exactly that handoff.
 	got, _ := resolve(alice, "7001", "tv-hd")
-	if got.Status != wire.TVRequestTargetStatusRequestable || got.Target == nil || got.Target.EntityId != s.series[1][0] || got.Target.Title != "Series 1" ||
+	if got.Status != gen.TVRequestTargetStatusRequestable || got.Target == nil || got.Target.EntityId != s.series[1][0] || got.Target.Title != "Series 1" ||
 		len(got.Target.Seasons) != 2 || got.Target.Seasons[0].EntityId != s.series[1][1] || got.Target.Seasons[0].Number != 1 || got.Target.Seasons[1].EntityId != s.series[1][2] {
 		t.Fatalf("handoff: %+v", got)
 	}
 	handoff := fmt.Sprintf(`{"target":{"entityId":%q,"childEntityIds":[%q]},"slotId":%q,"preset":"all","searchOnFulfil":false}`,
 		got.Target.EntityId, got.Target.Seasons[0].EntityId, got.SlotId)
-	if created := s.ok(s.send(alice, "POST", "/api/v1/requests", handoff), 201); created.Status != wire.Pending || created.RequestedBy != alice.id {
+	if created := s.ok(s.send(alice, "POST", "/api/v1/requests", handoff), 201); created.Status != gen.UserRequestStatusPending || created.RequestedBy != alice.id {
 		t.Fatalf("created from handoff: %+v", created)
 	}
 
@@ -184,7 +184,7 @@ func testRequestDiscoveryOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// A Requester of another library group cannot tell a series placed in a
 	// hidden group, or an unplaced one, from one that is not in the catalog.
 	absent, hidden := resolve(carol, "7010", "tv-hd")
-	if absent.Status != wire.TVRequestTargetStatusNotInCatalog || absent.Target != nil {
+	if absent.Status != gen.TVRequestTargetStatusNotInCatalog || absent.Target != nil {
 		t.Fatalf("absent: %+v", absent)
 	}
 	for _, id := range []string{"7000", "7001"} {
@@ -195,7 +195,7 @@ func testRequestDiscoveryOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.fails(s.send(carol, "POST", "/api/v1/requests", target(s.series[0][0])), 404, "not_found")
 	// A Requester of the TV group sees series 0 but not the unplaced one,
 	// which creation would also refuse.
-	if got, _ := resolve(dave, "7000", "tv-hd"); got.Status != wire.TVRequestTargetStatusRequestable || got.Target.EntityId != s.series[0][0] {
+	if got, _ := resolve(dave, "7000", "tv-hd"); got.Status != gen.TVRequestTargetStatusRequestable || got.Target.EntityId != s.series[0][0] {
 		t.Fatalf("TV group: %+v", got)
 	}
 	if _, body := resolve(dave, "7001", "tv-hd"); !bytes.Equal(body, hidden) {
@@ -204,14 +204,14 @@ func testRequestDiscoveryOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.fails(s.send(dave, "POST", "/api/v1/requests", target(s.series[1][0])), 404, "not_found")
 
 	// Without a TVDB mapping, an administrator must pick; nothing is stored.
-	if got, _ := resolve(alice, "7020", "tv-hd"); got.Status != wire.TVRequestTargetStatusSelectionRequired || got.Target != nil {
+	if got, _ := resolve(alice, "7020", "tv-hd"); got.Status != gen.TVRequestTargetStatusSelectionRequired || got.Target != nil {
 		t.Fatalf("unresolved: %+v", got)
 	}
 
 	// Slot rights apply only after scope: a slot that no longer admits
 	// Requesters is reported to Requesters in scope, and hidden from others.
 	s.exec("UPDATE slot_definitions SET default_for_requests = ? WHERE id = 'tv-hd'", false)
-	if got, _ := resolve(alice, "7002", "tv-hd"); got.Status != wire.TVRequestTargetStatusSlotNotRequestable || got.Target != nil {
+	if got, _ := resolve(alice, "7002", "tv-hd"); got.Status != gen.TVRequestTargetStatusSlotNotRequestable || got.Target != nil {
 		t.Fatalf("slot rights: %+v", got)
 	}
 	if _, body := resolve(carol, "7000", "tv-hd"); !bytes.Equal(body, hidden) {

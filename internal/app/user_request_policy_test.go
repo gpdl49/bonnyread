@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -55,10 +55,10 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 				t.Fatal("a refused request was stored")
 			}
 		}
-		created := func(p httpapi.Principal, target int64, status wire.UserRequestStatus) {
+		created := func(p httpapi.Principal, target int64, status gen.UserRequestStatus) {
 			t.Helper()
 			res, err := h.create(p, target)
-			if err != nil || res.Body.Status != status || (res.Body.FulfilledAt != nil) != (status == wire.Approved) {
+			if err != nil || res.Body.Status != status || (res.Body.FulfilledAt != nil) != (status == gen.UserRequestStatusApproved) {
 				t.Fatalf("created %+v, %v; want %s", res.Body, err, status)
 			}
 		}
@@ -75,11 +75,11 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 			t.Fatalf("%d denials were audited", n)
 		}
 		slot(func(u *ent.SlotDefinitionUpdateOne) { u.SetAutoApproveFor([]string{"requester"}) })
-		created(h.alice, placed[1], wire.Approved)
-		created(h.mod, h.ingest()[1], wire.Pending)
+		created(h.alice, placed[1], gen.UserRequestStatusApproved)
+		created(h.mod, h.ingest()[1], gen.UserRequestStatusPending)
 		slot(func(*ent.SlotDefinitionUpdateOne) {})
-		created(h.mod, h.ingest()[1], wire.Approved)
-		created(h.alice, unplaced[1], wire.Pending)
+		created(h.mod, h.ingest()[1], gen.UserRequestStatusApproved)
+		created(h.alice, unplaced[1], gen.UserRequestStatusPending)
 
 		// A user override comes before the role's. Usage is the whole library's,
 		// even for a requester who sees one library group.
@@ -93,7 +93,7 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		exceeded(h.alice, unplaced[2], 2, 2)
 		c.RequestQuota.DeleteOne(user).ExecX(ctx)
 		quota(3, 2)
-		created(scoped, placed[2], wire.Pending)
+		created(scoped, placed[2], gen.UserRequestStatusPending)
 		quota(3, 3)
 		exceeded(h.alice, unplaced[2], 3, 3)
 		// Without rows for the role, its built-in default precedes the global row.
@@ -101,6 +101,6 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		quota(10, 3)
 		// A user override without a limit is unlimited.
 		c.RequestQuota.Create().SetMediaKind("tv").SetUserID("alice").SetDays(7).ExecX(ctx)
-		created(h.alice, unplaced[2], wire.Pending)
+		created(h.alice, unplaced[2], gen.UserRequestStatusPending)
 	})
 }

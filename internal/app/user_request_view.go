@@ -11,7 +11,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
@@ -21,10 +21,10 @@ import (
 // unless the request is approved.
 type requestView struct {
 	row        *ent.Intent
-	fulfilment *wire.RequestFulfilment
+	fulfilment *gen.RequestFulfilment
 }
 
-func (v requestView) resource() (wire.UserRequest, error) {
+func (v requestView) resource() (gen.UserRequest, error) {
 	out, err := requestResource(v.row)
 	out.Fulfilment = v.fulfilment
 	return out, err
@@ -94,12 +94,12 @@ func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.Inte
 
 // requestProgress reports an approved request. Its job's state decides whether
 // anything will still happen, and the job's output says why it has not yet.
-func requestProgress(row *ent.Intent, job *rivertype.JobRow) *wire.RequestFulfilment {
+func requestProgress(row *ent.Intent, job *rivertype.JobRow) *gen.RequestFulfilment {
 	if row.FulfilledAt != nil {
-		return &wire.RequestFulfilment{State: wire.Fulfilled}
+		return &gen.RequestFulfilment{State: gen.RequestFulfilmentFulfilled}
 	}
-	report := func(reason wire.RequestFulfilmentReason) *wire.RequestFulfilment {
-		out := &wire.RequestFulfilment{State: reasonState(reason), Reason: &reason}
+	report := func(reason gen.RequestFulfilmentReason) *gen.RequestFulfilment {
+		out := &gen.RequestFulfilment{State: reasonState(reason), Reason: &reason}
 		if job != nil {
 			id := strconv.FormatInt(job.ID, 10)
 			out.JobId = &id
@@ -107,30 +107,30 @@ func requestProgress(row *ent.Intent, job *rivertype.JobRow) *wire.RequestFulfil
 		return out
 	}
 	if job == nil {
-		return report(wire.JobMissing)
+		return report(gen.RequestFulfilmentReasonJobMissing)
 	}
 	switch job.State {
 	case rivertype.JobStateDiscarded:
-		return report(wire.JobDiscarded)
+		return report(gen.RequestFulfilmentReasonJobDiscarded)
 	case rivertype.JobStateCancelled, rivertype.JobStateCompleted:
-		return report(wire.JobMissing)
+		return report(gen.RequestFulfilmentReasonJobMissing)
 	}
 	// Jobs queued before reasons were recorded have no output until they run.
 	var output requestFulfilOutput
 	if json.Unmarshal(job.Output(), &output) != nil || !output.Reason.Valid() {
-		return report(wire.Queued)
+		return report(gen.RequestFulfilmentReasonQueued)
 	}
 	return report(output.Reason)
 }
 
-func reasonState(reason wire.RequestFulfilmentReason) wire.RequestFulfilmentState {
+func reasonState(reason gen.RequestFulfilmentReason) gen.RequestFulfilmentState {
 	switch reason {
-	case wire.Queued, wire.MetadataIncomplete, wire.StorageUnavailable, wire.TemporaryError:
-		return wire.Waiting
-	case wire.JobDiscarded, wire.JobMissing:
-		return wire.Stopped
+	case gen.RequestFulfilmentReasonQueued, gen.RequestFulfilmentReasonMetadataIncomplete, gen.RequestFulfilmentReasonStorageUnavailable, gen.RequestFulfilmentReasonTemporaryError:
+		return gen.RequestFulfilmentWaiting
+	case gen.RequestFulfilmentReasonJobDiscarded, gen.RequestFulfilmentReasonJobMissing:
+		return gen.RequestFulfilmentStopped
 	default:
-		return wire.Blocked
+		return gen.RequestFulfilmentBlocked
 	}
 }
 

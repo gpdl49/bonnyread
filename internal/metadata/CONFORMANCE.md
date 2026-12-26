@@ -15,7 +15,7 @@ misses for the same key share one call (MET-101). Tests use invented JSON:
 `TestDiscoverEndpoints`, `TestCachedDiscovererLifetimes`,
 `TestCachedDiscovererSharesConcurrentMisses`.
 
-The staged request contract (`api/openapi/p1-request-discovery.yaml`) adds
+The API contract (`api/openapi/first-live.yaml`) has
 `GET /api/v1/discover/lists/{movie,tv}/{list}`,
 `GET /api/v1/discover/{movie,tv}` and
 `GET /api/v1/discover/{movie,tv}/{tmdbId}/related/{recommendations,similar}`,

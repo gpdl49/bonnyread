@@ -4,49 +4,49 @@ import (
 	"context"
 
 	"github.com/gpdl49/bonnyread/internal/app"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
 // policies adapts the quota and slot-right administration.
 type policies struct{ core *app.App }
 
-func (api policies) GetRequestQuotaDefault(ctx context.Context, req wire.GetRequestQuotaDefaultRequestObject) (wire.GetRequestQuotaDefaultResponseObject, error) {
+func (api policies) GetRequestQuotaDefault(ctx context.Context, req gen.GetRequestQuotaDefaultRequestObject) (gen.GetRequestQuotaDefaultResponseObject, error) {
 	body, err := api.core.ReadRequestQuotaSetting(ctx, app.RequestQuotaTarget{Subject: string(req.Subject), Kind: slotdefinition.MediaKind(req.Kind)})
-	return wire.GetRequestQuotaDefault200JSONResponse{ConfiguredQuotaResponseJSONResponse: wire.ConfiguredQuotaResponseJSONResponse(body)}, err
+	return gen.GetRequestQuotaDefault200JSONResponse{ConfiguredQuotaResponseJSONResponse: gen.ConfiguredQuotaResponseJSONResponse(body)}, err
 }
 
-func (api policies) PutRequestQuotaDefault(ctx context.Context, req wire.PutRequestQuotaDefaultRequestObject) (wire.PutRequestQuotaDefaultResponseObject, error) {
+func (api policies) PutRequestQuotaDefault(ctx context.Context, req gen.PutRequestQuotaDefaultRequestObject) (gen.PutRequestQuotaDefaultResponseObject, error) {
 	body, err := api.core.WriteRequestQuotaSetting(ctx, app.RequestQuotaTarget{Subject: string(req.Subject), Kind: slotdefinition.MediaKind(req.Kind)}, req.Body)
-	return wire.PutRequestQuotaDefault200JSONResponse{ConfiguredQuotaResponseJSONResponse: wire.ConfiguredQuotaResponseJSONResponse(body)}, err
+	return gen.PutRequestQuotaDefault200JSONResponse{ConfiguredQuotaResponseJSONResponse: gen.ConfiguredQuotaResponseJSONResponse(body)}, err
 }
 
-func (api policies) DeleteRequestQuotaDefault(ctx context.Context, req wire.DeleteRequestQuotaDefaultRequestObject) (wire.DeleteRequestQuotaDefaultResponseObject, error) {
+func (api policies) DeleteRequestQuotaDefault(ctx context.Context, req gen.DeleteRequestQuotaDefaultRequestObject) (gen.DeleteRequestQuotaDefaultResponseObject, error) {
 	_, err := api.core.WriteRequestQuotaSetting(ctx, app.RequestQuotaTarget{Subject: string(req.Subject), Kind: slotdefinition.MediaKind(req.Kind)}, nil)
-	return wire.DeleteRequestQuotaDefault204Response{}, err
+	return gen.DeleteRequestQuotaDefault204Response{}, err
 }
 
-func (api policies) GetUserQuotaOverride(ctx context.Context, req wire.GetUserQuotaOverrideRequestObject) (wire.GetUserQuotaOverrideResponseObject, error) {
+func (api policies) GetUserQuotaOverride(ctx context.Context, req gen.GetUserQuotaOverrideRequestObject) (gen.GetUserQuotaOverrideResponseObject, error) {
 	body, err := api.core.ReadRequestQuotaSetting(ctx, app.RequestQuotaTarget{Subject: req.Id.String(), Kind: slotdefinition.MediaKind(req.Kind), ForUser: true})
-	return wire.GetUserQuotaOverride200JSONResponse{ConfiguredQuotaResponseJSONResponse: wire.ConfiguredQuotaResponseJSONResponse(body)}, err
+	return gen.GetUserQuotaOverride200JSONResponse{ConfiguredQuotaResponseJSONResponse: gen.ConfiguredQuotaResponseJSONResponse(body)}, err
 }
 
-func (api policies) PutUserQuotaOverride(ctx context.Context, req wire.PutUserQuotaOverrideRequestObject) (wire.PutUserQuotaOverrideResponseObject, error) {
+func (api policies) PutUserQuotaOverride(ctx context.Context, req gen.PutUserQuotaOverrideRequestObject) (gen.PutUserQuotaOverrideResponseObject, error) {
 	body, err := api.core.WriteRequestQuotaSetting(ctx, app.RequestQuotaTarget{Subject: req.Id.String(), Kind: slotdefinition.MediaKind(req.Kind), ForUser: true}, req.Body)
-	return wire.PutUserQuotaOverride200JSONResponse{ConfiguredQuotaResponseJSONResponse: wire.ConfiguredQuotaResponseJSONResponse(body)}, err
+	return gen.PutUserQuotaOverride200JSONResponse{ConfiguredQuotaResponseJSONResponse: gen.ConfiguredQuotaResponseJSONResponse(body)}, err
 }
 
-func (api policies) DeleteUserQuotaOverride(ctx context.Context, req wire.DeleteUserQuotaOverrideRequestObject) (wire.DeleteUserQuotaOverrideResponseObject, error) {
+func (api policies) DeleteUserQuotaOverride(ctx context.Context, req gen.DeleteUserQuotaOverrideRequestObject) (gen.DeleteUserQuotaOverrideResponseObject, error) {
 	_, err := api.core.WriteRequestQuotaSetting(ctx, app.RequestQuotaTarget{Subject: req.Id.String(), Kind: slotdefinition.MediaKind(req.Kind), ForUser: true}, nil)
-	return wire.DeleteUserQuotaOverride204Response{}, err
+	return gen.DeleteUserQuotaOverride204Response{}, err
 }
 
-func (api policies) GetSlotRequestRights(ctx context.Context, req wire.GetSlotRequestRightsRequestObject) (wire.GetSlotRequestRightsResponseObject, error) {
+func (api policies) GetSlotRequestRights(ctx context.Context, req gen.GetSlotRequestRightsRequestObject) (gen.GetSlotRequestRightsResponseObject, error) {
 	body, err := api.core.ReadSlotRequestRights(ctx, req.Id)
-	return wire.GetSlotRequestRights200JSONResponse{SlotRequestRightsResponseJSONResponse: wire.SlotRequestRightsResponseJSONResponse(body)}, err
+	return gen.GetSlotRequestRights200JSONResponse{SlotRequestRightsResponseJSONResponse: gen.SlotRequestRightsResponseJSONResponse(body)}, err
 }
 
-func (api policies) PutSlotRequestRights(ctx context.Context, req wire.PutSlotRequestRightsRequestObject) (wire.PutSlotRequestRightsResponseObject, error) {
+func (api policies) PutSlotRequestRights(ctx context.Context, req gen.PutSlotRequestRightsRequestObject) (gen.PutSlotRequestRightsResponseObject, error) {
 	body, err := api.core.WriteSlotRequestRights(ctx, req.Id, *req.Body)
-	return wire.PutSlotRequestRights200JSONResponse{SlotRequestRightsResponseJSONResponse: wire.SlotRequestRightsResponseJSONResponse(body)}, err
+	return gen.PutSlotRequestRights200JSONResponse{SlotRequestRightsResponseJSONResponse: gen.SlotRequestRightsResponseJSONResponse(body)}, err
 }

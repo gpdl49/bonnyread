@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -36,22 +36,22 @@ func testIssuesOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.must(s.db.QueryRowContext(s.Context(), "SELECT CAST(id AS TEXT) FROM titles WHERE entity_id = "+s.series[1][0]).Scan(&otherTitle))
 	s.must(s.db.QueryRowContext(s.Context(), "SELECT CAST(MIN(id) AS TEXT) FROM items WHERE container_id = "+s.series[0][1]).Scan(&episode))
 
-	issueOf := func(res reply, status int) wire.Issue {
+	issueOf := func(res reply, status int) gen.Issue {
 		t.Helper()
 		if res.StatusCode != status {
 			t.Fatalf("got %d, want %d: %s", res.StatusCode, status, res.body)
 		}
-		var out wire.Issue
+		var out gen.Issue
 		s.must(json.Unmarshal(res.body, &out))
 		return out
 	}
-	page := func(who caller, query string) wire.IssuePage {
+	page := func(who caller, query string) gen.IssuePage {
 		t.Helper()
 		res := s.send(who, "GET", "/api/v1/issues"+query, "")
 		if res.StatusCode != 200 {
 			t.Fatalf("list: %d %s", res.StatusCode, res.body)
 		}
-		var out wire.IssuePage
+		var out gen.IssuePage
 		s.must(json.Unmarshal(res.body, &out))
 		return out
 	}
@@ -60,7 +60,7 @@ func testIssuesOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	const secret = "the audio drifts after the opening credits"
 	res := s.send(alice, "POST", "/api/v1/issues", `{"titleId":"`+titleID+`","itemId":"`+episode+`","kind":"audio","message":"`+secret+`"}`)
 	created := issueOf(res, 201)
-	if created.Status != wire.IssueStatusIssueOpen || created.ReportedBy != alice.id || created.TitleName != "Series 0" ||
+	if created.Status != gen.IssueStatusIssueOpen || created.ReportedBy != alice.id || created.TitleName != "Series 0" ||
 		created.EpisodeNumber == nil || *created.EpisodeNumber != 1 || created.SeasonNumber == nil || *created.SeasonNumber != 1 ||
 		!strings.HasSuffix(res.Header.Get("Location"), "/api/v1/issues/"+created.Id) {
 		t.Fatalf("created issue: %+v %s", created, res.Header.Get("Location"))
@@ -92,7 +92,7 @@ func testIssuesOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	if res := s.send(mod, "POST", "/api/v1/issues/"+created.Id+"/comments", `{"message":"looking"}`); res.StatusCode != 201 {
 		t.Fatalf("mod comment: %d %s", res.StatusCode, res.body)
 	}
-	var comments wire.IssueCommentList
+	var comments gen.IssueCommentList
 	s.must(json.Unmarshal(s.send(alice, "GET", "/api/v1/issues/"+created.Id+"/comments", "").body, &comments))
 	if len(comments.Items) != 2 || comments.Items[0].Message != "still there" || comments.Items[1].AuthorName == nil || *comments.Items[1].AuthorName != "mod" {
 		t.Fatalf("comments: %+v", comments)
@@ -101,7 +101,7 @@ func testIssuesOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// Resolving needs issue:update; the reporter may read but not resolve.
 	s.fails(s.send(alice, "POST", "/api/v1/issues/"+created.Id+"/resolve", ""), 403, "forbidden")
 	resolved := issueOf(s.send(mod, "POST", "/api/v1/issues/"+created.Id+"/resolve", ""), 200)
-	if resolved.Status != wire.IssueStatusIssueResolved || resolved.ResolvedBy == nil || *resolved.ResolvedBy != mod.id || resolved.ResolvedAt == nil || resolved.CommentCount != 2 {
+	if resolved.Status != gen.IssueStatusIssueResolved || resolved.ResolvedBy == nil || *resolved.ResolvedBy != mod.id || resolved.ResolvedAt == nil || resolved.CommentCount != 2 {
 		t.Fatalf("resolved: %+v", resolved)
 	}
 	s.fails(s.send(mod, "POST", "/api/v1/issues/"+created.Id+"/resolve", ""), 409, "conflict")
@@ -109,7 +109,7 @@ func testIssuesOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		t.Fatalf("open issues: %+v", got)
 	}
 	reopened := issueOf(s.send(mod, "POST", "/api/v1/issues/"+created.Id+"/reopen", ""), 200)
-	if reopened.Status != wire.IssueStatusIssueOpen || reopened.ResolvedBy != nil {
+	if reopened.Status != gen.IssueStatusIssueOpen || reopened.ResolvedBy != nil {
 		t.Fatalf("reopened: %+v", reopened)
 	}
 

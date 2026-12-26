@@ -29,7 +29,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/requestapi"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -253,9 +252,9 @@ func (s *requestServer) fails(res reply, status int, code string) map[string]any
 	return body
 }
 
-func (s *requestServer) ok(res reply, status int) wire.UserRequest {
+func (s *requestServer) ok(res reply, status int) gen.UserRequest {
 	s.Helper()
-	var body wire.UserRequest
+	var body gen.UserRequest
 	if res.StatusCode != status {
 		s.Fatalf("got %d %s, want %d", res.StatusCode, res.body, status)
 	}
@@ -345,7 +344,7 @@ func target(entity string, more ...string) string {
 	return `{"target":{"entityId":"` + entity + `"},"slotId":"tv-hd","preset":"all","searchOnFulfil":false` + strings.Join(more, "") + `}`
 }
 
-func (s *requestServer) request(who caller, entity string) (wire.UserRequest, string) {
+func (s *requestServer) request(who caller, entity string) (gen.UserRequest, string) {
 	s.Helper()
 	res := s.send(who, "POST", "/api/v1/requests", target(entity))
 	return s.ok(res, 201), res.Header.Get("ETag")
@@ -402,12 +401,12 @@ func (s *requestServer) runJob(request, want string) {
 
 // progress reads an approved request and checks what it reports about its
 // fulfilment. It returns the ETag.
-func (s *requestServer) progress(who caller, id string, state wire.RequestFulfilmentState, reason wire.RequestFulfilmentReason) string {
+func (s *requestServer) progress(who caller, id string, state gen.RequestFulfilmentState, reason gen.RequestFulfilmentReason) string {
 	s.Helper()
 	res := s.send(who, "GET", "/api/v1/requests/"+id, "")
 	body := s.ok(res, 200)
 	got := body.Fulfilment
-	if body.Status != wire.Approved || got == nil || got.State != state || (got.Reason == nil) != (reason == "") || got.Reason != nil && *got.Reason != reason {
+	if body.Status != gen.UserRequestStatusApproved || got == nil || got.State != state || (got.Reason == nil) != (reason == "") || got.Reason != nil && *got.Reason != reason {
 		s.Fatalf("request reports %s, want %s %s", res.body, state, reason)
 	}
 	if bytes.Contains(res.body, []byte(s.library)) || bytes.Contains(res.body, []byte("tv-library")) {
@@ -446,7 +445,7 @@ func (s *requestServer) exec(query string, args ...any) {
 	s.must(err)
 }
 
-// The server composes the request contract with first-live.
+// The server serves the request operations through internal/requestapi.
 func TestServerContainsTheRequestAPI(t *testing.T) {
 	const module = "github.com/gpdl49/bonnyread/"
 	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", module+"cmd/bonnyread").Output()
@@ -454,7 +453,7 @@ func TestServerContainsTheRequestAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	deps := strings.Fields(string(out))
-	for _, pkg := range []string{"internal/httpapi", "internal/requestapi", "api/openapi"} {
+	for _, pkg := range []string{"internal/httpapi", "internal/requestapi"} {
 		if !slices.Contains(deps, module+pkg) {
 			t.Errorf("cmd/bonnyread does not import %s", pkg)
 		}
@@ -484,16 +483,13 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	mod := s.user(owner, "mod", "manager", "")
 	tvMod, otherMod := s.user(owner, "tv-mod", "manager", tv), s.user(owner, "other-mod", "manager", other)
 
-	// The request operations are the ones that first-live does not define.
-	live, err := gen.GetSwagger()
-	s.must(err)
+	// The request operations are the ones that httpapi does not implement.
 	var drafts []string
-	for path, item := range s.spec.Paths.Map() {
-		if live.Paths.Value(path) != nil {
-			continue
-		}
+	for _, item := range s.spec.Paths.Map() {
 		for _, op := range item.Operations() {
-			drafts = append(drafts, op.OperationID)
+			if !httpapi.ServesOperation(strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]) {
+				drafts = append(drafts, op.OperationID)
+			}
 		}
 	}
 	slices.Sort(drafts)
@@ -528,7 +524,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	res := s.send(alice, "POST", requests, one, "Idempotency-Key", "first")
 	first, tag := s.ok(res, 201), res.Header.Get("ETag")
 	location := res.Header.Get("Location")
-	if first.Status != wire.Pending || first.RequestedBy != alice.id || first.QuotaUnits != 1 || location != requestMount+requests+"/"+first.Id || res.Header.Get("Idempotent-Replayed") != "false" {
+	if first.Status != gen.UserRequestStatusPending || first.RequestedBy != alice.id || first.QuotaUnits != 1 || location != requestMount+requests+"/"+first.Id || res.Header.Get("Idempotent-Replayed") != "false" {
 		t.Fatalf("created: %+v %v", first, res.Header)
 	}
 	replay := s.send(alice, "POST", requests, one, "Idempotency-Key", "first")
@@ -564,15 +560,15 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// The quota reads report what creation enforces, including stored overrides.
 	const mine = "/api/v1/users/me/quota"
 	named := func(id string) string { return "/api/v1/users/" + id + "/quota" }
-	quota := func(who caller, path string) wire.KindQuota {
+	quota := func(who caller, path string) gen.KindQuota {
 		t.Helper()
-		var body wire.RequestQuotas
+		var body gen.RequestQuotas
 		if res := s.send(who, "GET", path, ""); json.Unmarshal(res.body, &body) != nil || res.StatusCode != 200 || res.Header.Get("Cache-Control") != "no-store" {
 			t.Fatalf("quota: %d %s %v", res.StatusCode, res.body, res.Header)
 		}
 		return body["tv"]
 	}
-	for _, got := range []wire.KindQuota{quota(alice, mine), quota(owner, named(alice.id)), quota(s.apiKey(alice, `"request:read"`), mine)} {
+	for _, got := range []gen.KindQuota{quota(alice, mine), quota(owner, named(alice.id)), quota(s.apiKey(alice, `"request:read"`), mine)} {
 		if got.Limit.MustGet() != 10 || got.Used != 1 || got.Remaining.MustGet() != 9 || !got.ResetsAt.MustGet().Equal(resets) {
 			t.Fatalf("quota: %+v", got)
 		}
@@ -617,9 +613,9 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	if s.audits("denied") != denials {
 		t.Fatal("a hidden record was audited as a permission denial")
 	}
-	list := func(who caller) []wire.UserRequest {
+	list := func(who caller) []gen.UserRequest {
 		t.Helper()
-		var body wire.RequestPage
+		var body gen.RequestPage
 		if res := s.send(who, "GET", requests, ""); json.Unmarshal(res.body, &body) != nil || res.StatusCode != 200 {
 			t.Fatalf("list: %d %s", res.StatusCode, res.body)
 		}
@@ -629,7 +625,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		t.Helper()
 		res := s.send(who, "GET", requests+"?include=totalCount"+query, "")
 		var body struct {
-			Items      []wire.UserRequest
+			Items      []gen.UserRequest
 			NextCursor *string
 			TotalCount int
 		}
@@ -674,7 +670,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	audited := s.audits("ok")
 	res = s.act(mod, first.Id, "approve", tag, "", "Idempotency-Key", "approve-first")
 	done := s.ok(res, 200)
-	if done.Status != wire.Approved || done.FulfilledAt == nil || *done.DecidedBy != mod.id || res.Header.Get("ETag") == tag || s.monitored(owner, s.series[0][0]) != 2 {
+	if done.Status != gen.UserRequestStatusApproved || done.FulfilledAt == nil || *done.DecidedBy != mod.id || res.Header.Get("ETag") == tag || s.monitored(owner, s.series[0][0]) != 2 {
 		t.Fatalf("approved: %s", res.body)
 	}
 	if again := s.act(mod, first.Id, "approve", tag, "", "Idempotency-Key", "approve-first"); !bytes.Equal(again.body, res.body) || again.Header.Get("Idempotent-Replayed") != "true" {
@@ -692,7 +688,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.fails(s.act(mod, second.Id, "decline", secondTag, `{"declineReason":"`+strings.Repeat("x", 513)+`"}`), 400, "validation_failed")
 	audited = s.audits("ok")
 	res = s.act(mod, second.Id, "decline", secondTag, `{"declineReason":" Already available "}`)
-	if got := s.ok(res, 200); got.Status != wire.Declined || *got.DeclineReason != "Already available" {
+	if got := s.ok(res, 200); got.Status != gen.UserRequestStatusDeclined || *got.DeclineReason != "Already available" {
 		t.Fatalf("declined: %s", res.body)
 	}
 	if got := s.ok(s.send(bob, "GET", requests+"/"+second.Id, ""), 200); *got.DeclineReason != "Already available" {
@@ -703,13 +699,13 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		t.Fatalf("decline has %d audit entries", n)
 	}
 	third, thirdTag := s.request(bob, s.series[1][1])
-	if got := s.ok(s.act(bob, third.Id, "withdraw", thirdTag, ""), 200); got.Status != wire.Withdrawn || got.DecidedBy != nil {
+	if got := s.ok(s.act(bob, third.Id, "withdraw", thirdTag, ""), 200); got.Status != gen.UserRequestStatusWithdrawn || got.DecidedBy != nil {
 		t.Fatalf("withdrawn: %+v", got)
 	}
 
 	// An audited bypass by an approver, who is also auto-approved.
 	bypassed := s.ok(s.send(mod, "POST", requests, target(s.series[2][1], `,"bypassQuota":true`)), 201)
-	if bypassed.Status != wire.Approved || bypassed.FulfilledAt == nil || !*bypassed.IgnoreQuota {
+	if bypassed.Status != gen.UserRequestStatusApproved || bypassed.FulfilledAt == nil || !*bypassed.IgnoreQuota {
 		t.Fatalf("auto-approved: %+v", bypassed)
 	}
 
@@ -718,7 +714,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		t.Helper()
 		s.must(os.Rename(s.library, s.library+"-offline"))
 		res := s.act(mod, id, "approve", etag, "")
-		if got := s.ok(res, 200); got.Status != wire.Approved || got.FulfilledAt != nil {
+		if got := s.ok(res, 200); got.Status != gen.UserRequestStatusApproved || got.FulfilledAt != nil {
 			t.Fatalf("deferred approval: %s", res.body)
 		}
 		return res.Header.Get("ETag")
@@ -732,7 +728,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	if got := s.send(alice, "GET", requests+"/"+fourth.Id, "", "If-None-Match", waitingTag); got.StatusCode != 304 {
 		t.Fatalf("waiting changed the request: %d %s", got.StatusCode, got.body)
 	}
-	if tag := s.progress(alice, fourth.Id, wire.Waiting, wire.StorageUnavailable); tag != waitingTag {
+	if tag := s.progress(alice, fourth.Id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable); tag != waitingTag {
 		t.Fatalf("ETag %s, want %s", tag, waitingTag)
 	}
 
@@ -754,7 +750,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	online()
 	s.exec("UPDATE entities SET catalog_state = 'stub' WHERE id = ?", s.series[4][2])
 	s.runJob(fourth.Id, "scheduled")
-	if tag := s.progress(alice, fourth.Id, wire.Waiting, wire.MetadataIncomplete); tag == waitingTag {
+	if tag := s.progress(alice, fourth.Id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonMetadataIncomplete); tag == waitingTag {
 		t.Fatal("the new reason kept the ETag")
 	}
 	if got := s.send(alice, "GET", requests+"/"+fourth.Id, "", "If-None-Match", waitingTag); got.StatusCode != 200 {
@@ -763,19 +759,19 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.fails(s.act(alice, fourth.Id, "withdraw", waitingTag, ""), 412, "precondition_failed")
 	s.exec("UPDATE entities SET catalog_state = 'complete' WHERE id = ?", s.series[4][2])
 	s.runJob(fourth.Id, "completed")
-	s.progress(alice, fourth.Id, wire.Fulfilled, "")
+	s.progress(alice, fourth.Id, gen.RequestFulfilmentFulfilled, "")
 	if got := s.readJob(owner, job); got.State != "succeeded" || got.Target.Id != fourth.Id {
 		t.Fatalf("completed job: %+v", got)
 	}
 	res = s.send(alice, "GET", requests+"/"+fourth.Id, "", "If-None-Match", waitingTag)
-	if got := s.ok(res, 200); got.FulfilledAt == nil || got.Status != wire.Approved || res.Header.Get("ETag") == waitingTag || s.monitored(owner, s.series[4][0]) != 4 {
+	if got := s.ok(res, 200); got.FulfilledAt == nil || got.Status != gen.UserRequestStatusApproved || res.Header.Get("ETag") == waitingTag || s.monitored(owner, s.series[4][0]) != 4 {
 		t.Fatalf("fulfilled: %s", res.body)
 	}
 
 	// A withdrawal while it waits means that nothing is ever applied.
 	fifth, fifthTag := s.request(alice, s.series[5][0])
 	waitingTag = offline(fifth.Id, fifthTag)
-	if got := s.ok(s.act(alice, fifth.Id, "withdraw", waitingTag, ""), 200); got.Status != wire.Withdrawn || *got.DecidedBy != mod.id || got.Fulfilment != nil {
+	if got := s.ok(s.act(alice, fifth.Id, "withdraw", waitingTag, ""), 200); got.Status != gen.UserRequestStatusWithdrawn || *got.DecidedBy != mod.id || got.Fulfilment != nil {
 		t.Fatalf("withdrawn while waiting: %+v", got)
 	}
 	online()
@@ -793,7 +789,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	seenBy := func(in, out caller) {
 		t.Helper()
 		s.readJob(in, job)
-		s.progress(in, moved.Id, wire.Waiting, wire.StorageUnavailable)
+		s.progress(in, moved.Id, gen.RequestFulfilmentWaiting, gen.RequestFulfilmentReasonStorageUnavailable)
 		s.hiddenJob(out, job)
 		s.fails(s.send(out, "GET", requests+"/"+moved.Id, ""), 404, "not_found")
 	}
@@ -806,10 +802,10 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		s.exec("UPDATE river_job SET state = 'discarded', attempt = max_attempts, finalized_at = CURRENT_TIMESTAMP WHERE id = ?", job)
 	}
 	discard(job)
-	tag = s.progress(tvMod, moved.Id, wire.Stopped, wire.JobDiscarded)
+	tag = s.progress(tvMod, moved.Id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded)
 	s.fails(s.act(otherMod, moved.Id, "retry", tag, ""), 404, "not_found")
 	res = s.act(tvMod, moved.Id, "retry", tag, "")
-	if got := s.ok(res, 200); got.Status != wire.Approved || got.Fulfilment.State != wire.Waiting || *got.Fulfilment.Reason != wire.Queued || *got.DecidedBy != mod.id {
+	if got := s.ok(res, 200); got.Status != gen.UserRequestStatusApproved || got.Fulfilment.State != gen.RequestFulfilmentWaiting || *got.Fulfilment.Reason != gen.RequestFulfilmentReasonQueued || *got.DecidedBy != mod.id {
 		t.Fatalf("retried: %s", res.body)
 	}
 	s.exec("DELETE FROM river_job WHERE id = ?", job) // As the queue does in time.
@@ -817,7 +813,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		t.Fatal("the replacement job is attributed to somebody else")
 	}
 	s.runJob(moved.Id, "completed")
-	tag = s.progress(alice, moved.Id, wire.Fulfilled, "")
+	tag = s.progress(alice, moved.Id, gen.RequestFulfilmentFulfilled, "")
 	s.fails(s.act(tvMod, moved.Id, "retry", tag, ""), 409, "conflict")
 
 	// A season that was removed from the catalog blocks its request. The job
@@ -833,11 +829,11 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	if n := s.count("SELECT max_attempts - attempt FROM river_job WHERE id = ?", job); n < 24 {
 		t.Fatalf("waiting left %d attempts", n)
 	}
-	if tag := s.progress(alice, sixth.Id, wire.Blocked, wire.CatalogRemoved); tag == waitingTag {
+	if tag := s.progress(alice, sixth.Id, gen.RequestFulfilmentBlocked, gen.RequestFulfilmentReasonCatalogRemoved); tag == waitingTag {
 		t.Fatal("the blocked request kept its ETag")
 	}
 	for _, item := range list(alice) {
-		if f := item.Fulfilment; (f != nil) != (item.Status == wire.Approved) || item.Id == sixth.Id && (f.State != wire.Blocked || *f.Reason != wire.CatalogRemoved) {
+		if f := item.Fulfilment; (f != nil) != (item.Status == gen.UserRequestStatusApproved) || item.Id == sixth.Id && (f.State != gen.RequestFulfilmentBlocked || *f.Reason != gen.RequestFulfilmentReasonCatalogRemoved) {
 			t.Fatalf("listed request %s reports %+v", item.Id, f)
 		}
 	}
@@ -862,7 +858,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	if failed() != 1 {
 		t.Fatal("a discarded job is not reported")
 	}
-	stoppedTag := s.progress(alice, sixth.Id, wire.Stopped, wire.JobDiscarded)
+	stoppedTag := s.progress(alice, sixth.Id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded)
 	s.fails(s.act(mod, sixth.Id, "approve", waitingTag, ""), 412, "precondition_failed")
 	s.fails(s.act(mod, sixth.Id, "approve", stoppedTag, ""), 409, "conflict")
 	s.fails(s.send(alice, "GET", jobPath(job), ""), 403, "forbidden")
@@ -872,7 +868,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	}
 	// The queue removes old jobs. Nothing queues another one.
 	s.exec("DELETE FROM river_job WHERE id = ?", job)
-	stoppedTag = s.progress(alice, sixth.Id, wire.Stopped, wire.JobMissing)
+	stoppedTag = s.progress(alice, sixth.Id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobMissing)
 	if n := s.count("SELECT COUNT(*) FROM river_job WHERE kind = 'request_fulfil' AND state NOT IN ('completed', 'cancelled')"); n != 0 {
 		t.Fatalf("%d jobs were queued again", n)
 	}
@@ -903,12 +899,12 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 			t.Fatalf("hidden request: %v, absent request: %v", hidden, absent)
 		}
 	}
-	if queued() != 0 || s.progress(alice, sixth.Id, wire.Stopped, wire.JobMissing) != stoppedTag {
+	if queued() != 0 || s.progress(alice, sixth.Id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobMissing) != stoppedTag {
 		t.Fatal("a refused retry changed the request")
 	}
 	audited = s.audits("ok")
 	res = s.act(owner, sixth.Id, "retry", stoppedTag, "", "Idempotency-Key", "retry-sixth")
-	if got := s.ok(res, 200); got.Status != wire.Approved || got.Fulfilment.State != wire.Waiting || res.Header.Get("ETag") == stoppedTag || s.monitored(owner, s.series[6][0]) != 0 {
+	if got := s.ok(res, 200); got.Status != gen.UserRequestStatusApproved || got.Fulfilment.State != gen.RequestFulfilmentWaiting || res.Header.Get("ETag") == stoppedTag || s.monitored(owner, s.series[6][0]) != 0 {
 		t.Fatalf("retried: %s", res.body)
 	}
 	if again := s.act(owner, sixth.Id, "retry", stoppedTag, "", "Idempotency-Key", "retry-sixth"); !bytes.Equal(again.body, res.body) || again.Header.Get("Idempotent-Replayed") != "true" {
@@ -921,8 +917,8 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	}
 	job, _, _ = s.job(sixth.Id)
 	discard(job)
-	stoppedTag = s.progress(alice, sixth.Id, wire.Stopped, wire.JobDiscarded)
-	if got := s.ok(s.act(alice, sixth.Id, "withdraw", stoppedTag, ""), 200); got.Status != wire.Withdrawn || got.Fulfilment != nil {
+	stoppedTag = s.progress(alice, sixth.Id, gen.RequestFulfilmentStopped, gen.RequestFulfilmentReasonJobDiscarded)
+	if got := s.ok(s.act(alice, sixth.Id, "withdraw", stoppedTag, ""), 200); got.Status != gen.UserRequestStatusWithdrawn || got.Fulfilment != nil {
 		t.Fatalf("withdrawn after a discard: %+v", got)
 	}
 	s.fails(s.act(mod, sixth.Id, "retry", s.send(mod, "GET", requests+"/"+sixth.Id, "").Header.Get("ETag"), ""), 409, "conflict")
@@ -937,13 +933,13 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	searchBody := strings.Replace(target(season), `"searchOnFulfil":false`, `"searchOnFulfil":true`, 1)
 	res = s.send(alice, "POST", requests, searchBody)
 	wantsSearch := s.ok(res, 201)
-	if wantsSearch.Status != wire.Pending || wantsSearch.SearchOnFulfil == nil || !*wantsSearch.SearchOnFulfil ||
+	if wantsSearch.Status != gen.UserRequestStatusPending || wantsSearch.SearchOnFulfil == nil || !*wantsSearch.SearchOnFulfil ||
 		s.count("SELECT COUNT(*) FROM tv_searches") != 0 {
 		t.Fatalf("pending search request: %s", res.body)
 	}
 	tag = res.Header.Get("ETag")
 	res = s.act(mod, wantsSearch.Id, "approve", tag, "", "Idempotency-Key", "approve-search")
-	if got := s.ok(res, 200); got.Status != wire.Approved || got.FulfilledAt == nil || got.SearchOnFulfil == nil || !*got.SearchOnFulfil {
+	if got := s.ok(res, 200); got.Status != gen.UserRequestStatusApproved || got.FulfilledAt == nil || got.SearchOnFulfil == nil || !*got.SearchOnFulfil {
 		t.Fatalf("approved search request: %s", res.body)
 	}
 	if again := s.act(mod, wantsSearch.Id, "approve", tag, "", "Idempotency-Key", "approve-search"); !bytes.Equal(again.body, res.body) || again.Header.Get("Idempotent-Replayed") != "true" {

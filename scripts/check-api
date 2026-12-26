@@ -1,10 +1,9 @@
 #!/bin/sh
 set -eu
 
-# api/openapi.yaml is the published contract: the first-live document with the
-# joined request document (api/openapi/p1-staged.yaml) merged in, as the
-# default server serves it. httpapi/gen binds first-live.yaml alone, and
-# httpapi/stagedcontract binds the request document.
+# api/openapi.yaml is the published contract: api/openapi/first-live.yaml
+# bundled. internal/httpapi/gen and the web client are generated from the same
+# document.
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 temporary=$(mktemp -d)
@@ -13,10 +12,7 @@ redocly() {
     npx --yes --package @redocly/cli@2.91.0 redocly "$@"
 }
 redocly lint --config api/redocly.yaml api/openapi/first-live.yaml
-redocly bundle --config api/redocly.yaml api/openapi/first-live.yaml --output "$temporary/first-live.yaml"
-go run ./api/openapi/internal/publish "$temporary/first-live.yaml" api/openapi/p1-staged.yaml "$temporary/merged.yaml"
-redocly lint --config api/redocly.yaml "$temporary/merged.yaml"
-redocly bundle --config api/redocly.yaml "$temporary/merged.yaml" --output "$temporary/openapi.yaml"
+redocly bundle --config api/redocly.yaml api/openapi/first-live.yaml --output "$temporary/openapi.yaml"
 if [ "${1:-}" = "--write" ]; then
     cp "$temporary/openapi.yaml" api/openapi.yaml
 else

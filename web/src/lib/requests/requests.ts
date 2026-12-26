@@ -1,20 +1,16 @@
 import createClient from 'openapi-fetch';
 import { APIError, reachability, type Schema } from '$lib/api';
 import { can, type Role } from '$lib/security/permissions';
-import type { components as discoveryComponents, paths as discoveryPaths } from './discovery-schema';
-import type { components as quotaComponents, paths as quotaPaths } from './quota-schema';
-import type { components as requestComponents, paths as requestPaths } from './requests-schema';
+import type { components, paths } from '$lib/schema';
 
-// Types come from the request contracts (api/openapi/p1-requests.yaml,
-// p1-request-quotas.yaml, p1-request-discovery.yaml and
-// p1-request-policy.yaml), which api/openapi.yaml publishes. Nothing here is
-// reachable unless the server advertises the operation in its live OpenAPI
+// Types come from the API contract (api/openapi/first-live.yaml, published as
+// api/openapi.yaml), like the rest of the client. Nothing here is reachable unless the server advertises the operation in its live OpenAPI
 // document, so a server without them shows no request controls.
-export type RequestSchema = requestComponents['schemas'];
+export type RequestSchema = components['schemas'];
 export type UserRequest = RequestSchema['UserRequest'];
-export type KindQuota = quotaComponents['schemas']['KindQuota'];
-export type RequestQuotas = quotaComponents['schemas']['RequestQuotas'];
-export type DiscoverySchema = discoveryComponents['schemas'];
+export type KindQuota = components['schemas']['KindQuota'];
+export type RequestQuotas = components['schemas']['RequestQuotas'];
+export type DiscoverySchema = components['schemas'];
 export type TVDiscoveryResult = DiscoverySchema['TVDiscoveryResult'];
 export type TVRequestTarget = DiscoverySchema['TVRequestTarget'];
 export type MovieDiscoveryResult = DiscoverySchema['DiscoveryResult'];
@@ -34,7 +30,7 @@ const operations = {
   searchRequestableTV: { path: '/api/v1/discover/tv/search', method: 'get', status: '200' },
   getTVRequestTarget: { path: '/api/v1/discover/tv/{tmdbId}/request-target', method: 'get', status: '200' },
   listMovieDiscovery: { path: '/api/v1/discover/lists/movie/{list}', method: 'get', status: '200' },
-  // Policy administration (p1-request-policy.yaml).
+  // Policy administration.
   getRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'get', status: '200' },
   putRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'put', status: '200' },
   deleteRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'delete', status: '204' },
@@ -151,7 +147,7 @@ export function mayRequest(principal: Schema['Principal'] | undefined) {
 }
 
 export function createRequestAPI(base: string) {
-  const client = createClient<requestPaths & quotaPaths & discoveryPaths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
+  const client = createClient<paths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
   client.use(reachability);
   return client;
 }

@@ -1,10 +1,10 @@
 import createClient from 'openapi-fetch';
 import { APIError, reachability, type Schema } from '$lib/api';
 import { can } from '$lib/security/permissions';
-import type { components, paths } from './issues-schema';
+import type { components, paths } from '$lib/schema';
 
-// Types come from the issue contract (api/openapi/p1-issues.yaml), which
-// api/openapi.yaml publishes. As with requests, nothing here is reachable unless
+// Types come from the API contract (api/openapi/first-live.yaml, published as
+// api/openapi.yaml). As with requests, nothing here is reachable unless
 // the server advertises the operation in its live OpenAPI document.
 export type IssueSchema = components['schemas'];
 export type Issue = IssueSchema['Issue'];

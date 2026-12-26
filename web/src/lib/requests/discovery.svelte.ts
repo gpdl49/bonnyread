@@ -9,7 +9,7 @@ import {
 } from './requests';
 
 /**
- * Requester TV discovery (api/openapi/p1-request-discovery.yaml): a TMDb
+ * Requester TV discovery (the /api/v1/discover operations): a TMDb
  * search, then the catalog handoff for one match in the request slot. The
  * server decides what is requestable; an absent series and one outside the
  * principal's request scope give the same not_in_catalog answer, so the UI

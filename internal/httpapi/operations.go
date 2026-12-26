@@ -10,8 +10,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
 
-var _ gen.StrictServerInterface = (*server)(nil)
-
 func (s *server) Live(context.Context, gen.LiveRequestObject) (gen.LiveResponseObject, error) {
 	return gen.Live204Response{}, nil
 }

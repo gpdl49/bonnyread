@@ -2,12 +2,8 @@ package httpapi
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
-	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/gpdl49/bonnyread/api/openapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
 
@@ -72,64 +68,38 @@ func TestFirstLiveAuthenticationContract(t *testing.T) {
 	}
 }
 
-func TestDraftContractsExtendTheLiveOne(t *testing.T) {
-	live, err := gen.GetSwagger()
+func TestContractCarriesTheRequestOperations(t *testing.T) {
+	spec, err := gen.GetSwagger()
 	if err != nil {
 		t.Fatal(err)
 	}
-	merged, err := extendSpec([]Contract{{Document: openapi.Staged}})
-	if err != nil {
-		t.Fatal(err)
+	// Requests, quota reads, policy, discovery and issues are served through
+	// NewWithOperations (internal/requestapi), not by this package.
+	var others []string
+	for _, item := range spec.Paths.Map() {
+		for _, operation := range item.Operations() {
+			if !servesOperationID(operation.OperationID) {
+				others = append(others, operation.OperationID)
+			}
+		}
 	}
-	if err := merged.Validate(t.Context()); err != nil {
-		t.Fatal(err)
+	slices.Sort(others)
+	for _, id := range []string{"createUserRequest", "getMyRequestQuota", "discoverTV", "createIssue"} {
+		if _, found := slices.BinarySearch(others, id); !found {
+			t.Errorf("%s is missing or served here; others: %v", id, others)
+		}
 	}
-	// Requests (6), quota reads (2), policy (3), discovery (8) and issues (5).
-	if got, want := merged.Paths.Len(), live.Paths.Len()+24; got != want {
-		t.Fatalf("%d paths, want %d", got, want)
-	}
-	// The staged catalog lists the request event; the published one does not.
-	const staged = "request.fulfilment_failed"
-	eventID := func(doc *openapi3.T) *openapi3.Schema {
-		return doc.Components.Schemas["NotificationEventType"].Value.Properties["id"].Value
-	}
-	if !slices.Contains(eventID(merged).Enum, any(staged)) || slices.Contains(eventID(live).Enum, any(staged)) {
-		t.Fatalf("event enum: staged %v, published %v", eventID(merged).Enum, eventID(live).Enum)
-	}
-	if names := eventID(merged).Extensions["x-enum-varnames"].([]any); len(names) != len(eventID(merged).Enum) ||
-		!slices.Contains(names, any("NotificationEventRequestFulfilmentFailed")) || names[len(names)-1] != "NotificationEventRequestWithdrawn" {
-		t.Fatalf("event varnames: %v", names)
-	}
-	if merged.Components.Schemas["NotificationRequestFulfilmentData"] == nil || live.Components.Schemas["NotificationRequestFulfilmentData"] != nil {
-		t.Fatal("the request event data schema must be staged only")
-	}
-	if _, leaked := merged.Extensions["x-enum-extensions"]; leaked {
-		t.Fatal("the served document repeats the enum extensions")
+	// The notification catalog enum keeps its Go names aligned with its values.
+	event := spec.Components.Schemas["NotificationEventType"].Value.Properties["id"].Value
+	if names := event.Extensions["x-enum-varnames"].([]any); len(names) != len(event.Enum) ||
+		!slices.Contains(event.Enum, any("request.fulfilment_failed")) || names[len(names)-1] != "NotificationEventRequestWithdrawn" {
+		t.Fatalf("event enum %v, varnames %v", event.Enum, names)
 	}
 	// The movie search target keeps its looser ID; a request's needs a catalog ID.
 	item := func(name string) error {
-		return merged.Components.Schemas[name].Value.VisitJSON(map[string]any{"itemId": "movie-1"})
+		return spec.Components.Schemas[name].Value.VisitJSON(map[string]any{"itemId": "movie-1"})
 	}
 	if item("ItemTarget") != nil || item("RequestItemTarget") == nil {
 		t.Fatalf("item targets: %v, %v", item("ItemTarget"), item("RequestItemTarget"))
-	}
-
-	const head = "openapi: 3.1.0\nsecurity: [{session: []}, {bearer: []}, {apiKey: []}]\n"
-	for name, tc := range map[string]struct{ document, want string }{
-		"schema":   {head + "components: {schemas: {ItemTarget: {type: object}}}", `schemas "ItemTarget" is already published`},
-		"alias":    {head + "components: {schemas: {ItemTarget: {$ref: 'first-live.yaml#/components/schemas/Item'}}}", `schemas "ItemTarget" is already published`},
-		"path":     {head + "paths: {/api/v1/searches: {}}", `paths "/api/v1/searches" is already published`},
-		"dangling": {head + "components: {schemas: {Draft: {$ref: 'first-live.yaml#/components/schemas/Missing'}}}", "Missing"},
-		"security": {"openapi: 3.1.0\nsecurity: []", "default security"},
-		"not enum": {head + "x-enum-extensions: {'#/components/schemas/ItemTarget': [{value: x, varname: X}]}", "is not a published enum"},
-		"missing":  {head + "x-enum-extensions: {'#/components/schemas/Missing/properties/id': [{value: x, varname: X}]}", "is not a published enum"},
-		"listed": {head + "x-enum-extensions: {'#/components/schemas/NotificationEventType/properties/id': [{value: job.failed, varname: X}]}",
-			`already lists "job.failed"`},
-		"varname": {head + "x-enum-extensions: {'#/components/schemas/NotificationEventType/properties/id': [{value: x}]}", "a value and a varname"},
-		"empty":   {head + "x-enum-extensions: {'#/components/schemas/NotificationEventType/properties/id': []}", "adds no values"},
-	} {
-		if _, err := extendSpec([]Contract{{Document: []byte(tc.document)}}); err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Errorf("%s: %v", name, err)
-		}
 	}
 }

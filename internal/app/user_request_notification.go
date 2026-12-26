@@ -10,7 +10,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -26,7 +26,7 @@ func fulfilmentNotified(job *rivertype.JobRow) bool {
 // notifyBlockedFulfilment publishes that the running job found its request
 // blocked. The event and the job's record of it commit together, so a crash
 // before River stores the outcome of the run does not repeat the event.
-func (app *App) notifyBlockedFulfilment(ctx context.Context, job *rivertype.JobRow, id int64, reason wire.RequestFulfilmentReason) error {
+func (app *App) notifyBlockedFulfilment(ctx context.Context, job *rivertype.JobRow, id int64, reason gen.RequestFulfilmentReason) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := app.store.CheckAttempt(ctx, tx, job); err != nil {
 			return err
@@ -63,20 +63,20 @@ func (app *App) notifyDiscardedFulfilment(ctx context.Context, tx *store.Tx, job
 	if err != nil {
 		return err
 	}
-	if f := view.fulfilment; *f.Reason != wire.JobDiscarded || *f.JobId != strconv.FormatInt(job.ID, 10) {
+	if f := view.fulfilment; *f.Reason != gen.RequestFulfilmentReasonJobDiscarded || *f.JobId != strconv.FormatInt(job.ID, 10) {
 		return nil
 	}
-	return publishFulfilmentFailure(ctx, tx, row, wire.JobDiscarded)
+	return publishFulfilmentFailure(ctx, tx, row, gen.RequestFulfilmentReasonJobDiscarded)
 }
 
 // publishFulfilmentFailure names the request and the reason code that its
 // readers can see. It holds no title, root, path or error text.
-func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.Intent, reason wire.RequestFulfilmentReason) error {
+func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.Intent, reason gen.RequestFulfilmentReason) error {
 	id, state, severity := strconv.FormatInt(row.ID, 10), reasonState(reason), "warning"
-	if state == wire.Stopped {
+	if state == gen.RequestFulfilmentStopped {
 		severity = "error"
 	}
-	data, err := json.Marshal(wire.NotificationRequestFulfilmentData{RequestId: id, State: state, Reason: reason})
+	data, err := json.Marshal(gen.NotificationRequestFulfilmentData{RequestId: id, State: state, Reason: reason})
 	if err != nil {
 		return err
 	}
@@ -121,17 +121,17 @@ func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, princi
 // payload names the request, its status, media kind and slot.
 func publishRequestEvent(ctx context.Context, tx *store.Tx, kind string, row *ent.Intent, actor string, auto bool) error {
 	id := strconv.FormatInt(row.ID, 10)
-	mediaKind := wire.RequestEventTV
+	mediaKind := gen.RequestEventTV
 	if row.ItemID != nil {
 		movie, err := tx.Catalog.Item.Query().Where(item.IDEQ(*row.ItemID), item.KindEQ(item.KindMovie)).Exist(ctx)
 		if err != nil {
 			return err
 		}
 		if movie {
-			mediaKind = wire.RequestEventMovie
+			mediaKind = gen.RequestEventMovie
 		}
 	}
-	data, err := json.Marshal(wire.NotificationRequestData{RequestId: id, Status: wire.NotificationRequestDataStatus(row.Status),
+	data, err := json.Marshal(gen.NotificationRequestData{RequestId: id, Status: gen.NotificationRequestDataStatus(row.Status),
 		MediaKind: mediaKind, SlotId: row.SlotDefinitionID, AutoApproved: &auto})
 	if err != nil {
 		return err

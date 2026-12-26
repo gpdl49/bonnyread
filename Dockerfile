@@ -44,7 +44,7 @@ ARG TARGETVARIANT
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY api/openapi ./api/openapi
+COPY api ./api
 COPY cmd ./cmd
 COPY internal ./internal
 COPY web/*.go ./web/

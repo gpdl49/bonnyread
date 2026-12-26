@@ -10,7 +10,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/gpdl49/bonnyread/internal/app"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -61,7 +61,7 @@ func testMovieRequestsOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// A requester's request is pending and charges one unit.
 	res := s.send(alice, "POST", "/api/v1/requests", movie("42", ""))
 	pending := s.ok(res, 201)
-	if pending.Status != wire.Pending || pending.QuotaUnits != 1 || pending.MediaKind != wire.UserRequestMediaKindMovie || pending.SearchOnFulfil == nil || !*pending.SearchOnFulfil {
+	if pending.Status != gen.UserRequestStatusPending || pending.QuotaUnits != 1 || pending.MediaKind != gen.UserRequestMediaKindMovie || pending.SearchOnFulfil == nil || !*pending.SearchOnFulfil {
 		t.Fatalf("pending movie request: %+v", pending)
 	}
 	if item, err := pending.Target.AsRequestItemTarget(); err != nil || item.ItemId == "" {
@@ -75,7 +75,7 @@ func testMovieRequestsOverHTTP(t *testing.T, database store.DatabaseConfig) {
 
 	// Approval places, monitors and searches the movie in the same transaction.
 	approved := s.ok(s.act(mod, pending.Id, "approve", res.Header.Get("ETag"), ""), 200)
-	if approved.Status != wire.Approved || approved.FulfilledAt == nil {
+	if approved.Status != gen.UserRequestStatusApproved || approved.FulfilledAt == nil {
 		t.Fatalf("approved movie request: %+v", approved)
 	}
 	if monitored() != 1 || s.count("SELECT COUNT(*) FROM searches") != 1 {
@@ -89,7 +89,7 @@ func testMovieRequestsOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// A member is auto-approved on the default slot; a monitored movie cannot
 	// be requested again by anyone.
 	auto := s.ok(s.send(bob, "POST", "/api/v1/requests", movie("43", `,"searchOnFulfil":false`)), 201)
-	if auto.Status != wire.Approved || auto.FulfilledAt == nil || monitored() != 2 || s.count("SELECT COUNT(*) FROM searches") != 1 {
+	if auto.Status != gen.UserRequestStatusApproved || auto.FulfilledAt == nil || monitored() != 2 || s.count("SELECT COUNT(*) FROM searches") != 1 {
 		t.Fatalf("auto-approved movie request: %+v", auto)
 	}
 	s.fails(s.send(bob, "POST", "/api/v1/requests", movie("42", "")), 409, "already_in_library")
@@ -105,7 +105,7 @@ func testMovieRequestsOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	// An auto_adds exclusion does not block requests.
 	s.exec("UPDATE exclusions SET applies_to = 'auto_adds' WHERE value = '44'")
 	beside := s.send(alice, "POST", "/api/v1/requests", movie("44", ""))
-	if got := s.ok(beside, 201); got.Status != wire.Pending {
+	if got := s.ok(beside, 201); got.Status != gen.UserRequestStatusPending {
 		t.Fatalf("request beside an auto_adds exclusion: %+v", got)
 	}
 	// A catalog exclusion on the item refuses it too.
@@ -188,7 +188,7 @@ func testTVProviderRequestsOverHTTP(t *testing.T, database store.DatabaseConfig)
 	res := s.send(alice, "POST", "/api/v1/requests", tv("tmdb", "77", `,"seasonNumbers":[2]`))
 	season := s.ok(res, 201)
 	target, err := season.Target.AsRequestEntityTarget()
-	if err != nil || season.Status != wire.Pending || season.QuotaUnits != 1 || target.ChildEntityIds == nil || len(*target.ChildEntityIds) != 1 {
+	if err != nil || season.Status != gen.UserRequestStatusPending || season.QuotaUnits != 1 || target.ChildEntityIds == nil || len(*target.ChildEntityIds) != 1 {
 		t.Fatalf("season request: %+v %+v %v", season, target, err)
 	}
 	var series string

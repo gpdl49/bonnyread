@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -28,7 +28,7 @@ import (
 // and season requests run the TV executor with the choices stored on the request.
 // Single-episode requests can no longer be created. A stored one still monitors
 // only its own episode, in an already configured series placement.
-func (app *App) ApproveUserRequest(ctx context.Context, id string, params wire.ApproveUserRequestParams, body *wire.ApproveRequest) (RequestResult, error) {
+func (app *App) ApproveUserRequest(ctx context.Context, id string, params gen.ApproveUserRequestParams, body *gen.ApproveRequest) (RequestResult, error) {
 	const op = "approveUserRequest"
 	var result RequestResult
 	var staleTag string
@@ -238,11 +238,11 @@ func requestFulfilmentProblem(err error) error {
 	case errors.As(err, &p) && p.Status == http.StatusUnprocessableEntity:
 		return problem(409, "conflict", p.Detail)
 	case errors.Is(err, store.ErrTVFollowConflict):
-		return blockFulfilment(wire.MonitoringConflict, "An existing follow of this series or season has a different policy.")
+		return blockFulfilment(gen.RequestFulfilmentReasonMonitoringConflict, "An existing follow of this series or season has a different policy.")
 	case errors.Is(err, store.ErrTVMonitoringRootUnavailable), errors.Is(err, store.ErrTVMonitoringSlotUnavailable),
 		errors.Is(err, store.ErrTVMonitoringProfileUnavailable), errors.Is(err, store.ErrTVMonitoringPathInvalid),
 		errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
-		return blockFulfilment(wire.PlacementInvalid, "The series placement needs a valid root, slot, quality profile and path.")
+		return blockFulfilment(gen.RequestFulfilmentReasonPlacementInvalid, "The series placement needs a valid root, slot, quality profile and path.")
 	default:
 		return err
 	}

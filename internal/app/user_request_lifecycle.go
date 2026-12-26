@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -19,18 +19,18 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
-func (app *App) DeclineUserRequest(ctx context.Context, id string, params wire.DeclineUserRequestParams, body *wire.DeclineRequest) (RequestResult, error) {
+func (app *App) DeclineUserRequest(ctx context.Context, id string, params gen.DeclineUserRequestParams, body *gen.DeclineRequest) (RequestResult, error) {
 	return app.finishUserRequest(ctx, id, params.IdempotencyKey, params.IfMatch, "declineUserRequest", request.Declined, body)
 }
 
-func (app *App) WithdrawUserRequest(ctx context.Context, id string, params wire.WithdrawUserRequestParams) (RequestResult, error) {
+func (app *App) WithdrawUserRequest(ctx context.Context, id string, params gen.WithdrawUserRequestParams) (RequestResult, error) {
 	return app.finishUserRequest(ctx, id, params.IdempotencyKey, params.IfMatch, "withdrawUserRequest", request.Withdrawn, nil)
 }
 
 // Both actions end in immutable terminal states. Store only a receipt; after
 // re-authorizing a replay, reconstruct its representation from the request.
 // This keeps private decline text out of audit and idempotency records.
-func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operation string, next request.Status, body *wire.DeclineRequest) (RequestResult, error) {
+func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operation string, next request.Status, body *gen.DeclineRequest) (RequestResult, error) {
 	var out RequestResult
 	var staleTag string
 	p := requestPrincipal(ctx)

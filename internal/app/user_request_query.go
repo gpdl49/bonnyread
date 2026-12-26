@@ -12,7 +12,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
-	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
@@ -43,16 +43,16 @@ func requestRecordQuery(client *ent.Client) *ent.IntentQuery {
 	})
 }
 
-func requestResource(row *ent.Intent) (wire.UserRequest, error) {
-	out := wire.UserRequest{Id: strconv.FormatInt(row.ID, 10), RequestedBy: requesterOf(row), SlotId: row.SlotDefinitionID,
-		IncludeSpecials: row.IncludeSpecials, MediaKind: wire.UserRequestMediaKind(row.Edges.SlotDefinition.MediaKind), Status: wire.UserRequestStatus(row.Status),
+func requestResource(row *ent.Intent) (gen.UserRequest, error) {
+	out := gen.UserRequest{Id: strconv.FormatInt(row.ID, 10), RequestedBy: requesterOf(row), SlotId: row.SlotDefinitionID,
+		IncludeSpecials: row.IncludeSpecials, MediaKind: gen.UserRequestMediaKind(row.Edges.SlotDefinition.MediaKind), Status: gen.UserRequestStatus(row.Status),
 		QuotaUnits: int64(row.QuotaUnits), CreatedAt: row.CreatedAt.UTC(), DecidedAt: row.DecidedAt, DecidedBy: row.DecidedBy, DeclineReason: row.DeclineReason,
-		Preset: (*wire.RequestPreset)(row.Preset), SearchOnFulfil: &row.SearchOnFulfil, IgnoreQuota: &row.IgnoreQuota, FulfilledAt: row.FulfilledAt, WithdrawnAt: row.WithdrawnAt, WithdrawnBy: row.WithdrawnBy}
+		Preset: (*gen.RequestPreset)(row.Preset), SearchOnFulfil: &row.SearchOnFulfil, IgnoreQuota: &row.IgnoreQuota, FulfilledAt: row.FulfilledAt, WithdrawnAt: row.WithdrawnAt, WithdrawnBy: row.WithdrawnBy}
 	if row.ItemID != nil {
-		err := out.Target.FromRequestItemTarget(wire.RequestItemTarget{ItemId: strconv.FormatInt(*row.ItemID, 10)})
+		err := out.Target.FromRequestItemTarget(gen.RequestItemTarget{ItemId: strconv.FormatInt(*row.ItemID, 10)})
 		return out, err
 	}
-	target := wire.RequestEntityTarget{EntityId: strconv.FormatInt(*row.EntityID, 10)}
+	target := gen.RequestEntityTarget{EntityId: strconv.FormatInt(*row.EntityID, 10)}
 	if len(row.Edges.Scope) > 0 {
 		ids := make([]string, 0, len(row.Edges.Scope))
 		for _, child := range row.Edges.Scope {
@@ -100,7 +100,7 @@ func requestTarget(ctx context.Context, client *ent.Client, postgres bool, row *
 // RequestResult carries the version for 200, 304 and 412. Only successful
 // resource responses have a body.
 type RequestResult struct {
-	Body        *wire.UserRequest
+	Body        *gen.UserRequest
 	ETag        string
 	NotModified bool
 	Replayed    bool
@@ -126,7 +126,7 @@ func requestTagMatches(header, tag string, weak bool) bool {
 	return false
 }
 
-func (app *App) GetUserRequest(ctx context.Context, id string, params wire.GetUserRequestParams) (RequestResult, error) {
+func (app *App) GetUserRequest(ctx context.Context, id string, params gen.GetUserRequestParams) (RequestResult, error) {
 	var out RequestResult
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		row, target, err := requestRow(ctx, tx, id)
@@ -209,24 +209,24 @@ func requestListPredicate(p httpapi.Principal, scope httpapi.Scope) (string, []a
 	return "(" + strings.Join(terms, " OR ") + ")", args
 }
 
-func (app *App) ListUserRequests(ctx context.Context, params wire.ListUserRequestsParams) (wire.RequestPage, error) {
+func (app *App) ListUserRequests(ctx context.Context, params gen.ListUserRequestsParams) (gen.RequestPage, error) {
 	p := requestPrincipal(ctx)
 	scope, err := httpapi.RequestReadScope(p)
 	if err != nil {
-		return wire.RequestPage{}, app.recordRequestDenied(ctx, "listUserRequests", err)
+		return gen.RequestPage{}, app.recordRequestDenied(ctx, "listUserRequests", err)
 	}
 	limit := 50
 	if params.Limit != nil {
 		limit = *params.Limit
 	}
 	if limit < 1 || limit > 500 || (params.Include != nil && *params.Include != "totalCount") {
-		return wire.RequestPage{}, problem(400, "validation_failed", "Invalid request list parameters.")
+		return gen.RequestPage{}, problem(400, "validation_failed", "Invalid request list parameters.")
 	}
 	filter, args := requestListPredicate(p, scope)
 	query := requestFrom + "WHERE r.origin = 'user_request' AND " + filter
 	binding, err := json.Marshal([]any{"requests/id", p.UserID, filter, args})
 	if err != nil {
-		return wire.RequestPage{}, err
+		return gen.RequestPage{}, err
 	}
 	prefix := tokenHash(string(binding)) + "/"
 	var after int64
@@ -235,11 +235,11 @@ func (app *App) ListUserRequests(ctx context.Context, params wire.ListUserReques
 		position, ok := strings.CutPrefix(string(raw), prefix)
 		id, parseErr := strconv.ParseInt(position, 10, 64)
 		if err != nil || !ok || parseErr != nil || id <= 0 || strconv.FormatInt(id, 10) != position {
-			return wire.RequestPage{}, problem(400, "cursor_mismatch", "Cursor does not match this request list.")
+			return gen.RequestPage{}, problem(400, "cursor_mismatch", "Cursor does not match this request list.")
 		}
 		after = id
 	}
-	page := wire.RequestPage{Items: []wire.UserRequest{}, NextCursor: nullable.NewNullNullable[string]()}
+	page := gen.RequestPage{Items: []gen.UserRequest{}, NextCursor: nullable.NewNullNullable[string]()}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
 		if params.Include != nil {
 			var count int
@@ -291,7 +291,7 @@ func (app *App) ListUserRequests(ctx context.Context, params wire.ListUserReques
 		return nil
 	})
 	if err != nil {
-		return wire.RequestPage{}, err
+		return gen.RequestPage{}, err
 	}
 	return page, nil
 }
