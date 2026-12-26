@@ -135,7 +135,7 @@ Cases use the golden case format above, with at most 64 cases per definition. Be
 
 Each definition's `Fixtures` result holds case counts, failures by one-based case and fixed code, and `Render` counts. Render failures carry the case, source line, column and fixed code. The top-level `Recorded` summary counts definitions in the verified tree as `Covered`, `Passed`, `Missing`, `Invalid` (malformed, absent or empty case list, or over the case limit), `Stale` (`pin-tree`, `pin-definition` or `pin-blob`) and `Rejected` (YAML decoding failed). It also has case and template totals and `FailuresByKind`. `Passed` also requires every brace candidate of the definition to compile. `.json` files that name no YAML definition are counted in `UnknownFixtures` without their names. Reports contain definition filenames, counts, source coordinates and fixed codes, never fixture values, URLs, bodies or decoder messages. Output is deterministic for a given pair of trees. Exit status is 1 if any definition is missing, invalid, stale, rejected or failing, or if an unknown fixture exists.
 
-The committed `testdata/recorded` directory (tree `388bf179e18226a6180545ec1e2a3a1c4149c656`) holds synthetic fixtures for the two project-authored golden definitions, built from `cases.json`. All five cases pass and all 11 compiled templates render. The report SHA-256 with `-validate` is `1c6d3cd5ff119b3ea022aa199e96eb8a4372d9901ea10866f2e9ba2071a3ce76`. No responses have been recorded from any indexer, so recorded coverage of the pinned Prowlarr feed is unmeasured. Run against that feed now, every decoded definition would be reported missing. The extractor limits above still apply. Definitions whose search path is XML, or which use selectors outside the HTML subset, row or field-name modifiers outside the subset below, size or date values outside the subsets below, or preprocessing, fail with fixed `unsupported-*` codes even when a fixture is supplied. The lane reads a supplied search response, so login and download blocks are not exercised. [Recorded extraction blockers](#recorded-extraction-blockers) lists these failures per definition without fixtures. E1.2 and ACQ-035 remain open until reviewed recordings exist and CI runs this lane.
+The committed `testdata/recorded` directory (tree `388bf179e18226a6180545ec1e2a3a1c4149c656`) holds synthetic fixtures for the two project-authored golden definitions, built from `cases.json`. All five cases pass and all 11 compiled templates render. The report SHA-256 with `-validate` is `1c6d3cd5ff119b3ea022aa199e96eb8a4372d9901ea10866f2e9ba2071a3ce76`. No responses have been recorded from any indexer, so recorded coverage of the pinned Prowlarr feed is unmeasured. Run against that feed now, every decoded definition would be reported missing. The extractor limits above still apply. Definitions which use selectors outside the HTML subset, row or field-name modifiers outside the subset below, size or date values outside the subsets below, or preprocessing, fail with fixed `unsupported-*` codes even when a fixture is supplied. The lane reads a supplied search response, so login and download blocks are not exercised. [Recorded extraction blockers](#recorded-extraction-blockers) lists these failures per definition without fixtures. E1.2 and ACQ-035 remain open until reviewed recordings exist and CI runs this lane.
 
 ## Row filters and selector modifiers
 
@@ -545,3 +545,27 @@ for lane in selectors:217b56993db478aa9bcd67c36ec71b9086c6a1a9 jsonfilters:247c6
       -dir "$d/definitions" -tree $parts[2] -validate -fixtures "$d/cases.json"
 end
 ```
+
+## XML responses, `categorydesc`, `magnet` and `noResultsMessage`
+
+The extractor now accepts:
+
+- `response.type: xml`. The body is parsed as XML and rows and fields are selected with the HTML selector subset. Element and attribute names are case-sensitive and named by their local name, so `torznab:attr` is selected as `attr`. A declared charset is honoured when the definition names no other encoding. Malformed XML fails with `response-xml`.
+- `response.noResultsMessage`: a body containing the message, or a blank body when the message is empty, yields no Releases.
+- `categorydesc`, mapped through the `desc` of `caps.categorymappings`, ignoring case. The golden lanes have no category map, so it assigns nothing there.
+- `magnet`, and a magnet link in `download`. A public definition with only an `infohash` gets a magnet built from it.
+
+Search paths are also rendered with every substituted value URL-encoded in the site encoding.
+
+Pinned `-blockers` report, before (`b5076f4`) and after:
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| `Ready` definitions | 435 | 504 |
+| XML definitions `Ready` | 0 of 21 | 20 of 21 |
+| Total blockers | 148 | 66 |
+| Definitions with response blockers | 25 | 0 |
+| Definitions with release field blockers (`unsupported-fields`) | 54 | 0 |
+| Definitions with selector blockers | 46 | 47 |
+
+The four `other` response blockers were `noResultsMessage`. The extra selector blocker is in an XML definition whose response blocker had hidden it. Remaining labels, as distinct definitions: templated selectors 45, `dateheaders` rows 3, unsupported selector syntax 2, search paths 2 and the `append` field-name modifier 1. The blocker report SHA-256 is `01458e01af9b7a11e626c223c4df79bb39b405afe6309aafadec3d7bd040c437`. The compile and render report hashes are unchanged. `Ready` remains a static result, and recorded coverage of the pinned feed is still zero.
