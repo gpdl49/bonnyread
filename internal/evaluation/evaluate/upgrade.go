@@ -122,3 +122,13 @@ func (c *Compiled) Wanted(ctx context.Context, target Target) bool {
 	}
 	return files == 0
 }
+
+// HolderCutoff reports which cutoff a file holder has not met: the quality
+// cutoff, and the custom-format score cutoff (EVL-065). The backlog search
+// queue keeps the two apart (05-downloads.md DLD-113 cutoff_unmet and
+// cf_below_cutoff), per file.
+func (c *Compiled) HolderCutoff(ctx context.Context, holder Incumbent) (quality, format bool) {
+	facts := holder.Facts
+	score, _ := c.score(ctx, &facts)
+	return c.QualityCutoffNotMet(holder.Quality, nil), c.FormatCutoffNotMet(score)
+}
