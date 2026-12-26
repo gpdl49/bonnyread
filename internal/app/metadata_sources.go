@@ -5,15 +5,18 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/credentials"
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
+	"github.com/gpdl49/bonnyread/internal/metadata/cooldown"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
+	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
@@ -49,12 +52,21 @@ type metadataValidator func(ctx context.Context) (metadataCheck, error)
 
 // setupMetadata builds the metadata source clients over the catalog's
 // credential store and registers their credential tests.
-func (app *App) setupMetadata(config Config) error {
+func (app *App) setupMetadata(ctx context.Context, config Config) error {
 	resolver := app.Credentials()
+	app.metadataGates = map[metadata.SourceID]*cooldown.Gate{}
+	for _, source := range []metadata.SourceID{tvdb.SourceID, tmdb.SourceID} {
+		app.metadataGates[source] = &cooldown.Gate{Limiter: app.rateLimiter, Source: source, Now: app.clock,
+			OnCooldown: func(source metadata.SourceID, _ time.Duration) { metrics.ObserveMetadataCooldown(string(source)) }}
+		if err := app.metadataGates[source].Register(ctx); err != nil {
+			return err
+		}
+	}
 	client, err := tvdb.New(tvdb.Config{
 		Origin:      config.TVDBOrigin,
 		Credentials: tvdbCredentials(resolver),
 		Tokens:      resolver.TVDBTokens(),
+		Gate:        app.metadataGates[tvdb.SourceID],
 	})
 	if err != nil {
 		return err
@@ -68,7 +80,8 @@ func (app *App) setupMetadata(config Config) error {
 	if err != nil {
 		return err
 	}
-	movies, err := tmdb.New(tmdb.Config{Origin: config.TMDbOrigin, Credentials: tmdbCredentials(resolver)})
+	movies, err := tmdb.New(tmdb.Config{Origin: config.TMDbOrigin, Credentials: tmdbCredentials(resolver),
+		Gate: app.metadataGates[tmdb.SourceID]})
 	if err != nil {
 		return err
 	}
@@ -236,7 +249,9 @@ func originBody(origin credentials.Origin) gen.MetadataCredentialOrigin {
 // metadataSourceCheck raises metadata.source_degraded while the stored
 // verdict for a source's credential in use is invalid (MET-091, MET-098).
 // Replacing the key or PIN resets the verdict, and a passing test replaces
-// it, either of which resolves the issue.
+// it, either of which resolves the issue. It also raises the issue, with
+// reason cooldown, while a source cools down for longer than an hour
+// (MET-083, MET-098); the issue resolves when the cooldown ends.
 type metadataSourceCheck struct{ app *App }
 
 func (metadataSourceCheck) ID() string              { return metadataHealthCheckID }
@@ -260,5 +275,23 @@ func (check metadataSourceCheck) Run(ctx context.Context) ([]health.Issue, error
 		issues = append(issues, health.Issue{Code: codeSourceDegraded, Severity: health.SeverityError, Subject: string(source),
 			Args: map[string]any{"source": string(source), "reason": "auth_failed", "origin": string(originBody(status.Origin))}})
 	}
+	for _, source := range []metadata.SourceID{tvdb.SourceID, tmdb.SourceID} {
+		gate := check.app.metadataGates[source]
+		if gate == nil || slices.ContainsFunc(issues, func(issue health.Issue) bool { return issue.Subject == string(source) }) {
+			continue
+		}
+		left, reason, err := gate.CoolingDown(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if left > longCooldown {
+			issues = append(issues, health.Issue{Code: codeSourceDegraded, Severity: health.SeverityWarning, Subject: string(source),
+				Args: map[string]any{"source": string(source), "reason": "cooldown", "detail": reason,
+					"until": check.app.now().Add(left).UTC().Format(time.RFC3339)}})
+		}
+	}
 	return issues, nil
 }
+
+// longCooldown is the cooldown length that marks a source degraded (MET-098).
+const longCooldown = time.Hour

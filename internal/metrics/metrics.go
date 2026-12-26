@@ -55,6 +55,7 @@ func NewProcess() *Process {
 	registerRegexMetrics(p.registry)
 	p.evaluationRejections, p.evaluationSelectionFallback = registerEvaluationMetrics(p.registry)
 	registerHousekeepingMetrics(p.registry)
+	registerMetadataMetrics(p.registry)
 	p.irc = registerIRCMetrics(p.registry)
 	p.profiles = registerProfileMetrics(p.registry)
 	return p

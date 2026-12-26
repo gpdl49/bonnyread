@@ -36,12 +36,16 @@ type Config struct {
 	RequestsPerSecond int
 	// ConfigurationTTL defaults to 24 hours and is capped at the hard max age.
 	ConfigurationTTL time.Duration
+	// Gate, when set, holds requests while TMDb cools down and records the
+	// cooldowns its responses ask for (MET-083).
+	Gate metadata.Gate
 }
 
 type Client struct {
 	origin      string
 	http        *httpx.Client
 	credentials CredentialFunc
+	gate        metadata.Gate
 	now         func() time.Time
 
 	configTTL  time.Duration
@@ -89,6 +93,7 @@ func New(config Config) (*Client, error) {
 		origin:      u.Scheme + "://" + u.Host,
 		http:        client,
 		credentials: config.Credentials,
+		gate:        config.Gate,
 		now:         time.Now,
 		configTTL:   min(ttl, hardMaxAge),
 		configGate:  make(chan struct{}, 1),
@@ -134,6 +139,11 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, validat
 
 // send performs one authenticated GET with the given token.
 func (c *Client) send(ctx context.Context, token, path string, query url.Values, validators metadata.Validators, dst any) (metadata.FetchResult, error) {
+	if c.gate != nil {
+		if err := c.gate.Admit(ctx); err != nil {
+			return metadata.FetchResult{}, err
+		}
+	}
 	target := c.origin + "/3" + path
 	if len(query) != 0 {
 		target += "?" + query.Encode()
@@ -155,6 +165,7 @@ func (c *Client) send(ctx context.Context, token, path string, query url.Values,
 		return metadata.FetchResult{}, err
 	}
 	defer res.Body.Close()
+	throttle(ctx, c.gate, res, c.now())
 
 	result := metadata.FetchResult{Validators: metadata.Validators{
 		ETag:         res.Header.Get("ETag"),
@@ -194,6 +205,23 @@ func (c *Client) statusError(status int, retryAfter string) error {
 		return &metadata.ThrottledError{RetryAfter: retryDelay(retryAfter, c.now())}
 	}
 	return fmt.Errorf("TMDb returned HTTP %d", status)
+}
+
+// throttle records the cooldown a 429 or 503, or any Retry-After, asks for
+// (MET-083).
+func throttle(ctx context.Context, gate metadata.Gate, res *http.Response, now time.Time) {
+	if gate == nil {
+		return
+	}
+	wait := retryDelay(res.Header.Get("Retry-After"), now)
+	switch {
+	case res.StatusCode == http.StatusTooManyRequests:
+		gate.Throttled(ctx, wait, "HTTP 429")
+	case res.StatusCode == http.StatusServiceUnavailable:
+		gate.Throttled(ctx, wait, "HTTP 503")
+	case wait > 0:
+		gate.Throttled(ctx, wait, "Retry-After")
+	}
 }
 
 func retryDelay(value string, now time.Time) time.Duration {

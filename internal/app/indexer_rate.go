@@ -47,7 +47,8 @@ func (app *App) rateLimiter() *ratelimit.Limiter {
 	defer app.limits.mu.Unlock()
 	if db := app.store.State.DB; app.limits.db != db {
 		app.limits.db, app.limits.limiter = db, ratelimit.New(db)
-		app.limits.limiter.Now = app.now
+		// app.clock reads app.now on each call: tests replace it after Open.
+		app.limits.limiter.Now = app.clock
 	}
 	return app.limits.limiter
 }
