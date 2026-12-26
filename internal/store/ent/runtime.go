@@ -32,7 +32,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
@@ -55,10 +54,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -828,28 +825,6 @@ func init() {
 	externalidDescMergedIntoValue := externalidFields[7].Descriptor()
 	// externalid.MergedIntoValueValidator is a validator for the "merged_into_value" field. It is called by the builders before save.
 	externalid.MergedIntoValueValidator = externalidDescMergedIntoValue.Validators[0].(func(string) error)
-	extrafileFields := schema.ExtraFile{}.Fields()
-	_ = extrafileFields
-	// extrafileDescMediaFileID is the schema descriptor for media_file_id field.
-	extrafileDescMediaFileID := extrafileFields[0].Descriptor()
-	// extrafile.MediaFileIDValidator is a validator for the "media_file_id" field. It is called by the builders before save.
-	extrafile.MediaFileIDValidator = extrafileDescMediaFileID.Validators[0].(func(int) error)
-	// extrafileDescPath is the schema descriptor for path field.
-	extrafileDescPath := extrafileFields[1].Descriptor()
-	// extrafile.PathValidator is a validator for the "path" field. It is called by the builders before save.
-	extrafile.PathValidator = extrafileDescPath.Validators[0].(func(string) error)
-	// extrafileDescLanguage is the schema descriptor for language field.
-	extrafileDescLanguage := extrafileFields[4].Descriptor()
-	// extrafile.DefaultLanguage holds the default value on creation for the language field.
-	extrafile.DefaultLanguage = extrafileDescLanguage.Default.(string)
-	// extrafileDescForced is the schema descriptor for forced field.
-	extrafileDescForced := extrafileFields[5].Descriptor()
-	// extrafile.DefaultForced holds the default value on creation for the forced field.
-	extrafile.DefaultForced = extrafileDescForced.Default.(bool)
-	// extrafileDescHearingImpaired is the schema descriptor for hearing_impaired field.
-	extrafileDescHearingImpaired := extrafileFields[6].Descriptor()
-	// extrafile.DefaultHearingImpaired holds the default value on creation for the hearing_impaired field.
-	extrafile.DefaultHearingImpaired = extrafileDescHearingImpaired.Default.(bool)
 	followFields := schema.Follow{}.Fields()
 	_ = followFields
 	// followDescCreatedAt is the schema descriptor for created_at field.
@@ -1478,32 +1453,6 @@ func init() {
 	loginthrottleDescID := loginthrottleFields[0].Descriptor()
 	// loginthrottle.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	loginthrottle.IDValidator = loginthrottleDescID.Validators[0].(func(string) error)
-	mediafileFields := schema.MediaFile{}.Fields()
-	_ = mediafileFields
-	// mediafileDescMovieID is the schema descriptor for movie_id field.
-	mediafileDescMovieID := mediafileFields[0].Descriptor()
-	// mediafile.MovieIDValidator is a validator for the "movie_id" field. It is called by the builders before save.
-	mediafile.MovieIDValidator = mediafileDescMovieID.Validators[0].(func(int) error)
-	// mediafileDescPath is the schema descriptor for path field.
-	mediafileDescPath := mediafileFields[1].Descriptor()
-	// mediafile.PathValidator is a validator for the "path" field. It is called by the builders before save.
-	mediafile.PathValidator = mediafileDescPath.Validators[0].(func(string) error)
-	// mediafileDescRootID is the schema descriptor for root_id field.
-	mediafileDescRootID := mediafileFields[2].Descriptor()
-	// mediafile.DefaultRootID holds the default value on creation for the root_id field.
-	mediafile.DefaultRootID = mediafileDescRootID.Default.(string)
-	// mediafileDescSizeBytes is the schema descriptor for size_bytes field.
-	mediafileDescSizeBytes := mediafileFields[6].Descriptor()
-	// mediafile.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
-	mediafile.SizeBytesValidator = mediafileDescSizeBytes.Validators[0].(func(int64) error)
-	// mediafileDescMtimeNs is the schema descriptor for mtime_ns field.
-	mediafileDescMtimeNs := mediafileFields[10].Descriptor()
-	// mediafile.DefaultMtimeNs holds the default value on creation for the mtime_ns field.
-	mediafile.DefaultMtimeNs = mediafileDescMtimeNs.Default.(int64)
-	// mediafileDescQuality is the schema descriptor for quality field.
-	mediafileDescQuality := mediafileFields[11].Descriptor()
-	// mediafile.DefaultQuality holds the default value on creation for the quality field.
-	mediafile.DefaultQuality = mediafileDescQuality.Default.(string)
 	metadatadocFields := schema.MetadataDoc{}.Fields()
 	_ = metadatadocFields
 	// metadatadocDescCreatedAt is the schema descriptor for created_at field.
@@ -1578,46 +1527,6 @@ func init() {
 	metadatarefresh.DefaultFailures = metadatarefreshDescFailures.Default.(int)
 	// metadatarefresh.FailuresValidator is a validator for the "failures" field. It is called by the builders before save.
 	metadatarefresh.FailuresValidator = metadatarefreshDescFailures.Validators[0].(func(int) error)
-	movieFields := schema.Movie{}.Fields()
-	_ = movieFields
-	// movieDescMetadataID is the schema descriptor for metadata_id field.
-	movieDescMetadataID := movieFields[1].Descriptor()
-	// movie.MetadataIDValidator is a validator for the "metadata_id" field. It is called by the builders before save.
-	movie.MetadataIDValidator = func() func(string) error {
-		validators := movieDescMetadataID.Validators
-		fns := [...]func(string) error{
-			validators[0].(func(string) error),
-			validators[1].(func(string) error),
-		}
-		return func(metadata_id string) error {
-			for _, fn := range fns {
-				if err := fn(metadata_id); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-	}()
-	// movieDescTitle is the schema descriptor for title field.
-	movieDescTitle := movieFields[2].Descriptor()
-	// movie.TitleValidator is a validator for the "title" field. It is called by the builders before save.
-	movie.TitleValidator = movieDescTitle.Validators[0].(func(string) error)
-	// movieDescYear is the schema descriptor for year field.
-	movieDescYear := movieFields[3].Descriptor()
-	// movie.YearValidator is a validator for the "year" field. It is called by the builders before save.
-	movie.YearValidator = movieDescYear.Validators[0].(func(int) error)
-	// movieDescRuntimeMinutes is the schema descriptor for runtime_minutes field.
-	movieDescRuntimeMinutes := movieFields[4].Descriptor()
-	// movie.RuntimeMinutesValidator is a validator for the "runtime_minutes" field. It is called by the builders before save.
-	movie.RuntimeMinutesValidator = movieDescRuntimeMinutes.Validators[0].(func(int) error)
-	// movieDescSlot is the schema descriptor for slot field.
-	movieDescSlot := movieFields[5].Descriptor()
-	// movie.SlotValidator is a validator for the "slot" field. It is called by the builders before save.
-	movie.SlotValidator = movieDescSlot.Validators[0].(func(string) error)
-	// movieDescSlotPath is the schema descriptor for slot_path field.
-	movieDescSlotPath := movieFields[6].Descriptor()
-	// movie.SlotPathValidator is a validator for the "slot_path" field. It is called by the builders before save.
-	movie.SlotPathValidator = movieDescSlotPath.Validators[0].(func(string) error)
 	namingschemeFields := schema.NamingScheme{}.Fields()
 	_ = namingschemeFields
 	// namingschemeDescName is the schema descriptor for name field.

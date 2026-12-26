@@ -16,6 +16,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
@@ -219,7 +220,7 @@ func replayConformanceJob(ctx context.Context, db *Store, job, staleJob *river.J
 }
 
 func writeConformanceReplay(ctx context.Context, tx *Tx, target string) error {
-	if err := tx.Catalog.Movie.Create().SetMetadataID(target).SetTitle("Restart fixture").SetYear(2026).SetSlot("test").Exec(ctx); err != nil {
+	if err := tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle("Restart fixture " + target).SetCleanTitle(target).SetSortKey(0).Exec(ctx); err != nil {
 		return err
 	}
 	return tx.Publish(ctx, "movies", "movie.created", target)

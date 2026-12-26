@@ -11,8 +11,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
@@ -171,7 +171,7 @@ func rootsInScope(ctx context.Context, client *ent.Client, scope httpapi.Scope) 
 
 // movieScopeFilter is ScopeFilter as a movie query predicate (IAM-060). It
 // returns nil when every movie is in scope and none=true when no movie is.
-func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Scope) (filter predicate.Movie, none bool, err error) {
+func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Scope) (filter predicate.Item, none bool, err error) {
 	all, roots, err := rootsInScope(ctx, client, scope)
 	if err != nil || all {
 		return nil, false, err
@@ -187,7 +187,7 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 	for _, file := range files {
 		ids = append(ids, file.ItemID)
 	}
-	filters := []predicate.Movie{movie.ItemIDIn(ids...)}
+	filters := []predicate.Item{item.IDIn(ids...)}
 	root, err := defaultMovieRoot(ctx, client)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, false, err
@@ -198,10 +198,10 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 			return nil, false, err
 		}
 		if monitored != nil {
-			filters = append(filters, movie.ItemIDEQ(monitored.ID))
+			filters = append(filters, item.IDEQ(monitored.ID))
 		}
 	}
-	return movie.Or(filters...), false, nil
+	return item.Or(filters...), false, nil
 }
 
 // moviesInScope returns the ids of movies in the request principal's scope
@@ -215,9 +215,9 @@ func moviesInScope(ctx context.Context, client *ent.Client, permission string) (
 	if none {
 		return false, ids, nil
 	}
-	list, err := client.Movie.Query().Where(filter, movie.ItemIDNotNil()).All(ctx)
+	list, err := store.Movies(ctx, client, filter)
 	for _, row := range list {
-		ids[*row.ItemID] = true
+		ids[row.ID] = true
 	}
 	return false, ids, err
 }

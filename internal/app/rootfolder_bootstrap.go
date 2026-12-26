@@ -55,11 +55,6 @@ func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 	if err := app.ensureTVRequestSlot(ctx); err != nil {
 		return fmt.Errorf("choose the default TV request slot: %w", err)
 	}
-	// D20, RDM-005: keep the unified movie catalog in step with the legacy
-	// movie rows, including rows an N-1 binary wrote during a rolling upgrade.
-	if err := app.store.ProjectMovies(ctx); err != nil {
-		return fmt.Errorf("project movies onto the catalog: %w", err)
-	}
 	rows, err := app.store.Catalog.RootFolder.Query().All(ctx)
 	if err != nil {
 		return err
@@ -109,9 +104,6 @@ func (app *App) bootstrapRootFolders(ctx context.Context, config Config) error {
 			if err := bootstrapAdoptionRoot(ctx, tx, path); err != nil {
 				return err
 			}
-		}
-		if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "UPDATE media_files SET root_id = ? WHERE root_id = ''"), legacyLibraryRootID); err != nil {
-			return err
 		}
 		if err := tx.Catalog.RootFolderBootstrap.Create().SetID(rootFolderBootstrapID).Exec(ctx); err != nil {
 			return err

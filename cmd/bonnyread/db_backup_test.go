@@ -7,8 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 )
 
 func TestDatabaseExportImportCommand(t *testing.T) {
@@ -21,10 +24,7 @@ func TestDatabaseExportImportCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := catalog.Catalog.Movie.Create().SetMetadataID("local-test:7").SetTitle("Local fixture").SetYear(2026).SetSlot("1080p").Exec(ctx); err != nil {
-		catalog.Close()
-		t.Fatal(err)
-	}
+	createFixtureMovie(t, catalog, "Local fixture")
 	if err := catalog.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +50,26 @@ func TestDatabaseExportImportCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restored.Close()
-	movie, err := restored.Catalog.Movie.Query().Only(ctx)
-	if err != nil || movie.Title != "Local fixture" {
-		t.Fatalf("imported movie = %+v (%v)", movie, err)
+	movies, err := store.AllMovies(ctx, restored.Catalog)
+	if err != nil || len(movies) != 1 || movies[0].Title != "Local fixture" {
+		t.Fatalf("imported movies = %+v (%v)", movies, err)
 	}
+}
+
+// createFixtureMovie adds a movie root folder and the monitored movie.
+func createFixtureMovie(t *testing.T, catalog *store.Store, title string) *store.Movie {
+	t.Helper()
+	ctx := t.Context()
+	if err := catalog.Catalog.RootFolder.Create().SetID("movies").SetPath(t.TempDir()).SetMediaKind(rootfolder.MediaKindMovie).
+		SetMarker(uuid.New()).SetDefaultImport(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var movie *store.Movie
+	if err := catalog.Transact(ctx, func(tx *store.Tx) (err error) {
+		movie, err = store.CreateMovie(ctx, tx, store.MovieInput{Title: title, Year: 2026, Slot: "1080p"})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return movie
 }

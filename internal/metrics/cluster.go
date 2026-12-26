@@ -141,7 +141,7 @@ func LoadSnapshot(ctx context.Context, catalog *ent.Client, db *sql.DB, now time
 		OldestAvailable: map[string]time.Duration{}, HealthIssues: map[HealthKey]int{},
 	}
 	var err error
-	if s.Movies, err = catalog.Movie.Query().Count(ctx); err != nil {
+	if s.Movies, err = store.MovieCount(ctx, catalog); err != nil {
 		return s, err
 	}
 	if s.MediaFiles, err = catalog.CatalogFile.Query().Count(ctx); err != nil {

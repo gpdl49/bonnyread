@@ -88,9 +88,6 @@ func TestCompleteTVImport(t *testing.T) {
 		if other := db.Catalog.ItemSlot.GetX(ctx, db.second.ID); other.Coverage != itemslot.CoverageNone || other.Version != db.second.Version {
 			t.Errorf("another episode changed: %+v", other)
 		}
-		if count := db.Catalog.MediaFile.Query().CountX(ctx); count != 0 {
-			t.Errorf("a TV import wrote %d legacy movie files", count)
-		}
 
 		if _, _, err := db.completeImport(ctx, row.ID, row.Version); !errors.Is(err, ErrTVDownloadStale) {
 			t.Errorf("repeat with the old version: %v", err)

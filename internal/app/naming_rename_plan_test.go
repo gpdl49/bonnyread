@@ -12,6 +12,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -21,17 +22,11 @@ func TestNamingRenamePlan(t *testing.T) {
 	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
 	ctx := t.Context()
 	const title = "Café Harbor"
-	item, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:rename-plan").SetTitle(title).SetYear(2024).SetSlot(Slot).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	adopted, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:adopted").SetTitle(title).
-		SetYear(2024).SetSlot(Slot).SetSlotPath("Archive").Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	item := newTestMovie(t, core.store, store.MovieInput{Title: title, Year: 2024})
 	core.store.Catalog.RootFolder.Create().SetID("read-only-root").SetPath(t.TempDir()).SetMediaKind(rootfolder.MediaKindMovie).
 		SetMarker(uuid.New()).SetReadOnly(true).ExecX(ctx)
+	adopted := newTestMovie(t, core.store, store.MovieInput{Title: title, Year: 2024,
+		Placement: &store.MoviePlacement{RootID: "read-only-root", Folder: "Archive"}})
 	addTestMovieFile(t, core.store, adopted.ID, "read-only-root", "Archive/External.mkv", 1, catalogfile.SourceLibraryImport)
 	library, err := defaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
@@ -147,7 +142,7 @@ func TestNamingRenamePlan(t *testing.T) {
 	}
 	for _, entry := range bad.Entries {
 		wantReason := gen.InvalidScheme
-		if entry.MovieId == adopted.ID {
+		if int64(entry.MovieId) == adopted.ID {
 			wantReason = gen.AdoptedReadOnly
 		}
 		if entry.Status != gen.Blocked || entry.Reason == nil || *entry.Reason != wantReason || entry.ProposedPath != "" {

@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 )
 
 type interruptedPlacement struct {
@@ -120,24 +121,23 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 		t.Fatal(err)
 	}
 	err = app.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:lantern-harbor").SetTitle(fixture.MovieTitle).
-			SetYear(fixture.MovieYear).SetSlot(Slot).Save(ctx)
+		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: fixture.MovieTitle, Year: fixture.MovieYear, Slot: Slot})
 		if err != nil {
 			return err
 		}
-		effect, err = work.planImport(ctx, tx, viewOf(t, tx.Catalog, movie), fixture.AcceptedTitle, effect)
+		effect, err = work.planImport(ctx, tx, movie, fixture.AcceptedTitle, effect)
 		if err != nil {
 			return err
 		}
 		err = tx.Catalog.Download.Create().SetID(marker).SetPhase(download.PhaseImporting).
-			SetItemID(testMovieItem(t, tx, movie.ID)).SetReleaseTitle(fixture.AcceptedTitle).SetReleaseID(fixture.AcceptedGUID).
+			SetItemID(movie.ID).SetReleaseTitle(fixture.AcceptedTitle).SetReleaseID(fixture.AcceptedGUID).
 			SetClientID("NZB-test").SetAddIntent(true).SetNzbURL("http://127.0.0.1:1/example").
 			SetLibraryPath(effect.Destination).SetSourcePath(effect.Source).
 			SetSha256(effect.Fingerprint.SHA256).SetSizeBytes(effect.Fingerprint.Size).Exec(ctx)
 		if err != nil {
 			return err
 		}
-		_, err = app.enqueue(ctx, tx, workArgs{Action: "import", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
+		_, err = app.enqueue(ctx, tx, workArgs{Action: "import", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	})
 	if err != nil {
@@ -183,7 +183,8 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 	}
 	// The fixture schema keeps metadata immutable through the app. Change it
 	// directly to simulate a catalog refresh before the rescued attempt.
-	if _, err := restored.store.State.DB.ExecContext(ctx, `UPDATE movies SET title = 'Renamed Movie', year = 1999`); err != nil {
+	if _, err := restored.store.Catalog.Item.Update().Where(item.KindEQ(item.KindMovie)).SetTitle("Renamed Movie").
+		SetReleaseAt(time.Date(1999, time.January, 1, 0, 0, 0, 0, time.UTC)).Save(ctx); err != nil {
 		t.Fatal(err)
 	}
 	schemeInput.Templates.ContainerFolder = "Changed {Movie Title}"

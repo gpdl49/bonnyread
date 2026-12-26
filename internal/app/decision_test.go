@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
 
@@ -39,15 +38,12 @@ func TestGrabSpaceAndDecisionHistory(t *testing.T) {
 		t.Fatalf("settings %+v", got)
 	}
 
-	movie, err := h.core.store.Catalog.Movie.Create().SetMetadataID("fixture:space").SetTitle(fixture.MovieTitle).
-		SetYear(fixture.MovieYear).SetRuntimeMinutes(120).SetSlot(Slot).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	runtime := 120
+	movie := newTestMovie(t, h.core.store, store.MovieInput{Title: fixture.MovieTitle, Year: fixture.MovieYear, RuntimeMinutes: &runtime})
 	selected := model.Release{ID: fixture.AcceptedGUID, Title: fixture.AcceptedTitle, SizeBytes: 100,
 		NZBURL: "http://fixture.invalid/get/synthetic", Protocol: model.ProtocolUsenet, Accepted: true, Matched: true}
 	const search = "synthetic-free-space-search"
-	if err := h.core.store.Catalog.Search.Create().SetID(search).SetItemID(storeMovieItem(t, h.core.store, movie.ID)).SetState("succeeded").SetReleases([]model.Release{selected}).Exec(ctx); err != nil {
+	if err := h.core.store.Catalog.Search.Create().SetID(search).SetItemID(movie.ID).SetState("succeeded").SetReleases([]model.Release{selected}).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,7 +83,7 @@ func TestGrabSpaceAndDecisionHistory(t *testing.T) {
 		t.Fatalf("refused decision page %+v", page)
 	}
 	unauthorized := httpapi.WithPrincipal(t.Context(), httpapi.Principal{})
-	if _, err := h.core.ListReleaseDecisions(unauthorized, strconv.Itoa(movie.ID), gen.ListReleaseDecisionsParams{}); err == nil {
+	if _, err := h.core.ListReleaseDecisions(unauthorized, movie.APIID(), gen.ListReleaseDecisionsParams{}); err == nil {
 		t.Fatal("decision list disclosed an item outside the principal's scope")
 	}
 }
@@ -118,11 +114,7 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 	app := openIndexerTestApp(t)
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Second)
-	movie, err := app.store.Catalog.Movie.Create().SetMetadataID("fixture:prune-harbor").SetTitle("Prune Harbor").
-		SetYear(2024).SetSlot(Slot).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	movie := newTestMovie(t, app.store, store.MovieInput{Title: "Prune Harbor", Year: 2024})
 	expires := blocklistExpiration(blocklist.ProtocolTorrent, true, "no_progress", now.AddDate(0, 0, -30))
 	if expires == nil || !expires.Equal(now) || blocklistExpiration(blocklist.ProtocolTorrent, false, "no_progress", now) != nil ||
 		blocklistExpiration(blocklist.ProtocolUsenet, true, "no_progress", now) != nil ||
@@ -153,7 +145,7 @@ func TestBlocklistExpiryAndDecisionPruning(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = app.store.Catalog.GrabDecision.Create().SetItemID(storeMovieItem(t, app.store, movie.ID)).SetSlot(Slot).SetReleaseKey(row.key).SetIndexerID("synthetic").
+		err = app.store.Catalog.GrabDecision.Create().SetItemID(movie.ID).SetSlot(Slot).SetReleaseKey(row.key).SetIndexerID("synthetic").
 			SetTitle("Synthetic").SetProtocol(string(model.ProtocolUsenet)).SetSource(grabdecision.SourceRss).
 			SetVerdict(grabdecision.VerdictRejected).SetCodes([]string{}).SetFindings([]model.EvaluationFinding{}).
 			SetSlotVersion(1).SetCreatedAt(row.ts).Exec(ctx)

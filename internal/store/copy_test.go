@@ -7,6 +7,7 @@ import (
 
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
+	"entgo.io/ent/dialect"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/storage"
@@ -72,12 +73,14 @@ func TestCopyUpgradesAnOlderSQLiteSnapshot(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	// The legacy movie drop needs a root and a profile to place the movie.
+	bootstrapLegacyMovieRoot(t, old.DB, false)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, storage.DatabaseName)
 	counts, err := CopySQLiteToPostgres(ctx, path, target)
-	if err != nil || counts["movies"] != 1 || counts["quality_profiles"] != 1 {
+	if err != nil || counts["items"] != 1 || counts["quality_profiles"] != 1 {
 		t.Fatalf("copy from original schema: %v, %v", counts, err)
 	}
 	readOriginal, err := sql.Open("sqlite", path)
@@ -86,7 +89,8 @@ func TestCopyUpgradesAnOlderSQLiteSnapshot(t *testing.T) {
 	}
 	defer readOriginal.Close()
 	version, err := backup.CurrentSchemaVersion(ctx, readOriginal)
-	if err != nil || version != initial.Version() {
+	// The source keeps the version it had: that of the build before the drop.
+	if err != nil || version != legacyDropPredecessor(t, dialect.SQLite) {
 		t.Fatalf("source schema changed: %s (%v)", version, err)
 	}
 }

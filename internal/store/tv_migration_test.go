@@ -83,6 +83,7 @@ func TestTVUpgradeFromD8D47D0(t *testing.T) {
 			VALUES (7, 'job', 'jobs', '{"type":"job","id":"1","state":"queued"}', '2026-12-14 10:00:00')`,
 		`INSERT INTO root_folders (id, path, media_kind, marker, created_at)
 			VALUES ('old-root', '/fixtures/movies', 'movie', '8ffdae14-4da9-402b-b2ff-039dd87783ad', '2026-12-14 10:00:00')`,
+		`INSERT INTO media_files (id, movie_id, path, root_id, size_bytes, source) VALUES (1, 5, 'Fixture Movie/movie.mkv', 'old-root', 1, 'library_import')`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			t.Fatal(err)
@@ -102,6 +103,8 @@ func TestTVUpgradeFromD8D47D0(t *testing.T) {
 	if err := old.DB.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE name = 'episode_infos'").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("episode table before upgrade: %d (%v)", count, err)
 	}
+	// The legacy movie drop needs a root and a profile to place the movie.
+	bootstrapLegacyMovieRoot(t, old.DB, false)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -111,9 +114,13 @@ func TestTVUpgradeFromD8D47D0(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	movie, err := upgraded.Catalog.Movie.Get(ctx, 5)
-	if err != nil || movie.MetadataID != "fixture:movie" || movie.Title != "Fixture Movie" || movie.SlotPath != "Fixture Movie" ||
-		!slices.Equal(movie.ExternalIds, []string{"imdb:tt000001"}) {
+	movies, err := AllMovies(ctx, upgraded.Catalog)
+	if err != nil || len(movies) != 1 {
+		t.Fatalf("movies = %+v (%v)", movies, err)
+	}
+	movie := movies[0]
+	if movie.MetadataID != "library:fixture:movie" || movie.Title != "Fixture Movie" || movie.SlotPath != "/fixtures/movies/Fixture Movie" ||
+		movie.Monitored || !slices.Equal(movie.ExternalIds, []string{"fixture:movie", "imdb:tt000001"}) {
 		t.Fatalf("movie changed: %v (%v)", movie, err)
 	}
 	if root, err := upgraded.Catalog.RootFolder.Get(ctx, "old-root"); err != nil || root.Path != "/fixtures/movies" {

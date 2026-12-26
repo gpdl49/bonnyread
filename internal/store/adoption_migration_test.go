@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,8 +12,7 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/gpdl49/bonnyread/internal/storage"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 )
 
 func TestUpgradeOldCatalogForAdoption(t *testing.T) {
@@ -60,7 +60,7 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{
-		`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (5, 'fixture:movie', 'Fixture Movie', 2024, '1080p')`,
+		`INSERT INTO movies (id, metadata_id, title, year, slot) VALUES (5, 'tmdb:5', 'Fixture Movie', 2024, '1080p')`,
 		`INSERT INTO media_files (id, movie_id, path, size_bytes, source) VALUES (9, 5, 'movie.mp4', 42, 'reindex')`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
@@ -77,6 +77,9 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 	if _, err := riverMigrator.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
 		t.Fatal(err)
 	}
+	// Upgrading a first-live database needs one start of a build before the
+	// legacy movie drop; it gives the root-less movie file a root.
+	bootstrapLegacyMovieRoot(t, old.DB, false)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -86,26 +89,28 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
-	fixture, err := upgraded.Catalog.Movie.Get(ctx, 5)
-	if err != nil || fixture.MetadataID != "fixture:movie" || fixture.SlotPath != "" {
-		t.Fatalf("fixture movie changed: %v (%v)", fixture, err)
+	fixture, err := MonitoredMovie(ctx, upgraded.Catalog)
+	if err != nil || fixture.MetadataID != "tmdb:5" || fixture.Title != "Fixture Movie" || fixture.SlotPath != "" || fixture.RootID != "library" {
+		t.Fatalf("fixture movie changed: %+v (%v)", fixture, err)
 	}
-	oldFile, err := upgraded.Catalog.MediaFile.Get(ctx, 9)
-	if err != nil || oldFile.Path != "movie.mp4" || oldFile.SizeBytes != 42 || oldFile.Source != mediafile.SourceReindex || oldFile.RootID != "" {
-		t.Fatalf("fixture file changed: %v (%v)", oldFile, err)
+	files, err := MovieFilesOf(ctx, upgraded.Catalog, fixture.ID)
+	if err != nil || len(files) != 1 || files[0].Path != "movie.mp4" || files[0].SizeBytes != 42 || files[0].RootFolderID != "library" {
+		t.Fatalf("fixture file changed: %+v (%v)", files, err)
 	}
-	movie := func(id string) *ent.MovieCreate {
-		return upgraded.Catalog.Movie.Create().SetMetadataID(id).SetTitle("Movie").SetYear(2025).SetSlot("1080p")
+	if files[0].Source == nil || *files[0].Source != catalogfile.SourceReindex {
+		t.Fatalf("fixture file source = %v", files[0].Source)
 	}
-	if err := movie("fixture:second").Exec(ctx); !ent.IsConstraintError(err) {
-		t.Fatalf("second fixture movie should be blocked: %v", err)
+	create := func(in MovieInput) error {
+		return upgraded.Transact(ctx, func(tx *Tx) error {
+			_, err := CreateMovie(ctx, tx, in)
+			return err
+		})
 	}
-	adopted, err := movie("library:tmdb:111").SetSlotPath("/existing").Save(ctx)
-	if err != nil {
-		t.Fatal(err)
+	if err := create(MovieInput{Title: "Movie", Year: 2025, Slot: "1080p", ExternalIDs: []string{"tmdb:6"}}); !errors.Is(err, ErrMonitoredMovieExists) {
+		t.Fatalf("second monitored movie should be blocked: %v", err)
 	}
-	if err := upgraded.Catalog.MediaFile.Create().SetMovieID(adopted.ID).SetPath(oldFile.Path).SetRootID("read-only-root").
-		SetFileKey("1:2").SetSizeBytes(10).SetSource(mediafile.SourceLibraryImport).SetTransfer(mediafile.TransferInPlace).Exec(ctx); err != nil {
+	if err := create(MovieInput{Title: "Movie", Year: 2025, Slot: "1080p", ExternalIDs: []string{"library:tmdb:111"},
+		Placement: &MoviePlacement{RootID: "library", Folder: "Movie (2025)"}}); err != nil {
 		t.Fatal(err)
 	}
 	versions, err := SchemaVersions()
@@ -126,7 +131,7 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 	if len(snapshots) != 1 {
 		t.Fatalf("expected one DEP-093 pre-migration snapshot, got %v", snapshots)
 	}
-	if !strings.Contains(filepath.Base(snapshots[0]), "20261212165440") {
+	if !strings.Contains(filepath.Base(snapshots[0]), dropLegacyMoviesVersion) {
 		t.Fatalf("unexpected pre-migration snapshot name %q", snapshots[0])
 	}
 }

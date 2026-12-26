@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 )
 
 func TestMonitorTMDbMovie(t *testing.T) {
@@ -46,11 +46,15 @@ func TestMonitorTMDbMovie(t *testing.T) {
 	if item.MetadataId == nil || *item.MetadataId != "tmdb:42" || item.Title != "Quiet Harbor" || item.Year != 2024 || !item.Monitored {
 		t.Fatalf("unexpected monitored item: %+v", item)
 	}
-	stored, err := h.core.store.Catalog.Movie.Query().Where(movie.MetadataIDEQ("tmdb:42")).Only(t.Context())
+	itemID, err := strconv.ParseInt(item.Id, 10, 64)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored.RuntimeMinutes == nil || *stored.RuntimeMinutes != 97 || fmt.Sprint(movieCriteria(viewOf(t, h.core.store.Catalog, stored)).ExternalIDs) != "[tmdb:42 imdb:tt0000042]" {
+	stored := testMovie(t, h.core.store.Catalog, itemID)
+	if stored.MetadataID != "tmdb:42" {
+		t.Fatalf("unexpected metadata id: %+v", stored)
+	}
+	if stored.RuntimeMinutes == nil || *stored.RuntimeMinutes != 97 || fmt.Sprint(movieCriteria(stored).ExternalIDs) != "[tmdb:42 imdb:tt0000042]" {
 		t.Fatalf("unexpected catalog metadata: %+v", stored)
 	}
 	repeated := monitor("tmdb:42")

@@ -12,8 +12,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
-// ErrMovieHasNoSlot reports a movie that has no TitleSlot to hold files: no
-// movie root folder or no movie quality profile exists.
+// ErrMovieHasNoSlot reports a movie that cannot have a TitleSlot because no
+// movie root folder or no movie quality profile exists, or a missing movie.
 var ErrMovieHasNoSlot = errors.New("the movie has no library slot: configure a movie root folder and quality profile")
 
 // MovieFile is a catalog file linked to a movie's ItemSlot.
@@ -81,22 +81,15 @@ type MovieFileInput struct {
 // AddMovieFile records a file of the movie in its TitleSlot and links it to
 // the movie's ItemSlot. Callers publish the change with MovieFilesChanged.
 func AddMovieFile(ctx context.Context, tx *Tx, itemID int64, input MovieFileInput) (*ent.CatalogFile, error) {
-	anchor, err := movieAnchor(ctx, tx.Catalog, itemID)
+	m, err := MovieByID(ctx, tx.Catalog, itemID)
 	if ent.IsNotFound(err) {
 		return nil, ErrMovieHasNoSlot
 	}
 	if err != nil {
 		return nil, err
 	}
-	projection, err := projectMovie(ctx, tx, anchor, false, &movieFileAt{input.RootID, input.Path})
-	if err != nil {
-		return nil, err
-	}
-	if projection.ItemSlotID == 0 {
-		return nil, ErrMovieHasNoSlot
-	}
 	create := tx.Catalog.CatalogFile.Create().SetRootFolderID(input.RootID).SetPath(input.Path).
-		SetTitleSlotID(projection.TitleSlotID).SetSizeBytes(input.SizeBytes).SetMtimeNs(input.MtimeNs).SetSource(input.Source)
+		SetTitleSlotID(m.TitleSlotID).SetSizeBytes(input.SizeBytes).SetMtimeNs(input.MtimeNs).SetSource(input.Source)
 	if input.FileKey != "" {
 		create.SetFileKey(input.FileKey)
 	}
@@ -110,5 +103,5 @@ func AddMovieFile(ctx context.Context, tx *Tx, itemID int64, input MovieFileInpu
 	if err != nil {
 		return nil, err
 	}
-	return file, tx.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(projection.ItemSlotID).Exec(ctx)
+	return file, tx.Catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(m.ItemSlotID).Exec(ctx)
 }

@@ -21,7 +21,7 @@ import (
 )
 
 type copyFixtureJob struct {
-	Movie int `json:"movie"`
+	Movie int64 `json:"movie"`
 }
 
 func (copyFixtureJob) Kind() string { return "db_copy_fixture" }
@@ -72,13 +72,9 @@ func TestDatabaseCopyPostgres(t *testing.T) {
 		SetOwnerSalt([]byte("synthetic salt")).SetOwnerHash([]byte("synthetic hash")).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	movie, err := catalog.Catalog.Movie.Create().SetMetadataID("local-test:305").SetTitle("Synthetic catalog movie").
-		SetYear(2026).SetSlot("1080p").Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	movie := createFixtureMovie(t, catalog, "Synthetic catalog movie")
 	if err := catalog.Transact(ctx, func(tx *store.Tx) error {
-		return tx.Publish(ctx, "movie", "created", map[string]int{"movie": movie.ID})
+		return tx.Publish(ctx, "movie", "created", map[string]int64{"movie": movie.ID})
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +141,7 @@ func TestDatabaseCopyPostgres(t *testing.T) {
 	if err := runDatabaseCommand(ctx, args, nil, &out); err == nil || !strings.Contains(err.Error(), "events: copied 1 rows, target contains 0") {
 		t.Fatalf("row count verification = %v", err)
 	}
-	if n, err := target.Catalog.Movie.Query().Count(ctx); err != nil || n != 0 {
+	if n, err := store.MovieCount(ctx, target.Catalog); err != nil || n != 0 {
 		t.Fatalf("copy left %d movies after rollback (%v)", n, err)
 	}
 	if _, err := target.State.DB.ExecContext(ctx, "DROP TRIGGER skip_copy_event ON events"); err != nil {
@@ -160,13 +156,13 @@ func TestDatabaseCopyPostgres(t *testing.T) {
 	if !found || json.Unmarshal([]byte(countsJSON), &counts) != nil {
 		t.Fatal("copy did not report JSON row counts")
 	}
-	if len(counts) != len(catalogschema.Tables)+2 || counts["servers"] != 1 || counts["movies"] != 1 || counts["events"] != 1 || counts["river_job"] != 1 {
+	if len(counts) != len(catalogschema.Tables)+2 || counts["servers"] != 1 || counts["items"] != 1 || counts["item_slots"] != 1 || counts["events"] != 1 || counts["river_job"] != 1 {
 		t.Fatalf("incomplete copy counts: %v", counts)
 	}
 	if err := runDatabaseCommand(ctx, args, nil, &out); !errors.Is(err, backup.ErrImportTargetNotEmpty) {
 		t.Fatalf("second copy into populated target: %v", err)
 	}
-	moved, err := target.Catalog.Movie.Get(ctx, movie.ID)
+	moved, err := store.MovieByID(ctx, target.Catalog, movie.ID)
 	if err != nil || moved.Title != movie.Title {
 		t.Fatalf("copied movie = %+v, %v", moved, err)
 	}

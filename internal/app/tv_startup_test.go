@@ -172,16 +172,16 @@ func queueMovieImport(f tvImportFixture) string {
 	f.must(os.MkdirAll(output, 0700))
 	f.must(os.WriteFile(filepath.Join(output, "source.mkv"), []byte("synthetic movie"), 0600))
 	f.must(f.app.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:degraded").SetTitle("Movie").SetYear(2024).SetSlot(Slot).Save(ctx)
+		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(id).SetItemID(testMovieItem(f.T, tx, movie.ID)).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(id).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Movie Release").SetReleaseID("fixture:download").SetNzbURL("http://127.0.0.1:1/example").
 			SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
 			return err
 		}
-		_, err = f.app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(f.T, tx, movie.ID), Target: id, Owner: "fixture-owner"}, 0)
+		_, err = f.app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: id, Owner: "fixture-owner"}, 0)
 		return err
 	}))
 	return id

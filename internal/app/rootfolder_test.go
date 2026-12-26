@@ -145,10 +145,7 @@ func TestRootFolderRemapPreservesReferencedPathsAndSurvivesRestart(t *testing.T)
 	}
 	defer func() { _ = core.Close() }()
 	send := namingRequest(t, core, config)
-	movie, err := core.store.Catalog.Movie.Create().SetMetadataID("fixture:remap").SetTitle("Harbor").SetYear(2024).SetSlot(Slot).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	movie := newTestMovie(t, core.store, store.MovieInput{Title: "Harbor", Year: 2024})
 	root, err := defaultMovieRoot(ctx, core.store.Catalog)
 	if err != nil {
 		t.Fatal(err)
@@ -280,16 +277,16 @@ func TestRootFolderAssignedImportAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error {
-		movie, err := tx.Catalog.Movie.Create().SetMetadataID("fixture:restart").SetTitle("Movie").SetYear(2024).SetSlot(Slot).Save(ctx)
+		movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: "Movie", Year: 2024, Slot: Slot})
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(testMovieItem(t, tx, movie.ID)).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Movie Release").SetReleaseID("fixture:download").SetNzbURL("http://127.0.0.1:1/example").
 			SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
 			return err
 		}
-		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: testMovieItem(t, tx, movie.ID), Target: marker, Owner: config.OwnerName}, 0)
+		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 		return err
 	}); err != nil {
 		t.Fatal(err)

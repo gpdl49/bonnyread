@@ -65,7 +65,7 @@ func (f *tvWorkerFixture) wantSlot(coverage itemslot.Coverage, files int) {
 	if count, links := catalog.CatalogFile.Query().CountX(f.Context()), catalog.CatalogFileLink.Query().CountX(f.Context()); count != files || links != files {
 		f.Errorf("%d files and %d links, want %d of each", count, links, files)
 	}
-	if count := catalog.MediaFile.Query().CountX(f.Context()); count != 0 {
+	if count := len(testMovieFiles(f.T, f.app.store, 0)); count != 0 {
 		f.Errorf("a TV import wrote %d movie files", count)
 	}
 }

@@ -134,7 +134,17 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
-	tables := []string{"movies", "searches", "downloads", "media_files", "river_job"}
+	// The movie root and profile let the legacy movie drop place the movie.
+	now := time.Now().UTC()
+	if _, err := db.ExecContext(ctx, Bind(config.IsPostgres(), `INSERT INTO root_folders (id, path, media_kind, marker, default_import, created_at)
+		VALUES ('movies', '/fixtures/movies', 'movie', '8ffdae14-4da9-402b-b2ff-039dd87783af', ?, ?)`), true, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, Bind(config.IsPostgres(), `INSERT INTO quality_profiles (name, media_kind, items, cutoff, created_at, updated_at)
+		VALUES ('Movies', 'movie', '[]', 'fixture', ?, ?)`), now, now); err != nil {
+		t.Fatal(err)
+	}
+	tables := []string{"searches", "downloads", "river_job"}
 	before := make(map[string][]string)
 	for _, table := range tables {
 		before[table] = dumpTestTable(t, db, table)
@@ -152,11 +162,18 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 		t.Fatal(err)
 	}
 	defer upgraded.Close()
+	fixture, err := MonitoredMovie(ctx, upgraded.Catalog)
+	if err != nil || fixture.Title != "Synthetic Movie" {
+		t.Fatalf("movie after the upgrade = %+v, %v", fixture, err)
+	}
+	if files, err := MovieFilesOf(ctx, upgraded.Catalog, fixture.ID); err != nil || len(files) != 1 || files[0].Path != "Synthetic Movie (2024)/movie.mkv" {
+		t.Errorf("movie files after the upgrade = %+v, %v", files, err)
+	}
 	for _, table := range tables {
 		var after []string
 		if table == "searches" || table == "downloads" {
 			// movie_item_ids rewrote the movie reference to its item id.
-			after = dumpMovieRefsAsAnchor(t, upgraded.State.DB, table, before[table][0])
+			after = dumpMovieRefsAsAnchor(t, upgraded.State.DB, table, before[table][0], fixture.ID, 1)
 		} else {
 			after = dumpTestColumns(t, upgraded.State.DB, table, before[table][0])
 		}
@@ -176,9 +193,8 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 	if err := json.Unmarshal(args, &job); err != nil {
 		t.Fatal(err)
 	}
-	fixture := upgraded.Catalog.Movie.GetX(ctx, 1)
-	if fixture.ItemID == nil || job["itemId"] != float64(*fixture.ItemID) || job["movieId"] != nil || job["target"] != "0190d3c0-0000-7000-8000-000000000011" {
-		t.Errorf("queued job args = %v, movie item %v", job, fixture.ItemID)
+	if job["itemId"] != float64(fixture.ID) || job["movieId"] != nil || job["target"] != "0190d3c0-0000-7000-8000-000000000011" {
+		t.Errorf("queued job args = %v, movie item %d", job, fixture.ID)
 	}
 	for _, table := range []string{"tv_searches", "tv_downloads"} {
 		if rows := dumpTestTable(t, upgraded.State.DB, table); len(rows) != 1 {
@@ -220,15 +236,14 @@ func dumpTestColumns(t *testing.T, db *sql.DB, table, header string) []string {
 }
 
 // dumpMovieRefsAsAnchor dumps an earlier dump's columns after the movie item
-// ids migration: item_id is mapped back to the movies row it was rewritten
-// from.
-func dumpMovieRefsAsAnchor(t *testing.T, db *sql.DB, table, header string) []string {
+// ids migration, showing item_id as the legacy movie id it replaced.
+func dumpMovieRefsAsAnchor(t *testing.T, db *sql.DB, table, header string, itemID, movieID int64) []string {
 	t.Helper()
 	columns := strings.Split(header, ",")
 	for i, column := range columns {
 		switch {
 		case column == "movie_id":
-			columns[i] = "(SELECT movies.id FROM movies WHERE movies.item_id = " + table + ".item_id) AS movie_id"
+			columns[i] = fmt.Sprintf("CASE WHEN item_id = %d THEN %d END AS movie_id", itemID, movieID)
 		default:
 			columns[i] = `"` + column + `"`
 		}

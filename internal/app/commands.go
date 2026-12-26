@@ -254,10 +254,7 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 			return httpapi.Reply{}, problem(409, "title_exists", "The monitored movie slot is already in use")
 		}
 		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
-			if err := tx.Catalog.Movie.UpdateOneID(prior.AnchorID).SetRuntimeMinutes(*input.RuntimeMinutes).Exec(ctx); err != nil {
-				return httpapi.Reply{}, err
-			}
-			if _, err := store.ProjectMovie(ctx, tx, prior.AnchorID); err != nil {
+			if err := store.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
 				return httpapi.Reply{}, err
 			}
 			if prior, err = store.MovieByID(ctx, tx.Catalog, prior.ID); err != nil {
@@ -282,15 +279,14 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 			return httpapi.Reply{}, problem(409, "title_exists", "This movie already exists in the library")
 		}
 	}
-	movie, err := tx.Catalog.Movie.Create().SetMetadataID(input.ID).SetTitle(input.Title).SetYear(input.Year).
-		SetSlot(Slot).SetNillableRuntimeMinutes(input.RuntimeMinutes).SetExternalIds(input.ExternalIDs).Save(ctx)
-	if err != nil {
-		return httpapi.Reply{}, err
+	view, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: input.Title, Year: input.Year,
+		RuntimeMinutes: input.RuntimeMinutes, Slot: Slot, ExternalIDs: append([]string{input.ID}, input.ExternalIDs...)})
+	if errors.Is(err, store.ErrMovieHasNoSlot) {
+		return httpapi.Reply{}, problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before monitoring a movie")
 	}
-	if _, err := store.ProjectMovie(ctx, tx, movie.ID); err != nil {
-		return httpapi.Reply{}, err
+	if errors.Is(err, store.ErrMonitoredMovieExists) {
+		return httpapi.Reply{}, problem(409, "title_exists", "The monitored movie slot is already in use")
 	}
-	view, err := store.MovieByAnchorID(ctx, tx.Catalog, movie.ID)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -450,7 +446,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if err != nil {
 		return nil, nil, err
 	}
-	if projection, err := store.ProjectMovieItem(ctx, tx, movieID); err != nil {
+	if projection, err := store.RefreshMovie(ctx, tx, movieID); err != nil {
 		return nil, nil, err
 	} else if projection.ItemSlotID != 0 {
 		row.ItemSlotID = &projection.ItemSlotID
@@ -686,7 +682,7 @@ func (app *App) listItems(ctx context.Context, call httpapi.Call) (httpapi.Reply
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	var preds []predicate.Movie
+	var preds []predicate.Item
 	if filter != nil {
 		preds = append(preds, filter)
 	}

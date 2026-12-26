@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -216,7 +217,7 @@ func checkTransaction(t *testing.T, config DatabaseConfig) {
 	db = openConformanceStoreConfig(t, ctx, t.TempDir(), worker, config)
 
 	insert := func(tx *Tx) error {
-		_, err := tx.Catalog.Movie.Create().SetMetadataID("initial").SetTitle("Original").SetYear(2026).SetSlot("test").Save(ctx)
+		_, err := tx.Catalog.Item.Create().SetKind(item.KindMovie).SetTitle("Original").SetCleanTitle("original").SetSortKey(0).Save(ctx)
 		if err != nil {
 			return err
 		}
@@ -306,7 +307,7 @@ type conformanceRows struct {
 func assertConformanceRows(t *testing.T, ctx context.Context, db *sql.DB, want conformanceRows) {
 	t.Helper()
 	const query = `SELECT
-		(SELECT count(*) FROM movies),
+		(SELECT count(*) FROM items WHERE kind = 'movie'),
 		(SELECT count(*) FROM searches),
 		(SELECT count(*) FROM events),
 		(SELECT count(*) FROM river_job WHERE state = 'running'),

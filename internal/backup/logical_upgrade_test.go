@@ -81,6 +81,12 @@ func exportAtOlderSchema(t *testing.T, db *sql.DB, meta backup.Meta, sanitised b
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
 	}
+	var legacyMovies []*schema.Table
+	for _, name := range []string{"movies", "media_files", "extra_files"} {
+		if present[name] != nil {
+			legacyMovies = append(legacyMovies, declaredTable(t, db, name))
+		}
+	}
 	reset := backup.SetLogicalTablesHook(func(tables []*schema.Table) []*schema.Table {
 		var older []*schema.Table
 		for _, table := range tables {
@@ -110,6 +116,7 @@ func exportAtOlderSchema(t *testing.T, db *sql.DB, meta backup.Meta, sanitised b
 		}
 		// An older binary also exported tables that the current ent schema no
 		// longer defines.
+		older = append(legacyMovies, older...)
 		if present["naming_assignments"] != nil {
 			columns := []*schema.Column{
 				{Name: "id", Type: field.TypeInt}, {Name: "scope", Type: field.TypeEnum}, {Name: "scope_ref", Type: field.TypeString},
@@ -129,6 +136,36 @@ func exportAtOlderSchema(t *testing.T, db *sql.DB, meta backup.Meta, sanitised b
 		t.Fatalf("older export wrote the current schema or lost rows: %v", counts)
 	}
 	return path
+}
+
+// declaredTable describes a table from the columns the database declares, with
+// its primary key id first.
+func declaredTable(t *testing.T, db *sql.DB, name string) *schema.Table {
+	t.Helper()
+	types := map[string]field.Type{"integer": field.TypeInt64, "text": field.TypeString, "json": field.TypeJSON,
+		"datetime": field.TypeTime, "bool": field.TypeBool}
+	rows, err := db.QueryContext(t.Context(), "SELECT name, type FROM pragma_table_info(?) ORDER BY pk DESC, cid", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	table := &schema.Table{Name: name}
+	for rows.Next() {
+		var column, kind string
+		if err := rows.Scan(&column, &kind); err != nil {
+			t.Fatal(err)
+		}
+		typ, ok := types[strings.ToLower(kind)]
+		if !ok {
+			t.Fatalf("%s.%s has unexpected type %q", name, column, kind)
+		}
+		table.Columns = append(table.Columns, &schema.Column{Name: column, Type: typ})
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	table.PrimaryKey = table.Columns[:1]
+	return table
 }
 
 func openArchive(t *testing.T, path string) *os.File {
@@ -184,7 +221,7 @@ func TestLogicalImportFromOlderSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manifest.SchemaVersion != olderSchema || manifest.Sanitised || counts["movies"] != 1 || counts["media_files"] != 1 || counts["egress_proxies"] != 1 {
+	if manifest.SchemaVersion != olderSchema || manifest.Sanitised || counts["catalog_files"] != 1 || counts["egress_proxies"] != 1 {
 		t.Fatalf("manifest %+v, counts %v", manifest, counts)
 	}
 	if count, ok := counts["library_scans"]; !ok || count != 0 {
@@ -208,8 +245,8 @@ func TestLogicalImportFromOlderSchema(t *testing.T) {
 		query string
 		dest  []any
 	}{
-		{"SELECT title, runtime_minutes FROM movies WHERE id=10", []any{&title, &runtime}},
-		{"SELECT state, mtime_ns FROM media_files WHERE movie_id=10 AND path='Lanterns.mkv'", []any{&fileState, &mtime}},
+		{"SELECT title, runtime_min FROM items WHERE kind='movie'", []any{&title, &runtime}},
+		{"SELECT state, mtime_ns FROM catalog_files WHERE root_folder_id='library' AND path='Lanterns.mkv'", []any{&fileState, &mtime}},
 		{"SELECT api_key, proxy_id FROM indexers WHERE id='idx'", []any{&key, &proxyID}},
 		{"SELECT password FROM egress_proxies WHERE id='px'", []any{&password}},
 		{"SELECT password_hash FROM users WHERE id='user-1'", []any{&hash}},
@@ -264,7 +301,7 @@ func TestLogicalImportFromOlderSanitisedSchemaRequiresConfirmation(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !manifest.Sanitised || manifest.SchemaVersion != olderSchema || counts["sessions"] != 0 || counts["movies"] != 1 {
+	if !manifest.Sanitised || manifest.SchemaVersion != olderSchema || counts["sessions"] != 0 || counts["catalog_files"] != 1 {
 		t.Fatalf("manifest %+v, counts %v", manifest, counts)
 	}
 	catalog := applyStagedImport(t, stateDir)
@@ -374,7 +411,7 @@ func TestLogicalImportCurrentSchemaSkipsScratch(t *testing.T) {
 	}
 	defer target.Close()
 	options := backup.LogicalOptions{Meta: meta, Dialect: backup.DialectSQLite, SchemaVersions: versions, OpenScratch: failingScratch(t)}
-	if _, counts, err := backup.ImportLogical(ctx, target.State.DB, openArchive(t, path), options); err != nil || counts["movies"] != exported["movies"] {
+	if _, counts, err := backup.ImportLogical(ctx, target.State.DB, openArchive(t, path), options); err != nil || counts["catalog_files"] != 1 || counts["item_slots"] != exported["item_slots"] {
 		t.Fatalf("current-schema import: counts %v, err %v", counts, err)
 	}
 	stateDir := t.TempDir()

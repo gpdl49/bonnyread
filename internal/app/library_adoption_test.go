@@ -192,7 +192,7 @@ func TestLibraryAdoptionOverHTTP(t *testing.T) {
 	if w.Code < 400 {
 		t.Fatalf("event failure returned success: %s", w.Body)
 	}
-	for _, table := range []string{"movies", "media_files", "extra_files", "events"} {
+	for _, table := range []string{"items", "title_slots", "item_slots", "catalog_files", "catalog_file_extras", "events"} {
 		var n int
 		if err := core.store.State.DB.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil || n != 0 {
 			t.Fatalf("rows survived transaction failure (%s): %d, %v", table, n, err)

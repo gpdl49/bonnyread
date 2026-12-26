@@ -6,10 +6,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 )
 
 // movieSlot returns the ItemSlot, with its TitleSlot, that the legacy movie
@@ -29,39 +26,29 @@ func movieSlot(ctx context.Context, client *ent.Client, m *store.Movie) (*ent.It
 	return slot, err
 }
 
-// projectMovieSlot re-projects every movie of a first-live slot string, so
+// projectMovieSlot refreshes every movie of a first-live slot string, so
 // their TitleSlots follow a changed slot profile link (PRF-084).
 func projectMovieSlot(ctx context.Context, tx *store.Tx, slot string) error {
-	ids, err := tx.Catalog.Movie.Query().Where(movie.SlotEQ(slot)).IDs(ctx)
+	ids, err := store.MoviesOfSlot(ctx, tx.Catalog, slot)
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := store.ProjectMovie(ctx, tx, id); err != nil {
-			return err
-		}
-	}
-	return nil
+	return refreshMovies(ctx, tx, ids)
 }
 
-// projectMoviesUsingProfile re-projects the movies whose TitleSlot uses a
+// projectMoviesUsingProfile refreshes the movies whose TitleSlot uses a
 // quality profile, so a slot without a link moves off a deleted fallback.
 func projectMoviesUsingProfile(ctx context.Context, tx *store.Tx, profileID int64) error {
-	titles, err := tx.Catalog.TitleSlot.Query().Where(titleslot.QualityProfileIDEQ(profileID)).QueryTitle().
-		Where(title.ItemIDNotNil()).All(ctx)
-	if err != nil || len(titles) == 0 {
-		return err
-	}
-	items := make([]int64, 0, len(titles))
-	for _, row := range titles {
-		items = append(items, *row.ItemID)
-	}
-	ids, err := tx.Catalog.Movie.Query().Where(movie.ItemIDIn(items...)).IDs(ctx)
+	ids, err := store.MoviesUsingProfile(ctx, tx.Catalog, profileID)
 	if err != nil {
 		return err
 	}
+	return refreshMovies(ctx, tx, ids)
+}
+
+func refreshMovies(ctx context.Context, tx *store.Tx, ids []int64) error {
 	for _, id := range ids {
-		if _, err := store.ProjectMovie(ctx, tx, id); err != nil {
+		if _, err := store.RefreshMovie(ctx, tx, id); err != nil {
 			return err
 		}
 	}
