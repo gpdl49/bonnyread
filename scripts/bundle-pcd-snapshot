@@ -1,0 +1,51 @@
+#!/bin/sh
+# Release step (07-profiles PRF-015, OPN-062): writes the bundled profile
+# database snapshot into internal/pcd/bundled/snapshot/ for one release
+# build. Do not commit its output; see the README there for why.
+#
+#   scripts/bundle-pcd-snapshot <database commit> [schema tag]
+#
+# The database is Dictionarry-Hub/database on branch v2. The schema tag
+# defaults to the exact version the database's pcd.json names.
+set -eu
+
+commit=${1:?usage: bundle-pcd-snapshot <database commit> [schema tag]}
+repo=https://github.com/Dictionarry-Hub/database
+schema_repo=https://github.com/Dictionarry-Hub/schema
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+out="$root/internal/pcd/bundled/snapshot"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fetch() { # url ref dir
+    git init -q "$3"
+    git -C "$3" fetch -q --depth 1 "$1" "$2"
+    git -C "$3" checkout -q FETCH_HEAD
+}
+copy() { # from to
+    mkdir -p "$2"
+    (cd "$1" && find . -maxdepth 1 -type f \( -name pcd.json -o -name 'README*' -o -name 'LICENSE*' -o -name 'NOTICE*' \) -exec cp {} "$2/" \;)
+    for dir in ops tweaks; do
+        if [ -d "$1/$dir" ]; then
+            mkdir -p "$2/$dir"
+            find "$1/$dir" -maxdepth 1 -type f -name '*.sql' -exec cp {} "$2/$dir/" \;
+        fi
+    done
+}
+
+fetch "$repo" "$commit" "$work/db"
+tag=${2:-$(sed -n 's/.*"https:\/\/github.com\/Dictionarry-Hub\/schema": *"\([^"]*\)".*/\1/p' "$work/db/pcd.json")}
+if [ -z "$tag" ]; then
+    echo "pcd.json names no exact schema version; pass the schema tag" >&2
+    exit 1
+fi
+fetch "$schema_repo" "refs/tags/$tag" "$work/schema"
+schema_commit=$(git -C "$work/schema" rev-parse HEAD)
+
+rm -rf "$out/database" "$out/schema" "$out/snapshot.json"
+copy "$work/db" "$out/database"
+copy "$work/schema" "$out/schema"
+cat > "$out/snapshot.json" <<JSON
+{"repository":"$repo","branch":"v2","commit":"$(git -C "$work/db" rev-parse HEAD)","schemaUrl":"$schema_repo","schemaTag":"$tag","schemaCommit":"$schema_commit"}
+JSON
+echo "bundled $repo@$commit with schema $tag into $out"

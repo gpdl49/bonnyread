@@ -6,3 +6,8 @@
 /web/node_modules/
 /bonnyread
 /bonnyread.exe
+
+# Release-only bundled profile database snapshot (internal/pcd/bundled/snapshot/README.md)
+/internal/pcd/bundled/snapshot/snapshot.json
+/internal/pcd/bundled/snapshot/database/
+/internal/pcd/bundled/snapshot/schema/

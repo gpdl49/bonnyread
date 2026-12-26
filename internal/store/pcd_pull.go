@@ -121,6 +121,9 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	if result.Pin.Commit == pull.Commit {
 		result.Status = pcdpull.StatusNoChange
 		update := tx.Catalog.PcdDatabase.UpdateOneID(database.ID).SetHealth(pcddatabase.HealthOk).ClearLastError().SetCheckedAt(started)
+		if database.Kind == pcddatabase.KindBundled && pull.Trigger != pcdpull.TriggerBootstrap {
+			update.SetKind(pcddatabase.KindGit) // fetched the bundled commit itself
+		}
 		if pull.RemoteHead != "" {
 			update.SetRemoteHead(pull.RemoteHead)
 		}
@@ -261,6 +264,11 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}
 	update := tx.Catalog.PcdDatabase.UpdateOneID(database.ID).SetPinnedCommit(pull.Commit).SetAppliedOps(ops).AddPinRevision(1).
 		SetHealth(pcddatabase.HealthOk).ClearLastError().SetCheckedAt(started)
+	// PRF-015: the first fetched commit converts a bundled database in
+	// place; entity ids are kept because the diff is keyed by names.
+	if database.Kind == pcddatabase.KindBundled && pull.Trigger != pcdpull.TriggerBootstrap {
+		update.SetKind(pcddatabase.KindGit)
+	}
 	if pull.Manifest != "" {
 		update.SetManifest(pull.Manifest)
 	}

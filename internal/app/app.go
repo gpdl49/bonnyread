@@ -113,6 +113,10 @@ type Config struct {
 	// (BONNYREAD_BLACKHOLE_NODE_ID, BONNYREAD_BLACKHOLE_NAMESPACE_ID). Only a
 	// node with an identity can save or run a blackhole client.
 	BlackholeOwner store.BlackholeOwner
+	// ProfileDatabaseDefaults creates the Local profile database and links
+	// Dictionarry on first boot (07-profiles PRF-014 to PRF-016). The
+	// binary enables it unless BONNYREAD_PROFILE_DEFAULTS=false.
+	ProfileDatabaseDefaults bool
 }
 
 type App struct {
@@ -137,6 +141,9 @@ type App struct {
 	housekeeping    *housekeeping.Service
 	notifications   *notify.Service
 	plugins         *pluginService
+	// profileDefaults enables the first-boot profile database seed
+	// (Config.ProfileDatabaseDefaults).
+	profileDefaults bool
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
 	localHTTPURL       string
@@ -331,6 +338,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	app.store.OnPublish = app.notifications.OnPublish
 	app.setupChangeLog(config)
+	app.profileDefaults = config.ProfileDatabaseDefaults
 	return app.setupSchedules(ctx)
 }
 

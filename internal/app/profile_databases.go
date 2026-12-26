@@ -15,6 +15,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/pcd"
+	"github.com/gpdl49/bonnyread/internal/pcd/bundled"
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -68,6 +69,77 @@ func pcdSyncUnique() river.UniqueOpts {
 func (app *App) addProfileDatabaseWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &pcdSyncWorker{app: app})
 	river.AddWorker(workers, &pcdScheduleWorker{app: app})
+	river.AddWorker(workers, &pcdDefaultsWorker{app: app})
+}
+
+// defaultProfileDatabase is the database linked on first boot (PRF-014).
+var defaultProfileDatabase = store.PcdLinkSpec{
+	Name: "Dictionarry", ShortName: "dictionarry", RepoURL: "https://github.com/Dictionarry-Hub/database", Branch: "v2",
+	Strategy: merge.StrategyOverride, Policy: pcddatabase.UpdatePolicyAuto, Priority: 1,
+}
+
+// loadBundledSnapshot reads the snapshot a release build embeds; tests
+// replace it.
+var loadBundledSnapshot = bundled.Load
+
+type pcdDefaultsArgs struct{}
+
+func (pcdDefaultsArgs) Kind() string { return "pcd_defaults" }
+
+type pcdDefaultsWorker struct {
+	river.WorkerDefaults[pcdDefaultsArgs]
+	app *App
+}
+
+func (w *pcdDefaultsWorker) Timeout(*river.Job[pcdDefaultsArgs]) time.Duration { return pcdSyncTimeout }
+
+func (w *pcdDefaultsWorker) Work(ctx context.Context, _ *river.Job[pcdDefaultsArgs]) error {
+	return w.app.seedProfileDefaults(ctx)
+}
+
+// seedProfileDefaults creates Local and links the default database when no
+// profile database exists (PRF-014, PRF-016). A build with a bundled
+// snapshot applies it at once as a bundled database, without network
+// (PRF-015); the queued link pull then fetches the branch and converts it
+// to git. Without a snapshot the link pull is the first content, and the
+// schedule retries it until a fetch succeeds.
+func (app *App) seedProfileDefaults(ctx context.Context) error {
+	snap, bundledOK, err := loadBundledSnapshot()
+	if err != nil {
+		slog.WarnContext(ctx, "bundled profile database snapshot unreadable; linking over the network", "error", err)
+		bundledOK = false
+	}
+	spec := defaultProfileDatabase
+	if bundledOK {
+		spec.Kind, spec.RepoURL, spec.Branch = pcddatabase.KindBundled, snap.Repository, snap.Branch
+	}
+	id, err := app.store.SeedPcdDefaults(ctx, spec)
+	if err != nil || id == 0 {
+		return err
+	}
+	slog.InfoContext(ctx, "linked the default profile database", "database", id, "repository", spec.RepoURL, "bundled", bundledOK)
+	if bundledOK {
+		prepared, err := pcd.PrepareOffline(ctx, pcd.Snapshot{Commit: snap.Commit, Files: snap.Database}, snap.SchemaTag, snap.SchemaCommit, snap.Schema, nil)
+		if err == nil {
+			var row *ent.PcdDatabase
+			if row, err = app.store.Catalog.PcdDatabase.Get(ctx, id); err == nil {
+				_, err = app.applyPrepared(ctx, row, pcdpull.TriggerBootstrap, prepared, "")
+			}
+		}
+		if err != nil {
+			failure := store.PcdPullFailure{DatabaseID: id, Trigger: pcdpull.TriggerBootstrap, Target: snap.Commit, Error: safeGitError(err)}
+			var prepErr *pcd.PrepareError
+			if errors.As(err, &prepErr) {
+				failure.Blocked, failure.File = prepErr.Blocked, prepErr.File
+			}
+			if _, recordErr := app.store.RecordPcdPullFailure(ctx, failure); recordErr != nil {
+				return recordErr
+			}
+		}
+	}
+	_, err = app.store.Queue.Insert(ctx, pcdSyncArgs{DatabaseID: id, Trigger: string(pcdpull.TriggerLink)},
+		&river.InsertOpts{UniqueOpts: pcdSyncUnique()})
+	return err
 }
 
 type pcdSyncWorker struct {

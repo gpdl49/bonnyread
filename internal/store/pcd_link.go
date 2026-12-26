@@ -84,6 +84,31 @@ func (tx *Tx) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, err
 	return row.ID, nil
 }
 
+// SeedPcdDefaults is the first-boot setup: it creates the built-in Local
+// database (PRF-016) and links the default database (PRF-014) when no
+// profile database exists yet. It returns the default database's id, or 0
+// when a database already existed. Two nodes seeding at once collide on the
+// unique names; the loser seeds nothing.
+func (store *Store) SeedPcdDefaults(ctx context.Context, spec PcdLinkSpec) (int64, error) {
+	var id int64
+	err := store.Transact(ctx, func(tx *Tx) error {
+		exists, err := tx.Catalog.PcdDatabase.Query().Exist(ctx)
+		if err != nil || exists {
+			return err
+		}
+		if err := tx.Catalog.PcdDatabase.Create().SetName("Local").SetShortName("local").SetKind(pcddatabase.KindLocal).
+			SetWritable(true).Exec(ctx); err != nil {
+			return err
+		}
+		id, err = tx.LinkPcdDatabase(ctx, spec)
+		return err
+	})
+	if ent.IsConstraintError(err) {
+		return 0, nil
+	}
+	return id, err
+}
+
 // PcdSettings changes a database's settings; nil fields are unchanged.
 type PcdSettings struct {
 	Strategy      *merge.Strategy
