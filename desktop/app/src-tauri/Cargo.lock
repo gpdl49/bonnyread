@@ -324,12 +324,14 @@ dependencies = [
  "tokio",
  "url",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
 name = "bonnyread-desktop-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "bonnyread-local-pairing",
  "keyring",
  "reqwest 0.12.28",

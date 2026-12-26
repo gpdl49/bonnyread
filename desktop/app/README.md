@@ -37,6 +37,12 @@ E1.8). It has two crates:
   - `notify`: which events become OS notifications (API-083): request
     approvals and declines, newly paired devices, and changes in failing
     health checks.
+  - `signin`: native sign-in to a server by URL, or to the local server
+    for an OS account not linked to a user (API-102, flow F4). It does a
+    password sign-in with `client: native` and the TOTP step, or OIDC in
+    the system browser with a loopback redirect on `127.0.0.1` (RFC 8252
+    §7.3) and PKCE (S256). The server's ID is checked again before each
+    secret is sent. The device credential goes straight to the keychain.
   - `links`: parses `bonnyread://pair?s=…&u=…&fp=…&c=…` (API-099),
     `bonnyread://auth?code=…` and `bonnyread://open`.
   - `bin/firstrun.rs`: `bonnyread-desktop-firstrun`, the headless E1.8
@@ -45,7 +51,9 @@ E1.8). It has two crates:
 - `src-tauri/` (`bonnyread-desktop`) is the Tauri shell. The window opens
   the bundled first-run and server screens (`ui/`): service install and
   start (API-104), the Owner form, one-time recovery codes, the server list
-  with switch, forget and "Open in browser", and adding a server by code.
+  with switch, forget and "Open in browser", and adding a server by URL with
+  a password (and TOTP), an identity provider or a pairing code. The TOTP
+  challenge, the PKCE verifier and the credential stay in Rust.
   Once connected it loads the bundled SvelteKit build. `ui/native-fetch.js`
   routes the UI's same-origin `/api/` requests to the `api_request`
   command, which adds the bearer in Rust, so the webview never sees the
@@ -94,7 +102,10 @@ it. It then runs `bonnyread-desktop-firstrun` as that user. The driver:
 4. calls `GET /api/v1/auth/me` through the native transport with the stored
    credential and expects the Owner's device principal;
 5. pairs again as the linked OS account (API-097) and repeats the check;
-6. uninstalls the service.
+6. signs in natively with the Owner's password over the server's HTTP
+   address, after a wrong password is refused (API-102), and repeats the
+   check;
+7. uninstalls the service.
 
 The same job builds the Tauri shell on all three OSes. The window itself is
 not driven in CI.
@@ -105,10 +116,9 @@ not driven in CI.
   need developer accounts. Bundling is off (`bundle.active: false`). This is
   blocked.
 - LAN discovery (API-089): the core does not advertise `_bonnyread._tcp`
-  yet. The cached offline snapshot (API-103) and native OIDC sign-in
-  (API-102) are not done either.
-- A native password sign-in for the `sign-in` step. The server has no
-  `client: native` password login yet, so unlinked users pair with a code.
+  yet. The cached offline snapshot (API-103) is not done either.
+- The OIDC browser sign-in is unit-tested (PKCE, the loopback callback),
+  but CI has no identity provider, so it doesn't run it end to end.
 - The macOS default LaunchAgent has no local endpoint (OPN-023), so the app
   installs the system LaunchDaemon. DEP-031's start and stop rights for the
   installing user are not granted yet, so start and stop prompt for

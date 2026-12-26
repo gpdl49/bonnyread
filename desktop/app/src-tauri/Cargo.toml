@@ -19,6 +19,7 @@ tauri-plugin-deep-link = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["macros", "sync"] }
 url = "2"
 uuid = { version = "1", features = ["serde"] }
+zeroize = { version = "1", features = ["serde"] }

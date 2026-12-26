@@ -51,6 +51,7 @@ async function pairLocal() {
     $('owner-username').focus();
   } else if (step.step === 'sign-in') {
     show('signin', true);
+    await startSignIn({ urls: step.server.httpUrls, serverId: step.server.serverId, fingerprint: null, local: true });
   } else {
     await open(step.profile.serverId);
   }
@@ -121,27 +122,7 @@ function renderServers(state) {
     forget.onclick = async () => {
       if (!confirm(`Forget ${profile.name}? Its device credential is removed from the keychain.`)) return;
       await busy('Removing…', () => invoke('forget_profile', { serverId: profile.serverId }));
-      async function pendingLink() {
-  if (new URLSearchParams(window.location.search).get('link') !== 'pair') return false;
-  const link = await invoke('pending_link').catch(() => null);
-  if (!link) return false;
-  $('link-server').textContent = link.serverId;
-  $('link-urls').textContent = link.urls.join(', ');
-  show('link-fingerprint', Boolean(link.fingerprint));
-  if (link.fingerprint) $('link-fingerprint').querySelector('code').textContent = link.fingerprint;
-  show('link', true);
-  const answer = (accept) => async () => {
-    show('link', false);
-    const profile = await busy(accept ? 'Pairing…' : '', () => invoke('confirm_pending_link', { accept }));
-    if (profile) await open(profile.serverId);
-    else refresh();
-  };
-  $('link-accept').onclick = answer(true);
-  $('link-reject').onclick = answer(false);
-  return true;
-}
-
-pendingLink().then((handled) => { if (!handled) refresh(); });
+      await refresh();
     };
     li.append(name, url, connect, browser, forget);
     return li;
@@ -155,12 +136,90 @@ pendingLink().then((handled) => { if (!handled) refresh(); });
 
 $('add-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const profile = await busy('Pairing…', () => invoke('add_remote', {
-    url: $('add-url').value, code: $('add-code').value, fingerprint: $('add-fingerprint').value || null
-  }));
-  $('add-code').value = '';
-  if (profile) { $('add').open = false; await open(profile.serverId); }
+  const started = await startSignIn({
+    urls: [$('add-url').value], serverId: null, fingerprint: $('add-fingerprint').value || null, local: false
+  });
+  if (started) $('add').open = false;
 });
+
+// Native sign-in (API-102): password with the TOTP step, an identity
+// provider in the system browser, or a pairing code (API-099).
+let signIn = null;
+
+async function startSignIn(request) {
+  const options = await busy('Checking the server…', () => invoke('signin_probe', request));
+  if (!options) return false;
+  signIn = { ...request, options };
+  $('auth-server').textContent = options.name;
+  show('auth-password-form', options.methods.includes('password'));
+  show('auth-totp-form', false);
+  $('auth-oidc').replaceChildren(...(options.methods.includes('oidc') ? options.oidcProviders : []).map((provider) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `Sign in with ${provider.displayName}`;
+    button.onclick = () => signInDone(busy('Finish signing in in your browser…',
+      () => invoke('signin_oidc', { slug: provider.slug })));
+    return button;
+  }));
+  // The server on this computer pairs an unlinked account by sign-in only.
+  show('auth-code-form', !request.local);
+  show('auth', true);
+  if (options.methods.includes('password')) $('auth-username').focus();
+  return true;
+}
+
+async function signInDone(pending) {
+  const step = await pending;
+  if (!step) return;
+  if (step.step === 'totp') {
+    show('auth-password-form', false);
+    show('auth-totp-form', true);
+    $('auth-totp').focus();
+    return;
+  }
+  endSignIn();
+  await open(step.profile.serverId);
+}
+
+function endSignIn() {
+  signIn = null;
+  show('auth', false);
+  show('signin', false);
+  for (const id of ['auth-password', 'auth-totp', 'auth-code']) $(id).value = '';
+  $('auth-recovery').checked = false;
+}
+
+$('auth-password-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const password = $('auth-password').value;
+  $('auth-password').value = '';
+  await signInDone(busy('Signing in…', () => invoke('signin_password', {
+    username: $('auth-username').value, password
+  })));
+});
+
+$('auth-totp-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const code = $('auth-totp').value;
+  $('auth-totp').value = '';
+  await signInDone(busy('Verifying…', () => invoke('signin_totp', { code, recovery: $('auth-recovery').checked })));
+});
+
+$('auth-code-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!signIn) return;
+  const code = $('auth-code').value;
+  $('auth-code').value = '';
+  const profile = await busy('Pairing…', () => invoke('add_remote', {
+    url: signIn.urls[0], code, fingerprint: signIn.fingerprint
+  }));
+  if (profile) { endSignIn(); await open(profile.serverId); }
+});
+
+$('auth-cancel').onclick = async () => {
+  await invoke('signin_cancel').catch(() => {});
+  endSignIn();
+};
 
 async function pendingLink() {
   if (new URLSearchParams(window.location.search).get('link') !== 'pair') return false;

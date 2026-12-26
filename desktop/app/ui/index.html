@@ -46,7 +46,27 @@
 
     <section id="signin" hidden>
       <h2>Sign in</h2>
-      <p>This OS account is not linked to a Bonnyread user. Ask the Owner for a pairing code and add the server below with it.</p>
+      <p>This OS account is not linked to a Bonnyread user. Sign in to the server on this computer with your Bonnyread account.</p>
+    </section>
+
+    <section id="auth" hidden>
+      <h2>Sign in to <span id="auth-server"></span></h2>
+      <form id="auth-password-form" hidden>
+        <label>Username <input id="auth-username" autocomplete="username" required maxlength="128"></label>
+        <label>Password <input id="auth-password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <form id="auth-totp-form" hidden>
+        <label>Authenticator code <input id="auth-totp" autocomplete="one-time-code" required maxlength="64"></label>
+        <label><input id="auth-recovery" type="checkbox"> This is a recovery code</label>
+        <button type="submit">Verify</button>
+      </form>
+      <div id="auth-oidc"></div>
+      <form id="auth-code-form" hidden>
+        <label>Or use a pairing code from the Owner <input id="auth-code" required autocomplete="one-time-code"></label>
+        <button type="submit">Pair</button>
+      </form>
+      <button id="auth-cancel" type="button">Cancel</button>
     </section>
 
     <section id="servers">
@@ -56,9 +76,8 @@
         <summary>Add a server</summary>
         <form id="add-form">
           <label>Server URL <input id="add-url" type="url" required placeholder="https://media.example.com"></label>
-          <label>Pairing code <input id="add-code" required autocomplete="one-time-code"></label>
           <label>Certificate fingerprint (SHA-256 of the key, optional) <input id="add-fingerprint"></label>
-          <button type="submit">Pair</button>
+          <button type="submit">Continue</button>
         </form>
       </details>
     </section>
