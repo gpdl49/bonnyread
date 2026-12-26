@@ -32,6 +32,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D22 | Go, static client with Vite 8/Rolldown, and River | **Decided** |
 | D25 | Pre-release schema drops, rebuilds and column drops | **Decided**, amended 2026-12-26 |
 | D27 | Plug-in ABI: custom on wazero, Go guests in P1 | **Decided** |
+| D29 | Deluge and rTorrent: native transports | **Decided** |
 
 ---
 
@@ -668,3 +669,12 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - The PRF-060 restart re-clones at depth 1, or fetches in place at depth 1 and hard-resets. Both were measured to work; re-cloning avoids the stale `.git/shallow` entries that go-git leaves behind.
 - The spike must be re-run when go-git is upgraded. `TestNonFastForwardRejected` fails if the stale-push error changes.
 - Amended: `15-open-items.md` OPN-058.
+
+## D29. Deluge and rTorrent: native transports
+
+**Status:** **Decided** (2026-12-26) by the user, closing OPN-211.
+
+- The Deluge and rTorrent adapters keep their **native transports**: `internal/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC, and `internal/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC. Bonnyread does not adopt `autobrr/go-deluge` or `autobrr/go-rtorrent`, as OPN-210 decided for Transmission.
+- Reasons: no new dependency (and no GPL-2.0-or-later `go-deluge` in the module graph); the native code already runs the whole movie torrent lifecycle under fixture-daemon tests; and wiring it found and fixed the Deluge session-cookie login bug and the rTorrent multi-file and magnet matching bugs.
+- Both transports use the shared outbound HTTP policy, keep daemon text out of errors and never replay a write whose outcome is unknown. They are qualified against fixture daemons only; no real-daemon qualification has run.
+- Amended: `05-downloads.md` DLD-027; `15-open-items.md` OPN-211.
