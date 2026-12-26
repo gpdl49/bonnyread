@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/wanted"
 )
@@ -192,7 +193,18 @@ func configuredTVPlacement(seriesID int64, tvdbID string) store.TVMonitoringInpu
 		RootFolderID: tvMonitoringRootID, Path: "tvdb-" + tvdbID}
 }
 
+// configuredTVProfile is the profile new placements in the P1 TV slot use:
+// the slot's default TV profile when one is linked (PRF-084), else the
+// built-in TV profile.
 func configuredTVProfile(ctx context.Context, c *ent.Client) (*ent.QualityProfile, error) {
+	link, err := c.SlotProfile.Query().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindTv), slotprofile.SlotEQ(tvMonitoringSlotID)).
+		WithQualityProfile().Only(ctx)
+	if err == nil {
+		return link.Edges.QualityProfile, nil
+	}
+	if !ent.IsNotFound(err) {
+		return nil, err
+	}
 	return c.QualityProfile.Query().Where(qualityprofile.NameEQ(tvMonitoringProfileName),
 		qualityprofile.MediaKindEQ(qualityprofile.MediaKindTv)).Only(ctx)
 }

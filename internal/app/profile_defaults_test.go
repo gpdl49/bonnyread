@@ -78,7 +78,7 @@ func TestProfileDefaultsSeedBundledThenGit(t *testing.T) {
 	if got := decode[gen.ProfileDatabase](t, w); got.EntityCount != 3 || got.SchemaVersion.MustGet() != "1.1.0" {
 		t.Fatalf("bundled = %+v", got)
 	}
-	profile := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.Name("dictionarry/1080p")).OnlyX(ctx)
+	profile := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.Name("dictionarry/1080p"), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
 	if queuedPcdSyncs(t, h, db.ID) != 1 {
 		t.Fatal("no link pull was queued")
 	}
@@ -99,7 +99,7 @@ func TestProfileDefaultsSeedBundledThenGit(t *testing.T) {
 	if row := h.core.store.Catalog.PcdDatabase.GetX(ctx, db.ID); row.Kind != pcddatabase.KindGit || *row.PinnedCommit != c1 {
 		t.Fatalf("converted = %+v", row)
 	}
-	if again := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.Name("dictionarry/1080p")).OnlyX(ctx); again.ID != profile.ID || again.Version != profile.Version {
+	if again := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.Name("dictionarry/1080p"), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx); again.ID != profile.ID || again.Version != profile.Version {
 		t.Fatalf("profile %+v became %+v", profile, again)
 	}
 }

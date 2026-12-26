@@ -51,8 +51,10 @@ func TestPcdUnlink(t *testing.T) {
 		for _, e := range s.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(db)).AllX(ctx) {
 			ids[e.Name] = e.ID
 		}
-		qp := s.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(ids["1080p"])).OnlyX(ctx)
+		qp := s.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(ids["1080p"]), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
 		pcdCheck(t, s.Catalog.SlotProfile.Create().SetMediaKind("movie").SetSlot("default").SetQualityProfileID(qp.ID).Exec(ctx))
+		tvQP := s.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(ids["1080p"]), qualityprofile.MediaKindEQ(qualityprofile.MediaKindTv)).OnlyX(ctx)
+		pcdCheck(t, s.Catalog.SlotProfile.Create().SetMediaKind("tv").SetSlot("tv-hd").SetQualityProfileID(tvQP.ID).Exec(ctx))
 		mine := s.Catalog.QualityProfile.Create().SetName("Mine").SetItems([]model.QualityProfileItem{{Name: "Bluray-1080p", Qualities: []string{"Bluray-1080p"}, Allowed: true}}).
 			SetCutoff("Bluray-1080p").SaveX(ctx)
 		scoredRow := s.Catalog.CustomFormat.Query().Where(customformat.PcdEntityID(ids["Scored"])).OnlyX(ctx)
@@ -95,9 +97,14 @@ func TestPcdUnlink(t *testing.T) {
 		}
 		// The slot and the local profile's score point at the clones' rows.
 		slot := s.Catalog.SlotProfile.Query().Where(slotprofile.Slot("default")).OnlyX(ctx)
-		newQP := s.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(moved["1080p"].To)).OnlyX(ctx)
+		newQP := s.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(moved["1080p"].To), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
 		if slot.QualityProfileID != newQP.ID || newQP.Name != "local/1080p" {
 			t.Fatalf("slot profile = %d (%s), want %d", slot.QualityProfileID, newQP.Name, newQP.ID)
+		}
+		// The TV link moves to the clone's TV row.
+		tvSlot := s.Catalog.SlotProfile.Query().Where(slotprofile.Slot("tv-hd")).OnlyX(ctx)
+		if row := s.Catalog.QualityProfile.GetX(ctx, tvSlot.QualityProfileID); row.MediaKind != qualityprofile.MediaKindTv || *row.PcdEntityID != moved["1080p"].To {
+			t.Fatalf("tv slot profile = %+v", row)
 		}
 		score := s.Catalog.ProfileScore.Query().Where(profilescore.QualityProfileID(mine.ID)).OnlyX(ctx)
 		if s.Catalog.CustomFormat.GetX(ctx, score.CustomFormatID).PcdEntityID == nil ||

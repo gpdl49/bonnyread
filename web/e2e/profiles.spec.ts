@@ -56,6 +56,9 @@ test('score and rank releases with a quality profile linked to the movie slot', 
     await expect(profileList.locator('li.record').filter({ hasText: 'Bonnyread fixture 1080p' })).toContainText('Slot 1080p');
     await expect(formatList.locator('li.record').filter({ hasText: 'H.264' })).toBeVisible();
     await expect(slots.getByRole('combobox', { name: 'Profile for 1080p' })).toHaveValue(/\d+/);
+    // TV slots (PRF-084) list every TV slot definition; a slot without a link uses the built-in profile.
+    const tvSlots = region(page, 'TV slot profiles');
+    await expect(tvSlots).toBeVisible();
     await expectAccessible(page, 'profiles page');
 
     // A custom format that matches x265 encodes by release title.

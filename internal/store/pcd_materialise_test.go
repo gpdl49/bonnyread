@@ -164,7 +164,7 @@ func TestPcdMaterialise(t *testing.T) {
 			t.Fatal("colliding format materialised")
 		}
 
-		qp := s.Catalog.QualityProfile.Query().Where(qualityprofile.Name("syn/1080p")).OnlyX(ctx)
+		qp := s.Catalog.QualityProfile.Query().Where(qualityprofile.Name("syn/1080p"), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
 		// Items are worst first; the unknown HDTV-480p is inert and dropped.
 		var names []string
 		for _, item := range qp.Items {

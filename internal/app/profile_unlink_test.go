@@ -32,7 +32,7 @@ func TestProfileDatabaseUnlinkOverHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	entity := h.core.store.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(db), pcdentity.Name("1080p")).OnlyIDX(ctx)
-	qp := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(entity)).OnlyX(ctx)
+	qp := h.core.store.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(entity), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
 	h.core.store.Catalog.SlotProfile.Create().SetMediaKind("movie").SetSlot("default").SetQualityProfileID(qp.ID).ExecX(ctx)
 	route := fmt.Sprintf("/api/v1/profile-databases/%d", db)
 

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/oapi-codegen/nullable"
+
 	"context"
 	"errors"
 	"fmt"
@@ -22,7 +24,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -41,8 +45,12 @@ func (app *App) ListQualities(context.Context) (gen.Qualities, error) {
 	return body, nil
 }
 
-func (app *App) ListQualityProfiles(ctx context.Context) (gen.QualityProfiles, error) {
-	rows, err := app.store.Catalog.QualityProfile.Query().Where(qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).
+func (app *App) ListQualityProfiles(ctx context.Context, params gen.ListQualityProfilesParams) (gen.QualityProfiles, error) {
+	kind := qualityprofile.MediaKindMovie
+	if params.MediaKind != nil {
+		kind = qualityprofile.MediaKind(*params.MediaKind) // movie or tv, by the pattern
+	}
+	rows, err := app.store.Catalog.QualityProfile.Query().Where(qualityprofile.MediaKindEQ(kind)).
 		Order(ent.Asc(qualityprofile.FieldName)).All(ctx)
 	if err != nil {
 		return gen.QualityProfiles{}, err
@@ -340,6 +348,82 @@ func (app *App) ReplaceSlotProfile(ctx context.Context, slot string, input gen.S
 			return err
 		}
 		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "slot": slot, "profileIds": []int64{profile.ID}})
+	})
+	return body, err
+}
+
+// ListTVSlotProfiles lists every TV slot definition with its default
+// profile, if linked (PRF-084). SlotProfile rows of kind tv name the slot by
+// its SlotDefinition id.
+func (app *App) ListTVSlotProfiles(ctx context.Context) (gen.TVSlotProfiles, error) {
+	definitions, err := app.store.Catalog.SlotDefinition.Query().Where(slotdefinition.MediaKindEQ(slotdefinition.MediaKindTv)).
+		Order(ent.Asc(slotdefinition.FieldPosition), ent.Asc(slotdefinition.FieldID)).All(ctx)
+	if err != nil {
+		return gen.TVSlotProfiles{}, err
+	}
+	links, err := app.store.Catalog.SlotProfile.Query().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindTv)).WithQualityProfile().All(ctx)
+	if err != nil {
+		return gen.TVSlotProfiles{}, err
+	}
+	linked := make(map[string]*ent.QualityProfile, len(links))
+	for _, link := range links {
+		linked[link.Slot] = link.Edges.QualityProfile
+	}
+	body := gen.TVSlotProfiles{Items: make([]gen.TVSlotProfile, 0, len(definitions))}
+	for _, definition := range definitions {
+		item := gen.TVSlotProfile{SlotDefinitionId: definition.ID, Slot: definition.Name,
+			ProfileId: nullable.NewNullNullable[int64](), ProfileName: nullable.NewNullNullable[string]()}
+		if profile := linked[definition.ID]; profile != nil {
+			item.ProfileId, item.ProfileName = nullable.NewNullableWithValue(profile.ID), nullable.NewNullableWithValue(profile.Name)
+		}
+		body.Items = append(body.Items, item)
+	}
+	return body, nil
+}
+
+// ReplaceTVSlotProfile sets a TV slot's default profile and moves the
+// slot's series placements to it.
+func (app *App) ReplaceTVSlotProfile(ctx context.Context, slotDefinitionID string, input gen.SlotProfileInput) (gen.TVSlotProfile, error) {
+	var body gen.TVSlotProfile
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		definition, err := tx.Catalog.SlotDefinition.Get(ctx, slotDefinitionID)
+		if ent.IsNotFound(err) || (err == nil && definition.MediaKind != slotdefinition.MediaKindTv) {
+			return problem(http.StatusNotFound, "not_found", "TV slot not found")
+		}
+		if err != nil {
+			return err
+		}
+		profile, err := tx.Catalog.QualityProfile.Get(ctx, input.ProfileId)
+		if ent.IsNotFound(err) {
+			return problem(http.StatusUnprocessableEntity, "invalid_profile", "The quality profile does not exist.")
+		}
+		if err != nil {
+			return err
+		}
+		if profile.MediaKind != qualityprofile.MediaKindTv {
+			return problem(http.StatusUnprocessableEntity, "invalid_profile", "The profile is not a TV profile.")
+		}
+		updated, err := tx.Catalog.SlotProfile.Update().Where(slotprofile.MediaKindEQ(slotprofile.MediaKindTv), slotprofile.SlotEQ(slotDefinitionID)).
+			SetQualityProfileID(profile.ID).SetUpdatedAt(time.Now().UTC()).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if updated == 0 {
+			if err := tx.Catalog.SlotProfile.Create().SetMediaKind(slotprofile.MediaKindTv).SetSlot(slotDefinitionID).
+				SetQualityProfileID(profile.ID).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if err := tx.Catalog.TitleSlot.Update().Where(titleslot.SlotDefinitionIDEQ(slotDefinitionID)).
+			SetQualityProfileID(profile.ID).Exec(ctx); err != nil {
+			return err
+		}
+		body = gen.TVSlotProfile{SlotDefinitionId: slotDefinitionID, Slot: definition.Name, ProfileId: nullable.NewNullableWithValue(profile.ID), ProfileName: nullable.NewNullableWithValue(profile.Name)}
+		if err := audit.record(auditRecord{action: "slot_profile.updated", targetType: "slot_profile", targetID: "tv:" + slotDefinitionID,
+			targetName: definition.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"after": map[string]any{"profileId": profile.ID}}}); err != nil {
+			return err
+		}
+		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "slotDefinitionId": slotDefinitionID, "profileIds": []int64{profile.ID}})
 	})
 	return body, err
 }

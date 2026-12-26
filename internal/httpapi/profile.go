@@ -13,7 +13,7 @@ import (
 // mismatch.
 type ProfileBackend interface {
 	ListQualities(context.Context) (gen.Qualities, error)
-	ListQualityProfiles(context.Context) (gen.QualityProfiles, error)
+	ListQualityProfiles(context.Context, gen.ListQualityProfilesParams) (gen.QualityProfiles, error)
 	GetQualityProfile(context.Context, int64) (gen.QualityProfile, error)
 	CreateQualityProfile(context.Context, gen.QualityProfileInput) (gen.QualityProfile, error)
 	ReplaceQualityProfile(context.Context, int64, string, gen.QualityProfileInput) (gen.QualityProfile, error)
@@ -25,6 +25,8 @@ type ProfileBackend interface {
 	DeleteCustomFormat(context.Context, int64, string) error
 	ListSlotProfiles(context.Context) (gen.SlotProfiles, error)
 	ReplaceSlotProfile(context.Context, string, gen.SlotProfileInput) (gen.SlotProfile, error)
+	ListTVSlotProfiles(context.Context) (gen.TVSlotProfiles, error)
+	ReplaceTVSlotProfile(context.Context, string, gen.SlotProfileInput) (gen.TVSlotProfile, error)
 	ListBlocklist(context.Context, gen.ListBlocklistParams) (gen.BlocklistPage, error)
 	DeleteBlocklistEntry(context.Context, int64) error
 }
@@ -46,12 +48,12 @@ func (s *server) ListQualities(ctx context.Context, _ gen.ListQualitiesRequestOb
 	return gen.ListQualities200JSONResponse(body), err
 }
 
-func (s *server) ListQualityProfiles(ctx context.Context, _ gen.ListQualityProfilesRequestObject) (gen.ListQualityProfilesResponseObject, error) {
+func (s *server) ListQualityProfiles(ctx context.Context, req gen.ListQualityProfilesRequestObject) (gen.ListQualityProfilesResponseObject, error) {
 	backend, err := s.profileBackend()
 	if err != nil {
 		return nil, err
 	}
-	body, err := backend.ListQualityProfiles(ctx)
+	body, err := backend.ListQualityProfiles(ctx, req.Params)
 	return gen.ListQualityProfiles200JSONResponse(body), err
 }
 
@@ -156,6 +158,24 @@ func (s *server) ReplaceSlotProfile(ctx context.Context, req gen.ReplaceSlotProf
 	}
 	body, err := backend.ReplaceSlotProfile(ctx, req.Slot, *req.Body)
 	return gen.ReplaceSlotProfile200JSONResponse(body), err
+}
+
+func (s *server) ListTVSlotProfiles(ctx context.Context, _ gen.ListTVSlotProfilesRequestObject) (gen.ListTVSlotProfilesResponseObject, error) {
+	backend, err := s.profileBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ListTVSlotProfiles(ctx)
+	return gen.ListTVSlotProfiles200JSONResponse(body), err
+}
+
+func (s *server) ReplaceTVSlotProfile(ctx context.Context, req gen.ReplaceTVSlotProfileRequestObject) (gen.ReplaceTVSlotProfileResponseObject, error) {
+	backend, err := s.profileBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ReplaceTVSlotProfile(ctx, req.SlotDefinitionId, *req.Body)
+	return gen.ReplaceTVSlotProfile200JSONResponse(body), err
 }
 
 func (s *server) ListBlocklist(ctx context.Context, req gen.ListBlocklistRequestObject) (gen.ListBlocklistResponseObject, error) {
