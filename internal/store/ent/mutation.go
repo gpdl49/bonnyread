@@ -20874,6 +20874,9 @@ type DownloadMutation struct {
 	data_deleted           *bool
 	retention_detail       *string
 	failed_at              *time.Time
+	absent_polls           *int64
+	addabsent_polls        *int64
+	absent_since           *time.Time
 	clearedFields          map[string]struct{}
 	targets                map[int64]struct{}
 	removedtargets         map[int64]struct{}
@@ -22416,6 +22419,111 @@ func (m *DownloadMutation) ResetFailedAt() {
 	delete(m.clearedFields, download.FieldFailedAt)
 }
 
+// SetAbsentPolls sets the "absent_polls" field.
+func (m *DownloadMutation) SetAbsentPolls(i int64) {
+	m.absent_polls = &i
+	m.addabsent_polls = nil
+}
+
+// AbsentPolls returns the value of the "absent_polls" field in the mutation.
+func (m *DownloadMutation) AbsentPolls() (r int64, exists bool) {
+	v := m.absent_polls
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAbsentPolls returns the old "absent_polls" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldAbsentPolls(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAbsentPolls is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAbsentPolls requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAbsentPolls: %w", err)
+	}
+	return oldValue.AbsentPolls, nil
+}
+
+// AddAbsentPolls adds i to the "absent_polls" field.
+func (m *DownloadMutation) AddAbsentPolls(i int64) {
+	if m.addabsent_polls != nil {
+		*m.addabsent_polls += i
+	} else {
+		m.addabsent_polls = &i
+	}
+}
+
+// AddedAbsentPolls returns the value that was added to the "absent_polls" field in this mutation.
+func (m *DownloadMutation) AddedAbsentPolls() (r int64, exists bool) {
+	v := m.addabsent_polls
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAbsentPolls resets all changes to the "absent_polls" field.
+func (m *DownloadMutation) ResetAbsentPolls() {
+	m.absent_polls = nil
+	m.addabsent_polls = nil
+}
+
+// SetAbsentSince sets the "absent_since" field.
+func (m *DownloadMutation) SetAbsentSince(t time.Time) {
+	m.absent_since = &t
+}
+
+// AbsentSince returns the value of the "absent_since" field in the mutation.
+func (m *DownloadMutation) AbsentSince() (r time.Time, exists bool) {
+	v := m.absent_since
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAbsentSince returns the old "absent_since" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldAbsentSince(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAbsentSince is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAbsentSince requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAbsentSince: %w", err)
+	}
+	return oldValue.AbsentSince, nil
+}
+
+// ClearAbsentSince clears the value of the "absent_since" field.
+func (m *DownloadMutation) ClearAbsentSince() {
+	m.absent_since = nil
+	m.clearedFields[download.FieldAbsentSince] = struct{}{}
+}
+
+// AbsentSinceCleared returns if the "absent_since" field was cleared in this mutation.
+func (m *DownloadMutation) AbsentSinceCleared() bool {
+	_, ok := m.clearedFields[download.FieldAbsentSince]
+	return ok
+}
+
+// ResetAbsentSince resets all changes to the "absent_since" field.
+func (m *DownloadMutation) ResetAbsentSince() {
+	m.absent_since = nil
+	delete(m.clearedFields, download.FieldAbsentSince)
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by ids.
 func (m *DownloadMutation) AddTargetIDs(ids ...int64) {
 	if m.targets == nil {
@@ -22504,7 +22612,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 30)
+	fields := make([]string, 0, 32)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
@@ -22595,6 +22703,12 @@ func (m *DownloadMutation) Fields() []string {
 	if m.failed_at != nil {
 		fields = append(fields, download.FieldFailedAt)
 	}
+	if m.absent_polls != nil {
+		fields = append(fields, download.FieldAbsentPolls)
+	}
+	if m.absent_since != nil {
+		fields = append(fields, download.FieldAbsentSince)
+	}
 	return fields
 }
 
@@ -22663,6 +22777,10 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.RetentionDetail()
 	case download.FieldFailedAt:
 		return m.FailedAt()
+	case download.FieldAbsentPolls:
+		return m.AbsentPolls()
+	case download.FieldAbsentSince:
+		return m.AbsentSince()
 	}
 	return nil, false
 }
@@ -22732,6 +22850,10 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldRetentionDetail(ctx)
 	case download.FieldFailedAt:
 		return m.OldFailedAt(ctx)
+	case download.FieldAbsentPolls:
+		return m.OldAbsentPolls(ctx)
+	case download.FieldAbsentSince:
+		return m.OldAbsentSince(ctx)
 	}
 	return nil, fmt.Errorf("unknown Download field %s", name)
 }
@@ -22951,6 +23073,20 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFailedAt(v)
 		return nil
+	case download.FieldAbsentPolls:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAbsentPolls(v)
+		return nil
+	case download.FieldAbsentSince:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAbsentSince(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Download field %s", name)
 }
@@ -22974,6 +23110,9 @@ func (m *DownloadMutation) AddedFields() []string {
 	if m.addprogress_mark_bytes != nil {
 		fields = append(fields, download.FieldProgressMarkBytes)
 	}
+	if m.addabsent_polls != nil {
+		fields = append(fields, download.FieldAbsentPolls)
+	}
 	return fields
 }
 
@@ -22992,6 +23131,8 @@ func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedNoProgressSeconds()
 	case download.FieldProgressMarkBytes:
 		return m.AddedProgressMarkBytes()
+	case download.FieldAbsentPolls:
+		return m.AddedAbsentPolls()
 	}
 	return nil, false
 }
@@ -23035,6 +23176,13 @@ func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddProgressMarkBytes(v)
+		return nil
+	case download.FieldAbsentPolls:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAbsentPolls(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Download numeric field %s", name)
@@ -23100,6 +23248,9 @@ func (m *DownloadMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(download.FieldFailedAt) {
 		fields = append(fields, download.FieldFailedAt)
+	}
+	if m.FieldCleared(download.FieldAbsentSince) {
+		fields = append(fields, download.FieldAbsentSince)
 	}
 	return fields
 }
@@ -23171,6 +23322,9 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldFailedAt:
 		m.ClearFailedAt()
+		return nil
+	case download.FieldAbsentSince:
+		m.ClearAbsentSince()
 		return nil
 	}
 	return fmt.Errorf("unknown Download nullable field %s", name)
@@ -23269,6 +23423,12 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldFailedAt:
 		m.ResetFailedAt()
+		return nil
+	case download.FieldAbsentPolls:
+		m.ResetAbsentPolls()
+		return nil
+	case download.FieldAbsentSince:
+		m.ResetAbsentSince()
 		return nil
 	}
 	return fmt.Errorf("unknown Download field %s", name)

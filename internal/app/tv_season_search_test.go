@@ -256,6 +256,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 
 	// Imported history is reported by exact managed release identity
 	// independently of the file association.
+	db.Download.UpdateOneID(active.ID).SetPhase(download.PhaseImporting).ExecX(ctx) // DLD-042: through importing
 	db.Download.UpdateOneID(active.ID).SetPhase(download.PhaseImported).
 		SetAddIntent(true).SetRootFolderID(placement.RootFolderID).SetSourcePath("staged/second.mkv").
 		SetLibraryPath("second.mkv").SetSha256(strings.Repeat("a", 64)).SetSizeBytes(1000000).SaveX(ctx)

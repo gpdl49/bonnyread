@@ -775,7 +775,7 @@ var (
 		{Name: "indexer_id", Type: field.TypeString, Nullable: true},
 		{Name: "release_size_bytes", Type: field.TypeInt64, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
-		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "import_blocked", "importing", "imported", "failed"}, Default: "submitting"},
+		{Name: "phase", Type: field.TypeEnum, Enums: []string{"submitting", "submission_unknown", "downloading", "duplicate_held", "extracting", "processing", "import_blocked", "importing", "imported", "failed", "abandoned"}, Default: "submitting"},
 		{Name: "detail", Type: field.TypeString, Default: "queued"},
 		{Name: "add_intent", Type: field.TypeBool, Default: false},
 		{Name: "client_id", Type: field.TypeString, Nullable: true},
@@ -785,7 +785,7 @@ var (
 		{Name: "sha256", Type: field.TypeString, Nullable: true},
 		{Name: "size_bytes", Type: field.TypeInt64, Nullable: true},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
-		{Name: "retention", Type: field.TypeEnum, Enums: []string{"none", "active", "seeding", "removed", "vanished"}, Default: "none"},
+		{Name: "retention", Type: field.TypeEnum, Enums: []string{"none", "active", "seeding", "stopped", "removed", "vanished"}, Default: "none"},
 		{Name: "torrent_target", Type: field.TypeString, Nullable: true},
 		{Name: "seed_obligation", Type: field.TypeJSON, Nullable: true},
 		{Name: "private", Type: field.TypeBool, Nullable: true},
@@ -797,6 +797,8 @@ var (
 		{Name: "data_deleted", Type: field.TypeBool, Default: false},
 		{Name: "retention_detail", Type: field.TypeString, Nullable: true},
 		{Name: "failed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "absent_polls", Type: field.TypeInt64, Default: 0},
+		{Name: "absent_since", Type: field.TypeTime, Nullable: true},
 	}
 	// DownloadsTable holds the schema information for the "downloads" table.
 	DownloadsTable = &schema.Table{

@@ -44,7 +44,7 @@ type movieEvaluation struct {
 }
 
 // terminal download phases (EVL-061); every other phase is InFlight.
-var terminalPhases = []download.Phase{download.PhaseImported, download.PhaseFailed}
+var terminalPhases = store.DownloadTerminalPhases
 
 // loadMovieEvaluation reads the movie's slot profile, its formats, holders
 // and the blocklist.

@@ -402,6 +402,34 @@ func (_c *DownloadCreate) SetNillableFailedAt(v *time.Time) *DownloadCreate {
 	return _c
 }
 
+// SetAbsentPolls sets the "absent_polls" field.
+func (_c *DownloadCreate) SetAbsentPolls(v int64) *DownloadCreate {
+	_c.mutation.SetAbsentPolls(v)
+	return _c
+}
+
+// SetNillableAbsentPolls sets the "absent_polls" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableAbsentPolls(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetAbsentPolls(*v)
+	}
+	return _c
+}
+
+// SetAbsentSince sets the "absent_since" field.
+func (_c *DownloadCreate) SetAbsentSince(v time.Time) *DownloadCreate {
+	_c.mutation.SetAbsentSince(v)
+	return _c
+}
+
+// SetNillableAbsentSince sets the "absent_since" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableAbsentSince(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetAbsentSince(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *DownloadCreate) SetID(v string) *DownloadCreate {
 	_c.mutation.SetID(v)
@@ -497,6 +525,10 @@ func (_c *DownloadCreate) defaults() {
 	if _, ok := _c.mutation.DataDeleted(); !ok {
 		v := download.DefaultDataDeleted
 		_c.mutation.SetDataDeleted(v)
+	}
+	if _, ok := _c.mutation.AbsentPolls(); !ok {
+		v := download.DefaultAbsentPolls
+		_c.mutation.SetAbsentPolls(v)
 	}
 }
 
@@ -599,6 +631,14 @@ func (_c *DownloadCreate) check() error {
 	}
 	if _, ok := _c.mutation.DataDeleted(); !ok {
 		return &ValidationError{Name: "data_deleted", err: errors.New(`ent: missing required field "Download.data_deleted"`)}
+	}
+	if _, ok := _c.mutation.AbsentPolls(); !ok {
+		return &ValidationError{Name: "absent_polls", err: errors.New(`ent: missing required field "Download.absent_polls"`)}
+	}
+	if v, ok := _c.mutation.AbsentPolls(); ok {
+		if err := download.AbsentPollsValidator(v); err != nil {
+			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
+		}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := download.IDValidator(v); err != nil {
@@ -759,6 +799,14 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.FailedAt(); ok {
 		_spec.SetField(download.FieldFailedAt, field.TypeTime, value)
 		_node.FailedAt = &value
+	}
+	if value, ok := _c.mutation.AbsentPolls(); ok {
+		_spec.SetField(download.FieldAbsentPolls, field.TypeInt64, value)
+		_node.AbsentPolls = value
+	}
+	if value, ok := _c.mutation.AbsentSince(); ok {
+		_spec.SetField(download.FieldAbsentSince, field.TypeTime, value)
+		_node.AbsentSince = &value
 	}
 	if nodes := _c.mutation.TargetsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

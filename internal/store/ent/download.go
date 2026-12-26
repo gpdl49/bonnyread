@@ -79,6 +79,10 @@ type Download struct {
 	RetentionDetail string `json:"retention_detail,omitempty"`
 	// FailedAt holds the value of the "failed_at" field.
 	FailedAt *time.Time `json:"failed_at,omitempty"`
+	// AbsentPolls holds the value of the "absent_polls" field.
+	AbsentPolls int64 `json:"absent_polls,omitempty"`
+	// AbsentSince holds the value of the "absent_since" field.
+	AbsentSince *time.Time `json:"absent_since,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the DownloadQuery when eager-loading is set.
 	Edges        DownloadEdges `json:"edges"`
@@ -112,11 +116,11 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted:
 			values[i] = new(sql.NullBool)
-		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes:
+		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls:
 			values[i] = new(sql.NullInt64)
 		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
 			values[i] = new(sql.NullString)
-		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt:
+		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -332,6 +336,19 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				_m.FailedAt = new(time.Time)
 				*_m.FailedAt = value.Time
 			}
+		case download.FieldAbsentPolls:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field absent_polls", values[i])
+			} else if value.Valid {
+				_m.AbsentPolls = value.Int64
+			}
+		case download.FieldAbsentSince:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field absent_since", values[i])
+			} else if value.Valid {
+				_m.AbsentSince = new(time.Time)
+				*_m.AbsentSince = value.Time
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -478,6 +495,14 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	if v := _m.FailedAt; v != nil {
 		builder.WriteString("failed_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("absent_polls=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AbsentPolls))
+	builder.WriteString(", ")
+	if v := _m.AbsentSince; v != nil {
+		builder.WriteString("absent_since=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteByte(')')

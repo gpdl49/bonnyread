@@ -75,6 +75,10 @@ const (
 	FieldRetentionDetail = "retention_detail"
 	// FieldFailedAt holds the string denoting the failed_at field in the database.
 	FieldFailedAt = "failed_at"
+	// FieldAbsentPolls holds the string denoting the absent_polls field in the database.
+	FieldAbsentPolls = "absent_polls"
+	// FieldAbsentSince holds the string denoting the absent_since field in the database.
+	FieldAbsentSince = "absent_since"
 	// EdgeTargets holds the string denoting the targets edge name in mutations.
 	EdgeTargets = "targets"
 	// Table holds the table name of the download in the database.
@@ -121,6 +125,8 @@ var Columns = []string{
 	FieldDataDeleted,
 	FieldRetentionDetail,
 	FieldFailedAt,
+	FieldAbsentPolls,
+	FieldAbsentSince,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -172,6 +178,10 @@ var (
 	ProgressMarkBytesValidator func(int64) error
 	// DefaultDataDeleted holds the default value on creation for the "data_deleted" field.
 	DefaultDataDeleted bool
+	// DefaultAbsentPolls holds the default value on creation for the "absent_polls" field.
+	DefaultAbsentPolls int64
+	// AbsentPollsValidator is a validator for the "absent_polls" field. It is called by the builders before save.
+	AbsentPollsValidator func(int64) error
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -188,10 +198,13 @@ const (
 	PhaseSubmissionUnknown Phase = "submission_unknown"
 	PhaseDownloading       Phase = "downloading"
 	PhaseDuplicateHeld     Phase = "duplicate_held"
+	PhaseExtracting        Phase = "extracting"
+	PhaseProcessing        Phase = "processing"
 	PhaseImportBlocked     Phase = "import_blocked"
 	PhaseImporting         Phase = "importing"
 	PhaseImported          Phase = "imported"
 	PhaseFailed            Phase = "failed"
+	PhaseAbandoned         Phase = "abandoned"
 )
 
 func (ph Phase) String() string {
@@ -201,7 +214,7 @@ func (ph Phase) String() string {
 // PhaseValidator is a validator for the "phase" field enum values. It is called by the builders before save.
 func PhaseValidator(ph Phase) error {
 	switch ph {
-	case PhaseSubmitting, PhaseSubmissionUnknown, PhaseDownloading, PhaseDuplicateHeld, PhaseImportBlocked, PhaseImporting, PhaseImported, PhaseFailed:
+	case PhaseSubmitting, PhaseSubmissionUnknown, PhaseDownloading, PhaseDuplicateHeld, PhaseExtracting, PhaseProcessing, PhaseImportBlocked, PhaseImporting, PhaseImported, PhaseFailed, PhaseAbandoned:
 		return nil
 	default:
 		return fmt.Errorf("download: invalid enum value for phase field: %q", ph)
@@ -219,6 +232,7 @@ const (
 	RetentionNone     Retention = "none"
 	RetentionActive   Retention = "active"
 	RetentionSeeding  Retention = "seeding"
+	RetentionStopped  Retention = "stopped"
 	RetentionRemoved  Retention = "removed"
 	RetentionVanished Retention = "vanished"
 )
@@ -230,7 +244,7 @@ func (r Retention) String() string {
 // RetentionValidator is a validator for the "retention" field enum values. It is called by the builders before save.
 func RetentionValidator(r Retention) error {
 	switch r {
-	case RetentionNone, RetentionActive, RetentionSeeding, RetentionRemoved, RetentionVanished:
+	case RetentionNone, RetentionActive, RetentionSeeding, RetentionStopped, RetentionRemoved, RetentionVanished:
 		return nil
 	default:
 		return fmt.Errorf("download: invalid enum value for retention field: %q", r)
@@ -406,6 +420,16 @@ func ByRetentionDetail(opts ...sql.OrderTermOption) OrderOption {
 // ByFailedAt orders the results by the failed_at field.
 func ByFailedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFailedAt, opts...).ToFunc()
+}
+
+// ByAbsentPolls orders the results by the absent_polls field.
+func ByAbsentPolls(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAbsentPolls, opts...).ToFunc()
+}
+
+// ByAbsentSince orders the results by the absent_since field.
+func ByAbsentSince(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAbsentSince, opts...).ToFunc()
 }
 
 // ByTargetsCount orders the results by targets count.

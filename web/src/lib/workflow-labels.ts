@@ -36,8 +36,11 @@ export const downloadPhases: Record<Schema['Download']['phase'], string> = {
   submission_unknown: 'Submission unknown',
   downloading: 'Downloading',
   duplicate_held: 'Duplicate held',
+  extracting: 'Extracting',
+  processing: 'Processing',
   import_blocked: 'Import blocked',
   importing: 'Importing',
   imported: 'Imported',
-  failed: 'Failed'
+  failed: 'Failed',
+  abandoned: 'Abandoned'
 };

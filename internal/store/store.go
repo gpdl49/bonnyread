@@ -101,7 +101,7 @@ func openSQLite(ctx context.Context, directory string, options BackupOptions, mi
 	}
 	return &Store{
 		State:   &State{DB: state.DB, close: state.Close, backup: state.Backup},
-		Catalog: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, state.DB))),
+		Catalog: newCatalog(ent.Driver(entsql.OpenDB(dialect.SQLite, state.DB))),
 	}, nil
 }
 
@@ -174,7 +174,7 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 		}
 	}
 	driver := transactionDriver{entsql.NewDriver(engine, entsql.Conn{ExecQuerier: tx})}
-	if err := work(&Tx{SQL: tx, Catalog: ent.NewClient(ent.Driver(driver)), onPublish: store.OnPublish,
+	if err := work(&Tx{SQL: tx, Catalog: newCatalog(ent.Driver(driver)), onPublish: store.OnPublish,
 		postgres: store.IsPostgres(), node: store.NodeID, audience: store.Audience}); err != nil {
 		return err
 	}
