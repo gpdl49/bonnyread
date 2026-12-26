@@ -5,15 +5,14 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"log/slog"
 	stdmaps "maps"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/gpdl49/bonnyread/internal/schedule"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
