@@ -90,7 +90,30 @@ func CheckTVDownloadResumable(row *ent.Download) error {
 // if the slot has since become ineligible. The caller evaluates the release,
 // and its NZB URL must not contain the indexer's API key.
 func (tx *Tx) ClaimTVGrab(ctx context.Context, itemSlotID int64, release model.Release) (*ent.Download, bool, error) {
+	return tx.claimTVGrab(ctx, itemSlotID, release, nil)
+}
+
+// TVTorrentClaim is the torrent part of a TV grab: the selected client's
+// target identity and the seed obligation captured at grab (DLD-011).
+type TVTorrentClaim struct {
+	Target     string
+	Obligation model.SeedObligation
+}
+
+// ClaimTVTorrentGrab is ClaimTVGrab for a managed torrent release. The new
+// Download records the client target and seed obligation with its target.
+func (tx *Tx) ClaimTVTorrentGrab(ctx context.Context, itemSlotID int64, release model.Release, torrent TVTorrentClaim) (*ent.Download, bool, error) {
+	if release.Protocol != model.ProtocolTorrent || torrent.Target == "" {
+		return nil, false, ErrTVReleaseInvalid
+	}
+	return tx.claimTVGrab(ctx, itemSlotID, release, &torrent)
+}
+
+func (tx *Tx) claimTVGrab(ctx context.Context, itemSlotID int64, release model.Release, torrent *TVTorrentClaim) (*ent.Download, bool, error) {
 	indexerID, ok := tvReleaseIndexer(release)
+	if torrent != nil {
+		indexerID, ok = tvTorrentReleaseIndexer(release)
+	}
 	if !ok {
 		return nil, false, ErrTVReleaseInvalid
 	}
@@ -138,6 +161,10 @@ func (tx *Tx) ClaimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 	if release.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(release.SizeBytes)
 	}
+	if torrent != nil {
+		obligation := torrent.Obligation
+		create.SetTorrentTarget(torrent.Target).SetSeedObligation(&obligation)
+	}
 	row, err := create.Save(ctx)
 	if err != nil {
 		return nil, false, err
@@ -154,6 +181,14 @@ func tvReleaseIndexer(release model.Release) (string, bool) {
 	indexerID, key, _ := strings.Cut(raw, ":")
 	usenet := release.Protocol == "" || release.Protocol == model.ProtocolUsenet
 	return indexerID, managed && usenet && indexerID != "" && key != "" && release.Title != "" && release.NZBURL != ""
+}
+
+// tvTorrentReleaseIndexer is tvReleaseIndexer for a managed torrent release.
+func tvTorrentReleaseIndexer(release model.Release) (string, bool) {
+	raw, managed := strings.CutPrefix(release.ID, "managed:")
+	indexerID, key, _ := strings.Cut(raw, ":")
+	return indexerID, managed && release.Protocol == model.ProtocolTorrent && indexerID != "" && key != "" &&
+		release.Title != "" && release.NZBURL != ""
 }
 
 // checkTVSlotAcquirable applies the wanted-episode rules except the air time,

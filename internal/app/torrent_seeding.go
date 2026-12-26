@@ -477,7 +477,14 @@ func (app *App) libraryShares(ctx context.Context, row *ent.Download) (bool, err
 	if row.SourcePath == "" || row.LibraryPath == "" {
 		return false, nil
 	}
-	root, err := defaultMovieRoot(ctx, app.store.Catalog)
+	// A TV import journal pins its root; a movie uses the default root.
+	var root *ent.RootFolder
+	var err error
+	if row.RootFolderID != nil {
+		root, err = app.store.Catalog.RootFolder.Get(ctx, *row.RootFolderID)
+	} else {
+		root, err = defaultMovieRoot(ctx, app.store.Catalog)
+	}
 	if ent.IsNotFound(err) {
 		return false, nil
 	}

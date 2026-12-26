@@ -228,3 +228,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}
 }
+
+// SetContentPath sets the managed torrent's reported content path.
+func (s *Server) SetContentPath(path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.torrent.ContentPath = path
+}

@@ -160,7 +160,7 @@ func (app *App) tvSearchResults(ctx context.Context, call httpapi.Call) (httpapi
 		return httpapi.Reply{}, problem(http.StatusUnprocessableEntity, "search_expired", "Search results have expired.")
 	}
 	if call.IndexerID != "" {
-		exists, err := catalog.Indexer.Query().Where(indexer.IDEQ(call.IndexerID), indexer.DriverEQ(indexer.DriverNewznab)).Exist(ctx)
+		exists, err := catalog.Indexer.Query().Where(indexer.IDEQ(call.IndexerID)).Exist(ctx)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
@@ -233,8 +233,9 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 		return err
 	}
 	criteria.Aliases = criteria.Aliases[:min(len(criteria.Aliases), maxSearchAliases)]
-	indexers, err := catalog.Indexer.Query().Where(indexer.DriverEQ(indexer.DriverNewznab), indexer.EnableInteractiveSearchEQ(true)).
-		WithState().All(ctx)
+	// Episode search covers Usenet and torrent indexers; a torrent grab goes
+	// to the selected torrent client (DLD-023). Season packs stay Usenet.
+	indexers, err := catalog.Indexer.Query().Where(indexer.EnableInteractiveSearchEQ(true)).WithState().All(ctx)
 	if err != nil {
 		return err
 	}

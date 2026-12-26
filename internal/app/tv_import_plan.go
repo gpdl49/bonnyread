@@ -15,6 +15,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/naming"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
@@ -55,7 +56,28 @@ func (app *App) inspectTVImport(ctx context.Context, row *ent.Download, storage 
 	if err := checkTVImportPlannable(row); err != nil {
 		return placement.Effect{}, err
 	}
+	if row.TorrentTarget != "" {
+		return app.inspectTorrentPayload(ctx, row.ID, storage)
+	}
 	return app.inspectPayload(ctx, nzbfast.TVCategory, row.ID, storage)
+}
+
+// inspectTorrentPayload fingerprints the one video of a finished torrent,
+// which must be inside the Download's own save path (EVL-090: one library
+// file per target).
+func (app *App) inspectTorrentPayload(ctx context.Context, id, storage string) (placement.Effect, error) {
+	roots, ok := app.files.(interface {
+		TorrentFile(string, string, string) (string, error)
+	})
+	if !ok {
+		return placement.Effect{}, errors.New("torrent payload inspection is unavailable")
+	}
+	source, err := roots.TorrentFile(storage, qbittorrent.Category, id)
+	if err != nil {
+		return placement.Effect{}, err
+	}
+	fingerprint, err := app.files.Inspect(ctx, source)
+	return placement.Effect{ID: id, Source: source, Fingerprint: fingerprint}, err
 }
 
 // planTVImport returns the journal for an inspected payload. Call it in the Tx
