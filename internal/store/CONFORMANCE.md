@@ -121,6 +121,18 @@ and `catalog_file_links` in stacked, expand/contract steps (ARC-049, E1.5).
 | Client and job ids | Done | Clients, jobs and the schema address a movie by its item id. The D25 pre-release migration `movie_item_ids` rewrites `movie_id` in place to `item_id` holding the movie item id on `downloads`, `searches`, `blocklists`, `unmapped_files`, `release_decisions` (including the `item_ids` and `gain_item_ids` arrays) and the autograb tables, whose foreign keys now reference `items`, on SQLite and PostgreSQL. A movie that no projecting build saw gets a bare movie item first. Rows naming a missing movie are dropped (NOT NULL) or cleared (nullable). In the same transaction, queued `first_live` and `pending_resolve` jobs get `itemId` for `movieId`, and queued notification jobs get the item id as their movie subject id, which also decides their audience. `TestMovieItemIDsUpgradeRewritesReferences` upgrades a populated pre-change database on both engines. API bodies, events, audit targets and job dedupe and claim keys use the item id (`store.Movie.ID`). The OpenAPI shapes are unchanged (ids are opaque strings, API-010), so oasdiff reports nothing. |
 | Remove legacy | Done | The D25 pre-release migration `drop_legacy_movies` drops `movies`, `media_files` and `extra_files` on both engines (`TestDropLegacyMoviesIsPrereleaseException`). Before the drop, in the migration transaction, a Go catch-up projection (`catchUpLegacyMovies`) moves every legacy movie that is not in the catalog yet. It refreshes the item and its TMDb/IMDb ids, creates the Title, TitleSlot and ItemSlot, copies uncopied files with their extras into `catalog_files`, sets coverage and links the movie's downloads. If a movie cannot be placed (no default movie root, no movie quality profile, an adopted movie with no file in a root, or a file outside every root), the upgrade fails and nothing changes. The error names each movie and the fix: start the previous release once, add a profile, then upgrade. A final count refuses the drop if any movie or file is still outside the catalog, so no data is dropped silently. `TestLegacyMovieDropProjectsEveryMovie` and `TestLegacyMovieDropRefusesUnprojectableMovies` cover both engines, and the older upgrade tests seed projectable movies. |
 
+## Unified Download and DownloadTarget (D20, DLD-047)
+
+All downloads move onto one `downloads` row with one or more
+`download_targets(item, slot_definition, media_file?)` rows, in stacked steps.
+
+| Step | State | Evidence |
+| --- | --- | --- |
+| Schema and backfill | Done | The D25 pre-release migration `download_targets` adds `download_targets` (outcome `pending`, `imported`, `not_wanted`, `rejected`, `skipped`, `superseded`; a reason only when rejected; `media_file_id` only when imported; unique `(download_id, item_id, slot_definition_id)`; index `(item_id, slot_definition_id, outcome)`) and `catalog_files.download_id` (MediaFile.download_id, not a foreign key, so a file outlives its download history), on both engines. It backfills one target for every movie Download: the movie item in its ItemSlot's slot, `imported` with the file at the journaled `library_path` when the Download imported, else `pending`. `TestDownloadTargetsMigrationBackfillsMovieDownloads` upgrades a populated database from the previous schema on both engines. |
+| Repoint writes | Open | Grab, submit and late attach (EVL-091) write targets; TV downloads move onto `downloads`. |
+| Repoint reads | Open | Incumbents (EVL-061), queue, activity and import read targets. |
+| Remove legacy | Open | `downloads.item_id` and `downloads.item_slot_id` are dropped. |
+
 ## Edition and Track schema (DOM-107)
 
 Schema only; no code writes or reads these yet. The `edition_track` migration

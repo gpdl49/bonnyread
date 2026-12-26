@@ -57,6 +57,8 @@ type CatalogFile struct {
 	CandidateID *string `json:"candidate_id,omitempty"`
 	// Transfer holds the value of the "transfer" field.
 	Transfer *catalogfile.Transfer `json:"transfer,omitempty"`
+	// DownloadID holds the value of the "download_id" field.
+	DownloadID *string `json:"download_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the CatalogFileQuery when eager-loading is set.
 	Edges        CatalogFileEdges `json:"edges"`
@@ -125,7 +127,7 @@ func (*CatalogFile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case catalogfile.FieldID, catalogfile.FieldTitleSlotID, catalogfile.FieldSizeBytes, catalogfile.FieldPart, catalogfile.FieldPartCount, catalogfile.FieldMtimeNs:
 			values[i] = new(sql.NullInt64)
-		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState, catalogfile.FieldQualityFamily, catalogfile.FieldFileKey, catalogfile.FieldQuality, catalogfile.FieldSource, catalogfile.FieldCandidateID, catalogfile.FieldTransfer:
+		case catalogfile.FieldRootFolderID, catalogfile.FieldPath, catalogfile.FieldSha256, catalogfile.FieldSubtitleProbeKey, catalogfile.FieldState, catalogfile.FieldQualityFamily, catalogfile.FieldFileKey, catalogfile.FieldQuality, catalogfile.FieldSource, catalogfile.FieldCandidateID, catalogfile.FieldTransfer, catalogfile.FieldDownloadID:
 			values[i] = new(sql.NullString)
 		case catalogfile.FieldCreatedAt, catalogfile.FieldUpdatedAt, catalogfile.FieldMissingSince:
 			values[i] = new(sql.NullTime)
@@ -275,6 +277,13 @@ func (_m *CatalogFile) assignValues(columns []string, values []any) error {
 				_m.Transfer = new(catalogfile.Transfer)
 				*_m.Transfer = catalogfile.Transfer(value.String)
 			}
+		case catalogfile.FieldDownloadID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field download_id", values[i])
+			} else if value.Valid {
+				_m.DownloadID = new(string)
+				*_m.DownloadID = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -408,6 +417,11 @@ func (_m *CatalogFile) String() string {
 	if v := _m.Transfer; v != nil {
 		builder.WriteString("transfer=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.DownloadID; v != nil {
+		builder.WriteString("download_id=")
+		builder.WriteString(*v)
 	}
 	builder.WriteByte(')')
 	return builder.String()

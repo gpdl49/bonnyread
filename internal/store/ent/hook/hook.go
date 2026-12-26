@@ -261,6 +261,18 @@ func (f DownloadPathMappingFunc) Mutate(ctx context.Context, m ent.Mutation) (en
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadPathMappingMutation", m)
 }
 
+// The DownloadTargetFunc type is an adapter to allow the use of ordinary
+// function as DownloadTarget mutator.
+type DownloadTargetFunc func(context.Context, *ent.DownloadTargetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DownloadTargetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DownloadTargetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DownloadTargetMutation", m)
+}
+
 // The EditionFunc type is an adapter to allow the use of ordinary
 // function as Edition mutator.
 type EditionFunc func(context.Context, *ent.EditionMutation) (ent.Value, error)

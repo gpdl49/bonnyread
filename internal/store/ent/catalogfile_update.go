@@ -523,6 +523,9 @@ func (_u *CatalogFileUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.TransferCleared() {
 		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
 	}
+	if _u.mutation.DownloadIDCleared() {
+		_spec.ClearField(catalogfile.FieldDownloadID, field.TypeString)
+	}
 	if _u.mutation.LinksCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1155,6 +1158,9 @@ func (_u *CatalogFileUpdateOne) sqlSave(ctx context.Context) (_node *CatalogFile
 	}
 	if _u.mutation.TransferCleared() {
 		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
+	}
+	if _u.mutation.DownloadIDCleared() {
+		_spec.ClearField(catalogfile.FieldDownloadID, field.TypeString)
 	}
 	if _u.mutation.LinksCleared() {
 		edge := &sqlgraph.EdgeSpec{

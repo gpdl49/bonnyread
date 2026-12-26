@@ -33,6 +33,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -204,6 +205,7 @@ func checkColumn(t, c string) error {
 			devicecredential.Table:         devicecredential.ValidColumn,
 			download.Table:                 download.ValidColumn,
 			downloadpathmapping.Table:      downloadpathmapping.ValidColumn,
+			downloadtarget.Table:           downloadtarget.ValidColumn,
 			edition.Table:                  edition.ValidColumn,
 			egressproxy.Table:              egressproxy.ValidColumn,
 			entity.Table:                   entity.ValidColumn,

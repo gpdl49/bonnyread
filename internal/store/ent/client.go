@@ -37,6 +37,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -178,6 +179,8 @@ type Client struct {
 	Download *DownloadClient
 	// DownloadPathMapping is the client for interacting with the DownloadPathMapping builders.
 	DownloadPathMapping *DownloadPathMappingClient
+	// DownloadTarget is the client for interacting with the DownloadTarget builders.
+	DownloadTarget *DownloadTargetClient
 	// Edition is the client for interacting with the Edition builders.
 	Edition *EditionClient
 	// EgressProxy is the client for interacting with the EgressProxy builders.
@@ -390,6 +393,7 @@ func (c *Client) init() {
 	c.DeviceCredential = NewDeviceCredentialClient(c.config)
 	c.Download = NewDownloadClient(c.config)
 	c.DownloadPathMapping = NewDownloadPathMappingClient(c.config)
+	c.DownloadTarget = NewDownloadTargetClient(c.config)
 	c.Edition = NewEditionClient(c.config)
 	c.EgressProxy = NewEgressProxyClient(c.config)
 	c.Entity = NewEntityClient(c.config)
@@ -593,6 +597,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		DownloadPathMapping:      NewDownloadPathMappingClient(cfg),
+		DownloadTarget:           NewDownloadTargetClient(cfg),
 		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -723,6 +728,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
 		Download:                 NewDownloadClient(cfg),
 		DownloadPathMapping:      NewDownloadPathMappingClient(cfg),
+		DownloadTarget:           NewDownloadTargetClient(cfg),
 		Edition:                  NewEditionClient(cfg),
 		EgressProxy:              NewEgressProxyClient(cfg),
 		Entity:                   NewEntityClient(cfg),
@@ -846,12 +852,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra,
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.Edition,
-		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
-		c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
-		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
-		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.DownloadTarget,
+		c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
+		c.Event, c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
+		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession,
+		c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MediaServer, c.MetadataDoc, c.MetadataRefresh,
 		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
@@ -879,12 +885,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra,
 		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.Edition,
-		c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event,
-		c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
-		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
-		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
-		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.DownloadTarget,
+		c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
+		c.Event, c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
+		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession,
+		c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
 		c.LoginThrottle, c.MediaServer, c.MetadataDoc, c.MetadataRefresh,
 		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
@@ -949,6 +955,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Download.mutate(ctx, m)
 	case *DownloadPathMappingMutation:
 		return c.DownloadPathMapping.mutate(ctx, m)
+	case *DownloadTargetMutation:
+		return c.DownloadTarget.mutate(ctx, m)
 	case *EditionMutation:
 		return c.Edition.mutate(ctx, m)
 	case *EgressProxyMutation:
@@ -4025,6 +4033,22 @@ func (c *DownloadClient) GetX(ctx context.Context, id string) *Download {
 	return obj
 }
 
+// QueryTargets queries the targets edge of a Download.
+func (c *DownloadClient) QueryTargets(_m *Download) *DownloadTargetQuery {
+	query := (&DownloadTargetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(download.Table, download.FieldID, id),
+			sqlgraph.To(downloadtarget.Table, downloadtarget.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, download.TargetsTable, download.TargetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DownloadClient) Hooks() []Hook {
 	return c.hooks.Download
@@ -4180,6 +4204,203 @@ func (c *DownloadPathMappingClient) mutate(ctx context.Context, m *DownloadPathM
 		return (&DownloadPathMappingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown DownloadPathMapping mutation op: %q", m.Op())
+	}
+}
+
+// DownloadTargetClient is a client for the DownloadTarget schema.
+type DownloadTargetClient struct {
+	config
+}
+
+// NewDownloadTargetClient returns a client for the DownloadTarget from the given config.
+func NewDownloadTargetClient(c config) *DownloadTargetClient {
+	return &DownloadTargetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `downloadtarget.Hooks(f(g(h())))`.
+func (c *DownloadTargetClient) Use(hooks ...Hook) {
+	c.hooks.DownloadTarget = append(c.hooks.DownloadTarget, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `downloadtarget.Intercept(f(g(h())))`.
+func (c *DownloadTargetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DownloadTarget = append(c.inters.DownloadTarget, interceptors...)
+}
+
+// Create returns a builder for creating a DownloadTarget entity.
+func (c *DownloadTargetClient) Create() *DownloadTargetCreate {
+	mutation := newDownloadTargetMutation(c.config, OpCreate)
+	return &DownloadTargetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DownloadTarget entities.
+func (c *DownloadTargetClient) CreateBulk(builders ...*DownloadTargetCreate) *DownloadTargetCreateBulk {
+	return &DownloadTargetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DownloadTargetClient) MapCreateBulk(slice any, setFunc func(*DownloadTargetCreate, int)) *DownloadTargetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DownloadTargetCreateBulk{err: fmt.Errorf("calling to DownloadTargetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DownloadTargetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DownloadTargetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DownloadTarget.
+func (c *DownloadTargetClient) Update() *DownloadTargetUpdate {
+	mutation := newDownloadTargetMutation(c.config, OpUpdate)
+	return &DownloadTargetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DownloadTargetClient) UpdateOne(_m *DownloadTarget) *DownloadTargetUpdateOne {
+	mutation := newDownloadTargetMutation(c.config, OpUpdateOne, withDownloadTarget(_m))
+	return &DownloadTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DownloadTargetClient) UpdateOneID(id int64) *DownloadTargetUpdateOne {
+	mutation := newDownloadTargetMutation(c.config, OpUpdateOne, withDownloadTargetID(id))
+	return &DownloadTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DownloadTarget.
+func (c *DownloadTargetClient) Delete() *DownloadTargetDelete {
+	mutation := newDownloadTargetMutation(c.config, OpDelete)
+	return &DownloadTargetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DownloadTargetClient) DeleteOne(_m *DownloadTarget) *DownloadTargetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DownloadTargetClient) DeleteOneID(id int64) *DownloadTargetDeleteOne {
+	builder := c.Delete().Where(downloadtarget.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DownloadTargetDeleteOne{builder}
+}
+
+// Query returns a query builder for DownloadTarget.
+func (c *DownloadTargetClient) Query() *DownloadTargetQuery {
+	return &DownloadTargetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDownloadTarget},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DownloadTarget entity by its id.
+func (c *DownloadTargetClient) Get(ctx context.Context, id int64) (*DownloadTarget, error) {
+	return c.Query().Where(downloadtarget.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DownloadTargetClient) GetX(ctx context.Context, id int64) *DownloadTarget {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDownload queries the download edge of a DownloadTarget.
+func (c *DownloadTargetClient) QueryDownload(_m *DownloadTarget) *DownloadQuery {
+	query := (&DownloadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadtarget.Table, downloadtarget.FieldID, id),
+			sqlgraph.To(download.Table, download.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, downloadtarget.DownloadTable, downloadtarget.DownloadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a DownloadTarget.
+func (c *DownloadTargetClient) QueryItem(_m *DownloadTarget) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadtarget.Table, downloadtarget.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, downloadtarget.ItemTable, downloadtarget.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a DownloadTarget.
+func (c *DownloadTargetClient) QuerySlotDefinition(_m *DownloadTarget) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadtarget.Table, downloadtarget.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, downloadtarget.SlotDefinitionTable, downloadtarget.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryMediaFile queries the media_file edge of a DownloadTarget.
+func (c *DownloadTargetClient) QueryMediaFile(_m *DownloadTarget) *CatalogFileQuery {
+	query := (&CatalogFileClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(downloadtarget.Table, downloadtarget.FieldID, id),
+			sqlgraph.To(catalogfile.Table, catalogfile.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, downloadtarget.MediaFileTable, downloadtarget.MediaFileColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DownloadTargetClient) Hooks() []Hook {
+	return c.hooks.DownloadTarget
+}
+
+// Interceptors returns the client interceptors.
+func (c *DownloadTargetClient) Interceptors() []Interceptor {
+	return c.inters.DownloadTarget
+}
+
+func (c *DownloadTargetClient) mutate(ctx context.Context, m *DownloadTargetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DownloadTargetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DownloadTargetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DownloadTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DownloadTargetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DownloadTarget mutation op: %q", m.Op())
 	}
 }
 
@@ -17408,8 +17629,8 @@ type (
 		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
-		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
+		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
+		Event, ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
 		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
 		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Item,
 		ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
@@ -17431,8 +17652,8 @@ type (
 		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
-		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
+		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
+		Event, ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
 		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
 		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState, Item,
 		ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,

@@ -266,6 +266,20 @@ func (_c *CatalogFileCreate) SetNillableTransfer(v *catalogfile.Transfer) *Catal
 	return _c
 }
 
+// SetDownloadID sets the "download_id" field.
+func (_c *CatalogFileCreate) SetDownloadID(v string) *CatalogFileCreate {
+	_c.mutation.SetDownloadID(v)
+	return _c
+}
+
+// SetNillableDownloadID sets the "download_id" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableDownloadID(v *string) *CatalogFileCreate {
+	if v != nil {
+		_c.SetDownloadID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *CatalogFileCreate) SetID(v int64) *CatalogFileCreate {
 	_c.mutation.SetID(v)
@@ -547,6 +561,10 @@ func (_c *CatalogFileCreate) createSpec() (*CatalogFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Transfer(); ok {
 		_spec.SetField(catalogfile.FieldTransfer, field.TypeEnum, value)
 		_node.Transfer = &value
+	}
+	if value, ok := _c.mutation.DownloadID(); ok {
+		_spec.SetField(catalogfile.FieldDownloadID, field.TypeString, value)
+		_node.DownloadID = &value
 	}
 	if nodes := _c.mutation.RootFolderIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

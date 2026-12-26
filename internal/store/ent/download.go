@@ -72,8 +72,29 @@ type Download struct {
 	// RetentionDetail holds the value of the "retention_detail" field.
 	RetentionDetail string `json:"retention_detail,omitempty"`
 	// FailedAt holds the value of the "failed_at" field.
-	FailedAt     *time.Time `json:"failed_at,omitempty"`
+	FailedAt *time.Time `json:"failed_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the DownloadQuery when eager-loading is set.
+	Edges        DownloadEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// DownloadEdges holds the relations/edges for other nodes in the graph.
+type DownloadEdges struct {
+	// Targets holds the value of the targets edge.
+	Targets []*DownloadTarget `json:"targets,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// TargetsOrErr returns the Targets value or an error if the edge
+// was not loaded in eager-loading.
+func (e DownloadEdges) TargetsOrErr() ([]*DownloadTarget, error) {
+	if e.loadedTypes[0] {
+		return e.Targets, nil
+	}
+	return nil, &NotLoadedError{edge: "targets"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -294,6 +315,11 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *Download) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryTargets queries the "targets" edge of the Download entity.
+func (_m *Download) QueryTargets() *DownloadTargetQuery {
+	return NewDownloadClient(_m.config).QueryTargets(_m)
 }
 
 // Update returns a builder for updating this Download.

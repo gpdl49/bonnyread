@@ -38,6 +38,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -162,6 +163,7 @@ const (
 	TypeDeviceCredential         = "DeviceCredential"
 	TypeDownload                 = "Download"
 	TypeDownloadPathMapping      = "DownloadPathMapping"
+	TypeDownloadTarget           = "DownloadTarget"
 	TypeEdition                  = "Edition"
 	TypeEgressProxy              = "EgressProxy"
 	TypeEntity                   = "Entity"
@@ -6500,6 +6502,7 @@ type CatalogFileMutation struct {
 	source             *catalogfile.Source
 	candidate_id       *string
 	transfer           *catalogfile.Transfer
+	download_id        *string
 	clearedFields      map[string]struct{}
 	root_folder        *string
 	clearedroot_folder bool
@@ -7529,6 +7532,55 @@ func (m *CatalogFileMutation) ResetTransfer() {
 	delete(m.clearedFields, catalogfile.FieldTransfer)
 }
 
+// SetDownloadID sets the "download_id" field.
+func (m *CatalogFileMutation) SetDownloadID(s string) {
+	m.download_id = &s
+}
+
+// DownloadID returns the value of the "download_id" field in the mutation.
+func (m *CatalogFileMutation) DownloadID() (r string, exists bool) {
+	v := m.download_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDownloadID returns the old "download_id" field's value of the CatalogFile entity.
+// If the CatalogFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileMutation) OldDownloadID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDownloadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDownloadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDownloadID: %w", err)
+	}
+	return oldValue.DownloadID, nil
+}
+
+// ClearDownloadID clears the value of the "download_id" field.
+func (m *CatalogFileMutation) ClearDownloadID() {
+	m.download_id = nil
+	m.clearedFields[catalogfile.FieldDownloadID] = struct{}{}
+}
+
+// DownloadIDCleared returns if the "download_id" field was cleared in this mutation.
+func (m *CatalogFileMutation) DownloadIDCleared() bool {
+	_, ok := m.clearedFields[catalogfile.FieldDownloadID]
+	return ok
+}
+
+// ResetDownloadID resets all changes to the "download_id" field.
+func (m *CatalogFileMutation) ResetDownloadID() {
+	m.download_id = nil
+	delete(m.clearedFields, catalogfile.FieldDownloadID)
+}
+
 // ClearRootFolder clears the "root_folder" edge to the RootFolder entity.
 func (m *CatalogFileMutation) ClearRootFolder() {
 	m.clearedroot_folder = true
@@ -7725,7 +7777,7 @@ func (m *CatalogFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CatalogFileMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 20)
 	if m.created_at != nil {
 		fields = append(fields, catalogfile.FieldCreatedAt)
 	}
@@ -7783,6 +7835,9 @@ func (m *CatalogFileMutation) Fields() []string {
 	if m.transfer != nil {
 		fields = append(fields, catalogfile.FieldTransfer)
 	}
+	if m.download_id != nil {
+		fields = append(fields, catalogfile.FieldDownloadID)
+	}
 	return fields
 }
 
@@ -7829,6 +7884,8 @@ func (m *CatalogFileMutation) Field(name string) (ent.Value, bool) {
 		return m.CandidateID()
 	case catalogfile.FieldTransfer:
 		return m.Transfer()
+	case catalogfile.FieldDownloadID:
+		return m.DownloadID()
 	}
 	return nil, false
 }
@@ -7876,6 +7933,8 @@ func (m *CatalogFileMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldCandidateID(ctx)
 	case catalogfile.FieldTransfer:
 		return m.OldTransfer(ctx)
+	case catalogfile.FieldDownloadID:
+		return m.OldDownloadID(ctx)
 	}
 	return nil, fmt.Errorf("unknown CatalogFile field %s", name)
 }
@@ -8018,6 +8077,13 @@ func (m *CatalogFileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTransfer(v)
 		return nil
+	case catalogfile.FieldDownloadID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDownloadID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown CatalogFile field %s", name)
 }
@@ -8132,6 +8198,9 @@ func (m *CatalogFileMutation) ClearedFields() []string {
 	if m.FieldCleared(catalogfile.FieldTransfer) {
 		fields = append(fields, catalogfile.FieldTransfer)
 	}
+	if m.FieldCleared(catalogfile.FieldDownloadID) {
+		fields = append(fields, catalogfile.FieldDownloadID)
+	}
 	return fields
 }
 
@@ -8178,6 +8247,9 @@ func (m *CatalogFileMutation) ClearField(name string) error {
 		return nil
 	case catalogfile.FieldTransfer:
 		m.ClearTransfer()
+		return nil
+	case catalogfile.FieldDownloadID:
+		m.ClearDownloadID()
 		return nil
 	}
 	return fmt.Errorf("unknown CatalogFile nullable field %s", name)
@@ -8243,6 +8315,9 @@ func (m *CatalogFileMutation) ResetField(name string) error {
 		return nil
 	case catalogfile.FieldTransfer:
 		m.ResetTransfer()
+		return nil
+	case catalogfile.FieldDownloadID:
+		m.ResetDownloadID()
 		return nil
 	}
 	return fmt.Errorf("unknown CatalogFile field %s", name)
@@ -17613,6 +17688,9 @@ type DownloadMutation struct {
 	retention_detail       *string
 	failed_at              *time.Time
 	clearedFields          map[string]struct{}
+	targets                map[int64]struct{}
+	removedtargets         map[int64]struct{}
+	clearedtargets         bool
 	done                   bool
 	oldValue               func(context.Context) (*Download, error)
 	predicates             []predicate.Download
@@ -19011,6 +19089,60 @@ func (m *DownloadMutation) ResetFailedAt() {
 	delete(m.clearedFields, download.FieldFailedAt)
 }
 
+// AddTargetIDs adds the "targets" edge to the DownloadTarget entity by ids.
+func (m *DownloadMutation) AddTargetIDs(ids ...int64) {
+	if m.targets == nil {
+		m.targets = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.targets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTargets clears the "targets" edge to the DownloadTarget entity.
+func (m *DownloadMutation) ClearTargets() {
+	m.clearedtargets = true
+}
+
+// TargetsCleared reports if the "targets" edge to the DownloadTarget entity was cleared.
+func (m *DownloadMutation) TargetsCleared() bool {
+	return m.clearedtargets
+}
+
+// RemoveTargetIDs removes the "targets" edge to the DownloadTarget entity by IDs.
+func (m *DownloadMutation) RemoveTargetIDs(ids ...int64) {
+	if m.removedtargets == nil {
+		m.removedtargets = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.targets, ids[i])
+		m.removedtargets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTargets returns the removed IDs of the "targets" edge to the DownloadTarget entity.
+func (m *DownloadMutation) RemovedTargetsIDs() (ids []int64) {
+	for id := range m.removedtargets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TargetsIDs returns the "targets" edge IDs in the mutation.
+func (m *DownloadMutation) TargetsIDs() (ids []int64) {
+	for id := range m.targets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTargets resets all changes to the "targets" edge.
+func (m *DownloadMutation) ResetTargets() {
+	m.targets = nil
+	m.clearedtargets = false
+	m.removedtargets = nil
+}
+
 // Where appends a list predicates to the DownloadMutation builder.
 func (m *DownloadMutation) Where(ps ...predicate.Download) {
 	m.predicates = append(m.predicates, ps...)
@@ -19754,49 +19886,85 @@ func (m *DownloadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DownloadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.targets != nil {
+		edges = append(edges, download.EdgeTargets)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *DownloadMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case download.EdgeTargets:
+		ids := make([]ent.Value, 0, len(m.targets))
+		for id := range m.targets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DownloadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.removedtargets != nil {
+		edges = append(edges, download.EdgeTargets)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *DownloadMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case download.EdgeTargets:
+		ids := make([]ent.Value, 0, len(m.removedtargets))
+		for id := range m.removedtargets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DownloadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedtargets {
+		edges = append(edges, download.EdgeTargets)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *DownloadMutation) EdgeCleared(name string) bool {
+	switch name {
+	case download.EdgeTargets:
+		return m.clearedtargets
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *DownloadMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown Download unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *DownloadMutation) ResetEdge(name string) error {
+	switch name {
+	case download.EdgeTargets:
+		m.ResetTargets()
+		return nil
+	}
 	return fmt.Errorf("unknown Download edge %s", name)
 }
 
@@ -20328,6 +20496,898 @@ func (m *DownloadPathMappingMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *DownloadPathMappingMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown DownloadPathMapping edge %s", name)
+}
+
+// DownloadTargetMutation represents an operation that mutates the DownloadTarget nodes in the graph.
+type DownloadTargetMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *int64
+	outcome                *downloadtarget.Outcome
+	reason                 *string
+	created_at             *time.Time
+	clearedFields          map[string]struct{}
+	download               *string
+	cleareddownload        bool
+	item                   *int64
+	cleareditem            bool
+	slot_definition        *string
+	clearedslot_definition bool
+	media_file             *int64
+	clearedmedia_file      bool
+	done                   bool
+	oldValue               func(context.Context) (*DownloadTarget, error)
+	predicates             []predicate.DownloadTarget
+}
+
+var _ ent.Mutation = (*DownloadTargetMutation)(nil)
+
+// downloadtargetOption allows management of the mutation configuration using functional options.
+type downloadtargetOption func(*DownloadTargetMutation)
+
+// newDownloadTargetMutation creates new mutation for the DownloadTarget entity.
+func newDownloadTargetMutation(c config, op Op, opts ...downloadtargetOption) *DownloadTargetMutation {
+	m := &DownloadTargetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDownloadTarget,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDownloadTargetID sets the ID field of the mutation.
+func withDownloadTargetID(id int64) downloadtargetOption {
+	return func(m *DownloadTargetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DownloadTarget
+		)
+		m.oldValue = func(ctx context.Context) (*DownloadTarget, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DownloadTarget.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDownloadTarget sets the old DownloadTarget of the mutation.
+func withDownloadTarget(node *DownloadTarget) downloadtargetOption {
+	return func(m *DownloadTargetMutation) {
+		m.oldValue = func(context.Context) (*DownloadTarget, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DownloadTargetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DownloadTargetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DownloadTarget entities.
+func (m *DownloadTargetMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DownloadTargetMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DownloadTargetMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DownloadTarget.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDownloadID sets the "download_id" field.
+func (m *DownloadTargetMutation) SetDownloadID(s string) {
+	m.download = &s
+}
+
+// DownloadID returns the value of the "download_id" field in the mutation.
+func (m *DownloadTargetMutation) DownloadID() (r string, exists bool) {
+	v := m.download
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDownloadID returns the old "download_id" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldDownloadID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDownloadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDownloadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDownloadID: %w", err)
+	}
+	return oldValue.DownloadID, nil
+}
+
+// ResetDownloadID resets all changes to the "download_id" field.
+func (m *DownloadTargetMutation) ResetDownloadID() {
+	m.download = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *DownloadTargetMutation) SetItemID(i int64) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *DownloadTargetMutation) ItemID() (r int64, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldItemID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *DownloadTargetMutation) ResetItemID() {
+	m.item = nil
+}
+
+// SetSlotDefinitionID sets the "slot_definition_id" field.
+func (m *DownloadTargetMutation) SetSlotDefinitionID(s string) {
+	m.slot_definition = &s
+}
+
+// SlotDefinitionID returns the value of the "slot_definition_id" field in the mutation.
+func (m *DownloadTargetMutation) SlotDefinitionID() (r string, exists bool) {
+	v := m.slot_definition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlotDefinitionID returns the old "slot_definition_id" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldSlotDefinitionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlotDefinitionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlotDefinitionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlotDefinitionID: %w", err)
+	}
+	return oldValue.SlotDefinitionID, nil
+}
+
+// ResetSlotDefinitionID resets all changes to the "slot_definition_id" field.
+func (m *DownloadTargetMutation) ResetSlotDefinitionID() {
+	m.slot_definition = nil
+}
+
+// SetOutcome sets the "outcome" field.
+func (m *DownloadTargetMutation) SetOutcome(d downloadtarget.Outcome) {
+	m.outcome = &d
+}
+
+// Outcome returns the value of the "outcome" field in the mutation.
+func (m *DownloadTargetMutation) Outcome() (r downloadtarget.Outcome, exists bool) {
+	v := m.outcome
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutcome returns the old "outcome" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldOutcome(ctx context.Context) (v downloadtarget.Outcome, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutcome is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutcome requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutcome: %w", err)
+	}
+	return oldValue.Outcome, nil
+}
+
+// ResetOutcome resets all changes to the "outcome" field.
+func (m *DownloadTargetMutation) ResetOutcome() {
+	m.outcome = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *DownloadTargetMutation) SetReason(s string) {
+	m.reason = &s
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *DownloadTargetMutation) Reason() (r string, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldReason(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ClearReason clears the value of the "reason" field.
+func (m *DownloadTargetMutation) ClearReason() {
+	m.reason = nil
+	m.clearedFields[downloadtarget.FieldReason] = struct{}{}
+}
+
+// ReasonCleared returns if the "reason" field was cleared in this mutation.
+func (m *DownloadTargetMutation) ReasonCleared() bool {
+	_, ok := m.clearedFields[downloadtarget.FieldReason]
+	return ok
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *DownloadTargetMutation) ResetReason() {
+	m.reason = nil
+	delete(m.clearedFields, downloadtarget.FieldReason)
+}
+
+// SetMediaFileID sets the "media_file_id" field.
+func (m *DownloadTargetMutation) SetMediaFileID(i int64) {
+	m.media_file = &i
+}
+
+// MediaFileID returns the value of the "media_file_id" field in the mutation.
+func (m *DownloadTargetMutation) MediaFileID() (r int64, exists bool) {
+	v := m.media_file
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMediaFileID returns the old "media_file_id" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldMediaFileID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMediaFileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMediaFileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMediaFileID: %w", err)
+	}
+	return oldValue.MediaFileID, nil
+}
+
+// ClearMediaFileID clears the value of the "media_file_id" field.
+func (m *DownloadTargetMutation) ClearMediaFileID() {
+	m.media_file = nil
+	m.clearedFields[downloadtarget.FieldMediaFileID] = struct{}{}
+}
+
+// MediaFileIDCleared returns if the "media_file_id" field was cleared in this mutation.
+func (m *DownloadTargetMutation) MediaFileIDCleared() bool {
+	_, ok := m.clearedFields[downloadtarget.FieldMediaFileID]
+	return ok
+}
+
+// ResetMediaFileID resets all changes to the "media_file_id" field.
+func (m *DownloadTargetMutation) ResetMediaFileID() {
+	m.media_file = nil
+	delete(m.clearedFields, downloadtarget.FieldMediaFileID)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DownloadTargetMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DownloadTargetMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DownloadTargetMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearDownload clears the "download" edge to the Download entity.
+func (m *DownloadTargetMutation) ClearDownload() {
+	m.cleareddownload = true
+	m.clearedFields[downloadtarget.FieldDownloadID] = struct{}{}
+}
+
+// DownloadCleared reports if the "download" edge to the Download entity was cleared.
+func (m *DownloadTargetMutation) DownloadCleared() bool {
+	return m.cleareddownload
+}
+
+// DownloadIDs returns the "download" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DownloadID instead. It exists only for internal usage by the builders.
+func (m *DownloadTargetMutation) DownloadIDs() (ids []string) {
+	if id := m.download; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDownload resets all changes to the "download" edge.
+func (m *DownloadTargetMutation) ResetDownload() {
+	m.download = nil
+	m.cleareddownload = false
+}
+
+// ClearItem clears the "item" edge to the Item entity.
+func (m *DownloadTargetMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[downloadtarget.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *DownloadTargetMutation) ItemCleared() bool {
+	return m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *DownloadTargetMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *DownloadTargetMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// ClearSlotDefinition clears the "slot_definition" edge to the SlotDefinition entity.
+func (m *DownloadTargetMutation) ClearSlotDefinition() {
+	m.clearedslot_definition = true
+	m.clearedFields[downloadtarget.FieldSlotDefinitionID] = struct{}{}
+}
+
+// SlotDefinitionCleared reports if the "slot_definition" edge to the SlotDefinition entity was cleared.
+func (m *DownloadTargetMutation) SlotDefinitionCleared() bool {
+	return m.clearedslot_definition
+}
+
+// SlotDefinitionIDs returns the "slot_definition" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SlotDefinitionID instead. It exists only for internal usage by the builders.
+func (m *DownloadTargetMutation) SlotDefinitionIDs() (ids []string) {
+	if id := m.slot_definition; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSlotDefinition resets all changes to the "slot_definition" edge.
+func (m *DownloadTargetMutation) ResetSlotDefinition() {
+	m.slot_definition = nil
+	m.clearedslot_definition = false
+}
+
+// ClearMediaFile clears the "media_file" edge to the CatalogFile entity.
+func (m *DownloadTargetMutation) ClearMediaFile() {
+	m.clearedmedia_file = true
+	m.clearedFields[downloadtarget.FieldMediaFileID] = struct{}{}
+}
+
+// MediaFileCleared reports if the "media_file" edge to the CatalogFile entity was cleared.
+func (m *DownloadTargetMutation) MediaFileCleared() bool {
+	return m.MediaFileIDCleared() || m.clearedmedia_file
+}
+
+// MediaFileIDs returns the "media_file" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// MediaFileID instead. It exists only for internal usage by the builders.
+func (m *DownloadTargetMutation) MediaFileIDs() (ids []int64) {
+	if id := m.media_file; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetMediaFile resets all changes to the "media_file" edge.
+func (m *DownloadTargetMutation) ResetMediaFile() {
+	m.media_file = nil
+	m.clearedmedia_file = false
+}
+
+// Where appends a list predicates to the DownloadTargetMutation builder.
+func (m *DownloadTargetMutation) Where(ps ...predicate.DownloadTarget) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DownloadTargetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DownloadTargetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DownloadTarget, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DownloadTargetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DownloadTargetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DownloadTarget).
+func (m *DownloadTargetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DownloadTargetMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.download != nil {
+		fields = append(fields, downloadtarget.FieldDownloadID)
+	}
+	if m.item != nil {
+		fields = append(fields, downloadtarget.FieldItemID)
+	}
+	if m.slot_definition != nil {
+		fields = append(fields, downloadtarget.FieldSlotDefinitionID)
+	}
+	if m.outcome != nil {
+		fields = append(fields, downloadtarget.FieldOutcome)
+	}
+	if m.reason != nil {
+		fields = append(fields, downloadtarget.FieldReason)
+	}
+	if m.media_file != nil {
+		fields = append(fields, downloadtarget.FieldMediaFileID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, downloadtarget.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DownloadTargetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case downloadtarget.FieldDownloadID:
+		return m.DownloadID()
+	case downloadtarget.FieldItemID:
+		return m.ItemID()
+	case downloadtarget.FieldSlotDefinitionID:
+		return m.SlotDefinitionID()
+	case downloadtarget.FieldOutcome:
+		return m.Outcome()
+	case downloadtarget.FieldReason:
+		return m.Reason()
+	case downloadtarget.FieldMediaFileID:
+		return m.MediaFileID()
+	case downloadtarget.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DownloadTargetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case downloadtarget.FieldDownloadID:
+		return m.OldDownloadID(ctx)
+	case downloadtarget.FieldItemID:
+		return m.OldItemID(ctx)
+	case downloadtarget.FieldSlotDefinitionID:
+		return m.OldSlotDefinitionID(ctx)
+	case downloadtarget.FieldOutcome:
+		return m.OldOutcome(ctx)
+	case downloadtarget.FieldReason:
+		return m.OldReason(ctx)
+	case downloadtarget.FieldMediaFileID:
+		return m.OldMediaFileID(ctx)
+	case downloadtarget.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DownloadTarget field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DownloadTargetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case downloadtarget.FieldDownloadID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDownloadID(v)
+		return nil
+	case downloadtarget.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case downloadtarget.FieldSlotDefinitionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlotDefinitionID(v)
+		return nil
+	case downloadtarget.FieldOutcome:
+		v, ok := value.(downloadtarget.Outcome)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutcome(v)
+		return nil
+	case downloadtarget.FieldReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case downloadtarget.FieldMediaFileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMediaFileID(v)
+		return nil
+	case downloadtarget.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DownloadTarget field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DownloadTargetMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DownloadTargetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DownloadTargetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown DownloadTarget numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DownloadTargetMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(downloadtarget.FieldReason) {
+		fields = append(fields, downloadtarget.FieldReason)
+	}
+	if m.FieldCleared(downloadtarget.FieldMediaFileID) {
+		fields = append(fields, downloadtarget.FieldMediaFileID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DownloadTargetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DownloadTargetMutation) ClearField(name string) error {
+	switch name {
+	case downloadtarget.FieldReason:
+		m.ClearReason()
+		return nil
+	case downloadtarget.FieldMediaFileID:
+		m.ClearMediaFileID()
+		return nil
+	}
+	return fmt.Errorf("unknown DownloadTarget nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DownloadTargetMutation) ResetField(name string) error {
+	switch name {
+	case downloadtarget.FieldDownloadID:
+		m.ResetDownloadID()
+		return nil
+	case downloadtarget.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case downloadtarget.FieldSlotDefinitionID:
+		m.ResetSlotDefinitionID()
+		return nil
+	case downloadtarget.FieldOutcome:
+		m.ResetOutcome()
+		return nil
+	case downloadtarget.FieldReason:
+		m.ResetReason()
+		return nil
+	case downloadtarget.FieldMediaFileID:
+		m.ResetMediaFileID()
+		return nil
+	case downloadtarget.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DownloadTarget field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DownloadTargetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 4)
+	if m.download != nil {
+		edges = append(edges, downloadtarget.EdgeDownload)
+	}
+	if m.item != nil {
+		edges = append(edges, downloadtarget.EdgeItem)
+	}
+	if m.slot_definition != nil {
+		edges = append(edges, downloadtarget.EdgeSlotDefinition)
+	}
+	if m.media_file != nil {
+		edges = append(edges, downloadtarget.EdgeMediaFile)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DownloadTargetMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case downloadtarget.EdgeDownload:
+		if id := m.download; id != nil {
+			return []ent.Value{*id}
+		}
+	case downloadtarget.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	case downloadtarget.EdgeSlotDefinition:
+		if id := m.slot_definition; id != nil {
+			return []ent.Value{*id}
+		}
+	case downloadtarget.EdgeMediaFile:
+		if id := m.media_file; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DownloadTargetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 4)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DownloadTargetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DownloadTargetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 4)
+	if m.cleareddownload {
+		edges = append(edges, downloadtarget.EdgeDownload)
+	}
+	if m.cleareditem {
+		edges = append(edges, downloadtarget.EdgeItem)
+	}
+	if m.clearedslot_definition {
+		edges = append(edges, downloadtarget.EdgeSlotDefinition)
+	}
+	if m.clearedmedia_file {
+		edges = append(edges, downloadtarget.EdgeMediaFile)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DownloadTargetMutation) EdgeCleared(name string) bool {
+	switch name {
+	case downloadtarget.EdgeDownload:
+		return m.cleareddownload
+	case downloadtarget.EdgeItem:
+		return m.cleareditem
+	case downloadtarget.EdgeSlotDefinition:
+		return m.clearedslot_definition
+	case downloadtarget.EdgeMediaFile:
+		return m.clearedmedia_file
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DownloadTargetMutation) ClearEdge(name string) error {
+	switch name {
+	case downloadtarget.EdgeDownload:
+		m.ClearDownload()
+		return nil
+	case downloadtarget.EdgeItem:
+		m.ClearItem()
+		return nil
+	case downloadtarget.EdgeSlotDefinition:
+		m.ClearSlotDefinition()
+		return nil
+	case downloadtarget.EdgeMediaFile:
+		m.ClearMediaFile()
+		return nil
+	}
+	return fmt.Errorf("unknown DownloadTarget unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DownloadTargetMutation) ResetEdge(name string) error {
+	switch name {
+	case downloadtarget.EdgeDownload:
+		m.ResetDownload()
+		return nil
+	case downloadtarget.EdgeItem:
+		m.ResetItem()
+		return nil
+	case downloadtarget.EdgeSlotDefinition:
+		m.ResetSlotDefinition()
+		return nil
+	case downloadtarget.EdgeMediaFile:
+		m.ResetMediaFile()
+		return nil
+	}
+	return fmt.Errorf("unknown DownloadTarget edge %s", name)
 }
 
 // EditionMutation represents an operation that mutates the Edition nodes in the graph.

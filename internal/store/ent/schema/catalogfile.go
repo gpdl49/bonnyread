@@ -53,6 +53,9 @@ func (CatalogFile) Fields() []ent.Field {
 		// The adoption candidate a library import confirmed.
 		field.String("candidate_id").Optional().Nillable().Immutable(),
 		field.Enum("transfer").Values("in_place").Optional().Nillable().Immutable(),
+		// The Download an import placed this file from (MediaFile.download_id).
+		// Not a foreign key: a file outlives the history of its download.
+		field.String("download_id").Optional().Nillable().Immutable(),
 	)
 }
 
@@ -72,6 +75,7 @@ func (CatalogFile) Indexes() []ent.Index {
 		index.Fields("root_folder_id", "path").Unique(),
 		index.Fields("title_slot_id"),
 		index.Fields("file_key"),
+		index.Fields("download_id"),
 	}
 }
 

@@ -69,6 +69,9 @@ type Download func(*sql.Selector)
 // DownloadPathMapping is the predicate function for downloadpathmapping builders.
 type DownloadPathMapping func(*sql.Selector)
 
+// DownloadTarget is the predicate function for downloadtarget builders.
+type DownloadTarget func(*sql.Selector)
+
 // Edition is the predicate function for edition builders.
 type Edition func(*sql.Selector)
 

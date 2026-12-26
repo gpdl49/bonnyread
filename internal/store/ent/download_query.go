@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
 	"fmt"
 	"math"
 
@@ -12,16 +13,18 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
 
 // DownloadQuery is the builder for querying Download entities.
 type DownloadQuery struct {
 	config
-	ctx        *QueryContext
-	order      []download.OrderOption
-	inters     []Interceptor
-	predicates []predicate.Download
+	ctx         *QueryContext
+	order       []download.OrderOption
+	inters      []Interceptor
+	predicates  []predicate.Download
+	withTargets *DownloadTargetQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +59,28 @@ func (_q *DownloadQuery) Unique(unique bool) *DownloadQuery {
 func (_q *DownloadQuery) Order(o ...download.OrderOption) *DownloadQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryTargets chains the current query on the "targets" edge.
+func (_q *DownloadQuery) QueryTargets() *DownloadTargetQuery {
+	query := (&DownloadTargetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(download.Table, download.FieldID, selector),
+			sqlgraph.To(downloadtarget.Table, downloadtarget.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, download.TargetsTable, download.TargetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first Download entity from the query.
@@ -245,15 +270,27 @@ func (_q *DownloadQuery) Clone() *DownloadQuery {
 		return nil
 	}
 	return &DownloadQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]download.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.Download{}, _q.predicates...),
+		config:      _q.config,
+		ctx:         _q.ctx.Clone(),
+		order:       append([]download.OrderOption{}, _q.order...),
+		inters:      append([]Interceptor{}, _q.inters...),
+		predicates:  append([]predicate.Download{}, _q.predicates...),
+		withTargets: _q.withTargets.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
 	}
+}
+
+// WithTargets tells the query-builder to eager-load the nodes that are connected to
+// the "targets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DownloadQuery) WithTargets(opts ...func(*DownloadTargetQuery)) *DownloadQuery {
+	query := (&DownloadTargetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTargets = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -332,8 +369,11 @@ func (_q *DownloadQuery) prepareQuery(ctx context.Context) error {
 
 func (_q *DownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Download, error) {
 	var (
-		nodes = []*Download{}
-		_spec = _q.querySpec()
+		nodes       = []*Download{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withTargets != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*Download).scanValues(nil, columns)
@@ -341,6 +381,7 @@ func (_q *DownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Dow
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &Download{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	for i := range hooks {
@@ -352,7 +393,45 @@ func (_q *DownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Dow
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withTargets; query != nil {
+		if err := _q.loadTargets(ctx, query, nodes,
+			func(n *Download) { n.Edges.Targets = []*DownloadTarget{} },
+			func(n *Download, e *DownloadTarget) { n.Edges.Targets = append(n.Edges.Targets, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *DownloadQuery) loadTargets(ctx context.Context, query *DownloadTargetQuery, nodes []*Download, init func(*Download), assign func(*Download, *DownloadTarget)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Download)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(downloadtarget.FieldDownloadID)
+	}
+	query.Where(predicate.DownloadTarget(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(download.TargetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.DownloadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "download_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *DownloadQuery) sqlCount(ctx context.Context) (int, error) {

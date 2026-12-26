@@ -2,6 +2,8 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 
@@ -51,6 +53,13 @@ func (Download) Fields() []ent.Field {
 		// example a removal demoted because a library hardlink shares the data.
 		field.String("retention_detail").Optional(),
 		field.Time("failed_at").Optional().Nillable(),
+	}
+}
+
+func (Download) Edges() []ent.Edge {
+	return []ent.Edge{
+		// The targets are the Download's (Item, slot) pairs (D20, DLD-047).
+		edge.To("targets", DownloadTarget.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

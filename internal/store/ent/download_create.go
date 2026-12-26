@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -357,6 +358,21 @@ func (_c *DownloadCreate) SetID(v string) *DownloadCreate {
 	return _c
 }
 
+// AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
+func (_c *DownloadCreate) AddTargetIDs(ids ...int64) *DownloadCreate {
+	_c.mutation.AddTargetIDs(ids...)
+	return _c
+}
+
+// AddTargets adds the "targets" edges to the DownloadTarget entity.
+func (_c *DownloadCreate) AddTargets(v ...*DownloadTarget) *DownloadCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTargetIDs(ids...)
+}
+
 // Mutation returns the DownloadMutation object of the builder.
 func (_c *DownloadCreate) Mutation() *DownloadMutation {
 	return _c.mutation
@@ -666,6 +682,22 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.FailedAt(); ok {
 		_spec.SetField(download.FieldFailedAt, field.TypeTime, value)
 		_node.FailedAt = &value
+	}
+	if nodes := _c.mutation.TargetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.TargetsTable,
+			Columns: []string{download.TargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

@@ -1,0 +1,56 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	entschema "entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+// DownloadTarget is one (Item, SlotDefinition) a Download is meant to fill,
+// with its outcome (D20, DLD-047). A Download has one or more targets and no
+// slot column of its own: its slots are its targets' slots. An InFlight
+// incumbent is a pending target of a non-terminal Download (EVL-061).
+type DownloadTarget struct{ ent.Schema }
+
+func (DownloadTarget) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id"),
+		field.String("download_id").NotEmpty().Immutable(),
+		field.Int64("item_id").Immutable(),
+		field.String("slot_definition_id").NotEmpty().Immutable(),
+		field.Enum("outcome").Values("pending", "imported", "not_wanted", "rejected", "skipped", "superseded").Default("pending"),
+		// The typed rejection reason when the outcome is rejected.
+		field.String("reason").NotEmpty().Optional().Nillable(),
+		// The library file an imported target produced (DLD-047).
+		field.Int64("media_file_id").Optional().Nillable(),
+		field.Time("created_at").Default(domainNow).Immutable(),
+	}
+}
+
+func (DownloadTarget) Edges() []ent.Edge {
+	restrict := entsql.OnDelete(entsql.Restrict)
+	return []ent.Edge{
+		edge.From("download", Download.Type).Ref("targets").Field("download_id").Unique().Required().Immutable(),
+		edge.To("item", Item.Type).Field("item_id").Unique().Required().Immutable().Annotations(restrict),
+		edge.To("slot_definition", SlotDefinition.Type).Field("slot_definition_id").Unique().Required().Immutable().Annotations(restrict),
+		edge.To("media_file", CatalogFile.Type).Field("media_file_id").Unique().Annotations(entsql.OnDelete(entsql.SetNull)),
+	}
+}
+
+func (DownloadTarget) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("download_id", "item_id", "slot_definition_id").Unique(),
+		index.Fields("item_id", "slot_definition_id", "outcome"),
+		index.Fields("media_file_id"),
+	}
+}
+
+func (DownloadTarget) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{entsql.Checks(map[string]string{
+		"download_target_reason":     "(outcome = 'rejected') OR reason IS NULL",
+		"download_target_media_file": "(outcome = 'imported') OR media_file_id IS NULL",
+	})}
+}
