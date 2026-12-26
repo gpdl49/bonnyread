@@ -4034,6 +4034,14 @@ paths:
       operationId: listQualityProfiles
       summary: List quality profiles
       x-permission: profile:read
+      parameters:
+        - name: mediaKind
+          in: query
+          description: The media kind of the listed profiles. PCD profiles materialise one row per kind they apply to (PRF-085).
+          schema:
+            type: string
+            pattern: ^(movie|tv)$
+            default: movie
       responses:
         '200':
           description: Quality profiles ordered by name.
@@ -4746,6 +4754,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SlotProfile'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv-slot-profiles:
+    get:
+      operationId: listTVSlotProfiles
+      summary: List TV slot default profiles
+      description: Every TV slot definition with its default quality profile (PRF-084 `SlotDefinition.default_quality_profile`). New placements in the slot use it. A slot without a link (null profile) uses the built-in TV profile.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: TV slot links ordered by slot definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVSlotProfiles'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv-slot-profiles/{slotDefinitionId}:
+    parameters:
+      - name: slotDefinitionId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+    put:
+      operationId: replaceTVSlotProfile
+      summary: Link a TV slot to a quality profile
+      description: Sets the slot's default TV profile and moves every series placement in the slot to it, as a movie slot link does. The profile must be a TV profile (`mediaKind` tv); otherwise 422 `invalid_profile`.
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotProfileInput'
+      responses:
+        '200':
+          description: The slot link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVSlotProfile'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/blocklist:
@@ -13736,6 +13787,38 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SlotProfile'
+    TVSlotProfile:
+      type: object
+      required:
+        - slotDefinitionId
+        - slot
+        - profileId
+        - profileName
+      properties:
+        slotDefinitionId:
+          type: string
+        slot:
+          type: string
+          description: The slot definition's name.
+        profileId:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Null when the slot has no link and uses the built-in TV profile.
+        profileName:
+          type:
+            - string
+            - 'null'
+    TVSlotProfiles:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVSlotProfile'
     QualitySizeInput:
       type: object
       additionalProperties: false

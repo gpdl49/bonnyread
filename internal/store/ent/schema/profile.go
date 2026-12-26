@@ -23,13 +23,15 @@ type QualityProfile struct{ ent.Schema }
 func (QualityProfile) Fields() []ent.Field {
 	return append(domainTimestamps(),
 		field.Int64("id"),
-		field.String("name").NotEmpty().Unique(),
+		// Names are unique per media kind: a PCD profile materialises one
+		// row per kind it applies to, under the same qualified name.
+		field.String("name").NotEmpty(),
 		field.String("description").Default(""),
 		field.Enum("media_kind").Values("movie", "tv", "music", "book", "adult", "comic").Default("movie").Immutable(),
 		field.Enum("family").Values("video", "audio", "text", "archive").Default("video"),
 		field.Enum("origin").Values("local", "upstream", "detached").Default("local"),
 		// PcdEntityID links a materialised row to its PCD entity; unique
-		// among rows, enforced by the materialiser.
+		// per media kind, enforced by the materialiser.
 		field.Int64("pcd_entity_id").Optional().Nillable(),
 		// Items are read and written whole, worst first.
 		field.JSON("items", []model.QualityProfileItem{}),
@@ -44,7 +46,7 @@ func (QualityProfile) Fields() []ent.Field {
 }
 
 func (QualityProfile) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("pcd_entity_id")}
+	return []ent.Index{index.Fields("pcd_entity_id"), index.Fields("media_kind", "name").Unique()}
 }
 
 // CustomFormat is a named condition set (07-profiles §4 CustomFormat).

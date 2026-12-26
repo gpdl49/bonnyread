@@ -248,18 +248,25 @@ func (tx *Tx) moveToLocal(ctx context.Context, byID map[int64]*ent.PcdEntity, us
 func (tx *Tx) repoint(ctx context.Context, row *ent.PcdEntity, to int64) error {
 	switch row.Kind {
 	case pcdentity.KindQualityProfile:
-		from, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(row.ID)).OnlyID(ctx)
+		// One row per media kind; each kind's referrers move to the
+		// clone's row of the same kind.
+		froms, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(row.ID)).All(ctx)
 		if err != nil {
 			return err
 		}
-		next, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(to)).OnlyID(ctx)
-		if err != nil {
-			return err
+		for _, from := range froms {
+			next, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityID(to), qualityprofile.MediaKindEQ(from.MediaKind)).OnlyID(ctx)
+			if err != nil {
+				return err
+			}
+			if err := tx.Catalog.SlotProfile.Update().Where(slotprofile.QualityProfileID(from.ID)).SetQualityProfileID(next).Exec(ctx); err != nil {
+				return err
+			}
+			if err := tx.Catalog.TitleSlot.Update().Where(titleslot.QualityProfileID(from.ID)).SetQualityProfileID(next).Exec(ctx); err != nil {
+				return err
+			}
 		}
-		if err := tx.Catalog.SlotProfile.Update().Where(slotprofile.QualityProfileID(from)).SetQualityProfileID(next).Exec(ctx); err != nil {
-			return err
-		}
-		return tx.Catalog.TitleSlot.Update().Where(titleslot.QualityProfileID(from)).SetQualityProfileID(next).Exec(ctx)
+		return nil
 	case pcdentity.KindDelayProfile:
 		from, err := tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityID(row.ID)).OnlyID(ctx)
 		if err != nil {

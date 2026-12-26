@@ -40,7 +40,7 @@ import (
 // collide. Regex patterns are inlined into their conditions; a condition
 // whose regex, value or domain is unusable never matches (PRF-025), and a
 // profile item with an unknown quality is inert. Profiles are materialised
-// for movies only (media_kind movie). only_usenet and only_torrent set
+// for movies and TV (one row per kind). only_usenet and only_torrent set
 // only_protocol. Tag-scoped delays wait for the extension schema package.
 
 // pcdMaterialiseProblem prefixes problem codes the materialiser owns; a run
@@ -546,107 +546,48 @@ func (e *pcdEffective) protocol() string {
 	return s
 }
 
-// profiles reconciles quality profiles and their scores.
+// pcdProfileKinds are the media kinds a PCD quality profile materialises
+// for: its items are video qualities, and the video family serves movies
+// and TV (PRF-085). Score rows apply per domain (PRF-082).
+var pcdProfileKinds = []qualityprofile.MediaKind{qualityprofile.MediaKindMovie, qualityprofile.MediaKindTv}
+
+type profileRowKey struct {
+	entity int64
+	kind   qualityprofile.MediaKind
+}
+
+// profiles reconciles quality profiles and their scores: one row per PCD
+// profile and media kind, under the same qualified name.
 func (m *materialiser) profiles(ctx context.Context) error {
 	tx := m.tx
 	rows, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityIDIn(m.entityIDs...)).All(ctx)
 	if err != nil {
 		return err
 	}
-	existing := map[int64]*ent.QualityProfile{}
+	existing := map[profileRowKey]*ent.QualityProfile{}
 	for _, row := range rows {
-		existing[*row.PcdEntityID] = row
+		existing[profileRowKey{*row.PcdEntityID, row.MediaKind}] = row
 	}
 	updated := map[int64]bool{} // rows written here, with their version moved
 	for _, e := range m.of(pcdentity.KindQualityProfile) {
-		name := m.name(e)
-		row := existing[e.row.ID]
-		delete(existing, e.row.ID)
 		items, cutoff, ok := m.items(e)
-		scores := m.scores(e)
-		language := e.str("language")
-		if language == "any" {
-			language = ""
-		}
-		increment := max(e.num("upgrade_score_increment", 1), 1)
-		desired := struct {
-			UpgradesAllowed                   bool
-			MinFormatScore, UpgradeUntilScore int
-		}{e.flag("upgrades_allowed"), e.num("min_cf_score", 0), e.num("upgrade_until_score", 0)}
 		if ok {
 			if detail := checkProfileItems(items, cutoff); detail != "" {
 				e.problem("profile_invalid", "items", "%s", detail)
 				ok = false
 			}
 		}
-		if !ok {
-			continue // the last valid rows, if any, stay in effect
-		}
-		if row == nil {
-			if taken, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.Name(name)).Exist(ctx); err != nil {
-				return err
-			} else if taken {
-				e.problem("name_taken", "name", "another quality profile is named %q, so this one is not in effect", name)
-				continue
+		for _, kind := range pcdProfileKinds {
+			key := profileRowKey{e.row.ID, kind}
+			row := existing[key]
+			delete(existing, key)
+			if !ok {
+				continue // the last valid rows, if any, stay in effect
 			}
-			row, err = tx.Catalog.QualityProfile.Create().SetName(name).SetDescription(e.str("description")).
-				SetMediaKind(qualityprofile.MediaKindMovie).SetOrigin(qualityprofile.Origin(origin(e))).SetPcdEntityID(e.row.ID).
-				SetItems(items).SetCutoff(cutoff).SetUpgradesAllowed(desired.UpgradesAllowed).SetMinCfScore(desired.MinFormatScore).
-				SetUpgradeUntilScore(desired.UpgradeUntilScore).SetUpgradeScoreIncrement(increment).SetLanguage(language).Save(ctx)
-			if err != nil {
-				return err
-			}
-			if err := m.writeScores(ctx, row.ID, scores); err != nil {
-				return err
-			}
-			m.changedProfiles[row.ID], updated[row.ID], m.changed = true, true, true
-			continue
-		}
-		stored, err := tx.Catalog.ProfileScore.Query().Where(profilescore.QualityProfileID(row.ID)).All(ctx)
-		if err != nil {
-			return err
-		}
-		itemsA, _ := json.Marshal(row.Items)
-		itemsB, _ := json.Marshal(items)
-		sameRow := row.Name == name && row.Description == e.str("description") && string(row.Origin) == origin(e) &&
-			string(itemsA) == string(itemsB) && row.Cutoff == cutoff && row.UpgradesAllowed == desired.UpgradesAllowed &&
-			row.MinCfScore == desired.MinFormatScore && row.UpgradeUntilScore == desired.UpgradeUntilScore &&
-			row.UpgradeScoreIncrement == increment && row.Language == language
-		sameScores := sameProfileScores(stored, scores)
-		scoresFormatChanged := false
-		for _, s := range stored {
-			if m.changedFormats[s.CustomFormatID] {
-				scoresFormatChanged = true
-			}
-		}
-		if sameRow && sameScores && !scoresFormatChanged && !m.changedProfiles[row.ID] {
-			continue
-		}
-		if !sameRow && row.Name != name {
-			if taken, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.Name(name), qualityprofile.IDNEQ(row.ID)).Exist(ctx); err != nil {
-				return err
-			} else if taken {
-				e.problem("name_taken", "name", "another quality profile is named %q; the previous name stays", name)
-				name = row.Name
-			}
-		}
-		// A changed custom format the profile scores changes its
-		// effective behaviour, so its version moves too (PRF-087).
-		if err := tx.Catalog.QualityProfile.UpdateOne(row).SetName(name).SetDescription(e.str("description")).
-			SetOrigin(qualityprofile.Origin(origin(e))).SetItems(items).SetCutoff(cutoff).SetUpgradesAllowed(desired.UpgradesAllowed).
-			SetMinCfScore(desired.MinFormatScore).SetUpgradeUntilScore(desired.UpgradeUntilScore).
-			SetUpgradeScoreIncrement(increment).SetLanguage(language).AddVersion(1).Exec(ctx); err != nil {
-			return err
-		}
-		if !sameScores {
-			if _, err := tx.Catalog.ProfileScore.Delete().Where(profilescore.QualityProfileID(row.ID)).Exec(ctx); err != nil {
-				return err
-			}
-			if err := m.writeScores(ctx, row.ID, scores); err != nil {
+			if err := m.profile(ctx, e, kind, row, items, cutoff, updated); err != nil {
 				return err
 			}
 		}
-		m.changedProfiles[row.ID], updated[row.ID], m.changed = true, true, true
 	}
 	for _, row := range existing {
 		used, err := tx.profileBound(ctx, row.ID)
@@ -685,6 +626,91 @@ func (m *materialiser) profiles(ctx context.Context) error {
 			return err
 		}
 	}
+	return nil
+}
+
+// profile reconciles the row of one PCD profile for one media kind.
+func (m *materialiser) profile(ctx context.Context, e *pcdEffective, kind qualityprofile.MediaKind, row *ent.QualityProfile,
+	items []model.QualityProfileItem, cutoff string, updated map[int64]bool,
+) error {
+	tx := m.tx
+	name := m.name(e)
+	scores := m.scores(e)
+	language := e.str("language")
+	if language == "any" {
+		language = ""
+	}
+	increment := max(e.num("upgrade_score_increment", 1), 1)
+	desired := struct {
+		UpgradesAllowed                   bool
+		MinFormatScore, UpgradeUntilScore int
+	}{e.flag("upgrades_allowed"), e.num("min_cf_score", 0), e.num("upgrade_until_score", 0)}
+	if row == nil {
+		if taken, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.Name(name), qualityprofile.MediaKindEQ(kind)).Exist(ctx); err != nil {
+			return err
+		} else if taken {
+			e.problem("name_taken", "name", "another %s quality profile is named %q, so this one is not in effect for %s", kind, name, kind)
+			return nil
+		}
+		row, err := tx.Catalog.QualityProfile.Create().SetName(name).SetDescription(e.str("description")).
+			SetMediaKind(kind).SetOrigin(qualityprofile.Origin(origin(e))).SetPcdEntityID(e.row.ID).
+			SetItems(items).SetCutoff(cutoff).SetUpgradesAllowed(desired.UpgradesAllowed).SetMinCfScore(desired.MinFormatScore).
+			SetUpgradeUntilScore(desired.UpgradeUntilScore).SetUpgradeScoreIncrement(increment).SetLanguage(language).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if err := m.writeScores(ctx, row.ID, scores); err != nil {
+			return err
+		}
+		m.changedProfiles[row.ID], updated[row.ID], m.changed = true, true, true
+		return nil
+	}
+	stored, err := tx.Catalog.ProfileScore.Query().Where(profilescore.QualityProfileID(row.ID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	itemsA, _ := json.Marshal(row.Items)
+	itemsB, _ := json.Marshal(items)
+	sameRow := row.Name == name && row.Description == e.str("description") && string(row.Origin) == origin(e) &&
+		string(itemsA) == string(itemsB) && row.Cutoff == cutoff && row.UpgradesAllowed == desired.UpgradesAllowed &&
+		row.MinCfScore == desired.MinFormatScore && row.UpgradeUntilScore == desired.UpgradeUntilScore &&
+		row.UpgradeScoreIncrement == increment && row.Language == language
+	sameScores := sameProfileScores(stored, scores)
+	scoresFormatChanged := false
+	for _, s := range stored {
+		if m.changedFormats[s.CustomFormatID] {
+			scoresFormatChanged = true
+		}
+	}
+	if sameRow && sameScores && !scoresFormatChanged && !m.changedProfiles[row.ID] {
+		return nil
+	}
+	if !sameRow && row.Name != name {
+		if taken, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.Name(name), qualityprofile.MediaKindEQ(kind),
+			qualityprofile.IDNEQ(row.ID)).Exist(ctx); err != nil {
+			return err
+		} else if taken {
+			e.problem("name_taken", "name", "another %s quality profile is named %q; the previous name stays", kind, name)
+			name = row.Name
+		}
+	}
+	// A changed custom format the profile scores changes its effective
+	// behaviour, so its version moves too (PRF-087).
+	if err := tx.Catalog.QualityProfile.UpdateOne(row).SetName(name).SetDescription(e.str("description")).
+		SetOrigin(qualityprofile.Origin(origin(e))).SetItems(items).SetCutoff(cutoff).SetUpgradesAllowed(desired.UpgradesAllowed).
+		SetMinCfScore(desired.MinFormatScore).SetUpgradeUntilScore(desired.UpgradeUntilScore).
+		SetUpgradeScoreIncrement(increment).SetLanguage(language).AddVersion(1).Exec(ctx); err != nil {
+		return err
+	}
+	if !sameScores {
+		if _, err := tx.Catalog.ProfileScore.Delete().Where(profilescore.QualityProfileID(row.ID)).Exec(ctx); err != nil {
+			return err
+		}
+		if err := m.writeScores(ctx, row.ID, scores); err != nil {
+			return err
+		}
+	}
+	m.changedProfiles[row.ID], updated[row.ID], m.changed = true, true, true
 	return nil
 }
 

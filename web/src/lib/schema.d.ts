@@ -3168,6 +3168,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv-slot-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List TV slot default profiles
+         * @description Every TV slot definition with its default quality profile (PRF-084 `SlotDefinition.default_quality_profile`). New placements in the slot use it. A slot without a link (null profile) uses the built-in TV profile.
+         */
+        get: operations["listTVSlotProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv-slot-profiles/{slotDefinitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotDefinitionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a TV slot to a quality profile
+         * @description Sets the slot's default TV profile and moves every series placement in the slot to it, as a movie slot link does. The profile must be a TV profile (`mediaKind` tv); otherwise 422 `invalid_profile`.
+         */
+        put: operations["replaceTVSlotProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/blocklist": {
         parameters: {
             query?: never;
@@ -6384,6 +6426,20 @@ export interface components {
         };
         SlotProfiles: {
             items: components["schemas"]["SlotProfile"][];
+        };
+        TVSlotProfile: {
+            slotDefinitionId: string;
+            /** @description The slot definition's name. */
+            slot: string;
+            /**
+             * Format: int64
+             * @description Null when the slot has no link and uses the built-in TV profile.
+             */
+            profileId: number | null;
+            profileName: string | null;
+        };
+        TVSlotProfiles: {
+            items: components["schemas"]["TVSlotProfile"][];
         };
         QualitySizeInput: {
             /** Format: double */
@@ -11693,7 +11749,10 @@ export interface operations {
     };
     listQualityProfiles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The media kind of the listed profiles. PCD profiles materialise one row per kind they apply to (PRF-085). */
+                mediaKind?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12540,6 +12599,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlotProfile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVSlotProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description TV slot links ordered by slot definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSlotProfiles"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceTVSlotProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotDefinitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotProfileInput"];
+            };
+        };
+        responses: {
+            /** @description The slot link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVSlotProfile"];
                 };
             };
             default: components["responses"]["Problem"];

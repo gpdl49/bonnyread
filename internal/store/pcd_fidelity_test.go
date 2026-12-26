@@ -48,9 +48,14 @@ func TestPcdMaterialiseFidelity(t *testing.T) {
 				}
 			}
 		}
-		qp := s.Catalog.QualityProfile.Query().Where(qualityprofile.Name("syn/SD")).OnlyX(ctx)
+		qp := s.Catalog.QualityProfile.Query().Where(qualityprofile.Name("syn/SD"), qualityprofile.MediaKindEQ(qualityprofile.MediaKindMovie)).OnlyX(ctx)
 		if qp.Cutoff != "WEBDL-720p" || len(qp.Items) != 4 {
 			t.Fatalf("profile = cutoff %q items %+v", qp.Cutoff, qp.Items)
+		}
+		// The same profile materialises for TV under the same name (PRF-085).
+		tv := s.Catalog.QualityProfile.Query().Where(qualityprofile.Name("syn/SD"), qualityprofile.MediaKindEQ(qualityprofile.MediaKindTv)).OnlyX(ctx)
+		if *tv.PcdEntityID != *qp.PcdEntityID || tv.Cutoff != qp.Cutoff || len(tv.Items) != 4 || tv.Origin != qualityprofile.OriginUpstream {
+			t.Fatalf("tv profile = %+v", tv)
 		}
 	})
 }

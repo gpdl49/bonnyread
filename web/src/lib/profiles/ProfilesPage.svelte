@@ -13,6 +13,7 @@
   import ProfileList from './ProfileList.svelte';
   import QualitySizes from './QualitySizes.svelte';
   import SlotLinks from './SlotLinks.svelte';
+  import TVSlotLinks from './TVSlotLinks.svelte';
   import './profiles.css';
 
   let { principal, unauthenticated, loadPrincipal }: {
@@ -57,6 +58,7 @@
     </div>
     <div class="column">
       <SlotLinks {profiles} {allowed} />
+      <TVSlotLinks {profiles} {allowed} />
       <FormatList {profiles} {allowed} />
       {#if profiles.formatDraft}
         <FormatEditor {profiles} draft={profiles.formatDraft} />

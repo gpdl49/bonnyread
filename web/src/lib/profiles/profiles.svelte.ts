@@ -115,6 +115,12 @@ export class Profiles {
   /** The profile chosen per slot in the slot form; 0 is "not linked". */
   slotSelection = $state<Record<MovieSlot, number>>({ '480p': 0, '720p': 0, '1080p': 0, '2160p': 0 });
   slotError = $state('');
+  /** TV profiles (mediaKind tv) and every TV slot with its default profile (PRF-084). */
+  tvProfiles = $state<Profile[]>([]);
+  tvSlots = $state<Schema['TVSlotProfile'][]>([]);
+  /** The profile chosen per TV slot definition id; 0 is the built-in profile. */
+  tvSelection = $state<Record<string, number>>({});
+  tvError = $state('');
 
   blocklist = $state<Schema['BlocklistEntry'][]>([]);
   blocklistState = $state<'hidden' | 'ready' | 'unavailable'>('hidden');
@@ -155,16 +161,18 @@ export class Profiles {
   async refresh() {
     if (this.state === 'idle' || this.state === 'unavailable') return;
     const showBlocklist = this.allowed('activity:read');
-    const [qualities, profiles, formats, slots, blocklist] = await Promise.allSettled([
+    const [qualities, profiles, formats, slots, blocklist, tvProfiles, tvSlots] = await Promise.allSettled([
       read(this.api.GET('/api/v1/qualities')),
       read(this.api.GET('/api/v1/quality-profiles')),
       read(this.api.GET('/api/v1/custom-formats')),
       read(this.api.GET('/api/v1/slot-profiles')),
       showBlocklist
         ? readPages((cursor) => read(this.api.GET('/api/v1/blocklist', { params: { query: { cursor } } })))
-        : Promise.resolve(undefined)
+        : Promise.resolve(undefined),
+      read(this.api.GET('/api/v1/quality-profiles', { params: { query: { mediaKind: 'tv' } } })),
+      read(this.api.GET('/api/v1/tv-slot-profiles'))
     ]);
-    const results = [qualities, profiles, formats, slots, blocklist];
+    const results = [qualities, profiles, formats, slots, blocklist, tvProfiles, tvSlots];
     if (results.some((result) => result.status === 'rejected' && result.reason instanceof APIError && result.reason.status === 401)) {
       this.unauthenticated();
       return;
@@ -186,6 +194,15 @@ export class Profiles {
       if (!dirty || this.state === 'loading') this.resetSlots();
     } else {
       errors.push(`Slot links · ${describe(slots.reason)}`);
+    }
+    if (tvProfiles.status === 'fulfilled') this.tvProfiles = tvProfiles.value.items;
+    else errors.push(`TV quality profiles · ${describe(tvProfiles.reason)}`);
+    if (tvSlots.status === 'fulfilled') {
+      const dirty = this.tvDirty;
+      this.tvSlots = tvSlots.value.items;
+      if (!dirty || this.state === 'loading') this.resetTVSlots();
+    } else {
+      errors.push(`TV slot links · ${describe(tvSlots.reason)}`);
     }
     if (!showBlocklist) {
       this.blocklistState = 'hidden';
@@ -452,6 +469,48 @@ export class Profiles {
         : `Updated the profiles of slots ${changed.join(', ')}.`;
     }, (message) => { this.slotError = message; });
     if (!this.slotError) this.resetSlots();
+  }
+
+  // TV slot links.
+
+  tvLinked(slotDefinitionId: string) {
+    return this.tvSlots.find((link) => link.slotDefinitionId === slotDefinitionId)?.profileId ?? 0;
+  }
+
+  get tvDirty() {
+    return this.tvSlots.some((link) => (this.tvSelection[link.slotDefinitionId] ?? 0) !== (link.profileId ?? 0));
+  }
+
+  resetTVSlots() {
+    const selection: Record<string, number> = {};
+    for (const link of this.tvSlots) selection[link.slotDefinitionId] = link.profileId ?? 0;
+    this.tvSelection = selection;
+    this.tvError = '';
+  }
+
+  async saveTVSlots() {
+    const changed = this.tvSlots.filter((link) => {
+      const chosen = this.tvSelection[link.slotDefinitionId] ?? 0;
+      return chosen !== 0 && chosen !== (link.profileId ?? 0);
+    });
+    if (!changed.length) return;
+    this.tvError = '';
+    await this.run('tv-slots', async () => {
+      for (const link of changed) {
+        await this.call(this.api.PUT('/api/v1/tv-slot-profiles/{slotDefinitionId}', {
+          params: { path: { slotDefinitionId: link.slotDefinitionId } },
+          body: { profileId: this.tvSelection[link.slotDefinitionId]! }
+        }));
+      }
+      this.notice = changed.length === 1
+        ? `TV slot ${changed[0]!.slot} now uses ${quoted(this.tvProfileName(this.tvSelection[changed[0]!.slotDefinitionId]!))}.`
+        : `Updated the profiles of TV slots ${changed.map((link) => link.slot).join(', ')}.`;
+    }, (message) => { this.tvError = message; });
+    if (!this.tvError) await this.refresh();
+  }
+
+  tvProfileName(id: number) {
+    return this.tvProfiles.find((profile) => profile.id === id)?.name ?? `Profile ${id}`;
   }
 
   profileName(id: number) {

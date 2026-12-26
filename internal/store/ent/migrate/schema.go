@@ -3029,7 +3029,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "name", Type: field.TypeString, Unique: true},
+		{Name: "name", Type: field.TypeString},
 		{Name: "description", Type: field.TypeString, Default: ""},
 		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}, Default: "movie"},
 		{Name: "family", Type: field.TypeEnum, Enums: []string{"video", "audio", "text", "archive"}, Default: "video"},
@@ -3054,6 +3054,11 @@ var (
 				Name:    "qualityprofile_pcd_entity_id",
 				Unique:  false,
 				Columns: []*schema.Column{QualityProfilesColumns[8]},
+			},
+			{
+				Name:    "qualityprofile_media_kind_name",
+				Unique:  true,
+				Columns: []*schema.Column{QualityProfilesColumns[5], QualityProfilesColumns[3]},
 			},
 		},
 	}
