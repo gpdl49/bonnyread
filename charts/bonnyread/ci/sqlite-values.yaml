@@ -1,0 +1,25 @@
+image:
+  tag: sha-0000000000000000000000000000000000000000
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  url: http://nzbfast.example.invalid
+auth:
+  bootstrapOwner:
+    username: owner
+secrets:
+  values:
+    indexerKey: ci-indexer-key
+    nzbfastKey: ci-nzbfast-key
+    ownerPassword: ci-owner-password
+paths:
+  downloads: /media/downloads
+  library: /media/movies
+media:
+  volumes:
+    - name: media
+      existingClaim: media
+      mountPath: /media
+ingress:
+  enabled: true
+  className: nginx

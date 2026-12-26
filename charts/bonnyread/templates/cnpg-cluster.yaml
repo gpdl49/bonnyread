@@ -1,0 +1,23 @@
+{{- if .Values.database.cnpg.enabled }}
+# CloudNativePG cluster (DEP-052). The operator generates the <name>-app secret with a uri key.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "bonnyread.cnpgName" . }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.database.cnpg.instances }}
+  {{- with .Values.database.cnpg.imageName }}
+  imageName: {{ . }}
+  {{- end }}
+  bootstrap:
+    initdb:
+      database: bonnyread
+      owner: bonnyread
+  storage:
+    size: {{ .Values.database.cnpg.storage.size }}
+    {{- with .Values.database.cnpg.storage.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+{{- end }}

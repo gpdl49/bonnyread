@@ -1,0 +1,195 @@
+# Default values for the Bonnyread chart (13-deployment.md DEP-050..DEP-060).
+
+# More than one replica requires database.driver=postgres; rendering fails otherwise (DEP-051).
+replicaCount: 1
+
+image:
+  repository: ghcr.io/gpdl49/bonnyread
+  # Required unless digest is set. CI publishes sha-<commit> tags.
+  tag: ""
+  # sha256:... pins the image index and wins over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# External URL of the web UI and API (BONNYREAD_PUBLIC_ORIGIN), for example https://bonnyread.example.com.
+publicOrigin: ""
+
+database:
+  # sqlite (single replica, data on persistence.data) or postgres.
+  driver: sqlite
+  # Secret with the PostgreSQL DSN. Required for postgres unless cnpg.enabled.
+  existingSecret: ""
+  dsnKey: dsn
+  # Creates a CloudNativePG Cluster and uses its generated app secret (needs the CNPG operator).
+  cnpg:
+    enabled: false
+    instances: 3
+    storage:
+      size: 10Gi
+      storageClass: ""
+    imageName: ""
+
+# Migrations run in a pre-install,pre-upgrade hook Job with `bonnyread migrate up` (DEP-053, PostgreSQL only).
+# With cnpg.enabled the cluster does not exist before install, so the hook runs on upgrade only and
+# the first pod migrates at startup.
+migrations:
+  enabled: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  resources: {}
+
+# Upstream connections required by the current core. Keys come from the secret below.
+indexer:
+  url: ""
+nzbfast:
+  url: ""
+
+auth:
+  bootstrapOwner:
+    # Username of the first Owner, created only when no Owner exists (DEP-064). The password is
+    # the secret key named in secrets.keys.ownerPassword.
+    username: ""
+
+# Secret with the indexer key, NZBFast key and bootstrap owner password, mounted as files
+# (BONNYREAD_*_FILE). When existingSecret is empty the chart creates one from secrets.values.
+secrets:
+  existingSecret: ""
+  keys:
+    indexerKey: indexer-key
+    nzbfastKey: nzbfast-key
+    ownerPassword: owner-password
+  values:
+    indexerKey: ""
+    nzbfastKey: ""
+    ownerPassword: ""
+
+# Paths inside the container. Media paths must be identical on every pod (D14, DEP-055, DEP-070).
+paths:
+  downloads: ""
+  library: ""
+  tvLibrary: ""
+
+persistence:
+  data:
+    # SQLite only: a ReadWriteOnce PVC for the data directory (DEP-054). With PostgreSQL the data
+    # directory is an emptyDir.
+    enabled: true
+    existingClaim: ""
+    size: 5Gi
+    storageClass: ""
+    accessModes: [ReadWriteOnce]
+
+# ReadWriteMany volumes mounted at the same path on every pod (DEP-055).
+media:
+  volumes: []
+  # - name: media
+  #   existingClaim: media
+  #   mountPath: /media
+  #   subPath: ""
+
+service:
+  type: ClusterIP
+  port: 7979
+  annotations: {}
+
+# The admin listener (ADMIN_ADDR, DEP-011) is not implemented by the core yet; when enabled the
+# Service also exposes port 9979 and metrics scrape it.
+adminListener:
+  enabled: false
+  port: 9979
+
+ingress:
+  enabled: false
+  className: ""
+  # SSE-friendly defaults for ingress-nginx (DEP-059). For Traefik, raise the entrypoint
+  # respondingTimeouts.readTimeout to at least 3600s; Traefik does not buffer responses by default.
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  hosts:
+    - host: bonnyread.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+metrics:
+  # Scrapes need an API key with metrics:read (a Metrics scraper service account, IAM-074),
+  # supplied as a secret. The chart cannot create one yet.
+  bearerTokenSecret:
+    name: ""
+    key: token
+  # /metrics on every pod.
+  podMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  # /metrics/cluster once through the Service (A9).
+  serviceMonitor:
+    enabled: false
+    interval: 60s
+    labels: {}
+
+podDisruptionBudget:
+  # Created only when replicaCount > 1.
+  maxUnavailable: 1
+
+networkPolicy:
+  enabled: false
+  # Peers allowed to reach the HTTP port; empty allows all.
+  ingressFrom: []
+
+serviceAccount:
+  # The ServiceAccount has no RBAC and no mounted token (DEP-057).
+  create: true
+  name: ""
+  annotations: {}
+
+# Extra environment for the core, for example BONNYREAD_ADOPTION_ROOTS or BONNYREAD_TV_LIBRARY_DIR.
+extraEnv: []
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+resources: {}
+
+probes:
+  startup:
+    periodSeconds: 5
+    failureThreshold: 60
+  liveness:
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 30
+# The load balancer stops routing before SSE streams close (DEP-056).
+preStopSleepSeconds: 5
+
+# Default when replicaCount > 1 and empty: spread pods across nodes.
+topologySpreadConstraints: []
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,32 @@
+replicaCount: 3
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+database:
+  driver: postgres
+  existingSecret: bonnyread-db
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  url: http://nzbfast.example.invalid
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+  library: /media/movies
+  tvLibrary: /media/tv
+media:
+  volumes:
+    - name: media
+      existingClaim: media
+      mountPath: /media
+metrics:
+  bearerTokenSecret:
+    name: bonnyread-metrics
+  podMonitor:
+    enabled: true
+  serviceMonitor:
+    enabled: true
+networkPolicy:
+  enabled: true
+ingress:
+  enabled: true

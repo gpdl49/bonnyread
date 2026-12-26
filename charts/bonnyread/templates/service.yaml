@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bonnyread.fullname" . }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  # No session affinity: sessions, idempotency keys and SSE replay are in the database (DEP-058).
+  sessionAffinity: None
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+    {{- if .Values.adminListener.enabled }}
+    - name: admin
+      port: {{ .Values.adminListener.port }}
+      targetPort: admin
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "bonnyread.selectorLabels" . | nindent 4 }}

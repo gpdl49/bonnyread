@@ -1,0 +1,13 @@
+replicaCount: 2
+image:
+  tag: sha-0000000000000000000000000000000000000000
+database:
+  driver: postgres
+  cnpg:
+    enabled: true
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  url: http://nzbfast.example.invalid
+secrets:
+  existingSecret: bonnyread-secrets

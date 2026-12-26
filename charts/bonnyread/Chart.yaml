@@ -1,0 +1,12 @@
+apiVersion: v2
+name: bonnyread
+description: Bonnyread media automation core for Kubernetes (single replica on SQLite, or several replicas on PostgreSQL).
+type: application
+version: 0.1.0
+# Images are published as ghcr.io/gpdl49/bonnyread:sha-<commit> until releases exist; set image.tag or image.digest.
+appVersion: "0.0.0-dev"
+# The preStop sleep action needs Kubernetes 1.30 or later (the image has no shell).
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/gpdl49/bonnyread
+sources:
+  - https://github.com/gpdl49/bonnyread

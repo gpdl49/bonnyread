@@ -1,0 +1,26 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+{{- include "bonnyread.validate" . }}
+# Database-derived cluster gauges, scraped once through the Service (DEP-060, A9).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "bonnyread.fullname" . }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "bonnyread.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: {{ include "bonnyread.metricsPort" . }}
+      path: /metrics/cluster
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ .Values.metrics.bearerTokenSecret.name }}
+          key: {{ .Values.metrics.bearerTokenSecret.key }}
+{{- end }}

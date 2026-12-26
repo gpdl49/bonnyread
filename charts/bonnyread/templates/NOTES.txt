@@ -1,0 +1,25 @@
+Bonnyread {{ .Chart.AppVersion }} is installed as {{ include "bonnyread.fullname" . }} ({{ .Values.replicaCount }} replica(s), {{ .Values.database.driver }}).
+
+First Owner:
+{{- if .Values.auth.bootstrapOwner.username }}
+  Sign in as {{ .Values.auth.bootstrapOwner.username | quote }} with the password stored under the
+  {{ .Values.secrets.keys.ownerPassword | quote }} key of secret {{ include "bonnyread.secretName" . }}.
+  The bootstrap owner is created only when no Owner exists yet.
+{{- else }}
+  No bootstrap owner is configured. The current core needs auth.bootstrapOwner.username and its
+  password secret on the first start; set them and upgrade the release.
+{{- end }}
+
+Reach the web UI:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/
+{{- end }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "bonnyread.fullname" . }} 7979:{{ .Values.service.port }}
+  then open http://127.0.0.1:7979/
+{{- end }}
+{{- if eq .Values.database.driver "sqlite" }}
+
+SQLite supports exactly one replica. Move to PostgreSQL with `bonnyread db copy` before scaling out.
+{{- end }}

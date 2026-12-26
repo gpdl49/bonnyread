@@ -1,0 +1,132 @@
+#!/bin/sh
+# Lints, renders and validates charts/bonnyread (DEP-050..DEP-060).
+#
+# Every charts/bonnyread/ci/*-values.yaml case is linted with --strict,
+# rendered and validated with kubeconform against the Kubernetes version in
+# KUBE_VERSION (CRDs from the datreeio catalog). Assertions cover the
+# render-time guards and the invariants the spec fixes: no RBAC, no mounted
+# service account token, hook-run migrations, probes, PDB only with replicas.
+#
+# Needs helm and kubeconform on PATH. KUBECONFORM_SCHEMA_LOCATIONS (one per
+# line) replaces the default schema locations, for example with local copies.
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+chart=$root/charts/bonnyread
+kube_version=${KUBE_VERSION:-1.31.0}
+default_locations='default
+https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+locations=${KUBECONFORM_SCHEMA_LOCATIONS:-$default_locations}
+work=$(mktemp -d)
+mkdir "$work/schema-cache"
+trap 'rm -rf -- "$work"' EXIT
+failures=0
+
+fail() {
+	echo "check-chart: $*" >&2
+	failures=$((failures + 1))
+}
+
+render() {
+	name=$1
+	shift
+	helm template bonnyread "$chart" --namespace media --kube-version "$kube_version" "$@" >"$work/$name.yaml"
+}
+
+has() {
+	grep -q -- "$2" "$work/$1.yaml" || fail "$1: expected $2"
+}
+
+lacks() {
+	if grep -q -- "$2" "$work/$1.yaml"; then fail "$1: unexpected $2"; fi
+}
+
+count() {
+	n=$(grep -c -- "$2" "$work/$1.yaml" || :)
+	[ "$n" -eq "$3" ] || fail "$1: expected $3 x $2, found $n"
+}
+
+for values in "$chart"/ci/*-values.yaml; do
+	name=$(basename "$values" -values.yaml)
+	helm lint --strict "$chart" --kube-version "$kube_version" -f "$values" >"$work/lint-$name.txt" 2>&1 || {
+		cat "$work/lint-$name.txt" >&2
+		fail "$name: helm lint failed"
+	}
+	render "$name" -f "$values"
+	# The cache downloads each schema once across cases; one retry absorbs a
+	# transient download failure.
+	set -- -strict -summary -cache "$work/schema-cache" -kubernetes-version "$kube_version"
+	while IFS= read -r location; do
+		[ -n "$location" ] && set -- "$@" -schema-location "$location"
+	done <<LOCATIONS
+$locations
+LOCATIONS
+	kubeconform "$@" "$work/$name.yaml" >"$work/kc-$name.txt" 2>&1 ||
+		{ sleep 5 && kubeconform "$@" "$work/$name.yaml" >"$work/kc-$name.txt" 2>&1; } ||
+		fail "$name: kubeconform failed"
+	cat "$work/kc-$name.txt"
+	# DEP-057: no RBAC and no service account token in any case.
+	lacks "$name" '^kind: \(Cluster\)\?Role'
+	lacks "$name" '^kind: \(Cluster\)\?RoleBinding'
+	lacks "$name" 'automountServiceAccountToken: true'
+	# DEP-056 and DEP-060.
+	has "$name" 'path: /livez'
+	has "$name" 'path: /readyz'
+	has "$name" 'readOnlyRootFilesystem: true'
+	has "$name" 'runAsNonRoot: true'
+	has "$name" 'type: RuntimeDefault'
+	has "$name" 'terminationGracePeriodSeconds: 30'
+	# DEP-058.
+	lacks "$name" 'sessionAffinity: ClientIP'
+	lacks "$name" 'affinity.*cookie'
+done
+
+# Single-replica SQLite: PVC, Recreate, no migration Job, no PDB.
+count sqlite '^kind: PersistentVolumeClaim' 1
+count sqlite '^kind: Secret' 1
+has sqlite 'type: Recreate'
+lacks sqlite '^kind: Job'
+lacks sqlite '^kind: PodDisruptionBudget'
+has sqlite 'nginx.ingress.kubernetes.io/proxy-buffering: "off"'
+has sqlite 'nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"'
+
+# HA PostgreSQL: hook Job running migrate up, emptyDir data, PDB, spread, monitors.
+has postgres-ha 'helm.sh/hook: pre-install,pre-upgrade'
+has postgres-ha 'args: \[migrate, up\]'
+count postgres-ha '^kind: PodDisruptionBudget' 1
+lacks postgres-ha '^kind: PersistentVolumeClaim'
+lacks postgres-ha '^kind: Secret'
+has postgres-ha 'topologyKey: kubernetes.io/hostname'
+has postgres-ha 'path: /metrics$'
+has postgres-ha 'path: /metrics/cluster'
+has postgres-ha 'name: BONNYREAD_DB_DSN_FILE'
+has postgres-ha 'image: "ghcr.io/gpdl49/bonnyread@sha256:'
+
+# CloudNativePG: the cluster exists only after install, so the hook runs on upgrade.
+count cnpg '^kind: Cluster' 1
+has cnpg 'helm.sh/hook: pre-upgrade$'
+has cnpg 'secretName: bonnyread-db-app'
+
+# Render-time guards (DEP-051, DEP-052).
+expect_failure() {
+	message=$1
+	shift
+	if helm template bonnyread "$chart" --kube-version "$kube_version" "$@" >"$work/guard.yaml" 2>"$work/guard.err"; then
+		fail "rendering succeeded but should fail with: $message"
+	elif ! grep -q -- "$message" "$work/guard.err"; then
+		cat "$work/guard.err" >&2
+		fail "rendering failed without: $message"
+	fi
+}
+expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/sqlite-values.yaml" --set replicaCount=2
+expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/postgres-ha-values.yaml" --set database.driver=sqlite
+expect_failure 'database.driver must be sqlite or postgres' -f "$chart/ci/sqlite-values.yaml" --set database.driver=mysql
+expect_failure 'requires database.existingSecret' -f "$chart/ci/postgres-ha-values.yaml" --set database.existingSecret=
+expect_failure 'set image.tag' -f "$chart/ci/sqlite-values.yaml" --set image.tag=
+expect_failure 'metrics.bearerTokenSecret.name' -f "$chart/ci/postgres-ha-values.yaml" --set metrics.bearerTokenSecret.name=
+
+if [ "$failures" -ne 0 ]; then
+	echo "check-chart: $failures check(s) failed" >&2
+	exit 1
+fi
+echo "check-chart: ok"

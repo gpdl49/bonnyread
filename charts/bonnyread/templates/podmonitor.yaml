@@ -1,0 +1,26 @@
+{{- if .Values.metrics.podMonitor.enabled }}
+{{- include "bonnyread.validate" . }}
+# Per-node process metrics from every pod (DEP-060).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "bonnyread.fullname" . }}
+  labels:
+    {{- include "bonnyread.labels" . | nindent 4 }}
+    {{- with .Values.metrics.podMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "bonnyread.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    - port: {{ include "bonnyread.metricsPort" . }}
+      path: /metrics
+      interval: {{ .Values.metrics.podMonitor.interval }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ .Values.metrics.bearerTokenSecret.name }}
+          key: {{ .Values.metrics.bearerTokenSecret.key }}
+{{- end }}
