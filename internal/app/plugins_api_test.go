@@ -100,3 +100,10 @@ func TestPluginAdminAPI(t *testing.T) {
 		t.Fatalf("get deleted: %d %v", code, body)
 	}
 }
+
+// Only administrators' event streams carry plugin.changed (PLT-152).
+func TestPluginChangedAudience(t *testing.T) {
+	if a := changeAudience("plugins", "plugin.changed", nil); a == nil || a.Permission != "system:manage" {
+		t.Fatalf("audience %+v", a)
+	}
+}

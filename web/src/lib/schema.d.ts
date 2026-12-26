@@ -3692,7 +3692,26 @@ export interface components {
             result?: Record<string, never>;
             error?: components["schemas"]["Problem"];
         };
-        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"] | components["schemas"]["HealthEvent"] | components["schemas"]["PrincipalChangedEvent"] | components["schemas"]["LibraryEvent"];
+        Event: components["schemas"]["ResourceChangedEvent"] | components["schemas"]["JobEvent"] | components["schemas"]["IndexerCompletedEvent"] | components["schemas"]["ResetEvent"] | components["schemas"]["NamingEvent"] | components["schemas"]["RootFolderEvent"] | components["schemas"]["HealthEvent"] | components["schemas"]["PrincipalChangedEvent"] | components["schemas"]["LibraryEvent"] | components["schemas"]["PluginEvent"];
+        /** @description Published on the `plugins` topic when a plug-in version is installed, upgraded, enabled, disabled or deleted on any node. Sent only to principals with system:manage. */
+        PluginEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "plugin.changed";
+            /**
+             * Format: uuid
+             * @description The plug-in version id.
+             */
+            id: string;
+            pluginId: string;
+            version: string;
+            /** @enum {string} */
+            action: "installed" | "upgraded" | "enabled" | "disabled" | "deleted";
+            /** @description The version an upgrade replaced. */
+            previous?: string;
+        };
         /** @description Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset. */
         NamingEvent: {
             /**

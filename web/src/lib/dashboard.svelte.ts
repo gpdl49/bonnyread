@@ -3,7 +3,7 @@ import { HealthPanel, healthEventTypes } from './health/health.svelte';
 import { Naming, namingEventTypes } from './naming.svelte';
 
 export const fixtureId = 'fixture:lantern-harbor';
-const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', 'principal.changed', ...namingEventTypes, ...healthEventTypes];
+const eventTypes = ['resource.changed', 'job', 'search.indexer_completed', 'reset', 'message', 'principal.changed', 'plugin.changed', ...namingEventTypes, ...healthEventTypes];
 const pageSize = 100;
 
 /**
@@ -45,6 +45,8 @@ export class Dashboard {
   readonly health: HealthPanel;
   private readonly api;
   private source?: EventSource;
+  /** Counts plugin.changed and reset events; the plug-in panel reloads when it changes. */
+  pluginRevision = $state(0);
   private timer?: number;
   private disposed = false;
   private refreshAgain = false;
@@ -560,7 +562,12 @@ export class Dashboard {
       this.health.handleEvent();
       return;
     }
+    if (message.type === 'plugin.changed') {
+      this.pluginRevision++;
+      return;
+    }
     if (message.type === 'reset') {
+      this.pluginRevision++;
       this.naming.handleEvent();
       this.health.handleEvent();
     }

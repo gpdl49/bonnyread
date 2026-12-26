@@ -7213,6 +7213,7 @@ components:
         - $ref: '#/components/schemas/HealthEvent'
         - $ref: '#/components/schemas/PrincipalChangedEvent'
         - $ref: '#/components/schemas/LibraryEvent'
+        - $ref: '#/components/schemas/PluginEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -7232,6 +7233,40 @@ components:
           library.unmapped_found: '#/components/schemas/LibraryEvent'
           file.moved: '#/components/schemas/LibraryEvent'
           file.deleted: '#/components/schemas/LibraryEvent'
+          plugin.changed: '#/components/schemas/PluginEvent'
+    PluginEvent:
+      type: object
+      description: Published on the `plugins` topic when a plug-in version is installed, upgraded, enabled, disabled or deleted on any node. Sent only to principals with system:manage.
+      required:
+        - type
+        - id
+        - pluginId
+        - version
+        - action
+      properties:
+        type:
+          type: string
+          enum:
+            - plugin.changed
+        id:
+          type: string
+          format: uuid
+          description: The plug-in version id.
+        pluginId:
+          type: string
+        version:
+          type: string
+        action:
+          type: string
+          enum:
+            - installed
+            - upgraded
+            - enabled
+            - disabled
+            - deleted
+        previous:
+          type: string
+          description: The version an upgrade replaced.
     NamingEvent:
       type: object
       description: Published on the `naming` topic. For `assignment.updated`, `schemeId` and `version` identify the effective scheme, `builtin:movie` version 1 after a reset.

@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/plugins/trust"
 	"github.com/gpdl49/bonnyread/internal/ratelimit"
+	"github.com/gpdl49/bonnyread/internal/store"
 )
 
 // pluginResync bounds how stale a node's view of enabled plug-ins can get if
@@ -72,6 +73,20 @@ func (app *App) pluginHealthChecks() []health.Check {
 	}
 }
 
+// pluginChanges wakes the plug-in watcher when the change-log tailer reads
+// plugin.changed from any node (PLT-152).
+func (app *App) pluginChanges(rows []store.ChangeRow) {
+	if app.plugins == nil {
+		return
+	}
+	for _, row := range rows {
+		if row.Topic == registry.EventTopic && row.Type == registry.EventChanged {
+			app.plugins.manager.Notify()
+			return
+		}
+	}
+}
+
 // startPlugins follows plugin.changed from every node until stopPlugins.
 func (app *App) startPlugins(ctx context.Context) {
 	p := app.plugins
@@ -82,7 +97,7 @@ func (app *App) startPlugins(ctx context.Context) {
 	p.done = make(chan struct{})
 	go func() {
 		defer close(p.done)
-		if err := p.manager.Watch(ctx, triggerPoll, pluginResync); err != nil && ctx.Err() == nil {
+		if err := p.manager.Watch(ctx, pluginResync); err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "Plug-in watcher stopped", "error", err)
 		}
 	}()

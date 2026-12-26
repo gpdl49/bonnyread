@@ -62,11 +62,21 @@ var (
 // ChangedEvent is the plugin.changed payload.
 type ChangedEvent struct {
 	ID       string `json:"id"`
-	PluginID string `json:"plugin_id"`
+	PluginID string `json:"pluginId"`
 	Version  string `json:"version"`
 	Action   string `json:"action"`
 	// Previous is the version an upgrade replaced.
 	Previous string `json:"previous,omitempty"`
+}
+
+// MarshalJSON adds the event type, so the payload is the PluginEvent that
+// streams send to administrators (API event stream, PLT-152).
+func (e ChangedEvent) MarshalJSON() ([]byte, error) {
+	type plain ChangedEvent
+	return json.Marshal(struct {
+		Type string `json:"type"`
+		plain
+	}{EventChanged, plain(e)})
 }
 
 // Grant is the stored approval snapshot (the plugin.granted column).
