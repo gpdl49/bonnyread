@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/lease"
+	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
@@ -303,6 +304,40 @@ func TestLeasePruneExpired(t *testing.T) {
 		var leases, members int
 		if err := dbs[0].QueryRowContext(ctx, "SELECT (SELECT count(*) FROM leases), (SELECT count(*) FROM lease_members)").Scan(&leases, &members); err != nil || leases != 1 || members != 0 {
 			t.Fatalf("left %d leases, %d members, %v", leases, members, err)
+		}
+	})
+}
+
+// TestLeaseHeldMetric checks bonnyread_lease_held{name} (PLT-096).
+func TestLeaseHeldMetric(t *testing.T) {
+	engines(t, 1, func(t *testing.T, dbs []*sql.DB, postgres bool) {
+		name := "metric:sqlite"
+		if postgres {
+			name = "metric:postgres"
+		}
+		m := &lease.Manager{DB: dbs[0], Node: "a", TTL: time.Minute}
+		ctx, cancel := context.WithCancel(t.Context())
+		held := make(chan float64, 1)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			m.Hold(ctx, name, time.Hour, func(work context.Context, _ lease.Lease) {
+				held <- seriestest.Value("bonnyread_lease_held", map[string]string{"name": name})
+				cancel()
+				<-work.Done()
+			})
+		}()
+		select {
+		case value := <-held:
+			if value != 1 {
+				t.Fatalf("lease_held while holding = %v", value)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the lease was never held")
+		}
+		<-done
+		if value := seriestest.Value("bonnyread_lease_held", map[string]string{"name": name}); value != 0 {
+			t.Fatalf("lease_held after release = %v", value)
 		}
 	})
 }

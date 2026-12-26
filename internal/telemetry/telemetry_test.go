@@ -38,8 +38,12 @@ func TestTracingOffByDefault(t *testing.T) {
 	}
 	defer shutdown(ctx)
 	spanCtx, span := Start(ctx, "disabled")
-	if Enabled() || spanCtx != ctx || span.IsRecording() || span.SpanContext().IsValid() || RiverMiddleware() != nil {
+	if Enabled() || spanCtx != ctx || span.IsRecording() || span.SpanContext().IsValid() || len(RiverMiddleware()) != 1 {
 		t.Fatal("expected the default no-op provider")
+	}
+	// Job metrics run with tracing off; only the tracing middleware is left out.
+	if _, ok := RiverMiddleware()[0].(*riverMetrics); !ok {
+		t.Fatal("the job metrics middleware is missing")
 	}
 	if err := PluginCall(ctx, "plugin.test", func(callCtx context.Context) error {
 		if callCtx != ctx {

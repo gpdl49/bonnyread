@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 )
 
 const (
@@ -135,6 +137,7 @@ func (store *Store) runDoorbells(ctx context.Context, done chan<- struct{}) {
 		if ctx.Err() != nil {
 			return
 		}
+		series.ListenReconnect()
 		slog.Warn("PostgreSQL doorbell listener disconnected; polling continues", "error", err)
 		timer := time.NewTimer(2 * time.Second)
 		select {

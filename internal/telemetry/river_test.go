@@ -3,16 +3,20 @@ package telemetry_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
@@ -136,4 +140,86 @@ func TestRiverTrace(t *testing.T) {
 	if jobs != 2 || linked != 1 {
 		t.Fatalf("exported %d job spans with %d links, want 2 and 1", jobs, linked)
 	}
+}
+
+// TestRiverJobMetrics checks the job families of PLT-096.
+func TestRiverJobMetrics(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	db, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	worker := &metricsWorker{done: make(chan struct{}, 2)}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, worker)
+	if err := db.ConfigureQueue(workers); err != nil {
+		t.Fatal(err)
+	}
+	labels := func(outcome string) map[string]string {
+		return map[string]string{"kind": "telemetry_metrics", "queue": river.QueueDefault, "outcome": outcome}
+	}
+	completed := seriestest.Value("bonnyread_jobs_executed_total", labels(series.JobCompleted))
+	failed := seriestest.Value("bonnyread_jobs_executed_total", labels(series.JobFailed))
+	if err := db.Queue.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Queue.Stop(context.Background())
+	for _, fail := range []bool{false, true} {
+		if _, err := db.Queue.Insert(ctx, metricsJob{Fail: fail}, &river.InsertOpts{MaxAttempts: 1}); err != nil {
+			t.Fatal(err)
+		}
+		<-worker.done
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for seriestest.Value("bonnyread_jobs_executed_total", labels(series.JobFailed)) != failed+1 {
+		if time.Now().After(deadline) {
+			t.Fatal("the failed job was not counted")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if seriestest.Value("bonnyread_jobs_executed_total", labels(series.JobCompleted)) != completed+1 {
+		t.Fatal("the completed job was not counted")
+	}
+	if seriestest.Value("bonnyread_worker_pool_size", map[string]string{"queue": river.QueueDefault}) != 1 {
+		t.Fatal("the worker pool size was not recorded")
+	}
+}
+
+// TestRiverAbandonedHook counts a job that returned 30 s after its timeout.
+func TestRiverAbandonedHook(t *testing.T) {
+	hook := telemetry.RiverHooks()[0].(rivertype.HookWorkEnd)
+	before := seriestest.Value("bonnyread_job_abandoned_total", map[string]string{})
+	late, cancel := context.WithDeadline(context.Background(), time.Now().Add(-31*time.Second))
+	defer cancel()
+	if err := hook.WorkEnd(late, &rivertype.JobRow{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	onTime, cancel2 := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel2()
+	_ = hook.WorkEnd(onTime, &rivertype.JobRow{}, nil)
+	_ = hook.WorkEnd(context.Background(), &rivertype.JobRow{}, nil)
+	if got := seriestest.Value("bonnyread_job_abandoned_total", map[string]string{}); got != before+1 {
+		t.Fatalf("abandoned = %v, want %v", got, before+1)
+	}
+}
+
+type metricsJob struct {
+	Fail bool `json:"fail"`
+}
+
+func (metricsJob) Kind() string { return "telemetry_metrics" }
+
+type metricsWorker struct {
+	river.WorkerDefaults[metricsJob]
+	done chan struct{}
+}
+
+func (w *metricsWorker) Work(_ context.Context, job *river.Job[metricsJob]) error {
+	defer func() { w.done <- struct{}{} }()
+	if job.Args.Fail {
+		return errors.New("synthetic failure")
+	}
+	return nil
 }

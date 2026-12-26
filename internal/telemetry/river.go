@@ -3,20 +3,65 @@ package telemetry
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"time"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 )
 
-// RiverMiddleware persists traceparent on insert and links each work attempt
-// to the enqueuing span. Existing metadata and jobs remain readable.
+// RiverMiddleware records job metrics (PLT-096) and, with tracing enabled,
+// persists traceparent on insert and links each work attempt to the
+// enqueuing span. Existing metadata and jobs remain readable.
 func RiverMiddleware() []rivertype.Middleware {
-	if !Enabled() {
-		return nil
+	middleware := []rivertype.Middleware{&riverMetrics{}}
+	if Enabled() {
+		middleware = append(middleware, &riverTracing{})
 	}
-	return []rivertype.Middleware{&riverTracing{}}
+	return middleware
+}
+
+// riverMetrics records bonnyread_jobs_executed_total, the job duration, busy
+// workers and abandoned jobs.
+type riverMetrics struct{ river.MiddlewareDefaults }
+
+func (*riverMetrics) Work(ctx context.Context, job *rivertype.JobRow, next func(context.Context) error) (err error) {
+	done := series.JobStarted(job.Kind, job.Queue)
+	defer func() {
+		done(jobOutcome(err))
+	}()
+	return next(ctx)
+}
+
+// RiverHooks returns the work-end hook that counts abandoned jobs. River
+// applies the job timeout inside the middleware, so only a hook sees it.
+func RiverHooks() []rivertype.Hook { return []rivertype.Hook{&riverAbandoned{}} }
+
+type riverAbandoned struct{ river.HookDefaults }
+
+func (*riverAbandoned) WorkEnd(ctx context.Context, _ *rivertype.JobRow, err error) error {
+	deadline, _ := ctx.Deadline()
+	series.JobEnded(deadline, time.Now())
+	return err
+}
+
+func jobOutcome(err error) string {
+	var cancel *river.JobCancelError
+	var snooze *river.JobSnoozeError
+	switch {
+	case err == nil:
+		return series.JobCompleted
+	case errors.As(err, &cancel):
+		return series.JobCancelled
+	case errors.As(err, &snooze):
+		return series.JobSnoozed
+	default:
+		return series.JobFailed
+	}
 }
 
 type riverTracing struct{ river.MiddlewareDefaults }

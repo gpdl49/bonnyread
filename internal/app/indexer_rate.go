@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
@@ -149,6 +151,37 @@ func (app *App) IndexerBudget(ctx context.Context, indexerID, class string) (int
 	return limiter.Available(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
 }
 
+// indexerBudgetClasses are the budget classes of IndexerBudget.
+var indexerBudgetClasses = []string{"interactive", "rss", "automatic", "backlog", "grab"}
+
+// indexerBudgets reads every indexer's remaining budget by class for
+// bonnyread_acquisition_budget_remaining (ACQ-070). It consumes nothing; a
+// class without a limit is left out.
+func (app *App) indexerBudgets(ctx context.Context) (map[metrics.BudgetKey]int, error) {
+	rows, err := app.store.Catalog.Indexer.Query().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	limiter := app.rateLimiter()
+	budgets := map[metrics.BudgetKey]int{}
+	for _, row := range rows {
+		if err := limiter.Register(ctx, indexerRateConfig(row)); err != nil {
+			return nil, err
+		}
+		for _, class := range indexerBudgetClasses {
+			lane, kind := indexerLane(class)
+			n, _, err := limiter.Available(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
+			if err != nil {
+				return nil, err
+			}
+			if n >= 0 {
+				budgets[metrics.BudgetKey{Indexer: row.ID, Class: class}] = n
+			}
+		}
+	}
+	return budgets, nil
+}
+
 func budgetWindow(window string) int64 {
 	if window == "hour" {
 		return 3600
@@ -225,7 +258,9 @@ func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose st
 		if err := app.awaitIndexerSlot(ctx, row, purpose); err != nil {
 			return err
 		}
+		started := time.Now()
 		err := request()
+		observeIndexerRequest(row.ID, purpose, err, time.Since(started))
 		if cooldownErr := app.cooldownIndexer(ctx, row, err); cooldownErr != nil {
 			return errors.Join(err, cooldownErr)
 		}
@@ -238,6 +273,34 @@ func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose st
 		}
 	}
 	panic("unreachable indexer retry state")
+}
+
+// observeIndexerRequest records an outbound request in
+// bonnyread_acquisition_requests_total and _request_seconds (ACQ-117). A
+// failure that is not a classified tracker error counts as transient, as
+// recordIndexerOutcome treats a deadline.
+func observeIndexerRequest(indexerID, purpose string, err error, elapsed time.Duration) {
+	class := ""
+	if err != nil {
+		class = "transient"
+		var upstream *acquisition.RequestError
+		if errors.As(err, &upstream) && upstream.Class != "" {
+			class = upstream.Class
+		}
+	}
+	series.AcquisitionRequest(indexerID, indexerFacet(purpose), class, elapsed)
+}
+
+// indexerFacet is the facet a request purpose uses (ACQ glossary).
+func indexerFacet(purpose string) string {
+	switch purpose {
+	case "rss":
+		return "rss"
+	case "grab", "racing":
+		return "grab"
+	default:
+		return "search"
+	}
 }
 
 func (app *App) awaitIndexerSlot(ctx context.Context, row *ent.Indexer, purpose string) error {

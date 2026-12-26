@@ -132,7 +132,7 @@ func (r *run) matchSeason(title string, target SeasonTarget) (movie.Release, cov
 	params["episodes"] = result.numbers()
 	params["fullSeason"] = result.full
 
-	parsed, err := movie.Parse(title[offset:])
+	parsed, err := timedParse(title[offset:])
 	if err != nil {
 		r.unparseable("tv")
 		return movie.Release{}, covered{}

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
@@ -311,6 +312,8 @@ func (m *Manager) wakeChannel() <-chan struct{} {
 }
 
 func (m *Manager) run(ctx context.Context, lease Lease, ttl time.Duration, work func(context.Context, Lease)) {
+	series.LeaseHeld(lease.Name, true)
+	defer series.LeaseHeld(lease.Name, false)
 	workCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	done := make(chan struct{})

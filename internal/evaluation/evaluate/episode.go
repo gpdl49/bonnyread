@@ -54,7 +54,7 @@ func (r *run) matchEpisode(title string, target EpisodeTarget) movie.Release {
 	if !target.Daily {
 		offset = episodeCoordinate.FindStringIndex(title)[0]
 	}
-	parsed, err := movie.Parse(title[offset:])
+	parsed, err := timedParse(title[offset:])
 	if err != nil {
 		r.unparseable("tv")
 		return movie.Release{}

@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
@@ -172,6 +173,23 @@ func (limiter *Limiter) AcquireQuotas(ctx context.Context, key, lane string, quo
 }
 
 func (limiter *Limiter) acquire(ctx context.Context, key, lane string, only []string) (Reservation, error) {
+	reservation, err := limiter.reserve(ctx, key, lane, only)
+	var budget *ErrBudget
+	var cooling *ErrCooldown
+	var deadline *ErrDeadline
+	// Only refusals of a registered key count, so the key label stays bounded.
+	switch {
+	case errors.As(err, &budget):
+		series.RateDenied(key, series.DenialBudget)
+	case errors.As(err, &cooling):
+		series.RateDenied(key, series.DenialCooldown)
+	case errors.As(err, &deadline):
+		series.RateDenied(key, series.DenialDeadline)
+	}
+	return reservation, err
+}
+
+func (limiter *Limiter) reserve(ctx context.Context, key, lane string, only []string) (Reservation, error) {
 	state, config, err := limiter.key(key)
 	if err != nil {
 		return Reservation{}, err
@@ -209,11 +227,14 @@ func (limiter *Limiter) acquire(ctx context.Context, key, lane string, only []st
 	}
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
+	started := time.Now()
 	select {
 	case <-ctx.Done():
+		series.RateWaited(key, time.Since(started))
 		return Reservation{}, ctx.Err()
 	case <-timer.C:
 	}
+	series.RateWaited(key, time.Since(started))
 	// A cooldown set by any node while this caller was queued still applies.
 	if err := limiter.cooling(ctx, state, config); err != nil {
 		return Reservation{}, err

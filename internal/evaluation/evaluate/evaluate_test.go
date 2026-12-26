@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 )
 
 // All titles are invented for Bonnyread.
@@ -467,5 +468,21 @@ func TestSearchRanking(t *testing.T) {
 	}
 	if _, key := rank.Compare(keys[slices.Index(ids, "web-new")], keys[slices.Index(ids, "web-old")], rank.MovieKeys); key != rank.Age {
 		t.Fatalf("new vs old key = %q", key)
+	}
+}
+
+// TestEvaluationStageMetrics checks the EVL-105 stage histograms.
+func TestEvaluationStageMetrics(t *testing.T) {
+	c := compile(t, hdProfile())
+	stages := []string{"parse", "match", "cf", "total"}
+	before := map[string]float64{}
+	for _, stage := range stages {
+		before[stage] = seriestest.Value("bonnyread_evaluation_"+stage+"_seconds", map[string]string{})
+	}
+	evaluate(t, c, release("r", "Lantern.Harbor.2024.1080p.WEB-DL.H264-Alpha"), target(), Options{})
+	for _, stage := range stages {
+		if got := seriestest.Value("bonnyread_evaluation_"+stage+"_seconds", map[string]string{}); got != before[stage]+1 {
+			t.Errorf("%s samples = %v, want %v", stage, got, before[stage]+1)
+		}
 	}
 }

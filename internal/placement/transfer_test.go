@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 )
 
 // forceMethod makes Commit try only method.
@@ -195,5 +197,31 @@ func TestExplicitMethodsOverrideMode(t *testing.T) {
 	transfer, err := f.roots.Commit(t.Context(), f.effect)
 	if err != nil || transfer.Method != MethodCopy {
 		t.Fatalf("commit = %+v, %v", transfer, err)
+	}
+}
+
+// TestCopyFallbackIsCounted checks that a copy made because links were
+// impossible is visible in a metric (IMP-091).
+func TestCopyFallbackIsCounted(t *testing.T) {
+	fallbacks := seriestest.Value("bonnyread_import_copy_fallback_total", map[string]string{})
+	copies := seriestest.Value("bonnyread_import_transfers_total", map[string]string{"method": string(MethodCopy)})
+	f := newTransferFixture(t, ModeRetain)
+	forceFallback(t, MethodReflink, MethodHardlink, MethodRename)
+	transfer, err := f.roots.Commit(t.Context(), f.effect)
+	if err != nil || transfer.Method != MethodCopy {
+		t.Fatalf("commit = %+v, %v", transfer, err)
+	}
+	if seriestest.Value("bonnyread_import_copy_fallback_total", map[string]string{}) != fallbacks+1 ||
+		seriestest.Value("bonnyread_import_transfers_total", map[string]string{"method": string(MethodCopy)}) != copies+1 {
+		t.Fatal("the copy fallback was not counted")
+	}
+	// A plan that only allows copying is not a fallback.
+	g := newTransferFixture(t, ModeRetain)
+	g.effect.Methods = []Method{MethodCopy}
+	if _, err := g.roots.Commit(t.Context(), g.effect); err != nil {
+		t.Fatal(err)
+	}
+	if seriestest.Value("bonnyread_import_copy_fallback_total", map[string]string{}) != fallbacks+1 {
+		t.Fatal("a requested copy counted as a fallback")
 	}
 }

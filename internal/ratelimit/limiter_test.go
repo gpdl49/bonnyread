@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -650,6 +651,37 @@ func TestRateLimitAvailableAndUnlanedQuota(t *testing.T) {
 			if n != 0 {
 				t.Errorf("%s keeps %d rows of a deleted key", table, n)
 			}
+		}
+	})
+}
+
+// TestRateLimitMetrics checks waits and denials by rate key (PLT-096).
+func TestRateLimitMetrics(t *testing.T) {
+	catalogs(t, func(t *testing.T, postgres bool, open func() *Limiter) {
+		limiter := open()
+		key := "metrics-sqlite"
+		if postgres {
+			key = "metrics-postgres"
+		}
+		register(t, KeyConfig{Key: key, Scope: Global, Interval: 50 * time.Millisecond, Quotas: quota(2, time.Hour), Lanes: lanes}, limiter)
+		acquire(t, limiter, key, LaneInteractive)
+		acquire(t, limiter, key, LaneInteractive) // waits for the second slot
+		denied(t, limiter, key, LaneInteractive)
+		if got := seriestest.Value("bonnyread_ratelimit_waits_total", map[string]string{"key": key}); got != 1 {
+			t.Errorf("waits = %v, want 1", got)
+		}
+		if got := seriestest.Value("bonnyread_ratelimit_wait_seconds_total", map[string]string{"key": key}); got <= 0 {
+			t.Errorf("wait seconds = %v", got)
+		}
+		if got := seriestest.Value("bonnyread_ratelimit_denials_total", map[string]string{"key": key, "reason": "budget"}); got != 1 {
+			t.Errorf("budget denials = %v, want 1", got)
+		}
+		// An unregistered key is an error, not a denial, and adds no series.
+		if _, err := limiter.Acquire(t.Context(), key+"-unknown", LaneInteractive); err == nil {
+			t.Fatal("an unknown key was accepted")
+		}
+		if got := seriestest.Value("bonnyread_ratelimit_denials_total", map[string]string{"key": key + "-unknown", "reason": "budget"}); got != 0 {
+			t.Errorf("unknown key counted: %v", got)
 		}
 	})
 }

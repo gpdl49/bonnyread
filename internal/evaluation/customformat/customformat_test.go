@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 )
 
 func ptr(v float64) *float64 { return &v }
@@ -205,5 +206,27 @@ func TestTimeoutIsUndeterminedButNotEnrichable(t *testing.T) {
 	}
 	if timeouts != 1 || report.Fields != nil || !index.Patterns()[0].Slow() {
 		t.Fatalf("timeouts %d, report %+v", timeouts, report)
+	}
+}
+
+// TestEnrichmentMetrics checks bonnyread_evaluation_enrich_seconds and
+// _deadline_exceeded_total (EVL-044, EVL-105).
+func TestEnrichmentMetrics(t *testing.T) {
+	index := Compile(formats(), Options{})
+	f := movieFacts(t, "Lantern.Harbor.2021.1080p.BluRay.x264-QUAYSIDE", cond.Facts{})
+	enriched := seriestest.Value("bonnyread_evaluation_enrich_seconds", map[string]string{})
+	exceeded := seriestest.Value("bonnyread_evaluation_deadline_exceeded_total", map[string]string{})
+	slow := func(ctx context.Context, _ []string) (*cond.Facts, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if _, report := index.EvaluateLazily(context.Background(), f, false, nil, slow, time.Millisecond, nil); report.Err == nil {
+		t.Fatal("the slow enrichment did not time out")
+	}
+	if got := seriestest.Value("bonnyread_evaluation_enrich_seconds", map[string]string{}); got != enriched+1 {
+		t.Fatalf("enrich samples = %v, want %v", got, enriched+1)
+	}
+	if got := seriestest.Value("bonnyread_evaluation_deadline_exceeded_total", map[string]string{}); got != exceeded+1 {
+		t.Fatalf("deadline exceeded = %v, want %v", got, exceeded+1)
 	}
 }

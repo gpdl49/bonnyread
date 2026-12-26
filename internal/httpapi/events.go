@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 )
 
 const eventBatch = 100
@@ -113,6 +114,7 @@ func (s eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 		return &Problem{Status: 429, Code: "rate_limited", Detail: "Too many open event streams."}
 	}
 	defer release()
+	defer series.SSEOpened()()
 	log := s.log()
 	cursor, reset, err := log.EventStart(s.ctx, s.resume)
 	if err != nil {

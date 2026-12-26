@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -274,7 +275,9 @@ func (work attempt) observe(ctx context.Context, row *ent.Download, client downl
 	if known == "" {
 		known = row.HeldClientID
 	}
+	polled := time.Now()
 	observation, err := client.Observe(ctx, row.ID, known)
+	series.DownloadClientPolled("nzbfast", time.Since(polled), err)
 	if err != nil {
 		phase := string(row.Phase)
 		if row.Phase == "submitting" {
