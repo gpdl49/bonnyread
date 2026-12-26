@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bonnyread</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Bonnyread</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="error" role="alert" hidden></p>
+
+    <section id="service" hidden>
+      <h2>Local server</h2>
+      <p id="service-text"></p>
+      <button id="service-action" type="button"></button>
+    </section>
+
+    <section id="owner" hidden>
+      <h2>Create the Owner account</h2>
+      <p>This computer runs a new Bonnyread server (<span id="owner-server"></span>). The account you create here owns it.</p>
+      <form id="owner-form">
+        <label>Username <input id="owner-username" autocomplete="username" required maxlength="64"></label>
+        <label>Password <input id="owner-password" type="password" autocomplete="new-password" required minlength="12"></label>
+        <label>Repeat password <input id="owner-repeat" type="password" autocomplete="new-password" required></label>
+        <button type="submit">Create Owner</button>
+      </form>
+    </section>
+
+    <section id="codes" hidden>
+      <h2>Recovery codes</h2>
+      <p>Store these codes somewhere safe. They are shown only once.</p>
+      <ul id="codes-list"></ul>
+      <button id="codes-done" type="button">I have saved them</button>
+    </section>
+
+    <section id="signin" hidden>
+      <h2>Sign in</h2>
+      <p>This OS account is not linked to a Bonnyread user. Ask the Owner for a pairing code and add the server below with it.</p>
+    </section>
+
+    <section id="servers">
+      <h2>Servers</h2>
+      <ul id="server-list"></ul>
+      <details id="add">
+        <summary>Add a server</summary>
+        <form id="add-form">
+          <label>Server URL <input id="add-url" type="url" required placeholder="https://media.example.com"></label>
+          <label>Pairing code <input id="add-code" required autocomplete="one-time-code"></label>
+          <label>Certificate fingerprint (SHA-256 of the key, optional) <input id="add-fingerprint"></label>
+          <button type="submit">Pair</button>
+        </form>
+      </details>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
