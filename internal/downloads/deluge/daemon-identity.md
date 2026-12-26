@@ -1,8 +1,8 @@
 # Managed daemon identity in Deluge 2.1.1
 
-**Status (2026-12-25):** The movie lifecycle now dispatches to Deluge through the Web UI, as it does for qBittorrent and Transmission. A client target is identified by its URL and mode, so the identity gap below remains. OPN-211 (transport choice) is closed by D29 and does not cover this gap. The proposed dedicated deployment contract is not implemented.
+**Status (2026-12-26):** Managed dispatch is not gated. The movie lifecycle dispatches to Deluge through the Web UI, as it does for qBittorrent and Transmission, and a client target is identified by its URL and mode, so the identity gap below remains. Whether to accept it, build the deployment contract proposed below, or gate Deluge is open item [OPN-212](../../../docs/spec/15-open-items.md). OPN-211 (transport choice) is closed by D29 and does not cover this gap.
 
-**Decision:** Keep managed dispatch gated. The stock Web API exposes no stable daemon identity bound to an authenticated Web session or checked as a condition of Add or Resume. This is a source review of tag `deluge-2.1.1`, commit `0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a`. [Upstream revision](https://github.com/deluge-torrent/deluge/commit/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a)
+**Finding:** The stock Web API exposes no stable daemon identity bound to an authenticated Web session or checked as a condition of Add or Resume. This is a source review of tag `deluge-2.1.1`, commit `0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a`. [Upstream revision](https://github.com/deluge-torrent/deluge/commit/0b5f45b486e8e974ba8a0b1d6e8edcd124fca62a)
 
 ## What the methods establish
 
