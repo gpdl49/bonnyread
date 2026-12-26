@@ -133,16 +133,15 @@ func (i pipeIdentity) threadPeer() Peer {
 	}
 
 	sid := user.User.Sid
-	allowed := sid.Equals(i.service) || i.hasGrant(sid)
-	if !allowed {
-		// Enabled membership uses the effective token, so a UAC-filtered
-		// Administrators SID does not grant access.
-		member, err := token.IsMember(i.admins)
-		allowed = err == nil && member && token.IsElevated()
-	}
+	// Enabled membership uses the effective token, so a UAC-filtered
+	// Administrators SID does not grant access.
+	member, err := token.IsMember(i.admins)
+	elevated := err == nil && member && token.IsElevated()
+	system := sid.IsWellKnown(windows.WinLocalSystemSid)
 	return Peer{
 		Subject:    i.namespace + sid.String(),
-		Privileged: sid.IsWellKnown(windows.WinLocalSystemSid),
-		Allowed:    allowed,
+		Privileged: system,
+		Allowed:    sid.Equals(i.service) || i.hasGrant(sid) || elevated,
+		BreakGlass: sid.Equals(i.service) || system || elevated,
 	}
 }

@@ -55,6 +55,12 @@ func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/auth/logout" {
 			w = logoutCookieWriter{ResponseWriter: w, value: s.expiredSessionCookie(ctx)}
 		}
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/setup/complete" {
+			if cookies := r.CookiesNamed(setupCookie); len(cookies) == 1 {
+				r = r.WithContext(context.WithValue(ctx, setupTokenKey{}, cookies[0].Value))
+			}
+			w = setupCookieWriter{ResponseWriter: w, value: s.expiredSetupCookie(ctx)}
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -87,7 +93,7 @@ func (w *routingProblemWriter) Write(p []byte) (int, error) {
 
 func queryCredential(name string, values []string) bool {
 	switch strings.ToLower(name) {
-	case "apikey", "api_key", "access_token", "token", "session", "password", sessionCookie:
+	case "apikey", "api_key", "access_token", "token", "session", "password", sessionCookie, setupCookie:
 		return true
 	}
 	if credentialPrefix(name) {

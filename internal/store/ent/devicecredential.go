@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -27,6 +28,8 @@ type DeviceCredential struct {
 	Hint string `json:"hint,omitempty"`
 	// PrincipalVersion holds the value of the "principal_version" field.
 	PrincipalVersion int64 `json:"principal_version,omitempty"`
+	// Cap holds the value of the "cap" field.
+	Cap []string `json:"cap,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// LastUsedAt holds the value of the "last_used_at" field.
@@ -41,7 +44,7 @@ func (*DeviceCredential) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case devicecredential.FieldSecretHash:
+		case devicecredential.FieldSecretHash, devicecredential.FieldCap:
 			values[i] = new([]byte)
 		case devicecredential.FieldPrincipalVersion:
 			values[i] = new(sql.NullInt64)
@@ -99,6 +102,14 @@ func (_m *DeviceCredential) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field principal_version", values[i])
 			} else if value.Valid {
 				_m.PrincipalVersion = value.Int64
+			}
+		case devicecredential.FieldCap:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field cap", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Cap); err != nil {
+					return fmt.Errorf("unmarshal field cap: %w", err)
+				}
 			}
 		case devicecredential.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -168,6 +179,9 @@ func (_m *DeviceCredential) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("principal_version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PrincipalVersion))
+	builder.WriteString(", ")
+	builder.WriteString("cap=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Cap))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

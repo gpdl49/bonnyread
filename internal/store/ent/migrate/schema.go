@@ -474,6 +474,7 @@ var (
 		{Name: "secret_hash", Type: field.TypeBytes},
 		{Name: "hint", Type: field.TypeString},
 		{Name: "principal_version", Type: field.TypeInt64},
+		{Name: "cap", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "last_used_at", Type: field.TypeTime},
 		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
@@ -1649,6 +1650,37 @@ var (
 		Name:       "operations",
 		Columns:    OperationsColumns,
 		PrimaryKey: []*schema.Column{OperationsColumns[0]},
+	}
+	// PairingSecretsColumns holds the columns for the "pairing_secrets" table.
+	PairingSecretsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "purpose", Type: field.TypeEnum, Enums: []string{"bootstrap", "remote"}},
+		{Name: "secret_hash", Type: field.TypeString, Unique: true},
+		{Name: "code_hash", Type: field.TypeString, Unique: true, Nullable: true},
+		{Name: "user_id", Type: field.TypeString, Nullable: true},
+		{Name: "cap", Type: field.TypeJSON, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "claimed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "consumed_at", Type: field.TypeTime, Nullable: true},
+	}
+	// PairingSecretsTable holds the schema information for the "pairing_secrets" table.
+	PairingSecretsTable = &schema.Table{
+		Name:       "pairing_secrets",
+		Columns:    PairingSecretsColumns,
+		PrimaryKey: []*schema.Column{PairingSecretsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pairingsecret_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{PairingSecretsColumns[7]},
+			},
+			{
+				Name:    "pairingsecret_purpose_consumed_at",
+				Unique:  false,
+				Columns: []*schema.Column{PairingSecretsColumns[1], PairingSecretsColumns[9]},
+			},
+		},
 	}
 	// PcdDatabasesColumns holds the columns for the "pcd_databases" table.
 	PcdDatabasesColumns = []*schema.Column{
@@ -2972,6 +3004,7 @@ var (
 		NotificationSubscriptionsTable,
 		NotificationTargetsTable,
 		OperationsTable,
+		PairingSecretsTable,
 		PcdDatabasesTable,
 		PcdEntitiesTable,
 		PcdPatchesTable,

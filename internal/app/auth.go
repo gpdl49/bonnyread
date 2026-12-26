@@ -42,15 +42,20 @@ const (
 	argonKeyLen  = 32
 )
 
-// A pending local installation has its stable server ID but no legacy
-// password. These sentinel bytes also distinguish it from a sanitised import.
+// A pending installation (no Owner yet, set up through the local endpoint or
+// the setup URL) has its stable server ID but no legacy password. These sentinel bytes also distinguish it from a sanitised import.
 const localBootstrapName = "local-bootstrap"
 
 func pendingLocalServer(server *ent.Server) bool {
 	return server.OwnerName == localBootstrapName && len(server.OwnerSalt) == 1 && len(server.OwnerHash) == argonKeyLen
 }
 
-func (app *App) setupOwner(ctx context.Context, name, passwordFile string, allowLocal bool) error {
+// setupOwner creates the first Owner from BOOTSTRAP_OWNER_USERNAME and
+// BOOTSTRAP_OWNER_PASSWORD_FILE, or, when neither is set, leaves Owner setup
+// to the local endpoint (API-096) and the setup URL (API-100). No other path
+// creates the first Owner (IAM-002).
+func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
+	app.setupURLs.enabled = name == "" && passwordFile == ""
 	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
 		server, err := tx.Catalog.Server.Query().Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
@@ -73,7 +78,7 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string, allow
 				return err
 			}
 		}
-		if allowLocal && name == "" && passwordFile == "" {
+		if name == "" && passwordFile == "" {
 			if server == nil {
 				var unusableVerifier [argonKeyLen]byte
 				if _, err := rand.Read(unusableVerifier[:]); err != nil {

@@ -155,7 +155,7 @@ func TestWindowsPipeHTTPPeer(t *testing.T) {
 			want := Peer{}
 			if tc.want {
 				sid := listener.identity.service
-				want = Peer{Subject: testPipeNamespace + sid.String(), Allowed: true, Privileged: sid.IsWellKnown(windows.WinLocalSystemSid)}
+				want = Peer{Subject: testPipeNamespace + sid.String(), Allowed: true, BreakGlass: true, Privileged: sid.IsWellKnown(windows.WinLocalSystemSid)}
 			}
 			endpoint := newEndpoint(listener, identify, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				peer := FromContext(r.Context())
@@ -360,7 +360,7 @@ func TestWindowsPipeRestrictedClientAccess(t *testing.T) {
 	}
 	// Restricting SIDs affect access checks, but do not replace the token user.
 	sid := granted.identity.service
-	want := Peer{Subject: testPipeNamespace + sid.String(), Allowed: true, Privileged: sid.IsWellKnown(windows.WinLocalSystemSid)}
+	want := Peer{Subject: testPipeNamespace + sid.String(), Allowed: true, BreakGlass: true, Privileged: sid.IsWellKnown(windows.WinLocalSystemSid)}
 	if got := identify(conn); got != want {
 		t.Fatalf("restricted client's peer = %+v, want %+v", got, want)
 	}
@@ -401,7 +401,8 @@ func TestWindowsPipeAdministratorTokenPolicy(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			want := Peer{Subject: testPipeNamespace + user.String(), Allowed: tc.allowed, Privileged: user.IsWellKnown(windows.WinLocalSystemSid)}
+			system := user.IsWellKnown(windows.WinLocalSystemSid)
+			want := Peer{Subject: testPipeNamespace + user.String(), Allowed: tc.allowed, BreakGlass: tc.allowed || system, Privileged: system}
 			if got != want {
 				t.Fatalf("peer = %+v, want %+v", got, want)
 			}

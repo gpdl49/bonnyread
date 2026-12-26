@@ -44,6 +44,8 @@ func run(ctx context.Context, args []string) error {
 			return runMigration(ctx, args[1:])
 		case "healthcheck":
 			return runHealthcheck(ctx, args[1:])
+		case "setup-url":
+			return runSetupURL(ctx, args[1:], os.Stdout)
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
@@ -111,6 +113,15 @@ func run(ctx context.Context, args []string) error {
 	}
 	if database.IsPostgres() {
 		config.NodeID = os.Getenv("BONNYREAD_NODE_ID")
+	}
+	// The container image and headless packages set SETUP_URL_LOG=true
+	// (API-100, DEP-061); it defaults to false.
+	if value := os.Getenv("SETUP_URL_LOG"); value != "" {
+		show, err := strconv.ParseBool(value)
+		if err != nil {
+			return errors.New("SETUP_URL_LOG must be true or false")
+		}
+		config.SetupURLLog = show
 	}
 	if value := os.Getenv("ALLOW_SCRIPTS"); value != "" {
 		allow, err := strconv.ParseBool(value)

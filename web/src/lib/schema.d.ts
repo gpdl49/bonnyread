@@ -272,6 +272,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/setup/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim the headless first-Owner setup secret
+         * @description The SPA posts the secret from the setup URL fragment (`/setup#t=<secret>`, API-100). A valid, unexpired, unused secret is consumed and exchanged for a short-lived HttpOnly setup cookie (10 minutes) that authorises `POST /api/v1/setup/complete`. A wrong or expired secret returns 401 `invalid_credentials` and counts against the sign-in limiter (IAM-058), which may return 429 `login_throttled`. Once an Owner exists, returns 404.
+         */
+        post: operations["claimSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the first Owner after claiming the setup secret
+         * @description Requires the setup cookie from `POST /api/v1/setup/claim`. Creates the Owner (all media kinds, adult included), signs it in with a session cookie and clears the setup cookie. When the server is not loopback-only, the response sets `totpEnrolmentRequired` and the session only reaches operations marked `x-allowed-before-totp` until TOTP is enrolled (IAM-024). A missing or expired setup cookie returns 401 `invalid_credentials`. Once an Owner exists, returns 404.
+         */
+        post: operations["completeSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pairing/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a remote pairing secret for a new device
+         * @description Creates a single-use pairing secret bound to the caller and the optional permission cap (API-099). It is valid for 10 minutes and is returned only here, as a `bonnyread://pair` link and as a 10-character entry code. The cap must be within the caller's effective permissions; the paired device's permissions are the caller's, intersected with the cap at every request (IAM-054).
+         */
+        post: operations["createPairingSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pairing/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a remote pairing secret or entry code for a device credential
+         * @description Send exactly one of `secret` and `code` (API-099). A valid secret is consumed and a device credential `brd_<id>_<secret>` for its creator is returned, with the secret's cap. A wrong, used or expired secret returns 401 `invalid_credentials` and counts against the sign-in limiter (IAM-058), which may return 429 `login_throttled`. Local and bootstrap secrets are never accepted here (API-098).
+         */
+        post: operations["claimPairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-keys": {
         parameters: {
             query?: never;
@@ -2646,6 +2726,44 @@ export interface components {
         TotpProof: {
             code?: string;
             recoveryCode?: string;
+        };
+        SetupClaim: {
+            secret: string;
+        };
+        SetupComplete: {
+            username: string;
+            password: string;
+        };
+        SetupCompleted: {
+            /** @description True when TOTP must be enrolled before any other operation (IAM-024). */
+            totpEnrolmentRequired: boolean;
+        };
+        PairingSecretInput: {
+            /** @description Permission cap for the paired device; omit for the caller's full permissions. */
+            cap?: string[];
+        };
+        PairingSecret: {
+            /** @description The 256-bit pairing secret. Returned only here. */
+            secret: string;
+            /** @description The 10-character entry code, grouped as `XXXX-XXXX-XX`. */
+            code: string;
+            /** @description `bonnyread://pair?s=<serverId>&u=<url>&c=<secret>` for a QR code. */
+            link: string;
+            /** Format: date-time */
+            expiresAt: string;
+            cap?: string[];
+        };
+        PairingClaim: {
+            secret?: string;
+            code?: string;
+            device: components["schemas"]["PairingDevice"];
+        };
+        PairingDevice: {
+            name: string;
+        };
+        PairingClaimed: {
+            /** @description The device bearer `brd_<id>_<secret>`. Returned only here. */
+            deviceCredential: string;
         };
         TotpEnrolment: {
             /** @description Base32 TOTP secret for manual entry. */
@@ -5114,6 +5232,106 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    claimSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupClaim"];
+            };
+        };
+        responses: {
+            /** @description Claimed. Sets the HttpOnly setup cookie. */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupComplete"];
+            };
+        };
+        responses: {
+            /** @description The Owner exists and is signed in. */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupCompleted"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPairingSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairingSecretInput"];
+            };
+        };
+        responses: {
+            /** @description The pairing secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingSecret"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    claimPairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairingClaim"];
+            };
+        };
+        responses: {
+            /** @description The device credential, returned only here. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingClaimed"];
+                };
             };
             default: components["responses"]["Problem"];
         };

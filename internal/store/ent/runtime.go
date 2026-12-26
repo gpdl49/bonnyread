@@ -55,6 +55,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
@@ -443,7 +444,7 @@ func init() {
 	// devicecredential.HintValidator is a validator for the "hint" field. It is called by the builders before save.
 	devicecredential.HintValidator = devicecredentialDescHint.Validators[0].(func(string) error)
 	// devicecredentialDescCreatedAt is the schema descriptor for created_at field.
-	devicecredentialDescCreatedAt := devicecredentialFields[6].Descriptor()
+	devicecredentialDescCreatedAt := devicecredentialFields[7].Descriptor()
 	// devicecredential.DefaultCreatedAt holds the default value on creation for the created_at field.
 	devicecredential.DefaultCreatedAt = devicecredentialDescCreatedAt.Default.(func() time.Time)
 	// devicecredentialDescID is the schema descriptor for id field.
@@ -1412,6 +1413,20 @@ func init() {
 			return nil
 		}
 	}()
+	pairingsecretFields := schema.PairingSecret{}.Fields()
+	_ = pairingsecretFields
+	// pairingsecretDescSecretHash is the schema descriptor for secret_hash field.
+	pairingsecretDescSecretHash := pairingsecretFields[2].Descriptor()
+	// pairingsecret.SecretHashValidator is a validator for the "secret_hash" field. It is called by the builders before save.
+	pairingsecret.SecretHashValidator = pairingsecretDescSecretHash.Validators[0].(func(string) error)
+	// pairingsecretDescCreatedAt is the schema descriptor for created_at field.
+	pairingsecretDescCreatedAt := pairingsecretFields[6].Descriptor()
+	// pairingsecret.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pairingsecret.DefaultCreatedAt = pairingsecretDescCreatedAt.Default.(func() time.Time)
+	// pairingsecretDescID is the schema descriptor for id field.
+	pairingsecretDescID := pairingsecretFields[0].Descriptor()
+	// pairingsecret.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	pairingsecret.IDValidator = pairingsecretDescID.Validators[0].(func(string) error)
 	pcddatabaseFields := schema.PcdDatabase{}.Fields()
 	_ = pcddatabaseFields
 	// pcddatabaseDescCreatedAt is the schema descriptor for created_at field.

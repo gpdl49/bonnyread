@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import ApiKeys from './ApiKeys.svelte';
+  import DevicePairing from './DevicePairing.svelte';
   import PasswordPanel from './PasswordPanel.svelte';
   import TotpPanel from './TotpPanel.svelte';
   import type { Security } from './security.svelte';
@@ -25,6 +26,7 @@
   <TotpPanel {security} />
   {#if security.principal?.user.kind === 'human' && security.principal.credentialKind === 'session'}
     <PasswordPanel {security} />
+    <DevicePairing {security} />
   {/if}
   <ApiKeys {security} />
 </section>

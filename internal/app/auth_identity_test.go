@@ -744,7 +744,7 @@ func TestOwnerBackfillAndRehash(t *testing.T) {
 	if _, err := h.core.store.Catalog.User.Delete().Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.core.setupOwner(ctx, "", "", false); err != nil {
+	if err := h.core.setupOwner(ctx, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	owner, err := h.core.store.Catalog.User.Query().Only(ctx)

@@ -43,6 +43,14 @@ type LocalPairingBackend interface {
 	BeginLocalPair(context.Context, LocalDevice) (LocalPairResult, error)
 	CompleteLocalPair(context.Context, LocalPairComplete) (LocalPairResult, error)
 	AuditLocalPeerDenied(context.Context) error
+	// SetupURL returns a fresh first-Owner setup URL (`bonnyread setup-url`,
+	// API-094, API-100). Only break-glass peers reach it.
+	SetupURL(context.Context) (string, error)
+}
+
+// LocalSetupURL is the body of POST /api/v1/local/setup-url.
+type LocalSetupURL struct {
+	URL string `json:"url"`
 }
 
 // NewLocalPairingHandler is passed only to the local IPC server. Its peer
@@ -56,7 +64,7 @@ func NewLocalPairingHandler(backend LocalPairingBackend) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		operation := r.URL.EscapedPath()
 		switch operation {
-		case "/api/v1/meta", "/api/v1/local/pair", "/api/v1/local/pair/complete":
+		case "/api/v1/meta", "/api/v1/local/pair", "/api/v1/local/pair/complete", "/api/v1/local/setup-url":
 			ctx = context.WithValue(ctx, requestInfoKey, requestInfo{operation: operation})
 		}
 
@@ -102,6 +110,22 @@ func NewLocalPairingHandler(backend LocalPairingBackend) http.Handler {
 				return
 			}
 			body, err = backend.CompleteLocalPair(ctx, input)
+		case r.Method == http.MethodPost && operation == "/api/v1/local/setup-url":
+			if !peer.BreakGlass {
+				if err := backend.AuditLocalPeerDenied(ctx); err != nil {
+					slog.WarnContext(ctx, "Could not record local endpoint denial", "error", err)
+				}
+				writeProblem(w, ctx, Problem{Status: 403, Code: "local_peer_not_allowed", Detail: "Only the service account or an administrator may print the setup URL."}, nil)
+				return
+			}
+			if r.ContentLength != 0 {
+				writeValidation(w, ctx, "/", "This operation does not accept a request body.")
+				return
+			}
+			var setupURL string
+			if setupURL, err = backend.SetupURL(ctx); err == nil {
+				body = LocalSetupURL{URL: setupURL}
+			}
 		default:
 			writeError(w, ctx, &Problem{Status: 404, Code: "not_found", Detail: "No such local endpoint."})
 			return

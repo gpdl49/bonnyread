@@ -55,8 +55,11 @@ type Config struct {
 	OwnerName         string
 	OwnerPasswordFile string
 	LocalPairing      bool
-	RadarrPreview     SettingsPreviewSource
-	SonarrPreview     SettingsPreviewSource
+	// SetupURLLog prints the first-Owner setup URL to standard output while
+	// no Owner exists and no bootstrap owner is configured (API-100).
+	SetupURLLog   bool
+	RadarrPreview SettingsPreviewSource
+	SonarrPreview SettingsPreviewSource
 	// TVDBOrigin replaces TheTVDB's production origin. Test-only: the e2e
 	// suite points it at a fake (BONNYREAD_TVDB_ORIGIN).
 	TVDBOrigin string
@@ -105,6 +108,7 @@ type App struct {
 	loopbackOnly       bool
 	localHTTPURL       string
 	localPairing       localPairingState
+	setupURLs          setupState // auth_bootstrap.go
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
@@ -222,7 +226,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.recoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
-	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile, config.LocalPairing); err != nil {
+	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
 	if err := app.cleanBackupSpools(ctx); err != nil {
@@ -271,15 +275,17 @@ func (app *App) Start(ctx context.Context) error {
 	}
 	app.startHealth(ctx)
 	app.startScans(ctx)
-	return nil
+	return app.startSetupURL(ctx)
 }
 
 func (app *App) Stop(ctx context.Context) error {
+	app.stopSetupURL()
 	app.stopHealth()
 	app.stopScans()
 	return app.store.Queue.StopAndCancel(ctx)
 }
 func (app *App) Close() error {
+	app.stopSetupURL()
 	app.stopScans()
 	app.closeOutboundHTTP()
 	app.closeTorrentClient()

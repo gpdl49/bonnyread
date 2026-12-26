@@ -400,3 +400,47 @@ func TestLocalPairingAuthorizationBindingAndExpiry(t *testing.T) {
 		t.Fatalf("authorization was consumed %d times", claims)
 	}
 }
+
+// TestLocalSetupURL serves `bonnyread setup-url` (API-094) over the local
+// endpoint: the test process is the service account, so it may mint a URL
+// until an Owner exists.
+func TestLocalSetupURL(t *testing.T) {
+	cfg := unownedConfig(t, store.DatabaseConfig{})
+	core := openLocalTestApp(t, cfg)
+	client := localTestClient(t, core)
+	status, body, err := localJSON(t.Context(), client, "/api/v1/local/setup-url", struct{}{})
+	if err != nil || status != 400 {
+		t.Fatalf("setup-url with a body: %d %s %v", status, body, err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://bonnyread/api/v1/local/setup-url", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result httpapi.LocalSetupURL
+	err = json.NewDecoder(resp.Body).Decode(&result)
+	_ = resp.Body.Close()
+	if err != nil || resp.StatusCode != 200 || !strings.HasPrefix(result.URL, core.localHTTPURL+"/setup#t=") {
+		t.Fatalf("setup-url: %d %+v %v", resp.StatusCode, result, err)
+	}
+	secret := strings.TrimPrefix(result.URL, core.localHTTPURL+"/setup#t=")
+	token, _, err := core.ClaimSetup(t.Context(), secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := core.CompleteSetup(t.Context(), token, "cli-owner", "fixture testing password"); err != nil {
+		t.Fatal(err)
+	}
+	req, _ = http.NewRequestWithContext(t.Context(), http.MethodPost, "http://bonnyread/api/v1/local/setup-url", http.NoBody)
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != 404 {
+		t.Fatalf("setup-url after setup: %d", resp.StatusCode)
+	}
+}

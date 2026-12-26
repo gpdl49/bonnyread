@@ -68,6 +68,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/operation"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pairingsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
@@ -219,6 +220,8 @@ type Client struct {
 	NotificationTarget *NotificationTargetClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// PairingSecret is the client for interacting with the PairingSecret builders.
+	PairingSecret *PairingSecretClient
 	// PcdDatabase is the client for interacting with the PcdDatabase builders.
 	PcdDatabase *PcdDatabaseClient
 	// PcdEntity is the client for interacting with the PcdEntity builders.
@@ -358,6 +361,7 @@ func (c *Client) init() {
 	c.NotificationSubscription = NewNotificationSubscriptionClient(c.config)
 	c.NotificationTarget = NewNotificationTargetClient(c.config)
 	c.Operation = NewOperationClient(c.config)
+	c.PairingSecret = NewPairingSecretClient(c.config)
 	c.PcdDatabase = NewPcdDatabaseClient(c.config)
 	c.PcdEntity = NewPcdEntityClient(c.config)
 	c.PcdPatch = NewPcdPatchClient(c.config)
@@ -540,6 +544,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
 		NotificationTarget:       NewNotificationTargetClient(cfg),
 		Operation:                NewOperationClient(cfg),
+		PairingSecret:            NewPairingSecretClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
 		PcdEntity:                NewPcdEntityClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
@@ -649,6 +654,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
 		NotificationTarget:       NewNotificationTargetClient(cfg),
 		Operation:                NewOperationClient(cfg),
+		PairingSecret:            NewPairingSecretClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
 		PcdEntity:                NewPcdEntityClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
@@ -727,8 +733,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
 		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
-		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
@@ -756,8 +762,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
 		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
-		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
@@ -877,6 +883,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.NotificationTarget.mutate(ctx, m)
 	case *OperationMutation:
 		return c.Operation.mutate(ctx, m)
+	case *PairingSecretMutation:
+		return c.PairingSecret.mutate(ctx, m)
 	case *PcdDatabaseMutation:
 		return c.PcdDatabase.mutate(ctx, m)
 	case *PcdEntityMutation:
@@ -8578,6 +8586,139 @@ func (c *OperationClient) mutate(ctx context.Context, m *OperationMutation) (Val
 	}
 }
 
+// PairingSecretClient is a client for the PairingSecret schema.
+type PairingSecretClient struct {
+	config
+}
+
+// NewPairingSecretClient returns a client for the PairingSecret from the given config.
+func NewPairingSecretClient(c config) *PairingSecretClient {
+	return &PairingSecretClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pairingsecret.Hooks(f(g(h())))`.
+func (c *PairingSecretClient) Use(hooks ...Hook) {
+	c.hooks.PairingSecret = append(c.hooks.PairingSecret, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pairingsecret.Intercept(f(g(h())))`.
+func (c *PairingSecretClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PairingSecret = append(c.inters.PairingSecret, interceptors...)
+}
+
+// Create returns a builder for creating a PairingSecret entity.
+func (c *PairingSecretClient) Create() *PairingSecretCreate {
+	mutation := newPairingSecretMutation(c.config, OpCreate)
+	return &PairingSecretCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PairingSecret entities.
+func (c *PairingSecretClient) CreateBulk(builders ...*PairingSecretCreate) *PairingSecretCreateBulk {
+	return &PairingSecretCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PairingSecretClient) MapCreateBulk(slice any, setFunc func(*PairingSecretCreate, int)) *PairingSecretCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PairingSecretCreateBulk{err: fmt.Errorf("calling to PairingSecretClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PairingSecretCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PairingSecretCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PairingSecret.
+func (c *PairingSecretClient) Update() *PairingSecretUpdate {
+	mutation := newPairingSecretMutation(c.config, OpUpdate)
+	return &PairingSecretUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PairingSecretClient) UpdateOne(_m *PairingSecret) *PairingSecretUpdateOne {
+	mutation := newPairingSecretMutation(c.config, OpUpdateOne, withPairingSecret(_m))
+	return &PairingSecretUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PairingSecretClient) UpdateOneID(id string) *PairingSecretUpdateOne {
+	mutation := newPairingSecretMutation(c.config, OpUpdateOne, withPairingSecretID(id))
+	return &PairingSecretUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PairingSecret.
+func (c *PairingSecretClient) Delete() *PairingSecretDelete {
+	mutation := newPairingSecretMutation(c.config, OpDelete)
+	return &PairingSecretDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PairingSecretClient) DeleteOne(_m *PairingSecret) *PairingSecretDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PairingSecretClient) DeleteOneID(id string) *PairingSecretDeleteOne {
+	builder := c.Delete().Where(pairingsecret.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PairingSecretDeleteOne{builder}
+}
+
+// Query returns a query builder for PairingSecret.
+func (c *PairingSecretClient) Query() *PairingSecretQuery {
+	return &PairingSecretQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePairingSecret},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PairingSecret entity by its id.
+func (c *PairingSecretClient) Get(ctx context.Context, id string) (*PairingSecret, error) {
+	return c.Query().Where(pairingsecret.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PairingSecretClient) GetX(ctx context.Context, id string) *PairingSecret {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PairingSecretClient) Hooks() []Hook {
+	return c.hooks.PairingSecret
+}
+
+// Interceptors returns the client interceptors.
+func (c *PairingSecretClient) Interceptors() []Interceptor {
+	return c.inters.PairingSecret
+}
+
+func (c *PairingSecretClient) mutate(ctx context.Context, m *PairingSecretMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PairingSecretCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PairingSecretUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PairingSecretUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PairingSecretDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PairingSecret mutation op: %q", m.Op())
+	}
+}
+
 // PcdDatabaseClient is a client for the PcdDatabase schema.
 type PcdDatabaseClient struct {
 	config
@@ -14269,13 +14410,13 @@ type (
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore,
-		QualityProfile, QualitySize, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
-		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
-		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -14288,13 +14429,14 @@ type (
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore,
-		QualityProfile, QualitySize, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server,
-		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
-		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
+		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
+		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest,
+		WatcherNode []ent.Interceptor
 	}
 )
 

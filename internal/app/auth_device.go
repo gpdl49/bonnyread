@@ -21,20 +21,30 @@ const (
 )
 
 func (app *App) issueLocalDevice(ctx context.Context, tx *store.Tx, log *auditLog, u *ent.User, device httpapi.LocalDevice) (string, error) {
+	return app.issueDevice(ctx, tx, log, u, device.Name, "local_endpoint", nil)
+}
+
+// issueDevice creates a device credential for u, optionally capped (IAM-051),
+// and records `pairing.claimed` with the pairing method.
+func (app *App) issueDevice(ctx context.Context, tx *store.Tx, log *auditLog, u *ent.User, name, method string, permissionCap []string) (string, error) {
 	id, secret, err := newBearerSecret()
 	if err != nil {
 		return "", err
 	}
 	now := app.now().UTC()
-	if err := tx.Catalog.DeviceCredential.Create().SetID(id).SetUserID(u.ID).SetName(device.Name).
+	if err := tx.Catalog.DeviceCredential.Create().SetID(id).SetUserID(u.ID).SetName(name).SetCap(permissionCap).
 		SetSecretHash(bearerSecretHash(secret)).SetHint(secret[:4]).SetCreatedAt(now).SetLastUsedAt(now).
 		SetPrincipalVersion(u.PrincipalVersion).Exec(ctx); err != nil {
 		return "", err
 	}
+	diff := map[string]any{"method": method}
+	if permissionCap != nil {
+		diff["cap"] = permissionCap
+	}
 	if err := log.record(auditRecord{
 		action: "pairing.claimed", targetType: "device", targetID: id, outcome: auditevent.OutcomeOk,
 		actorUser: u, actorCredential: id, actorCredentialKind: auditevent.ActorCredentialKindDevice,
-		diff: map[string]any{"method": "local_endpoint"},
+		diff: diff,
 	}); err != nil {
 		return "", err
 	}
@@ -85,6 +95,9 @@ func (app *App) authenticateDevice(ctx context.Context, value string) (httpapi.P
 	principal, err := app.principalFor(ctx, u, httpapi.CredentialDevice, id)
 	if err != nil {
 		return httpapi.Principal{}, err
+	}
+	if device.Cap != nil {
+		principal.Cap = append([]string{}, device.Cap...)
 	}
 	if app.totpRequired(u) {
 		enrolled, err := totpEnrolled(ctx, app.store.Catalog, u.ID)

@@ -118,6 +118,8 @@ type Tx struct {
 	NotificationTarget *NotificationTargetClient
 	// Operation is the client for interacting with the Operation builders.
 	Operation *OperationClient
+	// PairingSecret is the client for interacting with the PairingSecret builders.
+	PairingSecret *PairingSecretClient
 	// PcdDatabase is the client for interacting with the PcdDatabase builders.
 	PcdDatabase *PcdDatabaseClient
 	// PcdEntity is the client for interacting with the PcdEntity builders.
@@ -377,6 +379,7 @@ func (tx *Tx) init() {
 	tx.NotificationSubscription = NewNotificationSubscriptionClient(tx.config)
 	tx.NotificationTarget = NewNotificationTargetClient(tx.config)
 	tx.Operation = NewOperationClient(tx.config)
+	tx.PairingSecret = NewPairingSecretClient(tx.config)
 	tx.PcdDatabase = NewPcdDatabaseClient(tx.config)
 	tx.PcdEntity = NewPcdEntityClient(tx.config)
 	tx.PcdPatch = NewPcdPatchClient(tx.config)
