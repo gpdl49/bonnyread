@@ -283,6 +283,8 @@ Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design
 
 **MET-077** (MUST) Refresh **MUST** also be triggered by: Title creation (stub → complete), Follow creation, fulfilment of an Intent with an unknown reference, and manual refresh. Manual refresh uses the `interactive` lane. _Source: design/library.md §3.9._
 
+_Status (2026-12-26):_ MET-070–MET-076 are implemented for TV series roots (TVDB), and MET-077 for series creation and manual refresh. The code is in `internal/metadata/refresh` and `internal/app/metadata_refresh.go`; see `internal/metadata/CONFORMANCE.md` "Refresh planner". Tests use fixture feeds and providers on SQLite and PostgreSQL; nothing has run against the live TVDB or TMDb feeds. Movie roots (`movie` policy) have their interval function but no worker: movies have no TMDb metadata refresh path yet. The music, book, comic and adult policies wait for their phases. Follow creation and Intent fulfilment triggers wait for those features.
+
 ### Rate limiting and lanes
 
 **MET-078** (MUST) Every outbound metadata call **MUST** go through the source's SourceClient, which **MUST** enforce: the token bucket, window budgets, the shared cooldown, the lanes, the User-Agent (MET-042), gzip, HTTP/2 where offered, and request coalescing (single-flight per reference per node). _Source: design/metadata-and-subtitles.md §A9._
@@ -296,6 +298,8 @@ Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design
 **MET-082** (MUST) Each source's budget **MUST** be divided into lanes: `interactive` (user search, lookup and add; waits synchronously), `add` (populating a newly added item), `change`, `import` (bulk library import) and `refresh`. For sources with a strict budget, 25 % **MUST** be reserved for `interactive`. Background lanes **MUST NOT** starve `interactive`. _Source: A3; design/metadata-and-subtitles.md §A9._
 
 **MET-083** (MUST) A 429 or 503 response, or a `Retry-After` header, **MUST** set a cooldown for that source that every node observes. _Source: design/metadata-and-subtitles.md §A9._
+
+_Status (2026-12-26):_ MET-083 is implemented for TVDB and TMDb on the shared rate limiter's global key `metadata:<source>` (`internal/metadata/cooldown`). MET-098's "cooldown longer than 1 h" degraded-source issue is implemented as well. Lanes are carried on the request context, but lane budgets (MET-082) are not enforced, because neither source has a quota.
 
 **MET-084** (MUST) Rate specifications **MUST** be per credential where the source limits per key (ComicVine, Metron, Hardcover), and per source otherwise. _Source: design/metadata-and-subtitles.md §A5 (source_state)._
 

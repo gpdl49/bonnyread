@@ -79,6 +79,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatasourcestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -268,6 +269,7 @@ func checkColumn(t, c string) error {
 			mediasettingspreset.Table:      mediasettingspreset.ValidColumn,
 			metadatadoc.Table:              metadatadoc.ValidColumn,
 			metadatarefresh.Table:          metadatarefresh.ValidColumn,
+			metadatasourcestate.Table:      metadatasourcestate.ValidColumn,
 			metadatawritersettings.Table:   metadatawritersettings.ValidColumn,
 			namingpreset.Table:             namingpreset.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,

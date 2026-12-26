@@ -205,6 +205,26 @@ func (_u *MetadataRefreshUpdate) AddFailures(v int) *MetadataRefreshUpdate {
 	return _u
 }
 
+// SetEnqueuedAt sets the "enqueued_at" field.
+func (_u *MetadataRefreshUpdate) SetEnqueuedAt(v time.Time) *MetadataRefreshUpdate {
+	_u.mutation.SetEnqueuedAt(v)
+	return _u
+}
+
+// SetNillableEnqueuedAt sets the "enqueued_at" field if the given value is not nil.
+func (_u *MetadataRefreshUpdate) SetNillableEnqueuedAt(v *time.Time) *MetadataRefreshUpdate {
+	if v != nil {
+		_u.SetEnqueuedAt(*v)
+	}
+	return _u
+}
+
+// ClearEnqueuedAt clears the value of the "enqueued_at" field.
+func (_u *MetadataRefreshUpdate) ClearEnqueuedAt() *MetadataRefreshUpdate {
+	_u.mutation.ClearEnqueuedAt()
+	return _u
+}
+
 // SetEntity sets the "entity" edge to the Entity entity.
 func (_u *MetadataRefreshUpdate) SetEntity(v *Entity) *MetadataRefreshUpdate {
 	return _u.SetEntityID(v.ID)
@@ -338,6 +358,12 @@ func (_u *MetadataRefreshUpdate) sqlSave(ctx context.Context) (_node int, err er
 	}
 	if value, ok := _u.mutation.AddedFailures(); ok {
 		_spec.AddField(metadatarefresh.FieldFailures, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.EnqueuedAt(); ok {
+		_spec.SetField(metadatarefresh.FieldEnqueuedAt, field.TypeTime, value)
+	}
+	if _u.mutation.EnqueuedAtCleared() {
+		_spec.ClearField(metadatarefresh.FieldEnqueuedAt, field.TypeTime)
 	}
 	if _u.mutation.EntityCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -592,6 +618,26 @@ func (_u *MetadataRefreshUpdateOne) AddFailures(v int) *MetadataRefreshUpdateOne
 	return _u
 }
 
+// SetEnqueuedAt sets the "enqueued_at" field.
+func (_u *MetadataRefreshUpdateOne) SetEnqueuedAt(v time.Time) *MetadataRefreshUpdateOne {
+	_u.mutation.SetEnqueuedAt(v)
+	return _u
+}
+
+// SetNillableEnqueuedAt sets the "enqueued_at" field if the given value is not nil.
+func (_u *MetadataRefreshUpdateOne) SetNillableEnqueuedAt(v *time.Time) *MetadataRefreshUpdateOne {
+	if v != nil {
+		_u.SetEnqueuedAt(*v)
+	}
+	return _u
+}
+
+// ClearEnqueuedAt clears the value of the "enqueued_at" field.
+func (_u *MetadataRefreshUpdateOne) ClearEnqueuedAt() *MetadataRefreshUpdateOne {
+	_u.mutation.ClearEnqueuedAt()
+	return _u
+}
+
 // SetEntity sets the "entity" edge to the Entity entity.
 func (_u *MetadataRefreshUpdateOne) SetEntity(v *Entity) *MetadataRefreshUpdateOne {
 	return _u.SetEntityID(v.ID)
@@ -755,6 +801,12 @@ func (_u *MetadataRefreshUpdateOne) sqlSave(ctx context.Context) (_node *Metadat
 	}
 	if value, ok := _u.mutation.AddedFailures(); ok {
 		_spec.AddField(metadatarefresh.FieldFailures, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.EnqueuedAt(); ok {
+		_spec.SetField(metadatarefresh.FieldEnqueuedAt, field.TypeTime, value)
+	}
+	if _u.mutation.EnqueuedAtCleared() {
+		_spec.ClearField(metadatarefresh.FieldEnqueuedAt, field.TypeTime)
 	}
 	if _u.mutation.EntityCleared() {
 		edge := &sqlgraph.EdgeSpec{

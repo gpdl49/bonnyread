@@ -47,6 +47,8 @@ type MetadataRefresh struct {
 	LastAttemptAt *time.Time `json:"last_attempt_at,omitempty"`
 	// Failures holds the value of the "failures" field.
 	Failures int `json:"failures,omitempty"`
+	// EnqueuedAt holds the value of the "enqueued_at" field.
+	EnqueuedAt *time.Time `json:"enqueued_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the MetadataRefreshQuery when eager-loading is set.
 	Edges        MetadataRefreshEdges `json:"edges"`
@@ -95,7 +97,7 @@ func (*MetadataRefresh) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case metadatarefresh.FieldRootSource, metadatarefresh.FieldRootKind, metadatarefresh.FieldRootID, metadatarefresh.FieldPolicy, metadatarefresh.FieldPriority:
 			values[i] = new(sql.NullString)
-		case metadatarefresh.FieldCreatedAt, metadatarefresh.FieldUpdatedAt, metadatarefresh.FieldNextDueAt, metadatarefresh.FieldTermsDeadline, metadatarefresh.FieldLastSuccessAt, metadatarefresh.FieldLastAttemptAt:
+		case metadatarefresh.FieldCreatedAt, metadatarefresh.FieldUpdatedAt, metadatarefresh.FieldNextDueAt, metadatarefresh.FieldTermsDeadline, metadatarefresh.FieldLastSuccessAt, metadatarefresh.FieldLastAttemptAt, metadatarefresh.FieldEnqueuedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -208,6 +210,13 @@ func (_m *MetadataRefresh) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Failures = int(value.Int64)
 			}
+		case metadatarefresh.FieldEnqueuedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field enqueued_at", values[i])
+			} else if value.Valid {
+				_m.EnqueuedAt = new(time.Time)
+				*_m.EnqueuedAt = value.Time
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -307,6 +316,11 @@ func (_m *MetadataRefresh) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("failures=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Failures))
+	builder.WriteString(", ")
+	if v := _m.EnqueuedAt; v != nil {
+		builder.WriteString("enqueued_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

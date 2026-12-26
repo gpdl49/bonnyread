@@ -13,9 +13,16 @@ type Series struct {
 	OriginalCountry   string       `json:"originalCountry"`
 	OriginalLanguage  string       `json:"originalLanguage"`
 	DefaultSeasonType int64        `json:"defaultSeasonType"`
+	Status            Status       `json:"status"`
 	Seasons           []Season     `json:"seasons"`
 	Aliases           []Alias      `json:"aliases"`
 	Translations      Translations `json:"translations"`
+}
+
+// Status is a series status record; Name is "Continuing", "Ended" or
+// "Upcoming" (TVDB v4 OpenAPI Status, SeriesExtendedRecord.status).
+type Status struct {
+	Name string `json:"name"`
 }
 
 type Season struct {

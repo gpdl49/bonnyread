@@ -72,6 +72,10 @@ func (MetadataRefresh) Fields() []ent.Field {
 		field.Time("last_success_at").Optional().Nillable(),
 		field.Time("last_attempt_at").Optional().Nillable(),
 		field.Int("failures").NonNegative().Default(0),
+		// enqueued_at is set while a refresh job for the root is queued or
+		// running, so the planner can count it against the source's
+		// budget (MET-074).
+		field.Time("enqueued_at").Optional().Nillable(),
 	)
 }
 
@@ -96,4 +100,28 @@ func (MetadataRefresh) Annotations() []entschema.Annotation {
 	return []entschema.Annotation{entsql.Checks(map[string]string{
 		"metadata_refresh_owner": exactlyOneCatalogOwner,
 	})}
+}
+
+// MetadataSourceState is the metadata-specific state of one source, or of one
+// credential where a source limits per key (08-metadata.md data model).
+// credential_id 0 is the source-wide row. Buckets and cooldowns live in the
+// shared rate limiter.
+type MetadataSourceState struct{ ent.Schema }
+
+func (MetadataSourceState) Fields() []ent.Field {
+	return append(domainTimestamps(),
+		field.Int64("id"),
+		field.String("source").NotEmpty().MaxLen(64).Immutable(),
+		field.Int64("credential_id").NonNegative().Default(0).Immutable(),
+		// change_cursor is the start of the last successful change-feed
+		// poll (MET-070).
+		field.Time("change_cursor").Optional().Nillable(),
+		field.Time("last_polled_at").Optional().Nillable(),
+		field.Enum("health").Values("ok", "degraded", "disabled").Default("ok"),
+		field.String("degraded_reason").Optional().Nillable(),
+	)
+}
+
+func (MetadataSourceState) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("source", "credential_id").Unique()}
 }

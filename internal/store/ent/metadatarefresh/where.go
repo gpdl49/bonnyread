@@ -115,6 +115,11 @@ func Failures(v int) predicate.MetadataRefresh {
 	return predicate.MetadataRefresh(sql.FieldEQ(FieldFailures, v))
 }
 
+// EnqueuedAt applies equality check predicate on the "enqueued_at" field. It's identical to EnqueuedAtEQ.
+func EnqueuedAt(v time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldEQ(FieldEnqueuedAt, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.MetadataRefresh {
 	return predicate.MetadataRefresh(sql.FieldEQ(FieldCreatedAt, v))
@@ -728,6 +733,56 @@ func FailuresLT(v int) predicate.MetadataRefresh {
 // FailuresLTE applies the LTE predicate on the "failures" field.
 func FailuresLTE(v int) predicate.MetadataRefresh {
 	return predicate.MetadataRefresh(sql.FieldLTE(FieldFailures, v))
+}
+
+// EnqueuedAtEQ applies the EQ predicate on the "enqueued_at" field.
+func EnqueuedAtEQ(v time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldEQ(FieldEnqueuedAt, v))
+}
+
+// EnqueuedAtNEQ applies the NEQ predicate on the "enqueued_at" field.
+func EnqueuedAtNEQ(v time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldNEQ(FieldEnqueuedAt, v))
+}
+
+// EnqueuedAtIn applies the In predicate on the "enqueued_at" field.
+func EnqueuedAtIn(vs ...time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldIn(FieldEnqueuedAt, vs...))
+}
+
+// EnqueuedAtNotIn applies the NotIn predicate on the "enqueued_at" field.
+func EnqueuedAtNotIn(vs ...time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldNotIn(FieldEnqueuedAt, vs...))
+}
+
+// EnqueuedAtGT applies the GT predicate on the "enqueued_at" field.
+func EnqueuedAtGT(v time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldGT(FieldEnqueuedAt, v))
+}
+
+// EnqueuedAtGTE applies the GTE predicate on the "enqueued_at" field.
+func EnqueuedAtGTE(v time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldGTE(FieldEnqueuedAt, v))
+}
+
+// EnqueuedAtLT applies the LT predicate on the "enqueued_at" field.
+func EnqueuedAtLT(v time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldLT(FieldEnqueuedAt, v))
+}
+
+// EnqueuedAtLTE applies the LTE predicate on the "enqueued_at" field.
+func EnqueuedAtLTE(v time.Time) predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldLTE(FieldEnqueuedAt, v))
+}
+
+// EnqueuedAtIsNil applies the IsNil predicate on the "enqueued_at" field.
+func EnqueuedAtIsNil() predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldIsNull(FieldEnqueuedAt))
+}
+
+// EnqueuedAtNotNil applies the NotNil predicate on the "enqueued_at" field.
+func EnqueuedAtNotNil() predicate.MetadataRefresh {
+	return predicate.MetadataRefresh(sql.FieldNotNull(FieldEnqueuedAt))
 }
 
 // HasEntity applies the HasEdge predicate on the "entity" edge.

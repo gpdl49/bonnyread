@@ -69,6 +69,7 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 		{Name: backlogRuleArgs{}.Kind(), MinInterval: time.Minute, UniqueOpts: indexerPendingUnique()},
 		{Name: searchQueueDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
+		{Name: metadataRefreshPlanArgs{}.Kind(), Priority: schedule.PriorityBackground},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
@@ -113,6 +114,7 @@ func (app *App) systemSchedules() []schedule.Def {
 		ircFeedSchedule(),
 		definitionsFollowSchedule,
 		mappingsFollowSchedule,
+		metadataRefreshSchedule,
 	}
 	// Seeding the default profile databases is idempotent; the daily run
 	// only matters when a first boot's seed failed (PRF-014).

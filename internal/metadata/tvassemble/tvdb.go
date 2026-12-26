@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
@@ -81,6 +82,7 @@ func normalizeTVDB(record tvdb.Series, episodes, absolute []tvdb.Episode) (Snaps
 		FirstAired:       firstAired,
 		OriginalCountry:  record.OriginalCountry,
 		OriginalLanguage: record.OriginalLanguage,
+		Status:           strings.TrimSpace(record.Status.Name),
 		Airing:           &store.TVDBAiring{OriginalCountry: record.OriginalCountry, AirsTime: record.AirsTime},
 	}}
 	if year, err := strconv.Atoi(record.Year); err == nil && year > 0 {

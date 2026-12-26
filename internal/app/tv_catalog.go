@@ -74,7 +74,9 @@ func (app *App) ingestTVSeries(ctx context.Context, id string) (*ent.Entity, str
 		return nil, "", problem(http.StatusUnprocessableEntity, "validation_failed", "Choose a valid TMDb or TVDB series ID.")
 	}
 	var imdbID string
+	var tmdbID int64
 	if ref.Source == tmdb.SourceID {
+		tmdbID = numericID
 		resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, ref)
 		if selection, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
 			candidates := make([]gen.TVMetadataCandidate, 0, len(selection.Candidates))
@@ -109,6 +111,7 @@ func (app *App) ingestTVSeries(ctx context.Context, id string) (*ent.Entity, str
 	if tvdbID, err := strconv.ParseInt(ref.ID, 10, 64); err == nil {
 		app.projectSceneMappings(ctx, tvdbID) // MET-030
 	}
+	app.trackTVSeries(ctx, series.ID, snapshot, tmdbID)
 	return series, ref.ID, nil
 }
 

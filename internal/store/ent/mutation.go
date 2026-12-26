@@ -84,6 +84,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatasourcestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -226,6 +227,7 @@ const (
 	TypeMediaSettingsPreset      = "MediaSettingsPreset"
 	TypeMetadataDoc              = "MetadataDoc"
 	TypeMetadataRefresh          = "MetadataRefresh"
+	TypeMetadataSourceState      = "MetadataSourceState"
 	TypeMetadataWriterSettings   = "MetadataWriterSettings"
 	TypeNamingPreset             = "NamingPreset"
 	TypeNamingScheme             = "NamingScheme"
@@ -66234,6 +66236,7 @@ type MetadataRefreshMutation struct {
 	last_attempt_at *time.Time
 	failures        *int
 	addfailures     *int
+	enqueued_at     *time.Time
 	clearedFields   map[string]struct{}
 	entity          *int64
 	clearedentity   bool
@@ -66950,6 +66953,55 @@ func (m *MetadataRefreshMutation) ResetFailures() {
 	m.addfailures = nil
 }
 
+// SetEnqueuedAt sets the "enqueued_at" field.
+func (m *MetadataRefreshMutation) SetEnqueuedAt(t time.Time) {
+	m.enqueued_at = &t
+}
+
+// EnqueuedAt returns the value of the "enqueued_at" field in the mutation.
+func (m *MetadataRefreshMutation) EnqueuedAt() (r time.Time, exists bool) {
+	v := m.enqueued_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnqueuedAt returns the old "enqueued_at" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldEnqueuedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnqueuedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnqueuedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnqueuedAt: %w", err)
+	}
+	return oldValue.EnqueuedAt, nil
+}
+
+// ClearEnqueuedAt clears the value of the "enqueued_at" field.
+func (m *MetadataRefreshMutation) ClearEnqueuedAt() {
+	m.enqueued_at = nil
+	m.clearedFields[metadatarefresh.FieldEnqueuedAt] = struct{}{}
+}
+
+// EnqueuedAtCleared returns if the "enqueued_at" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) EnqueuedAtCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldEnqueuedAt]
+	return ok
+}
+
+// ResetEnqueuedAt resets all changes to the "enqueued_at" field.
+func (m *MetadataRefreshMutation) ResetEnqueuedAt() {
+	m.enqueued_at = nil
+	delete(m.clearedFields, metadatarefresh.FieldEnqueuedAt)
+}
+
 // ClearEntity clears the "entity" edge to the Entity entity.
 func (m *MetadataRefreshMutation) ClearEntity() {
 	m.clearedentity = true
@@ -67038,7 +67090,7 @@ func (m *MetadataRefreshMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MetadataRefreshMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 15)
 	if m.created_at != nil {
 		fields = append(fields, metadatarefresh.FieldCreatedAt)
 	}
@@ -67081,6 +67133,9 @@ func (m *MetadataRefreshMutation) Fields() []string {
 	if m.failures != nil {
 		fields = append(fields, metadatarefresh.FieldFailures)
 	}
+	if m.enqueued_at != nil {
+		fields = append(fields, metadatarefresh.FieldEnqueuedAt)
+	}
 	return fields
 }
 
@@ -67117,6 +67172,8 @@ func (m *MetadataRefreshMutation) Field(name string) (ent.Value, bool) {
 		return m.LastAttemptAt()
 	case metadatarefresh.FieldFailures:
 		return m.Failures()
+	case metadatarefresh.FieldEnqueuedAt:
+		return m.EnqueuedAt()
 	}
 	return nil, false
 }
@@ -67154,6 +67211,8 @@ func (m *MetadataRefreshMutation) OldField(ctx context.Context, name string) (en
 		return m.OldLastAttemptAt(ctx)
 	case metadatarefresh.FieldFailures:
 		return m.OldFailures(ctx)
+	case metadatarefresh.FieldEnqueuedAt:
+		return m.OldEnqueuedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown MetadataRefresh field %s", name)
 }
@@ -67261,6 +67320,13 @@ func (m *MetadataRefreshMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFailures(v)
 		return nil
+	case metadatarefresh.FieldEnqueuedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnqueuedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown MetadataRefresh field %s", name)
 }
@@ -67324,6 +67390,9 @@ func (m *MetadataRefreshMutation) ClearedFields() []string {
 	if m.FieldCleared(metadatarefresh.FieldLastAttemptAt) {
 		fields = append(fields, metadatarefresh.FieldLastAttemptAt)
 	}
+	if m.FieldCleared(metadatarefresh.FieldEnqueuedAt) {
+		fields = append(fields, metadatarefresh.FieldEnqueuedAt)
+	}
 	return fields
 }
 
@@ -67355,6 +67424,9 @@ func (m *MetadataRefreshMutation) ClearField(name string) error {
 		return nil
 	case metadatarefresh.FieldLastAttemptAt:
 		m.ClearLastAttemptAt()
+		return nil
+	case metadatarefresh.FieldEnqueuedAt:
+		m.ClearEnqueuedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown MetadataRefresh nullable field %s", name)
@@ -67405,6 +67477,9 @@ func (m *MetadataRefreshMutation) ResetField(name string) error {
 		return nil
 	case metadatarefresh.FieldFailures:
 		m.ResetFailures()
+		return nil
+	case metadatarefresh.FieldEnqueuedAt:
+		m.ResetEnqueuedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown MetadataRefresh field %s", name)
@@ -67500,6 +67575,812 @@ func (m *MetadataRefreshMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown MetadataRefresh edge %s", name)
+}
+
+// MetadataSourceStateMutation represents an operation that mutates the MetadataSourceState nodes in the graph.
+type MetadataSourceStateMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int64
+	created_at       *time.Time
+	updated_at       *time.Time
+	source           *string
+	credential_id    *int64
+	addcredential_id *int64
+	change_cursor    *time.Time
+	last_polled_at   *time.Time
+	health           *metadatasourcestate.Health
+	degraded_reason  *string
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*MetadataSourceState, error)
+	predicates       []predicate.MetadataSourceState
+}
+
+var _ ent.Mutation = (*MetadataSourceStateMutation)(nil)
+
+// metadatasourcestateOption allows management of the mutation configuration using functional options.
+type metadatasourcestateOption func(*MetadataSourceStateMutation)
+
+// newMetadataSourceStateMutation creates new mutation for the MetadataSourceState entity.
+func newMetadataSourceStateMutation(c config, op Op, opts ...metadatasourcestateOption) *MetadataSourceStateMutation {
+	m := &MetadataSourceStateMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMetadataSourceState,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMetadataSourceStateID sets the ID field of the mutation.
+func withMetadataSourceStateID(id int64) metadatasourcestateOption {
+	return func(m *MetadataSourceStateMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MetadataSourceState
+		)
+		m.oldValue = func(ctx context.Context) (*MetadataSourceState, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MetadataSourceState.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMetadataSourceState sets the old MetadataSourceState of the mutation.
+func withMetadataSourceState(node *MetadataSourceState) metadatasourcestateOption {
+	return func(m *MetadataSourceStateMutation) {
+		m.oldValue = func(context.Context) (*MetadataSourceState, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MetadataSourceStateMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MetadataSourceStateMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MetadataSourceState entities.
+func (m *MetadataSourceStateMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MetadataSourceStateMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MetadataSourceStateMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MetadataSourceState.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MetadataSourceStateMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MetadataSourceStateMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MetadataSourceStateMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *MetadataSourceStateMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *MetadataSourceStateMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *MetadataSourceStateMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetSource sets the "source" field.
+func (m *MetadataSourceStateMutation) SetSource(s string) {
+	m.source = &s
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *MetadataSourceStateMutation) Source() (r string, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *MetadataSourceStateMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetCredentialID sets the "credential_id" field.
+func (m *MetadataSourceStateMutation) SetCredentialID(i int64) {
+	m.credential_id = &i
+	m.addcredential_id = nil
+}
+
+// CredentialID returns the value of the "credential_id" field in the mutation.
+func (m *MetadataSourceStateMutation) CredentialID() (r int64, exists bool) {
+	v := m.credential_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentialID returns the old "credential_id" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldCredentialID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentialID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentialID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentialID: %w", err)
+	}
+	return oldValue.CredentialID, nil
+}
+
+// AddCredentialID adds i to the "credential_id" field.
+func (m *MetadataSourceStateMutation) AddCredentialID(i int64) {
+	if m.addcredential_id != nil {
+		*m.addcredential_id += i
+	} else {
+		m.addcredential_id = &i
+	}
+}
+
+// AddedCredentialID returns the value that was added to the "credential_id" field in this mutation.
+func (m *MetadataSourceStateMutation) AddedCredentialID() (r int64, exists bool) {
+	v := m.addcredential_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCredentialID resets all changes to the "credential_id" field.
+func (m *MetadataSourceStateMutation) ResetCredentialID() {
+	m.credential_id = nil
+	m.addcredential_id = nil
+}
+
+// SetChangeCursor sets the "change_cursor" field.
+func (m *MetadataSourceStateMutation) SetChangeCursor(t time.Time) {
+	m.change_cursor = &t
+}
+
+// ChangeCursor returns the value of the "change_cursor" field in the mutation.
+func (m *MetadataSourceStateMutation) ChangeCursor() (r time.Time, exists bool) {
+	v := m.change_cursor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChangeCursor returns the old "change_cursor" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldChangeCursor(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChangeCursor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChangeCursor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChangeCursor: %w", err)
+	}
+	return oldValue.ChangeCursor, nil
+}
+
+// ClearChangeCursor clears the value of the "change_cursor" field.
+func (m *MetadataSourceStateMutation) ClearChangeCursor() {
+	m.change_cursor = nil
+	m.clearedFields[metadatasourcestate.FieldChangeCursor] = struct{}{}
+}
+
+// ChangeCursorCleared returns if the "change_cursor" field was cleared in this mutation.
+func (m *MetadataSourceStateMutation) ChangeCursorCleared() bool {
+	_, ok := m.clearedFields[metadatasourcestate.FieldChangeCursor]
+	return ok
+}
+
+// ResetChangeCursor resets all changes to the "change_cursor" field.
+func (m *MetadataSourceStateMutation) ResetChangeCursor() {
+	m.change_cursor = nil
+	delete(m.clearedFields, metadatasourcestate.FieldChangeCursor)
+}
+
+// SetLastPolledAt sets the "last_polled_at" field.
+func (m *MetadataSourceStateMutation) SetLastPolledAt(t time.Time) {
+	m.last_polled_at = &t
+}
+
+// LastPolledAt returns the value of the "last_polled_at" field in the mutation.
+func (m *MetadataSourceStateMutation) LastPolledAt() (r time.Time, exists bool) {
+	v := m.last_polled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastPolledAt returns the old "last_polled_at" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldLastPolledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastPolledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastPolledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastPolledAt: %w", err)
+	}
+	return oldValue.LastPolledAt, nil
+}
+
+// ClearLastPolledAt clears the value of the "last_polled_at" field.
+func (m *MetadataSourceStateMutation) ClearLastPolledAt() {
+	m.last_polled_at = nil
+	m.clearedFields[metadatasourcestate.FieldLastPolledAt] = struct{}{}
+}
+
+// LastPolledAtCleared returns if the "last_polled_at" field was cleared in this mutation.
+func (m *MetadataSourceStateMutation) LastPolledAtCleared() bool {
+	_, ok := m.clearedFields[metadatasourcestate.FieldLastPolledAt]
+	return ok
+}
+
+// ResetLastPolledAt resets all changes to the "last_polled_at" field.
+func (m *MetadataSourceStateMutation) ResetLastPolledAt() {
+	m.last_polled_at = nil
+	delete(m.clearedFields, metadatasourcestate.FieldLastPolledAt)
+}
+
+// SetHealth sets the "health" field.
+func (m *MetadataSourceStateMutation) SetHealth(value metadatasourcestate.Health) {
+	m.health = &value
+}
+
+// Health returns the value of the "health" field in the mutation.
+func (m *MetadataSourceStateMutation) Health() (r metadatasourcestate.Health, exists bool) {
+	v := m.health
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHealth returns the old "health" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldHealth(ctx context.Context) (v metadatasourcestate.Health, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHealth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHealth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHealth: %w", err)
+	}
+	return oldValue.Health, nil
+}
+
+// ResetHealth resets all changes to the "health" field.
+func (m *MetadataSourceStateMutation) ResetHealth() {
+	m.health = nil
+}
+
+// SetDegradedReason sets the "degraded_reason" field.
+func (m *MetadataSourceStateMutation) SetDegradedReason(s string) {
+	m.degraded_reason = &s
+}
+
+// DegradedReason returns the value of the "degraded_reason" field in the mutation.
+func (m *MetadataSourceStateMutation) DegradedReason() (r string, exists bool) {
+	v := m.degraded_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDegradedReason returns the old "degraded_reason" field's value of the MetadataSourceState entity.
+// If the MetadataSourceState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataSourceStateMutation) OldDegradedReason(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDegradedReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDegradedReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDegradedReason: %w", err)
+	}
+	return oldValue.DegradedReason, nil
+}
+
+// ClearDegradedReason clears the value of the "degraded_reason" field.
+func (m *MetadataSourceStateMutation) ClearDegradedReason() {
+	m.degraded_reason = nil
+	m.clearedFields[metadatasourcestate.FieldDegradedReason] = struct{}{}
+}
+
+// DegradedReasonCleared returns if the "degraded_reason" field was cleared in this mutation.
+func (m *MetadataSourceStateMutation) DegradedReasonCleared() bool {
+	_, ok := m.clearedFields[metadatasourcestate.FieldDegradedReason]
+	return ok
+}
+
+// ResetDegradedReason resets all changes to the "degraded_reason" field.
+func (m *MetadataSourceStateMutation) ResetDegradedReason() {
+	m.degraded_reason = nil
+	delete(m.clearedFields, metadatasourcestate.FieldDegradedReason)
+}
+
+// Where appends a list predicates to the MetadataSourceStateMutation builder.
+func (m *MetadataSourceStateMutation) Where(ps ...predicate.MetadataSourceState) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MetadataSourceStateMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MetadataSourceStateMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MetadataSourceState, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MetadataSourceStateMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MetadataSourceStateMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MetadataSourceState).
+func (m *MetadataSourceStateMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MetadataSourceStateMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.created_at != nil {
+		fields = append(fields, metadatasourcestate.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, metadatasourcestate.FieldUpdatedAt)
+	}
+	if m.source != nil {
+		fields = append(fields, metadatasourcestate.FieldSource)
+	}
+	if m.credential_id != nil {
+		fields = append(fields, metadatasourcestate.FieldCredentialID)
+	}
+	if m.change_cursor != nil {
+		fields = append(fields, metadatasourcestate.FieldChangeCursor)
+	}
+	if m.last_polled_at != nil {
+		fields = append(fields, metadatasourcestate.FieldLastPolledAt)
+	}
+	if m.health != nil {
+		fields = append(fields, metadatasourcestate.FieldHealth)
+	}
+	if m.degraded_reason != nil {
+		fields = append(fields, metadatasourcestate.FieldDegradedReason)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MetadataSourceStateMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case metadatasourcestate.FieldCreatedAt:
+		return m.CreatedAt()
+	case metadatasourcestate.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case metadatasourcestate.FieldSource:
+		return m.Source()
+	case metadatasourcestate.FieldCredentialID:
+		return m.CredentialID()
+	case metadatasourcestate.FieldChangeCursor:
+		return m.ChangeCursor()
+	case metadatasourcestate.FieldLastPolledAt:
+		return m.LastPolledAt()
+	case metadatasourcestate.FieldHealth:
+		return m.Health()
+	case metadatasourcestate.FieldDegradedReason:
+		return m.DegradedReason()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MetadataSourceStateMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case metadatasourcestate.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case metadatasourcestate.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case metadatasourcestate.FieldSource:
+		return m.OldSource(ctx)
+	case metadatasourcestate.FieldCredentialID:
+		return m.OldCredentialID(ctx)
+	case metadatasourcestate.FieldChangeCursor:
+		return m.OldChangeCursor(ctx)
+	case metadatasourcestate.FieldLastPolledAt:
+		return m.OldLastPolledAt(ctx)
+	case metadatasourcestate.FieldHealth:
+		return m.OldHealth(ctx)
+	case metadatasourcestate.FieldDegradedReason:
+		return m.OldDegradedReason(ctx)
+	}
+	return nil, fmt.Errorf("unknown MetadataSourceState field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataSourceStateMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case metadatasourcestate.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case metadatasourcestate.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case metadatasourcestate.FieldSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case metadatasourcestate.FieldCredentialID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentialID(v)
+		return nil
+	case metadatasourcestate.FieldChangeCursor:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChangeCursor(v)
+		return nil
+	case metadatasourcestate.FieldLastPolledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastPolledAt(v)
+		return nil
+	case metadatasourcestate.FieldHealth:
+		v, ok := value.(metadatasourcestate.Health)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHealth(v)
+		return nil
+	case metadatasourcestate.FieldDegradedReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDegradedReason(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataSourceState field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MetadataSourceStateMutation) AddedFields() []string {
+	var fields []string
+	if m.addcredential_id != nil {
+		fields = append(fields, metadatasourcestate.FieldCredentialID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MetadataSourceStateMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case metadatasourcestate.FieldCredentialID:
+		return m.AddedCredentialID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataSourceStateMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case metadatasourcestate.FieldCredentialID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCredentialID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataSourceState numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MetadataSourceStateMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(metadatasourcestate.FieldChangeCursor) {
+		fields = append(fields, metadatasourcestate.FieldChangeCursor)
+	}
+	if m.FieldCleared(metadatasourcestate.FieldLastPolledAt) {
+		fields = append(fields, metadatasourcestate.FieldLastPolledAt)
+	}
+	if m.FieldCleared(metadatasourcestate.FieldDegradedReason) {
+		fields = append(fields, metadatasourcestate.FieldDegradedReason)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MetadataSourceStateMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MetadataSourceStateMutation) ClearField(name string) error {
+	switch name {
+	case metadatasourcestate.FieldChangeCursor:
+		m.ClearChangeCursor()
+		return nil
+	case metadatasourcestate.FieldLastPolledAt:
+		m.ClearLastPolledAt()
+		return nil
+	case metadatasourcestate.FieldDegradedReason:
+		m.ClearDegradedReason()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataSourceState nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MetadataSourceStateMutation) ResetField(name string) error {
+	switch name {
+	case metadatasourcestate.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case metadatasourcestate.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case metadatasourcestate.FieldSource:
+		m.ResetSource()
+		return nil
+	case metadatasourcestate.FieldCredentialID:
+		m.ResetCredentialID()
+		return nil
+	case metadatasourcestate.FieldChangeCursor:
+		m.ResetChangeCursor()
+		return nil
+	case metadatasourcestate.FieldLastPolledAt:
+		m.ResetLastPolledAt()
+		return nil
+	case metadatasourcestate.FieldHealth:
+		m.ResetHealth()
+		return nil
+	case metadatasourcestate.FieldDegradedReason:
+		m.ResetDegradedReason()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataSourceState field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MetadataSourceStateMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MetadataSourceStateMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MetadataSourceStateMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MetadataSourceStateMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MetadataSourceStateMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MetadataSourceStateMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MetadataSourceStateMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MetadataSourceState unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MetadataSourceStateMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MetadataSourceState edge %s", name)
 }
 
 // MetadataWriterSettingsMutation represents an operation that mutates the MetadataWriterSettings nodes in the graph.

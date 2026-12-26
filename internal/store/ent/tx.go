@@ -148,6 +148,8 @@ type Tx struct {
 	MetadataDoc *MetadataDocClient
 	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
 	MetadataRefresh *MetadataRefreshClient
+	// MetadataSourceState is the client for interacting with the MetadataSourceState builders.
+	MetadataSourceState *MetadataSourceStateClient
 	// MetadataWriterSettings is the client for interacting with the MetadataWriterSettings builders.
 	MetadataWriterSettings *MetadataWriterSettingsClient
 	// NamingPreset is the client for interacting with the NamingPreset builders.
@@ -470,6 +472,7 @@ func (tx *Tx) init() {
 	tx.MediaSettingsPreset = NewMediaSettingsPresetClient(tx.config)
 	tx.MetadataDoc = NewMetadataDocClient(tx.config)
 	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)
+	tx.MetadataSourceState = NewMetadataSourceStateClient(tx.config)
 	tx.MetadataWriterSettings = NewMetadataWriterSettingsClient(tx.config)
 	tx.NamingPreset = NewNamingPresetClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)

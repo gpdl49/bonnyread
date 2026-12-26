@@ -77,7 +77,9 @@ func (app *App) resolveExternalRequest(ctx context.Context, p httpapi.Principal,
 	}
 	ref := metadata.Ref{Source: tvdb.SourceID, Kind: metadata.Series, ID: target.ID}
 	var imdbID string
+	var tmdbID int64
 	if target.Provider == "tmdb" {
+		tmdbID, _ = strconv.ParseInt(target.ID, 10, 64)
 		resolved, err := tvresolve.Resolve(ctx, app.tmdb, app.tvdb, metadata.Ref{Source: tmdb.SourceID, Kind: metadata.Series, ID: target.ID})
 		if selection, ok := errors.AsType[*tvresolve.SelectionRequired](err); ok {
 			candidates := make([]gen.TVMetadataCandidate, 0, len(selection.Candidates))
@@ -114,6 +116,7 @@ func (app *App) resolveExternalRequest(ctx context.Context, p httpapi.Principal,
 	if tvdbID, err := strconv.ParseInt(ref.ID, 10, 64); err == nil {
 		app.projectSceneMappings(ctx, tvdbID) // MET-030
 	}
+	app.trackTVSeries(ctx, series.ID, snapshot, tmdbID) // TMDb id, anime ids, refresh root
 	return &resolvedExternalTarget{seriesID: series.ID, seasons: target.SeasonNumbers}, nil
 }
 
