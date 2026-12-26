@@ -142,6 +142,8 @@ type Tx struct {
 	MappingDataset *MappingDatasetClient
 	// MediaServer is the client for interacting with the MediaServer builders.
 	MediaServer *MediaServerClient
+	// MediaSettings is the client for interacting with the MediaSettings builders.
+	MediaSettings *MediaSettingsClient
 	// MediaSettingsPreset is the client for interacting with the MediaSettingsPreset builders.
 	MediaSettingsPreset *MediaSettingsPresetClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
@@ -469,6 +471,7 @@ func (tx *Tx) init() {
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MappingDataset = NewMappingDatasetClient(tx.config)
 	tx.MediaServer = NewMediaServerClient(tx.config)
+	tx.MediaSettings = NewMediaSettingsClient(tx.config)
 	tx.MediaSettingsPreset = NewMediaSettingsPresetClient(tx.config)
 	tx.MetadataDoc = NewMetadataDocClient(tx.config)
 	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)

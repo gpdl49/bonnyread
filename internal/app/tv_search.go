@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -402,6 +403,27 @@ func loadTVSearchEvaluation(ctx context.Context, catalog *ent.Client, slot *ent.
 		}
 	}
 	target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }
-	return &movieEvaluation{compiled: compiled, profile: profile, target: target, profileGen: profile.Version,
-		options: evaluate.Options{Mode: evaluate.Interactive, Explain: true, Propers: evaluate.PreferAndUpgrade, Now: now}}, nil
+	options, err := tvEvaluationOptions(ctx, catalog, slot.Edges.TitleSlot, now)
+	if err != nil {
+		return nil, err
+	}
+	return &movieEvaluation{compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+}
+
+// tvEvaluationOptions resolves the per-placement evaluation options of a
+// TV TitleSlot: the TV propers_repacks setting (EVL-068), Sonarr's anime
+// tie-break for anime series (EVL-081) and the delay profile's preferred
+// protocol (EVL-073). Callers set Mode for automatic runs.
+func tvEvaluationOptions(ctx context.Context, catalog *ent.Client, placement *ent.TitleSlot, now time.Time) (evaluate.Options, error) {
+	options := evaluate.Options{Mode: evaluate.Interactive, Explain: true, Now: now}
+	var err error
+	if options.Propers, err = loadPropers(ctx, catalog, mediasettings.MediaKindTv); err != nil {
+		return options, err
+	}
+	if libraryTitle := placement.Edges.Title; libraryTitle != nil {
+		options.Anime = valueOf(libraryTitle.SeriesType) == title.SeriesTypeAnime
+	}
+	policy, err := loadTVDelayPolicy(ctx, catalog, placement)
+	options.PreferTorrent = policy.PreferTorrent()
+	return options, err
 }

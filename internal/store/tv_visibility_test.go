@@ -39,8 +39,10 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv-slot-profiles":                    {"GET"},
 	"/api/v1/tv-slot-profiles/{slotDefinitionId}": {"PUT"},
 	// TV library import of existing folders (06-import IMP-084).
-	"/api/v1/tv/library-import/proposals": {"GET"},
-	"/api/v1/tv/library-import":           {"POST"},
+	"/api/v1/tv/library-import/proposals":       {"GET"},
+	"/api/v1/tv/library-import":                 {"POST"},
+	"/api/v1/tv-delay-slots":                    {"GET"},
+	"/api/v1/tv-delay-slots/{slotDefinitionId}": {"PUT"},
 }
 
 var tvCatalogOpenAPIFields = map[string]string{

@@ -80,6 +80,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
@@ -283,6 +284,8 @@ type Client struct {
 	MappingDataset *MappingDatasetClient
 	// MediaServer is the client for interacting with the MediaServer builders.
 	MediaServer *MediaServerClient
+	// MediaSettings is the client for interacting with the MediaSettings builders.
+	MediaSettings *MediaSettingsClient
 	// MediaSettingsPreset is the client for interacting with the MediaSettingsPreset builders.
 	MediaSettingsPreset *MediaSettingsPresetClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
@@ -490,6 +493,7 @@ func (c *Client) init() {
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MappingDataset = NewMappingDatasetClient(c.config)
 	c.MediaServer = NewMediaServerClient(c.config)
+	c.MediaSettings = NewMediaSettingsClient(c.config)
 	c.MediaSettingsPreset = NewMediaSettingsPresetClient(c.config)
 	c.MetadataDoc = NewMetadataDocClient(c.config)
 	c.MetadataRefresh = NewMetadataRefreshClient(c.config)
@@ -712,6 +716,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MappingDataset:           NewMappingDatasetClient(cfg),
 		MediaServer:              NewMediaServerClient(cfg),
+		MediaSettings:            NewMediaSettingsClient(cfg),
 		MediaSettingsPreset:      NewMediaSettingsPresetClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
@@ -861,6 +866,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MappingDataset:           NewMappingDatasetClient(cfg),
 		MediaServer:              NewMediaServerClient(cfg),
+		MediaSettings:            NewMediaSettingsClient(cfg),
 		MediaSettingsPreset:      NewMediaSettingsPresetClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
@@ -970,21 +976,21 @@ func (c *Client) Use(hooks ...Hook) {
 		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
 		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
 		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
-		c.MediaServer, c.MediaSettingsPreset, c.MetadataDoc, c.MetadataRefresh,
-		c.MetadataSourceState, c.MetadataWriterSettings, c.NamingPreset,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
-		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
-		c.RecycleEntry, c.ReleaseDecision, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search,
-		c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
+		c.MediaServer, c.MediaSettings, c.MediaSettingsPreset, c.MetadataDoc,
+		c.MetadataRefresh, c.MetadataSourceState, c.MetadataWriterSettings,
+		c.NamingPreset, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
+		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage,
+		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
+		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -1008,21 +1014,21 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
 		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
 		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
-		c.MediaServer, c.MediaSettingsPreset, c.MetadataDoc, c.MetadataRefresh,
-		c.MetadataSourceState, c.MetadataWriterSettings, c.NamingPreset,
-		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
-		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
-		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
-		c.RecycleEntry, c.ReleaseDecision, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search,
-		c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
+		c.MediaServer, c.MediaSettings, c.MediaSettingsPreset, c.MetadataDoc,
+		c.MetadataRefresh, c.MetadataSourceState, c.MetadataWriterSettings,
+		c.NamingPreset, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
+		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.QualitySizePreset, c.RateLimitKey, c.RateLimitUsage,
+		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
+		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1159,6 +1165,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.MappingDataset.mutate(ctx, m)
 	case *MediaServerMutation:
 		return c.MediaServer.mutate(ctx, m)
+	case *MediaSettingsMutation:
+		return c.MediaSettings.mutate(ctx, m)
 	case *MediaSettingsPresetMutation:
 		return c.MediaSettingsPreset.mutate(ctx, m)
 	case *MetadataDocMutation:
@@ -11056,6 +11064,139 @@ func (c *MediaServerClient) mutate(ctx context.Context, m *MediaServerMutation) 
 	}
 }
 
+// MediaSettingsClient is a client for the MediaSettings schema.
+type MediaSettingsClient struct {
+	config
+}
+
+// NewMediaSettingsClient returns a client for the MediaSettings from the given config.
+func NewMediaSettingsClient(c config) *MediaSettingsClient {
+	return &MediaSettingsClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mediasettings.Hooks(f(g(h())))`.
+func (c *MediaSettingsClient) Use(hooks ...Hook) {
+	c.hooks.MediaSettings = append(c.hooks.MediaSettings, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mediasettings.Intercept(f(g(h())))`.
+func (c *MediaSettingsClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MediaSettings = append(c.inters.MediaSettings, interceptors...)
+}
+
+// Create returns a builder for creating a MediaSettings entity.
+func (c *MediaSettingsClient) Create() *MediaSettingsCreate {
+	mutation := newMediaSettingsMutation(c.config, OpCreate)
+	return &MediaSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MediaSettings entities.
+func (c *MediaSettingsClient) CreateBulk(builders ...*MediaSettingsCreate) *MediaSettingsCreateBulk {
+	return &MediaSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MediaSettingsClient) MapCreateBulk(slice any, setFunc func(*MediaSettingsCreate, int)) *MediaSettingsCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MediaSettingsCreateBulk{err: fmt.Errorf("calling to MediaSettingsClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MediaSettingsCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MediaSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MediaSettings.
+func (c *MediaSettingsClient) Update() *MediaSettingsUpdate {
+	mutation := newMediaSettingsMutation(c.config, OpUpdate)
+	return &MediaSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MediaSettingsClient) UpdateOne(_m *MediaSettings) *MediaSettingsUpdateOne {
+	mutation := newMediaSettingsMutation(c.config, OpUpdateOne, withMediaSettings(_m))
+	return &MediaSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MediaSettingsClient) UpdateOneID(id int) *MediaSettingsUpdateOne {
+	mutation := newMediaSettingsMutation(c.config, OpUpdateOne, withMediaSettingsID(id))
+	return &MediaSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MediaSettings.
+func (c *MediaSettingsClient) Delete() *MediaSettingsDelete {
+	mutation := newMediaSettingsMutation(c.config, OpDelete)
+	return &MediaSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MediaSettingsClient) DeleteOne(_m *MediaSettings) *MediaSettingsDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MediaSettingsClient) DeleteOneID(id int) *MediaSettingsDeleteOne {
+	builder := c.Delete().Where(mediasettings.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MediaSettingsDeleteOne{builder}
+}
+
+// Query returns a query builder for MediaSettings.
+func (c *MediaSettingsClient) Query() *MediaSettingsQuery {
+	return &MediaSettingsQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMediaSettings},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MediaSettings entity by its id.
+func (c *MediaSettingsClient) Get(ctx context.Context, id int) (*MediaSettings, error) {
+	return c.Query().Where(mediasettings.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MediaSettingsClient) GetX(ctx context.Context, id int) *MediaSettings {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MediaSettingsClient) Hooks() []Hook {
+	return c.hooks.MediaSettings
+}
+
+// Interceptors returns the client interceptors.
+func (c *MediaSettingsClient) Interceptors() []Interceptor {
+	return c.inters.MediaSettings
+}
+
+func (c *MediaSettingsClient) mutate(ctx context.Context, m *MediaSettingsMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MediaSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MediaSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MediaSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MediaSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MediaSettings mutation op: %q", m.Op())
+	}
+}
+
 // MediaSettingsPresetClient is a client for the MediaSettingsPreset schema.
 type MediaSettingsPresetClient struct {
 	config
@@ -20648,9 +20789,9 @@ type (
 		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
 		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
 		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MappingDataset, MediaServer, MediaSettingsPreset, MetadataDoc,
-		MetadataRefresh, MetadataSourceState, MetadataWriterSettings, NamingPreset,
-		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
+		LoginThrottle, MappingDataset, MediaServer, MediaSettings, MediaSettingsPreset,
+		MetadataDoc, MetadataRefresh, MetadataSourceState, MetadataWriterSettings,
+		NamingPreset, NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
 		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
 		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
@@ -20675,9 +20816,9 @@ type (
 		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
 		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
 		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MappingDataset, MediaServer, MediaSettingsPreset, MetadataDoc,
-		MetadataRefresh, MetadataSourceState, MetadataWriterSettings, NamingPreset,
-		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
+		LoginThrottle, MappingDataset, MediaServer, MediaSettings, MediaSettingsPreset,
+		MetadataDoc, MetadataRefresh, MetadataSourceState, MetadataWriterSettings,
+		NamingPreset, NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
 		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
 		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,

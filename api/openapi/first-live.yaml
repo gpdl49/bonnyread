@@ -5602,6 +5602,100 @@ paths:
                 $ref: '#/components/schemas/DelaySlot'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv-delay-slots:
+    get:
+      operationId: listTVDelaySlots
+      summary: List TV slot delay profiles
+      description: >-
+        Every TV slot definition with the delay profile its automatic grabs
+        use (PRF-073 slot override, EVL-073). A series placement's own delay
+        override wins over the slot's. A slot without one has no delay.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: TV slot delay links ordered by slot definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVDelaySlots'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/tv-delay-slots/{slotDefinitionId}:
+    parameters:
+      - name: slotDefinitionId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1}
+    put:
+      operationId: replaceTVDelaySlot
+      summary: Set or clear a TV slot's delay profile
+      description: >-
+        Holds of the slot are re-evaluated with the new policy at their next
+        resolve (EVL-079).
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelaySlotInput'
+      responses:
+        '200':
+          description: The slot's delay link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVDelaySlot'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/media:
+    get:
+      operationId: listMediaSettings
+      summary: List per-kind media settings
+      description: >-
+        The media settings evaluation reads for each library kind
+        (07-profiles MediaSettingsPreset). `propersRepacks` is the propers and
+        repacks policy of EVL-068; a kind never saved returns the default
+        `preferAndUpgrade`.
+      x-permission: profile:read
+      responses:
+        '200':
+          description: One entry per library kind.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaSettingsList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/media/{mediaKind}:
+    parameters:
+      - name: mediaKind
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/LibraryMediaKind'
+    put:
+      operationId: replaceMediaSettings
+      summary: Replace a kind's media settings
+      description: >-
+        Applies to evaluations that start after the write. Holds of the kind
+        are re-evaluated at their next resolve.
+      x-permission: profile:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaSettingsInput'
+      responses:
+        '200':
+          description: The kind's media settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaSettings'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/items/{itemId}/grab-decisions:
     parameters:
       - name: itemId
@@ -10989,6 +11083,50 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DelayProfile'
+    TVDelaySlot:
+      type: object
+      required: [slotDefinitionId, slot, delayProfileId, delayProfileName]
+      properties:
+        slotDefinitionId: {type: string}
+        slot: {type: string, description: The slot definition's name.}
+        delayProfileId: {type: ['integer', 'null'], format: int64, description: Null when the slot has no delay.}
+        delayProfileName: {type: ['string', 'null']}
+    TVDelaySlots:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TVDelaySlot'
+    PropersRepacks:
+      type: string
+      description: >-
+        The propers and repacks policy (EVL-068). `preferAndUpgrade` ranks
+        revisions and upgrades to them; `doNotUpgrade` ranks them but never
+        replaces a file for a revision alone; `doNotPrefer` ignores revisions.
+      enum: [preferAndUpgrade, doNotUpgrade, doNotPrefer]
+    MediaSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [propersRepacks]
+      properties:
+        propersRepacks: {$ref: '#/components/schemas/PropersRepacks'}
+    MediaSettings:
+      type: object
+      required: [mediaKind, propersRepacks, version]
+      properties:
+        mediaKind: {$ref: '#/components/schemas/LibraryMediaKind'}
+        propersRepacks: {$ref: '#/components/schemas/PropersRepacks'}
+        version: {type: integer, description: Zero for a kind that was never saved.}
+    MediaSettingsList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaSettings'
     DelaySlotInput:
       type: object
       additionalProperties: false

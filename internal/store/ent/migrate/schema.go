@@ -2363,6 +2363,28 @@ var (
 		Columns:    MediaServersColumns,
 		PrimaryKey: []*schema.Column{MediaServersColumns[0]},
 	}
+	// MediaSettingsColumns holds the columns for the "media_settings" table.
+	MediaSettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv"}},
+		{Name: "propers_repacks", Type: field.TypeEnum, Enums: []string{"prefer_and_upgrade", "do_not_upgrade", "do_not_prefer"}, Default: "prefer_and_upgrade"},
+		{Name: "version", Type: field.TypeInt64, Default: 1},
+	}
+	// MediaSettingsTable holds the schema information for the "media_settings" table.
+	MediaSettingsTable = &schema.Table{
+		Name:       "media_settings",
+		Columns:    MediaSettingsColumns,
+		PrimaryKey: []*schema.Column{MediaSettingsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "mediasettings_media_kind",
+				Unique:  true,
+				Columns: []*schema.Column{MediaSettingsColumns[3]},
+			},
+		},
+	}
 	// MediaSettingsPresetsColumns holds the columns for the "media_settings_presets" table.
 	MediaSettingsPresetsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -4570,6 +4592,7 @@ var (
 		LoginThrottlesTable,
 		MappingDatasetsTable,
 		MediaServersTable,
+		MediaSettingsTable,
 		MediaSettingsPresetsTable,
 		MetadataDocsTable,
 		MetadataRefreshesTable,

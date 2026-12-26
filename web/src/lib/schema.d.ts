@@ -3783,6 +3783,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv-delay-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List TV slot delay profiles
+         * @description Every TV slot definition with the delay profile its automatic grabs use (PRF-073 slot override, EVL-073). A series placement's own delay override wins over the slot's. A slot without one has no delay.
+         */
+        get: operations["listTVDelaySlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tv-delay-slots/{slotDefinitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotDefinitionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear a TV slot's delay profile
+         * @description Holds of the slot are re-evaluated with the new policy at their next resolve (EVL-079).
+         */
+        put: operations["replaceTVDelaySlot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List per-kind media settings
+         * @description The media settings evaluation reads for each library kind (07-profiles MediaSettingsPreset). `propersRepacks` is the propers and repacks policy of EVL-068; a kind never saved returns the default `preferAndUpgrade`.
+         */
+        get: operations["listMediaSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/media/{mediaKind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaKind: components["schemas"]["LibraryMediaKind"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a kind's media settings
+         * @description Applies to evaluations that start after the write. Holds of the kind are re-evaluated at their next resolve.
+         */
+        put: operations["replaceMediaSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{itemId}/grab-decisions": {
         parameters: {
             query?: never;
@@ -7708,6 +7792,37 @@ export interface components {
         };
         DelayProfiles: {
             items: components["schemas"]["DelayProfile"][];
+        };
+        TVDelaySlot: {
+            slotDefinitionId: string;
+            /** @description The slot definition's name. */
+            slot: string;
+            /**
+             * Format: int64
+             * @description Null when the slot has no delay.
+             */
+            delayProfileId: number | null;
+            delayProfileName: string | null;
+        };
+        TVDelaySlots: {
+            items: components["schemas"]["TVDelaySlot"][];
+        };
+        /**
+         * @description The propers and repacks policy (EVL-068). `preferAndUpgrade` ranks revisions and upgrades to them; `doNotUpgrade` ranks them but never replaces a file for a revision alone; `doNotPrefer` ignores revisions.
+         * @enum {string}
+         */
+        PropersRepacks: "preferAndUpgrade" | "doNotUpgrade" | "doNotPrefer";
+        MediaSettingsInput: {
+            propersRepacks: components["schemas"]["PropersRepacks"];
+        };
+        MediaSettings: {
+            mediaKind: components["schemas"]["LibraryMediaKind"];
+            propersRepacks: components["schemas"]["PropersRepacks"];
+            /** @description Zero for a kind that was never saved. */
+            version: number;
+        };
+        MediaSettingsList: {
+            items: components["schemas"]["MediaSettings"][];
         };
         DelaySlotInput: {
             /**
@@ -14403,6 +14518,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DelaySlot"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVDelaySlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description TV slot delay links ordered by slot definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVDelaySlots"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceTVDelaySlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotDefinitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DelaySlotInput"];
+            };
+        };
+        responses: {
+            /** @description The slot's delay link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVDelaySlot"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMediaSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per library kind. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSettingsList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceMediaSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaKind: components["schemas"]["LibraryMediaKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The kind's media settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSettings"];
                 };
             };
             default: components["responses"]["Problem"];
