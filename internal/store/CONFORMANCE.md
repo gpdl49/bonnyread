@@ -133,8 +133,8 @@ All downloads move onto one `downloads` row with one or more
 | Repoint writes (movies) | Done | A movie grab writes its one target in the grab transaction and bumps the ItemSlot version (DLD-008, EVL-093); the import marks every pending target `imported` with the placed file and sets `catalog_files.download_id` (`TestFirstLiveMovieReplay`). |
 | Late attach (EVL-091) | Partial | `Tx.AttachDownloadTargets` attaches slots of the same Title to a Download of the same release that is still `submitting` or `downloading`, under the slot locks (`TestAttachDownloadTargets`, both engines). No grab path calls it yet: TV import still places one file from one journal, so it is wired in together with per-target import (EVL-090). |
 | TV season packs | Open | `tv_pack_grabs` and `tv_pack_grab_targets` still hold pack reservations; single and pack grabs exclude each other through the slot locks and the InFlight rule. |
-| Repoint reads | Partial | TV season evaluation reads InFlight incumbents from targets (EVL-061); the TV activity list and job authorization read the slot through the target. Movie incumbents, the movie queue and multi-target import still read `downloads.item_id`. |
-| Remove legacy | Open | `downloads.item_id` and `downloads.item_slot_id` are dropped. |
+| Repoint reads | Partial | TV season evaluation and movie evaluation read InFlight incumbents from targets: a pending target on a non-terminal download, `import_blocked` included (EVL-061). Imported incumbents match by the target's media file. The TV activity list and job authorization read the slot through the target. Scan, naming preview, seeding recurrence and the grab existence checks read movie downloads through targets. The movie queue list still filters on `downloads.item_id`, and per-target import (EVL-090) is open. |
+| Remove legacy | Partial | The D25 pre-release migration `drop_download_item_slot` drops `downloads.item_slot_id` on both engines. The slot comes only from DownloadTargets. `downloads.item_id` remains. |
 
 ## Edition and Track schema (DOM-107)
 

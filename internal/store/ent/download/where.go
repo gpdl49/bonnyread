@@ -80,11 +80,6 @@ func ItemID(v int64) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldItemID, v))
 }
 
-// ItemSlotID applies equality check predicate on the "item_slot_id" field. It's identical to ItemSlotIDEQ.
-func ItemSlotID(v int64) predicate.Download {
-	return predicate.Download(sql.FieldEQ(FieldItemSlotID, v))
-}
-
 // ReleaseTitle applies equality check predicate on the "release_title" field. It's identical to ReleaseTitleEQ.
 func ReleaseTitle(v string) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldReleaseTitle, v))
@@ -338,56 +333,6 @@ func ItemIDLT(v int64) predicate.Download {
 // ItemIDLTE applies the LTE predicate on the "item_id" field.
 func ItemIDLTE(v int64) predicate.Download {
 	return predicate.Download(sql.FieldLTE(FieldItemID, v))
-}
-
-// ItemSlotIDEQ applies the EQ predicate on the "item_slot_id" field.
-func ItemSlotIDEQ(v int64) predicate.Download {
-	return predicate.Download(sql.FieldEQ(FieldItemSlotID, v))
-}
-
-// ItemSlotIDNEQ applies the NEQ predicate on the "item_slot_id" field.
-func ItemSlotIDNEQ(v int64) predicate.Download {
-	return predicate.Download(sql.FieldNEQ(FieldItemSlotID, v))
-}
-
-// ItemSlotIDIn applies the In predicate on the "item_slot_id" field.
-func ItemSlotIDIn(vs ...int64) predicate.Download {
-	return predicate.Download(sql.FieldIn(FieldItemSlotID, vs...))
-}
-
-// ItemSlotIDNotIn applies the NotIn predicate on the "item_slot_id" field.
-func ItemSlotIDNotIn(vs ...int64) predicate.Download {
-	return predicate.Download(sql.FieldNotIn(FieldItemSlotID, vs...))
-}
-
-// ItemSlotIDGT applies the GT predicate on the "item_slot_id" field.
-func ItemSlotIDGT(v int64) predicate.Download {
-	return predicate.Download(sql.FieldGT(FieldItemSlotID, v))
-}
-
-// ItemSlotIDGTE applies the GTE predicate on the "item_slot_id" field.
-func ItemSlotIDGTE(v int64) predicate.Download {
-	return predicate.Download(sql.FieldGTE(FieldItemSlotID, v))
-}
-
-// ItemSlotIDLT applies the LT predicate on the "item_slot_id" field.
-func ItemSlotIDLT(v int64) predicate.Download {
-	return predicate.Download(sql.FieldLT(FieldItemSlotID, v))
-}
-
-// ItemSlotIDLTE applies the LTE predicate on the "item_slot_id" field.
-func ItemSlotIDLTE(v int64) predicate.Download {
-	return predicate.Download(sql.FieldLTE(FieldItemSlotID, v))
-}
-
-// ItemSlotIDIsNil applies the IsNil predicate on the "item_slot_id" field.
-func ItemSlotIDIsNil() predicate.Download {
-	return predicate.Download(sql.FieldIsNull(FieldItemSlotID))
-}
-
-// ItemSlotIDNotNil applies the NotNil predicate on the "item_slot_id" field.
-func ItemSlotIDNotNil() predicate.Download {
-	return predicate.Download(sql.FieldNotNull(FieldItemSlotID))
 }
 
 // ReleaseTitleEQ applies the EQ predicate on the "release_title" field.

@@ -13,7 +13,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -249,9 +248,7 @@ func refreshMovie(ctx context.Context, tx *Tx, itemID int64, filesChanged bool) 
 			return out, err
 		}
 	}
-	err = tx.Catalog.Download.Update().Where(download.ItemIDEQ(itemID),
-		download.Or(download.ItemSlotIDIsNil(), download.ItemSlotIDNEQ(slot.ID))).SetItemSlotID(slot.ID).Exec(ctx)
-	return out, err
+	return out, nil
 }
 
 // movieItemSlot matches the ItemSlots of movie items.

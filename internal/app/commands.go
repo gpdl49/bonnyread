@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
@@ -363,7 +364,7 @@ func (app *App) grab(ctx context.Context, tx *store.Tx, searchID, resultID strin
 	if candidate.Protocol == model.ProtocolTorrent && !torrentEnabled {
 		return httpapi.Reply{}, errTorrentNotConfigured
 	}
-	existing, err := tx.Catalog.Download.Query().Where(download.ItemIDEQ(search.ItemID), download.ReleaseIDEQ(resultID)).Exist(ctx)
+	existing, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(search.ItemID)), download.ReleaseIDEQ(resultID)).Exist(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -426,7 +427,7 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if blocked {
 		return nil, nil, errReleaseBlocked
 	}
-	existing, err := tx.Catalog.Download.Query().Where(download.ItemIDEQ(movieID), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
+	existing, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID)), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -450,16 +451,16 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if err != nil {
 		return nil, nil, err
 	}
-	if projection.ItemSlotID != 0 {
-		row.ItemSlotID = &projection.ItemSlotID
-		// The grab's one target is the movie in its slot (D20, DLD-008),
-		// committed with the ItemSlot's version bump (EVL-093).
-		if err := tx.LockItemSlots(ctx, projection.ItemSlotID); err != nil {
-			return nil, nil, err
-		}
-		if _, err := tx.AddDownloadTargets(ctx, row.ID, projection.ItemSlotID); err != nil {
-			return nil, nil, err
-		}
+	if projection.ItemSlotID == 0 {
+		return nil, nil, store.ErrMovieHasNoSlot
+	}
+	// The grab's one target is the movie in its slot (D20, DLD-008),
+	// committed with the ItemSlot's version bump (EVL-093).
+	if err := tx.LockItemSlots(ctx, projection.ItemSlotID); err != nil {
+		return nil, nil, err
+	}
+	if _, err := tx.AddDownloadTargets(ctx, row.ID, projection.ItemSlotID); err != nil {
+		return nil, nil, err
 	}
 	if err := publishChange(ctx, tx, "activity", "download", row.ID, "created", row.Version); err != nil {
 		return nil, nil, err

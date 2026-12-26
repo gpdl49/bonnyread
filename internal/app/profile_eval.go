@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -161,20 +162,25 @@ func compileProfileForDomain(ctx context.Context, client *ent.Client, row *ent.Q
 // imported release identities of the movie.
 func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie, monitored bool, now time.Time) (evaluate.Target, error) {
 	target := evaluate.Target{MovieTitle: movie.Title, MovieYear: movie.Year, Monitored: monitored}
-	downloads, err := client.Download.Query().Where(download.ItemIDEQ(movie.ID)).All(ctx)
+	// The movie's downloads are its ItemSlot's targets (D20, DLD-048).
+	targets, err := client.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDEQ(movie.ItemSlotID)).
+		WithDownload().Order(downloadtarget.ByDownloadID()).All(ctx)
 	if err != nil {
 		return target, err
 	}
 	imported := map[blockKey]bool{}
-	importedTitles := map[string]string{} // library path → release title
-	for _, d := range downloads {
+	importedTitles := map[int64]string{} // library file → release title
+	for _, t := range targets {
+		d := t.Edges.Download
 		switch {
 		case d.Phase == download.PhaseImported:
 			imported[identityOf(d.ReleaseID, "")] = true
-			if d.LibraryPath != "" {
-				importedTitles[filepath.ToSlash(d.LibraryPath)] = d.ReleaseTitle
+			if t.MediaFileID != nil {
+				importedTitles[*t.MediaFileID] = d.ReleaseTitle
 			}
-		case !slices.Contains(terminalPhases, d.Phase):
+		case t.Outcome == downloadtarget.OutcomePending && !store.DownloadTerminal(d.Phase):
+			// InFlight: a pending target of a non-terminal Download;
+			// import_blocked counts (EVL-061).
 			target.Incumbents = append(target.Incumbents,
 				evaluate.NewIncumbent(evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
 		}
@@ -184,7 +190,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie
 		return target, err
 	}
 	for _, f := range files {
-		name, ok := importedTitles[filepath.ToSlash(f.Path)]
+		name, ok := importedTitles[f.ID]
 		if !ok {
 			name = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 		}

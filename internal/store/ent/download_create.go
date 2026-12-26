@@ -56,20 +56,6 @@ func (_c *DownloadCreate) SetItemID(v int64) *DownloadCreate {
 	return _c
 }
 
-// SetItemSlotID sets the "item_slot_id" field.
-func (_c *DownloadCreate) SetItemSlotID(v int64) *DownloadCreate {
-	_c.mutation.SetItemSlotID(v)
-	return _c
-}
-
-// SetNillableItemSlotID sets the "item_slot_id" field if the given value is not nil.
-func (_c *DownloadCreate) SetNillableItemSlotID(v *int64) *DownloadCreate {
-	if v != nil {
-		_c.SetItemSlotID(*v)
-	}
-	return _c
-}
-
 // SetReleaseTitle sets the "release_title" field.
 func (_c *DownloadCreate) SetReleaseTitle(v string) *DownloadCreate {
 	_c.mutation.SetReleaseTitle(v)
@@ -679,10 +665,6 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ItemID(); ok {
 		_spec.SetField(download.FieldItemID, field.TypeInt64, value)
 		_node.ItemID = value
-	}
-	if value, ok := _c.mutation.ItemSlotID(); ok {
-		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)
-		_node.ItemSlotID = &value
 	}
 	if value, ok := _c.mutation.ReleaseTitle(); ok {
 		_spec.SetField(download.FieldReleaseTitle, field.TypeString, value)
