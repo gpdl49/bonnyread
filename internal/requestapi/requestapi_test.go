@@ -497,9 +497,9 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 		}
 	}
 	slices.Sort(drafts)
-	if want := []string{"approveUserRequest", "createUserRequest", "declineUserRequest", "deleteRequestQuotaDefault", "deleteUserQuotaOverride",
-		"discoverMovies", "discoverTV", "getMyRequestQuota", "getRequestQuotaDefault", "getSlotRequestRights", "getTVRequestTarget", "getUserQuotaOverride", "getUserRequest", "getUserRequestQuota",
-		"listMovieDiscovery", "listRelatedMovies", "listRelatedTV", "listTVDiscovery", "listUserRequests", "putRequestQuotaDefault", "putSlotRequestRights", "putUserQuotaOverride", "retryUserRequest", "searchRequestableTV", "withdrawUserRequest"}; !slices.Equal(drafts, want) {
+	if want := []string{"approveUserRequest", "createIssue", "createIssueComment", "createUserRequest", "declineUserRequest", "deleteRequestQuotaDefault", "deleteUserQuotaOverride",
+		"discoverMovies", "discoverTV", "getIssue", "getMyRequestQuota", "getRequestQuotaDefault", "getSlotRequestRights", "getTVRequestTarget", "getUserQuotaOverride", "getUserRequest", "getUserRequestQuota",
+		"listIssueComments", "listIssues", "listMovieDiscovery", "listRelatedMovies", "listRelatedTV", "listTVDiscovery", "listUserRequests", "putRequestQuotaDefault", "putSlotRequestRights", "putUserQuotaOverride", "reopenIssue", "resolveIssue", "retryUserRequest", "searchRequestableTV", "withdrawUserRequest"}; !slices.Equal(drafts, want) {
 		t.Fatalf("request operations: %v", drafts)
 	}
 

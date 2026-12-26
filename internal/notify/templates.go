@@ -134,7 +134,29 @@ var dataSchemas = map[string]*node{
 	contract.ProfileConflictPending: profileSchema(),
 	contract.RequestFulfilmentFailed: obj("Request fulfilment data.",
 		f("requestId", str("Request ID.")), f("state", str("blocked or stopped.")), f("reason", str("Reason code of the request's fulfilment."))),
-	contract.Test: obj("Empty for a test notification."),
+	contract.RequestCreated:   requestSchema(),
+	contract.RequestApproved:  requestSchema(),
+	contract.RequestDeclined:  requestSchema(),
+	contract.RequestWithdrawn: requestSchema(),
+	contract.IssueCreated:     issueSchema(),
+	contract.IssueCommented:   issueSchema(),
+	contract.IssueResolved:    issueSchema(),
+	contract.IssueReopened:    issueSchema(),
+	contract.Test:             obj("Empty for a test notification."),
+}
+
+func requestSchema() *node {
+	return obj("Request data.",
+		f("requestId", str("Request ID.")), f("status", str("pending, approved, declined or withdrawn.")),
+		f("mediaKind", str("Media kind of the requested target.")), f("slotId", str("Slot ID.")),
+		f("autoApproved", boolean("True when the request was approved automatically.")))
+}
+
+func issueSchema() *node {
+	return obj("Issue data.",
+		f("issueId", str("Issue ID.")), f("titleId", str("Title ID.")),
+		f("kind", str("video, audio, subtitles or other.")), f("status", str("open or resolved.")),
+		f("commentId", str("Comment ID, on issue.commented.")))
 }
 
 func profileSchema() *node {

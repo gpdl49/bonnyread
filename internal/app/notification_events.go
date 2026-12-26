@@ -65,7 +65,10 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 		return principal.Can(kind.Permission), nil
 	}
 	if source.Subject.Kind == "request" {
-		return app.requestAudience(ctx, catalog, principal, source.Subject.ID)
+		return app.requestAudience(ctx, catalog, principal, kind.ID, source.Subject.ID)
+	}
+	if source.Subject.Kind == "issue" {
+		return issueAudience(ctx, catalog, principal, source.Subject.ID)
 	}
 	if source.Subject.Kind != "movie" {
 		return false, nil

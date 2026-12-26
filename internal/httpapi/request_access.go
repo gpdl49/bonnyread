@@ -14,6 +14,9 @@ const (
 	requestApprove = "request:approve"
 )
 
+// issueRead is own for Requesters and Viewers (10-identity-and-access.md).
+const issueRead = "issue:read"
+
 // forPermission intersects assignment ownership with the built-in role's
 // permission-specific ownership (IAM-071). In particular, a Member can read
 // other requests while only being able to withdraw their own. Returning a
@@ -21,11 +24,11 @@ const (
 func (a Assignment) forPermission(perm string) Assignment {
 	switch gen.Role(a.Role) {
 	case gen.RoleRequester:
-		if perm == requestRead || perm == requestUpdate {
+		if perm == requestRead || perm == requestUpdate || perm == issueRead {
 			a.Ownership = OwnershipOwn
 		}
 	case gen.RoleViewer:
-		if perm == requestRead {
+		if perm == requestRead || perm == issueRead {
 			a.Ownership = OwnershipOwn
 		}
 	case gen.RoleMember:

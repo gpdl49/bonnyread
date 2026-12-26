@@ -66,6 +66,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intentscope"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
+	"github.com/gpdl49/bonnyread/internal/store/ent/issue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/issuecomment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -249,6 +251,10 @@ type Client struct {
 	IrcChannel *IrcChannelClient
 	// IrcNetwork is the client for interacting with the IrcNetwork builders.
 	IrcNetwork *IrcNetworkClient
+	// Issue is the client for interacting with the Issue builders.
+	Issue *IssueClient
+	// IssueComment is the client for interacting with the IssueComment builders.
+	IssueComment *IssueCommentClient
 	// Item is the client for interacting with the Item builders.
 	Item *ItemClient
 	// ItemSlot is the client for interacting with the ItemSlot builders.
@@ -458,6 +464,8 @@ func (c *Client) init() {
 	c.IntentScope = NewIntentScopeClient(c.config)
 	c.IrcChannel = NewIrcChannelClient(c.config)
 	c.IrcNetwork = NewIrcNetworkClient(c.config)
+	c.Issue = NewIssueClient(c.config)
+	c.IssueComment = NewIssueCommentClient(c.config)
 	c.Item = NewItemClient(c.config)
 	c.ItemSlot = NewItemSlotClient(c.config)
 	c.Lease = NewLeaseClient(c.config)
@@ -674,6 +682,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		IntentScope:              NewIntentScopeClient(cfg),
 		IrcChannel:               NewIrcChannelClient(cfg),
 		IrcNetwork:               NewIrcNetworkClient(cfg),
+		Issue:                    NewIssueClient(cfg),
+		IssueComment:             NewIssueCommentClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
@@ -817,6 +827,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		IntentScope:              NewIntentScopeClient(cfg),
 		IrcChannel:               NewIrcChannelClient(cfg),
 		IrcNetwork:               NewIrcNetworkClient(cfg),
+		Issue:                    NewIssueClient(cfg),
+		IssueComment:             NewIssueCommentClient(cfg),
 		Item:                     NewItemClient(cfg),
 		ItemSlot:                 NewItemSlotClient(cfg),
 		Lease:                    NewLeaseClient(cfg),
@@ -931,22 +943,23 @@ func (c *Client) Use(hooks ...Hook) {
 		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
 		c.ImportList, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch,
 		c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope, c.IrcChannel,
-		c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MetadataDoc,
-		c.MetadataRefresh, c.MetadataWriterSettings, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
-		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.WatcherNode,
+		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
+		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
+		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
+		c.MediaServer, c.MetadataDoc, c.MetadataRefresh, c.MetadataWriterSettings,
+		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
+		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
+		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
+		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
+		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
+		c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -967,22 +980,23 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
 		c.ImportList, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch,
 		c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope, c.IrcChannel,
-		c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
-		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MetadataDoc,
-		c.MetadataRefresh, c.MetadataWriterSettings, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision, c.RequestQuota,
-		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
-		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
-		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
-		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.WatcherNode,
+		c.IrcNetwork, c.Issue, c.IssueComment, c.Item, c.ItemSlot, c.Lease,
+		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
+		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MappingDataset,
+		c.MediaServer, c.MetadataDoc, c.MetadataRefresh, c.MetadataWriterSettings,
+		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch,
+		c.PcdPull, c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV,
+		c.PluginTrustKey, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
+		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
+		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
+		c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1091,6 +1105,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IrcChannel.mutate(ctx, m)
 	case *IrcNetworkMutation:
 		return c.IrcNetwork.mutate(ctx, m)
+	case *IssueMutation:
+		return c.Issue.mutate(ctx, m)
+	case *IssueCommentMutation:
+		return c.IssueComment.mutate(ctx, m)
 	case *ItemMutation:
 		return c.Item.mutate(ctx, m)
 	case *ItemSlotMutation:
@@ -8883,6 +8901,416 @@ func (c *IrcNetworkClient) mutate(ctx context.Context, m *IrcNetworkMutation) (V
 		return (&IrcNetworkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown IrcNetwork mutation op: %q", m.Op())
+	}
+}
+
+// IssueClient is a client for the Issue schema.
+type IssueClient struct {
+	config
+}
+
+// NewIssueClient returns a client for the Issue from the given config.
+func NewIssueClient(c config) *IssueClient {
+	return &IssueClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `issue.Hooks(f(g(h())))`.
+func (c *IssueClient) Use(hooks ...Hook) {
+	c.hooks.Issue = append(c.hooks.Issue, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `issue.Intercept(f(g(h())))`.
+func (c *IssueClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Issue = append(c.inters.Issue, interceptors...)
+}
+
+// Create returns a builder for creating a Issue entity.
+func (c *IssueClient) Create() *IssueCreate {
+	mutation := newIssueMutation(c.config, OpCreate)
+	return &IssueCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Issue entities.
+func (c *IssueClient) CreateBulk(builders ...*IssueCreate) *IssueCreateBulk {
+	return &IssueCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IssueClient) MapCreateBulk(slice any, setFunc func(*IssueCreate, int)) *IssueCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IssueCreateBulk{err: fmt.Errorf("calling to IssueClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IssueCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IssueCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Issue.
+func (c *IssueClient) Update() *IssueUpdate {
+	mutation := newIssueMutation(c.config, OpUpdate)
+	return &IssueUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IssueClient) UpdateOne(_m *Issue) *IssueUpdateOne {
+	mutation := newIssueMutation(c.config, OpUpdateOne, withIssue(_m))
+	return &IssueUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IssueClient) UpdateOneID(id int64) *IssueUpdateOne {
+	mutation := newIssueMutation(c.config, OpUpdateOne, withIssueID(id))
+	return &IssueUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Issue.
+func (c *IssueClient) Delete() *IssueDelete {
+	mutation := newIssueMutation(c.config, OpDelete)
+	return &IssueDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IssueClient) DeleteOne(_m *Issue) *IssueDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IssueClient) DeleteOneID(id int64) *IssueDeleteOne {
+	builder := c.Delete().Where(issue.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IssueDeleteOne{builder}
+}
+
+// Query returns a query builder for Issue.
+func (c *IssueClient) Query() *IssueQuery {
+	return &IssueQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIssue},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Issue entity by its id.
+func (c *IssueClient) Get(ctx context.Context, id int64) (*Issue, error) {
+	return c.Query().Where(issue.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IssueClient) GetX(ctx context.Context, id int64) *Issue {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTitle queries the title edge of a Issue.
+func (c *IssueClient) QueryTitle(_m *Issue) *TitleQuery {
+	query := (&TitleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issue.Table, issue.FieldID, id),
+			sqlgraph.To(title.Table, title.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issue.TitleTable, issue.TitleColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEntity queries the entity edge of a Issue.
+func (c *IssueClient) QueryEntity(_m *Issue) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issue.Table, issue.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issue.EntityTable, issue.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a Issue.
+func (c *IssueClient) QueryItem(_m *Issue) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issue.Table, issue.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issue.ItemTable, issue.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a Issue.
+func (c *IssueClient) QuerySlotDefinition(_m *Issue) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issue.Table, issue.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issue.SlotDefinitionTable, issue.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryReporter queries the reporter edge of a Issue.
+func (c *IssueClient) QueryReporter(_m *Issue) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issue.Table, issue.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issue.ReporterTable, issue.ReporterColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryResolver queries the resolver edge of a Issue.
+func (c *IssueClient) QueryResolver(_m *Issue) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issue.Table, issue.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issue.ResolverTable, issue.ResolverColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryComments queries the comments edge of a Issue.
+func (c *IssueClient) QueryComments(_m *Issue) *IssueCommentQuery {
+	query := (&IssueCommentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issue.Table, issue.FieldID, id),
+			sqlgraph.To(issuecomment.Table, issuecomment.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, true, issue.CommentsTable, issue.CommentsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IssueClient) Hooks() []Hook {
+	return c.hooks.Issue
+}
+
+// Interceptors returns the client interceptors.
+func (c *IssueClient) Interceptors() []Interceptor {
+	return c.inters.Issue
+}
+
+func (c *IssueClient) mutate(ctx context.Context, m *IssueMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IssueCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IssueUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IssueUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IssueDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Issue mutation op: %q", m.Op())
+	}
+}
+
+// IssueCommentClient is a client for the IssueComment schema.
+type IssueCommentClient struct {
+	config
+}
+
+// NewIssueCommentClient returns a client for the IssueComment from the given config.
+func NewIssueCommentClient(c config) *IssueCommentClient {
+	return &IssueCommentClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `issuecomment.Hooks(f(g(h())))`.
+func (c *IssueCommentClient) Use(hooks ...Hook) {
+	c.hooks.IssueComment = append(c.hooks.IssueComment, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `issuecomment.Intercept(f(g(h())))`.
+func (c *IssueCommentClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IssueComment = append(c.inters.IssueComment, interceptors...)
+}
+
+// Create returns a builder for creating a IssueComment entity.
+func (c *IssueCommentClient) Create() *IssueCommentCreate {
+	mutation := newIssueCommentMutation(c.config, OpCreate)
+	return &IssueCommentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IssueComment entities.
+func (c *IssueCommentClient) CreateBulk(builders ...*IssueCommentCreate) *IssueCommentCreateBulk {
+	return &IssueCommentCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IssueCommentClient) MapCreateBulk(slice any, setFunc func(*IssueCommentCreate, int)) *IssueCommentCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IssueCommentCreateBulk{err: fmt.Errorf("calling to IssueCommentClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IssueCommentCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IssueCommentCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IssueComment.
+func (c *IssueCommentClient) Update() *IssueCommentUpdate {
+	mutation := newIssueCommentMutation(c.config, OpUpdate)
+	return &IssueCommentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IssueCommentClient) UpdateOne(_m *IssueComment) *IssueCommentUpdateOne {
+	mutation := newIssueCommentMutation(c.config, OpUpdateOne, withIssueComment(_m))
+	return &IssueCommentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IssueCommentClient) UpdateOneID(id int64) *IssueCommentUpdateOne {
+	mutation := newIssueCommentMutation(c.config, OpUpdateOne, withIssueCommentID(id))
+	return &IssueCommentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IssueComment.
+func (c *IssueCommentClient) Delete() *IssueCommentDelete {
+	mutation := newIssueCommentMutation(c.config, OpDelete)
+	return &IssueCommentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IssueCommentClient) DeleteOne(_m *IssueComment) *IssueCommentDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IssueCommentClient) DeleteOneID(id int64) *IssueCommentDeleteOne {
+	builder := c.Delete().Where(issuecomment.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IssueCommentDeleteOne{builder}
+}
+
+// Query returns a query builder for IssueComment.
+func (c *IssueCommentClient) Query() *IssueCommentQuery {
+	return &IssueCommentQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIssueComment},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IssueComment entity by its id.
+func (c *IssueCommentClient) Get(ctx context.Context, id int64) (*IssueComment, error) {
+	return c.Query().Where(issuecomment.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IssueCommentClient) GetX(ctx context.Context, id int64) *IssueComment {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryIssue queries the issue edge of a IssueComment.
+func (c *IssueCommentClient) QueryIssue(_m *IssueComment) *IssueQuery {
+	query := (&IssueClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issuecomment.Table, issuecomment.FieldID, id),
+			sqlgraph.To(issue.Table, issue.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issuecomment.IssueTable, issuecomment.IssueColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAuthor queries the author edge of a IssueComment.
+func (c *IssueCommentClient) QueryAuthor(_m *IssueComment) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(issuecomment.Table, issuecomment.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, issuecomment.AuthorTable, issuecomment.AuthorColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IssueCommentClient) Hooks() []Hook {
+	return c.hooks.IssueComment
+}
+
+// Interceptors returns the client interceptors.
+func (c *IssueCommentClient) Interceptors() []Interceptor {
+	return c.inters.IssueComment
+}
+
+func (c *IssueCommentClient) mutate(ctx context.Context, m *IssueCommentMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IssueCommentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IssueCommentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IssueCommentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IssueCommentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IssueComment mutation op: %q", m.Op())
 	}
 }
 
@@ -19652,8 +20080,8 @@ type (
 		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
 		Identity, IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease,
 		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
-		IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
+		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
 		MetadataWriterSettings, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
@@ -19678,8 +20106,8 @@ type (
 		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
 		Identity, IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease,
 		IndexerSearch, IndexerSession, IndexerState, Intent, IntentScope, IrcChannel,
-		IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
+		IrcNetwork, Issue, IssueComment, Item, ItemSlot, Lease, LeaseMember,
+		LibraryGroup, LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MappingDataset, MediaServer, MetadataDoc, MetadataRefresh,
 		MetadataWriterSettings, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,

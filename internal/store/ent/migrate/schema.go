@@ -1942,6 +1942,118 @@ var (
 		Columns:    IrcNetworksColumns,
 		PrimaryKey: []*schema.Column{IrcNetworksColumns[0]},
 	}
+	// IssuesColumns holds the columns for the "issues" table.
+	IssuesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"video", "audio", "subtitles", "other"}},
+		{Name: "message", Type: field.TypeString, Size: 2147483647},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"open", "resolved"}, Default: "open"},
+		{Name: "resolved_at", Type: field.TypeTime, Nullable: true},
+		{Name: "title_id", Type: field.TypeInt64},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "slot_definition_id", Type: field.TypeString, Nullable: true},
+		{Name: "reported_by", Type: field.TypeString, Nullable: true},
+		{Name: "resolved_by", Type: field.TypeString, Nullable: true},
+	}
+	// IssuesTable holds the schema information for the "issues" table.
+	IssuesTable = &schema.Table{
+		Name:       "issues",
+		Columns:    IssuesColumns,
+		PrimaryKey: []*schema.Column{IssuesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "issues_titles_title",
+				Columns:    []*schema.Column{IssuesColumns[7]},
+				RefColumns: []*schema.Column{TitlesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "issues_entities_entity",
+				Columns:    []*schema.Column{IssuesColumns[8]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "issues_items_item",
+				Columns:    []*schema.Column{IssuesColumns[9]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "issues_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{IssuesColumns[10]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "issues_users_reporter",
+				Columns:    []*schema.Column{IssuesColumns[11]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "issues_users_resolver",
+				Columns:    []*schema.Column{IssuesColumns[12]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "issue_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{IssuesColumns[5], IssuesColumns[1]},
+			},
+			{
+				Name:    "issue_title_id",
+				Unique:  false,
+				Columns: []*schema.Column{IssuesColumns[7]},
+			},
+			{
+				Name:    "issue_reported_by_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{IssuesColumns[11], IssuesColumns[1]},
+			},
+		},
+	}
+	// IssueCommentsColumns holds the columns for the "issue_comments" table.
+	IssueCommentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "message", Type: field.TypeString, Size: 2147483647},
+		{Name: "issue_id", Type: field.TypeInt64},
+		{Name: "author_id", Type: field.TypeString, Nullable: true},
+	}
+	// IssueCommentsTable holds the schema information for the "issue_comments" table.
+	IssueCommentsTable = &schema.Table{
+		Name:       "issue_comments",
+		Columns:    IssueCommentsColumns,
+		PrimaryKey: []*schema.Column{IssueCommentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "issue_comments_issues_issue",
+				Columns:    []*schema.Column{IssueCommentsColumns[3]},
+				RefColumns: []*schema.Column{IssuesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "issue_comments_users_author",
+				Columns:    []*schema.Column{IssueCommentsColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "issuecomment_issue_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{IssueCommentsColumns[3], IssueCommentsColumns[1]},
+			},
+		},
+	}
 	// ItemsColumns holds the columns for the "items" table.
 	ItemsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -4318,6 +4430,8 @@ var (
 		IntentScopeEntitiesTable,
 		IrcChannelsTable,
 		IrcNetworksTable,
+		IssuesTable,
+		IssueCommentsTable,
 		ItemsTable,
 		ItemSlotsTable,
 		LeasesTable,
@@ -4508,6 +4622,18 @@ func init() {
 	}
 	IrcChannelsTable.ForeignKeys[0].RefTable = IndexersTable
 	IrcChannelsTable.ForeignKeys[1].RefTable = IrcNetworksTable
+	IssuesTable.ForeignKeys[0].RefTable = TitlesTable
+	IssuesTable.ForeignKeys[1].RefTable = EntitiesTable
+	IssuesTable.ForeignKeys[2].RefTable = ItemsTable
+	IssuesTable.ForeignKeys[3].RefTable = SlotDefinitionsTable
+	IssuesTable.ForeignKeys[4].RefTable = UsersTable
+	IssuesTable.ForeignKeys[5].RefTable = UsersTable
+	IssuesTable.Annotation = &entsql.Annotation{}
+	IssuesTable.Annotation.Checks = map[string]string{
+		"issue_resolved": "((status = 'resolved') = (resolved_at IS NOT NULL))",
+	}
+	IssueCommentsTable.ForeignKeys[0].RefTable = IssuesTable
+	IssueCommentsTable.ForeignKeys[1].RefTable = UsersTable
 	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
 	ItemsTable.Annotation = &entsql.Annotation{}
 	ItemsTable.Annotation.Checks = map[string]string{

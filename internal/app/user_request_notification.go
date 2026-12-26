@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 )
 
 func fulfilmentNotified(job *rivertype.JobRow) bool {
@@ -86,15 +87,19 @@ func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.Intent
 	})
 }
 
-// requestAudience lets a connection's owner receive events about a request that
-// is still approved and that they may read where the series is now. It is
-// checked again at delivery.
-func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, subject string) (bool, error) {
+// requestAudience lets a connection's owner receive events about a request
+// they may read where its target is now. request.fulfilment_failed also needs
+// the request to be approved and unfulfilled. It is checked again at delivery.
+func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, kind, subject string) (bool, error) {
 	id, err := strconv.ParseInt(subject, 10, 64)
 	if err != nil {
 		return false, err
 	}
-	row, err := requestRecordQuery(catalog).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved), intent.FulfilledAtIsNil()).Only(ctx)
+	query := requestRecordQuery(catalog).Where(intent.IDEQ(id))
+	if kind == contract.RequestFulfilmentFailed {
+		query.Where(intent.StatusEQ(intent.StatusApproved), intent.FulfilledAtIsNil())
+	}
+	row, err := query.Only(ctx)
 	if ent.IsNotFound(err) {
 		return false, nil
 	}
@@ -110,4 +115,30 @@ func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, princi
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// publishRequestEvent publishes a request lifecycle event in tx (DOM-117). The
+// payload names the request, its status, media kind and slot.
+func publishRequestEvent(ctx context.Context, tx *store.Tx, kind string, row *ent.Intent, actor string, auto bool) error {
+	id := strconv.FormatInt(row.ID, 10)
+	mediaKind := wire.RequestEventTV
+	if row.ItemID != nil {
+		movie, err := tx.Catalog.Item.Query().Where(item.IDEQ(*row.ItemID), item.KindEQ(item.KindMovie)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if movie {
+			mediaKind = wire.RequestEventMovie
+		}
+	}
+	data, err := json.Marshal(wire.NotificationRequestData{RequestId: id, Status: wire.NotificationRequestDataStatus(row.Status),
+		MediaKind: mediaKind, SlotId: row.SlotDefinitionID, AutoApproved: &auto})
+	if err != nil {
+		return err
+	}
+	return tx.Publish(ctx, "notifications", kind, contract.Source{
+		Actor:   contract.Actor{Type: "user", ID: actor},
+		Subject: contract.Subject{Kind: "request", ID: id, Slot: row.SlotDefinitionID},
+		OwnerID: requesterOf(row), Data: data,
+	})
 }

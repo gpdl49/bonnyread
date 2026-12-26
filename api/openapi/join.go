@@ -19,6 +19,7 @@ var StagedSources = []string{
 	"p1-request-policy.yaml",
 	"p1-request-discovery.yaml",
 	"p1-request-notifications.yaml",
+	"p1-issues.yaml",
 }
 
 // EnumExtensions is the top-level key with which a staged document adds values

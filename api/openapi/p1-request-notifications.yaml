@@ -4,9 +4,10 @@ info:
   version: 0.1.0
   description: >-
     Request events that the server lists in the notification event and template catalogs
-    (listNotificationEventTypes, listNotificationTemplates) next to the first-live ones. The
-    payload schema is NotificationRequestFulfilmentData, and the webhook is
-    receiveRequestFulfilmentFailed.
+    (listNotificationEventTypes, listNotificationTemplates) next to the first-live ones:
+    request.fulfilment_failed (NotificationRequestFulfilmentData, p1-requests.yaml), the request
+    lifecycle events and the issue events (NotificationRequestData and NotificationIssueData,
+    p1-issues.yaml).
 security:
   - session: []
   - bearer: []
@@ -15,3 +16,19 @@ x-enum-extensions:
   '#/components/schemas/NotificationEventType/properties/id':
     - value: request.fulfilment_failed
       varname: NotificationEventRequestFulfilmentFailed
+    - value: issue.created
+      varname: NotificationEventIssueCreated
+    - value: issue.commented
+      varname: NotificationEventIssueCommented
+    - value: issue.resolved
+      varname: NotificationEventIssueResolved
+    - value: issue.reopened
+      varname: NotificationEventIssueReopened
+    - value: request.created
+      varname: NotificationEventRequestCreated
+    - value: request.approved
+      varname: NotificationEventRequestApproved
+    - value: request.declined
+      varname: NotificationEventRequestDeclined
+    - value: request.withdrawn
+      varname: NotificationEventRequestWithdrawn

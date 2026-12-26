@@ -6356,6 +6356,193 @@ paths:
                 $ref: '#/components/schemas/DiscoveryPage'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/issues:
+    post:
+      operationId: createIssue
+      summary: Report a problem with a library Title
+      description: The authenticated principal is the reporter. The Title must be in the library and in the principal's issue:create scope; entityId names a season of a series Title and itemId an episode or the movie of the Title. Publishes issue.created (DOM-115).
+      x-permission: issue:create
+      x-scope:
+        kind: title.mediaKind
+        ownerId: principal.userId
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIssue'
+      responses:
+        '201':
+          description: The stored issue.
+          headers:
+            Location:
+              required: true
+              description: Path of the issue, including the public mount path.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    get:
+      operationId: listIssues
+      summary: List visible issues
+      description: Newest first. Kind (including adult opt-in) and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
+      x-permission: issue:read
+      x-scope:
+        kind: issue.mediaKind
+        ownerId: issue.reportedBy
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/IssueStatus'
+        - name: titleId
+          in: query
+          schema:
+            $ref: '#/components/schemas/IssueLocalID'
+      responses:
+        '200':
+          description: One page visible to this principal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuePage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/issues/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IssueID'
+    get:
+      operationId: getIssue
+      summary: Read an issue
+      x-permission: issue:read
+      x-scope:
+        kind: issue.mediaKind
+        ownerId: issue.reportedBy
+      responses:
+        '200':
+          description: The issue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/issues/{id}/comments:
+    parameters:
+      - $ref: '#/components/parameters/IssueID'
+    get:
+      operationId: listIssueComments
+      summary: List an issue's comments, oldest first
+      x-permission: issue:read
+      x-scope:
+        kind: issue.mediaKind
+        ownerId: issue.reportedBy
+      responses:
+        '200':
+          description: Every comment of the issue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueCommentList'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createIssueComment
+      summary: Comment on an issue
+      description: Anyone who may read the issue may comment (DOM-114). Publishes issue.commented.
+      x-permission: issue:read
+      x-scope:
+        kind: issue.mediaKind
+        ownerId: issue.reportedBy
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIssueComment'
+      responses:
+        '201':
+          description: The stored comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueComment'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/issues/{id}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/IssueID'
+    post:
+      operationId: resolveIssue
+      summary: Resolve an open issue
+      description: Publishes issue.resolved. An issue that is already resolved returns 409 conflict.
+      x-permission: issue:update
+      x-scope:
+        kind: issue.mediaKind
+        ownerId: issue.reportedBy
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The resolved issue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/issues/{id}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/IssueID'
+    post:
+      operationId: reopenIssue
+      summary: Reopen a resolved issue
+      description: Publishes issue.reopened. An open issue returns 409 conflict.
+      x-permission: issue:update
+      x-scope:
+        kind: issue.mediaKind
+        ownerId: issue.reportedBy
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The reopened issue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
 webhooks:
   notificationEvent:
     post:
@@ -6419,6 +6606,230 @@ webhooks:
                   const: request.fulfilment_failed
                 data:
                   $ref: '#/components/schemas/NotificationRequestFulfilmentData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  issueCreated:
+    post:
+      operationId: receiveIssueCreated
+      summary: Receive a issue.created event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+      x-permission: issue:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: issue.created
+                data:
+                  $ref: '#/components/schemas/NotificationIssueData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  issueCommented:
+    post:
+      operationId: receiveIssueCommented
+      summary: Receive a issue.commented event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+      x-permission: issue:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: issue.commented
+                data:
+                  $ref: '#/components/schemas/NotificationIssueData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  issueResolved:
+    post:
+      operationId: receiveIssueResolved
+      summary: Receive a issue.resolved event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+      x-permission: issue:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: issue.resolved
+                data:
+                  $ref: '#/components/schemas/NotificationIssueData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  issueReopened:
+    post:
+      operationId: receiveIssueReopened
+      summary: Receive a issue.reopened event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the issue and the owner its reporter; an owned connection receives it only while its owner can read the issue.
+      x-permission: issue:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: issue.reopened
+                data:
+                  $ref: '#/components/schemas/NotificationIssueData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  requestCreated:
+    post:
+      operationId: receiveRequestCreated
+      summary: Receive a request.created event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+      x-permission: request:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: request.created
+                data:
+                  $ref: '#/components/schemas/NotificationRequestData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  requestApproved:
+    post:
+      operationId: receiveRequestApproved
+      summary: Receive a request.approved event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+      x-permission: request:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: request.approved
+                data:
+                  $ref: '#/components/schemas/NotificationRequestData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  requestDeclined:
+    post:
+      operationId: receiveRequestDeclined
+      summary: Receive a request.declined event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+      x-permission: request:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: request.declined
+                data:
+                  $ref: '#/components/schemas/NotificationRequestData'
+      responses:
+        '410':
+          description: Receiver removed.
+        2XX:
+          description: Delivery accepted.
+        default:
+          description: Delivery failed.
+  requestWithdrawn:
+    post:
+      operationId: receiveRequestWithdrawn
+      summary: Receive a request.withdrawn event
+      description: An event type of the notificationEvent webhook, whose headers and other envelope fields apply. The subject is the request and the owner its requester; an owned connection receives it only while its owner can read the request.
+      x-permission: request:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+                - data
+              properties:
+                type:
+                  type: string
+                  const: request.withdrawn
+                data:
+                  $ref: '#/components/schemas/NotificationRequestData'
       responses:
         '410':
           description: Receiver removed.
@@ -6630,6 +7041,12 @@ components:
         minimum: 1
         maximum: 500
         default: 1
+    IssueID:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/IssueLocalID'
   responses:
     Problem:
       description: Request could not be completed.
@@ -15702,6 +16119,14 @@ components:
             - profile.publish_failed
             - profile.conflict_pending
             - request.fulfilment_failed
+            - issue.created
+            - issue.commented
+            - issue.resolved
+            - issue.reopened
+            - request.created
+            - request.approved
+            - request.declined
+            - request.withdrawn
           x-enum-varnames:
             - NotificationEventGrabbed
             - NotificationEventDownloadFailed
@@ -15716,6 +16141,14 @@ components:
             - NotificationEventProfilePublishFailed
             - NotificationEventProfileConflictPending
             - NotificationEventRequestFulfilmentFailed
+            - NotificationEventIssueCreated
+            - NotificationEventIssueCommented
+            - NotificationEventIssueResolved
+            - NotificationEventIssueReopened
+            - NotificationEventRequestCreated
+            - NotificationEventRequestApproved
+            - NotificationEventRequestDeclined
+            - NotificationEventRequestWithdrawn
         version:
           type: string
           const: bonnyread.event/1
@@ -16662,6 +17095,242 @@ components:
           minimum: 0
         title:
           type: string
+    IssueLocalID:
+      $ref: '#/components/schemas/TVCatalogID'
+    IssueKind:
+      type: string
+      enum:
+        - video
+        - audio
+        - subtitles
+        - other
+      x-enum-varnames:
+        - IssueKindVideo
+        - IssueKindAudio
+        - IssueKindSubtitles
+        - IssueKindOther
+    IssueStatus:
+      type: string
+      enum:
+        - open
+        - resolved
+      x-enum-varnames:
+        - IssueOpen
+        - IssueResolved
+    CreateIssue:
+      type: object
+      additionalProperties: false
+      required:
+        - titleId
+        - kind
+        - message
+      properties:
+        titleId:
+          $ref: '#/components/schemas/IssueLocalID'
+        entityId:
+          $ref: '#/components/schemas/IssueLocalID'
+        itemId:
+          $ref: '#/components/schemas/IssueLocalID'
+        slotId:
+          type: string
+          minLength: 1
+        kind:
+          $ref: '#/components/schemas/IssueKind'
+        message:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    Issue:
+      type: object
+      required:
+        - id
+        - titleId
+        - titleName
+        - mediaKind
+        - kind
+        - message
+        - status
+        - reportedBy
+        - createdAt
+        - updatedAt
+        - commentCount
+      properties:
+        id:
+          $ref: '#/components/schemas/IssueLocalID'
+        titleId:
+          $ref: '#/components/schemas/IssueLocalID'
+        titleName:
+          type: string
+        mediaKind:
+          type: string
+          enum:
+            - tv
+            - movie
+            - music
+            - book
+            - adult
+            - comic
+          x-enum-varnames:
+            - IssueTV
+            - IssueMovie
+            - IssueMusic
+            - IssueBook
+            - IssueAdult
+            - IssueComic
+        entityId:
+          $ref: '#/components/schemas/IssueLocalID'
+        seasonNumber:
+          type: integer
+        itemId:
+          $ref: '#/components/schemas/IssueLocalID'
+        episodeNumber:
+          type: integer
+        slotId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/IssueKind'
+        message:
+          type: string
+        status:
+          $ref: '#/components/schemas/IssueStatus'
+        reportedBy:
+          type: string
+          description: The reporter's user id; empty once the user is deleted.
+        reporterName:
+          type: string
+        resolvedBy:
+          type: string
+        resolvedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        commentCount:
+          type: integer
+          minimum: 0
+    IssuePage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    CreateIssueComment:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    IssueComment:
+      type: object
+      required:
+        - id
+        - issueId
+        - authorId
+        - message
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/IssueLocalID'
+        issueId:
+          $ref: '#/components/schemas/IssueLocalID'
+        authorId:
+          type: string
+          description: Empty once the user is deleted.
+        authorName:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    IssueCommentList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueComment'
+    NotificationIssueData:
+      type: object
+      description: The issue an issue.* event is about. It carries no message text (DOM-115).
+      required:
+        - issueId
+        - titleId
+        - kind
+        - status
+      properties:
+        issueId:
+          type: string
+        titleId:
+          type: string
+        kind:
+          $ref: '#/components/schemas/IssueKind'
+        status:
+          $ref: '#/components/schemas/IssueStatus'
+        commentId:
+          type: string
+          description: Set on issue.commented.
+    NotificationRequestData:
+      type: object
+      description: The request a request lifecycle event is about (DOM-117).
+      required:
+        - requestId
+        - status
+        - mediaKind
+        - slotId
+      properties:
+        requestId:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - declined
+            - withdrawn
+          x-enum-varnames:
+            - RequestEventPending
+            - RequestEventApproved
+            - RequestEventDeclined
+            - RequestEventWithdrawn
+        mediaKind:
+          type: string
+          enum:
+            - tv
+            - movie
+            - music
+            - book
+            - adult
+            - comic
+          x-enum-varnames:
+            - RequestEventTV
+            - RequestEventMovie
+            - RequestEventMusic
+            - RequestEventBook
+            - RequestEventAdult
+            - RequestEventComic
+        slotId:
+          type: string
+        autoApproved:
+          type: boolean
   headers:
     ETag:
       required: true

@@ -104,12 +104,25 @@ func testMovieRequestsOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	}
 	// An auto_adds exclusion does not block requests.
 	s.exec("UPDATE exclusions SET applies_to = 'auto_adds' WHERE value = '44'")
-	if got := s.ok(s.send(alice, "POST", "/api/v1/requests", movie("44", "")), 201); got.Status != wire.Pending {
+	beside := s.send(alice, "POST", "/api/v1/requests", movie("44", ""))
+	if got := s.ok(beside, 201); got.Status != wire.Pending {
 		t.Fatalf("request beside an auto_adds exclusion: %+v", got)
 	}
 	// A catalog exclusion on the item refuses it too.
 	s.exec("UPDATE exclusions SET applies_to = 'both' WHERE value = '44'")
 	s.fails(s.send(bob, "POST", "/api/v1/requests", movie("44", "")), 409, "request_excluded")
+
+	// Each lifecycle change published its event, owned by the requester (DOM-117).
+	declined := s.ok(beside, 201)
+	s.ok(s.act(mod, declined.Id, "decline", beside.Header.Get("ETag"), `{}`), 200)
+	for kind, want := range map[string]int{"request.created": 2, "request.approved": 2, "request.declined": 1, "request.withdrawn": 0} {
+		if n := s.count("SELECT COUNT(*) FROM events WHERE type = ?", kind); n != want {
+			t.Fatalf("%s events = %d, want %d", kind, n, want)
+		}
+	}
+	if n := s.count("SELECT COUNT(*) FROM events WHERE type = 'request.approved' AND REPLACE(CAST(data AS TEXT), ' ', '') LIKE '%\"autoApproved\":true%' AND REPLACE(CAST(data AS TEXT), ' ', '') LIKE '%\"mediaKind\":\"movie\"%'"); n != 1 {
+		t.Fatalf("auto-approval events = %d", n)
+	}
 
 	// Quota counts the requester's pending and approved movie units.
 	if res := s.send(alice, "GET", "/api/v1/users/me/quota", ""); res.StatusCode != 200 {

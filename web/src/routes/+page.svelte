@@ -12,6 +12,8 @@
   import TVSeriesPanel from '$lib/metadata/TVSeriesPanel.svelte';
   import RequestsPage from '$lib/requests/RequestsPage.svelte';
   import { discoverRequestSupport, mayRequest, requestAccess, type RequestSupport } from '$lib/requests/requests';
+  import IssuesPage from '$lib/issues/IssuesPage.svelte';
+  import { discoverIssueSupport, issueAccess, type IssueSupport } from '$lib/issues/issues';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import IrcNetworks from '$lib/indexers/IrcNetworks.svelte';
@@ -59,7 +61,7 @@
   });
   let hash = $state('');
   const view = $derived(hash === '#naming' || hash.startsWith('#naming-') ? 'naming' :
-    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : hash === '#about' ? 'about' : 'dashboard');
+    hash === '#profiles' || hash.startsWith('#profiles-') ? 'profiles' : hash === '#tv' ? 'tv' : hash === '#requests' ? 'requests' : hash === '#issues' ? 'issues' : hash === '#about' ? 'about' : 'dashboard');
   // The request operations are linked only when the server advertises them.
   let requestSupport = $state<RequestSupport>();
   let requestProbe = '';
@@ -69,6 +71,16 @@
     if (!id || !mayRequest(security.principal) || requestProbe === id) return;
     requestProbe = id;
     void discoverRequestSupport(base).then((support) => { requestSupport = support; });
+  });
+  // Issues are linked the same way, to principals who may read them.
+  let issueSupport = $state<IssueSupport>();
+  let issueProbe = '';
+  const issuesLinked = $derived(issueAccess(issueSupport, security.principal).list);
+  $effect(() => {
+    const id = security.principal?.user.id;
+    if (!id || !can(security.principal, 'issue:read') || issueProbe === id) return;
+    issueProbe = id;
+    void discoverIssueSupport(base).then((support) => { issueSupport = support; });
   });
   let heading = $state<HTMLHeadingElement>();
   let username = $state('');
@@ -146,7 +158,7 @@
 </script>
 
 <svelte:head>
-  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : view === 'about' ? 'About data sources' : 'Movie operations'}</title>
+  <title>Bonnyread · {view === 'naming' ? 'Naming schemes' : view === 'profiles' ? 'Profiles' : view === 'tv' ? 'TV library' : view === 'requests' ? 'My requests' : view === 'issues' ? 'Issues' : view === 'about' ? 'About data sources' : 'Movie operations'}</title>
   <meta name="description" content="Bonnyread movie and TV library dashboard" />
 </svelte:head>
 
@@ -184,6 +196,9 @@
         {/if}
         {#if view === 'requests' || requestsLinked}
           <a href="#requests" aria-current={view === 'requests' ? 'page' : undefined}>Requests</a>
+        {/if}
+        {#if issuesLinked}
+          <a href="#issues" aria-current={view === 'issues' ? 'page' : undefined}>Issues</a>
         {/if}
         <a href="#releases">Releases</a>
         <a href="#activity">Activity</a>
@@ -231,6 +246,9 @@
           {:else if view === 'requests'}
             <h1 bind:this={heading} tabindex="-1">My requests</h1>
             <p>TV series and seasons you have requested</p>
+          {:else if view === 'issues'}
+            <h1 bind:this={heading} tabindex="-1">Issues</h1>
+            <p>Problems reported with library titles</p>
           {:else if view === 'about'}
             <h1 bind:this={heading} tabindex="-1">About data sources</h1>
             <p>Where Bonnyread's metadata and images come from</p>
@@ -245,7 +263,7 @@
             {dashboard.streamState === 'live' ? 'Live updates' :
               dashboard.streamState === 'polling' ? 'Polling' : 'Connecting'}
           </span>
-          {#if view !== 'tv' && view !== 'requests' && view !== 'about'}
+          {#if view !== 'tv' && view !== 'requests' && view !== 'issues' && view !== 'about'}
             <button class="button secondary" disabled={dashboard.refreshing} onclick={() => {
               void dashboard.refresh();
               if (view === 'naming') void dashboard.naming.refresh();
@@ -292,6 +310,9 @@
           loadPrincipal={() => security.load(false)} />
       {:else if view === 'about'}
         <AboutSources principal={security.principal} />
+      {:else if view === 'issues'}
+        <IssuesPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
+          loadPrincipal={() => security.load(false)} />
       {:else if view === 'requests'}
         <RequestsPage principal={security.principal} unauthenticated={() => void dashboard.refresh()}
           loadPrincipal={() => security.load(false)} />
