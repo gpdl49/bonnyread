@@ -111,6 +111,17 @@
     {/if}
   {/if}
 
+  {#if pcd.canManage}
+    <div class="profile-actions">
+      <button class="button secondary" type="button" disabled={busy}
+        onclick={() => confirm(`Unlink “${db.name}”? Its entities are deleted.`) && pcd.unlink(db.id)}>Unlink database</button>
+    </div>
+    {#if pcd.unlinkBlocked?.databaseId === db.id}
+      <p class="subtle" role="alert">{pcd.unlinkBlocked.detail}</p>
+      <button class="button" type="button" disabled={busy} onclick={() => pcd.unlink(db.id, true)}>Move in-use profiles to Local and unlink</button>
+    {/if}
+  {/if}
+
   <h4>Pulls</h4>
   {#if pcd.pulls.length}
     <ul class="records">

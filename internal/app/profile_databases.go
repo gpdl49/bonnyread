@@ -601,3 +601,42 @@ func (app *App) ListProfileDatabaseEvents(ctx context.Context, id int64, params 
 	setPcdNextCursor(&body.NextCursor, scope, next)
 	return body, nil
 }
+
+// UnlinkProfileDatabase deletes a database (PRF-013), moving its in-use
+// entities to Local first when asked.
+func (app *App) UnlinkProfileDatabase(ctx context.Context, id int64, moveInUse bool) (gen.ProfileDatabaseUnlinkResult, error) {
+	var result store.PcdUnlinkResult
+	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		var err error
+		if result, err = tx.UnlinkPcdDatabase(ctx, id, moveInUse); err != nil {
+			return err
+		}
+		moved := make([]map[string]any, len(result.Moved))
+		for i, m := range result.Moved {
+			moved[i] = map[string]any{"from": m.From, "to": m.To, "name": m.Name}
+		}
+		return audit.record(auditRecord{action: profileDatabaseTarget + ".unlinked", targetType: profileDatabaseTarget,
+			targetID: fmt.Sprint(id), targetName: result.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"moved": moved}})
+	})
+	var inUse *store.ErrPcdDatabaseInUse
+	switch {
+	case errors.As(err, &inUse):
+		return gen.ProfileDatabaseUnlinkResult{}, problem(http.StatusConflict, "profile_database_in_use",
+			"The database is in use: "+strings.Join(inUse.Referrers, "; ")+". Move the in-use profiles to Local to unlink it.")
+	case errors.Is(err, store.ErrPcdUnsupported):
+		return gen.ProfileDatabaseUnlinkResult{}, problem(http.StatusConflict, "profile_database_unsupported", "The Local database cannot be unlinked.")
+	case err != nil:
+		return gen.ProfileDatabaseUnlinkResult{}, profileDatabaseProblem(err)
+	}
+	type movedEntity = struct {
+		FromEntityId int64                `json:"fromEntityId"`
+		Kind         gen.ProfileAggregate `json:"kind"`
+		Name         string               `json:"name"`
+		ToEntityId   int64                `json:"toEntityId"`
+	}
+	body := gen.ProfileDatabaseUnlinkResult{Name: result.Name, Moved: make([]movedEntity, 0, len(result.Moved))}
+	for _, m := range result.Moved {
+		body.Moved = append(body.Moved, movedEntity{FromEntityId: m.From, Kind: gen.ProfileAggregate(m.Kind), Name: m.Name, ToEntityId: m.To})
+	}
+	return body, nil
+}
