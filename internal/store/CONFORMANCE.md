@@ -43,6 +43,7 @@ the same SQLite write transaction, including rows from before dedupe was added.
 | Dedupe | `TestPlatformConcurrentWorkflowDedupe`, `TestPlatformWorkflowFollowUpDedupe`, `TestPlatformWorkflowSelfRescheduling` | Concurrent enqueue returns one scheduled ID and publishes one event. The workflow tests cover pending and applicable running states, legacy rows and successor chains. |
 | Leases | `TestLeaseProtocol`, `TestPostgresWatcherLeasesSpreadAndWake` | Competing watcher holders get one live token. Renew, expiry, takeover and stale renew, release and fence checks exercise ownership. PostgreSQL also exercises balancing and notifications. |
 | Row claims | `TestRowClaim...`, `TestClearanceClaimSerializesHostAndRespectsSolverCapacity`, `TestPostgresClearanceClaimAcrossNodes` | PLT-062 with two connection pools acting as nodes: one holder at a time, waiters skip completed work, the holder re-reads after claiming, an expired claim is taken over, a stale holder cannot release its successor, a waiter returns at its deadline, a cancelled holder releases and a capacity guard spans rows. Solver clearance uses this claim. Tracker login (ACQ-120) has no session row yet. |
+| Leases | `TestLeaseProtocol`, `TestLeaseSpreadRule`, `TestLeaseHoldStopsWithoutRenewal`, `TestLeasePruneExpired`, `TestSupervisorLeaseHandover`, `TestPostgresWatcherLeasesSpreadAndWake` | PLT-055–061. `internal/lease` is the platform lease API, and the library watcher is one of its clients. Leases use database time on both engines (PLT-006). Competing holders get one live token. Renewal, expiry, takeover, stale renew, release and `Fence` check ownership, and an expired lease stops fencing even before anyone takes it. A holder that cannot renew stops its work within 2/3 of the TTL. In a pool, a node takes a free lease only while it holds at most `ceil(wanted / live members)`, and renewal sheds the excess. Six leases move from one member to 2/2/2 when two members join, and to 3/3 when one leaves or its node row stops. PostgreSQL also exercises application watchers balancing across three nodes and waking each other. |
 | Schedules | `TestPlatformStoreConformance/periodic_schedule`, `TestPlatformIndexerScheduleHandover` | River enqueues one periodic execution. The persisted RSS dispatcher coalesces an overdue schedule, leaves future work alone and advances a due row even when an existing RSS job absorbs the enqueue. PostgreSQL runs successive dispatches on different nodes. |
 | Rate limits | `TestIndexerBudgetAcrossConnectionsAndRestart`, `TestPlatformIndexerCooldownAndReservedQuota` | Query and grab budget accounting, slot spacing, RSS quota reservation and cooldown are visible across connections. Query and grab usage persists across reopen. |
 | Nodes and capability routing | `TestPlatformNodeRegistry`, `TestPlatformCapabilityRouting`, `TestPlatformNodeRegistration` | PLT-025, PLT-034, ARC-029, ARC-053–056, DEP-046. Nodes upsert their row with version, schema version, roles and detected tools and heartbeat on database time. A node is live within 30 s of its heartbeat and not after a clean stop. A heartbeat re-registers a pruned row, and housekeeping deletes rows idle for a day. Two live versions raise `platform.mixed_versions`. A job in a `tool_<tools>` queue that waits more than five minutes with no live worker advertising its tools raises `platform.tool_missing`. On PostgreSQL a node without the tool runs and never claims that job, and the node that advertises the tool runs it. An `api`-only node registers but does not start River workers or watchers. |
@@ -55,16 +56,15 @@ whose user can create schemas. The PostgreSQL cases skip when it is unset.
 
 ```sh
 go test -race -count=1 ./internal/store ./internal/app ./internal/libraryscan \
-  ./internal/claim ./internal/httpx/settings ./internal/node \
-  -run 'TestRowClaim|Test(PostgresClearance|ClearanceClaim|SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross|PostgresChange|ChangeLog)|TestPlatform(Store|Concurrent|Workflow|Indexer|ChangeLog|Node|Capability)'
+  ./internal/claim ./internal/httpx/settings ./internal/node ./internal/lease \
+  -run 'TestRowClaim|Test(PostgresClearance|ClearanceClaim|SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross|PostgresChange|ChangeLog|Lease)|TestPlatform(Store|Concurrent|Workflow|Indexer|ChangeLog|Node|Capability)'
 ```
 
 These checks cover the current River, watcher and indexer implementations.
 The generic schedule registry and cron/manual/node-scoped policies
 (PLT-046–054) and the shared rate-key API with configurable lane shares
 (PLT-126–132) still need implementation and conformance coverage. The indexer
-limiter stores spacing and cooldown on SQLite and uses caller-supplied time.
-SQLite watcher leases likewise use a node-local clock. River row claims and
+limiter stores spacing and cooldown on SQLite and uses caller-supplied time. River row claims and
 attempt fencing guard persisted effects, while jobs for the same subject on
 different PostgreSQL workers can overlap before a fenced write (PLT-033).
 

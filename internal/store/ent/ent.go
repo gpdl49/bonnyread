@@ -54,6 +54,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/leasemember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
@@ -210,6 +211,7 @@ func checkColumn(t, c string) error {
 			item.Table:                     item.ValidColumn,
 			itemslot.Table:                 itemslot.ValidColumn,
 			lease.Table:                    lease.ValidColumn,
+			leasemember.Table:              leasemember.ValidColumn,
 			librarygroup.Table:             librarygroup.ValidColumn,
 			librarygroupmember.Table:       librarygroupmember.ValidColumn,
 			libraryscan.Table:              libraryscan.ValidColumn,

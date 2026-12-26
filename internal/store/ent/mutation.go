@@ -59,6 +59,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
+	"github.com/gpdl49/bonnyread/internal/store/ent/leasemember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
 	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
@@ -167,6 +168,7 @@ const (
 	TypeItem                     = "Item"
 	TypeItemSlot                 = "ItemSlot"
 	TypeLease                    = "Lease"
+	TypeLeaseMember              = "LeaseMember"
 	TypeLibraryGroup             = "LibraryGroup"
 	TypeLibraryGroupMember       = "LibraryGroupMember"
 	TypeLibraryScan              = "LibraryScan"
@@ -38747,22 +38749,24 @@ func (m *ItemSlotMutation) ResetEdge(name string) error {
 // LeaseMutation represents an operation that mutates the Lease nodes in the graph.
 type LeaseMutation struct {
 	config
-	op                Op
-	typ               string
-	id                *string
-	holder_node       *string
-	token             *int64
-	addtoken          *int64
-	acquired_at_ms    *int64
-	addacquired_at_ms *int64
-	renewed_at_ms     *int64
-	addrenewed_at_ms  *int64
-	expires_at_ms     *int64
-	addexpires_at_ms  *int64
-	clearedFields     map[string]struct{}
-	done              bool
-	oldValue          func(context.Context) (*Lease, error)
-	predicates        []predicate.Lease
+	op                 Op
+	typ                string
+	id                 *string
+	holder_node        *string
+	token              *int64
+	addtoken           *int64
+	acquired_at_ms     *int64
+	addacquired_at_ms  *int64
+	renewed_at_ms      *int64
+	addrenewed_at_ms   *int64
+	expires_at_ms      *int64
+	addexpires_at_ms   *int64
+	wanted_until_ms    *int64
+	addwanted_until_ms *int64
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*Lease, error)
+	predicates         []predicate.Lease
 }
 
 var _ ent.Mutation = (*LeaseMutation)(nil)
@@ -39129,6 +39133,62 @@ func (m *LeaseMutation) ResetExpiresAtMs() {
 	m.addexpires_at_ms = nil
 }
 
+// SetWantedUntilMs sets the "wanted_until_ms" field.
+func (m *LeaseMutation) SetWantedUntilMs(i int64) {
+	m.wanted_until_ms = &i
+	m.addwanted_until_ms = nil
+}
+
+// WantedUntilMs returns the value of the "wanted_until_ms" field in the mutation.
+func (m *LeaseMutation) WantedUntilMs() (r int64, exists bool) {
+	v := m.wanted_until_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWantedUntilMs returns the old "wanted_until_ms" field's value of the Lease entity.
+// If the Lease object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMutation) OldWantedUntilMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWantedUntilMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWantedUntilMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWantedUntilMs: %w", err)
+	}
+	return oldValue.WantedUntilMs, nil
+}
+
+// AddWantedUntilMs adds i to the "wanted_until_ms" field.
+func (m *LeaseMutation) AddWantedUntilMs(i int64) {
+	if m.addwanted_until_ms != nil {
+		*m.addwanted_until_ms += i
+	} else {
+		m.addwanted_until_ms = &i
+	}
+}
+
+// AddedWantedUntilMs returns the value that was added to the "wanted_until_ms" field in this mutation.
+func (m *LeaseMutation) AddedWantedUntilMs() (r int64, exists bool) {
+	v := m.addwanted_until_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetWantedUntilMs resets all changes to the "wanted_until_ms" field.
+func (m *LeaseMutation) ResetWantedUntilMs() {
+	m.wanted_until_ms = nil
+	m.addwanted_until_ms = nil
+}
+
 // Where appends a list predicates to the LeaseMutation builder.
 func (m *LeaseMutation) Where(ps ...predicate.Lease) {
 	m.predicates = append(m.predicates, ps...)
@@ -39163,7 +39223,7 @@ func (m *LeaseMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *LeaseMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.holder_node != nil {
 		fields = append(fields, lease.FieldHolderNode)
 	}
@@ -39178,6 +39238,9 @@ func (m *LeaseMutation) Fields() []string {
 	}
 	if m.expires_at_ms != nil {
 		fields = append(fields, lease.FieldExpiresAtMs)
+	}
+	if m.wanted_until_ms != nil {
+		fields = append(fields, lease.FieldWantedUntilMs)
 	}
 	return fields
 }
@@ -39197,6 +39260,8 @@ func (m *LeaseMutation) Field(name string) (ent.Value, bool) {
 		return m.RenewedAtMs()
 	case lease.FieldExpiresAtMs:
 		return m.ExpiresAtMs()
+	case lease.FieldWantedUntilMs:
+		return m.WantedUntilMs()
 	}
 	return nil, false
 }
@@ -39216,6 +39281,8 @@ func (m *LeaseMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldRenewedAtMs(ctx)
 	case lease.FieldExpiresAtMs:
 		return m.OldExpiresAtMs(ctx)
+	case lease.FieldWantedUntilMs:
+		return m.OldWantedUntilMs(ctx)
 	}
 	return nil, fmt.Errorf("unknown Lease field %s", name)
 }
@@ -39260,6 +39327,13 @@ func (m *LeaseMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetExpiresAtMs(v)
 		return nil
+	case lease.FieldWantedUntilMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWantedUntilMs(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Lease field %s", name)
 }
@@ -39280,6 +39354,9 @@ func (m *LeaseMutation) AddedFields() []string {
 	if m.addexpires_at_ms != nil {
 		fields = append(fields, lease.FieldExpiresAtMs)
 	}
+	if m.addwanted_until_ms != nil {
+		fields = append(fields, lease.FieldWantedUntilMs)
+	}
 	return fields
 }
 
@@ -39296,6 +39373,8 @@ func (m *LeaseMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedRenewedAtMs()
 	case lease.FieldExpiresAtMs:
 		return m.AddedExpiresAtMs()
+	case lease.FieldWantedUntilMs:
+		return m.AddedWantedUntilMs()
 	}
 	return nil, false
 }
@@ -39332,6 +39411,13 @@ func (m *LeaseMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddExpiresAtMs(v)
+		return nil
+	case lease.FieldWantedUntilMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWantedUntilMs(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Lease numeric field %s", name)
@@ -39374,6 +39460,9 @@ func (m *LeaseMutation) ResetField(name string) error {
 		return nil
 	case lease.FieldExpiresAtMs:
 		m.ResetExpiresAtMs()
+		return nil
+	case lease.FieldWantedUntilMs:
+		m.ResetWantedUntilMs()
 		return nil
 	}
 	return fmt.Errorf("unknown Lease field %s", name)
@@ -39425,6 +39514,482 @@ func (m *LeaseMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *LeaseMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Lease edge %s", name)
+}
+
+// LeaseMemberMutation represents an operation that mutates the LeaseMember nodes in the graph.
+type LeaseMemberMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	pool               *string
+	node_id            *string
+	heartbeat_at_ms    *int64
+	addheartbeat_at_ms *int64
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*LeaseMember, error)
+	predicates         []predicate.LeaseMember
+}
+
+var _ ent.Mutation = (*LeaseMemberMutation)(nil)
+
+// leasememberOption allows management of the mutation configuration using functional options.
+type leasememberOption func(*LeaseMemberMutation)
+
+// newLeaseMemberMutation creates new mutation for the LeaseMember entity.
+func newLeaseMemberMutation(c config, op Op, opts ...leasememberOption) *LeaseMemberMutation {
+	m := &LeaseMemberMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLeaseMember,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLeaseMemberID sets the ID field of the mutation.
+func withLeaseMemberID(id string) leasememberOption {
+	return func(m *LeaseMemberMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LeaseMember
+		)
+		m.oldValue = func(ctx context.Context) (*LeaseMember, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LeaseMember.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLeaseMember sets the old LeaseMember of the mutation.
+func withLeaseMember(node *LeaseMember) leasememberOption {
+	return func(m *LeaseMemberMutation) {
+		m.oldValue = func(context.Context) (*LeaseMember, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LeaseMemberMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LeaseMemberMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LeaseMember entities.
+func (m *LeaseMemberMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LeaseMemberMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LeaseMemberMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LeaseMember.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPool sets the "pool" field.
+func (m *LeaseMemberMutation) SetPool(s string) {
+	m.pool = &s
+}
+
+// Pool returns the value of the "pool" field in the mutation.
+func (m *LeaseMemberMutation) Pool() (r string, exists bool) {
+	v := m.pool
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPool returns the old "pool" field's value of the LeaseMember entity.
+// If the LeaseMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMemberMutation) OldPool(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPool is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPool requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPool: %w", err)
+	}
+	return oldValue.Pool, nil
+}
+
+// ResetPool resets all changes to the "pool" field.
+func (m *LeaseMemberMutation) ResetPool() {
+	m.pool = nil
+}
+
+// SetNodeID sets the "node_id" field.
+func (m *LeaseMemberMutation) SetNodeID(s string) {
+	m.node_id = &s
+}
+
+// NodeID returns the value of the "node_id" field in the mutation.
+func (m *LeaseMemberMutation) NodeID() (r string, exists bool) {
+	v := m.node_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNodeID returns the old "node_id" field's value of the LeaseMember entity.
+// If the LeaseMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMemberMutation) OldNodeID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNodeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNodeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNodeID: %w", err)
+	}
+	return oldValue.NodeID, nil
+}
+
+// ResetNodeID resets all changes to the "node_id" field.
+func (m *LeaseMemberMutation) ResetNodeID() {
+	m.node_id = nil
+}
+
+// SetHeartbeatAtMs sets the "heartbeat_at_ms" field.
+func (m *LeaseMemberMutation) SetHeartbeatAtMs(i int64) {
+	m.heartbeat_at_ms = &i
+	m.addheartbeat_at_ms = nil
+}
+
+// HeartbeatAtMs returns the value of the "heartbeat_at_ms" field in the mutation.
+func (m *LeaseMemberMutation) HeartbeatAtMs() (r int64, exists bool) {
+	v := m.heartbeat_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeartbeatAtMs returns the old "heartbeat_at_ms" field's value of the LeaseMember entity.
+// If the LeaseMember object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LeaseMemberMutation) OldHeartbeatAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeartbeatAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeartbeatAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeartbeatAtMs: %w", err)
+	}
+	return oldValue.HeartbeatAtMs, nil
+}
+
+// AddHeartbeatAtMs adds i to the "heartbeat_at_ms" field.
+func (m *LeaseMemberMutation) AddHeartbeatAtMs(i int64) {
+	if m.addheartbeat_at_ms != nil {
+		*m.addheartbeat_at_ms += i
+	} else {
+		m.addheartbeat_at_ms = &i
+	}
+}
+
+// AddedHeartbeatAtMs returns the value that was added to the "heartbeat_at_ms" field in this mutation.
+func (m *LeaseMemberMutation) AddedHeartbeatAtMs() (r int64, exists bool) {
+	v := m.addheartbeat_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHeartbeatAtMs resets all changes to the "heartbeat_at_ms" field.
+func (m *LeaseMemberMutation) ResetHeartbeatAtMs() {
+	m.heartbeat_at_ms = nil
+	m.addheartbeat_at_ms = nil
+}
+
+// Where appends a list predicates to the LeaseMemberMutation builder.
+func (m *LeaseMemberMutation) Where(ps ...predicate.LeaseMember) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LeaseMemberMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LeaseMemberMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LeaseMember, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LeaseMemberMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LeaseMemberMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LeaseMember).
+func (m *LeaseMemberMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LeaseMemberMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.pool != nil {
+		fields = append(fields, leasemember.FieldPool)
+	}
+	if m.node_id != nil {
+		fields = append(fields, leasemember.FieldNodeID)
+	}
+	if m.heartbeat_at_ms != nil {
+		fields = append(fields, leasemember.FieldHeartbeatAtMs)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LeaseMemberMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case leasemember.FieldPool:
+		return m.Pool()
+	case leasemember.FieldNodeID:
+		return m.NodeID()
+	case leasemember.FieldHeartbeatAtMs:
+		return m.HeartbeatAtMs()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LeaseMemberMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case leasemember.FieldPool:
+		return m.OldPool(ctx)
+	case leasemember.FieldNodeID:
+		return m.OldNodeID(ctx)
+	case leasemember.FieldHeartbeatAtMs:
+		return m.OldHeartbeatAtMs(ctx)
+	}
+	return nil, fmt.Errorf("unknown LeaseMember field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LeaseMemberMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case leasemember.FieldPool:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPool(v)
+		return nil
+	case leasemember.FieldNodeID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNodeID(v)
+		return nil
+	case leasemember.FieldHeartbeatAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeartbeatAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LeaseMember field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LeaseMemberMutation) AddedFields() []string {
+	var fields []string
+	if m.addheartbeat_at_ms != nil {
+		fields = append(fields, leasemember.FieldHeartbeatAtMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LeaseMemberMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case leasemember.FieldHeartbeatAtMs:
+		return m.AddedHeartbeatAtMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LeaseMemberMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case leasemember.FieldHeartbeatAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHeartbeatAtMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LeaseMember numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LeaseMemberMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LeaseMemberMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LeaseMemberMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown LeaseMember nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LeaseMemberMutation) ResetField(name string) error {
+	switch name {
+	case leasemember.FieldPool:
+		m.ResetPool()
+		return nil
+	case leasemember.FieldNodeID:
+		m.ResetNodeID()
+		return nil
+	case leasemember.FieldHeartbeatAtMs:
+		m.ResetHeartbeatAtMs()
+		return nil
+	}
+	return fmt.Errorf("unknown LeaseMember field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LeaseMemberMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LeaseMemberMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LeaseMemberMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LeaseMemberMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LeaseMemberMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LeaseMemberMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LeaseMemberMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown LeaseMember unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LeaseMemberMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown LeaseMember edge %s", name)
 }
 
 // LibraryGroupMutation represents an operation that mutates the LibraryGroup nodes in the graph.

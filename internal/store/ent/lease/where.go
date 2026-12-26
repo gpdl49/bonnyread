@@ -87,6 +87,11 @@ func ExpiresAtMs(v int64) predicate.Lease {
 	return predicate.Lease(sql.FieldEQ(FieldExpiresAtMs, v))
 }
 
+// WantedUntilMs applies equality check predicate on the "wanted_until_ms" field. It's identical to WantedUntilMsEQ.
+func WantedUntilMs(v int64) predicate.Lease {
+	return predicate.Lease(sql.FieldEQ(FieldWantedUntilMs, v))
+}
+
 // HolderNodeEQ applies the EQ predicate on the "holder_node" field.
 func HolderNodeEQ(v string) predicate.Lease {
 	return predicate.Lease(sql.FieldEQ(FieldHolderNode, v))
@@ -310,6 +315,46 @@ func ExpiresAtMsLT(v int64) predicate.Lease {
 // ExpiresAtMsLTE applies the LTE predicate on the "expires_at_ms" field.
 func ExpiresAtMsLTE(v int64) predicate.Lease {
 	return predicate.Lease(sql.FieldLTE(FieldExpiresAtMs, v))
+}
+
+// WantedUntilMsEQ applies the EQ predicate on the "wanted_until_ms" field.
+func WantedUntilMsEQ(v int64) predicate.Lease {
+	return predicate.Lease(sql.FieldEQ(FieldWantedUntilMs, v))
+}
+
+// WantedUntilMsNEQ applies the NEQ predicate on the "wanted_until_ms" field.
+func WantedUntilMsNEQ(v int64) predicate.Lease {
+	return predicate.Lease(sql.FieldNEQ(FieldWantedUntilMs, v))
+}
+
+// WantedUntilMsIn applies the In predicate on the "wanted_until_ms" field.
+func WantedUntilMsIn(vs ...int64) predicate.Lease {
+	return predicate.Lease(sql.FieldIn(FieldWantedUntilMs, vs...))
+}
+
+// WantedUntilMsNotIn applies the NotIn predicate on the "wanted_until_ms" field.
+func WantedUntilMsNotIn(vs ...int64) predicate.Lease {
+	return predicate.Lease(sql.FieldNotIn(FieldWantedUntilMs, vs...))
+}
+
+// WantedUntilMsGT applies the GT predicate on the "wanted_until_ms" field.
+func WantedUntilMsGT(v int64) predicate.Lease {
+	return predicate.Lease(sql.FieldGT(FieldWantedUntilMs, v))
+}
+
+// WantedUntilMsGTE applies the GTE predicate on the "wanted_until_ms" field.
+func WantedUntilMsGTE(v int64) predicate.Lease {
+	return predicate.Lease(sql.FieldGTE(FieldWantedUntilMs, v))
+}
+
+// WantedUntilMsLT applies the LT predicate on the "wanted_until_ms" field.
+func WantedUntilMsLT(v int64) predicate.Lease {
+	return predicate.Lease(sql.FieldLT(FieldWantedUntilMs, v))
+}
+
+// WantedUntilMsLTE applies the LTE predicate on the "wanted_until_ms" field.
+func WantedUntilMsLTE(v int64) predicate.Lease {
+	return predicate.Lease(sql.FieldLTE(FieldWantedUntilMs, v))
 }
 
 // And groups predicates with the AND operator between them.

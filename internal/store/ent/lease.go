@@ -25,8 +25,10 @@ type Lease struct {
 	// RenewedAtMs holds the value of the "renewed_at_ms" field.
 	RenewedAtMs int64 `json:"renewed_at_ms,omitempty"`
 	// ExpiresAtMs holds the value of the "expires_at_ms" field.
-	ExpiresAtMs  int64 `json:"expires_at_ms,omitempty"`
-	selectValues sql.SelectValues
+	ExpiresAtMs int64 `json:"expires_at_ms,omitempty"`
+	// WantedUntilMs holds the value of the "wanted_until_ms" field.
+	WantedUntilMs int64 `json:"wanted_until_ms,omitempty"`
+	selectValues  sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -34,7 +36,7 @@ func (*Lease) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case lease.FieldToken, lease.FieldAcquiredAtMs, lease.FieldRenewedAtMs, lease.FieldExpiresAtMs:
+		case lease.FieldToken, lease.FieldAcquiredAtMs, lease.FieldRenewedAtMs, lease.FieldExpiresAtMs, lease.FieldWantedUntilMs:
 			values[i] = new(sql.NullInt64)
 		case lease.FieldID, lease.FieldHolderNode:
 			values[i] = new(sql.NullString)
@@ -89,6 +91,12 @@ func (_m *Lease) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ExpiresAtMs = value.Int64
 			}
+		case lease.FieldWantedUntilMs:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field wanted_until_ms", values[i])
+			} else if value.Valid {
+				_m.WantedUntilMs = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -139,6 +147,9 @@ func (_m *Lease) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("expires_at_ms=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ExpiresAtMs))
+	builder.WriteString(", ")
+	builder.WriteString("wanted_until_ms=")
+	builder.WriteString(fmt.Sprintf("%v", _m.WantedUntilMs))
 	builder.WriteByte(')')
 	return builder.String()
 }

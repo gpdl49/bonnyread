@@ -1,4 +1,4 @@
-h1:sCEL+VJNE6cL6DV/A3hA8NFixwaGs3P92iY5JngHfuc=
+h1:HRY9ppGMUECJ+2M0uEAKOCf/JpuYQ+zhEOKAB+jWFM8=
 20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
 20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
 20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
@@ -39,3 +39,4 @@ h1:sCEL+VJNE6cL6DV/A3hA8NFixwaGs3P92iY5JngHfuc=
 20261226120000_movie_catalog_files.sql h1:U6lFjtqJVMYmuANfp/WZOJAOO4o3ZO1abFYIoUZzx6s=
 20261226200001_change_log_cursor.sql h1:RUOIjv6r+7BYWQzWQ4Djh+iMMZpdvQSyYE3XImoKyFs=
 20261226200002_node_registry.sql h1:vrgGkcZMC9JTSCvuNGPClUhpQXxyJ1p/Rva9pCT+qso=
+20261226200003_lease_pools.sql h1:cms3Ogj8BJSMyF2is/6HADMYWGaLqZtoOsOCduZiM0s=

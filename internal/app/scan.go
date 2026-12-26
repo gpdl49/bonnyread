@@ -107,7 +107,7 @@ func (app *App) addScanWorkers(workers *river.Workers, nodeID string) {
 	}
 	service := &scanService{suppressor: &libraryscan.Suppressor{}, prober: libraryscan.FindFFprobe()}
 	service.leases = &libraryscan.Leases{
-		DB: app.store.State.DB, Node: nodeID, TTL: scanLeaseTTL, BalanceWatchers: app.store.IsPostgres(),
+		DB: app.store.State.DB, Node: nodeID, TTL: scanLeaseTTL, Pool: libraryscan.LeasePool,
 	}
 	service.supervisor = &libraryscan.Supervisor{
 		Leases: service.leases, Follow: scanLeaseFollow, Debounce: scanDebounce, Suppressor: service.suppressor,

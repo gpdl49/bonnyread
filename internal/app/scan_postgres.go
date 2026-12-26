@@ -33,16 +33,9 @@ func (app *App) runPostgresWatchers(ctx context.Context, done chan<- struct{}) {
 		leave, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := service.leases.Leave(leave); err != nil {
-			slog.Warn("Could not deregister watcher node", "error", err)
+			slog.Warn("Could not leave the watcher lease pool", "error", err)
 		}
 	}()
-	heartbeat := func() {
-		call, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		if err := service.leases.Heartbeat(call); err != nil && ctx.Err() == nil {
-			slog.Warn("Could not refresh watcher node heartbeat", "error", err)
-		}
-	}
 	refresh := func() {
 		call, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
@@ -50,18 +43,13 @@ func (app *App) runPostgresWatchers(ctx context.Context, done chan<- struct{}) {
 			slog.Warn("Could not refresh library watchers", "error", err)
 		}
 	}
-	heartbeat()
 	refresh()
-	heartbeats := time.NewTicker(5 * time.Second)
-	defer heartbeats.Stop()
 	poll := time.NewTicker(scanScheduleInterval)
 	defer poll.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-heartbeats.C:
-			heartbeat()
 		case <-rootsChanged:
 			refresh()
 		case <-poll.C:

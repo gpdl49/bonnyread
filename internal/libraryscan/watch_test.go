@@ -3,19 +3,14 @@ package libraryscan
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
-
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 func TestContainer(t *testing.T) {
@@ -182,135 +177,10 @@ func leaseDB(t *testing.T) (*sql.DB, *sql.DB) {
 		return db
 	}
 	a, b := open(), open()
-	if _, err := a.Exec("CREATE TABLE `leases` (`id` text NOT NULL, `holder_node` text NOT NULL DEFAULT (''), `token` integer NOT NULL DEFAULT (0), `acquired_at_ms` integer NOT NULL DEFAULT (0), `renewed_at_ms` integer NOT NULL DEFAULT (0), `expires_at_ms` integer NOT NULL DEFAULT (0), PRIMARY KEY (`id`))"); err != nil {
+	if _, err := a.Exec("CREATE TABLE `leases` (`id` text NOT NULL, `holder_node` text NOT NULL DEFAULT (''), `token` integer NOT NULL DEFAULT (0), `acquired_at_ms` integer NOT NULL DEFAULT (0), `renewed_at_ms` integer NOT NULL DEFAULT (0), `expires_at_ms` integer NOT NULL DEFAULT (0), `wanted_until_ms` integer NOT NULL DEFAULT (0), PRIMARY KEY (`id`))"); err != nil {
 		t.Fatal(err)
 	}
 	return a, b
-}
-
-func TestLeaseProtocol(t *testing.T) {
-	t.Run("sqlite", func(t *testing.T) {
-		dir := t.TempDir()
-		catalog, err := store.OpenConfigured(t.Context(), dir, store.DatabaseConfig{}, store.BackupOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = catalog.Close() })
-		checkLeaseProtocol(t, catalog.State.DB, storetest.SQLitePeer(t, dir), false)
-	})
-	t.Run("postgres", func(t *testing.T) {
-		database := store.PostgreSQL(storetest.PostgresDSN(t))
-		open := func() *sql.DB {
-			t.Helper()
-			catalog, err := store.OpenConfigured(t.Context(), t.TempDir(), database, store.BackupOptions{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = catalog.Close() })
-			return catalog.State.DB
-		}
-		checkLeaseProtocol(t, open(), open(), true)
-	})
-}
-
-func checkLeaseProtocol(t *testing.T, dbA, dbB *sql.DB, postgres bool) {
-	now := time.UnixMilli(1_000_000)
-	clock := func() time.Time { return now }
-	a := &Leases{DB: dbA, Node: "a", TTL: 15 * time.Second, Now: clock}
-	b := &Leases{DB: dbB, Node: "b", TTL: 15 * time.Second, Now: clock}
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-
-	// Both holders contend for a fresh lease through independent connections.
-	type outcome struct {
-		node  string
-		lease Lease
-		ok    bool
-		err   error
-	}
-	start := make(chan struct{})
-	results := make(chan outcome, 2)
-	for _, holder := range []*Leases{a, b} {
-		go func() {
-			<-start
-			lease, ok, err := holder.Acquire(ctx, "watch:contended")
-			results <- outcome{holder.Node, lease, ok, err}
-		}()
-	}
-	close(start)
-	left, right := <-results, <-results
-	if !left.ok {
-		left, right = right, left
-	}
-	if left.err != nil || right.err != nil || !left.ok || right.ok || left.lease.Token != 1 {
-		t.Fatalf("contended acquire: %+v, %+v", left, right)
-	}
-	if node, live, err := b.Holder(ctx, left.lease.Name); err != nil || !live || node != left.node {
-		t.Fatalf("contended holder = %s, %t, %v; want %s", node, live, err, left.node)
-	}
-
-	first, ok, err := a.Acquire(ctx, "watch:r1")
-	if err != nil || !ok || first.Token != 1 {
-		t.Fatalf("a acquire = %+v %v %v", first, ok, err)
-	}
-	if _, ok, err := b.Acquire(ctx, "watch:r1"); err != nil || ok {
-		t.Fatalf("b took a held lease: %v %v", ok, err)
-	}
-	if node, live, err := b.Holder(ctx, "watch:r1"); err != nil || node != "a" || !live {
-		t.Fatalf("holder = %s %v %v", node, live, err)
-	}
-	now = now.Add(10 * time.Second)
-	if ok, err := a.Renew(ctx, first); err != nil || !ok {
-		t.Fatalf("renew = %v %v", ok, err)
-	}
-	now = now.Add(14 * time.Second)
-	if _, ok, err := b.Acquire(ctx, "watch:r1"); err != nil || ok {
-		t.Fatalf("b acquire against renewed lease = %v, %v", ok, err)
-	}
-	// a stops renewing: b takes the expired lease with a new token, a's
-	// renewal and fenced writes fail.
-	now = now.Add(2 * time.Second)
-	if postgres {
-		// PostgreSQL deliberately ignores the caller's injected clock.
-		if _, err := dbA.ExecContext(ctx, "UPDATE leases SET expires_at_ms = 0 WHERE id = 'watch:r1'"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	second, ok, err := b.Acquire(ctx, "watch:r1")
-	if err != nil || !ok || second.Token != 2 {
-		t.Fatalf("b acquire = %+v %v %v", second, ok, err)
-	}
-	if ok, err := a.Renew(ctx, first); err != nil || ok {
-		t.Fatalf("stale renew succeeded: %v %v", ok, err)
-	}
-	fence := func(db *sql.DB, lease Lease) error {
-		tx, err := db.BeginTx(ctx, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer tx.Rollback()
-		return Fence(ctx, tx, lease, postgres)
-	}
-	if err := fence(dbA, first); !errors.Is(err, ErrLeaseLost) {
-		t.Fatalf("stale fence = %v", err)
-	}
-	if err := a.Release(ctx, first); err != nil {
-		t.Fatal(err)
-	}
-	if node, live, err := a.Holder(ctx, second.Name); err != nil || !live || node != b.Node {
-		t.Fatalf("stale release affected current holder: %s, %t, %v", node, live, err)
-	}
-	if err := fence(dbB, second); err != nil {
-		t.Fatalf("current fence = %v", err)
-	}
-	// Release frees the lease at once.
-	if err := b.Release(ctx, second); err != nil {
-		t.Fatal(err)
-	}
-	third, ok, err := a.Acquire(ctx, "watch:r1")
-	if err != nil || !ok || third.Token != 3 {
-		t.Fatalf("reacquire = %+v %v %v", third, ok, err)
-	}
 }
 
 // Two supervisors on one database: only one watches a root, and when it
@@ -322,13 +192,10 @@ func TestSupervisorLeaseHandover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	const ttl = 3 * time.Second
-	var clock atomic.Int64
-	clock.Store(time.Unix(1000, 0).UnixMilli())
-	now := func() time.Time { return time.UnixMilli(clock.Load()) }
 	type acquired struct {
 		node  string
 		token int64
@@ -337,7 +204,7 @@ func TestSupervisorLeaseHandover(t *testing.T) {
 	scheduled := make(chan acquired, 8)
 	supervisor := func(db *sql.DB, node string) *Supervisor {
 		return &Supervisor{
-			Leases: &Leases{DB: db, Node: node, TTL: ttl, Now: now}, Follow: 50 * time.Millisecond,
+			Leases: &Leases{DB: db, Node: node, TTL: ttl}, Follow: 50 * time.Millisecond,
 			Debounce: 100 * time.Millisecond,
 			Acquired: func(ctx context.Context, _ WatchRoot, lease Lease) {
 				select {
@@ -399,34 +266,34 @@ func TestSupervisorLeaseHandover(t *testing.T) {
 	b.Sync(ctx, roots)
 	defer b.Stop()
 
-	// Move past the original expiry and keep the same owner and token for
-	// several logical TTLs. Wait for each renewal to commit before advancing
-	// the SQLite clock, so a delayed test goroutine cannot expire the lease.
+	// Keep the same owner and token across several renewals, past the
+	// original expiry on the database clock.
 	poll := time.NewTicker(25 * time.Millisecond)
 	defer poll.Stop()
-	for range 4 {
-		step := clock.Add((2 * ttl / 3).Milliseconds())
-		for {
-			var holder acquired
-			var renewed int64
-			err := dbA.QueryRowContext(ctx, "SELECT holder_node, token, renewed_at_ms FROM leases WHERE id = ?", LeaseName("r1")).
-				Scan(&holder.node, &holder.token, &renewed)
-			if err != nil {
-				t.Fatal(err)
+	var last int64
+	for renewals := 0; renewals < 4; {
+		var holder acquired
+		var renewed int64
+		err := dbA.QueryRowContext(ctx, "SELECT holder_node, token, renewed_at_ms FROM leases WHERE id = ?", LeaseName("r1")).
+			Scan(&holder.node, &holder.token, &renewed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if holder != first {
+			t.Fatalf("holder changed during renewal: %+v, want %+v", holder, first)
+		}
+		if renewed != last {
+			if last != 0 {
+				renewals++
 			}
-			if holder != first {
-				t.Fatalf("holder changed during renewal: %+v, want %+v", holder, first)
-			}
-			if renewed == step {
-				break
-			}
-			select {
-			case other := <-acquisitions:
-				t.Fatalf("second holder while held: %+v", other)
-			case <-poll.C:
-			case <-ctx.Done():
-				t.Fatalf("waiting for renewal: %v", ctx.Err())
-			}
+			last = renewed
+		}
+		select {
+		case other := <-acquisitions:
+			t.Fatalf("second holder while held: %+v", other)
+		case <-poll.C:
+		case <-ctx.Done():
+			t.Fatalf("waiting for renewal: %v", ctx.Err())
 		}
 	}
 	expectSchedule(first)

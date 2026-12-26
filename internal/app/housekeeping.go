@@ -7,6 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/lease"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -49,6 +50,12 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	}
 	if err := register("platform.stale_nodes", time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		deleted, err := node.PruneStale(ctx, db.State.DB, 24*time.Hour)
+		return housekeeping.Result{Deleted: int(deleted)}, err
+	}); err != nil {
+		return nil, err
+	}
+	if err := register("platform.expired_leases", time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		deleted, err := lease.PruneExpired(ctx, db.State.DB, 24*time.Hour)
 		return housekeeping.Result{Deleted: int(deleted)}, err
 	}); err != nil {
 		return nil, err
