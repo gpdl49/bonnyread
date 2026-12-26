@@ -285,6 +285,11 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 			return PcdPullResult{}, err
 		}
 		if patched || referenced {
+			// PRF-047: the last effective doc becomes a local create.
+			row.Origin, row.UpstreamPresent, row.Revision = pcdentity.OriginDetached, false, row.Revision+1
+			if err := tx.refreshDetachedPcdEntity(ctx, database, row); err != nil {
+				return PcdPullResult{}, err
+			}
 			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeDetached,
 				Detail: map[string]any{"kind": string(key.kind), "name": key.name, "patched": patched, "referenced": referenced}}); err != nil {
 				return PcdPullResult{}, err
@@ -441,9 +446,10 @@ func (tx *Tx) applyPcdDoc(ctx context.Context, database *ent.PcdDatabase, row *e
 	if err != nil {
 		return err
 	}
-	if row.Origin == pcdentity.OriginLocal {
-		// A local entity of the same name (PRF-041 duplicate_key), or a
-		// published draft coming back (PRF-061).
+	if row.Origin == pcdentity.OriginLocal || row.Origin == pcdentity.OriginDetached {
+		// A local entity of the same name (PRF-041 duplicate_key), a
+		// published draft coming back (PRF-061), or a re-add of a detached
+		// entity (PRF-048), which holds its doc as a local create.
 		rows, err := tx.Catalog.PcdPatch.Query().Where(pcdpatch.EntityID(row.ID)).All(ctx)
 		if err != nil {
 			return err

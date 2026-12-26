@@ -323,7 +323,7 @@
                       <div class="record-top">
                         <strong>{summary.name}</strong>
                         <span class="subtle">{aggregateLabel(summary.kind)} · {summary.origin}{summary.upstreamPresent ? '' : ' · removed upstream'}</span>
-                        {#if summary.origin === 'upstream' && summary.upstreamPresent}
+                        {#if summary.origin === 'detached' || (summary.origin === 'upstream' && summary.upstreamPresent)}
                           <button class="button secondary" type="button" disabled={busy} onclick={() => pcd.openEntity(summary.id)}>
                             Review<span class="visually-hidden"> {summary.name}</span>
                           </button>

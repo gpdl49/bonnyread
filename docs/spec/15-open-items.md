@@ -112,7 +112,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-130 | Movie availability delay scope | Global setting, default 0 days |
 | OPN-131 | TMDb TV fallback episode-order mapping layer | Needed only if TVDB OSS tier refused; design open |
 | OPN-132 | TMDb purge scope for titles and dates | Keep titles, original title, year, release dates |
-| OPN-133 | Extension schema repository, naming and licence | PCD-style additive repo with `bx_` prefix; location, name, licence open |
+| OPN-133 | Extension schema repository, naming and licence | Closed 2026-12-26: `gpdl49/bonnyread-pcd`, MIT licence; PCD-style additive repo with `bx_` prefix (user decision) |
 | OPN-134 | Portable references in publishable autograb rules | Client binding and exec/webhook conditions local-only; indexers by tag or definition id |
 | OPN-135 | Bootstrap config file format and location | TOML at `<DATA_DIR>/config.toml`, `--config` override |
 | OPN-136 | Notification template language | Closed 2026-12-16: logic-less Mustache; email is the first destination after webhooks (D26) |
@@ -126,7 +126,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-202 | Plug-in archive helper limits and captcha solver configuration | 50 MiB uncompressed, 1,000 entries; captcha solver as a platform entity |
 | OPN-203 | Owner and schema of the shared item history | One `History` table owned by `02-domain-model.md` |
 | OPN-204 | "Why not grabbed" API shape | `GET /api/v1/items/{id}/slots/{slotId}/decisions` |
-| OPN-205 | Profile permission names vs the IAM vocabulary | Map to `profile:read`, `profile:update`, `profile:execute:publish`, `profile:manage` |
+| OPN-205 | Profile permission names vs the IAM vocabulary | Closed 2026-12-26: `profile:read`, `profile:update`, `profile:execute:publish`, `profile:manage`; Manager administers databases via IAM-071 `profile:*` (user decision) |
 | OPN-206 | API id format vs int64 table keys | Opaque string ids in the API; tables keep their key types |
 | OPN-207 | `grabbable` predicate | `monitored(i,s)`, ignoring `released`, `include_specials` and `search_hold` |
 | OPN-208 | Event naming: Go type names vs notifiable ids | CamelCase Go types; dotted lowercase notifiable ids mapped per area |
@@ -511,7 +511,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/profiles.md §3.4.4, §6.2 Q1.
 - Used by: 07-profiles.md.
 
-**OPN-057** (MUST) PCD publishing workflow. Publishing a database pushes directly to the configured branch. A "push to a new branch and open a pull request" flow (needing a GitHub/GitLab/Gitea API) is later. **Direct push implemented 2026-12-26:** `POST /api/v1/profile-databases/{id}/publish` queues a `pcd_publish` job (one per database) that pulls first if the head moved, emits one op file, checks it by replay, pushes with the D28 outcome classification (`internal/pcd/push.go`) and pulls the new commit. `publish-repository` publishes the Local database to an empty repository (PRF-063). Until OPN-205 is decided, drafts and publishing use its proposed `profile:execute:publish` facet and the first publish and the `writable` setting use `profile:manage`. The `profile.publish_failed` notification (PRF-109) is not wired yet: a failed or unknown publish records a `publish_failed` event and logs an error.
+**OPN-057** (MUST) PCD publishing workflow. Publishing a database pushes directly to the configured branch. A "push to a new branch and open a pull request" flow (needing a GitHub/GitLab/Gitea API) is later. **Direct push implemented 2026-12-26:** `POST /api/v1/profile-databases/{id}/publish` queues a `pcd_publish` job (one per database) that pulls first if the head moved, emits one op file, checks it by replay, pushes with the D28 outcome classification (`internal/pcd/push.go`) and pulls the new commit. `publish-repository` publishes the Local database to an empty repository (PRF-063). Drafts and publishing use OPN-205's (now confirmed) `profile:execute:publish` facet and the first publish and the `writable` setting use `profile:manage`. The `profile.publish_failed` notification (PRF-109) is not wired yet: a failed or unknown publish records a `publish_failed` event and logs an error.
 - Question: direct push only, or also a PR flow?
 - Phase: P1 (direct push); PR flow later.
 - Source: design/profiles.md §3.5.3, §6.2 Q2.
@@ -833,6 +833,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 #### 10.8 Profiles
 
 **OPN-133** (MUST) Extension schema repository, naming and licence. The bonnyread extension schema is a PCD-style, semver-tagged schema repository, applied after the upstream schema as a second `pcd.json` dependency, strictly additive, with `bx_` table prefixes. Its repository location, name and licence are not yet chosen.
+- **Closed 2026-12-26 (user decision):** the repository is `gpdl49/bonnyread-pcd`, under the MIT licence. It stays private until the user approves publishing it.
 - Question: where does the repository live, what is it called, and under which licence?
 - Phase: P1.
 - Source: PRF-067 (D20; design/profiles.md §6.1 issue 1).
@@ -972,6 +973,7 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 - Used by: 04-evaluation.md, 11-api-and-clients.md.
 
 **OPN-205** (MUST) Profile permission names vs the IAM vocabulary. `07-profiles.md` PRF-108 names `profiles:read`, `profiles:write`, `profiles:author` and `profiles:admin`, and PRF-036/PRF-068 use them; `10-identity-and-access.md` IAM-061/IAM-062 fixes the resource `profile` and the actions `read|create|update|delete|execute|approve|manage`, and forbids other files to add actions. Proposed default: `profiles:read` → `profile:read`; `profiles:write` → `profile:update` (local layer, conflict resolution); `profiles:author` → `profile:execute:publish` (a new facet for drafts and publishing); `profiles:admin` → `profile:manage` (link, unlink, credentials, strategy, policy, priority, extension dependency). IAM-071's `profile:*` row for Manager then grants database administration too, which should be confirmed.
+- **Closed 2026-12-26 (user decision):** confirmed as proposed, including the Manager's database administration through IAM-071's `profile:*`.
 - Positions: map onto IAM's actions with one new facet (proposed) versus adding `author`/`admin` actions to IAM-061 (contradicts its closed action list).
 - Phase: P1.
 - Source: PRF-036, PRF-068, PRF-107, PRF-108; IAM-061, IAM-062, IAM-071.

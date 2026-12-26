@@ -137,6 +137,25 @@ func TestPcdPullLifecycle(t *testing.T) {
 		if k := s.Catalog.PcdEntity.GetX(ctx, ids["Kept"]); k.UpstreamPresent || k.Origin != pcdentity.OriginDetached {
 			t.Fatalf("detached = %+v", k)
 		}
+		// PRF-047: the detached entity holds its last effective doc as a
+		// local create, and is editable as one.
+		kd, err := s.ReadPcdEntity(ctx, ids["Kept"])
+		pcdCheck(t, err)
+		if kd.Create == nil || len(kd.Patches) != 0 || kd.Create.Doc["include_in_rename"] != pcdValue(t, "true") || kd.Create.Patch.Layer != merge.LayerLocal {
+			t.Fatalf("detached state = %+v", kd)
+		}
+		edited := map[string]merge.Value{}
+		for k, v := range kd.Create.Doc {
+			edited[k] = v
+		}
+		edited["description"] = pcdValue(t, `"mine"`)
+		pcdCheck(t, s.Transact(ctx, func(tx *Tx) error {
+			_, err := tx.EditPcdEntity(ctx, PcdEdit{EntityID: ids["Kept"], ExpectedRevision: kd.Revision, Layer: merge.LayerLocal, Candidate: edited})
+			return err
+		}))
+		if kd, _ = s.ReadPcdEntity(ctx, ids["Kept"]); kd.Create.Doc["description"] != pcdValue(t, `"mine"`) || kd.Origin != pcdentity.OriginDetached {
+			t.Fatalf("edited detached = %+v", kd)
+		}
 		h, err := s.ReadPcdEntity(ctx, ids["HDR"])
 		pcdCheck(t, err)
 		if h.Upstream["description"] != pcdValue(t, `"two"`) || len(h.Patches) != 1 || h.Patches[0].State != merge.StateActive {
@@ -149,6 +168,11 @@ func TestPcdPullLifecycle(t *testing.T) {
 		res = applyPull(t, s, db, "c3", nil, hdrMoved, renamed, profile2, kept)
 		if k := s.Catalog.PcdEntity.GetX(ctx, ids["Kept"]); !k.UpstreamPresent || k.Origin != pcdentity.OriginUpstream {
 			t.Fatalf("re-attached = %+v", k)
+		}
+		// Under override the user's values win as patches on the re-added
+		// upstream doc (PRF-048).
+		if kr, _ := s.ReadPcdEntity(ctx, ids["Kept"]); kr.Create != nil || len(kr.Patches) != 2 {
+			t.Fatalf("re-attached state = %+v", kr)
 		}
 		if hm := s.Catalog.PcdEntity.GetX(ctx, ids["HDR"]); hm.Name != "HDR10" || len(res.Stats.Renames) != 1 || res.Stats.Renames[0].Journal {
 			t.Fatalf("inferred rename = %+v, stats %+v", hm, res.Stats)
@@ -164,12 +188,12 @@ func TestPcdPullLifecycle(t *testing.T) {
 				t.Fatalf("event %+v has no pull", e)
 			}
 		}
-		if next != 0 || counts["applied"] != 3 || counts["renamed"] != 2 || counts["detached"] != 1 || len(events) != 6 {
+		if next != 0 || counts["applied"] != 3 || counts["renamed"] != 2 || counts["detached"] != 1 || counts["rebased"] != 1 || len(events) != 7 {
 			t.Fatalf("events = %v (next %d)", counts, next)
 		}
-		page, next, err := s.ListPcdEvents(ctx, PcdEventFilter{DatabaseID: db, EntityID: ids["Kept"], Limit: 1})
+		page, next, err := s.ListPcdEvents(ctx, PcdEventFilter{DatabaseID: db, EntityID: ids["Kept"], Limit: 2})
 		pcdCheck(t, err)
-		if len(page) != 1 || page[0].Type != "detached" || next != 0 {
+		if len(page) != 2 || page[0].Type != "rebased" || page[1].Type != "detached" || next != 0 {
 			t.Fatalf("Kept events = %+v next %d", page, next)
 		}
 

@@ -6,7 +6,10 @@ import "time"
 // The zero value has no delay.
 type DelayPolicy struct {
 	// PreferredProtocol is "usenet" or "torrent"; empty means usenet.
-	PreferredProtocol      string
+	PreferredProtocol string
+	// OnlyProtocol rejects releases of the other protocol (PCD
+	// only_usenet/only_torrent, EVL-073), in every search mode.
+	OnlyProtocol           bool
 	UsenetDelay            time.Duration
 	TorrentDelay           time.Duration
 	BypassIfHighestQuality bool
@@ -34,6 +37,17 @@ func (p *DelayPolicy) preferred(protocol string) bool {
 	return protocol == want
 }
 
+// ProtocolNotAllowed rejects a release whose protocol the delay profile
+// excludes (only_usenet or only_torrent, EVL-073).
+const ProtocolNotAllowed Code = "ProtocolNotAllowed"
+
+func (p *DelayPolicy) allowed() string {
+	if p.PreferredProtocol == "" {
+		return "usenet"
+	}
+	return p.PreferredProtocol
+}
+
 // Deferred is the verdict of an acceptable candidate that is held until
 // Decision.Until (stage 5c, 04-evaluation §1 "Decision").
 const Deferred Verdict = "defer"
@@ -46,7 +60,16 @@ const Deferred Verdict = "defer"
 // interactive search skips the delay. Rejected decisions are returned
 // unchanged.
 func (c *Compiled) Timing(d Decision, release Release, target Target, policy *DelayPolicy, windowStart time.Time, opt Options) Decision {
-	if d.Verdict != Accept || opt.Mode == Interactive || policy == nil {
+	if d.Verdict != Accept || policy == nil {
+		return d
+	}
+	if policy.OnlyProtocol && !policy.preferred(release.Protocol) {
+		d.Verdict = Reject
+		d.Findings = append(d.Findings, Finding{Stage: StageTiming, Code: ProtocolNotAllowed, Outcome: Fail,
+			Params: map[string]any{"protocol": release.Protocol, "allowed": policy.allowed()}})
+		return d
+	}
+	if opt.Mode == Interactive {
 		return d
 	}
 	if opt.Now.IsZero() {

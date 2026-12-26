@@ -10,6 +10,7 @@ export type DelayDraft = {
   etag?: string;
   name: string;
   preferredProtocol: 'usenet' | 'torrent';
+  onlyProtocol: boolean;
   usenetDelaySeconds: number | null;
   torrentDelaySeconds: number | null;
   bypassIfHighestQuality: boolean;
@@ -106,7 +107,7 @@ export class Delays {
   startCreate() {
     this.draftError = '';
     this.draft = {
-      name: '', preferredProtocol: 'usenet', usenetDelaySeconds: 0, torrentDelaySeconds: 0,
+      name: '', preferredProtocol: 'usenet', onlyProtocol: false, usenetDelaySeconds: 0, torrentDelaySeconds: 0,
       bypassIfHighestQuality: false, bypassIfAboveScore: false, bypassMinScore: 0
     };
   }
@@ -115,6 +116,7 @@ export class Delays {
     this.draftError = '';
     this.draft = {
       id: profile.id, etag: `"${profile.version}"`, name: profile.name, preferredProtocol: profile.preferredProtocol,
+      onlyProtocol: profile.onlyProtocol ?? false,
       usenetDelaySeconds: profile.usenetDelaySeconds, torrentDelaySeconds: profile.torrentDelaySeconds,
       bypassIfHighestQuality: profile.bypassIfHighestQuality, bypassIfAboveScore: profile.bypassIfAboveScore,
       bypassMinScore: profile.bypassMinScore
@@ -130,7 +132,7 @@ export class Delays {
     const draft = this.draft;
     if (!draft) return;
     const body: Schema['DelayProfileInput'] = {
-      name: draft.name.trim(), preferredProtocol: draft.preferredProtocol,
+      name: draft.name.trim(), preferredProtocol: draft.preferredProtocol, onlyProtocol: draft.onlyProtocol,
       usenetDelaySeconds: whole(draft.usenetDelaySeconds), torrentDelaySeconds: whole(draft.torrentDelaySeconds),
       bypassIfHighestQuality: draft.bypassIfHighestQuality, bypassIfAboveScore: draft.bypassIfAboveScore,
       bypassMinScore: Math.trunc(draft.bypassMinScore ?? 0) || 0

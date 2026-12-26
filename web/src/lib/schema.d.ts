@@ -6463,6 +6463,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             preferredProtocol: "usenet" | "torrent";
+            /**
+             * @description Reject releases of the other protocol (PCD only_usenet and only_torrent).
+             * @default false
+             */
+            onlyProtocol: boolean;
             /** Format: int64 */
             usenetDelaySeconds: number;
             /** Format: int64 */

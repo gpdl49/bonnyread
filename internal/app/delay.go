@@ -44,6 +44,7 @@ func loadDelayPolicy(ctx context.Context, client *ent.Client, slot string) (*eva
 	p := link.Edges.DelayProfile
 	return &evaluate.DelayPolicy{
 		PreferredProtocol:      string(p.PreferredProtocol),
+		OnlyProtocol:           p.OnlyProtocol,
 		UsenetDelay:            time.Duration(p.UsenetDelaySeconds) * time.Second,
 		TorrentDelay:           time.Duration(p.TorrentDelaySeconds) * time.Second,
 		BypassIfHighestQuality: p.BypassIfHighestQuality, BypassIfAboveScore: p.BypassIfAboveScore,
@@ -89,7 +90,7 @@ func (app *App) CreateDelayProfile(ctx context.Context, input gen.DelayProfileIn
 			return err
 		}
 		row, err := tx.Catalog.DelayProfile.Create().SetName(strings.TrimSpace(input.Name)).
-			SetPreferredProtocol(delayprofile.PreferredProtocol(input.PreferredProtocol)).
+			SetPreferredProtocol(delayprofile.PreferredProtocol(input.PreferredProtocol)).SetOnlyProtocol(valueOf(input.OnlyProtocol)).
 			SetUsenetDelaySeconds(input.UsenetDelaySeconds).SetTorrentDelaySeconds(input.TorrentDelaySeconds).
 			SetBypassIfHighestQuality(input.BypassIfHighestQuality).SetBypassIfAboveScore(input.BypassIfAboveScore).
 			SetBypassMinScore(input.BypassMinScore).Save(ctx)
@@ -124,7 +125,7 @@ func (app *App) ReplaceDelayProfile(ctx context.Context, id int64, ifMatch strin
 			return err
 		}
 		row, err = row.Update().Where(delayprofile.VersionEQ(row.Version)).SetName(strings.TrimSpace(input.Name)).
-			SetPreferredProtocol(delayprofile.PreferredProtocol(input.PreferredProtocol)).
+			SetPreferredProtocol(delayprofile.PreferredProtocol(input.PreferredProtocol)).SetOnlyProtocol(valueOf(input.OnlyProtocol)).
 			SetUsenetDelaySeconds(input.UsenetDelaySeconds).SetTorrentDelaySeconds(input.TorrentDelaySeconds).
 			SetBypassIfHighestQuality(input.BypassIfHighestQuality).SetBypassIfAboveScore(input.BypassIfAboveScore).
 			SetBypassMinScore(input.BypassMinScore).AddVersion(1).Save(ctx)
@@ -246,7 +247,7 @@ func delayProfileBody(ctx context.Context, client *ent.Client, row *ent.DelayPro
 	}
 	return gen.DelayProfile{
 		Id: row.ID, Name: row.Name, Version: int(row.Version), Slots: slots, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		PreferredProtocol:  gen.DelayProfilePreferredProtocol(row.PreferredProtocol),
+		PreferredProtocol: gen.DelayProfilePreferredProtocol(row.PreferredProtocol), OnlyProtocol: new(row.OnlyProtocol),
 		UsenetDelaySeconds: row.UsenetDelaySeconds, TorrentDelaySeconds: row.TorrentDelaySeconds,
 		BypassIfHighestQuality: row.BypassIfHighestQuality, BypassIfAboveScore: row.BypassIfAboveScore,
 		BypassMinScore: row.BypassMinScore,

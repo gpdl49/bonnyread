@@ -246,6 +246,9 @@ func (tx *Tx) DeletePcdEntity(ctx context.Context, del PcdDelete) (PcdWriteResul
 	if del.ExpectedRevision <= 0 {
 		return PcdWriteResult{}, errNoRevision
 	}
+	if err := tx.refreshDetachedPcdEntityByID(ctx, del.EntityID); err != nil {
+		return PcdWriteResult{}, err
+	}
 	database, state, err := tx.lockPcdEntityAny(ctx, del.EntityID, del.ExpectedRevision)
 	if err != nil {
 		return PcdWriteResult{}, err
@@ -264,7 +267,7 @@ func (tx *Tx) DeletePcdEntity(ctx context.Context, del PcdDelete) (PcdWriteResul
 		return PcdWriteResult{}, &ErrPcdReferenced{Referrers: referrers}
 	}
 	detail := map[string]any{"kind": string(state.Kind), "name": state.Name}
-	if state.Origin == pcdentity.OriginLocal {
+	if state.Origin == pcdentity.OriginLocal || (state.Origin == pcdentity.OriginDetached && state.Create != nil) {
 		if _, err := tx.Catalog.PcdPatch.Delete().Where(pcdpatch.EntityID(state.ID)).Exec(ctx); err != nil {
 			return PcdWriteResult{}, err
 		}

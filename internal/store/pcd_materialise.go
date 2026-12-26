@@ -40,9 +40,8 @@ import (
 // collide. Regex patterns are inlined into their conditions; a condition
 // whose regex, value or domain is unusable never matches (PRF-025), and a
 // profile item with an unknown quality is inert. Profiles are materialised
-// for movies only (media_kind movie); TV binding, delay protocols beyond
-// prefer-usenet/torrent, and tag-scoped delays wait for the extension
-// schema package.
+// for movies only (media_kind movie). only_usenet and only_torrent set
+// only_protocol. Tag-scoped delays wait for the extension schema package.
 
 // pcdMaterialiseProblem prefixes problem codes the materialiser owns; a run
 // replaces them and keeps the decoder's.
@@ -478,16 +477,15 @@ func (m *materialiser) delays(ctx context.Context) error {
 		name := m.name(e)
 		row := existing[e.row.ID]
 		delete(existing, e.row.ID)
-		protocol := delayprofile.PreferredProtocolUsenet
+		protocol, only := delayprofile.PreferredProtocolUsenet, false
 		switch preferred := e.protocol(); preferred {
-		case "prefer_torrent", "only_torrent":
+		case "prefer_torrent":
 			protocol = delayprofile.PreferredProtocolTorrent
-			if preferred == "only_torrent" {
-				e.problem("unsupported_value", "protocol", "only_torrent is read as prefer_torrent")
-			}
+		case "only_torrent":
+			protocol, only = delayprofile.PreferredProtocolTorrent, true
 		case "prefer_usenet", "":
 		case "only_usenet":
-			e.problem("unsupported_value", "protocol", "only_usenet is read as prefer_usenet")
+			only = true
 		default:
 			e.problem("unsupported_value", "protocol", "unknown protocol %q is read as prefer_usenet", preferred)
 		}
@@ -505,7 +503,7 @@ func (m *materialiser) delays(ctx context.Context) error {
 				e.problem("name_taken", "name", "another delay profile is named %q, so this one is not in effect", name)
 				continue
 			}
-			if err := tx.Catalog.DelayProfile.Create().SetName(name).SetPreferredProtocol(protocol).SetUsenetDelaySeconds(usenet).
+			if err := tx.Catalog.DelayProfile.Create().SetName(name).SetPreferredProtocol(protocol).SetOnlyProtocol(only).SetUsenetDelaySeconds(usenet).
 				SetTorrentDelaySeconds(torrent).SetBypassIfHighestQuality(highest).SetBypassIfAboveScore(above).
 				SetBypassMinScore(int(minScore)).SetOrigin(delayprofile.Origin(origin(e))).SetPcdEntityID(e.row.ID).Exec(ctx); err != nil {
 				return err
@@ -513,12 +511,12 @@ func (m *materialiser) delays(ctx context.Context) error {
 			m.changed = true
 			continue
 		}
-		if row.Name == name && row.PreferredProtocol == protocol && row.UsenetDelaySeconds == usenet && row.TorrentDelaySeconds == torrent &&
+		if row.Name == name && row.PreferredProtocol == protocol && row.OnlyProtocol == only && row.UsenetDelaySeconds == usenet && row.TorrentDelaySeconds == torrent &&
 			row.BypassIfHighestQuality == highest && row.BypassIfAboveScore == above && row.BypassMinScore == int(minScore) &&
 			string(row.Origin) == origin(e) {
 			continue
 		}
-		if err := tx.Catalog.DelayProfile.UpdateOne(row).SetName(name).SetPreferredProtocol(protocol).SetUsenetDelaySeconds(usenet).
+		if err := tx.Catalog.DelayProfile.UpdateOne(row).SetName(name).SetPreferredProtocol(protocol).SetOnlyProtocol(only).SetUsenetDelaySeconds(usenet).
 			SetTorrentDelaySeconds(torrent).SetBypassIfHighestQuality(highest).SetBypassIfAboveScore(above).
 			SetBypassMinScore(int(minScore)).SetOrigin(delayprofile.Origin(origin(e))).AddVersion(1).Exec(ctx); err != nil {
 			return err
@@ -726,13 +724,13 @@ func checkProfileItems(items []model.QualityProfileItem, cutoff string) string {
 }
 
 // items converts PCD items (best first) into profile items (worst first).
-// Unknown qualities are dropped (inert, PRF-025); the cutoff is the item
-// PCD marks upgrade_until.
+// Unknown and kindless qualities (HDTV-480p) are dropped (inert, PRF-025);
+// the cutoff is the item PCD marks upgrade_until.
 func (m *materialiser) items(e *pcdEffective) ([]model.QualityProfileItem, string, bool) {
 	raw, _ := e.get("items")
 	list, _ := raw.([]any)
 	var items []model.QualityProfileItem
-	cutoff := ""
+	cutoff, lostCutoff := "", false
 	for _, entry := range list {
 		item, _ := entry.(map[string]any)
 		enabled, _ := item["enabled"].(bool)
@@ -751,10 +749,24 @@ func (m *materialiser) items(e *pcdEffective) ([]model.QualityProfileItem, strin
 			}
 			out.Allowed = enabled
 		}
+		isCutoff, _ := item["cutoff"].(bool)
 		if out.Name == "" || len(out.Qualities) == 0 {
+			if isCutoff && cutoff == "" && !lostCutoff {
+				// The upgrade_until item has no quality a release can have
+				// (for example HDTV-480p alone): every better item meets
+				// it, so the nearest better allowed item is the cutoff.
+				lostCutoff = true
+				for i := len(items) - 1; i >= 0; i-- {
+					if items[i].Allowed {
+						cutoff = items[i].Name
+						break
+					}
+				}
+				e.problem("cutoff_moved", "items", "the upgrade until item has no usable quality; %q is used", cutoff)
+			}
 			continue
 		}
-		if c, _ := item["cutoff"].(bool); c && cutoff == "" {
+		if isCutoff && cutoff == "" && !lostCutoff {
 			cutoff = out.Name
 		}
 		items = append(items, out)
@@ -772,7 +784,9 @@ func (m *materialiser) items(e *pcdEffective) ([]model.QualityProfileItem, strin
 				break
 			}
 		}
-		e.problem("cutoff_missing", "items", "no item is marked upgrade until; the best allowed item is used")
+		if !lostCutoff {
+			e.problem("cutoff_missing", "items", "no item is marked upgrade until; the best allowed item is used")
+		}
 	}
 	return items, cutoff, true
 }

@@ -511,7 +511,7 @@ export class ProfileDatabases {
     } catch (error) {
       if (error instanceof APIError && error.problem?.code === 'profile_entity_unsupported') {
         this.setEntity(undefined, undefined);
-        this.entityError = 'Local, detached and upstream-removed entities cannot be reviewed here yet.';
+        this.entityError = 'Local and upstream-removed entities cannot be reviewed here yet.';
         return;
       }
       throw error;

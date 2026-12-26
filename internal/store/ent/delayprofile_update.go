@@ -215,6 +215,20 @@ func (_u *DelayProfileUpdate) ClearPcdEntityID() *DelayProfileUpdate {
 	return _u
 }
 
+// SetOnlyProtocol sets the "only_protocol" field.
+func (_u *DelayProfileUpdate) SetOnlyProtocol(v bool) *DelayProfileUpdate {
+	_u.mutation.SetOnlyProtocol(v)
+	return _u
+}
+
+// SetNillableOnlyProtocol sets the "only_protocol" field if the given value is not nil.
+func (_u *DelayProfileUpdate) SetNillableOnlyProtocol(v *bool) *DelayProfileUpdate {
+	if v != nil {
+		_u.SetOnlyProtocol(*v)
+	}
+	return _u
+}
+
 // Mutation returns the DelayProfileMutation object of the builder.
 func (_u *DelayProfileUpdate) Mutation() *DelayProfileMutation {
 	return _u.mutation
@@ -353,6 +367,9 @@ func (_u *DelayProfileUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if _u.mutation.PcdEntityIDCleared() {
 		_spec.ClearField(delayprofile.FieldPcdEntityID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.OnlyProtocol(); ok {
+		_spec.SetField(delayprofile.FieldOnlyProtocol, field.TypeBool, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -561,6 +578,20 @@ func (_u *DelayProfileUpdateOne) ClearPcdEntityID() *DelayProfileUpdateOne {
 	return _u
 }
 
+// SetOnlyProtocol sets the "only_protocol" field.
+func (_u *DelayProfileUpdateOne) SetOnlyProtocol(v bool) *DelayProfileUpdateOne {
+	_u.mutation.SetOnlyProtocol(v)
+	return _u
+}
+
+// SetNillableOnlyProtocol sets the "only_protocol" field if the given value is not nil.
+func (_u *DelayProfileUpdateOne) SetNillableOnlyProtocol(v *bool) *DelayProfileUpdateOne {
+	if v != nil {
+		_u.SetOnlyProtocol(*v)
+	}
+	return _u
+}
+
 // Mutation returns the DelayProfileMutation object of the builder.
 func (_u *DelayProfileUpdateOne) Mutation() *DelayProfileMutation {
 	return _u.mutation
@@ -729,6 +760,9 @@ func (_u *DelayProfileUpdateOne) sqlSave(ctx context.Context) (_node *DelayProfi
 	}
 	if _u.mutation.PcdEntityIDCleared() {
 		_spec.ClearField(delayprofile.FieldPcdEntityID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.OnlyProtocol(); ok {
+		_spec.SetField(delayprofile.FieldOnlyProtocol, field.TypeBool, value)
 	}
 	_node = &DelayProfile{config: _u.config}
 	_spec.Assign = _node.assignValues

@@ -118,3 +118,16 @@ func Quality(name string) bool {
 	_, ok := quality.Lookup(name)
 	return ok
 }
+
+// kindless lists PCD seed qualities no media kind has (design/profiles.md
+// §3.7.1: HDTV-480p maps to neither Radarr nor Sonarr). They are part of the
+// 31-quality vocabulary (PRF-078), so a profile listing one has no problem;
+// the materialiser leaves them out because no release can have them.
+var kindless = map[string]bool{"HDTV-480p": true}
+
+// KnownQuality reports whether name is in the PCD quality vocabulary: a
+// canonical quality or a kindless seed quality.
+func KnownQuality(name string) bool { return Quality(name) || kindless[name] }
+
+// Kindless reports whether name is a PCD quality that no media kind has.
+func Kindless(name string) bool { return kindless[name] }
