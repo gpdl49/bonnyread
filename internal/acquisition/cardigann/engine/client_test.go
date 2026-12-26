@@ -4,7 +4,9 @@ package engine
 // project-authored; none is taken from a real tracker.
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -327,21 +329,104 @@ func TestClientLoginForm(t *testing.T) {
 	}
 }
 
+var pngImage = []byte("\x89PNG\r\n\x1a\n synthetic captcha")
+
 func TestClientLoginFormCaptcha(t *testing.T) {
 	s := newSite(t, func(w http.ResponseWriter, r *http.Request) {
-		page(w, strings.Replace(formPage, "</form>\n<span", `<img class="captcha" src="c.png"></form><span`, 2))
+		if protected(w, r) {
+			return
+		}
+		switch r.URL.Path {
+		case "/c.png":
+			http.SetCookie(w, &http.Cookie{Name: "cap", Value: "k1", Path: "/"})
+			w.Write(pngImage)
+		case "/takelogin.php":
+			if c, err := r.Cookie("cap"); err != nil || c.Value != "k1" || r.PostFormValue("code") != "WREN" {
+				page(w, `<div class="bad">Wrong code</div>`)
+				return
+			}
+			startSession(w, r, "/home")
+		default:
+			page(w, strings.Replace(formPage, "</form>\n<span", `<img class="captcha" src="c.png"></form><span`, 2))
+		}
 	})
-	def := definition(t, plainCaps, userSettings, formLogin, `
+	def := definition(t, plainCaps, userSettings, formLogin+`
+  error:
+    - selector: div.bad
   captcha:
     type: image
     selector: img.captcha
     input: code`, loginTest, plainSearch)
-	err := searchErr(s.client(t, def, nil))
-	if !errors.Is(err, ErrNeedsUser) {
+	c := s.client(t, def, map[string]string{"username": "ana", "password": "pw"})
+	err := searchErr(c)
+	var captcha *CaptchaError
+	if !errors.As(err, &captcha) || !errors.Is(err, ErrNeedsUser) {
 		t.Fatalf("err = %v", err)
 	}
 	if len(s.requests("/takelogin.php")) != 0 {
 		t.Fatal("form was submitted despite the captcha")
+	}
+	got := captcha.Captcha
+	if !bytes.Equal(got.Image, pngImage) || got.ContentType != "image/png" || got.Input != "code" ||
+		got.Form.Values["csrf"] != "tok-123" || got.Form.Values["username"] != "ana" {
+		t.Fatalf("challenge = %+v", got)
+	}
+	// The challenge survives a restart: a new client restores the cookies.
+	cookies := c.Cookies()
+	resumed := s.client(t, def, map[string]string{"username": "ana", "password": "pw"})
+	resumed.SetCookies(cookies, time.Time{})
+	if err := resumed.ResumeLogin(t.Context(), got, "nope"); err == nil {
+		t.Fatal("a wrong answer was accepted")
+	}
+	if err := resumed.ResumeLogin(t.Context(), got, "WREN"); err != nil {
+		t.Fatal(err)
+	}
+	if releases := search(t, resumed); len(releases) != 1 {
+		t.Fatalf("releases after the captcha = %+v", releases)
+	}
+	// An inline data: image needs no request.
+	inline := strings.Replace(formPage, "</form>\n<span", `<img class="captcha" src="data:image/png;base64,`+
+		base64.StdEncoding.EncodeToString(pngImage)+`"></form><span`, 1)
+	s2 := newSite(t, func(w http.ResponseWriter, r *http.Request) { page(w, inline) })
+	if err := searchErr(s2.client(t, def, nil)); !errors.As(err, &captcha) || !bytes.Equal(captcha.Captcha.Image, pngImage) {
+		t.Fatalf("inline captcha = %v", err)
+	}
+}
+
+// LoginGate wraps logins, so a caller can share one login across clients.
+func TestClientLoginGate(t *testing.T) {
+	s := newSite(t, func(w http.ResponseWriter, r *http.Request) {
+		if protected(w, r) {
+			return
+		}
+		if r.URL.Path == "/login.php" && r.Method == http.MethodPost {
+			startSession(w, r, "/home")
+			return
+		}
+		page(w, "login")
+	})
+	def := definition(t, plainCaps, userSettings, `
+login:
+  method: post
+  path: login.php
+  inputs:
+    user: '{{ .Config.username }}'`, loginTest, plainSearch)
+	first := s.client(t, def, nil)
+	var gated int
+	first.LoginGate = func(ctx context.Context, login func(context.Context) error) error {
+		gated++
+		return login(ctx)
+	}
+	search(t, first)
+	// A second client restores the first one's session instead of logging in.
+	second := s.client(t, def, nil)
+	second.LoginGate = func(ctx context.Context, login func(context.Context) error) error {
+		second.SetCookies(first.Cookies(), first.LoggedAt())
+		return nil
+	}
+	search(t, second)
+	if gated != 1 || len(s.requests("/login.php")) != 1 {
+		t.Fatalf("gated=%d logins=%d", gated, len(s.requests("/login.php")))
 	}
 }
 

@@ -29,7 +29,7 @@ func omitSanitisedTable(name string) bool {
 	switch name {
 	case "api_keys", "device_credentials", "local_os_identities", "credentials", "indexer_discovered_releases", "indexer_searches", "notification_deliveries",
 		"login_challenges", "login_throttles", "operations", "pairing_secrets", "pending_grabs", "sessions",
-		"totp_recovery_codes", "totp_secrets", "solver_clearances", "plugin_kvs":
+		"totp_recovery_codes", "totp_secrets", "solver_clearances", "plugin_kvs", "indexer_sessions":
 		return true
 	default:
 		return false

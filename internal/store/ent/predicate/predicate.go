@@ -123,6 +123,9 @@ type IndexerDiscoveredRelease func(*sql.Selector)
 // IndexerSearch is the predicate function for indexersearch builders.
 type IndexerSearch func(*sql.Selector)
 
+// IndexerSession is the predicate function for indexersession builders.
+type IndexerSession func(*sql.Selector)
+
 // IndexerState is the predicate function for indexerstate builders.
 type IndexerState func(*sql.Selector)
 

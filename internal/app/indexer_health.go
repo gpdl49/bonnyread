@@ -53,6 +53,11 @@ func (app *App) recordIndexerOutcome(ctx context.Context, tx *store.Tx, stateID 
 			update.SetCooldownMs(max(state.CooldownMs, after.Until.UnixMilli()))
 		case "budget_denied":
 			after.State = "disabled"
+		case "needs_user":
+			// A captcha or an expired pasted cookie waits for the user
+			// (ACQ-122); answering it or saving the indexer clears it.
+			after.State = "needs_user"
+			after.Until = time.Time{}
 		default:
 			after.State = "backoff"
 			after.Until = now.Add(indexerBackoff[after.Escalation])
@@ -73,7 +78,7 @@ func (app *App) recordIndexerOutcome(ctx context.Context, tx *store.Tx, stateID 
 }
 
 func indexerFacetBlocked(state acquisition.FacetState, now time.Time) bool {
-	return state.State == "auth_failed" || state.State == "definition_error" ||
+	return state.State == "auth_failed" || state.State == "definition_error" || state.State == "needs_user" ||
 		(state.Class != "budget_denied" && state.Until.After(now))
 }
 

@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -189,6 +190,9 @@ func (app *App) DeleteIndexer(ctx context.Context, id, tag string) error {
 		if err := checkIndexerTag(row, tag); err != nil {
 			return err
 		}
+		if _, err := tx.Catalog.IndexerSession.Delete().Where(indexersession.IndexerIDEQ(id)).Exec(ctx); err != nil {
+			return err
+		}
 		if err := tx.Catalog.Indexer.DeleteOneID(id).Exec(ctx); err != nil {
 			return err
 		}
@@ -220,6 +224,13 @@ func (app *App) TestIndexer(ctx context.Context, id string) (gen.Indexer, string
 			err = problem(503, "provider_unavailable", "Could not read indexer capabilities.")
 		}
 		return indexerResponse(nil, err)
+	}
+	if row.Driver == indexer.DriverCardigann {
+		// Cardigann capabilities come from the definition, so the test logs
+		// in to check the credentials (ACQ-121, ACQ-122).
+		if err := app.testCardigannLogin(ctx, row); err != nil {
+			return indexerResponse(nil, err)
+		}
 	}
 	return app.GetIndexer(ctx, id)
 }

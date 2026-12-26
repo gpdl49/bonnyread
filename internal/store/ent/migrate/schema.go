@@ -1332,6 +1332,34 @@ var (
 			},
 		},
 	}
+	// IndexerSessionsColumns holds the columns for the "indexer_sessions" table.
+	IndexerSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "indexer_id", Type: field.TypeString},
+		{Name: "fingerprint", Type: field.TypeString, Default: ""},
+		{Name: "cookies", Type: field.TypeJSON, Nullable: true},
+		{Name: "user_agent", Type: field.TypeString, Default: ""},
+		{Name: "obtained_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "obtained_by", Type: field.TypeString, Default: ""},
+		{Name: "revision", Type: field.TypeString, Default: ""},
+		{Name: "captcha", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "captcha_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "lock_holder", Type: field.TypeString, Nullable: true},
+		{Name: "lock_until_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// IndexerSessionsTable holds the schema information for the "indexer_sessions" table.
+	IndexerSessionsTable = &schema.Table{
+		Name:       "indexer_sessions",
+		Columns:    IndexerSessionsColumns,
+		PrimaryKey: []*schema.Column{IndexerSessionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "indexersession_indexer_id",
+				Unique:  true,
+				Columns: []*schema.Column{IndexerSessionsColumns[1]},
+			},
+		},
+	}
 	// IndexerStatesColumns holds the columns for the "indexer_states" table.
 	IndexerStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -3427,6 +3455,7 @@ var (
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
 		IndexerSearchesTable,
+		IndexerSessionsTable,
 		IndexerStatesTable,
 		ItemsTable,
 		ItemSlotsTable,

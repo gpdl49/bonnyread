@@ -1,7 +1,7 @@
 <script lang="ts">
   import { base } from '$app/paths';
   import { onMount } from 'svelte';
-  import { createAPI, describe, read, readPages, request, type Schema } from '$lib/api';
+  import { APIError, createAPI, describe, read, readPages, request, type Schema } from '$lib/api';
   import { can } from '$lib/security/permissions';
 
   let { principal }: { principal: Schema['Principal'] | undefined } = $props();
@@ -34,6 +34,18 @@
   let tags = $state('');
   let interval = $state(15);
   let limits = $state<Schema['IndexerLimits']>({ ...defaults });
+  let definitionId = $state('');
+  let settings = $state<{ name: string; value: string }[]>([]);
+  let replaceSettings = $state(false);
+
+  // The Cardigann login captcha being answered (ACQ-122).
+  let captchaFor = $state<Schema['Indexer']>();
+  let captcha = $state<Schema['IndexerCaptcha']>();
+  let answer = $state('');
+
+  const driverNames: Record<Schema['IndexerDriver'], string> = {
+    newznab: 'Newznab', torznab: 'Torznab', cardigann: 'Cardigann'
+  };
 
   onMount(() => { void run(refresh); });
 
@@ -76,6 +88,9 @@
     limits = { ...(row?.limits ?? defaults) };
     key = '';
     clearKey = false;
+    definitionId = row?.definitionId ?? '';
+    settings = [];
+    replaceSettings = !row;
     editing = true;
     confirming = false;
   }
@@ -90,12 +105,15 @@
     if (movieCategories.some((value) => !Number.isSafeInteger(value) || value < 1)) {
       throw new Error('Enter comma-separated category numbers.');
     }
+    const cardigann = driver === 'cardigann';
+    const values = Object.fromEntries(settings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]));
     const body = {
       name, driver, baseUrl: endpoint, priority, enableInteractiveSearch: interactive, enableAutoSearch: automatic,
       enableRss: rss, rssIntervalMinutes: interval, limits: { ...limits },
       movieCategories: [...new Set(movieCategories)],
       tags: [...new Set(tags.split(',').map((value) => value.trim()).filter(Boolean))],
-      ...(clearKey ? { apiKey: null } : key ? { apiKey: key } : {})
+      ...(cardigann ? { definitionId } : clearKey ? { apiKey: null } : key ? { apiKey: key } : {}),
+      ...(cardigann && replaceSettings ? { settings: values } : {})
     };
     if (selected) {
       await read(api.PATCH('/api/v1/indexers/{indexerId}', {
@@ -106,16 +124,60 @@
       await read(api.POST('/api/v1/indexers', { body }));
     }
     key = '';
+    settings = [];
     editing = false;
     await refresh();
     notice = 'Indexer saved.';
   }
 
   async function testConnection(id: string) {
-    const row = await read(api.POST('/api/v1/indexers/{indexerId}/test', { params: { path: { indexerId: id } } }));
+    let row: Schema['Indexer'];
+    try {
+      row = await read(api.POST('/api/v1/indexers/{indexerId}/test', { params: { path: { indexerId: id } } }));
+    } catch (cause) {
+      if (cause instanceof APIError && cause.problem?.code === 'captcha_required') {
+        await showCaptcha(rows.find((candidate) => candidate.id === id));
+        return;
+      }
+      throw cause;
+    }
     await refresh();
     const modes = Object.keys(row.capabilities?.modes ?? {});
     notice = modes.length ? `Connection successful. Search modes: ${modes.join(', ')}.` : 'Connection successful.';
+  }
+
+  async function showCaptcha(row?: Schema['Indexer']) {
+    if (!row) return;
+    captcha = await read(api.GET('/api/v1/indexers/{indexerId}/captcha', { params: { path: { indexerId: row.id } } }));
+    captchaFor = row;
+    answer = '';
+    notice = `${row.name} asks for a captcha. Answer it to finish logging in.`;
+  }
+
+  async function solveCaptcha() {
+    if (!captchaFor) return;
+    const row = captchaFor;
+    try {
+      await read(api.POST('/api/v1/indexers/{indexerId}/captcha', {
+        params: { path: { indexerId: row.id } }, body: { answer }
+      }));
+    } catch (cause) {
+      if (cause instanceof APIError && cause.problem?.code === 'captcha_rejected') {
+        answer = '';
+        try {
+          captcha = await read(api.GET('/api/v1/indexers/{indexerId}/captcha', { params: { path: { indexerId: row.id } } }));
+        } catch {
+          captcha = undefined;
+          captchaFor = undefined;
+        }
+      }
+      throw cause;
+    }
+    captcha = undefined;
+    captchaFor = undefined;
+    answer = '';
+    await refresh();
+    notice = `${row.name} is logged in.`;
   }
 
   async function remove() {
@@ -150,12 +212,36 @@
         <select bind:value={driver}>
           <option value="newznab">Newznab</option>
           <option value="torznab">Torznab</option>
+          <option value="cardigann">Cardigann</option>
         </select>
       </label>
       <label>Base URL <input type="url" bind:value={endpoint} required /></label>
-      <label>API key <input type="password" autocomplete="new-password" bind:value={key} disabled={clearKey} /></label>
-      {#if selected?.apiKeySet}
-        <label class="check"><input type="checkbox" bind:checked={clearKey} /> Clear stored key</label>
+      {#if driver === 'cardigann'}
+        <label>Definition <input bind:value={definitionId} required pattern="[a-z0-9][a-z0-9._\-]*" placeholder="Definition file name without .yml" /></label>
+        {#if selected?.settingsSet?.length}
+          <p class="subtle">Stored settings: {selected.settingsSet.join(', ')}. Values are never shown.</p>
+        {/if}
+        {#if selected}
+          <label class="check"><input type="checkbox" bind:checked={replaceSettings} /> Replace stored settings</label>
+        {/if}
+        {#if replaceSettings}
+          <fieldset class="settings">
+            <legend>Definition settings</legend>
+            {#each settings as entry, index (index)}
+              <div class="setting">
+                <label>Setting name <input bind:value={entry.name} required /></label>
+                <label>Setting value <input type="password" autocomplete="new-password" bind:value={entry.value} /></label>
+                <button class="button secondary" type="button" onclick={() => { settings = settings.filter((_, other) => other !== index); }}>Remove setting</button>
+              </div>
+            {/each}
+            <button class="button secondary" type="button" onclick={() => { settings = [...settings, { name: '', value: '' }]; }}>Add setting</button>
+          </fieldset>
+        {/if}
+      {:else}
+        <label>API key <input type="password" autocomplete="new-password" bind:value={key} disabled={clearKey} /></label>
+        {#if selected?.apiKeySet}
+          <label class="check"><input type="checkbox" bind:checked={clearKey} /> Clear stored key</label>
+        {/if}
       {/if}
       <label>Priority <input type="number" min="1" max="50" bind:value={priority} required /></label>
       <label>Movie categories <input bind:value={categories} placeholder="2000, 2040" /></label>
@@ -186,6 +272,15 @@
         <button class="button secondary" type="button" disabled={busy} onclick={() => { editing = false; key = ''; }}>Cancel</button>
       </div>
     </form>
+  {:else if captchaFor && captcha}
+    <form class="indexer-form" aria-label="Captcha" onsubmit={(event) => { event.preventDefault(); void run(solveCaptcha); }}>
+      <img class="captcha" src={`data:${captcha.contentType};base64,${captcha.image}`} alt={`Captcha for ${captchaFor.name}`} />
+      <label>Captcha answer <input bind:value={answer} required maxlength="256" autocomplete="off" /></label>
+      <div class="actions">
+        <button class="button primary" disabled={busy}>Submit answer</button>
+        <button class="button secondary" type="button" disabled={busy} onclick={() => { captcha = undefined; captchaFor = undefined; }}>Cancel</button>
+      </div>
+    </form>
   {:else if confirming && selected}
     <p>Delete {selected.name}?</p>
     <div class="actions">
@@ -199,7 +294,7 @@
       {#each rows as row (row.id)}
         <li class="record">
           <strong>{row.name}</strong>
-          <p class="subtle">{row.driver === 'newznab' ? 'Newznab' : 'Torznab'} · Priority {row.priority}</p>
+          <p class="subtle">{driverNames[row.driver ?? 'newznab']}{row.definitionId ? ` (${row.definitionId})` : ''} · Priority {row.priority}</p>
           {#if row.capabilities}
             <p class="subtle">Categories advertised: {row.capabilities.categories.map((category) => category.name).join(', ') || 'None'}</p>
           {/if}
@@ -209,6 +304,9 @@
             {/if}
             {#if can(principal, 'indexer:execute')}
               <button class="button secondary" type="button" disabled={busy || editing || confirming} onclick={() => run(() => testConnection(row.id))}>Test connection</button>
+              {#if row.driver === 'cardigann'}
+                <button class="button secondary" type="button" disabled={busy || editing || confirming} onclick={() => run(() => showCaptcha(row))}>Answer captcha</button>
+              {/if}
             {/if}
             {#if can(principal, 'indexer:delete')}
               <button class="button secondary" type="button" disabled={busy || editing || confirming}
@@ -239,4 +337,7 @@
   input:not([type='checkbox']), select { width: 100%; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   details label { margin-block: 0.5rem; }
+  fieldset.settings { display: grid; gap: 0.6rem; }
+  .setting { display: grid; gap: 0.4rem; }
+  img.captcha { max-width: 100%; image-rendering: pixelated; justify-self: start; }
 </style>
