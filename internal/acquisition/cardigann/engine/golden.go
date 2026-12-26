@@ -102,6 +102,28 @@ func checkCase(root *yaml.Node, c goldenCase) string {
 	if c.WantPath == nil || c.WantInputs == nil || c.WantReleases == nil {
 		return "missing-expectation"
 	}
+	return runCase(root, c, func(path string) string {
+		if path != *c.WantPath {
+			return "path-mismatch"
+		}
+		return ""
+	}, func(inputs map[string]string) string {
+		if !maps.Equal(inputs, c.WantInputs) {
+			return "inputs-mismatch"
+		}
+		return ""
+	}, func(releases []acquisition.Release) string {
+		if !reflect.DeepEqual(releases, c.WantReleases) {
+			return "releases-mismatch"
+		}
+		return ""
+	})
+}
+
+// runCase renders the case's request path and inputs and extracts its
+// Releases, handing each to a check in turn. The first failure code wins.
+func runCase(root *yaml.Node, c goldenCase, checkPath func(string) string,
+	checkInputs func(map[string]string) string, checkReleases func([]acquisition.Release) string) string {
 	search := field(root, "search")
 	paths := field(search, "paths")
 	if paths == nil || paths.Kind != yaml.SequenceNode || c.PathIndex < 0 || c.PathIndex >= len(paths.Content) {
@@ -120,8 +142,8 @@ func checkCase(root *yaml.Node, c goldenCase) string {
 	if err != nil {
 		return "path-" + templateError(err)
 	}
-	if renderedPath != *c.WantPath {
-		return "path-mismatch"
+	if kind := checkPath(renderedPath); kind != "" {
+		return kind
 	}
 	inputs := map[string]string{}
 	if node := field(path, "inheritinputs"); node == nil || node.Value != "false" {
@@ -132,18 +154,15 @@ func checkCase(root *yaml.Node, c goldenCase) string {
 	if kind := renderInputs(inputs, field(path, "inputs"), c.Values); kind != "" {
 		return kind
 	}
-	if !maps.Equal(inputs, c.WantInputs) {
-		return "inputs-mismatch"
+	if kind := checkInputs(inputs); kind != "" {
+		return kind
 	}
 	c.encoding = stringValue(field(root, "encoding"))
 	releases, kind := extractReleases(search, c, format)
 	if kind != "" {
 		return kind
 	}
-	if !reflect.DeepEqual(releases, c.WantReleases) {
-		return "releases-mismatch"
-	}
-	return ""
+	return checkReleases(releases)
 }
 
 func isString(node *yaml.Node) bool {

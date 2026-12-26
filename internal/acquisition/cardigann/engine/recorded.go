@@ -127,7 +127,24 @@ func runRecorded(root *yaml.Node, name string, data []byte, set *recordedSet) (*
 	case len(fixture.Cases) > maxRecordedCases:
 		return &fixtureResult{Failures: []fixtureFailure{{Kind: "case-limit"}}}, nil
 	}
-	return runCases(root, fixture.Cases), fixture.Cases
+	return runCases(root, withRuntime(name, data, fixture.Cases)), fixture.Cases
+}
+
+// withRuntime gives recorded cases the definition's category maps and public
+// magnet rule, as Definition.Releases does at runtime, so a recorded case
+// asserts the Releases the live engine would return. The synthetic golden
+// lanes run without them. A definition the runtime parser rejects keeps the
+// cases unchanged; the suite reports the parse failure separately.
+func withRuntime(name string, data []byte, cases []goldenCase) []goldenCase {
+	def, err := Parse(name, data)
+	if err != nil {
+		return cases
+	}
+	out := slices.Clone(cases)
+	for i := range out {
+		out[i].categories, out[i].categoryDescs, out[i].publicMagnets = def.siteCategories, def.categoryDescs, def.public
+	}
+	return out
 }
 
 type recordedTemplate struct {

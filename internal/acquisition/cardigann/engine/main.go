@@ -76,8 +76,15 @@ func Main() {
 	recorded := flag.String("recorded", "", "local directory of per-definition recorded response fixtures (implies -render)")
 	recordedTree := flag.String("recorded-tree", "", "expected 40-hex Git tree ID of the -recorded directory")
 	blockers := flag.Bool("blockers", false, "inventory static blockers for recorded extraction in each definition")
+	suite := flag.Bool("suite", false, "run the golden suite: every stage per definition, reduced to stage:code failures")
+	expect := flag.String("expect", "", "with -suite, expected-failures file; new or fixed failures exit 1")
+	writeExpected := flag.String("write-expected", "", "with -suite, write the current failures as an expected-failures file")
+	commit := flag.String("commit", "", "with -write-expected, the full commit the tree was taken from")
+	summary := flag.String("summary", "", "with -suite, append a Markdown summary to this file (for example $GITHUB_STEP_SUMMARY)")
+	fullReport := flag.String("report", "", "with -suite, also write the full inventory report to this file")
 	flag.Parse()
-	if *dir == "" || flag.NArg() != 0 || (*fixtures != "" && *recorded != "") || (*recorded == "") != (*recordedTree == "") {
+	if *dir == "" || flag.NArg() != 0 || (*fixtures != "" && *recorded != "") || (*recorded == "") != (*recordedTree == "") ||
+		(*suite && *fixtures != "") || (!*suite && (*expect != "" || *writeExpected != "" || *summary != "" || *fullReport != "")) {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -92,6 +99,9 @@ func Main() {
 			fmt.Fprintln(os.Stderr, "recorded fixtures:", err)
 			os.Exit(1)
 		}
+	}
+	if *suite {
+		os.Exit(suiteMain(*dir, *tree, options.recorded, *expect, *writeExpected, *commit, *summary, *fullReport))
 	}
 	if *fixtures != "" {
 		var err error
