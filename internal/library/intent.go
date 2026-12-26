@@ -95,6 +95,12 @@ func TargetKey(entityID, itemID int64) (string, error) {
 	return "", errors.New("an intent targets exactly one positive entity or item ID")
 }
 
+// EntityTargetKey is TargetKey for a known entity.
+func EntityTargetKey(entityID int64) string { return "e:" + strconv.FormatInt(entityID, 10) }
+
+// ItemTargetKey is TargetKey for a known item.
+func ItemTargetKey(itemID int64) string { return "i:" + strconv.FormatInt(itemID, 10) }
+
 // ParseTargetKey inverts TargetKey.
 func ParseTargetKey(key string) (entityID, itemID int64, err error) {
 	kind, raw, ok := strings.Cut(key, ":")

@@ -111,7 +111,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/recycleentry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
@@ -142,7 +141,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -249,7 +247,6 @@ const (
 	TypeRecycleBinSettings       = "RecycleBinSettings"
 	TypeRecycleEntry             = "RecycleEntry"
 	TypeReleaseDecision          = "ReleaseDecision"
-	TypeRequestChild             = "RequestChild"
 	TypeRequestQuota             = "RequestQuota"
 	TypeRoleAssignment           = "RoleAssignment"
 	TypeRootFolder               = "RootFolder"
@@ -280,7 +277,6 @@ const (
 	TypeTrack                    = "Track"
 	TypeUnmappedFile             = "UnmappedFile"
 	TypeUser                     = "User"
-	TypeUserRequest              = "UserRequest"
 	TypeWatcherNode              = "WatcherNode"
 )
 
@@ -46719,6 +46715,7 @@ type IntentMutation struct {
 	decided_at             *time.Time
 	withdrawn_at           *time.Time
 	fulfilled_at           *time.Time
+	fulfilment_root_id     *string
 	clearedFields          map[string]struct{}
 	target_entity          *int64
 	clearedtarget_entity   bool
@@ -46732,6 +46729,8 @@ type IntentMutation struct {
 	clearedrequester       bool
 	decider                *string
 	cleareddecider         bool
+	withdrawer             *string
+	clearedwithdrawer      bool
 	import_list            *int64
 	clearedimport_list     bool
 	follow                 *int64
@@ -47852,6 +47851,104 @@ func (m *IntentMutation) ResetDecidedBy() {
 	delete(m.clearedFields, intent.FieldDecidedBy)
 }
 
+// SetWithdrawnBy sets the "withdrawn_by" field.
+func (m *IntentMutation) SetWithdrawnBy(s string) {
+	m.withdrawer = &s
+}
+
+// WithdrawnBy returns the value of the "withdrawn_by" field in the mutation.
+func (m *IntentMutation) WithdrawnBy() (r string, exists bool) {
+	v := m.withdrawer
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWithdrawnBy returns the old "withdrawn_by" field's value of the Intent entity.
+// If the Intent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntentMutation) OldWithdrawnBy(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWithdrawnBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWithdrawnBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWithdrawnBy: %w", err)
+	}
+	return oldValue.WithdrawnBy, nil
+}
+
+// ClearWithdrawnBy clears the value of the "withdrawn_by" field.
+func (m *IntentMutation) ClearWithdrawnBy() {
+	m.withdrawer = nil
+	m.clearedFields[intent.FieldWithdrawnBy] = struct{}{}
+}
+
+// WithdrawnByCleared returns if the "withdrawn_by" field was cleared in this mutation.
+func (m *IntentMutation) WithdrawnByCleared() bool {
+	_, ok := m.clearedFields[intent.FieldWithdrawnBy]
+	return ok
+}
+
+// ResetWithdrawnBy resets all changes to the "withdrawn_by" field.
+func (m *IntentMutation) ResetWithdrawnBy() {
+	m.withdrawer = nil
+	delete(m.clearedFields, intent.FieldWithdrawnBy)
+}
+
+// SetFulfilmentRootID sets the "fulfilment_root_id" field.
+func (m *IntentMutation) SetFulfilmentRootID(s string) {
+	m.fulfilment_root_id = &s
+}
+
+// FulfilmentRootID returns the value of the "fulfilment_root_id" field in the mutation.
+func (m *IntentMutation) FulfilmentRootID() (r string, exists bool) {
+	v := m.fulfilment_root_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFulfilmentRootID returns the old "fulfilment_root_id" field's value of the Intent entity.
+// If the Intent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntentMutation) OldFulfilmentRootID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFulfilmentRootID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFulfilmentRootID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFulfilmentRootID: %w", err)
+	}
+	return oldValue.FulfilmentRootID, nil
+}
+
+// ClearFulfilmentRootID clears the value of the "fulfilment_root_id" field.
+func (m *IntentMutation) ClearFulfilmentRootID() {
+	m.fulfilment_root_id = nil
+	m.clearedFields[intent.FieldFulfilmentRootID] = struct{}{}
+}
+
+// FulfilmentRootIDCleared returns if the "fulfilment_root_id" field was cleared in this mutation.
+func (m *IntentMutation) FulfilmentRootIDCleared() bool {
+	_, ok := m.clearedFields[intent.FieldFulfilmentRootID]
+	return ok
+}
+
+// ResetFulfilmentRootID resets all changes to the "fulfilment_root_id" field.
+func (m *IntentMutation) ResetFulfilmentRootID() {
+	m.fulfilment_root_id = nil
+	delete(m.clearedFields, intent.FieldFulfilmentRootID)
+}
+
 // SetImportListID sets the "import_list_id" field.
 func (m *IntentMutation) SetImportListID(i int64) {
 	m.import_list = &i
@@ -48164,6 +48261,46 @@ func (m *IntentMutation) ResetDecider() {
 	m.cleareddecider = false
 }
 
+// SetWithdrawerID sets the "withdrawer" edge to the User entity by id.
+func (m *IntentMutation) SetWithdrawerID(id string) {
+	m.withdrawer = &id
+}
+
+// ClearWithdrawer clears the "withdrawer" edge to the User entity.
+func (m *IntentMutation) ClearWithdrawer() {
+	m.clearedwithdrawer = true
+	m.clearedFields[intent.FieldWithdrawnBy] = struct{}{}
+}
+
+// WithdrawerCleared reports if the "withdrawer" edge to the User entity was cleared.
+func (m *IntentMutation) WithdrawerCleared() bool {
+	return m.WithdrawnByCleared() || m.clearedwithdrawer
+}
+
+// WithdrawerID returns the "withdrawer" edge ID in the mutation.
+func (m *IntentMutation) WithdrawerID() (id string, exists bool) {
+	if m.withdrawer != nil {
+		return *m.withdrawer, true
+	}
+	return
+}
+
+// WithdrawerIDs returns the "withdrawer" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// WithdrawerID instead. It exists only for internal usage by the builders.
+func (m *IntentMutation) WithdrawerIDs() (ids []string) {
+	if id := m.withdrawer; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetWithdrawer resets all changes to the "withdrawer" edge.
+func (m *IntentMutation) ResetWithdrawer() {
+	m.withdrawer = nil
+	m.clearedwithdrawer = false
+}
+
 // ClearImportList clears the "import_list" edge to the ImportList entity.
 func (m *IntentMutation) ClearImportList() {
 	m.clearedimport_list = true
@@ -48306,7 +48443,7 @@ func (m *IntentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IntentMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 27)
 	if m.created_at != nil {
 		fields = append(fields, intent.FieldCreatedAt)
 	}
@@ -48376,6 +48513,12 @@ func (m *IntentMutation) Fields() []string {
 	if m.decider != nil {
 		fields = append(fields, intent.FieldDecidedBy)
 	}
+	if m.withdrawer != nil {
+		fields = append(fields, intent.FieldWithdrawnBy)
+	}
+	if m.fulfilment_root_id != nil {
+		fields = append(fields, intent.FieldFulfilmentRootID)
+	}
 	if m.import_list != nil {
 		fields = append(fields, intent.FieldImportListID)
 	}
@@ -48436,6 +48579,10 @@ func (m *IntentMutation) Field(name string) (ent.Value, bool) {
 		return m.RequestedBy()
 	case intent.FieldDecidedBy:
 		return m.DecidedBy()
+	case intent.FieldWithdrawnBy:
+		return m.WithdrawnBy()
+	case intent.FieldFulfilmentRootID:
+		return m.FulfilmentRootID()
 	case intent.FieldImportListID:
 		return m.ImportListID()
 	case intent.FieldFollowID:
@@ -48495,6 +48642,10 @@ func (m *IntentMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldRequestedBy(ctx)
 	case intent.FieldDecidedBy:
 		return m.OldDecidedBy(ctx)
+	case intent.FieldWithdrawnBy:
+		return m.OldWithdrawnBy(ctx)
+	case intent.FieldFulfilmentRootID:
+		return m.OldFulfilmentRootID(ctx)
 	case intent.FieldImportListID:
 		return m.OldImportListID(ctx)
 	case intent.FieldFollowID:
@@ -48669,6 +48820,20 @@ func (m *IntentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDecidedBy(v)
 		return nil
+	case intent.FieldWithdrawnBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWithdrawnBy(v)
+		return nil
+	case intent.FieldFulfilmentRootID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFulfilmentRootID(v)
+		return nil
 	case intent.FieldImportListID:
 		v, ok := value.(int64)
 		if !ok {
@@ -48764,6 +48929,12 @@ func (m *IntentMutation) ClearedFields() []string {
 	if m.FieldCleared(intent.FieldDecidedBy) {
 		fields = append(fields, intent.FieldDecidedBy)
 	}
+	if m.FieldCleared(intent.FieldWithdrawnBy) {
+		fields = append(fields, intent.FieldWithdrawnBy)
+	}
+	if m.FieldCleared(intent.FieldFulfilmentRootID) {
+		fields = append(fields, intent.FieldFulfilmentRootID)
+	}
 	if m.FieldCleared(intent.FieldImportListID) {
 		fields = append(fields, intent.FieldImportListID)
 	}
@@ -48819,6 +48990,12 @@ func (m *IntentMutation) ClearField(name string) error {
 		return nil
 	case intent.FieldDecidedBy:
 		m.ClearDecidedBy()
+		return nil
+	case intent.FieldWithdrawnBy:
+		m.ClearWithdrawnBy()
+		return nil
+	case intent.FieldFulfilmentRootID:
+		m.ClearFulfilmentRootID()
 		return nil
 	case intent.FieldImportListID:
 		m.ClearImportListID()
@@ -48903,6 +49080,12 @@ func (m *IntentMutation) ResetField(name string) error {
 	case intent.FieldDecidedBy:
 		m.ResetDecidedBy()
 		return nil
+	case intent.FieldWithdrawnBy:
+		m.ResetWithdrawnBy()
+		return nil
+	case intent.FieldFulfilmentRootID:
+		m.ResetFulfilmentRootID()
+		return nil
 	case intent.FieldImportListID:
 		m.ResetImportListID()
 		return nil
@@ -48915,7 +49098,7 @@ func (m *IntentMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *IntentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.target_entity != nil {
 		edges = append(edges, intent.EdgeTargetEntity)
 	}
@@ -48933,6 +49116,9 @@ func (m *IntentMutation) AddedEdges() []string {
 	}
 	if m.decider != nil {
 		edges = append(edges, intent.EdgeDecider)
+	}
+	if m.withdrawer != nil {
+		edges = append(edges, intent.EdgeWithdrawer)
 	}
 	if m.import_list != nil {
 		edges = append(edges, intent.EdgeImportList)
@@ -48974,6 +49160,10 @@ func (m *IntentMutation) AddedIDs(name string) []ent.Value {
 		if id := m.decider; id != nil {
 			return []ent.Value{*id}
 		}
+	case intent.EdgeWithdrawer:
+		if id := m.withdrawer; id != nil {
+			return []ent.Value{*id}
+		}
 	case intent.EdgeImportList:
 		if id := m.import_list; id != nil {
 			return []ent.Value{*id}
@@ -48994,7 +49184,7 @@ func (m *IntentMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *IntentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.removedscope != nil {
 		edges = append(edges, intent.EdgeScope)
 	}
@@ -49017,7 +49207,7 @@ func (m *IntentMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *IntentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.clearedtarget_entity {
 		edges = append(edges, intent.EdgeTargetEntity)
 	}
@@ -49035,6 +49225,9 @@ func (m *IntentMutation) ClearedEdges() []string {
 	}
 	if m.cleareddecider {
 		edges = append(edges, intent.EdgeDecider)
+	}
+	if m.clearedwithdrawer {
+		edges = append(edges, intent.EdgeWithdrawer)
 	}
 	if m.clearedimport_list {
 		edges = append(edges, intent.EdgeImportList)
@@ -49064,6 +49257,8 @@ func (m *IntentMutation) EdgeCleared(name string) bool {
 		return m.clearedrequester
 	case intent.EdgeDecider:
 		return m.cleareddecider
+	case intent.EdgeWithdrawer:
+		return m.clearedwithdrawer
 	case intent.EdgeImportList:
 		return m.clearedimport_list
 	case intent.EdgeFollow:
@@ -49096,6 +49291,9 @@ func (m *IntentMutation) ClearEdge(name string) error {
 	case intent.EdgeDecider:
 		m.ClearDecider()
 		return nil
+	case intent.EdgeWithdrawer:
+		m.ClearWithdrawer()
+		return nil
 	case intent.EdgeImportList:
 		m.ClearImportList()
 		return nil
@@ -49127,6 +49325,9 @@ func (m *IntentMutation) ResetEdge(name string) error {
 		return nil
 	case intent.EdgeDecider:
 		m.ResetDecider()
+		return nil
+	case intent.EdgeWithdrawer:
+		m.ResetWithdrawer()
 		return nil
 	case intent.EdgeImportList:
 		m.ResetImportList()
@@ -90176,495 +90377,6 @@ func (m *ReleaseDecisionMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown ReleaseDecision edge %s", name)
 }
 
-// RequestChildMutation represents an operation that mutates the RequestChild nodes in the graph.
-type RequestChildMutation struct {
-	config
-	op             Op
-	typ            string
-	id             *int64
-	clearedFields  map[string]struct{}
-	request        *int64
-	clearedrequest bool
-	entity         *int64
-	clearedentity  bool
-	done           bool
-	oldValue       func(context.Context) (*RequestChild, error)
-	predicates     []predicate.RequestChild
-}
-
-var _ ent.Mutation = (*RequestChildMutation)(nil)
-
-// requestchildOption allows management of the mutation configuration using functional options.
-type requestchildOption func(*RequestChildMutation)
-
-// newRequestChildMutation creates new mutation for the RequestChild entity.
-func newRequestChildMutation(c config, op Op, opts ...requestchildOption) *RequestChildMutation {
-	m := &RequestChildMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeRequestChild,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withRequestChildID sets the ID field of the mutation.
-func withRequestChildID(id int64) requestchildOption {
-	return func(m *RequestChildMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *RequestChild
-		)
-		m.oldValue = func(ctx context.Context) (*RequestChild, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().RequestChild.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withRequestChild sets the old RequestChild of the mutation.
-func withRequestChild(node *RequestChild) requestchildOption {
-	return func(m *RequestChildMutation) {
-		m.oldValue = func(context.Context) (*RequestChild, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m RequestChildMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m RequestChildMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// SetID sets the value of the id field. Note that this
-// operation is only accepted on creation of RequestChild entities.
-func (m *RequestChildMutation) SetID(id int64) {
-	m.id = &id
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *RequestChildMutation) ID() (id int64, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *RequestChildMutation) IDs(ctx context.Context) ([]int64, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []int64{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().RequestChild.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetRequestID sets the "request_id" field.
-func (m *RequestChildMutation) SetRequestID(i int64) {
-	m.request = &i
-}
-
-// RequestID returns the value of the "request_id" field in the mutation.
-func (m *RequestChildMutation) RequestID() (r int64, exists bool) {
-	v := m.request
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldRequestID returns the old "request_id" field's value of the RequestChild entity.
-// If the RequestChild object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RequestChildMutation) OldRequestID(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldRequestID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldRequestID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldRequestID: %w", err)
-	}
-	return oldValue.RequestID, nil
-}
-
-// ResetRequestID resets all changes to the "request_id" field.
-func (m *RequestChildMutation) ResetRequestID() {
-	m.request = nil
-}
-
-// SetEntityID sets the "entity_id" field.
-func (m *RequestChildMutation) SetEntityID(i int64) {
-	m.entity = &i
-}
-
-// EntityID returns the value of the "entity_id" field in the mutation.
-func (m *RequestChildMutation) EntityID() (r int64, exists bool) {
-	v := m.entity
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldEntityID returns the old "entity_id" field's value of the RequestChild entity.
-// If the RequestChild object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RequestChildMutation) OldEntityID(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldEntityID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldEntityID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldEntityID: %w", err)
-	}
-	return oldValue.EntityID, nil
-}
-
-// ResetEntityID resets all changes to the "entity_id" field.
-func (m *RequestChildMutation) ResetEntityID() {
-	m.entity = nil
-}
-
-// ClearRequest clears the "request" edge to the UserRequest entity.
-func (m *RequestChildMutation) ClearRequest() {
-	m.clearedrequest = true
-	m.clearedFields[requestchild.FieldRequestID] = struct{}{}
-}
-
-// RequestCleared reports if the "request" edge to the UserRequest entity was cleared.
-func (m *RequestChildMutation) RequestCleared() bool {
-	return m.clearedrequest
-}
-
-// RequestIDs returns the "request" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// RequestID instead. It exists only for internal usage by the builders.
-func (m *RequestChildMutation) RequestIDs() (ids []int64) {
-	if id := m.request; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetRequest resets all changes to the "request" edge.
-func (m *RequestChildMutation) ResetRequest() {
-	m.request = nil
-	m.clearedrequest = false
-}
-
-// ClearEntity clears the "entity" edge to the Entity entity.
-func (m *RequestChildMutation) ClearEntity() {
-	m.clearedentity = true
-	m.clearedFields[requestchild.FieldEntityID] = struct{}{}
-}
-
-// EntityCleared reports if the "entity" edge to the Entity entity was cleared.
-func (m *RequestChildMutation) EntityCleared() bool {
-	return m.clearedentity
-}
-
-// EntityIDs returns the "entity" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// EntityID instead. It exists only for internal usage by the builders.
-func (m *RequestChildMutation) EntityIDs() (ids []int64) {
-	if id := m.entity; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetEntity resets all changes to the "entity" edge.
-func (m *RequestChildMutation) ResetEntity() {
-	m.entity = nil
-	m.clearedentity = false
-}
-
-// Where appends a list predicates to the RequestChildMutation builder.
-func (m *RequestChildMutation) Where(ps ...predicate.RequestChild) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the RequestChildMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *RequestChildMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.RequestChild, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *RequestChildMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *RequestChildMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (RequestChild).
-func (m *RequestChildMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *RequestChildMutation) Fields() []string {
-	fields := make([]string, 0, 2)
-	if m.request != nil {
-		fields = append(fields, requestchild.FieldRequestID)
-	}
-	if m.entity != nil {
-		fields = append(fields, requestchild.FieldEntityID)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *RequestChildMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case requestchild.FieldRequestID:
-		return m.RequestID()
-	case requestchild.FieldEntityID:
-		return m.EntityID()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *RequestChildMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case requestchild.FieldRequestID:
-		return m.OldRequestID(ctx)
-	case requestchild.FieldEntityID:
-		return m.OldEntityID(ctx)
-	}
-	return nil, fmt.Errorf("unknown RequestChild field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *RequestChildMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case requestchild.FieldRequestID:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetRequestID(v)
-		return nil
-	case requestchild.FieldEntityID:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetEntityID(v)
-		return nil
-	}
-	return fmt.Errorf("unknown RequestChild field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *RequestChildMutation) AddedFields() []string {
-	var fields []string
-	return fields
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *RequestChildMutation) AddedField(name string) (ent.Value, bool) {
-	switch name {
-	}
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *RequestChildMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	}
-	return fmt.Errorf("unknown RequestChild numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *RequestChildMutation) ClearedFields() []string {
-	return nil
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *RequestChildMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *RequestChildMutation) ClearField(name string) error {
-	return fmt.Errorf("unknown RequestChild nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *RequestChildMutation) ResetField(name string) error {
-	switch name {
-	case requestchild.FieldRequestID:
-		m.ResetRequestID()
-		return nil
-	case requestchild.FieldEntityID:
-		m.ResetEntityID()
-		return nil
-	}
-	return fmt.Errorf("unknown RequestChild field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *RequestChildMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
-	if m.request != nil {
-		edges = append(edges, requestchild.EdgeRequest)
-	}
-	if m.entity != nil {
-		edges = append(edges, requestchild.EdgeEntity)
-	}
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *RequestChildMutation) AddedIDs(name string) []ent.Value {
-	switch name {
-	case requestchild.EdgeRequest:
-		if id := m.request; id != nil {
-			return []ent.Value{*id}
-		}
-	case requestchild.EdgeEntity:
-		if id := m.entity; id != nil {
-			return []ent.Value{*id}
-		}
-	}
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *RequestChildMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *RequestChildMutation) RemovedIDs(name string) []ent.Value {
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *RequestChildMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
-	if m.clearedrequest {
-		edges = append(edges, requestchild.EdgeRequest)
-	}
-	if m.clearedentity {
-		edges = append(edges, requestchild.EdgeEntity)
-	}
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *RequestChildMutation) EdgeCleared(name string) bool {
-	switch name {
-	case requestchild.EdgeRequest:
-		return m.clearedrequest
-	case requestchild.EdgeEntity:
-		return m.clearedentity
-	}
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *RequestChildMutation) ClearEdge(name string) error {
-	switch name {
-	case requestchild.EdgeRequest:
-		m.ClearRequest()
-		return nil
-	case requestchild.EdgeEntity:
-		m.ClearEntity()
-		return nil
-	}
-	return fmt.Errorf("unknown RequestChild unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *RequestChildMutation) ResetEdge(name string) error {
-	switch name {
-	case requestchild.EdgeRequest:
-		m.ResetRequest()
-		return nil
-	case requestchild.EdgeEntity:
-		m.ResetEntity()
-		return nil
-	}
-	return fmt.Errorf("unknown RequestChild edge %s", name)
-}
-
 // RequestQuotaMutation represents an operation that mutates the RequestQuota nodes in the graph.
 type RequestQuotaMutation struct {
 	config
@@ -117988,1966 +117700,6 @@ func (m *UserMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *UserMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown User edge %s", name)
-}
-
-// UserRequestMutation represents an operation that mutates the UserRequest nodes in the graph.
-type UserRequestMutation struct {
-	config
-	op                 Op
-	typ                string
-	id                 *int64
-	created_at         *time.Time
-	updated_at         *time.Time
-	include_specials   *bool
-	quota_units        *int64
-	addquota_units     *int64
-	ignore_quota       *bool
-	preset             *userrequest.Preset
-	search_on_fulfil   *bool
-	status             *userrequest.Status
-	decided_at         *time.Time
-	decline_reason     *string
-	withdrawn_at       *time.Time
-	fulfilled_at       *time.Time
-	fulfilment_root_id *string
-	clearedFields      map[string]struct{}
-	requester          *string
-	clearedrequester   bool
-	slot               *string
-	clearedslot        bool
-	entity             *int64
-	clearedentity      bool
-	item               *int64
-	cleareditem        bool
-	decider            *string
-	cleareddecider     bool
-	withdrawer         *string
-	clearedwithdrawer  bool
-	scope              map[int64]struct{}
-	removedscope       map[int64]struct{}
-	clearedscope       bool
-	done               bool
-	oldValue           func(context.Context) (*UserRequest, error)
-	predicates         []predicate.UserRequest
-}
-
-var _ ent.Mutation = (*UserRequestMutation)(nil)
-
-// userrequestOption allows management of the mutation configuration using functional options.
-type userrequestOption func(*UserRequestMutation)
-
-// newUserRequestMutation creates new mutation for the UserRequest entity.
-func newUserRequestMutation(c config, op Op, opts ...userrequestOption) *UserRequestMutation {
-	m := &UserRequestMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeUserRequest,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withUserRequestID sets the ID field of the mutation.
-func withUserRequestID(id int64) userrequestOption {
-	return func(m *UserRequestMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *UserRequest
-		)
-		m.oldValue = func(ctx context.Context) (*UserRequest, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().UserRequest.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withUserRequest sets the old UserRequest of the mutation.
-func withUserRequest(node *UserRequest) userrequestOption {
-	return func(m *UserRequestMutation) {
-		m.oldValue = func(context.Context) (*UserRequest, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m UserRequestMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m UserRequestMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// SetID sets the value of the id field. Note that this
-// operation is only accepted on creation of UserRequest entities.
-func (m *UserRequestMutation) SetID(id int64) {
-	m.id = &id
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *UserRequestMutation) ID() (id int64, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *UserRequestMutation) IDs(ctx context.Context) ([]int64, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []int64{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().UserRequest.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *UserRequestMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *UserRequestMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *UserRequestMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *UserRequestMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *UserRequestMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *UserRequestMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// SetRequestedBy sets the "requested_by" field.
-func (m *UserRequestMutation) SetRequestedBy(s string) {
-	m.requester = &s
-}
-
-// RequestedBy returns the value of the "requested_by" field in the mutation.
-func (m *UserRequestMutation) RequestedBy() (r string, exists bool) {
-	v := m.requester
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldRequestedBy returns the old "requested_by" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldRequestedBy(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldRequestedBy is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldRequestedBy requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldRequestedBy: %w", err)
-	}
-	return oldValue.RequestedBy, nil
-}
-
-// ResetRequestedBy resets all changes to the "requested_by" field.
-func (m *UserRequestMutation) ResetRequestedBy() {
-	m.requester = nil
-}
-
-// SetSlotID sets the "slot_id" field.
-func (m *UserRequestMutation) SetSlotID(s string) {
-	m.slot = &s
-}
-
-// SlotID returns the value of the "slot_id" field in the mutation.
-func (m *UserRequestMutation) SlotID() (r string, exists bool) {
-	v := m.slot
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSlotID returns the old "slot_id" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldSlotID(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSlotID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSlotID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSlotID: %w", err)
-	}
-	return oldValue.SlotID, nil
-}
-
-// ResetSlotID resets all changes to the "slot_id" field.
-func (m *UserRequestMutation) ResetSlotID() {
-	m.slot = nil
-}
-
-// SetEntityID sets the "entity_id" field.
-func (m *UserRequestMutation) SetEntityID(i int64) {
-	m.entity = &i
-}
-
-// EntityID returns the value of the "entity_id" field in the mutation.
-func (m *UserRequestMutation) EntityID() (r int64, exists bool) {
-	v := m.entity
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldEntityID returns the old "entity_id" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldEntityID(ctx context.Context) (v *int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldEntityID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldEntityID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldEntityID: %w", err)
-	}
-	return oldValue.EntityID, nil
-}
-
-// ClearEntityID clears the value of the "entity_id" field.
-func (m *UserRequestMutation) ClearEntityID() {
-	m.entity = nil
-	m.clearedFields[userrequest.FieldEntityID] = struct{}{}
-}
-
-// EntityIDCleared returns if the "entity_id" field was cleared in this mutation.
-func (m *UserRequestMutation) EntityIDCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldEntityID]
-	return ok
-}
-
-// ResetEntityID resets all changes to the "entity_id" field.
-func (m *UserRequestMutation) ResetEntityID() {
-	m.entity = nil
-	delete(m.clearedFields, userrequest.FieldEntityID)
-}
-
-// SetItemID sets the "item_id" field.
-func (m *UserRequestMutation) SetItemID(i int64) {
-	m.item = &i
-}
-
-// ItemID returns the value of the "item_id" field in the mutation.
-func (m *UserRequestMutation) ItemID() (r int64, exists bool) {
-	v := m.item
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldItemID returns the old "item_id" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldItemID(ctx context.Context) (v *int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldItemID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
-	}
-	return oldValue.ItemID, nil
-}
-
-// ClearItemID clears the value of the "item_id" field.
-func (m *UserRequestMutation) ClearItemID() {
-	m.item = nil
-	m.clearedFields[userrequest.FieldItemID] = struct{}{}
-}
-
-// ItemIDCleared returns if the "item_id" field was cleared in this mutation.
-func (m *UserRequestMutation) ItemIDCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldItemID]
-	return ok
-}
-
-// ResetItemID resets all changes to the "item_id" field.
-func (m *UserRequestMutation) ResetItemID() {
-	m.item = nil
-	delete(m.clearedFields, userrequest.FieldItemID)
-}
-
-// SetIncludeSpecials sets the "include_specials" field.
-func (m *UserRequestMutation) SetIncludeSpecials(b bool) {
-	m.include_specials = &b
-}
-
-// IncludeSpecials returns the value of the "include_specials" field in the mutation.
-func (m *UserRequestMutation) IncludeSpecials() (r bool, exists bool) {
-	v := m.include_specials
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldIncludeSpecials returns the old "include_specials" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldIncludeSpecials(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldIncludeSpecials is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldIncludeSpecials requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldIncludeSpecials: %w", err)
-	}
-	return oldValue.IncludeSpecials, nil
-}
-
-// ResetIncludeSpecials resets all changes to the "include_specials" field.
-func (m *UserRequestMutation) ResetIncludeSpecials() {
-	m.include_specials = nil
-}
-
-// SetQuotaUnits sets the "quota_units" field.
-func (m *UserRequestMutation) SetQuotaUnits(i int64) {
-	m.quota_units = &i
-	m.addquota_units = nil
-}
-
-// QuotaUnits returns the value of the "quota_units" field in the mutation.
-func (m *UserRequestMutation) QuotaUnits() (r int64, exists bool) {
-	v := m.quota_units
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldQuotaUnits returns the old "quota_units" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldQuotaUnits(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldQuotaUnits is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldQuotaUnits requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldQuotaUnits: %w", err)
-	}
-	return oldValue.QuotaUnits, nil
-}
-
-// AddQuotaUnits adds i to the "quota_units" field.
-func (m *UserRequestMutation) AddQuotaUnits(i int64) {
-	if m.addquota_units != nil {
-		*m.addquota_units += i
-	} else {
-		m.addquota_units = &i
-	}
-}
-
-// AddedQuotaUnits returns the value that was added to the "quota_units" field in this mutation.
-func (m *UserRequestMutation) AddedQuotaUnits() (r int64, exists bool) {
-	v := m.addquota_units
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetQuotaUnits resets all changes to the "quota_units" field.
-func (m *UserRequestMutation) ResetQuotaUnits() {
-	m.quota_units = nil
-	m.addquota_units = nil
-}
-
-// SetIgnoreQuota sets the "ignore_quota" field.
-func (m *UserRequestMutation) SetIgnoreQuota(b bool) {
-	m.ignore_quota = &b
-}
-
-// IgnoreQuota returns the value of the "ignore_quota" field in the mutation.
-func (m *UserRequestMutation) IgnoreQuota() (r bool, exists bool) {
-	v := m.ignore_quota
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldIgnoreQuota returns the old "ignore_quota" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldIgnoreQuota(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldIgnoreQuota is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldIgnoreQuota requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldIgnoreQuota: %w", err)
-	}
-	return oldValue.IgnoreQuota, nil
-}
-
-// ResetIgnoreQuota resets all changes to the "ignore_quota" field.
-func (m *UserRequestMutation) ResetIgnoreQuota() {
-	m.ignore_quota = nil
-}
-
-// SetPreset sets the "preset" field.
-func (m *UserRequestMutation) SetPreset(u userrequest.Preset) {
-	m.preset = &u
-}
-
-// Preset returns the value of the "preset" field in the mutation.
-func (m *UserRequestMutation) Preset() (r userrequest.Preset, exists bool) {
-	v := m.preset
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldPreset returns the old "preset" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldPreset(ctx context.Context) (v *userrequest.Preset, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldPreset is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldPreset requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPreset: %w", err)
-	}
-	return oldValue.Preset, nil
-}
-
-// ClearPreset clears the value of the "preset" field.
-func (m *UserRequestMutation) ClearPreset() {
-	m.preset = nil
-	m.clearedFields[userrequest.FieldPreset] = struct{}{}
-}
-
-// PresetCleared returns if the "preset" field was cleared in this mutation.
-func (m *UserRequestMutation) PresetCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldPreset]
-	return ok
-}
-
-// ResetPreset resets all changes to the "preset" field.
-func (m *UserRequestMutation) ResetPreset() {
-	m.preset = nil
-	delete(m.clearedFields, userrequest.FieldPreset)
-}
-
-// SetSearchOnFulfil sets the "search_on_fulfil" field.
-func (m *UserRequestMutation) SetSearchOnFulfil(b bool) {
-	m.search_on_fulfil = &b
-}
-
-// SearchOnFulfil returns the value of the "search_on_fulfil" field in the mutation.
-func (m *UserRequestMutation) SearchOnFulfil() (r bool, exists bool) {
-	v := m.search_on_fulfil
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSearchOnFulfil returns the old "search_on_fulfil" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldSearchOnFulfil(ctx context.Context) (v *bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSearchOnFulfil is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSearchOnFulfil requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSearchOnFulfil: %w", err)
-	}
-	return oldValue.SearchOnFulfil, nil
-}
-
-// ClearSearchOnFulfil clears the value of the "search_on_fulfil" field.
-func (m *UserRequestMutation) ClearSearchOnFulfil() {
-	m.search_on_fulfil = nil
-	m.clearedFields[userrequest.FieldSearchOnFulfil] = struct{}{}
-}
-
-// SearchOnFulfilCleared returns if the "search_on_fulfil" field was cleared in this mutation.
-func (m *UserRequestMutation) SearchOnFulfilCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldSearchOnFulfil]
-	return ok
-}
-
-// ResetSearchOnFulfil resets all changes to the "search_on_fulfil" field.
-func (m *UserRequestMutation) ResetSearchOnFulfil() {
-	m.search_on_fulfil = nil
-	delete(m.clearedFields, userrequest.FieldSearchOnFulfil)
-}
-
-// SetStatus sets the "status" field.
-func (m *UserRequestMutation) SetStatus(u userrequest.Status) {
-	m.status = &u
-}
-
-// Status returns the value of the "status" field in the mutation.
-func (m *UserRequestMutation) Status() (r userrequest.Status, exists bool) {
-	v := m.status
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldStatus returns the old "status" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldStatus(ctx context.Context) (v userrequest.Status, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldStatus requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
-	}
-	return oldValue.Status, nil
-}
-
-// ResetStatus resets all changes to the "status" field.
-func (m *UserRequestMutation) ResetStatus() {
-	m.status = nil
-}
-
-// SetDecidedBy sets the "decided_by" field.
-func (m *UserRequestMutation) SetDecidedBy(s string) {
-	m.decider = &s
-}
-
-// DecidedBy returns the value of the "decided_by" field in the mutation.
-func (m *UserRequestMutation) DecidedBy() (r string, exists bool) {
-	v := m.decider
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDecidedBy returns the old "decided_by" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldDecidedBy(ctx context.Context) (v *string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDecidedBy is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDecidedBy requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDecidedBy: %w", err)
-	}
-	return oldValue.DecidedBy, nil
-}
-
-// ClearDecidedBy clears the value of the "decided_by" field.
-func (m *UserRequestMutation) ClearDecidedBy() {
-	m.decider = nil
-	m.clearedFields[userrequest.FieldDecidedBy] = struct{}{}
-}
-
-// DecidedByCleared returns if the "decided_by" field was cleared in this mutation.
-func (m *UserRequestMutation) DecidedByCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldDecidedBy]
-	return ok
-}
-
-// ResetDecidedBy resets all changes to the "decided_by" field.
-func (m *UserRequestMutation) ResetDecidedBy() {
-	m.decider = nil
-	delete(m.clearedFields, userrequest.FieldDecidedBy)
-}
-
-// SetDecidedAt sets the "decided_at" field.
-func (m *UserRequestMutation) SetDecidedAt(t time.Time) {
-	m.decided_at = &t
-}
-
-// DecidedAt returns the value of the "decided_at" field in the mutation.
-func (m *UserRequestMutation) DecidedAt() (r time.Time, exists bool) {
-	v := m.decided_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDecidedAt returns the old "decided_at" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldDecidedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDecidedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDecidedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDecidedAt: %w", err)
-	}
-	return oldValue.DecidedAt, nil
-}
-
-// ClearDecidedAt clears the value of the "decided_at" field.
-func (m *UserRequestMutation) ClearDecidedAt() {
-	m.decided_at = nil
-	m.clearedFields[userrequest.FieldDecidedAt] = struct{}{}
-}
-
-// DecidedAtCleared returns if the "decided_at" field was cleared in this mutation.
-func (m *UserRequestMutation) DecidedAtCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldDecidedAt]
-	return ok
-}
-
-// ResetDecidedAt resets all changes to the "decided_at" field.
-func (m *UserRequestMutation) ResetDecidedAt() {
-	m.decided_at = nil
-	delete(m.clearedFields, userrequest.FieldDecidedAt)
-}
-
-// SetDeclineReason sets the "decline_reason" field.
-func (m *UserRequestMutation) SetDeclineReason(s string) {
-	m.decline_reason = &s
-}
-
-// DeclineReason returns the value of the "decline_reason" field in the mutation.
-func (m *UserRequestMutation) DeclineReason() (r string, exists bool) {
-	v := m.decline_reason
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeclineReason returns the old "decline_reason" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldDeclineReason(ctx context.Context) (v *string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeclineReason is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeclineReason requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeclineReason: %w", err)
-	}
-	return oldValue.DeclineReason, nil
-}
-
-// ClearDeclineReason clears the value of the "decline_reason" field.
-func (m *UserRequestMutation) ClearDeclineReason() {
-	m.decline_reason = nil
-	m.clearedFields[userrequest.FieldDeclineReason] = struct{}{}
-}
-
-// DeclineReasonCleared returns if the "decline_reason" field was cleared in this mutation.
-func (m *UserRequestMutation) DeclineReasonCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldDeclineReason]
-	return ok
-}
-
-// ResetDeclineReason resets all changes to the "decline_reason" field.
-func (m *UserRequestMutation) ResetDeclineReason() {
-	m.decline_reason = nil
-	delete(m.clearedFields, userrequest.FieldDeclineReason)
-}
-
-// SetWithdrawnBy sets the "withdrawn_by" field.
-func (m *UserRequestMutation) SetWithdrawnBy(s string) {
-	m.withdrawer = &s
-}
-
-// WithdrawnBy returns the value of the "withdrawn_by" field in the mutation.
-func (m *UserRequestMutation) WithdrawnBy() (r string, exists bool) {
-	v := m.withdrawer
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldWithdrawnBy returns the old "withdrawn_by" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldWithdrawnBy(ctx context.Context) (v *string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldWithdrawnBy is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldWithdrawnBy requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldWithdrawnBy: %w", err)
-	}
-	return oldValue.WithdrawnBy, nil
-}
-
-// ClearWithdrawnBy clears the value of the "withdrawn_by" field.
-func (m *UserRequestMutation) ClearWithdrawnBy() {
-	m.withdrawer = nil
-	m.clearedFields[userrequest.FieldWithdrawnBy] = struct{}{}
-}
-
-// WithdrawnByCleared returns if the "withdrawn_by" field was cleared in this mutation.
-func (m *UserRequestMutation) WithdrawnByCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldWithdrawnBy]
-	return ok
-}
-
-// ResetWithdrawnBy resets all changes to the "withdrawn_by" field.
-func (m *UserRequestMutation) ResetWithdrawnBy() {
-	m.withdrawer = nil
-	delete(m.clearedFields, userrequest.FieldWithdrawnBy)
-}
-
-// SetWithdrawnAt sets the "withdrawn_at" field.
-func (m *UserRequestMutation) SetWithdrawnAt(t time.Time) {
-	m.withdrawn_at = &t
-}
-
-// WithdrawnAt returns the value of the "withdrawn_at" field in the mutation.
-func (m *UserRequestMutation) WithdrawnAt() (r time.Time, exists bool) {
-	v := m.withdrawn_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldWithdrawnAt returns the old "withdrawn_at" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldWithdrawnAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldWithdrawnAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldWithdrawnAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldWithdrawnAt: %w", err)
-	}
-	return oldValue.WithdrawnAt, nil
-}
-
-// ClearWithdrawnAt clears the value of the "withdrawn_at" field.
-func (m *UserRequestMutation) ClearWithdrawnAt() {
-	m.withdrawn_at = nil
-	m.clearedFields[userrequest.FieldWithdrawnAt] = struct{}{}
-}
-
-// WithdrawnAtCleared returns if the "withdrawn_at" field was cleared in this mutation.
-func (m *UserRequestMutation) WithdrawnAtCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldWithdrawnAt]
-	return ok
-}
-
-// ResetWithdrawnAt resets all changes to the "withdrawn_at" field.
-func (m *UserRequestMutation) ResetWithdrawnAt() {
-	m.withdrawn_at = nil
-	delete(m.clearedFields, userrequest.FieldWithdrawnAt)
-}
-
-// SetFulfilledAt sets the "fulfilled_at" field.
-func (m *UserRequestMutation) SetFulfilledAt(t time.Time) {
-	m.fulfilled_at = &t
-}
-
-// FulfilledAt returns the value of the "fulfilled_at" field in the mutation.
-func (m *UserRequestMutation) FulfilledAt() (r time.Time, exists bool) {
-	v := m.fulfilled_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldFulfilledAt returns the old "fulfilled_at" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldFulfilledAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldFulfilledAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldFulfilledAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldFulfilledAt: %w", err)
-	}
-	return oldValue.FulfilledAt, nil
-}
-
-// ClearFulfilledAt clears the value of the "fulfilled_at" field.
-func (m *UserRequestMutation) ClearFulfilledAt() {
-	m.fulfilled_at = nil
-	m.clearedFields[userrequest.FieldFulfilledAt] = struct{}{}
-}
-
-// FulfilledAtCleared returns if the "fulfilled_at" field was cleared in this mutation.
-func (m *UserRequestMutation) FulfilledAtCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldFulfilledAt]
-	return ok
-}
-
-// ResetFulfilledAt resets all changes to the "fulfilled_at" field.
-func (m *UserRequestMutation) ResetFulfilledAt() {
-	m.fulfilled_at = nil
-	delete(m.clearedFields, userrequest.FieldFulfilledAt)
-}
-
-// SetFulfilmentRootID sets the "fulfilment_root_id" field.
-func (m *UserRequestMutation) SetFulfilmentRootID(s string) {
-	m.fulfilment_root_id = &s
-}
-
-// FulfilmentRootID returns the value of the "fulfilment_root_id" field in the mutation.
-func (m *UserRequestMutation) FulfilmentRootID() (r string, exists bool) {
-	v := m.fulfilment_root_id
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldFulfilmentRootID returns the old "fulfilment_root_id" field's value of the UserRequest entity.
-// If the UserRequest object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserRequestMutation) OldFulfilmentRootID(ctx context.Context) (v *string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldFulfilmentRootID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldFulfilmentRootID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldFulfilmentRootID: %w", err)
-	}
-	return oldValue.FulfilmentRootID, nil
-}
-
-// ClearFulfilmentRootID clears the value of the "fulfilment_root_id" field.
-func (m *UserRequestMutation) ClearFulfilmentRootID() {
-	m.fulfilment_root_id = nil
-	m.clearedFields[userrequest.FieldFulfilmentRootID] = struct{}{}
-}
-
-// FulfilmentRootIDCleared returns if the "fulfilment_root_id" field was cleared in this mutation.
-func (m *UserRequestMutation) FulfilmentRootIDCleared() bool {
-	_, ok := m.clearedFields[userrequest.FieldFulfilmentRootID]
-	return ok
-}
-
-// ResetFulfilmentRootID resets all changes to the "fulfilment_root_id" field.
-func (m *UserRequestMutation) ResetFulfilmentRootID() {
-	m.fulfilment_root_id = nil
-	delete(m.clearedFields, userrequest.FieldFulfilmentRootID)
-}
-
-// SetRequesterID sets the "requester" edge to the User entity by id.
-func (m *UserRequestMutation) SetRequesterID(id string) {
-	m.requester = &id
-}
-
-// ClearRequester clears the "requester" edge to the User entity.
-func (m *UserRequestMutation) ClearRequester() {
-	m.clearedrequester = true
-	m.clearedFields[userrequest.FieldRequestedBy] = struct{}{}
-}
-
-// RequesterCleared reports if the "requester" edge to the User entity was cleared.
-func (m *UserRequestMutation) RequesterCleared() bool {
-	return m.clearedrequester
-}
-
-// RequesterID returns the "requester" edge ID in the mutation.
-func (m *UserRequestMutation) RequesterID() (id string, exists bool) {
-	if m.requester != nil {
-		return *m.requester, true
-	}
-	return
-}
-
-// RequesterIDs returns the "requester" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// RequesterID instead. It exists only for internal usage by the builders.
-func (m *UserRequestMutation) RequesterIDs() (ids []string) {
-	if id := m.requester; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetRequester resets all changes to the "requester" edge.
-func (m *UserRequestMutation) ResetRequester() {
-	m.requester = nil
-	m.clearedrequester = false
-}
-
-// ClearSlot clears the "slot" edge to the SlotDefinition entity.
-func (m *UserRequestMutation) ClearSlot() {
-	m.clearedslot = true
-	m.clearedFields[userrequest.FieldSlotID] = struct{}{}
-}
-
-// SlotCleared reports if the "slot" edge to the SlotDefinition entity was cleared.
-func (m *UserRequestMutation) SlotCleared() bool {
-	return m.clearedslot
-}
-
-// SlotIDs returns the "slot" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// SlotID instead. It exists only for internal usage by the builders.
-func (m *UserRequestMutation) SlotIDs() (ids []string) {
-	if id := m.slot; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetSlot resets all changes to the "slot" edge.
-func (m *UserRequestMutation) ResetSlot() {
-	m.slot = nil
-	m.clearedslot = false
-}
-
-// ClearEntity clears the "entity" edge to the Entity entity.
-func (m *UserRequestMutation) ClearEntity() {
-	m.clearedentity = true
-	m.clearedFields[userrequest.FieldEntityID] = struct{}{}
-}
-
-// EntityCleared reports if the "entity" edge to the Entity entity was cleared.
-func (m *UserRequestMutation) EntityCleared() bool {
-	return m.EntityIDCleared() || m.clearedentity
-}
-
-// EntityIDs returns the "entity" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// EntityID instead. It exists only for internal usage by the builders.
-func (m *UserRequestMutation) EntityIDs() (ids []int64) {
-	if id := m.entity; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetEntity resets all changes to the "entity" edge.
-func (m *UserRequestMutation) ResetEntity() {
-	m.entity = nil
-	m.clearedentity = false
-}
-
-// ClearItem clears the "item" edge to the Item entity.
-func (m *UserRequestMutation) ClearItem() {
-	m.cleareditem = true
-	m.clearedFields[userrequest.FieldItemID] = struct{}{}
-}
-
-// ItemCleared reports if the "item" edge to the Item entity was cleared.
-func (m *UserRequestMutation) ItemCleared() bool {
-	return m.ItemIDCleared() || m.cleareditem
-}
-
-// ItemIDs returns the "item" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// ItemID instead. It exists only for internal usage by the builders.
-func (m *UserRequestMutation) ItemIDs() (ids []int64) {
-	if id := m.item; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetItem resets all changes to the "item" edge.
-func (m *UserRequestMutation) ResetItem() {
-	m.item = nil
-	m.cleareditem = false
-}
-
-// SetDeciderID sets the "decider" edge to the User entity by id.
-func (m *UserRequestMutation) SetDeciderID(id string) {
-	m.decider = &id
-}
-
-// ClearDecider clears the "decider" edge to the User entity.
-func (m *UserRequestMutation) ClearDecider() {
-	m.cleareddecider = true
-	m.clearedFields[userrequest.FieldDecidedBy] = struct{}{}
-}
-
-// DeciderCleared reports if the "decider" edge to the User entity was cleared.
-func (m *UserRequestMutation) DeciderCleared() bool {
-	return m.DecidedByCleared() || m.cleareddecider
-}
-
-// DeciderID returns the "decider" edge ID in the mutation.
-func (m *UserRequestMutation) DeciderID() (id string, exists bool) {
-	if m.decider != nil {
-		return *m.decider, true
-	}
-	return
-}
-
-// DeciderIDs returns the "decider" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// DeciderID instead. It exists only for internal usage by the builders.
-func (m *UserRequestMutation) DeciderIDs() (ids []string) {
-	if id := m.decider; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetDecider resets all changes to the "decider" edge.
-func (m *UserRequestMutation) ResetDecider() {
-	m.decider = nil
-	m.cleareddecider = false
-}
-
-// SetWithdrawerID sets the "withdrawer" edge to the User entity by id.
-func (m *UserRequestMutation) SetWithdrawerID(id string) {
-	m.withdrawer = &id
-}
-
-// ClearWithdrawer clears the "withdrawer" edge to the User entity.
-func (m *UserRequestMutation) ClearWithdrawer() {
-	m.clearedwithdrawer = true
-	m.clearedFields[userrequest.FieldWithdrawnBy] = struct{}{}
-}
-
-// WithdrawerCleared reports if the "withdrawer" edge to the User entity was cleared.
-func (m *UserRequestMutation) WithdrawerCleared() bool {
-	return m.WithdrawnByCleared() || m.clearedwithdrawer
-}
-
-// WithdrawerID returns the "withdrawer" edge ID in the mutation.
-func (m *UserRequestMutation) WithdrawerID() (id string, exists bool) {
-	if m.withdrawer != nil {
-		return *m.withdrawer, true
-	}
-	return
-}
-
-// WithdrawerIDs returns the "withdrawer" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// WithdrawerID instead. It exists only for internal usage by the builders.
-func (m *UserRequestMutation) WithdrawerIDs() (ids []string) {
-	if id := m.withdrawer; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetWithdrawer resets all changes to the "withdrawer" edge.
-func (m *UserRequestMutation) ResetWithdrawer() {
-	m.withdrawer = nil
-	m.clearedwithdrawer = false
-}
-
-// AddScopeIDs adds the "scope" edge to the RequestChild entity by ids.
-func (m *UserRequestMutation) AddScopeIDs(ids ...int64) {
-	if m.scope == nil {
-		m.scope = make(map[int64]struct{})
-	}
-	for i := range ids {
-		m.scope[ids[i]] = struct{}{}
-	}
-}
-
-// ClearScope clears the "scope" edge to the RequestChild entity.
-func (m *UserRequestMutation) ClearScope() {
-	m.clearedscope = true
-}
-
-// ScopeCleared reports if the "scope" edge to the RequestChild entity was cleared.
-func (m *UserRequestMutation) ScopeCleared() bool {
-	return m.clearedscope
-}
-
-// RemoveScopeIDs removes the "scope" edge to the RequestChild entity by IDs.
-func (m *UserRequestMutation) RemoveScopeIDs(ids ...int64) {
-	if m.removedscope == nil {
-		m.removedscope = make(map[int64]struct{})
-	}
-	for i := range ids {
-		delete(m.scope, ids[i])
-		m.removedscope[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedScope returns the removed IDs of the "scope" edge to the RequestChild entity.
-func (m *UserRequestMutation) RemovedScopeIDs() (ids []int64) {
-	for id := range m.removedscope {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ScopeIDs returns the "scope" edge IDs in the mutation.
-func (m *UserRequestMutation) ScopeIDs() (ids []int64) {
-	for id := range m.scope {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetScope resets all changes to the "scope" edge.
-func (m *UserRequestMutation) ResetScope() {
-	m.scope = nil
-	m.clearedscope = false
-	m.removedscope = nil
-}
-
-// Where appends a list predicates to the UserRequestMutation builder.
-func (m *UserRequestMutation) Where(ps ...predicate.UserRequest) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the UserRequestMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *UserRequestMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.UserRequest, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *UserRequestMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *UserRequestMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (UserRequest).
-func (m *UserRequestMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *UserRequestMutation) Fields() []string {
-	fields := make([]string, 0, 19)
-	if m.created_at != nil {
-		fields = append(fields, userrequest.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, userrequest.FieldUpdatedAt)
-	}
-	if m.requester != nil {
-		fields = append(fields, userrequest.FieldRequestedBy)
-	}
-	if m.slot != nil {
-		fields = append(fields, userrequest.FieldSlotID)
-	}
-	if m.entity != nil {
-		fields = append(fields, userrequest.FieldEntityID)
-	}
-	if m.item != nil {
-		fields = append(fields, userrequest.FieldItemID)
-	}
-	if m.include_specials != nil {
-		fields = append(fields, userrequest.FieldIncludeSpecials)
-	}
-	if m.quota_units != nil {
-		fields = append(fields, userrequest.FieldQuotaUnits)
-	}
-	if m.ignore_quota != nil {
-		fields = append(fields, userrequest.FieldIgnoreQuota)
-	}
-	if m.preset != nil {
-		fields = append(fields, userrequest.FieldPreset)
-	}
-	if m.search_on_fulfil != nil {
-		fields = append(fields, userrequest.FieldSearchOnFulfil)
-	}
-	if m.status != nil {
-		fields = append(fields, userrequest.FieldStatus)
-	}
-	if m.decider != nil {
-		fields = append(fields, userrequest.FieldDecidedBy)
-	}
-	if m.decided_at != nil {
-		fields = append(fields, userrequest.FieldDecidedAt)
-	}
-	if m.decline_reason != nil {
-		fields = append(fields, userrequest.FieldDeclineReason)
-	}
-	if m.withdrawer != nil {
-		fields = append(fields, userrequest.FieldWithdrawnBy)
-	}
-	if m.withdrawn_at != nil {
-		fields = append(fields, userrequest.FieldWithdrawnAt)
-	}
-	if m.fulfilled_at != nil {
-		fields = append(fields, userrequest.FieldFulfilledAt)
-	}
-	if m.fulfilment_root_id != nil {
-		fields = append(fields, userrequest.FieldFulfilmentRootID)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *UserRequestMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case userrequest.FieldCreatedAt:
-		return m.CreatedAt()
-	case userrequest.FieldUpdatedAt:
-		return m.UpdatedAt()
-	case userrequest.FieldRequestedBy:
-		return m.RequestedBy()
-	case userrequest.FieldSlotID:
-		return m.SlotID()
-	case userrequest.FieldEntityID:
-		return m.EntityID()
-	case userrequest.FieldItemID:
-		return m.ItemID()
-	case userrequest.FieldIncludeSpecials:
-		return m.IncludeSpecials()
-	case userrequest.FieldQuotaUnits:
-		return m.QuotaUnits()
-	case userrequest.FieldIgnoreQuota:
-		return m.IgnoreQuota()
-	case userrequest.FieldPreset:
-		return m.Preset()
-	case userrequest.FieldSearchOnFulfil:
-		return m.SearchOnFulfil()
-	case userrequest.FieldStatus:
-		return m.Status()
-	case userrequest.FieldDecidedBy:
-		return m.DecidedBy()
-	case userrequest.FieldDecidedAt:
-		return m.DecidedAt()
-	case userrequest.FieldDeclineReason:
-		return m.DeclineReason()
-	case userrequest.FieldWithdrawnBy:
-		return m.WithdrawnBy()
-	case userrequest.FieldWithdrawnAt:
-		return m.WithdrawnAt()
-	case userrequest.FieldFulfilledAt:
-		return m.FulfilledAt()
-	case userrequest.FieldFulfilmentRootID:
-		return m.FulfilmentRootID()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *UserRequestMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case userrequest.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case userrequest.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	case userrequest.FieldRequestedBy:
-		return m.OldRequestedBy(ctx)
-	case userrequest.FieldSlotID:
-		return m.OldSlotID(ctx)
-	case userrequest.FieldEntityID:
-		return m.OldEntityID(ctx)
-	case userrequest.FieldItemID:
-		return m.OldItemID(ctx)
-	case userrequest.FieldIncludeSpecials:
-		return m.OldIncludeSpecials(ctx)
-	case userrequest.FieldQuotaUnits:
-		return m.OldQuotaUnits(ctx)
-	case userrequest.FieldIgnoreQuota:
-		return m.OldIgnoreQuota(ctx)
-	case userrequest.FieldPreset:
-		return m.OldPreset(ctx)
-	case userrequest.FieldSearchOnFulfil:
-		return m.OldSearchOnFulfil(ctx)
-	case userrequest.FieldStatus:
-		return m.OldStatus(ctx)
-	case userrequest.FieldDecidedBy:
-		return m.OldDecidedBy(ctx)
-	case userrequest.FieldDecidedAt:
-		return m.OldDecidedAt(ctx)
-	case userrequest.FieldDeclineReason:
-		return m.OldDeclineReason(ctx)
-	case userrequest.FieldWithdrawnBy:
-		return m.OldWithdrawnBy(ctx)
-	case userrequest.FieldWithdrawnAt:
-		return m.OldWithdrawnAt(ctx)
-	case userrequest.FieldFulfilledAt:
-		return m.OldFulfilledAt(ctx)
-	case userrequest.FieldFulfilmentRootID:
-		return m.OldFulfilmentRootID(ctx)
-	}
-	return nil, fmt.Errorf("unknown UserRequest field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *UserRequestMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case userrequest.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case userrequest.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	case userrequest.FieldRequestedBy:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetRequestedBy(v)
-		return nil
-	case userrequest.FieldSlotID:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSlotID(v)
-		return nil
-	case userrequest.FieldEntityID:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetEntityID(v)
-		return nil
-	case userrequest.FieldItemID:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetItemID(v)
-		return nil
-	case userrequest.FieldIncludeSpecials:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetIncludeSpecials(v)
-		return nil
-	case userrequest.FieldQuotaUnits:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetQuotaUnits(v)
-		return nil
-	case userrequest.FieldIgnoreQuota:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetIgnoreQuota(v)
-		return nil
-	case userrequest.FieldPreset:
-		v, ok := value.(userrequest.Preset)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetPreset(v)
-		return nil
-	case userrequest.FieldSearchOnFulfil:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSearchOnFulfil(v)
-		return nil
-	case userrequest.FieldStatus:
-		v, ok := value.(userrequest.Status)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetStatus(v)
-		return nil
-	case userrequest.FieldDecidedBy:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDecidedBy(v)
-		return nil
-	case userrequest.FieldDecidedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDecidedAt(v)
-		return nil
-	case userrequest.FieldDeclineReason:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeclineReason(v)
-		return nil
-	case userrequest.FieldWithdrawnBy:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetWithdrawnBy(v)
-		return nil
-	case userrequest.FieldWithdrawnAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetWithdrawnAt(v)
-		return nil
-	case userrequest.FieldFulfilledAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetFulfilledAt(v)
-		return nil
-	case userrequest.FieldFulfilmentRootID:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetFulfilmentRootID(v)
-		return nil
-	}
-	return fmt.Errorf("unknown UserRequest field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *UserRequestMutation) AddedFields() []string {
-	var fields []string
-	if m.addquota_units != nil {
-		fields = append(fields, userrequest.FieldQuotaUnits)
-	}
-	return fields
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *UserRequestMutation) AddedField(name string) (ent.Value, bool) {
-	switch name {
-	case userrequest.FieldQuotaUnits:
-		return m.AddedQuotaUnits()
-	}
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *UserRequestMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	case userrequest.FieldQuotaUnits:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddQuotaUnits(v)
-		return nil
-	}
-	return fmt.Errorf("unknown UserRequest numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *UserRequestMutation) ClearedFields() []string {
-	var fields []string
-	if m.FieldCleared(userrequest.FieldEntityID) {
-		fields = append(fields, userrequest.FieldEntityID)
-	}
-	if m.FieldCleared(userrequest.FieldItemID) {
-		fields = append(fields, userrequest.FieldItemID)
-	}
-	if m.FieldCleared(userrequest.FieldPreset) {
-		fields = append(fields, userrequest.FieldPreset)
-	}
-	if m.FieldCleared(userrequest.FieldSearchOnFulfil) {
-		fields = append(fields, userrequest.FieldSearchOnFulfil)
-	}
-	if m.FieldCleared(userrequest.FieldDecidedBy) {
-		fields = append(fields, userrequest.FieldDecidedBy)
-	}
-	if m.FieldCleared(userrequest.FieldDecidedAt) {
-		fields = append(fields, userrequest.FieldDecidedAt)
-	}
-	if m.FieldCleared(userrequest.FieldDeclineReason) {
-		fields = append(fields, userrequest.FieldDeclineReason)
-	}
-	if m.FieldCleared(userrequest.FieldWithdrawnBy) {
-		fields = append(fields, userrequest.FieldWithdrawnBy)
-	}
-	if m.FieldCleared(userrequest.FieldWithdrawnAt) {
-		fields = append(fields, userrequest.FieldWithdrawnAt)
-	}
-	if m.FieldCleared(userrequest.FieldFulfilledAt) {
-		fields = append(fields, userrequest.FieldFulfilledAt)
-	}
-	if m.FieldCleared(userrequest.FieldFulfilmentRootID) {
-		fields = append(fields, userrequest.FieldFulfilmentRootID)
-	}
-	return fields
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *UserRequestMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *UserRequestMutation) ClearField(name string) error {
-	switch name {
-	case userrequest.FieldEntityID:
-		m.ClearEntityID()
-		return nil
-	case userrequest.FieldItemID:
-		m.ClearItemID()
-		return nil
-	case userrequest.FieldPreset:
-		m.ClearPreset()
-		return nil
-	case userrequest.FieldSearchOnFulfil:
-		m.ClearSearchOnFulfil()
-		return nil
-	case userrequest.FieldDecidedBy:
-		m.ClearDecidedBy()
-		return nil
-	case userrequest.FieldDecidedAt:
-		m.ClearDecidedAt()
-		return nil
-	case userrequest.FieldDeclineReason:
-		m.ClearDeclineReason()
-		return nil
-	case userrequest.FieldWithdrawnBy:
-		m.ClearWithdrawnBy()
-		return nil
-	case userrequest.FieldWithdrawnAt:
-		m.ClearWithdrawnAt()
-		return nil
-	case userrequest.FieldFulfilledAt:
-		m.ClearFulfilledAt()
-		return nil
-	case userrequest.FieldFulfilmentRootID:
-		m.ClearFulfilmentRootID()
-		return nil
-	}
-	return fmt.Errorf("unknown UserRequest nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *UserRequestMutation) ResetField(name string) error {
-	switch name {
-	case userrequest.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case userrequest.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	case userrequest.FieldRequestedBy:
-		m.ResetRequestedBy()
-		return nil
-	case userrequest.FieldSlotID:
-		m.ResetSlotID()
-		return nil
-	case userrequest.FieldEntityID:
-		m.ResetEntityID()
-		return nil
-	case userrequest.FieldItemID:
-		m.ResetItemID()
-		return nil
-	case userrequest.FieldIncludeSpecials:
-		m.ResetIncludeSpecials()
-		return nil
-	case userrequest.FieldQuotaUnits:
-		m.ResetQuotaUnits()
-		return nil
-	case userrequest.FieldIgnoreQuota:
-		m.ResetIgnoreQuota()
-		return nil
-	case userrequest.FieldPreset:
-		m.ResetPreset()
-		return nil
-	case userrequest.FieldSearchOnFulfil:
-		m.ResetSearchOnFulfil()
-		return nil
-	case userrequest.FieldStatus:
-		m.ResetStatus()
-		return nil
-	case userrequest.FieldDecidedBy:
-		m.ResetDecidedBy()
-		return nil
-	case userrequest.FieldDecidedAt:
-		m.ResetDecidedAt()
-		return nil
-	case userrequest.FieldDeclineReason:
-		m.ResetDeclineReason()
-		return nil
-	case userrequest.FieldWithdrawnBy:
-		m.ResetWithdrawnBy()
-		return nil
-	case userrequest.FieldWithdrawnAt:
-		m.ResetWithdrawnAt()
-		return nil
-	case userrequest.FieldFulfilledAt:
-		m.ResetFulfilledAt()
-		return nil
-	case userrequest.FieldFulfilmentRootID:
-		m.ResetFulfilmentRootID()
-		return nil
-	}
-	return fmt.Errorf("unknown UserRequest field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *UserRequestMutation) AddedEdges() []string {
-	edges := make([]string, 0, 7)
-	if m.requester != nil {
-		edges = append(edges, userrequest.EdgeRequester)
-	}
-	if m.slot != nil {
-		edges = append(edges, userrequest.EdgeSlot)
-	}
-	if m.entity != nil {
-		edges = append(edges, userrequest.EdgeEntity)
-	}
-	if m.item != nil {
-		edges = append(edges, userrequest.EdgeItem)
-	}
-	if m.decider != nil {
-		edges = append(edges, userrequest.EdgeDecider)
-	}
-	if m.withdrawer != nil {
-		edges = append(edges, userrequest.EdgeWithdrawer)
-	}
-	if m.scope != nil {
-		edges = append(edges, userrequest.EdgeScope)
-	}
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *UserRequestMutation) AddedIDs(name string) []ent.Value {
-	switch name {
-	case userrequest.EdgeRequester:
-		if id := m.requester; id != nil {
-			return []ent.Value{*id}
-		}
-	case userrequest.EdgeSlot:
-		if id := m.slot; id != nil {
-			return []ent.Value{*id}
-		}
-	case userrequest.EdgeEntity:
-		if id := m.entity; id != nil {
-			return []ent.Value{*id}
-		}
-	case userrequest.EdgeItem:
-		if id := m.item; id != nil {
-			return []ent.Value{*id}
-		}
-	case userrequest.EdgeDecider:
-		if id := m.decider; id != nil {
-			return []ent.Value{*id}
-		}
-	case userrequest.EdgeWithdrawer:
-		if id := m.withdrawer; id != nil {
-			return []ent.Value{*id}
-		}
-	case userrequest.EdgeScope:
-		ids := make([]ent.Value, 0, len(m.scope))
-		for id := range m.scope {
-			ids = append(ids, id)
-		}
-		return ids
-	}
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *UserRequestMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 7)
-	if m.removedscope != nil {
-		edges = append(edges, userrequest.EdgeScope)
-	}
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *UserRequestMutation) RemovedIDs(name string) []ent.Value {
-	switch name {
-	case userrequest.EdgeScope:
-		ids := make([]ent.Value, 0, len(m.removedscope))
-		for id := range m.removedscope {
-			ids = append(ids, id)
-		}
-		return ids
-	}
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *UserRequestMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 7)
-	if m.clearedrequester {
-		edges = append(edges, userrequest.EdgeRequester)
-	}
-	if m.clearedslot {
-		edges = append(edges, userrequest.EdgeSlot)
-	}
-	if m.clearedentity {
-		edges = append(edges, userrequest.EdgeEntity)
-	}
-	if m.cleareditem {
-		edges = append(edges, userrequest.EdgeItem)
-	}
-	if m.cleareddecider {
-		edges = append(edges, userrequest.EdgeDecider)
-	}
-	if m.clearedwithdrawer {
-		edges = append(edges, userrequest.EdgeWithdrawer)
-	}
-	if m.clearedscope {
-		edges = append(edges, userrequest.EdgeScope)
-	}
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *UserRequestMutation) EdgeCleared(name string) bool {
-	switch name {
-	case userrequest.EdgeRequester:
-		return m.clearedrequester
-	case userrequest.EdgeSlot:
-		return m.clearedslot
-	case userrequest.EdgeEntity:
-		return m.clearedentity
-	case userrequest.EdgeItem:
-		return m.cleareditem
-	case userrequest.EdgeDecider:
-		return m.cleareddecider
-	case userrequest.EdgeWithdrawer:
-		return m.clearedwithdrawer
-	case userrequest.EdgeScope:
-		return m.clearedscope
-	}
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *UserRequestMutation) ClearEdge(name string) error {
-	switch name {
-	case userrequest.EdgeRequester:
-		m.ClearRequester()
-		return nil
-	case userrequest.EdgeSlot:
-		m.ClearSlot()
-		return nil
-	case userrequest.EdgeEntity:
-		m.ClearEntity()
-		return nil
-	case userrequest.EdgeItem:
-		m.ClearItem()
-		return nil
-	case userrequest.EdgeDecider:
-		m.ClearDecider()
-		return nil
-	case userrequest.EdgeWithdrawer:
-		m.ClearWithdrawer()
-		return nil
-	}
-	return fmt.Errorf("unknown UserRequest unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *UserRequestMutation) ResetEdge(name string) error {
-	switch name {
-	case userrequest.EdgeRequester:
-		m.ResetRequester()
-		return nil
-	case userrequest.EdgeSlot:
-		m.ResetSlot()
-		return nil
-	case userrequest.EdgeEntity:
-		m.ResetEntity()
-		return nil
-	case userrequest.EdgeItem:
-		m.ResetItem()
-		return nil
-	case userrequest.EdgeDecider:
-		m.ResetDecider()
-		return nil
-	case userrequest.EdgeWithdrawer:
-		m.ResetWithdrawer()
-		return nil
-	case userrequest.EdgeScope:
-		m.ResetScope()
-		return nil
-	}
-	return fmt.Errorf("unknown UserRequest edge %s", name)
 }
 
 // WatcherNodeMutation represents an operation that mutates the WatcherNode nodes in the graph.

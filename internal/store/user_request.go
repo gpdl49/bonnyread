@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 var ErrRequestStateConflict = errors.New("request missing or no longer in expected state")
@@ -32,7 +33,7 @@ type UserRequestInput struct {
 	BypassQuota bool
 	// Preset and SearchOnFulfil are the requester's explicit fulfilment choices.
 	// Nil is stored as NULL, which fulfilment of a series or season refuses.
-	Preset         *userrequest.Preset
+	Preset         *intent.Preset
 	SearchOnFulfil *bool
 	// Now comes from the server's clock, never from the client. It becomes the
 	// creation time that the rolling window counts from.
@@ -50,8 +51,8 @@ type UserRequestInput struct {
 // same transaction: a repeated request would otherwise overlap its own first
 // attempt. Propagate any error to Transact, so that a refusal stores neither a
 // request nor an idempotency record.
-func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*ent.UserRequest, error) {
-	intent, err := request.New(input.Requester, input.Scope)
+func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*ent.Intent, error) {
+	req, err := request.New(input.Requester, input.Scope)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +64,7 @@ func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*e
 	}
 	// PostgreSQL stores microseconds.
 	now := input.Now.UTC().Truncate(time.Microsecond)
-	scope := intent.Scope()
+	scope := req.Scope()
 	slot, err := tx.Catalog.SlotDefinition.Get(ctx, scope.SlotID)
 	if err != nil {
 		return nil, err
@@ -71,10 +72,10 @@ func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*e
 	if slot.MediaKind != scope.Kind {
 		return nil, errors.New("request slot media kind mismatch")
 	}
-	create := tx.Catalog.UserRequest.Create().SetCreatedAt(now).SetUpdatedAt(now).SetSlotID(scope.SlotID).
-		SetRequestedBy(intent.RequestedBy()).SetIncludeSpecials(scope.IncludeSpecials).
+	create := tx.Catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetCreatedAt(now).SetUpdatedAt(now).SetSlotDefinitionID(scope.SlotID).
+		SetRequestedBy(req.RequestedBy()).SetIncludeSpecials(scope.IncludeSpecials).
 		SetIgnoreQuota(input.BypassQuota).SetNillablePreset(input.Preset).SetNillableSearchOnFulfil(input.SearchOnFulfil).
-		SetStatus(userrequest.Status(intent.Status()))
+		SetStatus(intent.Status(req.Status()))
 	var units int64
 	if scope.ItemID != 0 {
 		row, err := tx.Catalog.Item.Get(ctx, scope.ItemID)
@@ -88,19 +89,19 @@ func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*e
 			return nil, fmt.Errorf("%w: item kind %q", ErrRequestUnitsUndefined, row.Kind)
 		}
 		units = 1
-		create.SetItemID(row.ID)
+		create.SetItemID(row.ID).SetTargetKey(library.ItemTargetKey(row.ID))
 	} else {
 		target, err := tx.requestEntity(ctx, scope)
 		if err != nil {
 			return nil, err
 		}
-		if units, err = tx.admitTVScope(ctx, intent, target); err != nil {
+		if units, err = tx.admitTVScope(ctx, req, target); err != nil {
 			return nil, err
 		}
-		create.SetEntityID(target.ID)
+		create.SetEntityID(target.ID).SetTargetKey(library.EntityTargetKey(target.ID))
 	}
 	if !input.BypassQuota {
-		usage, err := tx.UserRequestQuota(ctx, intent.RequestedBy(), scope.Kind, input.Quota, now)
+		usage, err := tx.UserRequestQuota(ctx, req.RequestedBy(), scope.Kind, input.Quota, now)
 		if err != nil {
 			return nil, err
 		}
@@ -108,12 +109,12 @@ func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*e
 			return nil, err
 		}
 	}
-	row, err := create.SetQuotaUnits(units).Save(ctx)
+	row, err := create.SetQuotaUnits(int(units)).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range scope.ChildEntityIDs {
-		if err := tx.Catalog.RequestChild.Create().SetRequestID(row.ID).SetEntityID(id).Exec(ctx); err != nil {
+		if err := tx.Catalog.IntentScope.Create().SetIntentID(row.ID).SetEntityID(id).Exec(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -145,12 +146,16 @@ func (tx *Tx) requestEntity(ctx context.Context, scope request.Scope) (*ent.Enti
 }
 
 // activeRequest selects the requests that count for quota and overlap.
-var activeRequest = userrequest.StatusIn(userrequest.StatusPending, userrequest.StatusApproved)
+var activeRequest = intent.And(IsRequest, intent.StatusIn(intent.StatusPending, intent.StatusApproved))
+
+// IsRequest selects Intents with origin user_request: the requests of the
+// request API (IAM glossary "Request").
+var IsRequest = intent.OriginEQ(intent.OriginUserRequest)
 
 // admitTVScope returns the units of a TV request, or a *request.OverlapError if
 // the requester already has an active request for one of its seasons and slot.
-func (tx *Tx) admitTVScope(ctx context.Context, intent request.Intent, target *ent.Entity) (int64, error) {
-	scope := intent.Scope()
+func (tx *Tx) admitTVScope(ctx context.Context, req request.Intent, target *ent.Entity) (int64, error) {
+	scope := req.Scope()
 	seriesID := target.ID
 	switch target.Kind {
 	case entity.KindSeries:
@@ -181,10 +186,10 @@ func (tx *Tx) admitTVScope(ctx context.Context, intent request.Intent, target *e
 	if err != nil {
 		return 0, err
 	}
-	active, err := tx.Catalog.UserRequest.Query().Where(activeRequest,
-		userrequest.RequestedByEQ(intent.RequestedBy()), userrequest.SlotIDEQ(scope.SlotID),
-		userrequest.HasEntityWith(entity.Or(entity.IDEQ(seriesID), entity.ParentIDEQ(seriesID))),
-	).WithScope().Order(userrequest.ByID()).All(ctx)
+	active, err := tx.Catalog.Intent.Query().Where(activeRequest,
+		intent.RequestedByEQ(req.RequestedBy()), intent.SlotDefinitionIDEQ(scope.SlotID),
+		intent.HasTargetEntityWith(entity.Or(entity.IDEQ(seriesID), entity.ParentIDEQ(seriesID))),
+	).WithScope().Order(intent.ByID()).All(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -215,17 +220,17 @@ func (tx *Tx) UserRequestQuota(ctx context.Context, requester string, kind slotd
 	if err := quota.Validate(); err != nil {
 		return request.QuotaUsage{}, err
 	}
-	rows, err := tx.Catalog.UserRequest.Query().Where(activeRequest,
-		userrequest.RequestedByEQ(requester), userrequest.IgnoreQuotaEQ(false),
-		userrequest.CreatedAtGT(now.UTC().Truncate(time.Microsecond).Add(-quota.Window())),
-		userrequest.HasSlotWith(slotdefinition.MediaKindEQ(kind)),
+	rows, err := tx.Catalog.Intent.Query().Where(activeRequest,
+		intent.RequestedByEQ(requester), intent.IgnoreQuotaEQ(false),
+		intent.CreatedAtGT(now.UTC().Truncate(time.Microsecond).Add(-quota.Window())),
+		intent.HasSlotDefinitionWith(slotdefinition.MediaKindEQ(kind)),
 	).All(ctx)
 	if err != nil {
 		return request.QuotaUsage{}, err
 	}
 	charges := make([]request.Charge, len(rows))
 	for i, row := range rows {
-		charges[i] = request.Charge{CreatedAt: row.CreatedAt.UTC(), Units: row.QuotaUnits}
+		charges[i] = request.Charge{CreatedAt: row.CreatedAt.UTC(), Units: int64(row.QuotaUnits)}
 	}
 	return quota.Measure(charges), nil
 }
@@ -233,7 +238,7 @@ func (tx *Tx) UserRequestQuota(ctx context.Context, requester string, kind slotd
 // BypassUserRequestQuota excludes a pending request from quota accounting. The
 // caller authorizes and audits it as for UserRequestInput.BypassQuota.
 func (tx *Tx) BypassUserRequestQuota(ctx context.Context, id int64) error {
-	n, err := tx.Catalog.UserRequest.Update().Where(userrequest.IDEQ(id), userrequest.StatusEQ(userrequest.StatusPending)).
+	n, err := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), IsRequest, intent.StatusEQ(intent.StatusPending)).
 		SetIgnoreQuota(true).Save(ctx)
 	if err != nil {
 		return err
@@ -308,8 +313,8 @@ func (tx *Tx) transitionUserRequest(ctx context.Context, id int64, expected, nex
 	if err := request.ValidateTransition(expected, next, actor); err != nil {
 		return err
 	}
-	update := tx.Catalog.UserRequest.Update().Where(userrequest.IDEQ(id), userrequest.StatusEQ(userrequest.Status(expected))).
-		SetStatus(userrequest.Status(next)).SetNillableDeclineReason(declineReason)
+	update := tx.Catalog.Intent.Update().Where(intent.IDEQ(id), IsRequest, intent.StatusEQ(intent.Status(expected))).
+		SetStatus(intent.Status(next)).SetNillableDeclineReason(declineReason)
 	now := time.Now().UTC()
 	if next == request.Withdrawn {
 		update.SetWithdrawnBy(actor).SetWithdrawnAt(now)

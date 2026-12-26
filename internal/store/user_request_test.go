@@ -9,12 +9,13 @@ import (
 
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
+
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intentscope"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 func TestUserRequestMigration(t *testing.T) {
@@ -103,7 +104,7 @@ func TestUserRequestMigration(t *testing.T) {
 			if err := migrateCatalogDialect(ctx, db.DB, engine, files[len(files)-1].Version()); err != nil {
 				t.Fatal(err)
 			}
-			if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_requests WHERE quota_units = 3 AND decline_reason IS NULL AND fulfilled_at IS NULL AND preset IS NULL AND search_on_fulfil IS NULL").Scan(&count); err != nil || count != 1 {
+			if err := db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM intents WHERE origin = 'user_request' AND quota_units = 3 AND decline_reason IS NULL AND fulfilled_at IS NULL AND preset IS NULL AND NOT search_on_fulfil").Scan(&count); err != nil || count != 1 {
 				t.Fatalf("existing request after decision columns = %d, %v", count, err)
 			}
 		})
@@ -186,7 +187,7 @@ func TestUserRequestStorage(t *testing.T) {
 			}
 			return abort
 		})
-		if !errors.Is(err, abort) || db.Catalog.UserRequest.Query().CountX(ctx) != 0 || db.Catalog.RequestChild.Query().CountX(ctx) != 0 {
+		if !errors.Is(err, abort) || db.Catalog.Intent.Query().CountX(ctx) != 0 || db.Catalog.IntentScope.Query().CountX(ctx) != 0 {
 			t.Fatalf("rollback: %v", err)
 		}
 
@@ -228,11 +229,11 @@ func TestUserRequestStorage(t *testing.T) {
 		if err := transition(movieRequest, request.Declined, request.Approved, "reviewer"); err == nil {
 			t.Fatal("approved declined request")
 		}
-		row := db.Catalog.UserRequest.Query().Where(userrequest.IDEQ(id)).WithScope().OnlyX(ctx)
-		if row.RequestedBy != "requester" || row.Status != "withdrawn" || row.QuotaUnits != 1 {
+		row := db.Catalog.Intent.Query().Where(intent.IDEQ(id)).WithScope().OnlyX(ctx)
+		if row.RequestedBy == nil || *row.RequestedBy != "requester" || row.Status != "withdrawn" || row.QuotaUnits != 1 {
 			t.Fatalf("request identity, status or units: %+v", row)
 		}
-		if row.EntityID == nil || *row.EntityID != series.ID || row.ItemID != nil || row.SlotID != "tv" || !row.IncludeSpecials {
+		if row.EntityID == nil || *row.EntityID != series.ID || row.ItemID != nil || row.SlotDefinitionID != "tv" || !row.IncludeSpecials {
 			t.Fatalf("TV target: %+v", row)
 		}
 		if len(row.Edges.Scope) != 1 || row.Edges.Scope[0].EntityID != child.ID {
@@ -244,8 +245,8 @@ func TestUserRequestStorage(t *testing.T) {
 		if row.WithdrawnBy == nil || *row.WithdrawnBy != "requester" || row.WithdrawnAt == nil {
 			t.Fatalf("withdrawal attribution: %+v", row)
 		}
-		m := db.Catalog.UserRequest.GetX(ctx, movieRequest)
-		if m.Status != "declined" || m.ItemID == nil || *m.ItemID != movie.ID || m.EntityID != nil || db.Catalog.RequestChild.Query().Where(requestchild.RequestIDEQ(m.ID)).ExistX(ctx) {
+		m := db.Catalog.Intent.GetX(ctx, movieRequest)
+		if m.Status != "declined" || m.ItemID == nil || *m.ItemID != movie.ID || m.EntityID != nil || db.Catalog.IntentScope.Query().Where(intentscope.IntentIDEQ(m.ID)).ExistX(ctx) {
 			t.Fatalf("movie request: %+v", m)
 		}
 	})
@@ -258,9 +259,9 @@ func TestDeclineUserRequest(t *testing.T) {
 		decline := func(id int64, actor string, reason *string) error {
 			return f.Transact(ctx, func(tx *Tx) error { return tx.DeclineUserRequest(ctx, id, actor, reason) })
 		}
-		check := func(id int64, status userrequest.Status, reason *string) {
+		check := func(id int64, status intent.Status, reason *string) {
 			t.Helper()
-			row := f.Catalog.UserRequest.GetX(ctx, id)
+			row := f.Catalog.Intent.GetX(ctx, id)
 			if row.Status != status || (row.DeclineReason == nil) != (reason == nil) || (reason != nil && *row.DeclineReason != *reason) {
 				t.Fatalf("request %+v, want %s with reason %v", row, status, reason)
 			}
@@ -290,7 +291,7 @@ func TestDeclineUserRequest(t *testing.T) {
 		full := strings.Repeat("é", 512)
 		f.must(decline(one, "b", new("  "+full+"\n")))
 		check(one, "declined", &full)
-		if row := f.Catalog.UserRequest.GetX(ctx, one); row.DecidedBy == nil || *row.DecidedBy != "b" || row.DecidedAt == nil {
+		if row := f.Catalog.Intent.GetX(ctx, one); row.DecidedBy == nil || *row.DecidedBy != "b" || row.DecidedAt == nil {
 			t.Fatalf("decline attribution: %+v", row)
 		}
 		if err := decline(one, "a", new("again")); !errors.Is(err, ErrRequestStateConflict) {

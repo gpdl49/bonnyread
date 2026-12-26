@@ -1125,18 +1125,6 @@ func (f ReleaseDecisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ReleaseDecisionMutation", m)
 }
 
-// The RequestChildFunc type is an adapter to allow the use of ordinary
-// function as RequestChild mutator.
-type RequestChildFunc func(context.Context, *ent.RequestChildMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f RequestChildFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.RequestChildMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RequestChildMutation", m)
-}
-
 // The RequestQuotaFunc type is an adapter to allow the use of ordinary
 // function as RequestQuota mutator.
 type RequestQuotaFunc func(context.Context, *ent.RequestQuotaMutation) (ent.Value, error)
@@ -1495,18 +1483,6 @@ func (f UserFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMutation", m)
-}
-
-// The UserRequestFunc type is an adapter to allow the use of ordinary
-// function as UserRequest mutator.
-type UserRequestFunc func(context.Context, *ent.UserRequestMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f UserRequestFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.UserRequestMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserRequestMutation", m)
 }
 
 // The WatcherNodeFunc type is an adapter to allow the use of ordinary

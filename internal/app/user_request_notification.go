@@ -14,7 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
 func fulfilmentNotified(job *rivertype.JobRow) bool {
@@ -70,7 +70,7 @@ func (app *App) notifyDiscardedFulfilment(ctx context.Context, tx *store.Tx, job
 
 // publishFulfilmentFailure names the request and the reason code that its
 // readers can see. It holds no title, root, path or error text.
-func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.UserRequest, reason wire.RequestFulfilmentReason) error {
+func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.Intent, reason wire.RequestFulfilmentReason) error {
 	id, state, severity := strconv.FormatInt(row.ID, 10), reasonState(reason), "warning"
 	if state == wire.Stopped {
 		severity = "error"
@@ -81,8 +81,8 @@ func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.UserRe
 	}
 	return tx.Publish(ctx, "notifications", contract.RequestFulfilmentFailed, contract.Source{
 		Actor:   contract.Actor{Type: "system", ID: requestFulfilArgs{}.Kind()},
-		Subject: contract.Subject{Kind: "request", ID: id, Slot: row.SlotID},
-		OwnerID: row.RequestedBy, Severity: severity, Data: data,
+		Subject: contract.Subject{Kind: "request", ID: id, Slot: row.SlotDefinitionID},
+		OwnerID: requesterOf(row), Severity: severity, Data: data,
 	})
 }
 
@@ -94,7 +94,7 @@ func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, princi
 	if err != nil {
 		return false, err
 	}
-	row, err := requestRecordQuery(catalog).Where(userrequest.IDEQ(id), userrequest.StatusEQ(userrequest.StatusApproved), userrequest.FulfilledAtIsNil()).Only(ctx)
+	row, err := requestRecordQuery(catalog).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved), intent.FulfilledAtIsNil()).Only(ctx)
 	if ent.IsNotFound(err) {
 		return false, nil
 	}

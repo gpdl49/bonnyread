@@ -37,6 +37,7 @@ type IntentQuery struct {
 	withTitle          *TitleQuery
 	withRequester      *UserQuery
 	withDecider        *UserQuery
+	withWithdrawer     *UserQuery
 	withImportList     *ImportListQuery
 	withFollow         *FollowQuery
 	withScope          *IntentScopeQuery
@@ -201,6 +202,28 @@ func (_q *IntentQuery) QueryDecider() *UserQuery {
 			sqlgraph.From(intent.Table, intent.FieldID, selector),
 			sqlgraph.To(user.Table, user.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, false, intent.DeciderTable, intent.DeciderColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryWithdrawer chains the current query on the "withdrawer" edge.
+func (_q *IntentQuery) QueryWithdrawer() *UserQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, selector),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.WithdrawerTable, intent.WithdrawerColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -472,6 +495,7 @@ func (_q *IntentQuery) Clone() *IntentQuery {
 		withTitle:          _q.withTitle.Clone(),
 		withRequester:      _q.withRequester.Clone(),
 		withDecider:        _q.withDecider.Clone(),
+		withWithdrawer:     _q.withWithdrawer.Clone(),
 		withImportList:     _q.withImportList.Clone(),
 		withFollow:         _q.withFollow.Clone(),
 		withScope:          _q.withScope.Clone(),
@@ -544,6 +568,17 @@ func (_q *IntentQuery) WithDecider(opts ...func(*UserQuery)) *IntentQuery {
 		opt(query)
 	}
 	_q.withDecider = query
+	return _q
+}
+
+// WithWithdrawer tells the query-builder to eager-load the nodes that are connected to
+// the "withdrawer" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *IntentQuery) WithWithdrawer(opts ...func(*UserQuery)) *IntentQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withWithdrawer = query
 	return _q
 }
 
@@ -658,13 +693,14 @@ func (_q *IntentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inten
 	var (
 		nodes       = []*Intent{}
 		_spec       = _q.querySpec()
-		loadedTypes = [9]bool{
+		loadedTypes = [10]bool{
 			_q.withTargetEntity != nil,
 			_q.withTargetItem != nil,
 			_q.withSlotDefinition != nil,
 			_q.withTitle != nil,
 			_q.withRequester != nil,
 			_q.withDecider != nil,
+			_q.withWithdrawer != nil,
 			_q.withImportList != nil,
 			_q.withFollow != nil,
 			_q.withScope != nil,
@@ -721,6 +757,12 @@ func (_q *IntentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Inten
 	if query := _q.withDecider; query != nil {
 		if err := _q.loadDecider(ctx, query, nodes, nil,
 			func(n *Intent, e *User) { n.Edges.Decider = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withWithdrawer; query != nil {
+		if err := _q.loadWithdrawer(ctx, query, nodes, nil,
+			func(n *Intent, e *User) { n.Edges.Withdrawer = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -935,6 +977,38 @@ func (_q *IntentQuery) loadDecider(ctx context.Context, query *UserQuery, nodes 
 	}
 	return nil
 }
+func (_q *IntentQuery) loadWithdrawer(ctx context.Context, query *UserQuery, nodes []*Intent, init func(*Intent), assign func(*Intent, *User)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*Intent)
+	for i := range nodes {
+		if nodes[i].WithdrawnBy == nil {
+			continue
+		}
+		fk := *nodes[i].WithdrawnBy
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(user.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "withdrawn_by" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 func (_q *IntentQuery) loadImportList(ctx context.Context, query *ImportListQuery, nodes []*Intent, init func(*Intent), assign func(*Intent, *ImportList)) error {
 	ids := make([]int64, 0, len(nodes))
 	nodeids := make(map[int64][]*Intent)
@@ -1072,6 +1146,9 @@ func (_q *IntentQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withDecider != nil {
 			_spec.Node.AddColumnOnce(intent.FieldDecidedBy)
+		}
+		if _q.withWithdrawer != nil {
+			_spec.Node.AddColumnOnce(intent.FieldWithdrawnBy)
 		}
 		if _q.withImportList != nil {
 			_spec.Node.AddColumnOnce(intent.FieldImportListID)

@@ -15,8 +15,8 @@ import (
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intentscope"
 )
 
 // Current placement of this catalog target in this version slot. A season
@@ -27,27 +27,27 @@ const requestRoots = `WITH RECURSIVE ancestors(id) AS (
 	UNION SELECT e.parent_id FROM entities e JOIN ancestors a ON e.id = a.id WHERE e.parent_id IS NOT NULL
 )
 SELECT ts.root_folder_id FROM title_slots ts JOIN titles t ON ts.title_id = t.id
-WHERE ts.slot_definition_id = r.slot_id AND t.media_kind = s.media_kind
+WHERE ts.slot_definition_id = r.slot_definition_id AND t.media_kind = s.media_kind
 AND (t.item_id = r.item_id OR t.entity_id IN (SELECT id FROM ancestors))
 AND (r.item_id IS NULL OR s.media_kind <> 'tv' OR t.entity_id IN (
 	SELECT season.parent_id FROM items i JOIN entities season ON season.id = i.container_id
 	WHERE i.id = r.item_id AND i.kind = 'episode' AND season.kind = 'season'
 ))`
 
-const requestFrom = " FROM user_requests r JOIN slot_definitions s ON s.id = r.slot_id "
+const requestFrom = " FROM intents r JOIN slot_definitions s ON s.id = r.slot_definition_id "
 const requestGroups = "SELECT g.library_group_id FROM library_group_members g WHERE g.root_folder_id IN (" + requestRoots + ")"
 
-func requestRecordQuery(client *ent.Client) *ent.UserRequestQuery {
-	return client.UserRequest.Query().WithSlot().WithScope(func(q *ent.RequestChildQuery) {
-		q.Order(requestchild.ByEntityID())
+func requestRecordQuery(client *ent.Client) *ent.IntentQuery {
+	return client.Intent.Query().Where(store.IsRequest).WithSlotDefinition().WithScope(func(q *ent.IntentScopeQuery) {
+		q.Order(intentscope.ByEntityID())
 	})
 }
 
-func requestResource(row *ent.UserRequest) (wire.UserRequest, error) {
-	out := wire.UserRequest{Id: strconv.FormatInt(row.ID, 10), RequestedBy: row.RequestedBy, SlotId: row.SlotID,
-		IncludeSpecials: row.IncludeSpecials, MediaKind: wire.UserRequestMediaKind(row.Edges.Slot.MediaKind), Status: wire.UserRequestStatus(row.Status),
-		QuotaUnits: row.QuotaUnits, CreatedAt: row.CreatedAt.UTC(), DecidedAt: row.DecidedAt, DecidedBy: row.DecidedBy, DeclineReason: row.DeclineReason,
-		Preset: (*wire.RequestPreset)(row.Preset), SearchOnFulfil: row.SearchOnFulfil, IgnoreQuota: &row.IgnoreQuota, FulfilledAt: row.FulfilledAt, WithdrawnAt: row.WithdrawnAt, WithdrawnBy: row.WithdrawnBy}
+func requestResource(row *ent.Intent) (wire.UserRequest, error) {
+	out := wire.UserRequest{Id: strconv.FormatInt(row.ID, 10), RequestedBy: requesterOf(row), SlotId: row.SlotDefinitionID,
+		IncludeSpecials: row.IncludeSpecials, MediaKind: wire.UserRequestMediaKind(row.Edges.SlotDefinition.MediaKind), Status: wire.UserRequestStatus(row.Status),
+		QuotaUnits: int64(row.QuotaUnits), CreatedAt: row.CreatedAt.UTC(), DecidedAt: row.DecidedAt, DecidedBy: row.DecidedBy, DeclineReason: row.DeclineReason,
+		Preset: (*wire.RequestPreset)(row.Preset), SearchOnFulfil: &row.SearchOnFulfil, IgnoreQuota: &row.IgnoreQuota, FulfilledAt: row.FulfilledAt, WithdrawnAt: row.WithdrawnAt, WithdrawnBy: row.WithdrawnBy}
 	if row.ItemID != nil {
 		err := out.Target.FromRequestItemTarget(wire.RequestItemTarget{ItemId: strconv.FormatInt(*row.ItemID, 10)})
 		return out, err
@@ -64,12 +64,12 @@ func requestResource(row *ent.UserRequest) (wire.UserRequest, error) {
 	return out, err
 }
 
-func requestRow(ctx context.Context, tx *store.Tx, id string) (*ent.UserRequest, *httpapi.Target, error) {
+func requestRow(ctx context.Context, tx *store.Tx, id string) (*ent.Intent, *httpapi.Target, error) {
 	n, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || n <= 0 || strconv.FormatInt(n, 10) != id {
 		return nil, nil, problem(400, "validation_failed", "Invalid request ID.")
 	}
-	row, err := requestRecordQuery(tx.Catalog).Where(userrequest.IDEQ(n)).Only(ctx)
+	row, err := requestRecordQuery(tx.Catalog).Where(intent.IDEQ(n)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil, nil
 	}
@@ -80,8 +80,8 @@ func requestRow(ctx context.Context, tx *store.Tx, id string) (*ent.UserRequest,
 	return row, target, err
 }
 
-func requestTarget(ctx context.Context, client *ent.Client, postgres bool, row *ent.UserRequest) (*httpapi.Target, error) {
-	target := &httpapi.Target{Kind: string(row.Edges.Slot.MediaKind), OwnerID: row.RequestedBy}
+func requestTarget(ctx context.Context, client *ent.Client, postgres bool, row *ent.Intent) (*httpapi.Target, error) {
+	target := &httpapi.Target{Kind: string(row.Edges.SlotDefinition.MediaKind), OwnerID: requesterOf(row)}
 	rows, err := client.QueryContext(ctx, store.Bind(postgres, "SELECT DISTINCT g.library_group_id"+requestFrom+"JOIN library_group_members g ON g.root_folder_id IN ("+requestRoots+") WHERE r.id=?"), row.ID)
 	if err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ type RequestResult struct {
 	Replayed    bool
 }
 
-func requestTag(row *ent.UserRequest) string {
+func requestTag(row *ent.Intent) string {
 	return fmt.Sprintf(`"%d-%s-%d"`, row.ID, row.Status, row.UpdatedAt.UnixNano())
 }
 
@@ -223,7 +223,7 @@ func (app *App) ListUserRequests(ctx context.Context, params wire.ListUserReques
 		return wire.RequestPage{}, problem(400, "validation_failed", "Invalid request list parameters.")
 	}
 	filter, args := requestListPredicate(p, scope)
-	query := requestFrom + "WHERE " + filter
+	query := requestFrom + "WHERE r.origin = 'user_request' AND " + filter
 	binding, err := json.Marshal([]any{"requests/id", p.UserID, filter, args})
 	if err != nil {
 		return wire.RequestPage{}, err
@@ -273,7 +273,7 @@ func (app *App) ListUserRequests(ctx context.Context, params wire.ListUserReques
 			cursor := prefix + strconv.FormatInt(ids[limit-1], 10)
 			page.NextCursor = nullable.NewNullableWithValue(base64.RawURLEncoding.EncodeToString([]byte(cursor)))
 		}
-		records, err := requestRecordQuery(tx.Catalog).Where(userrequest.IDIn(ids...)).Order(userrequest.ByID()).All(ctx)
+		records, err := requestRecordQuery(tx.Catalog).Where(intent.IDIn(ids...)).Order(intent.ByID()).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -294,4 +294,13 @@ func (app *App) ListUserRequests(ctx context.Context, params wire.ListUserReques
 		return wire.RequestPage{}, err
 	}
 	return page, nil
+}
+
+// requesterOf returns a request's requester, or "" once the user is deleted
+// (requested_by is SET NULL on user deletion).
+func requesterOf(row *ent.Intent) string {
+	if row.RequestedBy == nil {
+		return ""
+	}
+	return *row.RequestedBy
 }

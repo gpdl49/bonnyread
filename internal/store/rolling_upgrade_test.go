@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
@@ -189,7 +190,7 @@ func TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows(t *testing.T)
 			"catalog_files":       len(c.CatalogFile.Query().AllX(ctx)),
 			"catalog_extra_files": len(c.CatalogExtraFile.Query().AllX(ctx)),
 			"subtitles":           len(c.Subtitle.Query().WithMediaFile().AllX(ctx)),
-			"user_requests":       len(c.UserRequest.Query().WithScope().WithRequester().AllX(ctx)),
+			"user_requests":       len(c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).WithScope().WithRequester().AllX(ctx)),
 			"request_quota":       len(c.RequestQuota.Query().AllX(ctx)),
 			"follows":             len(c.Follow.Query().AllX(ctx)),
 		}
@@ -209,10 +210,10 @@ func TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	addSyntheticMigration(t, dir, "20990101000000_next.sql", `ALTER TABLE user_requests ADD COLUMN rollout_note text;
+	addSyntheticMigration(t, dir, "20990101000000_next.sql", `ALTER TABLE intents ADD COLUMN rollout_note text;
 ALTER TABLE subtitles ADD COLUMN rollout_score integer;
 ALTER TABLE episode_infos ADD COLUMN rollout_flag boolean NOT NULL DEFAULT false;
-CREATE TABLE rollout_request_audit (id bigint PRIMARY KEY, request_id bigint NOT NULL REFERENCES user_requests (id) ON DELETE CASCADE);`)
+CREATE TABLE rollout_request_audit (id bigint PRIMARY KEY, request_id bigint NOT NULL REFERENCES intents (id) ON DELETE CASCADE);`)
 	if err := migrateCatalogDir(ctx, next.State.DB, dialect.Postgres, "", dir); err != nil {
 		t.Fatal(err)
 	}
@@ -220,17 +221,17 @@ CREATE TABLE rollout_request_audit (id bigint PRIMARY KEY, request_id bigint NOT
 	// The old node reads and writes across the newer schema.
 	read("old after expand", old, 5, 2)
 	at := populatedAt.Add(96 * time.Hour)
-	old.Catalog.UserRequest.UpdateOneID(600).SetStatus("approved").SetDecidedBy("u-admin").SetDecidedAt(at).ExecX(ctx)
-	created := old.Catalog.UserRequest.Create().SetRequestedBy("u-req").SetSlotID("tv-hd").SetEntityID(102).
+	old.Catalog.Intent.UpdateOneID(600).SetStatus("approved").SetDecidedBy("u-admin").SetDecidedAt(at).ExecX(ctx)
+	created := old.Catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("u-req").SetSlotDefinitionID("tv-hd").SetEntityID(102).SetTargetKey("e:102").
 		SetIncludeSpecials(true).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
-	old.Catalog.RequestChild.Create().SetRequestID(created.ID).SetEntityID(102).ExecX(ctx)
+	old.Catalog.IntentScope.Create().SetIntentID(created.ID).SetEntityID(102).ExecX(ctx)
 	old.Catalog.Subtitle.Create().SetID(522).SetMediaFileID(500).SetOrigin("external").SetLanguage("ja").
 		SetFormat("srt").SetMatches([]string{"episode"}).ExecX(ctx)
 	old.Catalog.ItemSlot.UpdateOneID(422).SetMonitored(true).ExecX(ctx)
 
 	// The newer node writes its columns beside the old node's rows.
 	for _, statement := range []string{
-		"UPDATE user_requests SET rollout_note = 'next' WHERE id = 600",
+		"UPDATE intents SET rollout_note = 'next' WHERE id = 600",
 		"UPDATE subtitles SET rollout_score = 7 WHERE id = 521",
 		"UPDATE episode_infos SET rollout_flag = true WHERE id = 200",
 		"INSERT INTO rollout_request_audit (id, request_id) VALUES (1, 600)",
@@ -241,13 +242,13 @@ CREATE TABLE rollout_request_audit (id bigint PRIMARY KEY, request_id bigint NOT
 	}
 	var unset int
 	if err := next.State.DB.QueryRowContext(ctx, `SELECT
-		(SELECT count(*) FROM user_requests WHERE rollout_note IS NULL AND id = $1) +
+		(SELECT count(*) FROM intents WHERE rollout_note IS NULL AND id = $1) +
 		(SELECT count(*) FROM subtitles WHERE rollout_score IS NULL AND id = 522) +
 		(SELECT count(*) FROM episode_infos WHERE NOT rollout_flag AND id = 201)`, created.ID).Scan(&unset); err != nil || unset != 3 {
 		t.Fatalf("old node's rows under the new columns = %d, %v", unset, err)
 	}
 	read("old after mixed writes", old, 6, 3)
-	approved := old.Catalog.UserRequest.GetX(ctx, 600)
+	approved := old.Catalog.Intent.GetX(ctx, 600)
 	if approved.Status != "approved" || approved.DecidedBy == nil || *approved.DecidedBy != "u-admin" {
 		t.Fatalf("old node's approval = %+v", approved)
 	}

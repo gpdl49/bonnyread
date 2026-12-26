@@ -14,13 +14,13 @@ import (
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
 // requestView is a request with the progress of its fulfilment, which is nil
 // unless the request is approved.
 type requestView struct {
-	row        *ent.UserRequest
+	row        *ent.Intent
 	fulfilment *wire.RequestFulfilment
 }
 
@@ -40,8 +40,8 @@ func (v requestView) tag() string {
 	return strings.TrimSuffix(tag, `"`) + "-" + string(*v.fulfilment.Reason) + `"`
 }
 
-func (app *App) requestView(ctx context.Context, tx *store.Tx, row *ent.UserRequest) (requestView, error) {
-	views, err := app.requestViews(ctx, tx, []*ent.UserRequest{row})
+func (app *App) requestView(ctx context.Context, tx *store.Tx, row *ent.Intent) (requestView, error) {
+	views, err := app.requestViews(ctx, tx, []*ent.Intent{row})
 	if err != nil {
 		return requestView{}, err
 	}
@@ -49,12 +49,12 @@ func (app *App) requestView(ctx context.Context, tx *store.Tx, row *ent.UserRequ
 }
 
 // requestViews adds the progress of requests that the caller may already read.
-func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.UserRequest) ([]requestView, error) {
+func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.Intent) ([]requestView, error) {
 	views := make([]requestView, len(rows))
 	var deferred []string
 	for i, row := range rows {
 		views[i].row = row
-		if row.Status == userrequest.StatusApproved && row.FulfilledAt == nil && row.FulfilmentRootID != nil {
+		if row.Status == intent.StatusApproved && row.FulfilledAt == nil && row.FulfilmentRootID != nil {
 			deferred = append(deferred, "'"+strconv.FormatInt(row.ID, 10)+"'")
 		}
 	}
@@ -85,7 +85,7 @@ func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.User
 		}
 	}
 	for i := range views {
-		if row := views[i].row; row.Status == userrequest.StatusApproved {
+		if row := views[i].row; row.Status == intent.StatusApproved {
 			views[i].fulfilment = requestProgress(row, jobs[row.ID])
 		}
 	}
@@ -94,7 +94,7 @@ func (app *App) requestViews(ctx context.Context, tx *store.Tx, rows []*ent.User
 
 // requestProgress reports an approved request. Its job's state decides whether
 // anything will still happen, and the job's output says why it has not yet.
-func requestProgress(row *ent.UserRequest, job *rivertype.JobRow) *wire.RequestFulfilment {
+func requestProgress(row *ent.Intent, job *rivertype.JobRow) *wire.RequestFulfilment {
 	if row.FulfilledAt != nil {
 		return &wire.RequestFulfilment{State: wire.Fulfilled}
 	}

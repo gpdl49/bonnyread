@@ -86,7 +86,7 @@ func (f *requestFixture) input(who string, scope request.Scope) UserRequestInput
 	return UserRequestInput{Requester: who, Scope: scope, Quota: quota, Now: f.now}
 }
 
-func (f *requestFixture) create(input UserRequestInput) (row *ent.UserRequest, err error) {
+func (f *requestFixture) create(input UserRequestInput) (row *ent.Intent, err error) {
 	err = f.Transact(f.t.Context(), func(tx *Tx) error {
 		row, err = tx.CreateUserRequest(f.t.Context(), input)
 		return err
@@ -98,7 +98,7 @@ func (f *requestFixture) mustCreate(input UserRequestInput, units int64) int64 {
 	f.t.Helper()
 	row, err := f.create(input)
 	f.must(err)
-	if row.QuotaUnits != units || row.Status != "pending" || !row.CreatedAt.Equal(input.Now) {
+	if int64(row.QuotaUnits) != units || row.Status != "pending" || !row.CreatedAt.Equal(input.Now) {
 		f.t.Fatalf("created %+v, want %d units", row, units)
 	}
 	return row.ID
@@ -147,7 +147,7 @@ func TestUserRequestQuota(t *testing.T) {
 			*over.Usage.Remaining != 0 || !over.Usage.ResetsAt.Equal(start.Add(7*24*time.Hour)) {
 			t.Fatalf("eleventh season: %v %+v", err, over)
 		}
-		if n := f.Catalog.UserRequest.Query().CountX(t.Context()); n != 2 {
+		if n := f.Catalog.Intent.Query().CountX(t.Context()); n != 2 {
 			t.Fatalf("refusals stored requests: %d", n)
 		}
 
@@ -234,7 +234,7 @@ func TestUserRequestOverlap(t *testing.T) {
 		bypass.BypassQuota = true
 		_, err = f.create(bypass)
 		wantOverlap(t, err, three)
-		if n, usage := f.Catalog.UserRequest.Query().CountX(ctx), f.used("a", "tv"); n != 2 || usage.Used != 3 {
+		if n, usage := f.Catalog.Intent.Query().CountX(ctx), f.used("a", "tv"); n != 2 || usage.Used != 3 {
 			t.Fatalf("overlap stored or charged: %d rows, %+v", n, usage)
 		}
 

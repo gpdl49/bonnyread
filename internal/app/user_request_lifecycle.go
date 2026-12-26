@@ -15,7 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 )
 
 func (app *App) DeclineUserRequest(ctx context.Context, id string, params wire.DeclineUserRequestParams, body *wire.DeclineRequest) (RequestResult, error) {
@@ -91,7 +91,7 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 				}
 				return err
 			}
-			current, err := requestRecordQuery(tx.Catalog).Where(userrequest.IDEQ(row.ID)).Only(ctx)
+			current, err := requestRecordQuery(tx.Catalog).Where(intent.IDEQ(row.ID)).Only(ctx)
 			if err != nil {
 				return err
 			}

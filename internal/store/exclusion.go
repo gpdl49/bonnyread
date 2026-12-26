@@ -16,7 +16,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 // ErrExclusionInvalid wraps a validation failure of an exclusion.
@@ -246,7 +245,7 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 		if opts.Actor == "" {
 			return errors.New("withdrawing the title's user requests needs an actor")
 		}
-		if err := tx.Catalog.UserRequest.UpdateOneID(id).SetStatus(userrequest.StatusWithdrawn).SetWithdrawnBy(opts.Actor).
+		if err := tx.Catalog.Intent.UpdateOneID(id).SetStatus(intent.StatusWithdrawn).SetWithdrawnBy(opts.Actor).
 			SetWithdrawnAt(opts.Now.UTC()).Exec(ctx); err != nil {
 			return err
 		}
@@ -270,7 +269,8 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 	} else if owner.ItemID != nil {
 		target = intent.Or(target, intent.ItemIDEQ(*owner.ItemID))
 	}
-	if _, err := tx.Catalog.Intent.Delete().Where(target).Exec(ctx); err != nil {
+	// Withdrawn requests stay, with their target, for history and quota.
+	if _, err := tx.Catalog.Intent.Delete().Where(target, intent.Not(IsRequest)).Exec(ctx); err != nil {
 		return err
 	}
 	// Cascades: TitleSlots → ItemSlots → FileLinks; files keep their rows
@@ -305,8 +305,8 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 // activeTitleRequests returns pending and approved user requests whose
 // target lies under the Title.
 func (tx *Tx) activeTitleRequests(ctx context.Context, owner *ent.Title) ([]int64, error) {
-	rows, err := tx.SQL.QueryContext(ctx, Bind(tx.postgres, `SELECT r.id FROM user_requests r, titles t
-		WHERE t.id = ? AND r.status IN ('pending','approved') AND `+requestTargetsTitle), owner.ID)
+	rows, err := tx.SQL.QueryContext(ctx, Bind(tx.postgres, `SELECT r.id FROM intents r, titles t
+		WHERE t.id = ? AND r.origin = 'user_request' AND r.status IN ('pending','approved') AND `+intentTargetsTitle), owner.ID)
 	if err != nil {
 		return nil, err
 	}

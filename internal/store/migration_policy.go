@@ -178,6 +178,13 @@ func contractStatement(tokens []string) (string, bool) {
 	case startsSQL(tokens, "update"):
 		name, _ := sqlName(tokens[1:])
 		return name, name != ""
+	case startsSQL(tokens, "select", "setval", "(", "pg_get_serial_sequence", "("):
+		// A PostgreSQL rebuild that renumbers rows moves the table's own
+		// sequence: SELECT setval(pg_get_serial_sequence('<table>', ...
+		if len(tokens) > 5 && len(tokens[5]) > 2 && tokens[5][0] == '\'' {
+			name := strings.Trim(tokens[5], "'")
+			return name, sqlIdentifier.MatchString(name)
+		}
 	case startsSQL(tokens, "create", "index"), startsSQL(tokens, "create", "unique", "index"):
 		rest := skipSQL(skipSQL(tokens[2:], "index"), "concurrently")
 		_, rest = sqlName(skipSQL(rest, "if", "not", "exists"))

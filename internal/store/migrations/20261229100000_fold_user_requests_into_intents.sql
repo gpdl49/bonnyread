@@ -1,0 +1,33 @@
+-- bonnyread: D25 tables=intents,intent_scope_entities,user_requests,request_children,sqlite_sequence: user_request Intents move from user_requests into intents (DOM-065); request IDs are kept and the other intents are renumbered above the request ID high-water mark
+-- Disable the enforcement of foreign-keys constraints
+PRAGMA foreign_keys = off;
+-- Create "new_intents" table
+CREATE TABLE `new_intents` (`id` integer NOT NULL PRIMARY KEY AUTOINCREMENT, `created_at` datetime NOT NULL, `updated_at` datetime NOT NULL, `origin` text NOT NULL, `status` text NOT NULL, `target_key` text NOT NULL, `preset` text NULL, `include_specials` bool NOT NULL DEFAULT (false), `overrides` json NULL, `search_on_fulfil` bool NOT NULL DEFAULT (false), `ignore_quota` bool NOT NULL DEFAULT (false), `is_auto` bool NOT NULL DEFAULT (false), `quota_units` integer NOT NULL DEFAULT (0), `list_entry_ref` text NULL, `decline_reason` text NULL, `decided_at` datetime NULL, `withdrawn_at` datetime NULL, `fulfilled_at` datetime NULL, `fulfilment_root_id` text NULL, `entity_id` integer NULL, `item_id` integer NULL, `slot_definition_id` text NOT NULL, `title_id` integer NULL, `requested_by` text NULL, `decided_by` text NULL, `withdrawn_by` text NULL, `import_list_id` integer NULL, `follow_id` integer NULL, CONSTRAINT `intents_entities_target_entity` FOREIGN KEY (`entity_id`) REFERENCES `entities` (`id`) ON DELETE RESTRICT, CONSTRAINT `intents_items_target_item` FOREIGN KEY (`item_id`) REFERENCES `items` (`id`) ON DELETE RESTRICT, CONSTRAINT `intents_slot_definitions_slot_definition` FOREIGN KEY (`slot_definition_id`) REFERENCES `slot_definitions` (`id`) ON DELETE RESTRICT, CONSTRAINT `intents_titles_title` FOREIGN KEY (`title_id`) REFERENCES `titles` (`id`) ON DELETE CASCADE, CONSTRAINT `intents_users_requester` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE SET NULL, CONSTRAINT `intents_users_decider` FOREIGN KEY (`decided_by`) REFERENCES `users` (`id`) ON DELETE SET NULL, CONSTRAINT `intents_users_withdrawer` FOREIGN KEY (`withdrawn_by`) REFERENCES `users` (`id`) ON DELETE SET NULL, CONSTRAINT `intents_import_lists_import_list` FOREIGN KEY (`import_list_id`) REFERENCES `import_lists` (`id`) ON DELETE SET NULL, CONSTRAINT `intents_follows_follow` FOREIGN KEY (`follow_id`) REFERENCES `follows` (`id`) ON DELETE SET NULL, CONSTRAINT `intent_decline` CHECK (decline_reason IS NULL OR status = 'declined'), CONSTRAINT `intent_fulfilled` CHECK (fulfilled_at IS NULL OR status IN ('approved','withdrawn')), CONSTRAINT `intent_list_entry` CHECK (origin NOT IN ('import_list','watchlist') OR list_entry_ref IS NOT NULL), CONSTRAINT `intent_quota_units` CHECK (quota_units >= 0), CONSTRAINT `intent_target` CHECK ((entity_id IS NOT NULL) <> (item_id IS NOT NULL)), CONSTRAINT `intent_withdrawn_at` CHECK ((status = 'withdrawn') = (withdrawn_at IS NOT NULL)));
+-- Copy rows from old table "intents" to new temporary table "new_intents"
+INSERT INTO `new_intents` (`id`, `created_at`, `updated_at`, `origin`, `status`, `target_key`, `preset`, `include_specials`, `overrides`, `search_on_fulfil`, `ignore_quota`, `is_auto`, `quota_units`, `list_entry_ref`, `decline_reason`, `decided_at`, `withdrawn_at`, `fulfilled_at`, `entity_id`, `item_id`, `slot_definition_id`, `title_id`, `requested_by`, `decided_by`, `import_list_id`, `follow_id`) SELECT `id` + (SELECT MAX(COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'user_requests'), 0), COALESCE((SELECT MAX(id) FROM user_requests), 0))), `created_at`, `updated_at`, `origin`, `status`, `target_key`, `preset`, `include_specials`, `overrides`, `search_on_fulfil`, `ignore_quota`, `is_auto`, `quota_units`, `list_entry_ref`, `decline_reason`, `decided_at`, `withdrawn_at`, `fulfilled_at`, `entity_id`, `item_id`, `slot_definition_id`, `title_id`, `requested_by`, `decided_by`, `import_list_id`, `follow_id` FROM `intents`;
+-- Drop "intents" table after copying rows
+DROP TABLE `intents`;
+-- Rename temporary table "new_intents" to "intents"
+ALTER TABLE `new_intents` RENAME TO `intents`;
+-- Create index "intent_target_key_slot_definition_id_status" to table: "intents"
+CREATE INDEX `intent_target_key_slot_definition_id_status` ON `intents` (`target_key`, `slot_definition_id`, `status`);
+-- Create index "intent_title_id_status" to table: "intents"
+CREATE INDEX `intent_title_id_status` ON `intents` (`title_id`, `status`);
+-- Create index "intent_requested_by_origin_created_at" to table: "intents"
+CREATE INDEX `intent_requested_by_origin_created_at` ON `intents` (`requested_by`, `origin`, `created_at`);
+-- Create index "intent_import_list_id_target_key_slot_definition_id" to table: "intents"
+CREATE UNIQUE INDEX `intent_import_list_id_target_key_slot_definition_id` ON `intents` (`import_list_id`, `target_key`, `slot_definition_id`) WHERE import_list_id IS NOT NULL;
+-- The renumbered intents keep their child scope.
+UPDATE intent_scope_entities SET intent_id = intent_id + (SELECT MAX(COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'user_requests'), 0), COALESCE((SELECT MAX(id) FROM user_requests), 0)));
+-- Requests keep their IDs, so API IDs, idempotency records, audit targets and
+-- queued fulfilment jobs still name them. search_on_fulfil was NULL only on
+-- requests that fulfilment refuses anyway.
+INSERT INTO intents (id, created_at, updated_at, origin, status, target_key, preset, include_specials, search_on_fulfil, ignore_quota, is_auto, quota_units, decline_reason, decided_at, withdrawn_at, fulfilled_at, entity_id, item_id, slot_definition_id, requested_by, decided_by, withdrawn_by, fulfilment_root_id) SELECT id, created_at, updated_at, 'user_request', status, CASE WHEN entity_id IS NOT NULL THEN 'e:' || CAST(entity_id AS TEXT) ELSE 'i:' || CAST(item_id AS TEXT) END, preset, include_specials, COALESCE(search_on_fulfil, false), ignore_quota, false, quota_units, decline_reason, decided_at, withdrawn_at, fulfilled_at, entity_id, item_id, slot_id, requested_by, decided_by, withdrawn_by, fulfilment_root_id FROM user_requests;
+INSERT INTO intent_scope_entities (intent_id, entity_id) SELECT request_id, entity_id FROM request_children;
+-- A new intent never reuses the ID of a deleted request.
+INSERT INTO sqlite_sequence (name, seq) SELECT 'intents', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'intents');
+UPDATE sqlite_sequence SET seq = MAX(seq, (SELECT MAX(COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'user_requests'), 0), COALESCE((SELECT MAX(id) FROM user_requests), 0)))) WHERE name = 'intents';
+DROP TABLE `request_children`;
+DROP TABLE `user_requests`;
+-- Enable back the enforcement of foreign-keys constraints
+PRAGMA foreign_keys = on;

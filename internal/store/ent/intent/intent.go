@@ -61,6 +61,10 @@ const (
 	FieldRequestedBy = "requested_by"
 	// FieldDecidedBy holds the string denoting the decided_by field in the database.
 	FieldDecidedBy = "decided_by"
+	// FieldWithdrawnBy holds the string denoting the withdrawn_by field in the database.
+	FieldWithdrawnBy = "withdrawn_by"
+	// FieldFulfilmentRootID holds the string denoting the fulfilment_root_id field in the database.
+	FieldFulfilmentRootID = "fulfilment_root_id"
 	// FieldImportListID holds the string denoting the import_list_id field in the database.
 	FieldImportListID = "import_list_id"
 	// FieldFollowID holds the string denoting the follow_id field in the database.
@@ -77,6 +81,8 @@ const (
 	EdgeRequester = "requester"
 	// EdgeDecider holds the string denoting the decider edge name in mutations.
 	EdgeDecider = "decider"
+	// EdgeWithdrawer holds the string denoting the withdrawer edge name in mutations.
+	EdgeWithdrawer = "withdrawer"
 	// EdgeImportList holds the string denoting the import_list edge name in mutations.
 	EdgeImportList = "import_list"
 	// EdgeFollow holds the string denoting the follow edge name in mutations.
@@ -127,6 +133,13 @@ const (
 	DeciderInverseTable = "users"
 	// DeciderColumn is the table column denoting the decider relation/edge.
 	DeciderColumn = "decided_by"
+	// WithdrawerTable is the table that holds the withdrawer relation/edge.
+	WithdrawerTable = "intents"
+	// WithdrawerInverseTable is the table name for the User entity.
+	// It exists in this package in order to avoid circular dependency with the "user" package.
+	WithdrawerInverseTable = "users"
+	// WithdrawerColumn is the table column denoting the withdrawer relation/edge.
+	WithdrawerColumn = "withdrawn_by"
 	// ImportListTable is the table that holds the import_list relation/edge.
 	ImportListTable = "intents"
 	// ImportListInverseTable is the table name for the ImportList entity.
@@ -176,6 +189,8 @@ var Columns = []string{
 	FieldTitleID,
 	FieldRequestedBy,
 	FieldDecidedBy,
+	FieldWithdrawnBy,
+	FieldFulfilmentRootID,
 	FieldImportListID,
 	FieldFollowID,
 }
@@ -414,6 +429,16 @@ func ByDecidedBy(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDecidedBy, opts...).ToFunc()
 }
 
+// ByWithdrawnBy orders the results by the withdrawn_by field.
+func ByWithdrawnBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWithdrawnBy, opts...).ToFunc()
+}
+
+// ByFulfilmentRootID orders the results by the fulfilment_root_id field.
+func ByFulfilmentRootID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFulfilmentRootID, opts...).ToFunc()
+}
+
 // ByImportListID orders the results by the import_list_id field.
 func ByImportListID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldImportListID, opts...).ToFunc()
@@ -463,6 +488,13 @@ func ByRequesterField(field string, opts ...sql.OrderTermOption) OrderOption {
 func ByDeciderField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newDeciderStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByWithdrawerField orders the results by withdrawer field.
+func ByWithdrawerField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newWithdrawerStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -533,6 +565,13 @@ func newDeciderStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DeciderInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, false, DeciderTable, DeciderColumn),
+	)
+}
+func newWithdrawerStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(WithdrawerInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, WithdrawerTable, WithdrawerColumn),
 	)
 }
 func newImportListStep() *sqlgraph.Step {

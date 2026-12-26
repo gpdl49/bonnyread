@@ -18,7 +18,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -314,8 +313,8 @@ func TestRemoveTitle(t *testing.T) {
 			_, err := tx.EnsureTitleIntent(ctx, owner, library.OriginManual, f.movieSlot, "")
 			return err
 		})
-		request := c.UserRequest.Create().SetRequestedBy("alice").SetSlotID(f.movieSlot).SetItemID(f.movie.ID).SetIncludeSpecials(false).
-			SetQuotaUnits(1).SetStatus(userrequest.StatusPending).SaveX(ctx)
+		request := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("alice").SetSlotDefinitionID(f.movieSlot).
+			SetItemID(f.movie.ID).SetTargetKey(library.ItemTargetKey(f.movie.ID)).SetQuotaUnits(1).SetStatus(intent.StatusPending).SaveX(ctx)
 		remove := func(opts RemoveTitleOptions) error {
 			return f.store.Transact(ctx, func(tx *Tx) error { return tx.RemoveTitle(ctx, owner.ID, opts) })
 		}
@@ -342,10 +341,10 @@ func TestRemoveTitle(t *testing.T) {
 			t.Fatal(err)
 		}
 		if c.Title.Query().ExistX(ctx) || c.TitleSlot.Query().ExistX(ctx) || c.ItemSlot.Query().Where(itemslot.IDEQ(slot.ID)).ExistX(ctx) ||
-			c.Intent.Query().ExistX(ctx) {
+			c.Intent.Query().Where(intent.Not(IsRequest)).ExistX(ctx) {
 			t.Error("library rows survived removal")
 		}
-		if got := c.UserRequest.GetX(ctx, request.ID); got.Status != userrequest.StatusWithdrawn || got.WithdrawnBy == nil {
+		if got := c.Intent.GetX(ctx, request.ID); got.Status != intent.StatusWithdrawn || got.WithdrawnBy == nil || got.WithdrawnAt == nil {
 			t.Errorf("request = %+v", got)
 		}
 		ex := c.Exclusion.Query().OnlyX(ctx)

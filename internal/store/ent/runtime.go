@@ -126,7 +126,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/watchernode"
 )
 
@@ -3688,26 +3687,6 @@ func init() {
 	userDescID := userFields[0].Descriptor()
 	// user.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	user.IDValidator = userDescID.Validators[0].(func(string) error)
-	userrequestFields := schema.UserRequest{}.Fields()
-	_ = userrequestFields
-	// userrequestDescCreatedAt is the schema descriptor for created_at field.
-	userrequestDescCreatedAt := userrequestFields[0].Descriptor()
-	// userrequest.DefaultCreatedAt holds the default value on creation for the created_at field.
-	userrequest.DefaultCreatedAt = userrequestDescCreatedAt.Default.(func() time.Time)
-	// userrequestDescUpdatedAt is the schema descriptor for updated_at field.
-	userrequestDescUpdatedAt := userrequestFields[1].Descriptor()
-	// userrequest.DefaultUpdatedAt holds the default value on creation for the updated_at field.
-	userrequest.DefaultUpdatedAt = userrequestDescUpdatedAt.Default.(func() time.Time)
-	// userrequest.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
-	userrequest.UpdateDefaultUpdatedAt = userrequestDescUpdatedAt.UpdateDefault.(func() time.Time)
-	// userrequestDescQuotaUnits is the schema descriptor for quota_units field.
-	userrequestDescQuotaUnits := userrequestFields[8].Descriptor()
-	// userrequest.QuotaUnitsValidator is a validator for the "quota_units" field. It is called by the builders before save.
-	userrequest.QuotaUnitsValidator = userrequestDescQuotaUnits.Validators[0].(func(int64) error)
-	// userrequestDescIgnoreQuota is the schema descriptor for ignore_quota field.
-	userrequestDescIgnoreQuota := userrequestFields[9].Descriptor()
-	// userrequest.DefaultIgnoreQuota holds the default value on creation for the ignore_quota field.
-	userrequest.DefaultIgnoreQuota = userrequestDescIgnoreQuota.Default.(bool)
 	watchernodeFields := schema.WatcherNode{}.Fields()
 	_ = watchernodeFields
 	// watchernodeDescID is the schema descriptor for id field.

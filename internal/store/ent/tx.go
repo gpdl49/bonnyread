@@ -200,8 +200,6 @@ type Tx struct {
 	RecycleEntry *RecycleEntryClient
 	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
 	ReleaseDecision *ReleaseDecisionClient
-	// RequestChild is the client for interacting with the RequestChild builders.
-	RequestChild *RequestChildClient
 	// RequestQuota is the client for interacting with the RequestQuota builders.
 	RequestQuota *RequestQuotaClient
 	// RoleAssignment is the client for interacting with the RoleAssignment builders.
@@ -262,8 +260,6 @@ type Tx struct {
 	UnmappedFile *UnmappedFileClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
-	// UserRequest is the client for interacting with the UserRequest builders.
-	UserRequest *UserRequestClient
 	// WatcherNode is the client for interacting with the WatcherNode builders.
 	WatcherNode *WatcherNodeClient
 
@@ -490,7 +486,6 @@ func (tx *Tx) init() {
 	tx.RecycleBinSettings = NewRecycleBinSettingsClient(tx.config)
 	tx.RecycleEntry = NewRecycleEntryClient(tx.config)
 	tx.ReleaseDecision = NewReleaseDecisionClient(tx.config)
-	tx.RequestChild = NewRequestChildClient(tx.config)
 	tx.RequestQuota = NewRequestQuotaClient(tx.config)
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
@@ -521,7 +516,6 @@ func (tx *Tx) init() {
 	tx.Track = NewTrackClient(tx.config)
 	tx.UnmappedFile = NewUnmappedFileClient(tx.config)
 	tx.User = NewUserClient(tx.config)
-	tx.UserRequest = NewUserRequestClient(tx.config)
 	tx.WatcherNode = NewWatcherNodeClient(tx.config)
 }
 

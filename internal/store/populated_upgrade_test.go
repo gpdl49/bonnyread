@@ -21,8 +21,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	catalogschema "github.com/gpdl49/bonnyread/internal/store/ent/migrate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
@@ -36,7 +36,7 @@ var populatedDomainTables = []string{
 	"entities", "series_infos", "items", "episode_infos", "external_ids", "alt_titles",
 	"titles", "title_slots", "item_slots", "tv_searches", "downloads", "download_targets",
 	"catalog_files", "catalog_file_links", "subtitles",
-	"users", "user_requests", "request_children",
+	"users", "intents", "intent_scope_entities",
 }
 
 // populatedHeadTables are written after the upgrade, because their tables or
@@ -157,16 +157,16 @@ func seedPopulatedHead(t *testing.T, ctx context.Context, catalog *ent.Client) {
 		SetKind("subtitle").SetManaged(true).ExecX(ctx)
 	// Explicit IDs: the base seed's explicit keys do not advance PostgreSQL
 	// identity sequences, unlike SQLite's AUTOINCREMENT.
-	catalog.UserRequest.Create().SetID(700).SetRequestedBy("u-req").SetSlotID("tv-hd").SetEntityID(100).SetIncludeSpecials(false).
+	catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetID(700).SetRequestedBy("u-req").SetSlotDefinitionID("tv-hd").SetEntityID(100).SetTargetKey("e:100").SetIncludeSpecials(false).
 		SetQuotaUnits(3).SetIgnoreQuota(true).SetPreset("all").SetSearchOnFulfil(true).SetStatus("declined").
 		SetDecidedBy("u-admin").SetDecidedAt(at).SetDeclineReason("Already in the «library»").
 		SetCreatedAt(at).SetUpdatedAt(at).ExecX(ctx)
 	// The highest request ID is deleted, so a copy must carry SQLite's
 	// sequence high-water mark rather than MAX(id).
-	catalog.UserRequest.Create().SetID(750).SetRequestedBy("u-req").SetSlotID("tv-hd").SetEntityID(101).
+	catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetID(750).SetRequestedBy("u-req").SetSlotDefinitionID("tv-hd").SetEntityID(101).SetTargetKey("e:101").
 		SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SetCreatedAt(at).SetUpdatedAt(at).ExecX(ctx)
-	catalog.UserRequest.DeleteOneID(750).ExecX(ctx)
-	catalog.UserRequest.UpdateOneID(601).SetFulfilledAt(at).SetFulfilmentRootID("tv-root").SetUpdatedAt(at).ExecX(ctx)
+	catalog.Intent.DeleteOneID(750).ExecX(ctx)
+	catalog.Intent.UpdateOneID(601).SetFulfilledAt(at).SetFulfilmentRootID("tv-root").SetUpdatedAt(at).ExecX(ctx)
 	// PCD patches keep canonical JSON as text: key order, integers beyond
 	// float precision, non-ASCII, and JSON null distinct from absent (NULL).
 	catalog.PcdDatabase.Create().SetID(30).SetName("Synthetic «PCD»").SetShortName("syn").SetKind("git").
@@ -449,7 +449,7 @@ func TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines(t *testing.T) {
 	olderDB := postgresDB(t, ctx, olderTarget)
 	compareSnapshots(t, "copy from older SQLite", upgraded, catalogSnapshot(t, ctx, olderDB), nil)
 	var nextRequest int64
-	if err := olderDB.QueryRowContext(ctx, "SELECT nextval(pg_get_serial_sequence('user_requests', 'id'))").Scan(&nextRequest); err != nil || nextRequest <= 650 {
+	if err := olderDB.QueryRowContext(ctx, "SELECT nextval(pg_get_serial_sequence('intents', 'id'))").Scan(&nextRequest); err != nil || nextRequest <= 650 {
 		t.Fatalf("next request ID after copy from %s = %d (%v), want above the deleted 650", populatedBaseVersion, nextRequest, err)
 	}
 
@@ -490,7 +490,7 @@ func TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer node.Close()
-	requests := node.Catalog.UserRequest.Query().WithScope().WithDecider().Order(ent.Asc(userrequest.FieldID)).AllX(ctx)
+	requests := node.Catalog.Intent.Query().WithScope().WithDecider().Order(ent.Asc(intent.FieldID)).AllX(ctx)
 	if len(requests) != 5 || len(requests[0].Edges.Scope) != 2 || requests[1].Edges.Decider == nil ||
 		requests[1].FulfilmentRootID == nil || *requests[1].FulfilmentRootID != "tv-root" {
 		t.Fatalf("copied requests = %+v", requests)
@@ -499,7 +499,7 @@ func TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines(t *testing.T) {
 	if track.ID != 521 || track.Edges.MediaFile == nil || track.Edges.ExtraFile == nil || len(track.Mods) != 2 {
 		t.Fatalf("copied subtitle = %+v", track)
 	}
-	next := node.Catalog.UserRequest.Create().SetRequestedBy("u-req").SetSlotID("tv-hd").SetEntityID(101).
+	next := node.Catalog.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("u-req").SetSlotDefinitionID("tv-hd").SetEntityID(101).SetTargetKey("e:101").
 		SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
 	if next.ID <= 750 {
 		t.Fatalf("PostgreSQL reused request ID %d at or below the SQLite high-water mark 750", next.ID)

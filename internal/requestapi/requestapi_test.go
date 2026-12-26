@@ -329,9 +329,9 @@ func (s *requestServer) audits(outcome string) int {
 // denied checks that a call is refused, stored nothing and is audited once.
 func (s *requestServer) denied(actor caller, permission string, code string, call func() reply) {
 	s.Helper()
-	stored, before, ok := s.count("SELECT COUNT(*) FROM user_requests"), s.audits("denied"), s.audits("ok")
+	stored, before, ok := s.count("SELECT COUNT(*) FROM intents WHERE origin = 'user_request'"), s.audits("denied"), s.audits("ok")
 	s.fails(call(), 403, code)
-	if s.audits("denied") != before+1 || s.audits("ok") != ok || s.count("SELECT COUNT(*) FROM user_requests") != stored {
+	if s.audits("denied") != before+1 || s.audits("ok") != ok || s.count("SELECT COUNT(*) FROM intents WHERE origin = 'user_request'") != stored {
 		s.Fatalf("the denial left %d entries", s.audits("denied")-before)
 	}
 	var user, action string
@@ -520,7 +520,7 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	episodeRequest := fmt.Sprintf(`{"target":{"itemId":"%d"},"slotId":"tv-hd","preset":"all","searchOnFulfil":true}`, episodeID)
 	s.fails(s.send(alice, "POST", requests, episodeRequest), 422, "validation_failed")
 	s.fails(s.send(alice, "POST", requests, target("999999")), 404, "not_found")
-	if s.audits("ok")+s.audits("denied")+s.count("SELECT COUNT(*) FROM user_requests") != 0 {
+	if s.audits("ok")+s.audits("denied")+s.count("SELECT COUNT(*) FROM intents WHERE origin = 'user_request'") != 0 {
 		t.Fatal("a rejected submission left a request or an audit entry")
 	}
 

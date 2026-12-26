@@ -285,9 +285,6 @@ type RecycleEntry func(*sql.Selector)
 // ReleaseDecision is the predicate function for releasedecision builders.
 type ReleaseDecision func(*sql.Selector)
 
-// RequestChild is the predicate function for requestchild builders.
-type RequestChild func(*sql.Selector)
-
 // RequestQuota is the predicate function for requestquota builders.
 type RequestQuota func(*sql.Selector)
 
@@ -377,9 +374,6 @@ type UnmappedFile func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
-
-// UserRequest is the predicate function for userrequest builders.
-type UserRequest func(*sql.Selector)
 
 // WatcherNode is the predicate function for watchernode builders.
 type WatcherNode func(*sql.Selector)

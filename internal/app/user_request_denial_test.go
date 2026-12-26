@@ -4,6 +4,9 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/library"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -23,9 +26,9 @@ func TestStagedRequestDenials(t *testing.T) {
 			c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("member").SaveX(ctx)
 		}
 		c.SlotDefinition.Create().SetID("tv-uhd").SetName("UHD").SetMediaKind("tv").SetQualityFamily("video").SetScoreDomain("tv").SetDiscriminator("UHD").SaveX(ctx)
-		pending := c.UserRequest.Create().SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetSlotID(tvMonitoringSlotID).
+		pending := c.Intent.Create().SetOrigin(intent.OriginUserRequest).SetRequestedBy("bob").SetEntityID(f.info.SeasonID).SetTargetKey(library.EntityTargetKey(f.info.SeasonID)).SetSlotDefinitionID(tvMonitoringSlotID).
 			SetIncludeSpecials(false).SetQuotaUnits(1).SetStatus("pending").SaveX(ctx)
-		id, tag := strconv.FormatInt(pending.ID, 10), requestTag(c.UserRequest.GetX(ctx, pending.ID))
+		id, tag := strconv.FormatInt(pending.ID, 10), requestTag(c.Intent.GetX(ctx, pending.ID))
 
 		as := func(role roleassignment.Role, limit ...string) httpapi.Principal {
 			p := draftRequestPrincipal(&ent.RoleAssignment{Role: role})
@@ -113,7 +116,7 @@ func TestStagedRequestDenials(t *testing.T) {
 				t.Fatalf("%s: audit %+v", tc.name, rows)
 			}
 		}
-		if row := c.UserRequest.Query().OnlyX(ctx); row.Status != "pending" || requestTag(row) != tag || c.Operation.Query().CountX(ctx) != 0 {
+		if row := c.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).OnlyX(ctx); row.Status != "pending" || requestTag(row) != tag || c.Operation.Query().CountX(ctx) != 0 {
 			t.Fatalf("denials changed requests: %+v", row)
 		}
 	})

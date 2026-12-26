@@ -72,8 +72,9 @@ func TestUserRequestUpgradeKeepsRows(t *testing.T) {
 			t.Fatal(err)
 		}
 		var count int
-		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM user_requests WHERE quota_units = 3 AND status = 'pending' AND NOT ignore_quota
-			AND decline_reason IS NULL AND fulfilled_at IS NULL AND preset IS NULL AND search_on_fulfil IS NULL AND fulfilment_root_id IS NULL`).Scan(&count); err != nil || count != 1 {
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM intents WHERE origin = 'user_request' AND target_key = 'e:8' AND entity_id = 8
+			AND slot_definition_id = 'tv' AND requested_by = 'u' AND quota_units = 3 AND status = 'pending' AND NOT ignore_quota
+			AND decline_reason IS NULL AND fulfilled_at IS NULL AND preset IS NULL AND NOT search_on_fulfil AND fulfilment_root_id IS NULL`).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("upgraded requests = %d, %v", count, err)
 		}
 		// No migration picks a default slot. The application does that at start.

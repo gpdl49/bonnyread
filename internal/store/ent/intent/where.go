@@ -150,6 +150,16 @@ func DecidedBy(v string) predicate.Intent {
 	return predicate.Intent(sql.FieldEQ(FieldDecidedBy, v))
 }
 
+// WithdrawnBy applies equality check predicate on the "withdrawn_by" field. It's identical to WithdrawnByEQ.
+func WithdrawnBy(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldEQ(FieldWithdrawnBy, v))
+}
+
+// FulfilmentRootID applies equality check predicate on the "fulfilment_root_id" field. It's identical to FulfilmentRootIDEQ.
+func FulfilmentRootID(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldEQ(FieldFulfilmentRootID, v))
+}
+
 // ImportListID applies equality check predicate on the "import_list_id" field. It's identical to ImportListIDEQ.
 func ImportListID(v int64) predicate.Intent {
 	return predicate.Intent(sql.FieldEQ(FieldImportListID, v))
@@ -1070,6 +1080,156 @@ func DecidedByContainsFold(v string) predicate.Intent {
 	return predicate.Intent(sql.FieldContainsFold(FieldDecidedBy, v))
 }
 
+// WithdrawnByEQ applies the EQ predicate on the "withdrawn_by" field.
+func WithdrawnByEQ(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldEQ(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByNEQ applies the NEQ predicate on the "withdrawn_by" field.
+func WithdrawnByNEQ(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldNEQ(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByIn applies the In predicate on the "withdrawn_by" field.
+func WithdrawnByIn(vs ...string) predicate.Intent {
+	return predicate.Intent(sql.FieldIn(FieldWithdrawnBy, vs...))
+}
+
+// WithdrawnByNotIn applies the NotIn predicate on the "withdrawn_by" field.
+func WithdrawnByNotIn(vs ...string) predicate.Intent {
+	return predicate.Intent(sql.FieldNotIn(FieldWithdrawnBy, vs...))
+}
+
+// WithdrawnByGT applies the GT predicate on the "withdrawn_by" field.
+func WithdrawnByGT(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldGT(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByGTE applies the GTE predicate on the "withdrawn_by" field.
+func WithdrawnByGTE(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldGTE(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByLT applies the LT predicate on the "withdrawn_by" field.
+func WithdrawnByLT(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldLT(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByLTE applies the LTE predicate on the "withdrawn_by" field.
+func WithdrawnByLTE(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldLTE(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByContains applies the Contains predicate on the "withdrawn_by" field.
+func WithdrawnByContains(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldContains(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByHasPrefix applies the HasPrefix predicate on the "withdrawn_by" field.
+func WithdrawnByHasPrefix(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldHasPrefix(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByHasSuffix applies the HasSuffix predicate on the "withdrawn_by" field.
+func WithdrawnByHasSuffix(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldHasSuffix(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByIsNil applies the IsNil predicate on the "withdrawn_by" field.
+func WithdrawnByIsNil() predicate.Intent {
+	return predicate.Intent(sql.FieldIsNull(FieldWithdrawnBy))
+}
+
+// WithdrawnByNotNil applies the NotNil predicate on the "withdrawn_by" field.
+func WithdrawnByNotNil() predicate.Intent {
+	return predicate.Intent(sql.FieldNotNull(FieldWithdrawnBy))
+}
+
+// WithdrawnByEqualFold applies the EqualFold predicate on the "withdrawn_by" field.
+func WithdrawnByEqualFold(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldEqualFold(FieldWithdrawnBy, v))
+}
+
+// WithdrawnByContainsFold applies the ContainsFold predicate on the "withdrawn_by" field.
+func WithdrawnByContainsFold(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldContainsFold(FieldWithdrawnBy, v))
+}
+
+// FulfilmentRootIDEQ applies the EQ predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDEQ(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldEQ(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDNEQ applies the NEQ predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDNEQ(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldNEQ(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDIn applies the In predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDIn(vs ...string) predicate.Intent {
+	return predicate.Intent(sql.FieldIn(FieldFulfilmentRootID, vs...))
+}
+
+// FulfilmentRootIDNotIn applies the NotIn predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDNotIn(vs ...string) predicate.Intent {
+	return predicate.Intent(sql.FieldNotIn(FieldFulfilmentRootID, vs...))
+}
+
+// FulfilmentRootIDGT applies the GT predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDGT(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldGT(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDGTE applies the GTE predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDGTE(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldGTE(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDLT applies the LT predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDLT(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldLT(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDLTE applies the LTE predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDLTE(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldLTE(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDContains applies the Contains predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDContains(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldContains(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDHasPrefix applies the HasPrefix predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDHasPrefix(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldHasPrefix(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDHasSuffix applies the HasSuffix predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDHasSuffix(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldHasSuffix(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDIsNil applies the IsNil predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDIsNil() predicate.Intent {
+	return predicate.Intent(sql.FieldIsNull(FieldFulfilmentRootID))
+}
+
+// FulfilmentRootIDNotNil applies the NotNil predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDNotNil() predicate.Intent {
+	return predicate.Intent(sql.FieldNotNull(FieldFulfilmentRootID))
+}
+
+// FulfilmentRootIDEqualFold applies the EqualFold predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDEqualFold(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldEqualFold(FieldFulfilmentRootID, v))
+}
+
+// FulfilmentRootIDContainsFold applies the ContainsFold predicate on the "fulfilment_root_id" field.
+func FulfilmentRootIDContainsFold(v string) predicate.Intent {
+	return predicate.Intent(sql.FieldContainsFold(FieldFulfilmentRootID, v))
+}
+
 // ImportListIDEQ applies the EQ predicate on the "import_list_id" field.
 func ImportListIDEQ(v int64) predicate.Intent {
 	return predicate.Intent(sql.FieldEQ(FieldImportListID, v))
@@ -1260,6 +1420,29 @@ func HasDecider() predicate.Intent {
 func HasDeciderWith(preds ...predicate.User) predicate.Intent {
 	return predicate.Intent(func(s *sql.Selector) {
 		step := newDeciderStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasWithdrawer applies the HasEdge predicate on the "withdrawer" edge.
+func HasWithdrawer() predicate.Intent {
+	return predicate.Intent(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, WithdrawerTable, WithdrawerColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasWithdrawerWith applies the HasEdge predicate on the "withdrawer" edge with a given conditions (other predicates).
+func HasWithdrawerWith(preds ...predicate.User) predicate.Intent {
+	return predicate.Intent(func(s *sql.Selector) {
+		step := newWithdrawerStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

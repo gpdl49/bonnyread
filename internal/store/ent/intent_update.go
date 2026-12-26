@@ -331,6 +331,46 @@ func (_u *IntentUpdate) ClearDecidedBy() *IntentUpdate {
 	return _u
 }
 
+// SetWithdrawnBy sets the "withdrawn_by" field.
+func (_u *IntentUpdate) SetWithdrawnBy(v string) *IntentUpdate {
+	_u.mutation.SetWithdrawnBy(v)
+	return _u
+}
+
+// SetNillableWithdrawnBy sets the "withdrawn_by" field if the given value is not nil.
+func (_u *IntentUpdate) SetNillableWithdrawnBy(v *string) *IntentUpdate {
+	if v != nil {
+		_u.SetWithdrawnBy(*v)
+	}
+	return _u
+}
+
+// ClearWithdrawnBy clears the value of the "withdrawn_by" field.
+func (_u *IntentUpdate) ClearWithdrawnBy() *IntentUpdate {
+	_u.mutation.ClearWithdrawnBy()
+	return _u
+}
+
+// SetFulfilmentRootID sets the "fulfilment_root_id" field.
+func (_u *IntentUpdate) SetFulfilmentRootID(v string) *IntentUpdate {
+	_u.mutation.SetFulfilmentRootID(v)
+	return _u
+}
+
+// SetNillableFulfilmentRootID sets the "fulfilment_root_id" field if the given value is not nil.
+func (_u *IntentUpdate) SetNillableFulfilmentRootID(v *string) *IntentUpdate {
+	if v != nil {
+		_u.SetFulfilmentRootID(*v)
+	}
+	return _u
+}
+
+// ClearFulfilmentRootID clears the value of the "fulfilment_root_id" field.
+func (_u *IntentUpdate) ClearFulfilmentRootID() *IntentUpdate {
+	_u.mutation.ClearFulfilmentRootID()
+	return _u
+}
+
 // SetImportListID sets the "import_list_id" field.
 func (_u *IntentUpdate) SetImportListID(v int64) *IntentUpdate {
 	_u.mutation.SetImportListID(v)
@@ -414,6 +454,25 @@ func (_u *IntentUpdate) SetDecider(v *User) *IntentUpdate {
 	return _u.SetDeciderID(v.ID)
 }
 
+// SetWithdrawerID sets the "withdrawer" edge to the User entity by ID.
+func (_u *IntentUpdate) SetWithdrawerID(id string) *IntentUpdate {
+	_u.mutation.SetWithdrawerID(id)
+	return _u
+}
+
+// SetNillableWithdrawerID sets the "withdrawer" edge to the User entity by ID if the given value is not nil.
+func (_u *IntentUpdate) SetNillableWithdrawerID(id *string) *IntentUpdate {
+	if id != nil {
+		_u = _u.SetWithdrawerID(*id)
+	}
+	return _u
+}
+
+// SetWithdrawer sets the "withdrawer" edge to the User entity.
+func (_u *IntentUpdate) SetWithdrawer(v *User) *IntentUpdate {
+	return _u.SetWithdrawerID(v.ID)
+}
+
 // SetImportList sets the "import_list" edge to the ImportList entity.
 func (_u *IntentUpdate) SetImportList(v *ImportList) *IntentUpdate {
 	return _u.SetImportListID(v.ID)
@@ -459,6 +518,12 @@ func (_u *IntentUpdate) ClearRequester() *IntentUpdate {
 // ClearDecider clears the "decider" edge to the User entity.
 func (_u *IntentUpdate) ClearDecider() *IntentUpdate {
 	_u.mutation.ClearDecider()
+	return _u
+}
+
+// ClearWithdrawer clears the "withdrawer" edge to the User entity.
+func (_u *IntentUpdate) ClearWithdrawer() *IntentUpdate {
+	_u.mutation.ClearWithdrawer()
 	return _u
 }
 
@@ -632,6 +697,12 @@ func (_u *IntentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.FulfilledAtCleared() {
 		_spec.ClearField(intent.FieldFulfilledAt, field.TypeTime)
 	}
+	if value, ok := _u.mutation.FulfilmentRootID(); ok {
+		_spec.SetField(intent.FieldFulfilmentRootID, field.TypeString, value)
+	}
+	if _u.mutation.FulfilmentRootIDCleared() {
+		_spec.ClearField(intent.FieldFulfilmentRootID, field.TypeString)
+	}
 	if _u.mutation.TitleCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -709,6 +780,35 @@ func (_u *IntentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Inverse: false,
 			Table:   intent.DeciderTable,
 			Columns: []string{intent.DeciderColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WithdrawerCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   intent.WithdrawerTable,
+			Columns: []string{intent.WithdrawerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WithdrawerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   intent.WithdrawerTable,
+			Columns: []string{intent.WithdrawerColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
@@ -1139,6 +1239,46 @@ func (_u *IntentUpdateOne) ClearDecidedBy() *IntentUpdateOne {
 	return _u
 }
 
+// SetWithdrawnBy sets the "withdrawn_by" field.
+func (_u *IntentUpdateOne) SetWithdrawnBy(v string) *IntentUpdateOne {
+	_u.mutation.SetWithdrawnBy(v)
+	return _u
+}
+
+// SetNillableWithdrawnBy sets the "withdrawn_by" field if the given value is not nil.
+func (_u *IntentUpdateOne) SetNillableWithdrawnBy(v *string) *IntentUpdateOne {
+	if v != nil {
+		_u.SetWithdrawnBy(*v)
+	}
+	return _u
+}
+
+// ClearWithdrawnBy clears the value of the "withdrawn_by" field.
+func (_u *IntentUpdateOne) ClearWithdrawnBy() *IntentUpdateOne {
+	_u.mutation.ClearWithdrawnBy()
+	return _u
+}
+
+// SetFulfilmentRootID sets the "fulfilment_root_id" field.
+func (_u *IntentUpdateOne) SetFulfilmentRootID(v string) *IntentUpdateOne {
+	_u.mutation.SetFulfilmentRootID(v)
+	return _u
+}
+
+// SetNillableFulfilmentRootID sets the "fulfilment_root_id" field if the given value is not nil.
+func (_u *IntentUpdateOne) SetNillableFulfilmentRootID(v *string) *IntentUpdateOne {
+	if v != nil {
+		_u.SetFulfilmentRootID(*v)
+	}
+	return _u
+}
+
+// ClearFulfilmentRootID clears the value of the "fulfilment_root_id" field.
+func (_u *IntentUpdateOne) ClearFulfilmentRootID() *IntentUpdateOne {
+	_u.mutation.ClearFulfilmentRootID()
+	return _u
+}
+
 // SetImportListID sets the "import_list_id" field.
 func (_u *IntentUpdateOne) SetImportListID(v int64) *IntentUpdateOne {
 	_u.mutation.SetImportListID(v)
@@ -1222,6 +1362,25 @@ func (_u *IntentUpdateOne) SetDecider(v *User) *IntentUpdateOne {
 	return _u.SetDeciderID(v.ID)
 }
 
+// SetWithdrawerID sets the "withdrawer" edge to the User entity by ID.
+func (_u *IntentUpdateOne) SetWithdrawerID(id string) *IntentUpdateOne {
+	_u.mutation.SetWithdrawerID(id)
+	return _u
+}
+
+// SetNillableWithdrawerID sets the "withdrawer" edge to the User entity by ID if the given value is not nil.
+func (_u *IntentUpdateOne) SetNillableWithdrawerID(id *string) *IntentUpdateOne {
+	if id != nil {
+		_u = _u.SetWithdrawerID(*id)
+	}
+	return _u
+}
+
+// SetWithdrawer sets the "withdrawer" edge to the User entity.
+func (_u *IntentUpdateOne) SetWithdrawer(v *User) *IntentUpdateOne {
+	return _u.SetWithdrawerID(v.ID)
+}
+
 // SetImportList sets the "import_list" edge to the ImportList entity.
 func (_u *IntentUpdateOne) SetImportList(v *ImportList) *IntentUpdateOne {
 	return _u.SetImportListID(v.ID)
@@ -1267,6 +1426,12 @@ func (_u *IntentUpdateOne) ClearRequester() *IntentUpdateOne {
 // ClearDecider clears the "decider" edge to the User entity.
 func (_u *IntentUpdateOne) ClearDecider() *IntentUpdateOne {
 	_u.mutation.ClearDecider()
+	return _u
+}
+
+// ClearWithdrawer clears the "withdrawer" edge to the User entity.
+func (_u *IntentUpdateOne) ClearWithdrawer() *IntentUpdateOne {
+	_u.mutation.ClearWithdrawer()
 	return _u
 }
 
@@ -1470,6 +1635,12 @@ func (_u *IntentUpdateOne) sqlSave(ctx context.Context) (_node *Intent, err erro
 	if _u.mutation.FulfilledAtCleared() {
 		_spec.ClearField(intent.FieldFulfilledAt, field.TypeTime)
 	}
+	if value, ok := _u.mutation.FulfilmentRootID(); ok {
+		_spec.SetField(intent.FieldFulfilmentRootID, field.TypeString, value)
+	}
+	if _u.mutation.FulfilmentRootIDCleared() {
+		_spec.ClearField(intent.FieldFulfilmentRootID, field.TypeString)
+	}
 	if _u.mutation.TitleCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -1547,6 +1718,35 @@ func (_u *IntentUpdateOne) sqlSave(ctx context.Context) (_node *Intent, err erro
 			Inverse: false,
 			Table:   intent.DeciderTable,
 			Columns: []string{intent.DeciderColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WithdrawerCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   intent.WithdrawerTable,
+			Columns: []string{intent.WithdrawerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WithdrawerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   intent.WithdrawerTable,
+			Columns: []string{intent.WithdrawerColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),

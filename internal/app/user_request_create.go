@@ -20,10 +20,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/userrequest"
 )
 
 // CreateUserRequest stores a request for a complete standard TV series or some
@@ -73,13 +73,13 @@ func (app *App) CreateUserRequest(ctx context.Context, params wire.CreateUserReq
 			if err != nil {
 				return err
 			}
-			preset := userrequest.Preset(*body.Preset)
+			preset := intent.Preset(*body.Preset)
 			created, err := tx.CreateUserRequest(ctx, store.UserRequestInput{Requester: p.UserID, Scope: scope, Quota: quota,
 				BypassQuota: bypass, Preset: &preset, SearchOnFulfil: body.SearchOnFulfil, Now: app.clock()})
 			if err != nil {
 				return requestRefusal(ctx, tx, p, err)
 			}
-			current, err := requestRecordQuery(tx.Catalog).Where(userrequest.IDEQ(created.ID)).Only(ctx)
+			current, err := requestRecordQuery(tx.Catalog).Where(intent.IDEQ(created.ID)).Only(ctx)
 			if err != nil {
 				return err
 			}

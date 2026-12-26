@@ -78,7 +78,14 @@ func TestIntentsMigrationBackfillsTitles(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer upgraded.Close()
-		rows := upgraded.Catalog.Intent.Query().Order(intent.ByTitleID(), intent.BySlotDefinitionID()).AllX(ctx)
+		// The requests moved into intents with their IDs (DOM-065), and the
+		// backfilled intents were renumbered above them.
+		requests := upgraded.Catalog.Intent.Query().Where(intent.OriginEQ(intent.OriginUserRequest)).Order(intent.ByID()).AllX(ctx)
+		if len(requests) != 2 || requests[0].ID != 1 || requests[0].TargetKey != "i:502" || requests[0].Status != intent.StatusApproved ||
+			requests[1].ID != 2 || requests[1].TargetKey != "e:703" || requests[1].Status != intent.StatusPending || requests[1].TitleID != nil {
+			t.Fatalf("requests = %+v", requests)
+		}
+		rows := upgraded.Catalog.Intent.Query().Where(intent.OriginNEQ(intent.OriginUserRequest)).Order(intent.ByTitleID(), intent.BySlotDefinitionID()).AllX(ctx)
 		type got struct {
 			title    int64
 			slot     string
@@ -98,7 +105,7 @@ func TestIntentsMigrationBackfillsTitles(t *testing.T) {
 		}
 		for i, w := range want {
 			r := rows[i]
-			if r.TitleID == nil || *r.TitleID != w.title || r.SlotDefinitionID != w.slot || r.Origin != w.origin || r.TargetKey != w.key ||
+			if r.ID <= 2 || r.TitleID == nil || *r.TitleID != w.title || r.SlotDefinitionID != w.slot || r.Origin != w.origin || r.TargetKey != w.key ||
 				r.IncludeSpecials != w.specials || r.Status != intent.StatusApproved || r.DecidedAt == nil {
 				t.Errorf("intent %d = %+v, want %+v", i, r, w)
 			}
