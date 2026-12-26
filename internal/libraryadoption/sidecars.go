@@ -1,5 +1,3 @@
-//go:build !windows
-
 package libraryadoption
 
 import (
@@ -71,12 +69,11 @@ func (result *Result) scanMovies(ctx context.Context, config directory, root *os
 			continue
 		}
 		defer sub.Close()
-		info, err := sub.Stat(".")
+		key, err := rootKey(sub)
 		if err != nil {
 			result.issue(config.id, path, "unreadable_directory")
 			continue
 		}
-		key := identity(info)
 		if blocked[key] {
 			result.issue(config.id, path, "excluded_alias")
 			continue
@@ -111,7 +108,7 @@ func (result *Result) collectSidecars(rootID, relative, subfolder string, root *
 				result.issue(rootID, filepath.Join(relative, subfolder), "invalid_path_encoding")
 			}
 			continue
-		case entry.Type()&os.ModeSymlink != 0:
+		case linkEntry(entry):
 			if subfolder != "." {
 				result.issue(rootID, filepath.Join(relative, path), "symlink")
 			}

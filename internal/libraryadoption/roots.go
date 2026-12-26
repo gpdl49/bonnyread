@@ -1,5 +1,3 @@
-//go:build !windows
-
 package libraryadoption
 
 import (
@@ -9,23 +7,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"syscall"
 
 	"github.com/google/uuid"
-	"golang.org/x/sys/unix"
 
 	"github.com/gpdl49/bonnyread/internal/placement"
 )
-
-type inode struct {
-	device uint64
-	number uint64
-}
-
-func identity(info fs.FileInfo) inode {
-	stat := info.Sys().(*syscall.Stat_t)
-	return inode{uint64(stat.Dev), uint64(stat.Ino)}
-}
 
 type directory struct {
 	path           string
@@ -56,14 +42,14 @@ func Open(ctx context.Context, roots []string, protected ...string) (*Library, e
 		lib.protected = append(lib.protected, canonical)
 	}
 	for _, path := range roots {
-		if !filepath.IsAbs(path) || path != filepath.Clean(path) || filepath.Dir(path) == path {
+		if !placement.CanonicalLibraryPath(path) {
 			return nil, errors.New("adoption roots must be normalized absolute directory paths")
 		}
 		canonical, err := filepath.EvalSymlinks(path)
 		if err != nil {
 			return nil, fmt.Errorf("resolve adoption root: %w", err)
 		}
-		if canonical != path {
+		if canonical != path || placement.RealDirectoryPath(path) != nil {
 			return nil, errors.New("adoption roots cannot contain symlinks")
 		}
 		info, err := os.Lstat(path)
@@ -73,8 +59,12 @@ func Open(ctx context.Context, roots []string, protected ...string) (*Library, e
 		if !info.IsDir() {
 			return nil, errors.New("adoption root must be a directory")
 		}
+		key, err := pathKey(path, info, false)
+		if err != nil {
+			return nil, fmt.Errorf("inspect adoption root: %w", err)
+		}
 		for _, prior := range lib.roots {
-			if overlaps(path, prior.path) || prior.key == identity(info) {
+			if overlaps(path, prior.path) || prior.key == key {
 				return nil, errAlias
 			}
 		}
@@ -83,7 +73,7 @@ func Open(ctx context.Context, roots []string, protected ...string) (*Library, e
 				return nil, errAlias
 			}
 		}
-		lib.roots = append(lib.roots, directory{path: path, id: LegacyRootID(path), key: identity(info)})
+		lib.roots = append(lib.roots, directory{path: path, id: LegacyRootID(path), key: key})
 	}
 
 	// Check both directions. A bind-mounted subtree may have a disjoint
@@ -97,8 +87,7 @@ func Open(ctx context.Context, roots []string, protected ...string) (*Library, e
 		if err != nil {
 			return nil, err
 		}
-		err = walkInodes(ctx, opened, false, true, func(_ string, info fs.FileInfo) error {
-			key := identity(info)
+		err = walkInodes(ctx, opened, false, true, func(_ string, key inode) error {
 			if blocked[key] {
 				return errAlias
 			}
@@ -121,7 +110,9 @@ func (lib *Library) WithRegisteredRoots(roots []RegisteredRoot, protected []stri
 		configured := directory{path: root.Path, id: root.ID, marker: root.Marker, legacyUnmarked: root.LegacyUnmarked}
 		if root.LegacyUnmarked {
 			if info, err := os.Lstat(root.Path); err == nil && info.IsDir() {
-				configured.key = identity(info)
+				if key, err := pathKey(root.Path, info, false); err == nil {
+					configured.key = key
+				}
 			}
 			if lib != nil {
 				for _, prior := range lib.roots {
@@ -179,15 +170,15 @@ func resolveFuturePath(path string) (string, error) {
 
 func (configured directory) open() (*os.Root, error) {
 	canonical, err := filepath.EvalSymlinks(configured.path)
-	if err != nil || canonical != configured.path {
+	if err != nil || canonical != configured.path || placement.RealDirectoryPath(configured.path) != nil {
 		return nil, errors.New("adoption root is unavailable or changed")
 	}
 	root, err := os.OpenRoot(configured.path)
 	if err != nil {
 		return nil, err
 	}
-	info, err := root.Stat(".")
-	if err != nil || (configured.marker == uuid.Nil || configured.legacyUnmarked) && identity(info) != configured.key {
+	key, err := rootKey(root)
+	if err != nil || (configured.marker == uuid.Nil || configured.legacyUnmarked) && key != configured.key {
 		root.Close()
 		return nil, errors.New("adoption root is unavailable or changed")
 	}
@@ -214,14 +205,14 @@ func (lib *Library) protectedInodes(ctx context.Context, includeFiles bool) (map
 			if err != nil {
 				return nil, err
 			}
-			blocked[identity(parent)] = true
+			blocked[parent] = true
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		err = walkInodes(ctx, opened, includeFiles, false, func(_ string, info fs.FileInfo) error {
-			blocked[identity(info)] = true
+		err = walkInodes(ctx, opened, includeFiles, false, func(_ string, key inode) error {
+			blocked[key] = true
 			return nil
 		})
 		opened.Close()
@@ -232,7 +223,12 @@ func (lib *Library) protectedInodes(ctx context.Context, includeFiles bool) (map
 	return blocked, nil
 }
 
-func walkInodes(ctx context.Context, root *os.Root, includeFiles, allowUnreadable bool, visit func(string, fs.FileInfo) error) error {
+func walkInodes(ctx context.Context, root *os.Root, includeFiles, allowUnreadable bool, visit func(string, inode) error) error {
+	keys, err := entryKeys(root)
+	if err != nil {
+		return err
+	}
+	defer keys.Close()
 	return fs.WalkDir(root.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -253,7 +249,14 @@ func walkInodes(ctx context.Context, root *os.Root, includeFiles, allowUnreadabl
 		if err != nil {
 			return err
 		}
-		return visit(path, info)
+		key, err := keys.key(path, info)
+		if errors.Is(err, fs.ErrNotExist) || (allowUnreadable && errors.Is(err, fs.ErrPermission)) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return visit(path, key)
 	})
 }
 
@@ -277,32 +280,6 @@ func openDirectory(parent *os.Root, name string) (*os.Root, error) {
 	return child, nil
 }
 
-func openRegular(root *os.Root, name string, blocked map[inode]bool) (*os.File, unix.Stat_t, error) {
-	var stat unix.Stat_t
-	before, err := root.Lstat(name)
-	if err != nil || !before.Mode().IsRegular() {
-		return nil, stat, errors.New("path is not a regular file")
-	}
-	if blocked[identity(before)] || before.Sys().(*syscall.Stat_t).Nlink != 1 {
-		return nil, stat, errAlias
-	}
-	// A mode with no read bits is ineligible even when the process can
-	// override discretionary access controls.
-	if before.Mode().Perm()&0444 == 0 {
-		return nil, stat, fs.ErrPermission
-	}
-	file, err := root.OpenFile(name, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, stat, err
-	}
-	after, err := file.Stat()
-	if err != nil || !os.SameFile(before, after) || unix.Fstat(int(file.Fd()), &stat) != nil || stat.Nlink != 1 {
-		file.Close()
-		return nil, stat, errors.New("file changed during open")
-	}
-	return file, stat, nil
-}
-
 // CheckWrite checks an explicit output against the adoption trees before a
 // caller enters a writable workflow, including a destination from an old job.
 func (lib *Library) CheckWrite(ctx context.Context, path string) error {
@@ -319,13 +296,17 @@ func (lib *Library) CheckWrite(ctx context.Context, path string) error {
 	}
 	blocked := make(map[inode]bool)
 	if target != nil {
-		blocked[identity(target)] = true
+		key, err := pathKey(canonical, target, true)
+		if err != nil {
+			return err
+		}
+		blocked[key] = true
 	}
 	parent, err := nearestDirectory(filepath.Dir(canonical))
 	if err != nil {
 		return err
 	}
-	blocked[identity(parent)] = true
+	blocked[parent] = true
 	for _, configured := range lib.roots {
 		if contains(configured.path, canonical) {
 			return errAlias
@@ -334,8 +315,8 @@ func (lib *Library) CheckWrite(ctx context.Context, path string) error {
 		if err != nil {
 			return err
 		}
-		err = walkInodes(ctx, root, target != nil, false, func(_ string, info fs.FileInfo) error {
-			if blocked[identity(info)] {
+		err = walkInodes(ctx, root, target != nil, false, func(_ string, key inode) error {
+			if blocked[key] {
 				return errAlias
 			}
 			return nil
@@ -348,18 +329,18 @@ func (lib *Library) CheckWrite(ctx context.Context, path string) error {
 	return nil
 }
 
-func nearestDirectory(path string) (fs.FileInfo, error) {
+func nearestDirectory(path string) (inode, error) {
 	for {
 		info, err := os.Stat(path)
 		if err == nil {
 			if !info.IsDir() {
-				return nil, errors.New("output ancestor is not a directory")
+				return inode{}, errors.New("output ancestor is not a directory")
 			}
-			return info, nil
+			return pathKey(path, info, true)
 		}
 		parent := filepath.Dir(path)
 		if !errors.Is(err, fs.ErrNotExist) || parent == path {
-			return nil, err
+			return inode{}, err
 		}
 		path = parent
 	}

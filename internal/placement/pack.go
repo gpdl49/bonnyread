@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -78,9 +77,6 @@ func packStage(id uuid.UUID) string {
 // OpenPackTarget creates the journaled destination's parent under the caller's
 // write fence. The caller holds the directory open through preparation.
 func OpenPackTarget(library *os.Root, destination string) (*os.Root, error) {
-	if runtime.GOOS == "windows" {
-		return nil, errors.ErrUnsupported
-	}
 	key := LibraryPathKey(filepath.Base(destination))
 	if !safeRelative(destination) || strings.HasPrefix(key, ".bonnyread-import-") && strings.HasSuffix(key, ".part") {
 		return nil, ErrConflict
@@ -123,9 +119,6 @@ func packLinks(target *os.Root, stage, destination string) (placed, staged os.Fi
 // PreparePack hashes a replay stage or copies and hashes a new private file.
 // It leaves both the journal stage and the final name for fenced publication.
 func (roots *Roots) PreparePack(ctx context.Context, target *os.Root, id uuid.UUID, effect Effect) (*PreparedPack, error) {
-	if runtime.GOOS == "windows" {
-		return nil, errors.ErrUnsupported
-	}
 	if id == uuid.Nil || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
 		return nil, ErrConflict
 	}
@@ -284,10 +277,6 @@ func (prepared *PreparedPack) Close() error {
 // CleanPack removes only the journal's staging link after catalog commit.
 // The destination is never deleted by pack import.
 func CleanPack(library *os.Root, id uuid.UUID, destination string) error {
-	// Keep the staging link on platforms without durable directory sync.
-	if runtime.GOOS == "windows" {
-		return errors.ErrUnsupported
-	}
 	if id == uuid.Nil || !safeRelative(destination) {
 		return ErrConflict
 	}

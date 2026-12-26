@@ -4,7 +4,9 @@ package placement
 
 import (
 	"errors"
+	"math"
 	"os"
+	"path/filepath"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -54,4 +56,37 @@ func packChangeTime(file *os.File) (time.Time, error) {
 	var stat unix.Stat_t
 	err := unix.Fstat(int(file.Fd()), &stat)
 	return time.Unix(stat.Ctim.Unix()), err
+}
+
+func CanonicalLibraryPath(path string) bool {
+	return filepath.IsAbs(path) && filepath.Clean(path) == path && filepath.Dir(path) != path
+}
+
+// RealDirectoryPath is a Windows check for reparse points that
+// filepath.EvalSymlinks does not resolve. On Unix, EvalSymlinks covers it.
+func RealDirectoryPath(string) error { return nil }
+
+// DirectoryWritable reports whether the process may write to the directory.
+func DirectoryWritable(path string) error {
+	return unix.Access(filepath.Clean(path), unix.W_OK)
+}
+
+// AvailableBytes reports the space available to this account on the
+// filesystem of an opened directory.
+func AvailableBytes(dir *os.Root) (*int64, error) {
+	file, err := dir.Open(".")
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	var stat unix.Statfs_t
+	if err := unix.Fstatfs(int(file.Fd()), &stat); err != nil {
+		return nil, err
+	}
+	if stat.Bsize <= 0 {
+		return nil, errors.New("filesystem reported invalid block size")
+	}
+	blocks, blockSize := uint64(stat.Bavail), uint64(stat.Bsize)
+	free := int64(min(blocks, math.MaxInt64/blockSize) * blockSize)
+	return &free, nil
 }
