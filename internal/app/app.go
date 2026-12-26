@@ -26,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
+	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
@@ -161,6 +162,7 @@ type App struct {
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
+	discoverer         metadata.Discoverer // TMDb behind a per-node cache (MET-101)
 	tvAssembler        *tvassemble.Assembler
 	metadataValidators map[projectkeys.Source]metadataValidator
 	// Change-log tailer (changelog.go).

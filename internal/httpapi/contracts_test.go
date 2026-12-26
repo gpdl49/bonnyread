@@ -83,8 +83,8 @@ func TestDraftContractsExtendTheLiveOne(t *testing.T) {
 	if err := merged.Validate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	// Requests (6), quota reads (2), policy (3) and discovery (2).
-	if got, want := merged.Paths.Len(), live.Paths.Len()+13; got != want {
+	// Requests (6), quota reads (2), policy (3) and discovery (8).
+	if got, want := merged.Paths.Len(), live.Paths.Len()+19; got != want {
 		t.Fatalf("%d paths, want %d", got, want)
 	}
 	// The staged catalog lists the request event; the published one does not.

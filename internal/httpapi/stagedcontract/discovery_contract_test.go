@@ -28,13 +28,16 @@ func TestDiscoveryOperations(t *testing.T) {
 			t.Fatalf("discovery path exposed in first-live: %s", path)
 		}
 	}
-	want := map[string]bool{"searchRequestableTV": true, "getTVRequestTarget": true}
+	// Operation ID → media kind of its x-scope.
+	want := map[string]string{"searchRequestableTV": "tv", "getTVRequestTarget": "tv",
+		"listMovieDiscovery": "movie", "listTVDiscovery": "tv", "discoverMovies": "movie", "discoverTV": "tv",
+		"listRelatedMovies": "movie", "listRelatedTV": "tv"}
 	for path, item := range doc.Paths.Map() {
 		for method, op := range item.Operations() {
-			if !want[op.OperationID] || method != "GET" || op.Extensions["x-permission"] != "discover:read" || op.Security != nil {
+			if want[op.OperationID] == "" || method != "GET" || op.Extensions["x-permission"] != "discover:read" || op.Security != nil {
 				t.Fatalf("%s %s: %s", method, path, op.OperationID)
 			}
-			if scope, _ := op.Extensions["x-scope"].(map[string]any); len(scope) != 1 || scope["kind"] != "tv" {
+			if scope, _ := op.Extensions["x-scope"].(map[string]any); len(scope) != 1 || scope["kind"] != want[op.OperationID] {
 				t.Fatalf("%s scope: %v", op.OperationID, op.Extensions["x-scope"])
 			}
 			delete(want, op.OperationID)

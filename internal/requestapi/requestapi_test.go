@@ -218,6 +218,11 @@ func (s *requestServer) conforms(r *http.Request, res reply, path string) {
 	case override:
 		params["id"], parts[4] = parts[4], "{id}"
 		params["kind"], parts[6] = parts[6], "{kind}"
+	case discover && parts[4] == "lists" && len(parts) == 7:
+		params["list"], parts[6] = parts[6], "{list}"
+	case discover && len(parts) == 8 && parts[6] == "related":
+		params["tmdbId"], parts[5] = parts[5], "{tmdbId}"
+		params["relation"], parts[7] = parts[7], "{relation}"
 	case discover && len(parts) == 7:
 		params["tmdbId"], parts[5] = parts[5], "{tmdbId}"
 	case !discover && len(parts) > 4 && parts[4] != "me":
@@ -493,8 +498,8 @@ func testRequestWorkflowOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	}
 	slices.Sort(drafts)
 	if want := []string{"approveUserRequest", "createUserRequest", "declineUserRequest", "deleteRequestQuotaDefault", "deleteUserQuotaOverride",
-		"getMyRequestQuota", "getRequestQuotaDefault", "getSlotRequestRights", "getTVRequestTarget", "getUserQuotaOverride", "getUserRequest", "getUserRequestQuota",
-		"listUserRequests", "putRequestQuotaDefault", "putSlotRequestRights", "putUserQuotaOverride", "retryUserRequest", "searchRequestableTV", "withdrawUserRequest"}; !slices.Equal(drafts, want) {
+		"discoverMovies", "discoverTV", "getMyRequestQuota", "getRequestQuotaDefault", "getSlotRequestRights", "getTVRequestTarget", "getUserQuotaOverride", "getUserRequest", "getUserRequestQuota",
+		"listMovieDiscovery", "listRelatedMovies", "listRelatedTV", "listTVDiscovery", "listUserRequests", "putRequestQuotaDefault", "putSlotRequestRights", "putUserQuotaOverride", "retryUserRequest", "searchRequestableTV", "withdrawUserRequest"}; !slices.Equal(drafts, want) {
 		t.Fatalf("request operations: %v", drafts)
 	}
 

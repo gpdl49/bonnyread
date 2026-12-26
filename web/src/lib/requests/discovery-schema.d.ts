@@ -44,11 +44,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover/lists/movie/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse a TMDb list of movies
+         * @description One page of TMDb's trending (this week), popular or upcoming movies (MET-100). Pages are cached in memory on each node for 15 minutes and never stored (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listMovieDiscovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/lists/tv/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse a TMDb list of TV series
+         * @description One page of TMDb's trending (this week), popular or upcoming series (airing in the next seven days) (MET-100). Pages are cached in memory on each node for 15 minutes and never stored (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listTVDiscovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/movie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter TMDb movies
+         * @description TMDb /discover/movie with the given filters (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["discoverMovies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/tv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter TMDb TV series
+         * @description TMDb /discover/tv with the given filters (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["discoverTV"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/movie/{tmdbId}/related/{relation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TMDb recommendations or similar movies
+         * @description TMDb's recommendations for, or titles similar to, one movie (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listRelatedMovies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/tv/{tmdbId}/related/{relation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TMDb recommendations or similar series
+         * @description TMDb's recommendations for, or titles similar to, one series (MET-100), cached in memory for 15 minutes (MET-101). Library status is described on DiscoveryPage.
+         */
+        get: operations["listRelatedTV"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         TMDbSeriesID: string;
+        /** @description Results carry TMDb IDs. Library status per slot comes from joining them against the catalog's TMDb external IDs (MET-102), and is given only to principals whose library:read for the media kind covers every library group: then libraryStatus is included and each result has a library array, empty when the title is not in the library. For every other principal libraryStatus is withheld and no result has a library array, so the answer does not depend on their library scope (IAM-064); they use the request-target operations instead. */
+        DiscoveryPage: {
+            page: number;
+            totalPages: number;
+            /** @enum {string} */
+            libraryStatus: "included" | "withheld";
+            results: components["schemas"]["DiscoveryResult"][];
+        };
+        DiscoveryResult: {
+            tmdbId: components["schemas"]["TMDbSeriesID"];
+            title: string;
+            year?: number;
+            overview?: string;
+            library?: components["schemas"]["DiscoverySlotStatus"][];
+        };
+        /** @description The title in one slot. status counts the title's item slots in that slot: none when no item is covered, complete when every item is, partial otherwise (02-domain-model DOM-090, without the released-items refinement). */
+        DiscoverySlotStatus: {
+            slotId: string;
+            monitored: boolean;
+            /** @enum {string} */
+            status: "none" | "partial" | "complete";
+        };
         TVDiscoveryResults: {
             results: components["schemas"]["TVDiscoveryResult"][];
         };
@@ -131,7 +273,9 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        DiscoveryPageNumber: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -181,6 +325,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TVRequestTarget"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMovieDiscovery: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                list: "trending" | "popular" | "upcoming";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTVDiscovery: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                list: "trending" | "popular" | "upcoming";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    discoverMovies: {
+        parameters: {
+            query?: {
+                /** @description TMDb genre IDs; a title in any of them matches. */
+                genres?: number[];
+                /** @description TMDb keyword IDs; a title with any of them matches. */
+                keywords?: number[];
+                /** @description Production company IDs; a title matching any of them matches. */
+                companies?: number[];
+                year?: number;
+                sortBy?: "popularity.desc" | "popularity.asc" | "vote_average.desc" | "vote_average.asc" | "primary_release_date.desc" | "primary_release_date.asc";
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    discoverTV: {
+        parameters: {
+            query?: {
+                /** @description TMDb genre IDs; a title in any of them matches. */
+                genres?: number[];
+                /** @description TMDb keyword IDs; a title with any of them matches. */
+                keywords?: number[];
+                /** @description TV network IDs; a series on any of them matches. */
+                networks?: number[];
+                year?: number;
+                sortBy?: "popularity.desc" | "popularity.asc" | "vote_average.desc" | "vote_average.asc" | "first_air_date.desc" | "first_air_date.asc";
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRelatedMovies: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                tmdbId: components["schemas"]["TMDbSeriesID"];
+                relation: "recommendations" | "similar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRelatedTV: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["DiscoveryPageNumber"];
+            };
+            header?: never;
+            path: {
+                tmdbId: components["schemas"]["TMDbSeriesID"];
+                relation: "recommendations" | "similar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryPage"];
                 };
             };
             default: components["responses"]["Problem"];
