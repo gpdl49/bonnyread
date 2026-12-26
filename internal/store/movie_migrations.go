@@ -16,7 +16,7 @@ const (
 	movieItemIDsVersion = "20261227010000"
 	// dropLegacyMoviesVersion is the D25 migration that drops movies,
 	// media_files and extra_files.
-	dropLegacyMoviesVersion = "20261227010100"
+	dropLegacyMoviesVersion = "20261227110000"
 )
 
 // movieMigrationSteps runs the Go steps around the movie migrations inside
