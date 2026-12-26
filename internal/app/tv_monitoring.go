@@ -12,7 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
-	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
+	"github.com/gpdl49/bonnyread/internal/metadata/refresh"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -119,17 +119,31 @@ func (app *App) refreshTVSeries(ctx context.Context, value string) (httpapi.Repl
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	ref := metadata.Ref{Source: tvdb.SourceID, Kind: metadata.Series, ID: record.Value}
-	fetchStartedAt := time.Now()
-	snapshot, err := app.tvAssembler.Assemble(ctx, ref)
-	if err != nil {
-		return httpapi.Reply{}, tvProviderProblem(err)
-	}
-	if _, err := tvassemble.Refresh(ctx, app.store, snapshot, fetchStartedAt); err != nil && !errors.Is(err, store.ErrTVRefreshStale) {
-		if errors.Is(err, store.ErrTVRefreshConflict) {
-			return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "TVDB metadata conflicts with this series in the catalog.")
+	// Manual refresh runs the planner's refresh in the interactive lane
+	// (MET-077) and reschedules the root.
+	root, err := app.store.RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
+	if ent.IsNotFound(err) {
+		now := app.clock()
+		if _, err := app.store.EnsureRefreshRoot(ctx, store.RefreshRootInput{Source: string(tvdb.SourceID),
+			Kind: string(metadata.Series), ID: record.Value, EntityID: seriesID, Policy: string(refresh.TVContinuing),
+			NextDueAt: now}); err != nil {
+			return httpapi.Reply{}, err
 		}
-		return httpapi.Reply{}, notFound(err, "TV series not found.")
+		root, err = app.store.RefreshRoot(ctx, string(tvdb.SourceID), string(metadata.Series), record.Value)
+	}
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	result, err := app.runRefresh(metadata.WithLane(ctx, metadata.LaneInteractive), root)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	switch result.Outcome {
+	case refresh.OutcomeApplied, refresh.OutcomeUnchanged, refresh.OutcomeStale:
+	case refresh.OutcomeConflict:
+		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "TVDB metadata conflicts with this series in the catalog.")
+	default:
+		return httpapi.Reply{}, tvProviderProblem(result.Err)
 	}
 	return app.readTVSeriesDetails(ctx, seriesID)
 }

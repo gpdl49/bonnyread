@@ -2447,6 +2447,7 @@ var (
 		{Name: "last_success_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_attempt_at", Type: field.TypeTime, Nullable: true},
 		{Name: "failures", Type: field.TypeInt, Default: 0},
+		{Name: "enqueued_at", Type: field.TypeTime, Nullable: true},
 		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
 	}
@@ -2458,13 +2459,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "metadata_refreshes_entities_entity",
-				Columns:    []*schema.Column{MetadataRefreshesColumns[13]},
+				Columns:    []*schema.Column{MetadataRefreshesColumns[14]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "metadata_refreshes_items_item",
-				Columns:    []*schema.Column{MetadataRefreshesColumns[14]},
+				Columns:    []*schema.Column{MetadataRefreshesColumns[15]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2488,12 +2489,37 @@ var (
 			{
 				Name:    "metadatarefresh_entity_id",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[13]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[14]},
 			},
 			{
 				Name:    "metadatarefresh_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{MetadataRefreshesColumns[14]},
+				Columns: []*schema.Column{MetadataRefreshesColumns[15]},
+			},
+		},
+	}
+	// MetadataSourceStatesColumns holds the columns for the "metadata_source_states" table.
+	MetadataSourceStatesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "source", Type: field.TypeString, Size: 64},
+		{Name: "credential_id", Type: field.TypeInt64, Default: 0},
+		{Name: "change_cursor", Type: field.TypeTime, Nullable: true},
+		{Name: "last_polled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "health", Type: field.TypeEnum, Enums: []string{"ok", "degraded", "disabled"}, Default: "ok"},
+		{Name: "degraded_reason", Type: field.TypeString, Nullable: true},
+	}
+	// MetadataSourceStatesTable holds the schema information for the "metadata_source_states" table.
+	MetadataSourceStatesTable = &schema.Table{
+		Name:       "metadata_source_states",
+		Columns:    MetadataSourceStatesColumns,
+		PrimaryKey: []*schema.Column{MetadataSourceStatesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "metadatasourcestate_source_credential_id",
+				Unique:  true,
+				Columns: []*schema.Column{MetadataSourceStatesColumns[3], MetadataSourceStatesColumns[4]},
 			},
 		},
 	}
@@ -4547,6 +4573,7 @@ var (
 		MediaSettingsPresetsTable,
 		MetadataDocsTable,
 		MetadataRefreshesTable,
+		MetadataSourceStatesTable,
 		MetadataWriterSettingsTable,
 		NamingPresetsTable,
 		NamingSchemesTable,

@@ -43,6 +43,8 @@ const (
 	FieldLastAttemptAt = "last_attempt_at"
 	// FieldFailures holds the string denoting the failures field in the database.
 	FieldFailures = "failures"
+	// FieldEnqueuedAt holds the string denoting the enqueued_at field in the database.
+	FieldEnqueuedAt = "enqueued_at"
 	// EdgeEntity holds the string denoting the entity edge name in mutations.
 	EdgeEntity = "entity"
 	// EdgeItem holds the string denoting the item edge name in mutations.
@@ -82,6 +84,7 @@ var Columns = []string{
 	FieldLastSuccessAt,
 	FieldLastAttemptAt,
 	FieldFailures,
+	FieldEnqueuedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -246,6 +249,11 @@ func ByLastAttemptAt(opts ...sql.OrderTermOption) OrderOption {
 // ByFailures orders the results by the failures field.
 func ByFailures(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFailures, opts...).ToFunc()
+}
+
+// ByEnqueuedAt orders the results by the enqueued_at field.
+func ByEnqueuedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEnqueuedAt, opts...).ToFunc()
 }
 
 // ByEntityField orders the results by entity field.

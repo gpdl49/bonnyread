@@ -355,6 +355,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	river.AddWorker(workers, &downloadClientPollWorker{app: app})
 	app.addDefinitionWorkers(workers)
 	app.addMappingWorkers(workers)
+	app.addMetadataRefreshWorkers(workers)
 	app.addProfileDatabaseWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
 	river.AddWorker(workers, &importListSyncWorker{app: app})

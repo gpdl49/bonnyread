@@ -1,7 +1,7 @@
 // Package tvassemble builds normalized TV snapshots from a structure authority.
 //
 // The TVDB client does not currently decode these fields, so its structure lacks
-// the following: series status, overview, remote IDs, network, runtime and artwork;
+// the following: series overview, remote IDs, network, runtime and artwork;
 // season artwork; episode overview, finale type and artwork; the text of
 // episode translations (only the languages are listed); and any indication of a
 // streaming release zone. TVDBAiring.StreamingZone therefore stays empty.
@@ -62,9 +62,13 @@ type Series struct {
 	FirstAired       *string // Local calendar date, yyyy-MM-dd.
 	OriginalCountry  string
 	OriginalLanguage string
-	Aliases          []Text
-	Names            []Text
-	Overviews        []Text
+	// Status is the authority's status name, for example TVDB's
+	// "Continuing", "Ended" or "Upcoming"; empty when unknown. The refresh
+	// policy reads it (MET-072).
+	Status    string
+	Aliases   []Text
+	Names     []Text
+	Overviews []Text
 
 	// Airing is the schedule from which the store derives each TVDB episode's
 	// release instant. Pass it with Episode.AirDate in store.TVEpisodeInput.

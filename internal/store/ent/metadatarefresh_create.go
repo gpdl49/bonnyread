@@ -186,6 +186,20 @@ func (_c *MetadataRefreshCreate) SetNillableFailures(v *int) *MetadataRefreshCre
 	return _c
 }
 
+// SetEnqueuedAt sets the "enqueued_at" field.
+func (_c *MetadataRefreshCreate) SetEnqueuedAt(v time.Time) *MetadataRefreshCreate {
+	_c.mutation.SetEnqueuedAt(v)
+	return _c
+}
+
+// SetNillableEnqueuedAt sets the "enqueued_at" field if the given value is not nil.
+func (_c *MetadataRefreshCreate) SetNillableEnqueuedAt(v *time.Time) *MetadataRefreshCreate {
+	if v != nil {
+		_c.SetEnqueuedAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *MetadataRefreshCreate) SetID(v int64) *MetadataRefreshCreate {
 	_c.mutation.SetID(v)
@@ -390,6 +404,10 @@ func (_c *MetadataRefreshCreate) createSpec() (*MetadataRefresh, *sqlgraph.Creat
 	if value, ok := _c.mutation.Failures(); ok {
 		_spec.SetField(metadatarefresh.FieldFailures, field.TypeInt, value)
 		_node.Failures = value
+	}
+	if value, ok := _c.mutation.EnqueuedAt(); ok {
+		_spec.SetField(metadatarefresh.FieldEnqueuedAt, field.TypeTime, value)
+		_node.EnqueuedAt = &value
 	}
 	if nodes := _c.mutation.EntityIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

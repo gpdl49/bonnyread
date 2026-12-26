@@ -70,6 +70,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettingspreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatasourcestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingpreset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -2156,6 +2157,42 @@ func init() {
 	metadatarefresh.DefaultFailures = metadatarefreshDescFailures.Default.(int)
 	// metadatarefresh.FailuresValidator is a validator for the "failures" field. It is called by the builders before save.
 	metadatarefresh.FailuresValidator = metadatarefreshDescFailures.Validators[0].(func(int) error)
+	metadatasourcestateFields := schema.MetadataSourceState{}.Fields()
+	_ = metadatasourcestateFields
+	// metadatasourcestateDescCreatedAt is the schema descriptor for created_at field.
+	metadatasourcestateDescCreatedAt := metadatasourcestateFields[0].Descriptor()
+	// metadatasourcestate.DefaultCreatedAt holds the default value on creation for the created_at field.
+	metadatasourcestate.DefaultCreatedAt = metadatasourcestateDescCreatedAt.Default.(func() time.Time)
+	// metadatasourcestateDescUpdatedAt is the schema descriptor for updated_at field.
+	metadatasourcestateDescUpdatedAt := metadatasourcestateFields[1].Descriptor()
+	// metadatasourcestate.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	metadatasourcestate.DefaultUpdatedAt = metadatasourcestateDescUpdatedAt.Default.(func() time.Time)
+	// metadatasourcestate.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	metadatasourcestate.UpdateDefaultUpdatedAt = metadatasourcestateDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// metadatasourcestateDescSource is the schema descriptor for source field.
+	metadatasourcestateDescSource := metadatasourcestateFields[3].Descriptor()
+	// metadatasourcestate.SourceValidator is a validator for the "source" field. It is called by the builders before save.
+	metadatasourcestate.SourceValidator = func() func(string) error {
+		validators := metadatasourcestateDescSource.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(source string) error {
+			for _, fn := range fns {
+				if err := fn(source); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// metadatasourcestateDescCredentialID is the schema descriptor for credential_id field.
+	metadatasourcestateDescCredentialID := metadatasourcestateFields[4].Descriptor()
+	// metadatasourcestate.DefaultCredentialID holds the default value on creation for the credential_id field.
+	metadatasourcestate.DefaultCredentialID = metadatasourcestateDescCredentialID.Default.(int64)
+	// metadatasourcestate.CredentialIDValidator is a validator for the "credential_id" field. It is called by the builders before save.
+	metadatasourcestate.CredentialIDValidator = metadatasourcestateDescCredentialID.Validators[0].(func(int64) error)
 	metadatawritersettingsFields := schema.MetadataWriterSettings{}.Fields()
 	_ = metadatawritersettingsFields
 	// metadatawritersettingsDescEnabled is the schema descriptor for enabled field.
