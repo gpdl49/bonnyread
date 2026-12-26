@@ -6,9 +6,9 @@ import (
 )
 
 var (
-	linux   = Platform{OS: "linux", Home: "/home/ada", XDGDataHome: "", XDGRuntimeDir: "/run/user/1000"}
-	darwin  = Platform{OS: "darwin", Home: "/Users/ada"}
-	windows = Platform{OS: "windows", ProgramData: `C:\ProgramData`}
+	linux       = Platform{OS: "linux", Home: "/home/ada", XDGDataHome: "", XDGRuntimeDir: "/run/user/1000"}
+	darwin      = Platform{OS: "darwin", Home: "/Users/ada"}
+	winPlatform = Platform{OS: "windows", ProgramData: `C:\ProgramData`}
 )
 
 func TestNewPlanDefaults(t *testing.T) {
@@ -26,7 +26,7 @@ func TestNewPlanDefaults(t *testing.T) {
 		{"linux user xdg", Platform{OS: "linux", Home: "/home/ada", XDGDataHome: "/data/ada"}, ScopeUser, "/data/ada/bonnyread", "", "", true},
 		{"macOS agent (OPN-023)", darwin, "", "/Users/ada/Library/Application Support/bonnyread", "", "", true},
 		{"macOS daemon", darwin, ScopeSystem, "/Library/Application Support/bonnyread", "_bonnyread", "default", false},
-		{"windows", windows, "", `C:\ProgramData\bonnyread`, `NT SERVICE\bonnyread`, `\\.\pipe\bonnyread`, false},
+		{"windows", winPlatform, "", `C:\ProgramData\bonnyread`, `NT SERVICE\bonnyread`, `\\.\pipe\bonnyread`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := NewPlan(tc.platform, Options{Scope: tc.scope, Executable: "/opt/bonnyread/bonnyread"})
@@ -103,7 +103,7 @@ func TestNewPlanOptions(t *testing.T) {
 		env["BONNYREAD_INDEXER_KEY_FILE"] != "/etc/bonnyread/indexer" {
 		t.Fatalf("plan %+v env %v", plan, env)
 	}
-	if plan, err = NewPlan(windows, Options{DataDir: `D:\Bonnyread`, Executable: `C:\Program Files\Bonnyread\bonnyread.exe`}); err != nil {
+	if plan, err = NewPlan(winPlatform, Options{DataDir: `D:\Bonnyread`, Executable: `C:\Program Files\Bonnyread\bonnyread.exe`}); err != nil {
 		t.Fatal(err)
 	} else if plan.Config.EnvVars["BONNYREAD_STATE_DIR"] != `D:\Bonnyread\state` || plan.Config.Option["OnFailure"] != "restart" {
 		t.Fatalf("windows plan %+v", plan.Config)
@@ -117,12 +117,12 @@ func TestNewPlanRejects(t *testing.T) {
 		options  Options
 		want     string
 	}{
-		"windows user scope":    {windows, Options{Scope: ScopeUser, Executable: exe}, "only a system service"},
+		"windows user scope":    {winPlatform, Options{Scope: ScopeUser, Executable: exe}, "only a system service"},
 		"unknown scope":         {linux, Options{Scope: "session", Executable: exe}, "unknown service scope"},
 		"unsupported OS":        {Platform{OS: "plan9"}, Options{Executable: exe}, "not supported"},
 		"account in user scope": {darwin, Options{Account: "ada", Executable: exe}, "--user applies only"},
 		"relative data":         {linux, Options{DataDir: "data", Executable: exe}, "absolute path"},
-		"windows relative data": {windows, Options{DataDir: `bonnyread`, Executable: exe}, "absolute path"},
+		"windows relative data": {winPlatform, Options{DataDir: `bonnyread`, Executable: exe}, "absolute path"},
 		"template in data":      {linux, Options{DataDir: "/srv/{{Path}}", Executable: exe}, "absolute path"},
 		"space in linux data":   {linux, Options{DataDir: "/srv/my media", Executable: exe}, "systemd would reinterpret"},
 		"bad env":               {linux, Options{Env: []string{"lower=1"}, Executable: exe}, "upper-case key"},
@@ -155,7 +155,7 @@ func TestControlConfig(t *testing.T) {
 	if err != nil || config.Option["UserService"] != false {
 		t.Fatalf("linux default: %+v, %v", config, err)
 	}
-	if _, err := ControlConfig(windows, ScopeUser); err == nil {
+	if _, err := ControlConfig(winPlatform, ScopeUser); err == nil {
 		t.Fatal("windows user scope accepted")
 	}
 	if _, err := ControlConfig(linux, "other"); err == nil {
@@ -164,7 +164,7 @@ func TestControlConfig(t *testing.T) {
 }
 
 func TestWindowsGrantPairing(t *testing.T) {
-	plan, err := NewPlan(windows, Options{GrantPairing: []string{"S-1-5-21-1-2-3-1001"}, Executable: `C:\Program Files\bonnyread\bonnyread.exe`})
+	plan, err := NewPlan(winPlatform, Options{GrantPairing: []string{"S-1-5-21-1-2-3-1001"}, Executable: `C:\Program Files\bonnyread\bonnyread.exe`})
 	if err != nil {
 		t.Fatal(err)
 	}

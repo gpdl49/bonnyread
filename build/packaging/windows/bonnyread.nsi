@@ -97,28 +97,19 @@ Section "Bonnyread"
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoRepair" 1
 
-  ; %ProgramData% lets every local user read, and the data directory holds the
-  ; database and the logged setup URL. Keep it to SYSTEM and Administrators;
-  ; `service install` adds the service's virtual account.
-  CreateDirectory "$DataDir"
-  ${If} $Existing != 0
-    ; Drop ownership and grants left by whoever created the directory.
-    !insertmacro Run '"$SYSDIR\icacls.exe" "$DataDir" /setowner *S-1-5-32-544 /T /L /C /Q'
-    !insertmacro Run '"$SYSDIR\icacls.exe" "$DataDir" /reset /T /L /C /Q'
-  ${EndIf}
-  !insertmacro Run '"$SYSDIR\icacls.exe" "$DataDir" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /Q'
-  ${If} $0 != 0
-    !insertmacro Fail "Could not restrict access to $DataDir."
-  ${EndIf}
+  ; `service install` restricts %ProgramData%\bonnyread to SYSTEM,
+  ; Administrators and the service's virtual account (DEP-033).
 
   ${If} $Existing == 0
     ; `service install` refuses to overwrite, so register it again.
     !insertmacro Run '"$INSTDIR\bonnyread.exe" service uninstall'
   ${EndIf}
+  ; --grant-pairing current-user records the installing user's SID, so the
+  ; desktop app can create the Owner over the named pipe (DEP-031, F1).
   ; Windows deletes a service only once every handle to it is closed.
   StrCpy $1 0
   ${Do}
-    !insertmacro Run '"$INSTDIR\bonnyread.exe" service install --data "$DataDir" --env SETUP_URL_LOG=true'
+    !insertmacro Run '"$INSTDIR\bonnyread.exe" service install --data "$DataDir" --grant-pairing current-user --env SETUP_URL_LOG=true'
     ${If} $0 == 0
       ${ExitDo}
     ${EndIf}

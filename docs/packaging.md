@@ -40,11 +40,17 @@ service and keeps `/var/lib/bonnyread` and the account.
 ## Windows
 
 `bonnyread-setup-<version>-amd64.exe` installs to
-`%ProgramFiles%\bonnyread`; `/S` installs silently. It restricts
-`%ProgramData%\bonnyread` to SYSTEM, Administrators and the service account,
-installs the service with `SETUP_URL_LOG=true` and starts it. Running a newer
+`%ProgramFiles%\bonnyread`; `/S` installs silently. It runs
+`bonnyread service install --data "%ProgramData%\bonnyread" --grant-pairing current-user --env SETUP_URL_LOG=true`
+and starts the service. `service install` gives the data directory a
+protected ACL (SYSTEM and Administrators full control, `NT SERVICE\bonnyread`
+modify) and resets everything below it to inherit only. `current-user` is
+the installing user's SID, so the desktop app can create the Owner over the
+named pipe (DEP-031). A silent install running as SYSTEM grants nobody; set up
+the Owner with `bonnyread setup-url`. If a standard user elevates with another
+administrator's credentials, that administrator's SID is granted. Running a newer
 installer registers the service again, which drops settings added to it by
 hand. Uninstalling keeps the data directory.
 
-The installer does not set `--grant-pairing` yet, and as on Linux the core
-needs its indexer and NZBFast settings before it stays running.
+The core starts without indexer, NZBFast or library settings and reports them
+as health warnings until first run adds them.

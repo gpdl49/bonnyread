@@ -66,8 +66,8 @@ func TestServiceLifecycle(t *testing.T) {
 			args = append(args, "--grant-pairing", invoker)
 		}
 	case "windows":
-		// The installer passes the installing user's SID (DEP-031, F1).
-		args = append(args, "--grant-pairing", currentUserSID(t))
+		// As the installer does: the installing user's SID (DEP-031, F1).
+		args = append(args, "--grant-pairing", "current-user")
 	}
 
 	t.Cleanup(func() { _, _ = serviceCommand(binary, "uninstall") })
