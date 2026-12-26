@@ -1678,6 +1678,31 @@ var (
 			},
 		},
 	}
+	// NodesColumns holds the columns for the "nodes" table.
+	NodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "hostname", Type: field.TypeString, Default: ""},
+		{Name: "version", Type: field.TypeString, Default: ""},
+		{Name: "schema_version", Type: field.TypeString, Default: ""},
+		{Name: "roles", Type: field.TypeJSON, Nullable: true},
+		{Name: "tools", Type: field.TypeJSON, Nullable: true},
+		{Name: "started_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "heartbeat_at_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "stopped_at_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// NodesTable holds the schema information for the "nodes" table.
+	NodesTable = &schema.Table{
+		Name:       "nodes",
+		Columns:    NodesColumns,
+		PrimaryKey: []*schema.Column{NodesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "node_heartbeat_at_ms",
+				Unique:  false,
+				Columns: []*schema.Column{NodesColumns[7]},
+			},
+		},
+	}
 	// NotificationDeliveriesColumns holds the columns for the "notification_deliveries" table.
 	NotificationDeliveriesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -3165,6 +3190,7 @@ var (
 		MediaFilesTable,
 		MoviesTable,
 		NamingSchemesTable,
+		NodesTable,
 		NotificationDeliveriesTable,
 		NotificationJobFailuresTable,
 		NotificationSubscriptionsTable,

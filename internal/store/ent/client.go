@@ -67,6 +67,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
+	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationjobfailure"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationsubscription"
@@ -222,6 +223,8 @@ type Client struct {
 	Movie *MovieClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
 	NamingScheme *NamingSchemeClient
+	// Node is the client for interacting with the Node builders.
+	Node *NodeClient
 	// NotificationDelivery is the client for interacting with the NotificationDelivery builders.
 	NotificationDelivery *NotificationDeliveryClient
 	// NotificationJobFailure is the client for interacting with the NotificationJobFailure builders.
@@ -372,6 +375,7 @@ func (c *Client) init() {
 	c.MediaFile = NewMediaFileClient(c.config)
 	c.Movie = NewMovieClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
+	c.Node = NewNodeClient(c.config)
 	c.NotificationDelivery = NewNotificationDeliveryClient(c.config)
 	c.NotificationJobFailure = NewNotificationJobFailureClient(c.config)
 	c.NotificationSubscription = NewNotificationSubscriptionClient(c.config)
@@ -559,6 +563,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		MediaFile:                NewMediaFileClient(cfg),
 		Movie:                    NewMovieClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
+		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
@@ -673,6 +678,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		MediaFile:                NewMediaFileClient(cfg),
 		Movie:                    NewMovieClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
+		Node:                     NewNodeClient(cfg),
 		NotificationDelivery:     NewNotificationDeliveryClient(cfg),
 		NotificationJobFailure:   NewNotificationJobFailureClient(cfg),
 		NotificationSubscription: NewNotificationSubscriptionClient(cfg),
@@ -756,10 +762,10 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
 		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
-		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
@@ -786,10 +792,10 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
 		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
-		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
-		c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
-		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
+		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
+		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
@@ -907,6 +913,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Movie.mutate(ctx, m)
 	case *NamingSchemeMutation:
 		return c.NamingScheme.mutate(ctx, m)
+	case *NodeMutation:
+		return c.Node.mutate(ctx, m)
 	case *NotificationDeliveryMutation:
 		return c.NotificationDelivery.mutate(ctx, m)
 	case *NotificationJobFailureMutation:
@@ -8503,6 +8511,139 @@ func (c *NamingSchemeClient) mutate(ctx context.Context, m *NamingSchemeMutation
 	}
 }
 
+// NodeClient is a client for the Node schema.
+type NodeClient struct {
+	config
+}
+
+// NewNodeClient returns a client for the Node from the given config.
+func NewNodeClient(c config) *NodeClient {
+	return &NodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `node.Hooks(f(g(h())))`.
+func (c *NodeClient) Use(hooks ...Hook) {
+	c.hooks.Node = append(c.hooks.Node, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `node.Intercept(f(g(h())))`.
+func (c *NodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Node = append(c.inters.Node, interceptors...)
+}
+
+// Create returns a builder for creating a Node entity.
+func (c *NodeClient) Create() *NodeCreate {
+	mutation := newNodeMutation(c.config, OpCreate)
+	return &NodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Node entities.
+func (c *NodeClient) CreateBulk(builders ...*NodeCreate) *NodeCreateBulk {
+	return &NodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NodeClient) MapCreateBulk(slice any, setFunc func(*NodeCreate, int)) *NodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NodeCreateBulk{err: fmt.Errorf("calling to NodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Node.
+func (c *NodeClient) Update() *NodeUpdate {
+	mutation := newNodeMutation(c.config, OpUpdate)
+	return &NodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NodeClient) UpdateOne(_m *Node) *NodeUpdateOne {
+	mutation := newNodeMutation(c.config, OpUpdateOne, withNode(_m))
+	return &NodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NodeClient) UpdateOneID(id string) *NodeUpdateOne {
+	mutation := newNodeMutation(c.config, OpUpdateOne, withNodeID(id))
+	return &NodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Node.
+func (c *NodeClient) Delete() *NodeDelete {
+	mutation := newNodeMutation(c.config, OpDelete)
+	return &NodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NodeClient) DeleteOne(_m *Node) *NodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NodeClient) DeleteOneID(id string) *NodeDeleteOne {
+	builder := c.Delete().Where(node.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NodeDeleteOne{builder}
+}
+
+// Query returns a query builder for Node.
+func (c *NodeClient) Query() *NodeQuery {
+	return &NodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Node entity by its id.
+func (c *NodeClient) Get(ctx context.Context, id string) (*Node, error) {
+	return c.Query().Where(node.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NodeClient) GetX(ctx context.Context, id string) *Node {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NodeClient) Hooks() []Hook {
+	return c.hooks.Node
+}
+
+// Interceptors returns the client interceptors.
+func (c *NodeClient) Interceptors() []Interceptor {
+	return c.inters.Node
+}
+
+func (c *NodeClient) mutate(ctx context.Context, m *NodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Node mutation op: %q", m.Op())
+	}
+}
+
 // NotificationDeliveryClient is a client for the NotificationDelivery schema.
 type NotificationDeliveryClient struct {
 	config
@@ -15055,7 +15196,7 @@ type (
 		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
 		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
 		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PairingSecret,
 		PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile,
 		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
@@ -15075,7 +15216,7 @@ type (
 		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
 		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
 		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
-		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NamingScheme, Node, NotificationDelivery, NotificationJobFailure,
 		NotificationSubscription, NotificationTarget, Operation, PairingSecret,
 		PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile,
 		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
