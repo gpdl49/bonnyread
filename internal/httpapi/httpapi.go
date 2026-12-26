@@ -62,6 +62,15 @@ type requestInfo struct {
 	peer      string
 	userAgent string
 	principal Principal
+	// tls is set when the request arrived over TLS; cookies set in reply
+	// are then Secure even when the public origin is http (DEP-003).
+	tls bool
+}
+
+// secureCookies reports whether cookies set for this request are Secure.
+func (s *server) secureCookies(ctx context.Context) bool {
+	info, _ := ctx.Value(requestInfoKey).(requestInfo)
+	return s.secure || info.tls
 }
 
 // New serves the first-live API at the paths in the OpenAPI contract.
@@ -166,7 +175,7 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 	}
 	ctx := r.Context()
 	_, policy := s.forwardAuth()
-	info := requestInfo{operation: route.Operation.OperationID, peer: clientIP(r, policy.TrustedProxies), userAgent: r.UserAgent()}
+	info := requestInfo{operation: route.Operation.OperationID, peer: clientIP(r, policy.TrustedProxies), userAgent: r.UserAgent(), tls: r.TLS != nil}
 	var authErr error
 	authenticated := false
 	input := &openapi3filter.RequestValidationInput{

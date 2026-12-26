@@ -21,6 +21,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/lan"
 	"github.com/gpdl49/bonnyread/internal/localpeer"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -53,6 +54,8 @@ func run(ctx context.Context, args []string) error {
 			return runServiceCommand(ctx, args[1:], os.Stdout)
 		case "admin":
 			return runAdminCommand(ctx, args[1:], os.Stdout, os.Stderr)
+		case "firewall":
+			return runFirewallCommand(args[1:], os.Stdout)
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
@@ -107,6 +110,7 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	tlsMode := bootstrapValue("TLS_MODE")
 	localEndpoint, pairingPrincipals, err := localPairingConfig()
 	if err != nil {
 		return err
@@ -254,12 +258,28 @@ func run(ctx context.Context, args []string) error {
 		localDone = result
 		go func() { result <- local.Serve() }()
 	}
-	server := &http.Server{
-		Addr: listen, Handler: handler,
+	listener, err := lan.New(lan.Config{
+		Address: listen, Handler: handler, DataDir: dataDirectory(),
+		TLSMode: tlsMode, CertFile: bootstrapValue("TLS_CERT_FILE"), KeyFile: bootstrapValue("TLS_KEY_FILE"),
+		Toggleable:  core.LANToggleable(tlsMode),
+		LoopbackURL: strings.TrimRight(publicOrigin, "/") + base, BasePath: base,
+		ServerID: core.ServerID(), APIVersion: app.BuildVersion,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
+	})
+	if err != nil {
+		return err
 	}
+	core.AttachLAN(listener)
+	if err := listener.Start(); err != nil {
+		return err
+	}
+	defer listener.Close()
 	done := make(chan error, 2)
-	go func() { done <- server.ListenAndServe() }()
+	go func() {
+		if err, ok := <-listener.Errors(); ok {
+			done <- err
+		}
+	}()
 	if adminAddress != "" {
 		admin := &http.Server{
 			Addr: adminAddress, Handler: adminHandler(api, core, enablePprof),
@@ -273,7 +293,7 @@ func run(ctx context.Context, args []string) error {
 		}()
 		slog.Info("Admin listener ready", "address", adminAddress, "pprof", enablePprof)
 	}
-	slog.Info("Bonnyread ready", "address", server.Addr)
+	slog.Info("Bonnyread ready", "address", listener.Address(), "lan_access", listener.Enabled())
 	select {
 	case err := <-done:
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -282,7 +302,7 @@ func run(ctx context.Context, args []string) error {
 	case err := <-localDone:
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return errors.Join(err, server.Close(), core.Stop(shutdown))
+		return errors.Join(err, listener.Close(), core.Stop(shutdown))
 	case <-ctx.Done():
 		core.Drain()
 		if drain > 0 {
@@ -292,7 +312,7 @@ func run(ctx context.Context, args []string) error {
 		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		// Closing client connections also releases live SSE handlers.
-		return errors.Join(server.Close(), core.Stop(shutdown))
+		return errors.Join(listener.Close(), core.Stop(shutdown))
 	}
 }
 
@@ -321,6 +341,12 @@ func stateDirectory() string {
 		return environment("BONNYREAD_STATE_DIR", filepath.Join(data, "state"))
 	}
 	return environment("BONNYREAD_STATE_DIR", "./state")
+}
+
+// dataDirectory is BONNYREAD_DATA_DIR (DEP-061), else the working
+// directory. It holds tls/ and the LAN access state (DEP-003, DEP-013).
+func dataDirectory() string {
+	return environment("BONNYREAD_DATA_DIR", ".")
 }
 
 func listenAddress() string {

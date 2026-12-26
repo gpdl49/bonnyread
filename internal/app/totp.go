@@ -151,7 +151,7 @@ func totpEnrolled(ctx context.Context, client *ent.Client, userID string) (bool,
 // totpRequired applies IAM-024: Owners and Admins need TOTP unless the server
 // is loopback-only.
 func (app *App) totpRequired(u *ent.User) bool {
-	return !app.loopbackOnly && u.Kind == user.KindHuman && (u.Role == user.RoleOwner || u.Role == user.RoleAdmin)
+	return !app.serverLoopbackOnly() && u.Kind == user.KindHuman && (u.Role == user.RoleOwner || u.Role == user.RoleAdmin)
 }
 
 // currentUser loads the request principal's user inside a transaction.

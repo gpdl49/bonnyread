@@ -63,7 +63,7 @@ func (app *App) GetPrincipal(ctx context.Context) (gen.Principal, error) {
 	}
 	body := gen.Principal{
 		User: summary, CredentialKind: gen.PrincipalCredentialKind(principal.CredentialKind),
-		Permissions: append([]string{}, permissions...), Assignments: assignmentBodies(rows), LoopbackOnly: app.loopbackOnly,
+		Permissions: append([]string{}, permissions...), Assignments: assignmentBodies(rows), LoopbackOnly: app.serverLoopbackOnly(),
 	}
 	body.Totp.Enrolled = enrolled
 	body.Totp.Required = app.totpRequired(u)

@@ -142,7 +142,11 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 	}
 	link := url.Values{}
 	link.Set("s", app.server.InstanceID)
-	link.Set("u", app.localHTTPURL)
+	urls, fingerprint := app.reachableURLs()
+	link.Set("u", strings.Join(urls, ","))
+	if fingerprint != "" {
+		link.Set("fp", fingerprint)
+	}
 	link.Set("c", secret)
 	body := gen.PairingSecret{Secret: secret, Code: groupPairingCode(code), ExpiresAt: expires,
 		Link: "bonnyread://pair?" + link.Encode()}

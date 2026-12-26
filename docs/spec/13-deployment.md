@@ -36,6 +36,8 @@ _Source: D18; design/identity-api-deployment.md §3.10._
 
 **DEP-003** (MUST) Desktop "Allow access from other devices" (Owner only, `system:manage`): requires the Owner to have TOTP (IAM-024); sets TLS mode `self-signed` (DEP-013); binds `0.0.0.0:7979`; on Windows adds an inbound firewall rule through an elevated helper triggered from the tray app; starts mDNS `_bonnyread._tcp` advertisement. Disabling it reverses each step.
 
+The switch is `GET`/`PUT /api/v1/system/lan-access` and is offered only when the deployment leaves the listener to it: a loopback `HTTP_ADDR` and public origin, no `TRUSTED_PROXIES` and no explicit `TLS_MODE`. The choice is kept in `<data>/lan-access.json`. While TLS is on, plain HTTP on the same port is served to loopback peers only, so the desktop app and a local browser keep `http://127.0.0.1:7979`, and cookies set over TLS are `Secure`. The Windows rule pair is named `Bonnyread LAN access` (TCP on the listener port and UDP 5353, limited to the core executable and to private and domain networks); the helper is `bonnyread firewall add|remove|status`, and `service uninstall` removes the rules. In this topology the listener also refuses DNS rebinding: a `Host` that is neither an IP literal nor a name of this machine (`localhost`, the public origin's host, the OS host name and its `.local` names) gets 421 `host_not_allowed`, and an `Origin` naming any other host gets 403 `origin_not_allowed`.
+
 **DEP-004** (SHOULD) The documentation provides reverse-proxy recipes for Caddy, Traefik and Nginx Proxy Manager: HTTP/2 to clients, response buffering off and read timeout ≥ 1 hour for `/api/v1/events`, `X-Forwarded-*` headers set, and `TRUSTED_PROXIES` configured to the proxy's address.
 
 ### Ports and listeners

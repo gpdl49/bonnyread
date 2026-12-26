@@ -152,6 +152,7 @@ type App struct {
 	profileDefaults bool
 	// Identity settings (auth*.go, audit.go).
 	loopbackOnly       bool
+	lan                LANController // main listener (lan_access.go); nil in tests
 	localHTTPURL       string
 	localPairing       localPairingState
 	setupURLs          setupState          // auth_bootstrap.go

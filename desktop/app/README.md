@@ -47,6 +47,14 @@ E1.8). It has two crates:
     dashboard, queue and job views are kept per server in `snapshots/` in
     the app config directory: written at most once a minute, at most
     4 MiB, mode 0600, and deleted when the profile is forgotten.
+  - `discovery` (API-089): the local endpoint first, then servers browsed
+    as `_bonnyread._tcp` with `mdns-sd` (TXT `id`, `fp`, `path`), then a
+    manual URL or link. LAN URLs are `https://<ip>:<port><path>`. The local
+    endpoint is peer-verified (API-095), so its `local.httpUrls` and
+    `certFingerprint` refresh the local profile whenever they change.
+  - `lan` (DEP-003): reads and switches `/api/v1/system/lan-access` and
+    reconciles the Windows firewall rule through
+    `bonnyread firewall add|remove` with the service elevation (UAC).
   - `links`: parses `bonnyread://pair?s=…&u=…&fp=…&c=…` (API-099),
     `bonnyread://auth?code=…` and `bonnyread://open`.
   - `bin/firstrun.rs`: `bonnyread-desktop-firstrun`, the headless E1.8
@@ -66,9 +74,14 @@ E1.8). It has two crates:
   updates and replay work unchanged. Navigation is limited to the bundled
   app, and no remote UI code is ever loaded (API-084).
   - Tray icon (API-083): Open, Open in browser, Start and Stop local
-    service, Quit. Closing the window keeps the app running in the tray.
+    service, Quit, and on Windows "Update Windows Firewall for LAN access". Closing the window keeps the app running in the tray.
   - OS notifications come from a background event stream while the app is
-    connected.
+    connected. The same stream follows "Allow access from other devices"
+    (DEP-003): on connect and on a `lan_access` change it refreshes the
+    local profile and, on Windows, adds or removes the firewall rule with a
+    UAC prompt, once per state (the tray item retries).
+  - "Add a server" can list servers found on the LAN with their key
+    fingerprints, to compare with the server's settings before pinning.
   - Offline (API-103): when a server is unreachable, "Open the last saved
     view" loads the web UI from its snapshot, read-only. The web UI shows a
     banner, refuses changes without queueing them and retries `/meta` with
@@ -114,7 +127,15 @@ it. It then runs `bonnyread-desktop-firstrun` as that user. The driver:
 6. signs in natively with the Owner's password over the server's HTTP
    address, after a wrong password is refused (API-102), and repeats the
    check;
-7. uninstalls the service.
+7. with `--check-lan` (all three OSes in CI): checks that LAN access is
+   refused before the Owner has TOTP, enrols TOTP in a web session, pairs
+   again (TOTP confirmation ends device credentials), turns LAN access on,
+   checks the local endpoint's URLs and pin and the refreshed profile, a
+   pinned HTTPS request on loopback and on each LAN address, that a wrong
+   pin and a foreign `Host` are refused, the mDNS advertisement (a warning
+   only, as runner networks may drop multicast), the Windows firewall rule
+   through the helper, and turning it off again;
+8. uninstalls the service.
 
 The same job builds the Tauri shell on all three OSes. The window itself is
 not driven in CI.
@@ -124,9 +145,10 @@ not driven in CI.
 - Code signing and notarisation (Windows Authenticode, Apple Developer ID)
   need developer accounts. Bundling is off (`bundle.active: false`). This is
   blocked.
-- LAN discovery (API-089): the core does not advertise `_bonnyread._tcp`
-  yet. That comes with "Allow access from other devices" (DEP-003), which
-  the core does not implement yet.
+- Enrolling TOTP needs a web session (`x-session-only`), so an Owner who
+  uses only the desktop app enrols in a browser at the loopback URL before
+  turning on LAN access; confirming TOTP ends the Owner's device
+  credentials, and the app pairs again over the local endpoint.
 - The OIDC browser sign-in is unit-tested (PKCE, the loopback callback),
   but CI has no identity provider, so it doesn't run it end to end.
 - The macOS default LaunchAgent has no local endpoint (OPN-023), so the app

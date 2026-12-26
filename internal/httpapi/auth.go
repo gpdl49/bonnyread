@@ -339,7 +339,7 @@ func invalidCredentials(err error) error {
 func (s *server) sessionCookie(ctx context.Context, session LoginSession) (string, error) {
 	cookie := &http.Cookie{
 		Name: sessionCookie, Value: session.Token, Path: mountPath(ctx) + "/", Expires: session.ExpiresAt.UTC(),
-		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteLaxMode,
 	}
 	if cookie.Value == "" || !cookie.Expires.After(time.Now()) || cookie.Valid() != nil {
 		return "", errors.New("backend returned an invalid login session")
@@ -365,7 +365,7 @@ func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.Log
 func (s *server) expiredSessionCookie(ctx context.Context) string {
 	return (&http.Cookie{
 		Name: sessionCookie, Path: mountPath(ctx) + "/", MaxAge: -1, Expires: time.Unix(0, 0).UTC(),
-		HttpOnly: true, Secure: s.secure, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: s.secureCookies(ctx), SameSite: http.SameSiteLaxMode,
 	}).String()
 }
 

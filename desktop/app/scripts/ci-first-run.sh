@@ -53,7 +53,7 @@ Linux)
 		--core /usr/local/libexec/bonnyread-desktop/bonnyread --elevation sudo \
 		--config-dir "$config" --credentials memory \
 		--username desktop-owner --password-env BR_FIRST_RUN_PASSWORD \
-		--grant-pairing "$USER" "${envs[@]}" --uninstall
+		--grant-pairing "$USER" "${envs[@]}" --check-lan --uninstall
 	;;
 Darwin)
 	data="/Library/Application Support/bonnyread"
@@ -83,7 +83,7 @@ Darwin)
 		--core /usr/local/libexec/bonnyread-desktop/bonnyread --elevation sudo \
 		--config-dir "$config" --credentials keychain \
 		--username desktop-owner --password-env BR_FIRST_RUN_PASSWORD \
-		"${envs[@]}" --uninstall
+		"${envs[@]}" --check-lan --uninstall
 	;;
 MINGW* | MSYS* | CYGWIN*)
 	# The runner account is an elevated Administrator, as an installer is.
@@ -98,7 +98,7 @@ MINGW* | MSYS* | CYGWIN*)
 	"$driver" --core "$(cygpath -w "$install_dir/bonnyread.exe")" --elevation none \
 		--config-dir "$(cygpath -w "$config")" --credentials keychain \
 		--username desktop-owner --password-env BR_FIRST_RUN_PASSWORD \
-		--grant-pairing "$(whoami)" "${envs[@]}" --uninstall
+		--grant-pairing "$(whoami)" "${envs[@]}" --check-lan --uninstall
 	;;
 *)
 	echo "unsupported OS $(uname -s)" >&2

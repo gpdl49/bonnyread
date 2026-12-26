@@ -19,7 +19,7 @@ use serde_json::Value;
 
 const USAGE: &str = "usage: bonnyread-desktop-firstrun --core PATH --config-dir DIR --username NAME --password-env VAR
   [--elevation none|sudo] [--scope system|user] [--data DIR] [--endpoint PATH] [--service-account NAME]
-  [--grant-pairing USER]... [--env KEY=VALUE]... [--credentials keychain|memory] [--device NAME] [--uninstall]";
+  [--grant-pairing USER]... [--env KEY=VALUE]... [--credentials keychain|memory] [--device NAME] [--check-lan] [--uninstall]";
 
 struct Args {
     core: PathBuf,
@@ -35,6 +35,7 @@ struct Args {
     env: Vec<String>,
     keychain: bool,
     device: String,
+    check_lan: bool,
     uninstall: bool,
 }
 
@@ -55,6 +56,7 @@ fn parse() -> Result<Args, String> {
         env: Vec::new(),
         keychain: true,
         device: "Bonnyread desktop (first-run check)".into(),
+        check_lan: false,
         uninstall: false,
     };
     while let Some(flag) = args.next() {
@@ -89,6 +91,7 @@ fn parse() -> Result<Args, String> {
             }
             "--device" => parsed.device = value()?,
             "--uninstall" => parsed.uninstall = true,
+            "--check-lan" => parsed.check_lan = true,
             _ => return Err(USAGE.into()),
         }
     }
@@ -104,6 +107,9 @@ fn parse() -> Result<Args, String> {
 macro_rules! step {
     ($($arg:tt)*) => { eprintln!("first-run: {}", format!($($arg)*)) };
 }
+
+#[path = "firstrun/lan.rs"]
+mod lan;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -156,7 +162,18 @@ async fn run(args: &Args) -> Result<(), String> {
         device_name: args.device.clone(),
     };
 
-    let result = flow(args, &first_run, &local, &profiles, credentials.as_ref()).await;
+    let mut result = flow(args, &first_run, &local, &profiles, credentials.as_ref()).await;
+    if result.is_ok() && args.check_lan {
+        result = lan::check(
+            args,
+            &first_run,
+            &service,
+            &local,
+            &profiles,
+            credentials.as_ref(),
+        )
+        .await;
+    }
     if args.uninstall {
         step!("uninstalling the service");
         if let Err(err) = service.uninstall().await {

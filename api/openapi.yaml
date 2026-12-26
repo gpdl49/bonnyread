@@ -2364,6 +2364,41 @@ paths:
                 $ref: '#/components/schemas/IdentitySettings'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/system/lan-access:
+    get:
+      operationId: getLanAccess
+      summary: Get "Allow access from other devices"
+      description: Desktop LAN access (DEP-003). `available` is false when the listener is configured by the deployment (a non-loopback `BONNYREAD_LISTEN` or public origin, `TRUSTED_PROXIES` or an explicit `TLS_MODE`); then the toggle cannot be changed here.
+      x-permission: system:read
+      responses:
+        '200':
+          description: Current LAN access state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LanAccess'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceLanAccess
+      summary: Turn "Allow access from other devices" on or off
+      description: Only an Owner may change it; other callers get 403 `forbidden`. Enabling requires the calling Owner to have confirmed TOTP (IAM-024), otherwise 409 `totp_required`; it creates the self-signed certificate on first use (DEP-013), moves the main listener to `0.0.0.0:<port>` with TLS, and starts the `_bonnyread._tcp` advertisement. Plain HTTP stays available to loopback peers only. Disabling reverses each step. A listener that cannot be bound returns 409 `conflict` and leaves the previous state in place. The change is audited as `lan_access.enabled` or `lan_access.disabled` and announced as `resource.changed` for resource `lan_access` on the `system` topic, so the desktop app can add or remove its Windows firewall rule. Returns 409 `conflict` when `available` is false.
+      x-permission: system:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LanAccessInput'
+      responses:
+        '200':
+          description: The new LAN access state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LanAccess'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/backup:
     get:
       operationId: getBackupSettings
@@ -6873,7 +6908,7 @@ components:
           description: The 10-character entry code, grouped as `XXXX-XXXX-XX`.
         link:
           type: string
-          description: '`bonnyread://pair?s=<serverId>&u=<url>&c=<secret>` for a QR code.'
+          description: '`bonnyread://pair?s=<serverId>&u=<url1>,<url2>&fp=<fingerprint>&c=<secret>` for a QR code. `u` lists the server''s URLs, loopback first; `fp` is present while TLS mode is `self-signed` (API-099).'
         expiresAt:
           type: string
           format: date-time
@@ -9343,6 +9378,8 @@ components:
             - ambiguous_credentials
             - totp_enrolment_required
             - totp_required
+            - host_not_allowed
+            - origin_not_allowed
             - last_owner
             - invalid_profile
             - invalid_custom_format
@@ -13715,6 +13752,51 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MetadataSourceCredentials'
+    LanAccessInput:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+    LanAccess:
+      type: object
+      required:
+        - available
+        - enabled
+        - port
+        - urls
+        - advertising
+        - firewallRuleName
+      properties:
+        available:
+          type: boolean
+          description: Whether this server's listener can be changed here (desktop topology A).
+        enabled:
+          type: boolean
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        urls:
+          type: array
+          description: Addresses other devices can use, loopback first. With LAN access on, every non-loopback URL is `https://` and served with the certificate whose SPKI hash is `certFingerprint`.
+          items:
+            type: string
+        certFingerprint:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: Lowercase hex SHA-256 of the self-signed certificate's SubjectPublicKeyInfo (DEP-013, API-082). Present while TLS mode is `self-signed`.
+        advertising:
+          type: boolean
+          description: Whether the `_bonnyread._tcp` mDNS advertisement is running (API-089).
+        advertiseError:
+          type: string
+          description: Why the advertisement could not start, when enabled and not advertising.
+        firewallRuleName:
+          type: string
+          description: Name of the Windows inbound firewall rule that the desktop app adds through its elevated helper (DEP-003).
     IdentitySettings:
       type: object
       additionalProperties: false
