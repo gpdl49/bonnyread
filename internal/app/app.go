@@ -353,6 +353,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addMappingWorkers(workers)
 	app.addProfileDatabaseWorkers(workers)
 	river.AddWorker(workers, &backupWorker{app: app})
+	river.AddWorker(workers, &importListSyncWorker{app: app})
 	app.addScanWorkers(workers, config.NodeID)
 	app.addIRC(config.NodeID)
 	river.AddWorker(workers, &requestFulfilWorker{app: app})

@@ -13,6 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
+	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -271,6 +272,14 @@ func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, sc
 	}
 	if len(plan.Seasons) == 0 {
 		return problem(409, "conflict", "The series has no known seasons to request.")
+	}
+	// DOM-097: an exclusion that applies to user requests refuses them.
+	excluded, err := tx.Excluded(ctx, scope.EntityID, scope.ItemID, nil, library.AppliesToUserRequests)
+	if err != nil {
+		return err
+	}
+	if excluded {
+		return problem(409, "request_excluded", "This title is excluded from requests.")
 	}
 	return nil
 }
