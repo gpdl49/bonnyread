@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -43,6 +44,12 @@ type DelayProfile struct {
 	PcdEntityID *int64 `json:"pcd_entity_id,omitempty"`
 	// OnlyProtocol holds the value of the "only_protocol" field.
 	OnlyProtocol bool `json:"only_protocol,omitempty"`
+	// DdlDelaySeconds holds the value of the "ddl_delay_seconds" field.
+	DdlDelaySeconds int64 `json:"ddl_delay_seconds,omitempty"`
+	// Tags holds the value of the "tags" field.
+	Tags []string `json:"tags,omitempty"`
+	// Slots holds the value of the "slots" field.
+	Slots        []string `json:"slots,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -51,9 +58,11 @@ func (*DelayProfile) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case delayprofile.FieldTags, delayprofile.FieldSlots:
+			values[i] = new([]byte)
 		case delayprofile.FieldBypassIfHighestQuality, delayprofile.FieldBypassIfAboveScore, delayprofile.FieldOnlyProtocol:
 			values[i] = new(sql.NullBool)
-		case delayprofile.FieldID, delayprofile.FieldUsenetDelaySeconds, delayprofile.FieldTorrentDelaySeconds, delayprofile.FieldBypassMinScore, delayprofile.FieldVersion, delayprofile.FieldPcdEntityID:
+		case delayprofile.FieldID, delayprofile.FieldUsenetDelaySeconds, delayprofile.FieldTorrentDelaySeconds, delayprofile.FieldBypassMinScore, delayprofile.FieldVersion, delayprofile.FieldPcdEntityID, delayprofile.FieldDdlDelaySeconds:
 			values[i] = new(sql.NullInt64)
 		case delayprofile.FieldName, delayprofile.FieldPreferredProtocol, delayprofile.FieldOrigin:
 			values[i] = new(sql.NullString)
@@ -159,6 +168,28 @@ func (_m *DelayProfile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.OnlyProtocol = value.Bool
 			}
+		case delayprofile.FieldDdlDelaySeconds:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field ddl_delay_seconds", values[i])
+			} else if value.Valid {
+				_m.DdlDelaySeconds = value.Int64
+			}
+		case delayprofile.FieldTags:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field tags", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Tags); err != nil {
+					return fmt.Errorf("unmarshal field tags: %w", err)
+				}
+			}
+		case delayprofile.FieldSlots:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field slots", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Slots); err != nil {
+					return fmt.Errorf("unmarshal field slots: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -235,6 +266,15 @@ func (_m *DelayProfile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("only_protocol=")
 	builder.WriteString(fmt.Sprintf("%v", _m.OnlyProtocol))
+	builder.WriteString(", ")
+	builder.WriteString("ddl_delay_seconds=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DdlDelaySeconds))
+	builder.WriteString(", ")
+	builder.WriteString("tags=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Tags))
+	builder.WriteString(", ")
+	builder.WriteString("slots=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Slots))
 	builder.WriteByte(')')
 	return builder.String()
 }

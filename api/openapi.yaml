@@ -14558,6 +14558,7 @@ components:
             - mediaKind
             - family
             - slots
+            - delayProfileId
             - createdAt
             - updatedAt
           properties:
@@ -14582,6 +14583,12 @@ components:
               type: integer
               format: int64
               description: The PCD entity a materialised profile comes from; absent for local profiles.
+            delayProfileId:
+              type:
+                - integer
+                - 'null'
+              format: int64
+              description: The delay profile attached to this quality profile, used when the slot has no delay profile of its own. Set from the profile database's extension schema.
             mediaKind:
               type: string
               description: Always `movie` in this release.
@@ -16868,6 +16875,9 @@ components:
             - id
             - version
             - slots
+            - ddlDelaySeconds
+            - tags
+            - appliesToSlots
             - createdAt
             - updatedAt
           properties:
@@ -16880,6 +16890,21 @@ components:
             slots:
               type: array
               description: Movie slots that use this delay profile.
+              items:
+                type: string
+            ddlDelaySeconds:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Delay for direct downloads. Stored for when bonnyread downloads them.
+            tags:
+              type: array
+              description: Tags of a materialised delay profile. Not used to choose a delay yet.
+              items:
+                type: string
+            appliesToSlots:
+              type: array
+              description: Version slots this delay profile is limited to when a quality profile's delay applies; empty means every slot.
               items:
                 type: string
             createdAt:

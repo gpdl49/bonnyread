@@ -24,7 +24,8 @@ import (
 //
 // Decoded aggregates: regexes, custom formats (conditions and tests),
 // quality profiles (items, scores, language, tags), delay profiles and the
-// naming, media-settings and quality-size presets (decode_presets.go).
+// naming, media-settings and quality-size presets (decode_presets.go). The
+// extension schema's delay settings are added by decode_extension.go.
 // Test entities are counted but not decoded yet. Decoded presets change no
 // naming or size setting of bonnyread's own (IMP-064, EVL-063).
 //
@@ -138,6 +139,7 @@ func Decode(ctx context.Context, s *Scratch) (*Decoded, error) {
 	}
 	steps := []func(context.Context, *Scratch, map[string]map[string][]string, *Decoded) error{
 		decodeRegexes, decodeCustomFormats, decodeQualityProfiles, decodeDelayProfiles,
+		decodeExtension,
 		decodeNaming, decodeMediaSettings, decodeQualitySizes, countUndecoded,
 	}
 	for _, step := range steps {

@@ -17,7 +17,8 @@ import (
 // SlotDefinition when movies adopt the library model.
 
 // DelayProfile is the PCD delay profile shape with the extension-schema
-// bypasses (EVL-073, 07-profiles §4 DelayProfile). Tags are not stored yet.
+// bypasses (EVL-073, 07-profiles §4 DelayProfile). Tags are stored, but
+// titles have none yet, so tag-scoped resolution (PRF-073) does not happen.
 type DelayProfile struct{ ent.Schema }
 
 func (DelayProfile) Fields() []ent.Field {
@@ -38,6 +39,12 @@ func (DelayProfile) Fields() []ent.Field {
 		// OnlyProtocol rejects releases of the other protocol (PCD
 		// only_usenet and only_torrent).
 		field.Bool("only_protocol").Default(false),
+		// No evaluation reads it: there is no DDL protocol yet (D11).
+		field.Int64("ddl_delay_seconds").NonNegative().Default(0),
+		field.JSON("tags", []string{}).Optional(),
+		// Slots limits the profile to these slot discriminators when a
+		// quality profile's delay applies; empty means every slot.
+		field.JSON("slots", []string{}).Optional(),
 	)
 }
 

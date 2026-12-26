@@ -114,6 +114,22 @@ CREATE TABLE bx_quality_profile_delay_profiles (
     FOREIGN KEY (quality_profile_name) REFERENCES quality_profiles(name) ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (delay_profile_name) REFERENCES delay_profiles(name) ON DELETE CASCADE ON UPDATE CASCADE
 );
+CREATE TABLE bx_delay_profile_tags (
+    delay_profile_name VARCHAR(100) NOT NULL REFERENCES delay_profiles(name) ON DELETE CASCADE ON UPDATE CASCADE,
+    tag_name VARCHAR(50) NOT NULL REFERENCES tags(name) ON DELETE CASCADE ON UPDATE CASCADE,
+    PRIMARY KEY (delay_profile_name, tag_name)
+);
+CREATE TABLE bx_delay_profile_slots (
+    delay_profile_name VARCHAR(100) NOT NULL REFERENCES delay_profiles(name) ON DELETE CASCADE ON UPDATE CASCADE,
+    slot VARCHAR(50) NOT NULL,
+    PRIMARY KEY (delay_profile_name, slot)
+);
+CREATE TABLE bx_delay_profile_seconds (
+    delay_profile_name VARCHAR(100) PRIMARY KEY REFERENCES delay_profiles(name) ON DELETE CASCADE ON UPDATE CASCADE,
+    usenet_delay_s INTEGER,
+    torrent_delay_s INTEGER,
+    ddl_delay_s INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE bx_autograb_rules (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name VARCHAR(100) UNIQUE NOT NULL,

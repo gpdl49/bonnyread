@@ -89,7 +89,7 @@ func TestFields(t *testing.T) {
 		AggregateRegex:          {"pattern", "regex101_id"},
 		AggregateCustomFormat:   {"include_in_rename", "conditions", "tests"},
 		AggregateQualityProfile: {"upgrades_allowed", "min_cf_score", "upgrade_until_score", "upgrade_score_increment", "language", "delay_profile", "items", "scores"},
-		AggregateDelayProfile:   {"protocol", "usenet_delay", "torrent_delay", "bypass"},
+		AggregateDelayProfile:   {"protocol", "usenet_delay", "torrent_delay", "bypass", "slots", "delay_seconds"},
 		AggregateQualitySize:    {"rows"},
 		AggregateNaming: {"rename", "replace_illegal_characters", "colon_replacement_format", "custom_colon_replacement_format",
 			"movie_format", "movie_folder_format", "standard_episode_format", "daily_episode_format", "anime_episode_format",

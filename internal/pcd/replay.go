@@ -322,8 +322,8 @@ func (s *Scratch) readJournal(ctx context.Context) error {
 	return rows.Err()
 }
 
-// knownTables are the upstream schema 1.x tables the decoder reads or
-// deliberately ignores.
+// knownTables are the upstream schema 1.x and extension schema tables the
+// decoder reads or deliberately ignores.
 var knownTables = map[string]bool{
 	"tags": true, "languages": true, "regular_expressions": true, "qualities": true, "quality_api_mappings": true,
 	"custom_formats": true, "quality_profiles": true, "quality_groups": true, "custom_format_conditions": true,
@@ -336,6 +336,8 @@ var knownTables = map[string]bool{
 	"sonarr_quality_definitions": true, "radarr_naming": true, "sonarr_naming": true,
 	"radarr_media_settings": true, "sonarr_media_settings": true, "delay_profiles": true,
 	"test_entities": true, "test_releases": true, "sqlite_sequence": true,
+	"bx_quality_profile_delay_profiles": true, "bx_delay_profile_tags": true,
+	"bx_delay_profile_slots": true, "bx_delay_profile_seconds": true,
 }
 
 func (s *Scratch) unknownTables(ctx context.Context) error {

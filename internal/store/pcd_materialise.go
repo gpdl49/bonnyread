@@ -41,7 +41,7 @@ import (
 // whose regex, value or domain is unusable never matches (PRF-025), and a
 // profile item with an unknown quality is inert. Profiles are materialised
 // for movies and TV (one row per kind). only_usenet and only_torrent set
-// only_protocol. Tag-scoped delays wait for the extension schema package.
+// only_protocol. Delay tags are stored; tag-scoped resolution waits for title tags.
 
 // pcdMaterialiseProblem prefixes problem codes the materialiser owns; a run
 // replaces them and keeps the decoder's.
@@ -203,8 +203,9 @@ type materialiser struct {
 	entityIDs []int64
 	// formatRows maps a custom format entity id to its row id.
 	formatRows      map[int64]int64
-	changedFormats  map[int64]bool // row ids
-	changedProfiles map[int64]bool // row ids
+	delayRows       map[int64]int64 // delay profile entity id to row id
+	changedFormats  map[int64]bool  // row ids
+	changedProfiles map[int64]bool  // row ids
 	changed         bool
 }
 
@@ -465,7 +466,8 @@ func (m *materialiser) pattern(ref any) (string, bool) {
 	return pattern, pattern != ""
 }
 
-// delays reconciles delay profiles. PCD delays are minutes.
+// delays reconciles delay profiles. PCD delays are minutes; the extension
+// schema's delay_seconds replaces them.
 func (m *materialiser) delays(ctx context.Context) error {
 	tx := m.tx
 	rows, err := tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityIDIn(m.entityIDs...)).All(ctx)
@@ -494,6 +496,17 @@ func (m *materialiser) delays(ctx context.Context) error {
 		}
 		usenet := int64(max(e.num("usenet_delay", 0), 0)) * 60
 		torrent := int64(max(e.num("torrent_delay", 0), 0)) * 60
+		ddl := int64(0)
+		if raw, ok := e.get("delay_seconds"); ok {
+			if seconds, ok := raw.(map[string]any); ok {
+				get := func(key string) int64 {
+					n, _ := seconds[key].(float64)
+					return int64(max(n, 0))
+				}
+				usenet, torrent, ddl = get("usenet"), get("torrent"), get("ddl")
+			}
+		}
+		tags, slots := e.keyed("tags"), e.keyed("slots")
 		bypass, _ := e.get("bypass")
 		b, _ := bypass.(map[string]any)
 		highest, _ := b["bypass_if_highest_quality"].(bool)
@@ -508,7 +521,8 @@ func (m *materialiser) delays(ctx context.Context) error {
 			}
 			if err := tx.Catalog.DelayProfile.Create().SetName(name).SetPreferredProtocol(protocol).SetOnlyProtocol(only).SetUsenetDelaySeconds(usenet).
 				SetTorrentDelaySeconds(torrent).SetBypassIfHighestQuality(highest).SetBypassIfAboveScore(above).
-				SetBypassMinScore(int(minScore)).SetOrigin(delayprofile.Origin(origin(e))).SetPcdEntityID(e.row.ID).Exec(ctx); err != nil {
+				SetBypassMinScore(int(minScore)).SetDdlDelaySeconds(ddl).SetTags(tags).SetSlots(slots).
+				SetOrigin(delayprofile.Origin(origin(e))).SetPcdEntityID(e.row.ID).Exec(ctx); err != nil {
 				return err
 			}
 			m.changed = true
@@ -516,15 +530,19 @@ func (m *materialiser) delays(ctx context.Context) error {
 		}
 		if row.Name == name && row.PreferredProtocol == protocol && row.OnlyProtocol == only && row.UsenetDelaySeconds == usenet && row.TorrentDelaySeconds == torrent &&
 			row.BypassIfHighestQuality == highest && row.BypassIfAboveScore == above && row.BypassMinScore == int(minScore) &&
-			string(row.Origin) == origin(e) {
+			row.DdlDelaySeconds == ddl && slices.Equal(row.Tags, tags) && slices.Equal(row.Slots, slots) && string(row.Origin) == origin(e) {
 			continue
 		}
 		if err := tx.Catalog.DelayProfile.UpdateOne(row).SetName(name).SetPreferredProtocol(protocol).SetOnlyProtocol(only).SetUsenetDelaySeconds(usenet).
 			SetTorrentDelaySeconds(torrent).SetBypassIfHighestQuality(highest).SetBypassIfAboveScore(above).
-			SetBypassMinScore(int(minScore)).SetOrigin(delayprofile.Origin(origin(e))).AddVersion(1).Exec(ctx); err != nil {
+			SetBypassMinScore(int(minScore)).SetDdlDelaySeconds(ddl).SetTags(tags).SetSlots(slots).
+			SetOrigin(delayprofile.Origin(origin(e))).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
 		m.changed = true
+		if err := m.delayUsersChanged(ctx, row.ID); err != nil {
+			return err
+		}
 	}
 	for _, row := range existing {
 		used, err := tx.Catalog.DelaySlot.Query().Where(delayslot.DelayProfileID(row.ID)).Exist(ctx)
@@ -534,10 +552,30 @@ func (m *materialiser) delays(ctx context.Context) error {
 		if used {
 			continue // a slot still uses it; the pull detaches such entities
 		}
+		// The quality profiles that reference it lose it.
+		if err := m.delayUsersChanged(ctx, row.ID); err != nil {
+			return err
+		}
+		if err := tx.Catalog.QualityProfile.Update().Where(qualityprofile.DelayProfileID(row.ID)).ClearDelayProfileID().Exec(ctx); err != nil {
+			return err
+		}
 		if err := tx.Catalog.DelayProfile.DeleteOne(row).Exec(ctx); err != nil {
 			return err
 		}
 		m.changed = true
+	}
+	return nil
+}
+
+// delayUsersChanged marks the quality profiles that reference a delay
+// profile row (PRF-087).
+func (m *materialiser) delayUsersChanged(ctx context.Context, id int64) error {
+	ids, err := m.tx.Catalog.QualityProfile.Query().Where(qualityprofile.DelayProfileID(id)).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, profile := range ids {
+		m.changedProfiles[profile] = true
 	}
 	return nil
 }
@@ -572,6 +610,16 @@ func (m *materialiser) profiles(ctx context.Context) error {
 		existing[profileRowKey{*row.PcdEntityID, row.MediaKind}] = row
 	}
 	updated := map[int64]bool{} // rows written here, with their version moved
+	delayRows, err := tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityIDIn(m.entityIDs...)).All(ctx)
+	if err != nil {
+		return err
+	}
+	m.delayRows = map[int64]int64{}
+	for _, row := range delayRows {
+		if m.live[*row.PcdEntityID] != nil {
+			m.delayRows[*row.PcdEntityID] = row.ID
+		}
+	}
 	for _, e := range m.of(pcdentity.KindQualityProfile) {
 		items, cutoff, ok := m.items(e)
 		if ok {
@@ -644,6 +692,7 @@ func (m *materialiser) profile(ctx context.Context, e *pcdEffective, kind qualit
 		language = ""
 	}
 	increment := max(e.num("upgrade_score_increment", 1), 1)
+	delay := m.delayProfileRow(e)
 	desired := struct {
 		UpgradesAllowed                   bool
 		MinFormatScore, UpgradeUntilScore int
@@ -658,7 +707,7 @@ func (m *materialiser) profile(ctx context.Context, e *pcdEffective, kind qualit
 		row, err := tx.Catalog.QualityProfile.Create().SetName(name).SetDescription(e.str("description")).
 			SetMediaKind(kind).SetOrigin(qualityprofile.Origin(origin(e))).SetPcdEntityID(e.row.ID).
 			SetItems(items).SetCutoff(cutoff).SetUpgradesAllowed(desired.UpgradesAllowed).SetMinCfScore(desired.MinFormatScore).
-			SetUpgradeUntilScore(desired.UpgradeUntilScore).SetUpgradeScoreIncrement(increment).SetLanguage(language).Save(ctx)
+			SetUpgradeUntilScore(desired.UpgradeUntilScore).SetUpgradeScoreIncrement(increment).SetLanguage(language).SetNillableDelayProfileID(delay).Save(ctx)
 		if err != nil {
 			return err
 		}
@@ -677,7 +726,7 @@ func (m *materialiser) profile(ctx context.Context, e *pcdEffective, kind qualit
 	sameRow := row.Name == name && row.Description == e.str("description") && string(row.Origin) == origin(e) &&
 		string(itemsA) == string(itemsB) && row.Cutoff == cutoff && row.UpgradesAllowed == desired.UpgradesAllowed &&
 		row.MinCfScore == desired.MinFormatScore && row.UpgradeUntilScore == desired.UpgradeUntilScore &&
-		row.UpgradeScoreIncrement == increment && row.Language == language
+		row.UpgradeScoreIncrement == increment && row.Language == language && equalID(row.DelayProfileID, delay)
 	sameScores := sameProfileScores(stored, scores)
 	scoresFormatChanged := false
 	for _, s := range stored {
@@ -699,10 +748,16 @@ func (m *materialiser) profile(ctx context.Context, e *pcdEffective, kind qualit
 	}
 	// A changed custom format the profile scores changes its effective
 	// behaviour, so its version moves too (PRF-087).
-	if err := tx.Catalog.QualityProfile.UpdateOne(row).SetName(name).SetDescription(e.str("description")).
+	update := tx.Catalog.QualityProfile.UpdateOne(row).SetName(name).SetDescription(e.str("description")).
 		SetOrigin(qualityprofile.Origin(origin(e))).SetItems(items).SetCutoff(cutoff).SetUpgradesAllowed(desired.UpgradesAllowed).
 		SetMinCfScore(desired.MinFormatScore).SetUpgradeUntilScore(desired.UpgradeUntilScore).
-		SetUpgradeScoreIncrement(increment).SetLanguage(language).AddVersion(1).Exec(ctx); err != nil {
+		SetUpgradeScoreIncrement(increment).SetLanguage(language).AddVersion(1)
+	if delay == nil {
+		update.ClearDelayProfileID()
+	} else {
+		update.SetDelayProfileID(*delay)
+	}
+	if err := update.Exec(ctx); err != nil {
 		return err
 	}
 	if !sameScores {
@@ -715,6 +770,10 @@ func (m *materialiser) profile(ctx context.Context, e *pcdEffective, kind qualit
 	}
 	m.changedProfiles[row.ID], updated[row.ID], m.changed = true, true, true
 	return nil
+}
+
+func equalID(a, b *int64) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
 // checkProfileItems applies the item rules evaluate.Validate enforces
@@ -898,9 +957,59 @@ func (m *materialiser) storeProblems(ctx context.Context) error {
 	return nil
 }
 
+// delayProfileRow is the row of the delay profile a quality profile names,
+// or nil (PRF-052: a reference to nothing in effect is inert).
+func (m *materialiser) delayProfileRow(e *pcdEffective) *int64 {
+	v, _ := e.get("delay_profile")
+	id, ok := v.(float64)
+	if !ok {
+		return nil
+	}
+	row, ok := m.delayRows[int64(id)]
+	if !ok {
+		return nil
+	}
+	return &row
+}
+
+// delayBound reports whether a bound quality profile uses a delay profile
+// entity. It reads the profile's effective doc, not only its row: a pull
+// that unlinks the two has not rewritten the row yet.
+func (tx *Tx) delayBound(ctx context.Context, entityID int64) (bool, error) {
+	rows, err := tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityID(entityID)).IDs(ctx)
+	if err != nil || len(rows) == 0 {
+		return false, err
+	}
+	users, err := tx.Catalog.QualityProfile.Query().Where(qualityprofile.DelayProfileIDIn(rows...)).All(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, user := range users {
+		bound, err := tx.profileBound(ctx, user.ID)
+		if err != nil {
+			return false, err
+		}
+		if !bound || user.PcdEntityID == nil {
+			continue
+		}
+		state, err := tx.LoadPcdEntity(ctx, *user.PcdEntityID)
+		if err != nil {
+			return false, err
+		}
+		doc, ok, err := EffectivePcdDoc(state)
+		if err != nil {
+			return false, err
+		}
+		if ok && docReferences(doc, entityID) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // pcdReferenced reports whether an entity's materialised rows are in use
-// outside the database: a slot binds its profile or delay profile, or a
-// local profile scores its custom format (PRF-046, PRF-047).
+// outside the database: a slot binds its profile or delay profile, a bound
+// profile uses its delay profile, or a local profile scores its custom format (PRF-046, PRF-047).
 func (tx *Tx) pcdReferenced(ctx context.Context, row *ent.PcdEntity) (bool, error) {
 	switch row.Kind {
 	case pcdentity.KindQualityProfile:
@@ -910,7 +1019,11 @@ func (tx *Tx) pcdReferenced(ctx context.Context, row *ent.PcdEntity) (bool, erro
 		}
 		return tx.profileBound(ctx, ids[0])
 	case pcdentity.KindDelayProfile:
-		return tx.Catalog.DelaySlot.Query().Where(delayslot.HasDelayProfileWith(delayprofile.PcdEntityID(row.ID))).Exist(ctx)
+		used, err := tx.Catalog.DelaySlot.Query().Where(delayslot.HasDelayProfileWith(delayprofile.PcdEntityID(row.ID))).Exist(ctx)
+		if err != nil || used {
+			return used, err
+		}
+		return tx.delayBound(ctx, row.ID)
 	case pcdentity.KindCustomFormat:
 		return tx.Catalog.ProfileScore.Query().Where(profilescore.HasCustomFormatWith(customformat.PcdEntityID(row.ID)),
 			profilescore.HasQualityProfileWith(qualityprofile.PcdEntityIDIsNil())).Exist(ctx)

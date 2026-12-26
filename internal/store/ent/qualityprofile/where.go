@@ -114,6 +114,11 @@ func Version(v int64) predicate.QualityProfile {
 	return predicate.QualityProfile(sql.FieldEQ(FieldVersion, v))
 }
 
+// DelayProfileID applies equality check predicate on the "delay_profile_id" field. It's identical to DelayProfileIDEQ.
+func DelayProfileID(v int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldEQ(FieldDelayProfileID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.QualityProfile {
 	return predicate.QualityProfile(sql.FieldEQ(FieldCreatedAt, v))
@@ -732,6 +737,56 @@ func VersionLT(v int64) predicate.QualityProfile {
 // VersionLTE applies the LTE predicate on the "version" field.
 func VersionLTE(v int64) predicate.QualityProfile {
 	return predicate.QualityProfile(sql.FieldLTE(FieldVersion, v))
+}
+
+// DelayProfileIDEQ applies the EQ predicate on the "delay_profile_id" field.
+func DelayProfileIDEQ(v int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldEQ(FieldDelayProfileID, v))
+}
+
+// DelayProfileIDNEQ applies the NEQ predicate on the "delay_profile_id" field.
+func DelayProfileIDNEQ(v int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldNEQ(FieldDelayProfileID, v))
+}
+
+// DelayProfileIDIn applies the In predicate on the "delay_profile_id" field.
+func DelayProfileIDIn(vs ...int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldIn(FieldDelayProfileID, vs...))
+}
+
+// DelayProfileIDNotIn applies the NotIn predicate on the "delay_profile_id" field.
+func DelayProfileIDNotIn(vs ...int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldNotIn(FieldDelayProfileID, vs...))
+}
+
+// DelayProfileIDGT applies the GT predicate on the "delay_profile_id" field.
+func DelayProfileIDGT(v int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldGT(FieldDelayProfileID, v))
+}
+
+// DelayProfileIDGTE applies the GTE predicate on the "delay_profile_id" field.
+func DelayProfileIDGTE(v int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldGTE(FieldDelayProfileID, v))
+}
+
+// DelayProfileIDLT applies the LT predicate on the "delay_profile_id" field.
+func DelayProfileIDLT(v int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldLT(FieldDelayProfileID, v))
+}
+
+// DelayProfileIDLTE applies the LTE predicate on the "delay_profile_id" field.
+func DelayProfileIDLTE(v int64) predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldLTE(FieldDelayProfileID, v))
+}
+
+// DelayProfileIDIsNil applies the IsNil predicate on the "delay_profile_id" field.
+func DelayProfileIDIsNil() predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldIsNull(FieldDelayProfileID))
+}
+
+// DelayProfileIDNotNil applies the NotNil predicate on the "delay_profile_id" field.
+func DelayProfileIDNotNil() predicate.QualityProfile {
+	return predicate.QualityProfile(sql.FieldNotNull(FieldDelayProfileID))
 }
 
 // And groups predicates with the AND operator between them.

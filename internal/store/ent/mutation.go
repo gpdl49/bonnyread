@@ -18239,6 +18239,12 @@ type DelayProfileMutation struct {
 	pcd_entity_id             *int64
 	addpcd_entity_id          *int64
 	only_protocol             *bool
+	ddl_delay_seconds         *int64
+	addddl_delay_seconds      *int64
+	tags                      *[]string
+	appendtags                []string
+	slots                     *[]string
+	appendslots               []string
 	clearedFields             map[string]struct{}
 	done                      bool
 	oldValue                  func(context.Context) (*DelayProfile, error)
@@ -18931,6 +18937,192 @@ func (m *DelayProfileMutation) ResetOnlyProtocol() {
 	m.only_protocol = nil
 }
 
+// SetDdlDelaySeconds sets the "ddl_delay_seconds" field.
+func (m *DelayProfileMutation) SetDdlDelaySeconds(i int64) {
+	m.ddl_delay_seconds = &i
+	m.addddl_delay_seconds = nil
+}
+
+// DdlDelaySeconds returns the value of the "ddl_delay_seconds" field in the mutation.
+func (m *DelayProfileMutation) DdlDelaySeconds() (r int64, exists bool) {
+	v := m.ddl_delay_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDdlDelaySeconds returns the old "ddl_delay_seconds" field's value of the DelayProfile entity.
+// If the DelayProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelayProfileMutation) OldDdlDelaySeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDdlDelaySeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDdlDelaySeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDdlDelaySeconds: %w", err)
+	}
+	return oldValue.DdlDelaySeconds, nil
+}
+
+// AddDdlDelaySeconds adds i to the "ddl_delay_seconds" field.
+func (m *DelayProfileMutation) AddDdlDelaySeconds(i int64) {
+	if m.addddl_delay_seconds != nil {
+		*m.addddl_delay_seconds += i
+	} else {
+		m.addddl_delay_seconds = &i
+	}
+}
+
+// AddedDdlDelaySeconds returns the value that was added to the "ddl_delay_seconds" field in this mutation.
+func (m *DelayProfileMutation) AddedDdlDelaySeconds() (r int64, exists bool) {
+	v := m.addddl_delay_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDdlDelaySeconds resets all changes to the "ddl_delay_seconds" field.
+func (m *DelayProfileMutation) ResetDdlDelaySeconds() {
+	m.ddl_delay_seconds = nil
+	m.addddl_delay_seconds = nil
+}
+
+// SetTags sets the "tags" field.
+func (m *DelayProfileMutation) SetTags(s []string) {
+	m.tags = &s
+	m.appendtags = nil
+}
+
+// Tags returns the value of the "tags" field in the mutation.
+func (m *DelayProfileMutation) Tags() (r []string, exists bool) {
+	v := m.tags
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTags returns the old "tags" field's value of the DelayProfile entity.
+// If the DelayProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelayProfileMutation) OldTags(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTags is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTags requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTags: %w", err)
+	}
+	return oldValue.Tags, nil
+}
+
+// AppendTags adds s to the "tags" field.
+func (m *DelayProfileMutation) AppendTags(s []string) {
+	m.appendtags = append(m.appendtags, s...)
+}
+
+// AppendedTags returns the list of values that were appended to the "tags" field in this mutation.
+func (m *DelayProfileMutation) AppendedTags() ([]string, bool) {
+	if len(m.appendtags) == 0 {
+		return nil, false
+	}
+	return m.appendtags, true
+}
+
+// ClearTags clears the value of the "tags" field.
+func (m *DelayProfileMutation) ClearTags() {
+	m.tags = nil
+	m.appendtags = nil
+	m.clearedFields[delayprofile.FieldTags] = struct{}{}
+}
+
+// TagsCleared returns if the "tags" field was cleared in this mutation.
+func (m *DelayProfileMutation) TagsCleared() bool {
+	_, ok := m.clearedFields[delayprofile.FieldTags]
+	return ok
+}
+
+// ResetTags resets all changes to the "tags" field.
+func (m *DelayProfileMutation) ResetTags() {
+	m.tags = nil
+	m.appendtags = nil
+	delete(m.clearedFields, delayprofile.FieldTags)
+}
+
+// SetSlots sets the "slots" field.
+func (m *DelayProfileMutation) SetSlots(s []string) {
+	m.slots = &s
+	m.appendslots = nil
+}
+
+// Slots returns the value of the "slots" field in the mutation.
+func (m *DelayProfileMutation) Slots() (r []string, exists bool) {
+	v := m.slots
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlots returns the old "slots" field's value of the DelayProfile entity.
+// If the DelayProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelayProfileMutation) OldSlots(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlots is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlots requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlots: %w", err)
+	}
+	return oldValue.Slots, nil
+}
+
+// AppendSlots adds s to the "slots" field.
+func (m *DelayProfileMutation) AppendSlots(s []string) {
+	m.appendslots = append(m.appendslots, s...)
+}
+
+// AppendedSlots returns the list of values that were appended to the "slots" field in this mutation.
+func (m *DelayProfileMutation) AppendedSlots() ([]string, bool) {
+	if len(m.appendslots) == 0 {
+		return nil, false
+	}
+	return m.appendslots, true
+}
+
+// ClearSlots clears the value of the "slots" field.
+func (m *DelayProfileMutation) ClearSlots() {
+	m.slots = nil
+	m.appendslots = nil
+	m.clearedFields[delayprofile.FieldSlots] = struct{}{}
+}
+
+// SlotsCleared returns if the "slots" field was cleared in this mutation.
+func (m *DelayProfileMutation) SlotsCleared() bool {
+	_, ok := m.clearedFields[delayprofile.FieldSlots]
+	return ok
+}
+
+// ResetSlots resets all changes to the "slots" field.
+func (m *DelayProfileMutation) ResetSlots() {
+	m.slots = nil
+	m.appendslots = nil
+	delete(m.clearedFields, delayprofile.FieldSlots)
+}
+
 // Where appends a list predicates to the DelayProfileMutation builder.
 func (m *DelayProfileMutation) Where(ps ...predicate.DelayProfile) {
 	m.predicates = append(m.predicates, ps...)
@@ -18965,7 +19157,7 @@ func (m *DelayProfileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DelayProfileMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, delayprofile.FieldCreatedAt)
 	}
@@ -19005,6 +19197,15 @@ func (m *DelayProfileMutation) Fields() []string {
 	if m.only_protocol != nil {
 		fields = append(fields, delayprofile.FieldOnlyProtocol)
 	}
+	if m.ddl_delay_seconds != nil {
+		fields = append(fields, delayprofile.FieldDdlDelaySeconds)
+	}
+	if m.tags != nil {
+		fields = append(fields, delayprofile.FieldTags)
+	}
+	if m.slots != nil {
+		fields = append(fields, delayprofile.FieldSlots)
+	}
 	return fields
 }
 
@@ -19039,6 +19240,12 @@ func (m *DelayProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.PcdEntityID()
 	case delayprofile.FieldOnlyProtocol:
 		return m.OnlyProtocol()
+	case delayprofile.FieldDdlDelaySeconds:
+		return m.DdlDelaySeconds()
+	case delayprofile.FieldTags:
+		return m.Tags()
+	case delayprofile.FieldSlots:
+		return m.Slots()
 	}
 	return nil, false
 }
@@ -19074,6 +19281,12 @@ func (m *DelayProfileMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldPcdEntityID(ctx)
 	case delayprofile.FieldOnlyProtocol:
 		return m.OldOnlyProtocol(ctx)
+	case delayprofile.FieldDdlDelaySeconds:
+		return m.OldDdlDelaySeconds(ctx)
+	case delayprofile.FieldTags:
+		return m.OldTags(ctx)
+	case delayprofile.FieldSlots:
+		return m.OldSlots(ctx)
 	}
 	return nil, fmt.Errorf("unknown DelayProfile field %s", name)
 }
@@ -19174,6 +19387,27 @@ func (m *DelayProfileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetOnlyProtocol(v)
 		return nil
+	case delayprofile.FieldDdlDelaySeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDdlDelaySeconds(v)
+		return nil
+	case delayprofile.FieldTags:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTags(v)
+		return nil
+	case delayprofile.FieldSlots:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlots(v)
+		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile field %s", name)
 }
@@ -19197,6 +19431,9 @@ func (m *DelayProfileMutation) AddedFields() []string {
 	if m.addpcd_entity_id != nil {
 		fields = append(fields, delayprofile.FieldPcdEntityID)
 	}
+	if m.addddl_delay_seconds != nil {
+		fields = append(fields, delayprofile.FieldDdlDelaySeconds)
+	}
 	return fields
 }
 
@@ -19215,6 +19452,8 @@ func (m *DelayProfileMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedVersion()
 	case delayprofile.FieldPcdEntityID:
 		return m.AddedPcdEntityID()
+	case delayprofile.FieldDdlDelaySeconds:
+		return m.AddedDdlDelaySeconds()
 	}
 	return nil, false
 }
@@ -19259,6 +19498,13 @@ func (m *DelayProfileMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddPcdEntityID(v)
 		return nil
+	case delayprofile.FieldDdlDelaySeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDdlDelaySeconds(v)
+		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile numeric field %s", name)
 }
@@ -19269,6 +19515,12 @@ func (m *DelayProfileMutation) ClearedFields() []string {
 	var fields []string
 	if m.FieldCleared(delayprofile.FieldPcdEntityID) {
 		fields = append(fields, delayprofile.FieldPcdEntityID)
+	}
+	if m.FieldCleared(delayprofile.FieldTags) {
+		fields = append(fields, delayprofile.FieldTags)
+	}
+	if m.FieldCleared(delayprofile.FieldSlots) {
+		fields = append(fields, delayprofile.FieldSlots)
 	}
 	return fields
 }
@@ -19286,6 +19538,12 @@ func (m *DelayProfileMutation) ClearField(name string) error {
 	switch name {
 	case delayprofile.FieldPcdEntityID:
 		m.ClearPcdEntityID()
+		return nil
+	case delayprofile.FieldTags:
+		m.ClearTags()
+		return nil
+	case delayprofile.FieldSlots:
+		m.ClearSlots()
 		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile nullable field %s", name)
@@ -19333,6 +19591,15 @@ func (m *DelayProfileMutation) ResetField(name string) error {
 		return nil
 	case delayprofile.FieldOnlyProtocol:
 		m.ResetOnlyProtocol()
+		return nil
+	case delayprofile.FieldDdlDelaySeconds:
+		m.ResetDdlDelaySeconds()
+		return nil
+	case delayprofile.FieldTags:
+		m.ResetTags()
+		return nil
+	case delayprofile.FieldSlots:
+		m.ResetSlots()
 		return nil
 	}
 	return fmt.Errorf("unknown DelayProfile field %s", name)
@@ -90802,6 +91069,8 @@ type QualityProfileMutation struct {
 	language                   *string
 	version                    *int64
 	addversion                 *int64
+	delay_profile_id           *int64
+	adddelay_profile_id        *int64
 	clearedFields              map[string]struct{}
 	done                       bool
 	oldValue                   func(context.Context) (*QualityProfile, error)
@@ -91617,6 +91886,76 @@ func (m *QualityProfileMutation) ResetVersion() {
 	m.addversion = nil
 }
 
+// SetDelayProfileID sets the "delay_profile_id" field.
+func (m *QualityProfileMutation) SetDelayProfileID(i int64) {
+	m.delay_profile_id = &i
+	m.adddelay_profile_id = nil
+}
+
+// DelayProfileID returns the value of the "delay_profile_id" field in the mutation.
+func (m *QualityProfileMutation) DelayProfileID() (r int64, exists bool) {
+	v := m.delay_profile_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDelayProfileID returns the old "delay_profile_id" field's value of the QualityProfile entity.
+// If the QualityProfile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QualityProfileMutation) OldDelayProfileID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDelayProfileID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDelayProfileID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDelayProfileID: %w", err)
+	}
+	return oldValue.DelayProfileID, nil
+}
+
+// AddDelayProfileID adds i to the "delay_profile_id" field.
+func (m *QualityProfileMutation) AddDelayProfileID(i int64) {
+	if m.adddelay_profile_id != nil {
+		*m.adddelay_profile_id += i
+	} else {
+		m.adddelay_profile_id = &i
+	}
+}
+
+// AddedDelayProfileID returns the value that was added to the "delay_profile_id" field in this mutation.
+func (m *QualityProfileMutation) AddedDelayProfileID() (r int64, exists bool) {
+	v := m.adddelay_profile_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDelayProfileID clears the value of the "delay_profile_id" field.
+func (m *QualityProfileMutation) ClearDelayProfileID() {
+	m.delay_profile_id = nil
+	m.adddelay_profile_id = nil
+	m.clearedFields[qualityprofile.FieldDelayProfileID] = struct{}{}
+}
+
+// DelayProfileIDCleared returns if the "delay_profile_id" field was cleared in this mutation.
+func (m *QualityProfileMutation) DelayProfileIDCleared() bool {
+	_, ok := m.clearedFields[qualityprofile.FieldDelayProfileID]
+	return ok
+}
+
+// ResetDelayProfileID resets all changes to the "delay_profile_id" field.
+func (m *QualityProfileMutation) ResetDelayProfileID() {
+	m.delay_profile_id = nil
+	m.adddelay_profile_id = nil
+	delete(m.clearedFields, qualityprofile.FieldDelayProfileID)
+}
+
 // Where appends a list predicates to the QualityProfileMutation builder.
 func (m *QualityProfileMutation) Where(ps ...predicate.QualityProfile) {
 	m.predicates = append(m.predicates, ps...)
@@ -91651,7 +91990,7 @@ func (m *QualityProfileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *QualityProfileMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.created_at != nil {
 		fields = append(fields, qualityprofile.FieldCreatedAt)
 	}
@@ -91700,6 +92039,9 @@ func (m *QualityProfileMutation) Fields() []string {
 	if m.version != nil {
 		fields = append(fields, qualityprofile.FieldVersion)
 	}
+	if m.delay_profile_id != nil {
+		fields = append(fields, qualityprofile.FieldDelayProfileID)
+	}
 	return fields
 }
 
@@ -91740,6 +92082,8 @@ func (m *QualityProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.Language()
 	case qualityprofile.FieldVersion:
 		return m.Version()
+	case qualityprofile.FieldDelayProfileID:
+		return m.DelayProfileID()
 	}
 	return nil, false
 }
@@ -91781,6 +92125,8 @@ func (m *QualityProfileMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldLanguage(ctx)
 	case qualityprofile.FieldVersion:
 		return m.OldVersion(ctx)
+	case qualityprofile.FieldDelayProfileID:
+		return m.OldDelayProfileID(ctx)
 	}
 	return nil, fmt.Errorf("unknown QualityProfile field %s", name)
 }
@@ -91902,6 +92248,13 @@ func (m *QualityProfileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVersion(v)
 		return nil
+	case qualityprofile.FieldDelayProfileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDelayProfileID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown QualityProfile field %s", name)
 }
@@ -91925,6 +92278,9 @@ func (m *QualityProfileMutation) AddedFields() []string {
 	if m.addversion != nil {
 		fields = append(fields, qualityprofile.FieldVersion)
 	}
+	if m.adddelay_profile_id != nil {
+		fields = append(fields, qualityprofile.FieldDelayProfileID)
+	}
 	return fields
 }
 
@@ -91943,6 +92299,8 @@ func (m *QualityProfileMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedUpgradeScoreIncrement()
 	case qualityprofile.FieldVersion:
 		return m.AddedVersion()
+	case qualityprofile.FieldDelayProfileID:
+		return m.AddedDelayProfileID()
 	}
 	return nil, false
 }
@@ -91987,6 +92345,13 @@ func (m *QualityProfileMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddVersion(v)
 		return nil
+	case qualityprofile.FieldDelayProfileID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDelayProfileID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown QualityProfile numeric field %s", name)
 }
@@ -91997,6 +92362,9 @@ func (m *QualityProfileMutation) ClearedFields() []string {
 	var fields []string
 	if m.FieldCleared(qualityprofile.FieldPcdEntityID) {
 		fields = append(fields, qualityprofile.FieldPcdEntityID)
+	}
+	if m.FieldCleared(qualityprofile.FieldDelayProfileID) {
+		fields = append(fields, qualityprofile.FieldDelayProfileID)
 	}
 	return fields
 }
@@ -92014,6 +92382,9 @@ func (m *QualityProfileMutation) ClearField(name string) error {
 	switch name {
 	case qualityprofile.FieldPcdEntityID:
 		m.ClearPcdEntityID()
+		return nil
+	case qualityprofile.FieldDelayProfileID:
+		m.ClearDelayProfileID()
 		return nil
 	}
 	return fmt.Errorf("unknown QualityProfile nullable field %s", name)
@@ -92070,6 +92441,9 @@ func (m *QualityProfileMutation) ResetField(name string) error {
 		return nil
 	case qualityprofile.FieldVersion:
 		m.ResetVersion()
+		return nil
+	case qualityprofile.FieldDelayProfileID:
+		m.ResetDelayProfileID()
 		return nil
 	}
 	return fmt.Errorf("unknown QualityProfile field %s", name)

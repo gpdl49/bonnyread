@@ -135,6 +135,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-211 | Deluge and rTorrent transports | Closed 2026-12-26 (D29). Keep the native transports for the Deluge 2 Web UI and rTorrent 0.9.8 HTTP XML-RPC. |
 | OPN-212 | Deluge daemon identity behind the Web UI | Closed 2026-12-26: accept the gap for P1. A Deluge target is identified by URL and mode, the per-torrent checks stay, the limit is documented, and there is no deployment contract |
 | OPN-213 | Rename plans triggered by metadata changes | Open implementation gap: rename plans are computed and applied on request only; IMP-068's metadata trigger is not built |
+| OPN-214 | Whether a PCD preset drives the effective media settings, naming and sizes | Closed 2026-12-27: a one-time apply action per kind copies a preset into Bonnyread's settings; no live link |
 
 ## Concepts
 
@@ -959,6 +960,8 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Question: when metadata refresh changes a rendered name and rename is on, should Bonnyread apply the rename automatically, or only raise the plan for the user to apply?
 - Proposed default: queue a per-title rename plan after metadata refresh and apply it automatically when rename is on, matching Sonarr.
 - Phase: P1.
+
+**OPN-214** (SHOULD) **Closed 2026-12-27** by the user. A linked database's naming, media-settings and quality-size presets are decoded, materialised as `NamingPreset`, `MediaSettingsPreset` and `QualitySizePreset`, listed (`GET /api/v1/naming-presets`, `/media-settings-presets`, `/quality-size-presets`) and published, but they never drive Bonnyread's settings on their own. Each kind gets a one-time apply action (`profile:manage`, audited with the source database, preset and commit). It copies the preset's values into Bonnyread's own settings once: the naming schemes (IMP-064), the per-kind media settings that evaluation reads, and the quality sizes (EVL-063). There is no live link, so a later pull never changes those settings.
 - Source: IMP-068, IMP-096; `internal/app/naming_rename_plan.go`, `internal/app/naming_rename_apply.go`.
 - Used by: 06-import.md.
 

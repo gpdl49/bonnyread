@@ -109,6 +109,11 @@ func OnlyProtocol(v bool) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldEQ(FieldOnlyProtocol, v))
 }
 
+// DdlDelaySeconds applies equality check predicate on the "ddl_delay_seconds" field. It's identical to DdlDelaySecondsEQ.
+func DdlDelaySeconds(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldEQ(FieldDdlDelaySeconds, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldEQ(FieldCreatedAt, v))
@@ -532,6 +537,66 @@ func OnlyProtocolEQ(v bool) predicate.DelayProfile {
 // OnlyProtocolNEQ applies the NEQ predicate on the "only_protocol" field.
 func OnlyProtocolNEQ(v bool) predicate.DelayProfile {
 	return predicate.DelayProfile(sql.FieldNEQ(FieldOnlyProtocol, v))
+}
+
+// DdlDelaySecondsEQ applies the EQ predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsEQ(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldEQ(FieldDdlDelaySeconds, v))
+}
+
+// DdlDelaySecondsNEQ applies the NEQ predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsNEQ(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNEQ(FieldDdlDelaySeconds, v))
+}
+
+// DdlDelaySecondsIn applies the In predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsIn(vs ...int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldIn(FieldDdlDelaySeconds, vs...))
+}
+
+// DdlDelaySecondsNotIn applies the NotIn predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsNotIn(vs ...int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNotIn(FieldDdlDelaySeconds, vs...))
+}
+
+// DdlDelaySecondsGT applies the GT predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsGT(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldGT(FieldDdlDelaySeconds, v))
+}
+
+// DdlDelaySecondsGTE applies the GTE predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsGTE(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldGTE(FieldDdlDelaySeconds, v))
+}
+
+// DdlDelaySecondsLT applies the LT predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsLT(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldLT(FieldDdlDelaySeconds, v))
+}
+
+// DdlDelaySecondsLTE applies the LTE predicate on the "ddl_delay_seconds" field.
+func DdlDelaySecondsLTE(v int64) predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldLTE(FieldDdlDelaySeconds, v))
+}
+
+// TagsIsNil applies the IsNil predicate on the "tags" field.
+func TagsIsNil() predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldIsNull(FieldTags))
+}
+
+// TagsNotNil applies the NotNil predicate on the "tags" field.
+func TagsNotNil() predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNotNull(FieldTags))
+}
+
+// SlotsIsNil applies the IsNil predicate on the "slots" field.
+func SlotsIsNil() predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldIsNull(FieldSlots))
+}
+
+// SlotsNotNil applies the NotNil predicate on the "slots" field.
+func SlotsNotNil() predicate.DelayProfile {
+	return predicate.DelayProfile(sql.FieldNotNull(FieldSlots))
 }
 
 // And groups predicates with the AND operator between them.

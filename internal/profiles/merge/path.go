@@ -165,6 +165,10 @@ var aggregateFields = map[Aggregate]map[string]fieldSpec{
 		"bypass":        object,
 		"usenet_delay":  integer,
 		"torrent_delay": integer,
+		// Extension schema (PRF-069): the video version slots the profile
+		// is limited to, and delays in seconds that replace the minutes.
+		"slots":         member(kindTag, present),
+		"delay_seconds": optional(object),
 	},
 	AggregateNaming: {
 		"rename":                          boolean,

@@ -221,6 +221,20 @@ func (_c *QualityProfileCreate) SetNillableVersion(v *int64) *QualityProfileCrea
 	return _c
 }
 
+// SetDelayProfileID sets the "delay_profile_id" field.
+func (_c *QualityProfileCreate) SetDelayProfileID(v int64) *QualityProfileCreate {
+	_c.mutation.SetDelayProfileID(v)
+	return _c
+}
+
+// SetNillableDelayProfileID sets the "delay_profile_id" field if the given value is not nil.
+func (_c *QualityProfileCreate) SetNillableDelayProfileID(v *int64) *QualityProfileCreate {
+	if v != nil {
+		_c.SetDelayProfileID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *QualityProfileCreate) SetID(v int64) *QualityProfileCreate {
 	_c.mutation.SetID(v)
@@ -489,6 +503,10 @@ func (_c *QualityProfileCreate) createSpec() (*QualityProfile, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(qualityprofile.FieldVersion, field.TypeInt64, value)
 		_node.Version = value
+	}
+	if value, ok := _c.mutation.DelayProfileID(); ok {
+		_spec.SetField(qualityprofile.FieldDelayProfileID, field.TypeInt64, value)
+		_node.DelayProfileID = &value
 	}
 	return _node, _spec
 }

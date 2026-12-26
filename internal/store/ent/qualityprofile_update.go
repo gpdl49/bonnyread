@@ -257,6 +257,33 @@ func (_u *QualityProfileUpdate) AddVersion(v int64) *QualityProfileUpdate {
 	return _u
 }
 
+// SetDelayProfileID sets the "delay_profile_id" field.
+func (_u *QualityProfileUpdate) SetDelayProfileID(v int64) *QualityProfileUpdate {
+	_u.mutation.ResetDelayProfileID()
+	_u.mutation.SetDelayProfileID(v)
+	return _u
+}
+
+// SetNillableDelayProfileID sets the "delay_profile_id" field if the given value is not nil.
+func (_u *QualityProfileUpdate) SetNillableDelayProfileID(v *int64) *QualityProfileUpdate {
+	if v != nil {
+		_u.SetDelayProfileID(*v)
+	}
+	return _u
+}
+
+// AddDelayProfileID adds value to the "delay_profile_id" field.
+func (_u *QualityProfileUpdate) AddDelayProfileID(v int64) *QualityProfileUpdate {
+	_u.mutation.AddDelayProfileID(v)
+	return _u
+}
+
+// ClearDelayProfileID clears the value of the "delay_profile_id" field.
+func (_u *QualityProfileUpdate) ClearDelayProfileID() *QualityProfileUpdate {
+	_u.mutation.ClearDelayProfileID()
+	return _u
+}
+
 // Mutation returns the QualityProfileMutation object of the builder.
 func (_u *QualityProfileUpdate) Mutation() *QualityProfileMutation {
 	return _u.mutation
@@ -409,6 +436,15 @@ func (_u *QualityProfileUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(qualityprofile.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.DelayProfileID(); ok {
+		_spec.SetField(qualityprofile.FieldDelayProfileID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDelayProfileID(); ok {
+		_spec.AddField(qualityprofile.FieldDelayProfileID, field.TypeInt64, value)
+	}
+	if _u.mutation.DelayProfileIDCleared() {
+		_spec.ClearField(qualityprofile.FieldDelayProfileID, field.TypeInt64)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -657,6 +693,33 @@ func (_u *QualityProfileUpdateOne) AddVersion(v int64) *QualityProfileUpdateOne 
 	return _u
 }
 
+// SetDelayProfileID sets the "delay_profile_id" field.
+func (_u *QualityProfileUpdateOne) SetDelayProfileID(v int64) *QualityProfileUpdateOne {
+	_u.mutation.ResetDelayProfileID()
+	_u.mutation.SetDelayProfileID(v)
+	return _u
+}
+
+// SetNillableDelayProfileID sets the "delay_profile_id" field if the given value is not nil.
+func (_u *QualityProfileUpdateOne) SetNillableDelayProfileID(v *int64) *QualityProfileUpdateOne {
+	if v != nil {
+		_u.SetDelayProfileID(*v)
+	}
+	return _u
+}
+
+// AddDelayProfileID adds value to the "delay_profile_id" field.
+func (_u *QualityProfileUpdateOne) AddDelayProfileID(v int64) *QualityProfileUpdateOne {
+	_u.mutation.AddDelayProfileID(v)
+	return _u
+}
+
+// ClearDelayProfileID clears the value of the "delay_profile_id" field.
+func (_u *QualityProfileUpdateOne) ClearDelayProfileID() *QualityProfileUpdateOne {
+	_u.mutation.ClearDelayProfileID()
+	return _u
+}
+
 // Mutation returns the QualityProfileMutation object of the builder.
 func (_u *QualityProfileUpdateOne) Mutation() *QualityProfileMutation {
 	return _u.mutation
@@ -839,6 +902,15 @@ func (_u *QualityProfileUpdateOne) sqlSave(ctx context.Context) (_node *QualityP
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(qualityprofile.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.DelayProfileID(); ok {
+		_spec.SetField(qualityprofile.FieldDelayProfileID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDelayProfileID(); ok {
+		_spec.AddField(qualityprofile.FieldDelayProfileID, field.TypeInt64, value)
+	}
+	if _u.mutation.DelayProfileIDCleared() {
+		_spec.ClearField(qualityprofile.FieldDelayProfileID, field.TypeInt64)
 	}
 	_node = &QualityProfile{config: _u.config}
 	_spec.Assign = _node.assignValues

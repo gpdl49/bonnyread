@@ -689,6 +689,9 @@ var (
 		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local", "upstream", "detached"}, Default: "local"},
 		{Name: "pcd_entity_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "only_protocol", Type: field.TypeBool, Default: false},
+		{Name: "ddl_delay_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "tags", Type: field.TypeJSON, Nullable: true},
+		{Name: "slots", Type: field.TypeJSON, Nullable: true},
 	}
 	// DelayProfilesTable holds the schema information for the "delay_profiles" table.
 	DelayProfilesTable = &schema.Table{
@@ -3316,6 +3319,7 @@ var (
 		{Name: "upgrade_score_increment", Type: field.TypeInt, Default: 1},
 		{Name: "language", Type: field.TypeString, Default: ""},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "delay_profile_id", Type: field.TypeInt64, Nullable: true},
 	}
 	// QualityProfilesTable holds the schema information for the "quality_profiles" table.
 	QualityProfilesTable = &schema.Table{

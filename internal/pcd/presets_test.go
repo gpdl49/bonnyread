@@ -147,7 +147,7 @@ func TestEmitPresetsRoundTrip(t *testing.T) {
 	for _, k := range []Key{movieNaming, tvNaming, media, sizes} {
 		changes = append(changes, EmitChange{Kind: k.Kind, Before: before[k], After: after[k]})
 	}
-	op, err := EmitOps("Presets", changes, func(id int64) (string, bool) { n, ok := names[id]; return n, ok })
+	op, err := EmitOps("Presets", changes, func(id int64) (string, bool) { n, ok := names[id]; return n, ok }, EmitTarget{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestEmitPresetsRoundTrip(t *testing.T) {
 	}
 
 	_, err = EmitOps("x", []EmitChange{{Kind: merge.AggregateNaming, After: map[string]merge.Value{
-		"name": pv(t, `"movie/X"`), "description": pv(t, `"no column"`)}}}, func(int64) (string, bool) { return "", false })
+		"name": pv(t, `"movie/X"`), "description": pv(t, `"no column"`)}}}, func(int64) (string, bool) { return "", false }, EmitTarget{})
 	if !errors.Is(err, ErrNotPublishable) {
 		t.Fatalf("description: %v", err)
 	}
