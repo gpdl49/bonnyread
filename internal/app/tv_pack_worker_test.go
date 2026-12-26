@@ -204,7 +204,7 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 				case "budget":
 					source, err := readIndexer(ctx, s.Catalog, f.indexerID)
 					f.must(err)
-					_, err = f.app.reserveIndexerRequest(ctx, source, "grab", time.Now())
+					_, err = f.app.reserveIndexerRequest(ctx, source, "grab")
 					f.must(err)
 					phase, detail = tvpackgrab.PhaseSubmitting, "indexer_budget_denied"
 				case "placement_during_fetch":

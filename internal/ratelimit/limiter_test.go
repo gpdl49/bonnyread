@@ -450,3 +450,37 @@ func TestRateLimitResponseCooldown(t *testing.T) {
 		}
 	}
 }
+
+func TestRateLimitSelectedAndCountOnlyQuotas(t *testing.T) {
+	catalogs(t, func(t *testing.T, _ bool, open func() *Limiter) {
+		limiter := open()
+		config := KeyConfig{Key: "selected", Scope: Global, Lanes: []Lane{{Name: LaneInteractive, Reserve: 0.5}},
+			Quotas: []Quota{
+				{Name: "query", Window: time.Hour, CountOnly: true},
+				{Name: "grab", Limit: 1, Window: time.Hour},
+			}}
+		register(t, config, limiter)
+		take := func(quota string) error {
+			_, err := limiter.AcquireQuotas(t.Context(), config.Key, LaneInteractive, quota)
+			return err
+		}
+		for _, quota := range []string{"query", "query", "grab", "query"} {
+			if err := take(quota); err != nil {
+				t.Fatalf("%s: %v", quota, err)
+			}
+		}
+		var budget *ErrBudget
+		if err := take("grab"); !errors.As(err, &budget) || budget.Quota != "grab" {
+			t.Fatalf("second grab = %v", err)
+		}
+		if err := take("missing"); err == nil {
+			t.Fatal("an unknown quota was accepted")
+		}
+		// A limit set later sees what was counted before.
+		config.Quotas[0] = Quota{Name: "query", Limit: 3, Window: time.Hour}
+		register(t, config, limiter)
+		if err := take("query"); !errors.As(err, &budget) || budget.Quota != "query" {
+			t.Fatalf("query after setting a limit = %v", err)
+		}
+	})
+}
