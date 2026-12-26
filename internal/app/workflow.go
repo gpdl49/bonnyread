@@ -185,7 +185,7 @@ func (work attempt) download(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if row.Phase == "imported" || row.Phase == "failed" || row.Phase == "importing" {
+	if store.DownloadTerminal(row.Phase) || row.Phase == download.PhaseImporting {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	if work.job.Args.TorrentTarget != "" {
