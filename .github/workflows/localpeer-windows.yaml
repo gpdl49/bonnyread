@@ -14,8 +14,10 @@ on:
       - go.mod
       - go.sum
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Pull requests share one group per PR and cancel superseded runs. Pushes to
+  # main get one group per commit so every merged commit gets a complete run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
