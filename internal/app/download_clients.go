@@ -278,6 +278,11 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 		if err != nil {
 			return err
 		}
+		if input.Seeding != nil {
+			if err := syncStallPolicies(ctx, tx, saved.StallPublicSeconds, saved.StallPrivateSeconds); err != nil {
+				return err
+			}
+		}
 		update := tx.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID)
 		if hole != nil {
 			update.SetBlackhole(hole)

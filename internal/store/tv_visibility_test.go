@@ -125,6 +125,10 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/Issue/properties/mediaKind/enum":                   true,
 	// The slots a caller may request TV in (IAM-068).
 	"#/paths//api/v1/users/me/request-slots/{kind}/get/parameters/schema/enum": true,
+	// Download and file-content policies apply to the live TV downloads
+	// (05-downloads DLD-056, DLD-062).
+	"#/components/schemas/DownloadPolicyScope/properties/mediaKinds/items/enum": true,
+	"#/components/schemas/FileContentPolicy/properties/mediaKind/enum":          true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {
