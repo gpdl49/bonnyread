@@ -3281,6 +3281,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile-databases/{databaseId}/update-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Preview what pulling a commit would change
+         * @description Returns the update preview of a commit (07-profiles PRF-094): the aggregates the pull would add, change, rename or remove with their changed upstream paths, the patches it would newly leave pending under the database's merge strategy, and per bound quality profile the covered item slots whose cutoff-met state would change. The preview applies the commit in a transaction that is rolled back, so nothing changes. Under the `notify` policy a check builds the preview of a new remote head on its own. Without `commit` the stored preview is returned, or the branch head is queued. When no stored preview matches, a build job is queued, deduplicated per database and commit (PRF-103), and `status` is `queued`; poll again. A Local database or an unknown one returns 404 `not_found`.
+         */
+        get: operations["getProfileDatabaseUpdatePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile-databases/{databaseId}/entities": {
         parameters: {
             query?: never;
@@ -6910,6 +6932,71 @@ export interface components {
             detail: {
                 [key: string]: unknown;
             };
+        };
+        /** @description What pulling a commit would change (07-profiles PRF-094). */
+        ProfileDatabaseUpdatePreview: {
+            /** @enum {string} */
+            status: "ready" | "queued";
+            /** @description The previewed commit; null while the branch head is being resolved. */
+            commit: string | null;
+            /** @description The pinned commit the preview starts from. */
+            fromCommit?: string | null;
+            /** Format: date-time */
+            builtAt?: string | null;
+            /** @description Why the commit could not be prepared, redacted (PRF-024). */
+            error?: string | null;
+            /** @description The commit would block the pull, such as an op file that fails. */
+            blocked: boolean;
+            added: number;
+            changed: number;
+            removed: number;
+            detached: number;
+            unchanged: number;
+            /** @description Changes was cut at 500 aggregates. */
+            truncated: boolean;
+            changes: components["schemas"]["ProfilePreviewChange"][];
+            conflicts: components["schemas"]["ProfilePreviewConflict"][];
+            profiles: components["schemas"]["ProfilePreviewSlots"][];
+        };
+        ProfilePreviewChange: {
+            /** Format: int64 */
+            entityId: number;
+            kind: components["schemas"]["ProfileAggregate"];
+            name: string;
+            /** @description The name before an upstream rename. */
+            oldName?: string | null;
+            /** @enum {string} */
+            change: "added" | "changed" | "removed" | "detached";
+            fields: components["schemas"]["ProfilePreviewField"][];
+        };
+        ProfilePreviewField: {
+            path: string;
+            /** @description The upstream value before; absent when the path is new. */
+            before?: unknown;
+            /** @description The upstream value after; absent when the path is removed. */
+            after?: unknown;
+        };
+        ProfilePreviewConflict: {
+            /** Format: int64 */
+            entityId: number;
+            kind: components["schemas"]["ProfileAggregate"];
+            name: string;
+            layer: string;
+            path: string;
+            reason?: string | null;
+        };
+        /** @description For one bound quality profile, the covered item slots whose cutoff-met state would change. */
+        ProfilePreviewSlots: {
+            /** Format: int64 */
+            profileId: number;
+            name: string;
+            mediaKind: string;
+            /** Format: int64 */
+            entityId: number;
+            /** @description Covered item slots bound to the profile. */
+            slots: number;
+            becomeMet: number;
+            becomeUnmet: number;
         };
         ProfileDatabaseEventPage: {
             items: components["schemas"]["ProfileDatabaseEvent"][];
@@ -13439,6 +13526,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileDatabaseEventPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProfileDatabaseUpdatePreview: {
+        parameters: {
+            query?: {
+                commit?: string;
+            };
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored preview, or a queued build. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabaseUpdatePreview"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -18,6 +18,13 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
       VALUES (NULL, ?, 'link', 'applied', ?, ?, ?, ?)`)
       .run(pinned, JSON.stringify({ added: 2, changed: 0, removed: 0, detached: 0, unchanged: 0, conflicts: 0,
         renames: [{ kind: 'custom_format', oldName: 'Old Synthetic', newName: 'New Synthetic', journal: true }] }), now, now, id);
+    // A notify check would have built this preview of the head (PRF-094).
+    db.prepare('UPDATE pcd_databases SET update_preview = ? WHERE id = ?').run(JSON.stringify({
+      commit: 'b'.repeat(40), fromCommit: pinned, builtAt: now,
+      stats: { added: 0, changed: 1, removed: 0, detached: 0, unchanged: 3, conflicts: 0 },
+      changes: [{ entityId: 1, kind: 'custom_format', name: 'Synthetic HDR', change: 'changed', fields: [{ path: 'conditions', before: 1, after: 2 }] }],
+      conflicts: [], profiles: [{ profileId: 1, name: 'Synthetic HD', mediaKind: 'movie', entityId: 2, slots: 4, becomeMet: 0, becomeUnmet: 1 }],
+    }), id);
   });
 
   await page.getByRole('link', { name: 'Profiles', exact: true }).click();
@@ -31,6 +38,12 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
   await expect(repo.locator('li.record').first()).toContainText('2 added');
   await expect(repo.locator('li.record').first()).toContainText('Old Synthetic → New Synthetic');
   await expectAccessible(page, 'git profile database');
+
+  await repo.getByRole('button', { name: 'Preview update' }).click();
+  const preview = repo.getByRole('region', { name: 'Update preview' });
+  await expect(preview).toContainText('Synthetic HDR');
+  await expect(preview).toContainText('1 changed');
+  await expect(preview).toContainText('1 would fall below it');
 
   await repo.getByRole('button', { name: 'Pull now' }).click();
   await expect(panel.getByRole('status').filter({ hasText: 'Queued a pull of “Synthetic Remote”.' })).toBeVisible();

@@ -37,6 +37,8 @@ type PcdDatabase struct {
 	PinnedCommit *string `json:"pinned_commit,omitempty"`
 	// AppliedOps holds the value of the "applied_ops" field.
 	AppliedOps []model.PcdAppliedOp `json:"applied_ops,omitempty"`
+	// UpdatePreview holds the value of the "update_preview" field.
+	UpdatePreview *model.PcdUpdatePreview `json:"update_preview,omitempty"`
 	// PinRevision holds the value of the "pin_revision" field.
 	PinRevision int64 `json:"pin_revision,omitempty"`
 	// RepoURL holds the value of the "repo_url" field.
@@ -75,7 +77,7 @@ func (*PcdDatabase) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case pcddatabase.FieldAppliedOps:
+		case pcddatabase.FieldAppliedOps, pcddatabase.FieldUpdatePreview:
 			values[i] = new([]byte)
 		case pcddatabase.FieldWritable:
 			values[i] = new(sql.NullBool)
@@ -161,6 +163,14 @@ func (_m *PcdDatabase) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.AppliedOps); err != nil {
 					return fmt.Errorf("unmarshal field applied_ops: %w", err)
+				}
+			}
+		case pcddatabase.FieldUpdatePreview:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field update_preview", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.UpdatePreview); err != nil {
+					return fmt.Errorf("unmarshal field update_preview: %w", err)
 				}
 			}
 		case pcddatabase.FieldPinRevision:
@@ -327,6 +337,9 @@ func (_m *PcdDatabase) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("applied_ops=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AppliedOps))
+	builder.WriteString(", ")
+	builder.WriteString("update_preview=")
+	builder.WriteString(fmt.Sprintf("%v", _m.UpdatePreview))
 	builder.WriteString(", ")
 	builder.WriteString("pin_revision=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PinRevision))

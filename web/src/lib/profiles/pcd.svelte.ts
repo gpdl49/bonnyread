@@ -146,6 +146,8 @@ export class ProfileDatabases {
   /** Pull records of the selected git database, newest first (PRF-103). */
   pulls = $state<Pull[]>([]);
   pullsCursor = $state<string | null>(null);
+  /** The update preview of the selected database (PRF-094). */
+  preview = $state<Schema['ProfileDatabaseUpdatePreview']>();
 
   private readonly api;
 
@@ -238,6 +240,7 @@ export class ProfileDatabases {
     this.stale = undefined;
     this.pulls = [];
     this.pullsCursor = null;
+    this.preview = undefined;
     await this.run(`select:${databaseId}`, async () => {
       await Promise.all([this.loadEntities(databaseId), this.loadConflicts(databaseId), this.loadPulls(databaseId)]);
     });
@@ -605,6 +608,16 @@ export class ProfileDatabases {
       const updated = await this.read(this.api.POST('/api/v1/profile-databases/{databaseId}/check', { params: { path: { databaseId } } }));
       this.replace(updated);
       this.notice = `Queued an update check of “${updated.name}”.`;
+    });
+  }
+
+  /** Reads the update preview of commit, or of the branch head; a missing one is queued (PRF-094). */
+  async loadPreview(databaseId: number, commit?: string) {
+    await this.run(`preview:${databaseId}`, async () => {
+      this.notice = '';
+      this.preview = await this.read(this.api.GET('/api/v1/profile-databases/{databaseId}/update-preview', {
+        params: { path: { databaseId }, query: commit ? { commit } : {} } }));
+      if (this.preview.status === 'queued') this.notice = 'Building the update preview; check again shortly.';
     });
   }
 

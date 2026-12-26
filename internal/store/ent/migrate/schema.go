@@ -2741,6 +2741,7 @@ var (
 		{Name: "writable", Type: field.TypeBool, Default: false},
 		{Name: "pinned_commit", Type: field.TypeString, Nullable: true},
 		{Name: "applied_ops", Type: field.TypeJSON, Nullable: true},
+		{Name: "update_preview", Type: field.TypeJSON, Nullable: true},
 		{Name: "pin_revision", Type: field.TypeInt64, Default: 1},
 		{Name: "repo_url", Type: field.TypeString, Nullable: true},
 		{Name: "branch", Type: field.TypeString, Default: "main"},

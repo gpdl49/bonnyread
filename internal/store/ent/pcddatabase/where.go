@@ -494,6 +494,16 @@ func AppliedOpsNotNil() predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldNotNull(FieldAppliedOps))
 }
 
+// UpdatePreviewIsNil applies the IsNil predicate on the "update_preview" field.
+func UpdatePreviewIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldUpdatePreview))
+}
+
+// UpdatePreviewNotNil applies the NotNil predicate on the "update_preview" field.
+func UpdatePreviewNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldUpdatePreview))
+}
+
 // PinRevisionEQ applies the EQ predicate on the "pin_revision" field.
 func PinRevisionEQ(v int64) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldPinRevision, v))

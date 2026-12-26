@@ -115,6 +115,12 @@ func (_c *PcdDatabaseCreate) SetAppliedOps(v []model.PcdAppliedOp) *PcdDatabaseC
 	return _c
 }
 
+// SetUpdatePreview sets the "update_preview" field.
+func (_c *PcdDatabaseCreate) SetUpdatePreview(v *model.PcdUpdatePreview) *PcdDatabaseCreate {
+	_c.mutation.SetUpdatePreview(v)
+	return _c
+}
+
 // SetPinRevision sets the "pin_revision" field.
 func (_c *PcdDatabaseCreate) SetPinRevision(v int64) *PcdDatabaseCreate {
 	_c.mutation.SetPinRevision(v)
@@ -554,6 +560,10 @@ func (_c *PcdDatabaseCreate) createSpec() (*PcdDatabase, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AppliedOps(); ok {
 		_spec.SetField(pcddatabase.FieldAppliedOps, field.TypeJSON, value)
 		_node.AppliedOps = value
+	}
+	if value, ok := _c.mutation.UpdatePreview(); ok {
+		_spec.SetField(pcddatabase.FieldUpdatePreview, field.TypeJSON, value)
+		_node.UpdatePreview = value
 	}
 	if value, ok := _c.mutation.PinRevision(); ok {
 		_spec.SetField(pcddatabase.FieldPinRevision, field.TypeInt64, value)

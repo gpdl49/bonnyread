@@ -32,6 +32,8 @@ const (
 	FieldPinnedCommit = "pinned_commit"
 	// FieldAppliedOps holds the string denoting the applied_ops field in the database.
 	FieldAppliedOps = "applied_ops"
+	// FieldUpdatePreview holds the string denoting the update_preview field in the database.
+	FieldUpdatePreview = "update_preview"
 	// FieldPinRevision holds the string denoting the pin_revision field in the database.
 	FieldPinRevision = "pin_revision"
 	// FieldRepoURL holds the string denoting the repo_url field in the database.
@@ -78,6 +80,7 @@ var Columns = []string{
 	FieldWritable,
 	FieldPinnedCommit,
 	FieldAppliedOps,
+	FieldUpdatePreview,
 	FieldPinRevision,
 	FieldRepoURL,
 	FieldBranch,

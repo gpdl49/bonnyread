@@ -4891,6 +4891,40 @@ paths:
                 $ref: '#/components/schemas/ProfileDatabaseEventPage'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/update-preview:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    get:
+      operationId: getProfileDatabaseUpdatePreview
+      summary: Preview what pulling a commit would change
+      description: >-
+        Returns the update preview of a commit (07-profiles PRF-094): the
+        aggregates the pull would add, change, rename or remove with their
+        changed upstream paths, the patches it would newly leave pending
+        under the database's merge strategy, and per bound quality profile
+        the covered item slots whose cutoff-met state would change. The
+        preview applies the commit in a transaction that is rolled back, so
+        nothing changes. Under the `notify` policy a check builds the preview
+        of a new remote head on its own. Without `commit` the stored preview
+        is returned, or the branch head is queued. When no stored preview
+        matches, a build job is queued, deduplicated per database and commit
+        (PRF-103), and `status` is `queued`; poll again. A Local database or
+        an unknown one returns 404 `not_found`.
+      x-permission: profile:read
+      parameters:
+        - name: commit
+          in: query
+          required: false
+          schema: {type: string, pattern: '^[0-9a-f]{40}([0-9a-f]{24})?$'}
+      responses:
+        '200':
+          description: The stored preview, or a queued build.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabaseUpdatePreview'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/profile-databases/{databaseId}/entities:
     parameters:
       - $ref: '#/components/parameters/ProfileDatabaseId'
@@ -9876,6 +9910,71 @@ components:
           type: object
           additionalProperties: true
           description: Type-specific facts, such as the path and layer of a merge outcome, the names of a rename or the commit of a publish. Never holds secrets.
+    ProfileDatabaseUpdatePreview:
+      type: object
+      required: [status, commit, blocked, added, changed, removed, detached, unchanged, truncated, changes, conflicts, profiles]
+      description: What pulling a commit would change (07-profiles PRF-094).
+      properties:
+        status:
+          type: string
+          enum: [ready, queued]
+          x-enum-varnames: [ProfilePreviewReady, ProfilePreviewQueued]
+        commit: {type: [string, 'null'], description: 'The previewed commit; null while the branch head is being resolved.'}
+        fromCommit: {type: [string, 'null'], description: 'The pinned commit the preview starts from.'}
+        builtAt: {type: [string, 'null'], format: date-time}
+        error: {type: [string, 'null'], description: 'Why the commit could not be prepared, redacted (PRF-024).'}
+        blocked: {type: boolean, description: 'The commit would block the pull, such as an op file that fails.'}
+        added: {type: integer, minimum: 0}
+        changed: {type: integer, minimum: 0}
+        removed: {type: integer, minimum: 0}
+        detached: {type: integer, minimum: 0}
+        unchanged: {type: integer, minimum: 0}
+        truncated: {type: boolean, description: 'Changes was cut at 500 aggregates.'}
+        changes: {type: array, items: {$ref: '#/components/schemas/ProfilePreviewChange'}}
+        conflicts: {type: array, items: {$ref: '#/components/schemas/ProfilePreviewConflict'}}
+        profiles: {type: array, items: {$ref: '#/components/schemas/ProfilePreviewSlots'}}
+    ProfilePreviewChange:
+      type: object
+      required: [entityId, kind, name, change, fields]
+      properties:
+        entityId: {type: integer, format: int64}
+        kind: {$ref: '#/components/schemas/ProfileAggregate'}
+        name: {type: string}
+        oldName: {type: [string, 'null'], description: 'The name before an upstream rename.'}
+        change:
+          type: string
+          enum: [added, changed, removed, detached]
+          x-enum-varnames: [ProfilePreviewAdded, ProfilePreviewChanged, ProfilePreviewRemoved, ProfilePreviewDetached]
+        fields: {type: array, items: {$ref: '#/components/schemas/ProfilePreviewField'}}
+    ProfilePreviewField:
+      type: object
+      required: [path]
+      properties:
+        path: {type: string}
+        before: {description: 'The upstream value before; absent when the path is new.'}
+        after: {description: 'The upstream value after; absent when the path is removed.'}
+    ProfilePreviewConflict:
+      type: object
+      required: [entityId, kind, name, layer, path]
+      properties:
+        entityId: {type: integer, format: int64}
+        kind: {$ref: '#/components/schemas/ProfileAggregate'}
+        name: {type: string}
+        layer: {type: string}
+        path: {type: string}
+        reason: {type: [string, 'null']}
+    ProfilePreviewSlots:
+      type: object
+      required: [profileId, name, mediaKind, entityId, slots, becomeMet, becomeUnmet]
+      description: For one bound quality profile, the covered item slots whose cutoff-met state would change.
+      properties:
+        profileId: {type: integer, format: int64}
+        name: {type: string}
+        mediaKind: {type: string}
+        entityId: {type: integer, format: int64}
+        slots: {type: integer, minimum: 0, description: 'Covered item slots bound to the profile.'}
+        becomeMet: {type: integer, minimum: 0}
+        becomeUnmet: {type: integer, minimum: 0}
     ProfileDatabaseEventPage:
       type: object
       required: [items, nextCursor]

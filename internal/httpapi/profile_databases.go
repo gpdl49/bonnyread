@@ -101,6 +101,25 @@ func (s *server) ListProfileDatabaseEvents(ctx context.Context, req gen.ListProf
 	return gen.ListProfileDatabaseEvents200JSONResponse(body), err
 }
 
+// ProfileDatabasePreviewBackend returns or queues a database's update
+// preview (07-profiles PRF-094).
+type ProfileDatabasePreviewBackend interface {
+	GetProfileDatabaseUpdatePreview(ctx context.Context, id int64, commit string) (gen.ProfileDatabaseUpdatePreview, error)
+}
+
+func (s *server) GetProfileDatabaseUpdatePreview(ctx context.Context, req gen.GetProfileDatabaseUpdatePreviewRequestObject) (gen.GetProfileDatabaseUpdatePreviewResponseObject, error) {
+	backend, ok := s.backend.(ProfileDatabasePreviewBackend)
+	if !ok {
+		return nil, &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Detail: "This backend does not manage profile databases."}
+	}
+	commit := ""
+	if req.Params.Commit != nil {
+		commit = *req.Params.Commit
+	}
+	body, err := backend.GetProfileDatabaseUpdatePreview(ctx, req.DatabaseId, commit)
+	return gen.GetProfileDatabaseUpdatePreview200JSONResponse(body), err
+}
+
 func (s *server) UnlinkProfileDatabase(ctx context.Context, req gen.UnlinkProfileDatabaseRequestObject) (gen.UnlinkProfileDatabaseResponseObject, error) {
 	backend, err := s.profileDatabaseBackend()
 	if err != nil {
