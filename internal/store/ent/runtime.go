@@ -69,6 +69,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -1882,6 +1885,98 @@ func init() {
 	pendinggrab.DefaultUpdatedAt = pendinggrabDescUpdatedAt.Default.(func() time.Time)
 	// pendinggrab.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	pendinggrab.UpdateDefaultUpdatedAt = pendinggrabDescUpdatedAt.UpdateDefault.(func() time.Time)
+	pluginFields := schema.Plugin{}.Fields()
+	_ = pluginFields
+	// pluginDescPluginID is the schema descriptor for plugin_id field.
+	pluginDescPluginID := pluginFields[1].Descriptor()
+	// plugin.PluginIDValidator is a validator for the "plugin_id" field. It is called by the builders before save.
+	plugin.PluginIDValidator = pluginDescPluginID.Validators[0].(func(string) error)
+	// pluginDescVersion is the schema descriptor for version field.
+	pluginDescVersion := pluginFields[2].Descriptor()
+	// plugin.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	plugin.VersionValidator = pluginDescVersion.Validators[0].(func(string) error)
+	// pluginDescAbi is the schema descriptor for abi field.
+	pluginDescAbi := pluginFields[3].Descriptor()
+	// plugin.AbiValidator is a validator for the "abi" field. It is called by the builders before save.
+	plugin.AbiValidator = pluginDescAbi.Validators[0].(func(int) error)
+	// pluginDescManifest is the schema descriptor for manifest field.
+	pluginDescManifest := pluginFields[5].Descriptor()
+	// plugin.ManifestValidator is a validator for the "manifest" field. It is called by the builders before save.
+	plugin.ManifestValidator = pluginDescManifest.Validators[0].(func([]byte) error)
+	// pluginDescSha256 is the schema descriptor for sha256 field.
+	pluginDescSha256 := pluginFields[6].Descriptor()
+	// plugin.Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
+	plugin.Sha256Validator = pluginDescSha256.Validators[0].(func(string) error)
+	// pluginDescWasm is the schema descriptor for wasm field.
+	pluginDescWasm := pluginFields[7].Descriptor()
+	// plugin.WasmValidator is a validator for the "wasm" field. It is called by the builders before save.
+	plugin.WasmValidator = pluginDescWasm.Validators[0].(func([]byte) error)
+	// pluginDescEnabled is the schema descriptor for enabled field.
+	pluginDescEnabled := pluginFields[13].Descriptor()
+	// plugin.DefaultEnabled holds the default value on creation for the enabled field.
+	plugin.DefaultEnabled = pluginDescEnabled.Default.(bool)
+	// pluginDescInstalledBy is the schema descriptor for installed_by field.
+	pluginDescInstalledBy := pluginFields[16].Descriptor()
+	// plugin.DefaultInstalledBy holds the default value on creation for the installed_by field.
+	plugin.DefaultInstalledBy = pluginDescInstalledBy.Default.(string)
+	// pluginDescInstalledAt is the schema descriptor for installed_at field.
+	pluginDescInstalledAt := pluginFields[17].Descriptor()
+	// plugin.DefaultInstalledAt holds the default value on creation for the installed_at field.
+	plugin.DefaultInstalledAt = pluginDescInstalledAt.Default.(func() time.Time)
+	// pluginDescRevision is the schema descriptor for revision field.
+	pluginDescRevision := pluginFields[18].Descriptor()
+	// plugin.DefaultRevision holds the default value on creation for the revision field.
+	plugin.DefaultRevision = pluginDescRevision.Default.(int)
+	// plugin.RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
+	plugin.RevisionValidator = pluginDescRevision.Validators[0].(func(int) error)
+	// pluginDescID is the schema descriptor for id field.
+	pluginDescID := pluginFields[0].Descriptor()
+	// plugin.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	plugin.IDValidator = pluginDescID.Validators[0].(func(string) error)
+	pluginkvFields := schema.PluginKV{}.Fields()
+	_ = pluginkvFields
+	// pluginkvDescOwnerType is the schema descriptor for owner_type field.
+	pluginkvDescOwnerType := pluginkvFields[0].Descriptor()
+	// pluginkv.OwnerTypeValidator is a validator for the "owner_type" field. It is called by the builders before save.
+	pluginkv.OwnerTypeValidator = pluginkvDescOwnerType.Validators[0].(func(string) error)
+	// pluginkvDescOwnerID is the schema descriptor for owner_id field.
+	pluginkvDescOwnerID := pluginkvFields[1].Descriptor()
+	// pluginkv.OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	pluginkv.OwnerIDValidator = pluginkvDescOwnerID.Validators[0].(func(string) error)
+	// pluginkvDescKey is the schema descriptor for key field.
+	pluginkvDescKey := pluginkvFields[2].Descriptor()
+	// pluginkv.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	pluginkv.KeyValidator = pluginkvDescKey.Validators[0].(func(string) error)
+	// pluginkvDescExpiresAtMs is the schema descriptor for expires_at_ms field.
+	pluginkvDescExpiresAtMs := pluginkvFields[4].Descriptor()
+	// pluginkv.DefaultExpiresAtMs holds the default value on creation for the expires_at_ms field.
+	pluginkv.DefaultExpiresAtMs = pluginkvDescExpiresAtMs.Default.(int64)
+	plugintrustkeyFields := schema.PluginTrustKey{}.Fields()
+	_ = plugintrustkeyFields
+	// plugintrustkeyDescName is the schema descriptor for name field.
+	plugintrustkeyDescName := plugintrustkeyFields[1].Descriptor()
+	// plugintrustkey.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	plugintrustkey.NameValidator = plugintrustkeyDescName.Validators[0].(func(string) error)
+	// plugintrustkeyDescKeyID is the schema descriptor for key_id field.
+	plugintrustkeyDescKeyID := plugintrustkeyFields[2].Descriptor()
+	// plugintrustkey.KeyIDValidator is a validator for the "key_id" field. It is called by the builders before save.
+	plugintrustkey.KeyIDValidator = plugintrustkeyDescKeyID.Validators[0].(func(string) error)
+	// plugintrustkeyDescPublicKey is the schema descriptor for public_key field.
+	plugintrustkeyDescPublicKey := plugintrustkeyFields[3].Descriptor()
+	// plugintrustkey.PublicKeyValidator is a validator for the "public_key" field. It is called by the builders before save.
+	plugintrustkey.PublicKeyValidator = plugintrustkeyDescPublicKey.Validators[0].(func(string) error)
+	// plugintrustkeyDescAddedBy is the schema descriptor for added_by field.
+	plugintrustkeyDescAddedBy := plugintrustkeyFields[4].Descriptor()
+	// plugintrustkey.DefaultAddedBy holds the default value on creation for the added_by field.
+	plugintrustkey.DefaultAddedBy = plugintrustkeyDescAddedBy.Default.(string)
+	// plugintrustkeyDescAddedAt is the schema descriptor for added_at field.
+	plugintrustkeyDescAddedAt := plugintrustkeyFields[5].Descriptor()
+	// plugintrustkey.DefaultAddedAt holds the default value on creation for the added_at field.
+	plugintrustkey.DefaultAddedAt = plugintrustkeyDescAddedAt.Default.(func() time.Time)
+	// plugintrustkeyDescID is the schema descriptor for id field.
+	plugintrustkeyDescID := plugintrustkeyFields[0].Descriptor()
+	// plugintrustkey.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	plugintrustkey.IDValidator = plugintrustkeyDescID.Validators[0].(func(string) error)
 	profilescoreFields := schema.ProfileScore{}.Fields()
 	_ = profilescoreFields
 	// profilescoreDescDomain is the schema descriptor for domain field.

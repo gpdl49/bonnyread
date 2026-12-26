@@ -2126,6 +2126,101 @@ var (
 			},
 		},
 	}
+	// PluginsColumns holds the columns for the "plugins" table.
+	PluginsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "plugin_id", Type: field.TypeString},
+		{Name: "version", Type: field.TypeString},
+		{Name: "abi", Type: field.TypeInt},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"subtitle_provider", "indexer", "ddl_host", "notification_target", "announce_parser"}},
+		{Name: "manifest", Type: field.TypeBytes},
+		{Name: "sha256", Type: field.TypeString},
+		{Name: "wasm", Type: field.TypeBytes},
+		{Name: "signature", Type: field.TypeBytes, Nullable: true},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"builtin", "installed"}},
+		{Name: "granted", Type: field.TypeBytes, Nullable: true},
+		{Name: "pending_grants", Type: field.TypeBytes, Nullable: true},
+		{Name: "enabled", Type: field.TypeBool, Default: false},
+		{Name: "disabled_reason", Type: field.TypeString, Nullable: true},
+		{Name: "disabled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "installed_by", Type: field.TypeString, Default: ""},
+		{Name: "installed_at", Type: field.TypeTime},
+		{Name: "revision", Type: field.TypeInt, Default: 1},
+		{Name: "signer_key_id", Type: field.TypeString, Nullable: true},
+	}
+	// PluginsTable holds the schema information for the "plugins" table.
+	PluginsTable = &schema.Table{
+		Name:       "plugins",
+		Columns:    PluginsColumns,
+		PrimaryKey: []*schema.Column{PluginsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "plugins_plugin_trust_keys_signer",
+				Columns:    []*schema.Column{PluginsColumns[18]},
+				RefColumns: []*schema.Column{PluginTrustKeysColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "plugin_plugin_id_version",
+				Unique:  true,
+				Columns: []*schema.Column{PluginsColumns[1], PluginsColumns[2]},
+			},
+			{
+				Name:    "plugin_plugin_id_enabled",
+				Unique:  false,
+				Columns: []*schema.Column{PluginsColumns[1], PluginsColumns[12]},
+			},
+			{
+				Name:    "plugin_signer_key_id",
+				Unique:  false,
+				Columns: []*schema.Column{PluginsColumns[18]},
+			},
+		},
+	}
+	// PluginKvsColumns holds the columns for the "plugin_kvs" table.
+	PluginKvsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "owner_type", Type: field.TypeString},
+		{Name: "owner_id", Type: field.TypeString},
+		{Name: "key", Type: field.TypeString},
+		{Name: "value", Type: field.TypeBytes},
+		{Name: "expires_at_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// PluginKvsTable holds the schema information for the "plugin_kvs" table.
+	PluginKvsTable = &schema.Table{
+		Name:       "plugin_kvs",
+		Columns:    PluginKvsColumns,
+		PrimaryKey: []*schema.Column{PluginKvsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pluginkv_owner_type_owner_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{PluginKvsColumns[1], PluginKvsColumns[2], PluginKvsColumns[3]},
+			},
+			{
+				Name:    "pluginkv_expires_at_ms",
+				Unique:  false,
+				Columns: []*schema.Column{PluginKvsColumns[5]},
+			},
+		},
+	}
+	// PluginTrustKeysColumns holds the columns for the "plugin_trust_keys" table.
+	PluginTrustKeysColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "key_id", Type: field.TypeString, Unique: true},
+		{Name: "public_key", Type: field.TypeString},
+		{Name: "added_by", Type: field.TypeString, Default: ""},
+		{Name: "added_at", Type: field.TypeTime},
+	}
+	// PluginTrustKeysTable holds the schema information for the "plugin_trust_keys" table.
+	PluginTrustKeysTable = &schema.Table{
+		Name:       "plugin_trust_keys",
+		Columns:    PluginTrustKeysColumns,
+		PrimaryKey: []*schema.Column{PluginTrustKeysColumns[0]},
+	}
 	// ProfileScoresColumns holds the columns for the "profile_scores" table.
 	ProfileScoresColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -3353,6 +3448,9 @@ var (
 		PcdEntitiesTable,
 		PcdPatchesTable,
 		PendingGrabsTable,
+		PluginsTable,
+		PluginKvsTable,
+		PluginTrustKeysTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
 		QualitySizesTable,
@@ -3472,6 +3570,7 @@ func init() {
 	PcdPatchesTable.ForeignKeys[0].RefTable = PcdEntitiesTable
 	PcdPatchesTable.ForeignKeys[1].RefTable = UsersTable
 	PendingGrabsTable.ForeignKeys[0].RefTable = MoviesTable
+	PluginsTable.ForeignKeys[0].RefTable = PluginTrustKeysTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable
 	RateLimitKeyTable.Annotation = &entsql.Annotation{

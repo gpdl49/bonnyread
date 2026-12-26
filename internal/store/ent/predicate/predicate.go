@@ -204,6 +204,15 @@ type PcdPatch func(*sql.Selector)
 // PendingGrab is the predicate function for pendinggrab builders.
 type PendingGrab func(*sql.Selector)
 
+// Plugin is the predicate function for plugin builders.
+type Plugin func(*sql.Selector)
+
+// PluginKV is the predicate function for pluginkv builders.
+type PluginKV func(*sql.Selector)
+
+// PluginTrustKey is the predicate function for plugintrustkey builders.
+type PluginTrustKey func(*sql.Selector)
+
 // ProfileScore is the predicate function for profilescore builders.
 type ProfileScore func(*sql.Selector)
 

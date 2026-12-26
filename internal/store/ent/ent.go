@@ -78,6 +78,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -240,6 +243,9 @@ func checkColumn(t, c string) error {
 			pcdentity.Table:                pcdentity.ValidColumn,
 			pcdpatch.Table:                 pcdpatch.ValidColumn,
 			pendinggrab.Table:              pendinggrab.ValidColumn,
+			plugin.Table:                   plugin.ValidColumn,
+			pluginkv.Table:                 pluginkv.ValidColumn,
+			plugintrustkey.Table:           plugintrustkey.ValidColumn,
 			profilescore.Table:             profilescore.ValidColumn,
 			qualityprofile.Table:           qualityprofile.ValidColumn,
 			qualitysize.Table:              qualitysize.ValidColumn,

@@ -82,6 +82,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
+	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -259,6 +262,12 @@ type Client struct {
 	PcdPatch *PcdPatchClient
 	// PendingGrab is the client for interacting with the PendingGrab builders.
 	PendingGrab *PendingGrabClient
+	// Plugin is the client for interacting with the Plugin builders.
+	Plugin *PluginClient
+	// PluginKV is the client for interacting with the PluginKV builders.
+	PluginKV *PluginKVClient
+	// PluginTrustKey is the client for interacting with the PluginTrustKey builders.
+	PluginTrustKey *PluginTrustKeyClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -408,6 +417,9 @@ func (c *Client) init() {
 	c.PcdEntity = NewPcdEntityClient(c.config)
 	c.PcdPatch = NewPcdPatchClient(c.config)
 	c.PendingGrab = NewPendingGrabClient(c.config)
+	c.Plugin = NewPluginClient(c.config)
+	c.PluginKV = NewPluginKVClient(c.config)
+	c.PluginTrustKey = NewPluginTrustKeyClient(c.config)
 	c.ProfileScore = NewProfileScoreClient(c.config)
 	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.QualitySize = NewQualitySizeClient(c.config)
@@ -602,6 +614,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PcdEntity:                NewPcdEntityClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
 		PendingGrab:              NewPendingGrabClient(cfg),
+		Plugin:                   NewPluginClient(cfg),
+		PluginKV:                 NewPluginKVClient(cfg),
+		PluginTrustKey:           NewPluginTrustKeyClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -723,6 +738,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PcdEntity:                NewPcdEntityClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
 		PendingGrab:              NewPendingGrabClient(cfg),
+		Plugin:                   NewPluginClient(cfg),
+		PluginKV:                 NewPluginKVClient(cfg),
+		PluginTrustKey:           NewPluginTrustKeyClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -802,11 +820,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
+		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
 		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
 		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
 		c.User, c.UserRequest, c.WatcherNode,
@@ -833,11 +852,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
-		c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision, c.RequestChild,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.Search, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile,
-		c.Solver, c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
+		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
 		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
 		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
 		c.User, c.UserRequest, c.WatcherNode,
@@ -981,6 +1001,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PcdPatch.mutate(ctx, m)
 	case *PendingGrabMutation:
 		return c.PendingGrab.mutate(ctx, m)
+	case *PluginMutation:
+		return c.Plugin.mutate(ctx, m)
+	case *PluginKVMutation:
+		return c.PluginKV.mutate(ctx, m)
+	case *PluginTrustKeyMutation:
+		return c.PluginTrustKey.mutate(ctx, m)
 	case *ProfileScoreMutation:
 		return c.ProfileScore.mutate(ctx, m)
 	case *QualityProfileMutation:
@@ -10684,6 +10710,421 @@ func (c *PendingGrabClient) mutate(ctx context.Context, m *PendingGrabMutation) 
 	}
 }
 
+// PluginClient is a client for the Plugin schema.
+type PluginClient struct {
+	config
+}
+
+// NewPluginClient returns a client for the Plugin from the given config.
+func NewPluginClient(c config) *PluginClient {
+	return &PluginClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `plugin.Hooks(f(g(h())))`.
+func (c *PluginClient) Use(hooks ...Hook) {
+	c.hooks.Plugin = append(c.hooks.Plugin, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `plugin.Intercept(f(g(h())))`.
+func (c *PluginClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Plugin = append(c.inters.Plugin, interceptors...)
+}
+
+// Create returns a builder for creating a Plugin entity.
+func (c *PluginClient) Create() *PluginCreate {
+	mutation := newPluginMutation(c.config, OpCreate)
+	return &PluginCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Plugin entities.
+func (c *PluginClient) CreateBulk(builders ...*PluginCreate) *PluginCreateBulk {
+	return &PluginCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PluginClient) MapCreateBulk(slice any, setFunc func(*PluginCreate, int)) *PluginCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PluginCreateBulk{err: fmt.Errorf("calling to PluginClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PluginCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PluginCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Plugin.
+func (c *PluginClient) Update() *PluginUpdate {
+	mutation := newPluginMutation(c.config, OpUpdate)
+	return &PluginUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PluginClient) UpdateOne(_m *Plugin) *PluginUpdateOne {
+	mutation := newPluginMutation(c.config, OpUpdateOne, withPlugin(_m))
+	return &PluginUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PluginClient) UpdateOneID(id string) *PluginUpdateOne {
+	mutation := newPluginMutation(c.config, OpUpdateOne, withPluginID(id))
+	return &PluginUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Plugin.
+func (c *PluginClient) Delete() *PluginDelete {
+	mutation := newPluginMutation(c.config, OpDelete)
+	return &PluginDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PluginClient) DeleteOne(_m *Plugin) *PluginDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PluginClient) DeleteOneID(id string) *PluginDeleteOne {
+	builder := c.Delete().Where(plugin.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PluginDeleteOne{builder}
+}
+
+// Query returns a query builder for Plugin.
+func (c *PluginClient) Query() *PluginQuery {
+	return &PluginQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlugin},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Plugin entity by its id.
+func (c *PluginClient) Get(ctx context.Context, id string) (*Plugin, error) {
+	return c.Query().Where(plugin.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PluginClient) GetX(ctx context.Context, id string) *Plugin {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySigner queries the signer edge of a Plugin.
+func (c *PluginClient) QuerySigner(_m *Plugin) *PluginTrustKeyQuery {
+	query := (&PluginTrustKeyClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(plugin.Table, plugin.FieldID, id),
+			sqlgraph.To(plugintrustkey.Table, plugintrustkey.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, plugin.SignerTable, plugin.SignerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PluginClient) Hooks() []Hook {
+	return c.hooks.Plugin
+}
+
+// Interceptors returns the client interceptors.
+func (c *PluginClient) Interceptors() []Interceptor {
+	return c.inters.Plugin
+}
+
+func (c *PluginClient) mutate(ctx context.Context, m *PluginMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PluginCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PluginUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PluginUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PluginDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Plugin mutation op: %q", m.Op())
+	}
+}
+
+// PluginKVClient is a client for the PluginKV schema.
+type PluginKVClient struct {
+	config
+}
+
+// NewPluginKVClient returns a client for the PluginKV from the given config.
+func NewPluginKVClient(c config) *PluginKVClient {
+	return &PluginKVClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pluginkv.Hooks(f(g(h())))`.
+func (c *PluginKVClient) Use(hooks ...Hook) {
+	c.hooks.PluginKV = append(c.hooks.PluginKV, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pluginkv.Intercept(f(g(h())))`.
+func (c *PluginKVClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PluginKV = append(c.inters.PluginKV, interceptors...)
+}
+
+// Create returns a builder for creating a PluginKV entity.
+func (c *PluginKVClient) Create() *PluginKVCreate {
+	mutation := newPluginKVMutation(c.config, OpCreate)
+	return &PluginKVCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PluginKV entities.
+func (c *PluginKVClient) CreateBulk(builders ...*PluginKVCreate) *PluginKVCreateBulk {
+	return &PluginKVCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PluginKVClient) MapCreateBulk(slice any, setFunc func(*PluginKVCreate, int)) *PluginKVCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PluginKVCreateBulk{err: fmt.Errorf("calling to PluginKVClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PluginKVCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PluginKVCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PluginKV.
+func (c *PluginKVClient) Update() *PluginKVUpdate {
+	mutation := newPluginKVMutation(c.config, OpUpdate)
+	return &PluginKVUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PluginKVClient) UpdateOne(_m *PluginKV) *PluginKVUpdateOne {
+	mutation := newPluginKVMutation(c.config, OpUpdateOne, withPluginKV(_m))
+	return &PluginKVUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PluginKVClient) UpdateOneID(id int) *PluginKVUpdateOne {
+	mutation := newPluginKVMutation(c.config, OpUpdateOne, withPluginKVID(id))
+	return &PluginKVUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PluginKV.
+func (c *PluginKVClient) Delete() *PluginKVDelete {
+	mutation := newPluginKVMutation(c.config, OpDelete)
+	return &PluginKVDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PluginKVClient) DeleteOne(_m *PluginKV) *PluginKVDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PluginKVClient) DeleteOneID(id int) *PluginKVDeleteOne {
+	builder := c.Delete().Where(pluginkv.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PluginKVDeleteOne{builder}
+}
+
+// Query returns a query builder for PluginKV.
+func (c *PluginKVClient) Query() *PluginKVQuery {
+	return &PluginKVQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePluginKV},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PluginKV entity by its id.
+func (c *PluginKVClient) Get(ctx context.Context, id int) (*PluginKV, error) {
+	return c.Query().Where(pluginkv.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PluginKVClient) GetX(ctx context.Context, id int) *PluginKV {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PluginKVClient) Hooks() []Hook {
+	return c.hooks.PluginKV
+}
+
+// Interceptors returns the client interceptors.
+func (c *PluginKVClient) Interceptors() []Interceptor {
+	return c.inters.PluginKV
+}
+
+func (c *PluginKVClient) mutate(ctx context.Context, m *PluginKVMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PluginKVCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PluginKVUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PluginKVUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PluginKVDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PluginKV mutation op: %q", m.Op())
+	}
+}
+
+// PluginTrustKeyClient is a client for the PluginTrustKey schema.
+type PluginTrustKeyClient struct {
+	config
+}
+
+// NewPluginTrustKeyClient returns a client for the PluginTrustKey from the given config.
+func NewPluginTrustKeyClient(c config) *PluginTrustKeyClient {
+	return &PluginTrustKeyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `plugintrustkey.Hooks(f(g(h())))`.
+func (c *PluginTrustKeyClient) Use(hooks ...Hook) {
+	c.hooks.PluginTrustKey = append(c.hooks.PluginTrustKey, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `plugintrustkey.Intercept(f(g(h())))`.
+func (c *PluginTrustKeyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PluginTrustKey = append(c.inters.PluginTrustKey, interceptors...)
+}
+
+// Create returns a builder for creating a PluginTrustKey entity.
+func (c *PluginTrustKeyClient) Create() *PluginTrustKeyCreate {
+	mutation := newPluginTrustKeyMutation(c.config, OpCreate)
+	return &PluginTrustKeyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PluginTrustKey entities.
+func (c *PluginTrustKeyClient) CreateBulk(builders ...*PluginTrustKeyCreate) *PluginTrustKeyCreateBulk {
+	return &PluginTrustKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PluginTrustKeyClient) MapCreateBulk(slice any, setFunc func(*PluginTrustKeyCreate, int)) *PluginTrustKeyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PluginTrustKeyCreateBulk{err: fmt.Errorf("calling to PluginTrustKeyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PluginTrustKeyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PluginTrustKeyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PluginTrustKey.
+func (c *PluginTrustKeyClient) Update() *PluginTrustKeyUpdate {
+	mutation := newPluginTrustKeyMutation(c.config, OpUpdate)
+	return &PluginTrustKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PluginTrustKeyClient) UpdateOne(_m *PluginTrustKey) *PluginTrustKeyUpdateOne {
+	mutation := newPluginTrustKeyMutation(c.config, OpUpdateOne, withPluginTrustKey(_m))
+	return &PluginTrustKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PluginTrustKeyClient) UpdateOneID(id string) *PluginTrustKeyUpdateOne {
+	mutation := newPluginTrustKeyMutation(c.config, OpUpdateOne, withPluginTrustKeyID(id))
+	return &PluginTrustKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PluginTrustKey.
+func (c *PluginTrustKeyClient) Delete() *PluginTrustKeyDelete {
+	mutation := newPluginTrustKeyMutation(c.config, OpDelete)
+	return &PluginTrustKeyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PluginTrustKeyClient) DeleteOne(_m *PluginTrustKey) *PluginTrustKeyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PluginTrustKeyClient) DeleteOneID(id string) *PluginTrustKeyDeleteOne {
+	builder := c.Delete().Where(plugintrustkey.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PluginTrustKeyDeleteOne{builder}
+}
+
+// Query returns a query builder for PluginTrustKey.
+func (c *PluginTrustKeyClient) Query() *PluginTrustKeyQuery {
+	return &PluginTrustKeyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePluginTrustKey},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PluginTrustKey entity by its id.
+func (c *PluginTrustKeyClient) Get(ctx context.Context, id string) (*PluginTrustKey, error) {
+	return c.Query().Where(plugintrustkey.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PluginTrustKeyClient) GetX(ctx context.Context, id string) *PluginTrustKey {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PluginTrustKeyClient) Hooks() []Hook {
+	return c.hooks.PluginTrustKey
+}
+
+// Interceptors returns the client interceptors.
+func (c *PluginTrustKeyClient) Interceptors() []Interceptor {
+	return c.inters.PluginTrustKey
+}
+
+func (c *PluginTrustKeyClient) mutate(ctx context.Context, m *PluginTrustKeyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PluginTrustKeyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PluginTrustKeyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PluginTrustKeyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PluginTrustKeyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PluginTrustKey mutation op: %q", m.Op())
+	}
+}
+
 // ProfileScoreClient is a client for the ProfileScore schema.
 type ProfileScoreClient struct {
 	config
@@ -16079,13 +16520,13 @@ type (
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
 		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
-		PendingGrab, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Hook
+		PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile,
+		QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -16100,13 +16541,14 @@ type (
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
 		NotificationJobFailure, NotificationSubscription, NotificationTarget,
 		OIDCProvider, Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch,
-		PendingGrab, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Interceptor
+		PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile,
+		QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild,
+		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest,
+		WatcherNode []ent.Interceptor
 	}
 )
 
