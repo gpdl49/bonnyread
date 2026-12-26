@@ -1,12 +1,9 @@
 package plugins
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"sync"
 	"time"
@@ -214,96 +211,4 @@ func callParseRelease(_ context.Context, _ *hostEnv, request []byte) (any, error
 		return release, nil
 	}
 	return nil, errors.New("kind must be tv or movie")
-}
-
-type archiveRequest struct {
-	Data []byte `json:"data"`
-	Name string `json:"name"`
-}
-
-type archiveEntry struct {
-	Name string `json:"name"`
-	Size uint64 `json:"size"`
-	Dir  bool   `json:"dir"`
-}
-
-func (e *hostEnv) openArchive(request []byte) (*zip.Reader, archiveRequest, error) {
-	var req archiveRequest
-	if !e.caps().Archives {
-		return nil, req, notGranted("archive", "capability archives")
-	}
-	if err := decode(request, &req); err != nil {
-		return nil, req, err
-	}
-	if !bytes.HasPrefix(req.Data, []byte("PK\x03\x04")) && !bytes.HasPrefix(req.Data, []byte("PK\x05\x06")) {
-		// RAR and 7z readers are not wired yet (PLT-147); refuse clearly.
-		return nil, req, errors.New("unsupported archive format: only zip is supported")
-	}
-	r, err := zip.NewReader(bytes.NewReader(req.Data), int64(len(req.Data)))
-	if err != nil {
-		return nil, req, fmt.Errorf("invalid zip: %w", err)
-	}
-	maxBytes, maxEntries := e.archiveLimits()
-	if len(r.File) > maxEntries {
-		return nil, req, fmt.Errorf("archive has more than %d entries", maxEntries)
-	}
-	var total uint64
-	for _, f := range r.File {
-		total += f.UncompressedSize64
-	}
-	if total > uint64(maxBytes) {
-		return nil, req, fmt.Errorf("archive expands beyond %d bytes", maxBytes)
-	}
-	return r, req, nil
-}
-
-func (e *hostEnv) archiveLimits() (int64, int) {
-	maxBytes, maxEntries := e.Archives.MaxBytes, e.Archives.MaxEntries
-	if maxBytes <= 0 {
-		maxBytes = defaultArchiveMax
-	}
-	if maxEntries <= 0 {
-		maxEntries = defaultArchiveN
-	}
-	return maxBytes, maxEntries
-}
-
-func callArchiveList(_ context.Context, e *hostEnv, request []byte) (any, error) {
-	r, _, err := e.openArchive(request)
-	if err != nil {
-		return nil, err
-	}
-	entries := make([]archiveEntry, 0, len(r.File))
-	for _, f := range r.File {
-		entries = append(entries, archiveEntry{Name: f.Name, Size: f.UncompressedSize64, Dir: f.FileInfo().IsDir()})
-	}
-	return map[string]any{"entries": entries}, nil
-}
-
-func callArchiveRead(_ context.Context, e *hostEnv, request []byte) (any, error) {
-	r, req, err := e.openArchive(request)
-	if err != nil {
-		return nil, err
-	}
-	maxBytes, _ := e.archiveLimits()
-	for _, f := range r.File {
-		if f.Name != req.Name || f.FileInfo().IsDir() {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, fmt.Errorf("open entry: %w", err)
-		}
-		// The declared size can lie; bound the actual stream too.
-		data, err := io.ReadAll(io.LimitReader(rc, maxBytes+1))
-		_ = rc.Close()
-		if err != nil {
-			return nil, fmt.Errorf("read entry: %w", err)
-		}
-		if int64(len(data)) > maxBytes {
-			return nil, fmt.Errorf("entry expands beyond %d bytes", maxBytes)
-		}
-		return map[string][]byte{"data": data}, nil
-	}
-	return nil, fmt.Errorf("entry %q not found", req.Name)
 }

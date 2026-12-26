@@ -88,7 +88,7 @@ The SDK wraps every host function of import module `bonny` (PLT-147):
 `HTTPDo`, `CaptchaSolve`, `KVGet`/`KVPut`/`KVDelete`, `CacheGet`/`CacheSet`,
 `Settings`, `SessionGet`/`SessionSet` (indexer plug-ins), `Log`,
 `RegexFind`/`RegexReplace`, `HTMLSelect`, `ParseRelease`,
-`ArchiveList`/`ArchiveRead` and `Now`. The host checks every call against the
+`ArchiveList`/`ArchiveRead` (zip, RAR and 7z) and `Now`. The host checks every call against the
 plug-in's approved grants. A refused grant, an unconfigured service or a
 failed operation returns a `*HostError`, and the instance stays usable. Use
 the host functions for compute-heavy work such as regex loops and HTML
