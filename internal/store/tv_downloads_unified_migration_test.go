@@ -8,7 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 )
 
-const tvDownloadsUnifiedVersion = "20261228031500"
+const tvDownloadsUnifiedVersion = "20261228120000"
 
 // Upgrading from the previous schema moves every TV download onto downloads
 // with one target in its episode's slot, keeps its journal and provenance,
