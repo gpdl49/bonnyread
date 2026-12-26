@@ -46,6 +46,8 @@ var tvCatalogOpenAPIFields = map[string]string{
 	"#/components/schemas/TVSeriesDetails":   "series",
 	"#/components/schemas/TVSeason":          "episodes",
 	"#/components/schemas/TVWantedEpisode":   "episode",
+	// A missing TV file names the episodes it held (IMP-080).
+	"#/components/schemas/MissingFile": "episodes",
 }
 
 func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
@@ -86,6 +88,8 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/WantedItem/properties/itemKind/enum":  true,
 	// Backlog rules search the same wanted rows of every media kind.
 	"#/components/schemas/BacklogRuleInput/properties/mediaKind/enum": true,
+	// Library scans and missing files cover TV roots (IMP-079, IMP-080).
+	"#/components/schemas/LibraryMediaKind/enum": true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {
