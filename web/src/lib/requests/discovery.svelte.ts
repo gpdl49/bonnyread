@@ -2,7 +2,6 @@ import { APIError, type Schema } from '$lib/api';
 import {
   createRequestAPI,
   requestProblem,
-  tvRequestSlotId,
   type MovieDiscoveryResult,
   type TVDiscoveryResult,
   type TVRequestTarget
@@ -77,7 +76,8 @@ export class TVDiscovery {
     }
   }
 
-  async check(result: TVDiscoveryResult) {
+  /** Resolves a result to a catalog request target in one TV slot. */
+  async check(result: TVDiscoveryResult, slotId: string) {
     if (!this.enabled) return;
     const run = ++this.sequence;
     this.busy = `check:${result.tmdbId}`;
@@ -86,7 +86,7 @@ export class TVDiscovery {
     this.chosen = result;
     try {
       const { data, error, response } = await this.api.GET('/api/v1/discover/tv/{tmdbId}/request-target', {
-        params: { path: { tmdbId: result.tmdbId }, query: { slotId: tvRequestSlotId } }, signal: this.requests.signal
+        params: { path: { tmdbId: result.tmdbId }, query: { slotId } }, signal: this.requests.signal
       });
       if (run !== this.sequence) return;
       if (!response.ok || !data) throw new APIError(response.status, error as Schema['Problem'] | undefined);

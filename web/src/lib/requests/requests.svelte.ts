@@ -4,7 +4,6 @@ import {
   createRequestAPI,
   noRequestAccess,
   requestProblem,
-  tvRequestSlotId,
   type ExternalTarget,
   type KindQuota,
   type RequestAccess,
@@ -40,7 +39,7 @@ export type TVRequestDraft = {
 export type ExternalRequestOptions = {
   includeSpecials?: boolean;
   searchOnFulfil: boolean;
-  /** The slot of a movie request, from movieSlots. */
+  /** The slot of the request, from movieSlots or tvSlots; a TV request defaults to tvSlot. */
   slotId?: string;
 };
 
@@ -56,6 +55,10 @@ export class RequestBook {
   movieQuota = $state<KindQuota>();
   /** The slots this principal may request movies in, default first; undefined until loaded. */
   movieSlots = $state<RequestSlot[]>();
+  /** The slots this principal may request TV in, default first; undefined until loaded. */
+  tvSlots = $state<RequestSlot[]>();
+  /** The TV slot chosen in a picker; tvSlot falls back to the first requestable one. */
+  chosenTVSlot = $state('');
   /** Titles of targets requested here, keyed by catalog ID, so the list can name them. */
   names = $state<Record<string, string>>({});
   quotaLoaded = $state(false);
@@ -102,7 +105,7 @@ export class RequestBook {
   }
 
   async refreshAll() {
-    await Promise.all([this.loadQuota(), this.list()]);
+    await Promise.all([this.loadQuota(), this.list(), this.loadSlots('tv')]);
   }
 
   async loadQuota() {
@@ -117,16 +120,22 @@ export class RequestBook {
     }
   }
 
-  /** Loads the slots this principal may request movies in (listMyRequestSlots). */
-  async loadMovieSlots() {
-    if (!this.access.discoverMovies) return;
+  /** The TV slot new TV requests use: the chosen one if requestable, else the first (the default when requestable). */
+  get tvSlot(): RequestSlot | undefined {
+    return this.tvSlots?.find(({ id }) => id === this.chosenTVSlot) ?? this.tvSlots?.[0];
+  }
+
+  /** Loads the slots this principal may request a media kind in (listMyRequestSlots). */
+  async loadSlots(kind: 'movie' | 'tv') {
+    if (kind === 'movie' ? !this.access.discoverMovies : !this.access.create) return;
     try {
       const { data } = await settle(this.api.GET('/api/v1/users/me/request-slots/{kind}', {
-        params: { path: { kind: 'movie' } }, signal: this.requests.signal
+        params: { path: { kind } }, signal: this.requests.signal
       }));
-      this.movieSlots = data.items;
+      if (kind === 'movie') this.movieSlots = data.items;
+      else this.tvSlots = data.items;
     } catch (cause) {
-      this.fail(cause, 'Could not load the slots you can request movies in.');
+      this.fail(cause, `Could not load the slots you can request ${kind === 'movie' ? 'movies' : 'TV series'} in.`);
     }
   }
 
@@ -226,14 +235,15 @@ export class RequestBook {
   }
 
   async create(draft: TVRequestDraft) {
-    if (!this.access.create || this.busy) return undefined;
+    const slot = this.tvSlot;
+    if (!this.access.create || this.busy || !slot) return undefined;
     this.busy = 'create';
     this.error = '';
     this.notice = '';
     this.overlap = [];
     const body: RequestSchema['CreateUserRequest'] = {
       target: draft.seasonIds.length ? { entityId: draft.seriesId, childEntityIds: draft.seasonIds } : { entityId: draft.seriesId },
-      slotId: tvRequestSlotId,
+      slotId: slot.id,
       includeSpecials: draft.seasonIds.length ? false : draft.includeSpecials,
       preset: 'all',
       searchOnFulfil: draft.searchOnFulfil
@@ -260,16 +270,17 @@ export class RequestBook {
    */
   async createExternal(target: ExternalTarget, title: string, options: ExternalRequestOptions) {
     if (!this.access.create || this.busy) return undefined;
-    if (target.mediaKind === 'movie' && !options.slotId) return { ok: false, message: 'Choose a slot for the movie.' };
+    const slotId = options.slotId ?? (target.mediaKind === 'tv' ? this.tvSlot?.id : undefined);
+    if (!slotId) return { ok: false, message: `Choose a slot for the ${target.mediaKind === 'movie' ? 'movie' : 'series'}.` };
     const action = `create:${target.provider}:${target.mediaKind}:${target.id}`;
     this.busy = action;
     this.error = '';
     this.notice = '';
     this.overlap = [];
     const body: RequestSchema['CreateUserRequest'] = target.mediaKind === 'movie'
-      ? { target, slotId: options.slotId!, searchOnFulfil: options.searchOnFulfil }
+      ? { target, slotId, searchOnFulfil: options.searchOnFulfil }
       : {
-          target, slotId: tvRequestSlotId, preset: 'all',
+          target, slotId, preset: 'all',
           includeSpecials: options.includeSpecials ?? false, searchOnFulfil: options.searchOnFulfil
         };
     try {

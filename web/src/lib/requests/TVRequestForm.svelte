@@ -1,5 +1,6 @@
 <script lang="ts">
   import RequestList from './RequestList.svelte';
+  import TVSlotPicker from './TVSlotPicker.svelte';
   import type { RequestBook } from './requests.svelte';
   import { activeStatuses, quotaSummary, targetEntity, targetSeasons, type UserRequest } from './requests';
 
@@ -12,9 +13,11 @@
     seasons: readonly { id: string; number: number; title: string }[];
   };
 
-  let { book, details, feedback = true }: {
+  let { book, details, feedback = true, fixedSlot = false }: {
     book: RequestBook;
     details: RequestableSeries;
+    /** The slot was chosen before this form opened (a discovery check), so it is only named here. */
+    fixedSlot?: boolean;
     /** Show the book's error and notice here; off when the page shows them. */
     feedback?: boolean;
   } = $props();
@@ -85,6 +88,7 @@
   <header class="panel-head"><h2 id="tv-request-title">Request {details.series.title}</h2></header>
   {#if book.access.create}
     <form class="lookup" onsubmit={submit}>
+      <TVSlotPicker {book} fixed={fixedSlot} />
       <fieldset>
         <legend>What to request</legend>
         <label><input type="radio" name="tv-request-scope" value="series" bind:group={scope} /> Whole series</label>
@@ -121,7 +125,7 @@
         <p class="empty" role="alert">You already have an active request covering some of these seasons.</p>
       {/if}
       <div class="field-row">
-        <button class="button primary" disabled={book.busy !== '' || !units}>
+        <button class="button primary" disabled={book.busy !== '' || !units || !book.tvSlot}>
           {book.busy === 'create' ? 'Submitting…' : 'Submit request'}
         </button>
       </div>

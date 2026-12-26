@@ -75,7 +75,7 @@ export async function discoverRequestSupport(base: string, signal?: AbortSignal)
 }
 
 export type RequestAccess = {
-  /** Submit a TV request. Needs create, plus get so the new request's ETag can be refreshed. */
+  /** Submit a TV request in one of the principal's requestable slots. Needs create, plus get so the new request's ETag can be refreshed. */
   create: boolean;
   /** List the principal's own requests. */
   list: boolean;
@@ -130,7 +130,7 @@ export function requestAccess(support: RequestSupport | undefined, principal: Sc
   const has = (operation: RequestOperation) => support.operations.has(operation);
   const read = can(principal, 'request:read');
   return {
-    create: has('createUserRequest') && can(principal, 'request:create'),
+    create: has('createUserRequest') && has('listMyRequestSlots') && can(principal, 'request:create'),
     list: has('listUserRequests') && read,
     refresh: has('getUserRequest') && read,
     withdraw: has('withdrawUserRequest') && has('getUserRequest') && read && can(principal, 'request:update'),
@@ -153,9 +153,6 @@ export function createRequestAPI(base: string) {
   client.use(reachability);
   return client;
 }
-
-/** The built-in TV slot that the first implementation marks as the default for requests (DOM-041). */
-export const tvRequestSlotId = 'tv-hd';
 
 function newKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');

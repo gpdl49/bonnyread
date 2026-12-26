@@ -45,7 +45,7 @@
         policy.support = support;
         policy.principal = principal;
         checked = true;
-        await Promise.all([book.refreshAll(), book.loadMovieSlots(), queue.list(), policy.load()]);
+        await Promise.all([book.refreshAll(), book.loadSlots('movie'), queue.list(), policy.load()]);
       } catch (cause) {
         if (!signal.signal.aborted) loadError = describe(cause);
         checked = true;

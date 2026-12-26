@@ -210,6 +210,6 @@ test.describe('TV requests against the contract fake', () => {
     // The fake advertises no discovery operations, so the page offers no TMDb search.
     await expect(region(page, 'Find TV series to request')).toHaveCount(0);
     await expectAccessible(page, 'My requests');
-    expect(fake.calls.every((call) => /^(GET|POST) \/api\/v1\/(requests|users\/me\/quota)/.test(call))).toBe(true);
+    expect(fake.calls.every((call) => /^(GET|POST) \/api\/v1\/(requests|users\/me\/(quota|request-slots\/tv$))/.test(call))).toBe(true);
   });
 });

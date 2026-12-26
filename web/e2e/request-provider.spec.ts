@@ -23,13 +23,19 @@ test('a series outside the library and a movie are requested by TMDb id', async 
   const tv = region(page, 'Find TV series to request');
   await tv.getByLabel('Series title').fill('Harbor');
   await tv.getByRole('button', { name: 'Search TMDb' }).click();
+  // The TV slot also comes from the principal's requestable slots; the check answers for the chosen one.
+  const tvSlot = tv.getByLabel('TV slot');
+  await expect(tvSlot).toHaveValue('tv-hd');
+  await tvSlot.selectOption('tv-uhd');
   await tv.getByRole('button', { name: 'Check Harbor Signal (2024)' }).click();
+  expect(fake.calls).toContain('GET /api/v1/discover/tv/8101/request-target');
   const series = region(page, 'Request Harbor Signal (2024)');
+  await expect(series.getByText('TV slot: UHD · needs approval')).toBeVisible();
   await series.getByLabel('Include specials').check();
   await series.getByRole('button', { name: 'Submit request' }).click();
   await expect(series.getByRole('status')).toHaveText('Request submitted for approval.');
   expect(fake.createBodies[0]).toEqual({
-    target: { provider: 'tmdb', id: '8101', mediaKind: 'tv' }, slotId: 'tv-hd', preset: 'all', includeSpecials: true, searchOnFulfil: false
+    target: { provider: 'tmdb', id: '8101', mediaKind: 'tv' }, slotId: 'tv-uhd', preset: 'all', includeSpecials: true, searchOnFulfil: false
   });
   await expect(mine.getByRole('listitem').filter({ hasText: 'Harbor Signal (2024)' })).toBeVisible();
 
