@@ -18,10 +18,31 @@ import (
 
 // bootstrapLegacyMovieRoot stands in for one start of a build before the
 // legacy movie drop on a database from before root folders and profiles:
-// it migrates db up to movieItemIDsVersion and does what that build's
+// it migrates db up to the migration before dropLegacyMoviesVersion and does what that build's
 // start-up did, a default movie root that owns the root-less first-live
 // files, and a movie quality profile. Then the drop's catch-up projection
 // can place every seeded movie.
+// legacyDropPredecessor returns the migration right before
+// dropLegacyMoviesVersion.
+func legacyDropPredecessor(t *testing.T, engine string) string {
+	t.Helper()
+	dir, err := catalogMigrationDir(engine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := dir.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var previous string
+	for _, file := range files {
+		if file.Version() < dropLegacyMoviesVersion {
+			previous = file.Version()
+		}
+	}
+	return previous
+}
+
 func bootstrapLegacyMovieRoot(t *testing.T, db *sql.DB, postgres bool) {
 	t.Helper()
 	ctx := t.Context()
@@ -33,8 +54,10 @@ func bootstrapLegacyMovieRoot(t *testing.T, db *sql.DB, postgres bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(revisions, func(r recordedRevision) bool { return r.Version == movieItemIDsVersion }) {
-		if err := migrateCatalogDialect(ctx, db, engine, movieItemIDsVersion); err != nil {
+	// Stop right before the drop, so it is the only pending migration.
+	previous := legacyDropPredecessor(t, engine)
+	if !slices.ContainsFunc(revisions, func(r recordedRevision) bool { return r.Version == previous }) {
+		if err := migrateCatalogDialect(ctx, db, engine, previous); err != nil {
 			t.Fatal(err)
 		}
 	}

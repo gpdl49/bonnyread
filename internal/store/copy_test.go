@@ -7,6 +7,7 @@ import (
 
 	"ariga.io/atlas/sql/migrate"
 	atlassqlite "ariga.io/atlas/sql/sqlite"
+	"entgo.io/ent/dialect"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/storage"
@@ -89,7 +90,7 @@ func TestCopyUpgradesAnOlderSQLiteSnapshot(t *testing.T) {
 	defer readOriginal.Close()
 	version, err := backup.CurrentSchemaVersion(ctx, readOriginal)
 	// The source keeps the version it had: that of the build before the drop.
-	if err != nil || version != movieItemIDsVersion {
+	if err != nil || version != legacyDropPredecessor(t, dialect.SQLite) {
 		t.Fatalf("source schema changed: %s (%v)", version, err)
 	}
 }
