@@ -1,0 +1,21 @@
+{
+  "status": 0,
+  "data": [
+    {
+      "id": 501, "hash": "0123456789ABCDEF0123456789ABCDEF01234567", "name": "Example.Film.2019.1080p.BluRay.DTS.x264-GRP",
+      "size": 9000000000, "utadded": 1766000000, "seeders": 40, "leechers": 2, "times_completed": 120,
+      "freeleech": "yes", "type_category": 1, "type_medium": 3, "type_origin": 1, "type_exclusive": 1,
+      "imdb": {"id": 1234567}, "tvdb": null
+    },
+    {
+      "id": 502, "hash": "", "name": "Example.Show.S01E02.720p.HDTV.x264-GRP",
+      "size": 1200000000, "utadded": 1765990000, "seeders": 3, "leechers": 0, "times_completed": 7,
+      "freeleech": "no", "type_category": 2, "type_medium": 4, "type_origin": 0, "type_exclusive": 0,
+      "imdb": null, "tvdb": {"id": 9876}
+    },
+    {
+      "id": 503, "hash": "", "name": "Concert.2020.1080p", "size": 1, "utadded": 1765980000,
+      "seeders": 0, "leechers": 0, "times_completed": 0, "freeleech": "no", "type_category": 4
+    }
+  ]
+}

@@ -5,11 +5,15 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/native"
+	"github.com/gpdl49/bonnyread/internal/acquisition/native/animebytes"
+	"github.com/gpdl49/bonnyread/internal/acquisition/native/beyondhd"
 	"github.com/gpdl49/bonnyread/internal/acquisition/native/btn"
+	"github.com/gpdl49/bonnyread/internal/acquisition/native/filelist"
+	"github.com/gpdl49/bonnyread/internal/acquisition/native/hdbits"
 	"github.com/gpdl49/bonnyread/internal/acquisition/native/ptp"
 )
 
-var all = []*native.Driver{&btn.Driver, &ptp.Driver}
+var all = []*native.Driver{&btn.Driver, &ptp.Driver, &hdbits.Driver, &beyondhd.Driver, &animebytes.Driver, &filelist.Driver}
 
 // All returns the native drivers sorted by id.
 func All() []*native.Driver {

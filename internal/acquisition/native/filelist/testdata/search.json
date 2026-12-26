@@ -1,0 +1,53 @@
+[
+  {
+    "id": 3001,
+    "name": "Example.Film.2019.1080p.BluRay.x264-GRP",
+    "imdb": "tt1234567",
+    "freeleech": 1,
+    "doubleup": 1,
+    "upload_date": "2025-06-01 12:30:00",
+    "download_link": "{{server}}/download.php?id=3001&passkey=PASSKEY",
+    "size": 12000000000,
+    "internal": 1,
+    "moderated": 1,
+    "category": "Filme HD",
+    "seeders": 50,
+    "leechers": 3,
+    "times_completed": 200,
+    "small_description": "Drama"
+  },
+  {
+    "id": 3002,
+    "name": "Example.Show.S01E02.2160p.WEB-DL-GRP",
+    "imdb": null,
+    "freeleech": 0,
+    "doubleup": 0,
+    "upload_date": "2025-05-01 08:00:00",
+    "download_link": "{{server}}/download.php?id=3002&passkey=PASSKEY",
+    "size": 4000000000,
+    "internal": 0,
+    "moderated": 0,
+    "category": "Seriale 4K",
+    "seeders": 4,
+    "leechers": 0,
+    "times_completed": 3,
+    "small_description": ""
+  },
+  {
+    "id": 3003,
+    "name": "Example.Album-GRP",
+    "imdb": null,
+    "freeleech": 0,
+    "doubleup": 0,
+    "upload_date": "2025-04-01 08:00:00",
+    "download_link": "{{server}}/download.php?id=3003&passkey=PASSKEY",
+    "size": 100,
+    "internal": 0,
+    "moderated": 0,
+    "category": "Audio",
+    "seeders": 1,
+    "leechers": 0,
+    "times_completed": 0,
+    "small_description": ""
+  }
+]

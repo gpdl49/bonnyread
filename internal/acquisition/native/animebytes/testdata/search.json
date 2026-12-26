@@ -1,0 +1,55 @@
+{
+  "Matches": 2,
+  "Limit": 100,
+  "Results": "1-2",
+  "Groups": [
+    {
+      "ID": 100,
+      "CategoryName": "Anime",
+      "FullName": "Example Series - TV Series [2020]",
+      "GroupName": "TV Series",
+      "SeriesName": "Example Series",
+      "Year": "2020",
+      "Torrents": [
+        {
+          "ID": 2001,
+          "EditionData": {"EditionTitle": ""},
+          "RawDownMultiplier": 0,
+          "RawUpMultiplier": 2,
+          "Link": "{{server}}/torrent/2001/download/PASSKEY",
+          "Property": "Blu-ray | MKV | h264 | 1080p | FLAC 2.0 | Softsubs (Group)",
+          "Snatched": 40,
+          "Seeders": 10,
+          "Leechers": 2,
+          "Size": 9000000000,
+          "FileCount": 12,
+          "UploadTime": "2025-06-01 12:30:00"
+        }
+      ]
+    },
+    {
+      "ID": 101,
+      "CategoryName": "Anime",
+      "FullName": "Example Feature - Movie [2019]",
+      "GroupName": "Movie",
+      "SeriesName": "Example Feature",
+      "Year": 2019,
+      "Torrents": [
+        {
+          "ID": 2002,
+          "EditionData": {"EditionTitle": ""},
+          "RawDownMultiplier": 1,
+          "RawUpMultiplier": 1,
+          "Link": "{{server}}/torrent/2002/download/PASSKEY",
+          "Property": "Web | MKV | h265 | 2160p | AAC 2.0 | Softsubs (Group)",
+          "Snatched": 3,
+          "Seeders": 4,
+          "Leechers": 0,
+          "Size": 4000000000,
+          "FileCount": 1,
+          "UploadTime": "2025-05-01 08:00:00"
+        }
+      ]
+    }
+  ]
+}
