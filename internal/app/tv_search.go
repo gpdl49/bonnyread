@@ -123,9 +123,13 @@ func (app *App) createTVEpisodeSearch(ctx context.Context, tx *store.Tx, slot *e
 		}
 		return httpapi.Reply{}, err
 	}
+	requester := httpapi.RequestMetaFrom(ctx).Principal.UserID
 	_, err = app.enqueue(ctx, tx, workArgs{Action: tvSearchAction, Target: search.ID, Owner: app.server.OwnerName,
-		Requester: httpapi.RequestMetaFrom(ctx).Principal.UserID}, 0)
+		Requester: requester}, 0)
 	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if err := recordUserSearch(ctx, tx, slot.ItemID, []string{slot.SlotDefinitionID}, search.ID, requester, app.clock()); err != nil {
 		return httpapi.Reply{}, err
 	}
 	return response(http.StatusAccepted, map[string]string{"searchId": search.ID})

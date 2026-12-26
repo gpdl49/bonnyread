@@ -32,6 +32,7 @@ type Call struct {
 	SettingsSource gen.SettingsSource
 	MetadataID     string
 	MetadataQuery  string
+	SearchOnAdd    bool
 	SeriesID       string
 	EpisodeID      string
 	SeasonID       string

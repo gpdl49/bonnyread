@@ -4645,6 +4645,8 @@ export interface components {
         };
         MonitorMovie: {
             metadataId: string;
+            /** @description Queue a search for the movie's slots in the `added` lane once it is monitored. Omitted means false. */
+            searchOnAdd?: boolean;
         };
         AddTVSeries: {
             metadataId: string;

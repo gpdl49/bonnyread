@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
@@ -24,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -270,14 +269,8 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 	if err != nil || !wanted {
 		return err
 	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		return err
-	}
-	if err := tx.Catalog.Search.Create().SetID(id.String()).SetItemID(movieID).Exec(ctx); err != nil {
-		return err
-	}
-	_, err = app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: movieID, Target: id.String(), Owner: app.server.OwnerName, Automatic: true}, 0)
+	// The redownload lane of the search queue throttles it (DLD-092, DLD-111).
+	_, err = app.queueItemSearch(ctx, tx, movieID, searchintent.LaneRedownload, "redownload", nil)
 	return err
 }
 

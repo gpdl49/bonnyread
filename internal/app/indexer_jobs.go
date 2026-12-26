@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -312,41 +311,9 @@ type indexerAutomaticWorker struct {
 	app *App
 }
 
-func (w *indexerAutomaticWorker) Work(ctx context.Context, job *river.Job[indexerAutomaticArgs]) error {
-	fence, err := w.app.store.Claim(ctx, "indexer:automatic-search", job.JobRow)
-	if err != nil {
-		return err
-	}
-	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
-		enabled, err := tx.Catalog.Indexer.Query().Where(indexer.EnableAutoSearchEQ(true)).Exist(ctx)
-		if err != nil || !enabled {
-			return err
-		}
-		movies, err := store.MonitoredMovies(ctx, tx.Catalog)
-		if err != nil {
-			return err
-		}
-		for _, movie := range movies {
-			wanted, err := automaticWanted(ctx, tx.Catalog, movie)
-			if err != nil {
-				return err
-			}
-			if !wanted {
-				continue
-			}
-			id, err := uuid.NewV7()
-			if err != nil {
-				return err
-			}
-			if err := tx.Catalog.Search.Create().SetID(id.String()).SetItemID(movie.ID).Exec(ctx); err != nil {
-				return err
-			}
-			_, err = w.app.enqueue(ctx, tx, workArgs{Action: "search", ItemID: movie.ID, Target: id.String(),
-				Owner: w.app.server.OwnerName, Automatic: true}, 0)
-			if err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+// Work completes a job left from before the backlog rules replaced the
+// 15-minute automatic search (DLD-113): the search queue now decides when a
+// movie is searched.
+func (w *indexerAutomaticWorker) Work(context.Context, *river.Job[indexerAutomaticArgs]) error {
+	return nil
 }

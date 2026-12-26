@@ -20,7 +20,9 @@ import (
 // Schedule keys of the platform scheduler (PLT-046).
 const (
 	housekeepingScheduleKey = "system:housekeeping"
-	rssJitterPct            = 20
+	// retiredAutomaticScheduleKey was the 15-minute automatic movie search.
+	retiredAutomaticScheduleKey = "system:indexer.automatic"
+	rssJitterPct                = 20
 )
 
 func rssScheduleKey(indexerID string) string { return "rss:indexer:" + indexerID }
@@ -99,7 +101,6 @@ func (app *App) systemSchedules() []schedule.Def {
 			SpecKind: schedule.Cron, Spec: "15 4 * * *", TZ: "UTC", Overlap: schedule.Skip},
 		interval("system:notify.alerts", notify.AlertsKind, nil, time.Minute, true),
 		interval("system:indexer.dispatch", indexerDispatchArgs{}.Kind(), nil, time.Minute, true),
-		interval("system:indexer.automatic", indexerAutomaticArgs{}.Kind(), nil, 15*time.Minute, false),
 		interval("system:tv.import_recovery", tvImportRecoveryArgs{}.Kind(), nil, time.Minute, true),
 		interval("system:library.scan", scanArgs{}.Kind(),
 			scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, scanScheduleInterval, false),
@@ -199,6 +200,20 @@ func (app *App) setupSchedules(ctx context.Context) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := app.syncDownloadClientPoll(ctx, tx); err != nil {
 			return err
+		}
+		// The backlog rules replace the 15-minute automatic movie search
+		// (DLD-113); its schedule is removed and each enabled rule has one.
+		if err := s.Delete(ctx, tx, retiredAutomaticScheduleKey); err != nil {
+			return err
+		}
+		rules, err := tx.Catalog.BacklogRule.Query().All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, rule := range rules {
+			if err := app.backlogRuleChanged(ctx, tx, rule); err != nil {
+				return err
+			}
 		}
 		rows, err := tx.Catalog.Indexer.Query().All(ctx)
 		if err != nil {

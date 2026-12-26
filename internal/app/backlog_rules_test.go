@@ -96,7 +96,10 @@ func checkBacklogRulesAPI(t *testing.T, database store.DatabaseConfig) {
 	}
 	w = h.send(http.MethodGet, "/api/v1/backlog-rules", "", owner)
 	h.expect(w, http.StatusOK, "")
-	if got := decode[gen.BacklogRuleList](t, w).Items; len(got) != 1 || got[0].Filter == nil || *got[0].Filter.Field != "series_title" {
+	// The default rule ships with the schema (DLD-117); the created rule
+	// follows it.
+	if got := decode[gen.BacklogRuleList](t, w).Items; len(got) != 2 || got[0].Name != "Wanted items" || got[0].MediaKind != nil ||
+		got[1].Filter == nil || *got[1].Filter.Field != "series_title" {
 		t.Fatalf("list = %+v", got)
 	}
 	w = h.send(http.MethodGet, ruleURL, "", owner)
@@ -167,8 +170,12 @@ func checkBacklogScheduler(t *testing.T, database store.DatabaseConfig) {
 	dispatch := func() int {
 		t.Helper()
 		var n int
+		budgets, err := h.core.searchBudgets(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := h.core.store.Transact(ctx, func(tx *store.Tx) (err error) {
-			n, err = h.core.dispatchSearchQueue(ctx, tx)
+			n, err = h.core.dispatchSearchQueue(ctx, tx, budgets)
 			return err
 		}); err != nil {
 			t.Fatal(err)

@@ -509,7 +509,7 @@ func TestPopulatedTVSubtitleRequestUpgradeAndCopyAcrossEngines(t *testing.T) {
 // migrationSeededTables mirrors the backup package's list of tables that
 // catalog migrations seed.
 var migrationSeededTables = []string{
-	"quality_profiles", "custom_formats", "custom_format_conditions", "profile_scores", "slot_profiles",
+	"quality_profiles", "custom_formats", "custom_format_conditions", "profile_scores", "slot_profiles", "backlog_rules",
 }
 
 // migrationSeedClockColumns lists the timestamp columns of tables that
