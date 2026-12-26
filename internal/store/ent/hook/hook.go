@@ -513,6 +513,30 @@ func (f IndexerStateFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexerStateMutation", m)
 }
 
+// The IrcChannelFunc type is an adapter to allow the use of ordinary
+// function as IrcChannel mutator.
+type IrcChannelFunc func(context.Context, *ent.IrcChannelMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IrcChannelFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IrcChannelMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IrcChannelMutation", m)
+}
+
+// The IrcNetworkFunc type is an adapter to allow the use of ordinary
+// function as IrcNetwork mutator.
+type IrcNetworkFunc func(context.Context, *ent.IrcNetworkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IrcNetworkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.IrcNetworkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IrcNetworkMutation", m)
+}
+
 // The ItemFunc type is an adapter to allow the use of ordinary
 // function as Item mutator.
 type ItemFunc func(context.Context, *ent.ItemMutation) (ent.Value, error)

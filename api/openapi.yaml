@@ -3065,6 +3065,159 @@ paths:
                 $ref: '#/components/schemas/Indexer'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/indexers/{indexerId}/announce:
+    parameters:
+      - name: indexerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: injectIndexerAnnounce
+      summary: Inject raw IRC announce lines
+      description: |
+        Runs announce lines through the indexer's IRC definition exactly as if they arrived on the
+        channel (ACQ-145): parsing, mappings, templated URLs, release keys, deduplication against
+        RSS and IRC, and the hand-off to evaluation. With dryRun the announces are parsed and
+        returned without being stored or evaluated.
+      x-permission: indexer:execute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IrcAnnounceInject'
+      responses:
+        '200':
+          description: Parsed announces and whether each was new.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IrcAnnounceResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/irc/definitions:
+    get:
+      operationId: listIrcDefinitions
+      summary: List the active IRC announce definitions
+      description: Valid definitions of the autobrr feed's active set, with their channels and settings (ACQ-137) and tracker aliases (ACQ-057).
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: Definitions ordered by id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IrcDefinitionList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/irc/networks:
+    get:
+      operationId: listIrcNetworks
+      summary: List IRC networks
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: Networks ordered by name, with their channels and connection status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IrcNetworkList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createIrcNetwork
+      summary: Add an IRC network
+      x-permission: indexer:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IrcNetworkCreate'
+      responses:
+        '201':
+          description: Network created.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IrcNetwork'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/irc/networks/{networkId}:
+    parameters:
+      - name: networkId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getIrcNetwork
+      summary: Read an IRC network
+      x-permission: indexer:read
+      responses:
+        '200':
+          description: The network, its channels and connection status.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IrcNetwork'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateIrcNetwork
+      summary: Update an IRC network
+      x-permission: indexer:update
+      parameters:
+        - name: If-Match
+          in: header
+          description: The current ETag. Required by the server.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/IrcNetworkUpdate'
+      responses:
+        '200':
+          description: Updated network.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IrcNetwork'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteIrcNetwork
+      summary: Delete an IRC network and its channels
+      x-permission: indexer:delete
+      parameters:
+        - name: If-Match
+          in: header
+          description: The current ETag. Required by the server.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/naming/schemes:
     get:
       operationId: listNamingSchemes
@@ -9470,6 +9623,14 @@ components:
           maxLength: 64
           pattern: ^([0-9a-f]{64})?$
           description: Body sha256 to stay on; empty follows the active set. Use definitionUsed to pin the current body.
+        ircDefinitionId:
+          type: string
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_.-]*$
+          description: autobrr IRC definition identifier. Set means the IRC facet is available (ACQ-003); empty removes it.
+        enableIrc:
+          type: boolean
+          description: Take announces from the indexer's IRC channels.
     IndexerDriver:
       type: string
       enum:
@@ -9617,6 +9778,14 @@ components:
                 type: string
                 maxLength: 4096
               description: Cardigann definition or native driver settings. Values are never returned; see settingsSet.
+            ircSettings:
+              type: object
+              writeOnly: true
+              maxProperties: 32
+              additionalProperties:
+                type: string
+                maxLength: 4096
+              description: Settings of the IRC definition that announce URLs use (for example a passkey). Values are never returned; see ircSettingsSet.
     IndexerUpdate:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -9638,6 +9807,14 @@ components:
                 type: string
                 maxLength: 4096
               description: Cardigann definition or native driver settings. Replaces the stored settings when sent. Values are never returned; see settingsSet.
+            ircSettings:
+              type: object
+              writeOnly: true
+              maxProperties: 32
+              additionalProperties:
+                type: string
+                maxLength: 4096
+              description: IRC definition settings. Replaces the stored IRC settings when sent. Values are never returned; see ircSettingsSet.
     Indexer:
       allOf:
         - $ref: '#/components/schemas/IndexerFields'
@@ -9686,6 +9863,30 @@ components:
               type: string
               readOnly: true
               description: sha256 of the Cardigann body in use.
+            ircSettingsSet:
+              type: array
+              items:
+                type: string
+              description: Names of the stored IRC definition settings, without their values.
+            ircFacet:
+              $ref: '#/components/schemas/IndexerFacet'
+    IndexerFacet:
+      type: object
+      required:
+        - state
+      description: Health of one indexer facet (ACQ-003, ACQ-139).
+      properties:
+        state:
+          type: string
+          description: 'ok, backoff, disabled, auth_failed, definition_error, or for IRC: connecting, disconnected, waiting_invite.'
+        class:
+          type: string
+        lastSuccess:
+          type: string
+          format: date-time
+        failingSince:
+          type: string
+          format: date-time
     IndexerCategory:
       type: object
       required:
@@ -9737,6 +9938,395 @@ components:
         totalCount:
           type: integer
           minimum: 0
+    IrcAuthMechanism:
+      type: string
+      enum:
+        - none
+        - sasl
+        - nickserv
+    IrcChannelInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - indexerId
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+          pattern: ^[#&!+][^\s,\x07]+$
+        indexerId:
+          type: string
+          format: uuid
+        key:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 256
+          description: Channel key. On update, omit to keep the stored key or send null to clear it.
+        announcers:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+          description: Overrides the definition's announcer nicks for this channel (ACQ-137).
+        enabled:
+          type: boolean
+    IrcChannel:
+      type: object
+      required:
+        - name
+        - indexerId
+        - keySet
+        - enabled
+        - state
+      properties:
+        name:
+          type: string
+        indexerId:
+          type: string
+          format: uuid
+        keySet:
+          type: boolean
+        announcers:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+        state:
+          type: string
+          description: joined, joining, waiting_invite, failed, parted, or empty when not connected.
+    IrcNetworkFields:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        server:
+          type: string
+          minLength: 1
+          maxLength: 253
+          pattern: ^[A-Za-z0-9.:\[\]-]+$
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        tls:
+          type: boolean
+        tlsPin:
+          type: string
+          maxLength: 128
+          description: Optional SHA-256 of the server's public key (hex or base64). Certificate verification is never disabled.
+        nick:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: ^[^\s,:!@#&][^\s,:!@]*$
+        authMechanism:
+          $ref: '#/components/schemas/IrcAuthMechanism'
+        authAccount:
+          type: string
+          maxLength: 120
+        bouncerAddr:
+          type: string
+          maxLength: 260
+          description: host:port of a bouncer to connect to instead of the server.
+        botMode:
+          type: boolean
+        enabled:
+          type: boolean
+        proxyId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Outbound proxy for this network; null uses the default egress (ACQ-116).
+    IrcNetworkSecrets:
+      type: object
+      properties:
+        pass:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 256
+          description: Server password. On update, omit to keep or send null to clear.
+        authPassword:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 256
+          description: SASL or NickServ password. On update, omit to keep or send null to clear.
+        inviteCommand:
+          type:
+            - string
+            - 'null'
+          writeOnly: true
+          maxLength: 400
+          description: '"<bot> <message>" sent after identifying, for example to request an invite. On update, omit to keep or send null to clear.'
+    IrcNetworkCreate:
+      allOf:
+        - $ref: '#/components/schemas/IrcNetworkFields'
+        - $ref: '#/components/schemas/IrcNetworkSecrets'
+        - type: object
+          required:
+            - name
+            - server
+            - nick
+          properties:
+            channels:
+              type: array
+              maxItems: 50
+              items:
+                $ref: '#/components/schemas/IrcChannelInput'
+    IrcNetworkUpdate:
+      allOf:
+        - $ref: '#/components/schemas/IrcNetworkFields'
+        - $ref: '#/components/schemas/IrcNetworkSecrets'
+        - type: object
+          properties:
+            channels:
+              type: array
+              maxItems: 50
+              items:
+                $ref: '#/components/schemas/IrcChannelInput'
+              description: Replaces the channel list when sent. A channel keeps its stored key unless key is sent.
+    IrcNetworkStatus:
+      type: object
+      required:
+        - state
+      description: Connection status reported by the node holding the network's lease (ACQ-138, ACQ-139).
+      properties:
+        state:
+          type: string
+          description: connected, connecting, registering, identifying, disconnected, auth_failed, stopped, or empty before the first connection.
+        holderNode:
+          type: string
+        error:
+          type: string
+        since:
+          type: string
+          format: date-time
+    IrcNetwork:
+      allOf:
+        - $ref: '#/components/schemas/IrcNetworkFields'
+        - type: object
+          required:
+            - id
+            - version
+            - name
+            - server
+            - port
+            - tls
+            - nick
+            - authMechanism
+            - enabled
+            - passSet
+            - authPasswordSet
+            - inviteCommandSet
+            - channels
+            - status
+          properties:
+            id:
+              type: string
+              format: uuid
+            version:
+              type: integer
+              minimum: 1
+            passSet:
+              type: boolean
+            authPasswordSet:
+              type: boolean
+            inviteCommandSet:
+              type: boolean
+            channels:
+              type: array
+              items:
+                $ref: '#/components/schemas/IrcChannel'
+            status:
+              $ref: '#/components/schemas/IrcNetworkStatus'
+    IrcNetworkList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IrcNetwork'
+    IrcDefinitionSetting:
+      type: object
+      required:
+        - name
+        - type
+        - required
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        required:
+          type: boolean
+        label:
+          type: string
+        help:
+          type: string
+        default:
+          type: string
+    IrcDefinitionChannel:
+      type: object
+      required:
+        - name
+        - announcers
+      properties:
+        name:
+          type: string
+        announcers:
+          type: array
+          items:
+            type: string
+    IrcDefinition:
+      type: object
+      required:
+        - id
+        - name
+        - network
+        - server
+        - port
+        - tls
+        - channels
+        - settings
+        - networkSettings
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        privacy:
+          type: string
+        urls:
+          type: array
+          items:
+            type: string
+        network:
+          type: string
+        server:
+          type: string
+        port:
+          type: integer
+        tls:
+          type: boolean
+        authMechanism:
+          type: string
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/IrcDefinitionChannel'
+        settings:
+          type: array
+          description: Indexer settings the announce URLs use.
+          items:
+            $ref: '#/components/schemas/IrcDefinitionSetting'
+        networkSettings:
+          type: array
+          description: Network settings (nick, account, invite command) for the IRC network form.
+          items:
+            $ref: '#/components/schemas/IrcDefinitionSetting'
+        cardigannId:
+          type: string
+          description: Linked Cardigann definition id from the tracker alias map.
+        nativeId:
+          type: string
+    IrcDefinitionList:
+      type: object
+      required:
+        - items
+      properties:
+        feedCommit:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IrcDefinition'
+    IrcAnnounceInject:
+      type: object
+      additionalProperties: false
+      required:
+        - lines
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 2048
+        channel:
+          type: string
+          maxLength: 200
+          description: Definition channel to parse with; defaults to the definition's first channel.
+        dryRun:
+          type: boolean
+    IrcAnnounce:
+      type: object
+      required:
+        - title
+        - key
+        - new
+      properties:
+        title:
+          type: string
+        key:
+          type: string
+        torrentId:
+          type: string
+        size:
+          type: integer
+          format: int64
+        category:
+          type: string
+        uploader:
+          type: string
+        announceType:
+          type: string
+        origin:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        downloadFactor:
+          type: number
+        uploadFactor:
+          type: number
+        infoUrl:
+          type: string
+        new:
+          type: boolean
+          description: False when RSS or an earlier announce already saw the release key (ACQ-141). Always false for a dry run.
+    IrcAnnounceResult:
+      type: object
+      required:
+        - announces
+        - incomplete
+      properties:
+        announces:
+          type: array
+          items:
+            $ref: '#/components/schemas/IrcAnnounce'
+        incomplete:
+          type: integer
+          minimum: 0
+          description: Lines or line groups that produced no announce.
     NamingTemplates:
       type: object
       additionalProperties: false

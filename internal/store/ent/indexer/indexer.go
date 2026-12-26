@@ -52,12 +52,20 @@ const (
 	FieldSettings = "settings"
 	// FieldDefinitionPin holds the string denoting the definition_pin field in the database.
 	FieldDefinitionPin = "definition_pin"
+	// FieldIrcDefinitionID holds the string denoting the irc_definition_id field in the database.
+	FieldIrcDefinitionID = "irc_definition_id"
+	// FieldEnableIrc holds the string denoting the enable_irc field in the database.
+	FieldEnableIrc = "enable_irc"
+	// FieldIrcSettings holds the string denoting the irc_settings field in the database.
+	FieldIrcSettings = "irc_settings"
 	// EdgeState holds the string denoting the state edge name in mutations.
 	EdgeState = "state"
 	// EdgeReleases holds the string denoting the releases edge name in mutations.
 	EdgeReleases = "releases"
 	// EdgeSearches holds the string denoting the searches edge name in mutations.
 	EdgeSearches = "searches"
+	// EdgeIrcChannels holds the string denoting the irc_channels edge name in mutations.
+	EdgeIrcChannels = "irc_channels"
 	// Table holds the table name of the indexer in the database.
 	Table = "indexers"
 	// StateTable is the table that holds the state relation/edge.
@@ -81,6 +89,13 @@ const (
 	SearchesInverseTable = "indexer_searches"
 	// SearchesColumn is the table column denoting the searches relation/edge.
 	SearchesColumn = "indexer_id"
+	// IrcChannelsTable is the table that holds the irc_channels relation/edge.
+	IrcChannelsTable = "irc_channels"
+	// IrcChannelsInverseTable is the table name for the IrcChannel entity.
+	// It exists in this package in order to avoid circular dependency with the "ircchannel" package.
+	IrcChannelsInverseTable = "irc_channels"
+	// IrcChannelsColumn is the table column denoting the irc_channels relation/edge.
+	IrcChannelsColumn = "indexer_id"
 )
 
 // Columns holds all SQL columns for indexer fields.
@@ -105,6 +120,9 @@ var Columns = []string{
 	FieldDefinitionID,
 	FieldSettings,
 	FieldDefinitionPin,
+	FieldIrcDefinitionID,
+	FieldEnableIrc,
+	FieldIrcSettings,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -146,6 +164,10 @@ var (
 	DefaultDefinitionID string
 	// DefaultDefinitionPin holds the default value on creation for the "definition_pin" field.
 	DefaultDefinitionPin string
+	// DefaultIrcDefinitionID holds the default value on creation for the "irc_definition_id" field.
+	DefaultIrcDefinitionID string
+	// DefaultEnableIrc holds the default value on creation for the "enable_irc" field.
+	DefaultEnableIrc bool
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -253,6 +275,16 @@ func ByDefinitionPin(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDefinitionPin, opts...).ToFunc()
 }
 
+// ByIrcDefinitionID orders the results by the irc_definition_id field.
+func ByIrcDefinitionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIrcDefinitionID, opts...).ToFunc()
+}
+
+// ByEnableIrc orders the results by the enable_irc field.
+func ByEnableIrc(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEnableIrc, opts...).ToFunc()
+}
+
 // ByStateField orders the results by state field.
 func ByStateField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -287,6 +319,20 @@ func BySearches(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newSearchesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByIrcChannelsCount orders the results by irc_channels count.
+func ByIrcChannelsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newIrcChannelsStep(), opts...)
+	}
+}
+
+// ByIrcChannels orders the results by irc_channels terms.
+func ByIrcChannels(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newIrcChannelsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newStateStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -306,5 +352,12 @@ func newSearchesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SearchesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, SearchesTable, SearchesColumn),
+	)
+}
+func newIrcChannelsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(IrcChannelsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, IrcChannelsTable, IrcChannelsColumn),
 	)
 }

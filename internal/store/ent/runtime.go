@@ -46,6 +46,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -1195,6 +1197,14 @@ func init() {
 	indexerDescDefinitionPin := indexerFields[19].Descriptor()
 	// indexer.DefaultDefinitionPin holds the default value on creation for the definition_pin field.
 	indexer.DefaultDefinitionPin = indexerDescDefinitionPin.Default.(string)
+	// indexerDescIrcDefinitionID is the schema descriptor for irc_definition_id field.
+	indexerDescIrcDefinitionID := indexerFields[20].Descriptor()
+	// indexer.DefaultIrcDefinitionID holds the default value on creation for the irc_definition_id field.
+	indexer.DefaultIrcDefinitionID = indexerDescIrcDefinitionID.Default.(string)
+	// indexerDescEnableIrc is the schema descriptor for enable_irc field.
+	indexerDescEnableIrc := indexerFields[21].Descriptor()
+	// indexer.DefaultEnableIrc holds the default value on creation for the enable_irc field.
+	indexer.DefaultEnableIrc = indexerDescEnableIrc.Default.(bool)
 	// indexerDescID is the schema descriptor for id field.
 	indexerDescID := indexerFields[0].Descriptor()
 	// indexer.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -1253,6 +1263,116 @@ func init() {
 	indexerstateDescDefinitionUsed := indexerstateFields[8].Descriptor()
 	// indexerstate.DefaultDefinitionUsed holds the default value on creation for the definition_used field.
 	indexerstate.DefaultDefinitionUsed = indexerstateDescDefinitionUsed.Default.(string)
+	ircchannelFields := schema.IrcChannel{}.Fields()
+	_ = ircchannelFields
+	// ircchannelDescName is the schema descriptor for name field.
+	ircchannelDescName := ircchannelFields[1].Descriptor()
+	// ircchannel.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	ircchannel.NameValidator = ircchannelDescName.Validators[0].(func(string) error)
+	// ircchannelDescKey is the schema descriptor for key field.
+	ircchannelDescKey := ircchannelFields[2].Descriptor()
+	// ircchannel.DefaultKey holds the default value on creation for the key field.
+	ircchannel.DefaultKey = ircchannelDescKey.Default.(string)
+	// ircchannelDescEnabled is the schema descriptor for enabled field.
+	ircchannelDescEnabled := ircchannelFields[5].Descriptor()
+	// ircchannel.DefaultEnabled holds the default value on creation for the enabled field.
+	ircchannel.DefaultEnabled = ircchannelDescEnabled.Default.(bool)
+	ircnetworkFields := schema.IrcNetwork{}.Fields()
+	_ = ircnetworkFields
+	// ircnetworkDescName is the schema descriptor for name field.
+	ircnetworkDescName := ircnetworkFields[1].Descriptor()
+	// ircnetwork.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	ircnetwork.NameValidator = ircnetworkDescName.Validators[0].(func(string) error)
+	// ircnetworkDescServer is the schema descriptor for server field.
+	ircnetworkDescServer := ircnetworkFields[2].Descriptor()
+	// ircnetwork.ServerValidator is a validator for the "server" field. It is called by the builders before save.
+	ircnetwork.ServerValidator = ircnetworkDescServer.Validators[0].(func(string) error)
+	// ircnetworkDescPort is the schema descriptor for port field.
+	ircnetworkDescPort := ircnetworkFields[3].Descriptor()
+	// ircnetwork.DefaultPort holds the default value on creation for the port field.
+	ircnetwork.DefaultPort = ircnetworkDescPort.Default.(int)
+	// ircnetwork.PortValidator is a validator for the "port" field. It is called by the builders before save.
+	ircnetwork.PortValidator = func() func(int) error {
+		validators := ircnetworkDescPort.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(port int) error {
+			for _, fn := range fns {
+				if err := fn(port); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// ircnetworkDescTLS is the schema descriptor for tls field.
+	ircnetworkDescTLS := ircnetworkFields[4].Descriptor()
+	// ircnetwork.DefaultTLS holds the default value on creation for the tls field.
+	ircnetwork.DefaultTLS = ircnetworkDescTLS.Default.(bool)
+	// ircnetworkDescTLSPin is the schema descriptor for tls_pin field.
+	ircnetworkDescTLSPin := ircnetworkFields[5].Descriptor()
+	// ircnetwork.DefaultTLSPin holds the default value on creation for the tls_pin field.
+	ircnetwork.DefaultTLSPin = ircnetworkDescTLSPin.Default.(string)
+	// ircnetworkDescPass is the schema descriptor for pass field.
+	ircnetworkDescPass := ircnetworkFields[6].Descriptor()
+	// ircnetwork.DefaultPass holds the default value on creation for the pass field.
+	ircnetwork.DefaultPass = ircnetworkDescPass.Default.(string)
+	// ircnetworkDescNick is the schema descriptor for nick field.
+	ircnetworkDescNick := ircnetworkFields[7].Descriptor()
+	// ircnetwork.NickValidator is a validator for the "nick" field. It is called by the builders before save.
+	ircnetwork.NickValidator = ircnetworkDescNick.Validators[0].(func(string) error)
+	// ircnetworkDescAuthAccount is the schema descriptor for auth_account field.
+	ircnetworkDescAuthAccount := ircnetworkFields[9].Descriptor()
+	// ircnetwork.DefaultAuthAccount holds the default value on creation for the auth_account field.
+	ircnetwork.DefaultAuthAccount = ircnetworkDescAuthAccount.Default.(string)
+	// ircnetworkDescAuthPassword is the schema descriptor for auth_password field.
+	ircnetworkDescAuthPassword := ircnetworkFields[10].Descriptor()
+	// ircnetwork.DefaultAuthPassword holds the default value on creation for the auth_password field.
+	ircnetwork.DefaultAuthPassword = ircnetworkDescAuthPassword.Default.(string)
+	// ircnetworkDescInviteCommand is the schema descriptor for invite_command field.
+	ircnetworkDescInviteCommand := ircnetworkFields[11].Descriptor()
+	// ircnetwork.DefaultInviteCommand holds the default value on creation for the invite_command field.
+	ircnetwork.DefaultInviteCommand = ircnetworkDescInviteCommand.Default.(string)
+	// ircnetworkDescBouncerAddr is the schema descriptor for bouncer_addr field.
+	ircnetworkDescBouncerAddr := ircnetworkFields[12].Descriptor()
+	// ircnetwork.DefaultBouncerAddr holds the default value on creation for the bouncer_addr field.
+	ircnetwork.DefaultBouncerAddr = ircnetworkDescBouncerAddr.Default.(string)
+	// ircnetworkDescBotMode is the schema descriptor for bot_mode field.
+	ircnetworkDescBotMode := ircnetworkFields[13].Descriptor()
+	// ircnetwork.DefaultBotMode holds the default value on creation for the bot_mode field.
+	ircnetwork.DefaultBotMode = ircnetworkDescBotMode.Default.(bool)
+	// ircnetworkDescEnabled is the schema descriptor for enabled field.
+	ircnetworkDescEnabled := ircnetworkFields[14].Descriptor()
+	// ircnetwork.DefaultEnabled holds the default value on creation for the enabled field.
+	ircnetwork.DefaultEnabled = ircnetworkDescEnabled.Default.(bool)
+	// ircnetworkDescVersion is the schema descriptor for version field.
+	ircnetworkDescVersion := ircnetworkFields[16].Descriptor()
+	// ircnetwork.DefaultVersion holds the default value on creation for the version field.
+	ircnetwork.DefaultVersion = ircnetworkDescVersion.Default.(int)
+	// ircnetwork.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	ircnetwork.VersionValidator = ircnetworkDescVersion.Validators[0].(func(int) error)
+	// ircnetworkDescHolderNode is the schema descriptor for holder_node field.
+	ircnetworkDescHolderNode := ircnetworkFields[17].Descriptor()
+	// ircnetwork.DefaultHolderNode holds the default value on creation for the holder_node field.
+	ircnetwork.DefaultHolderNode = ircnetworkDescHolderNode.Default.(string)
+	// ircnetworkDescState is the schema descriptor for state field.
+	ircnetworkDescState := ircnetworkFields[18].Descriptor()
+	// ircnetwork.DefaultState holds the default value on creation for the state field.
+	ircnetwork.DefaultState = ircnetworkDescState.Default.(string)
+	// ircnetworkDescStateError is the schema descriptor for state_error field.
+	ircnetworkDescStateError := ircnetworkFields[19].Descriptor()
+	// ircnetwork.DefaultStateError holds the default value on creation for the state_error field.
+	ircnetwork.DefaultStateError = ircnetworkDescStateError.Default.(string)
+	// ircnetworkDescStateSinceMs is the schema descriptor for state_since_ms field.
+	ircnetworkDescStateSinceMs := ircnetworkFields[20].Descriptor()
+	// ircnetwork.DefaultStateSinceMs holds the default value on creation for the state_since_ms field.
+	ircnetwork.DefaultStateSinceMs = ircnetworkDescStateSinceMs.Default.(int64)
+	// ircnetworkDescID is the schema descriptor for id field.
+	ircnetworkDescID := ircnetworkFields[0].Descriptor()
+	// ircnetwork.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	ircnetwork.IDValidator = ircnetworkDescID.Validators[0].(func(string) error)
 	itemFields := schema.Item{}.Fields()
 	_ = itemFields
 	// itemDescCreatedAt is the schema descriptor for created_at field.

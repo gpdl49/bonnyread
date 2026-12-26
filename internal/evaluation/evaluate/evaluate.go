@@ -52,6 +52,13 @@ type Release struct {
 	Leechers        int // -1 when unknown
 	// Languages are indexer-declared languages; nil when not declared.
 	Languages []string
+	// Announce metadata (ACQ-060), mainly from IRC announces; empty when
+	// the source did not provide it.
+	Uploader     string
+	Category     string
+	AnnounceType string // new, checked, promo, promo_gp, resurrected
+	Origin       string // P2P, SCENE, O-SCENE, INTERNAL
+	TrackerTags  []string
 }
 
 // IncumbentKind distinguishes a present file from a non-terminal grab
@@ -290,6 +297,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	if !release.PublishedAt.IsZero() {
 		base.Age = cond.Is(opt.Now.Sub(release.PublishedAt))
 	}
+	announceFacts(&base, release)
 	f := facts.FromMovie(release.Title, parsed, base, target.Item)
 	if episode := target.Episode; episode != nil {
 		f.ReleaseType = cond.Is("single_episode")
@@ -537,4 +545,21 @@ func normalized(name string) string {
 	return strings.Join(strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
 		return r == '.' || r == ' ' || r == '_' || r == '-'
 	}), " ")
+}
+
+// announceFacts copies announce metadata into the condition facts; absent
+// values stay Unknown (EVL-030).
+func announceFacts(base *cond.Facts, release Release) {
+	for _, field := range []struct {
+		value string
+		out   *cond.Known[string]
+	}{{release.Uploader, &base.Uploader}, {release.Category, &base.Category},
+		{release.AnnounceType, &base.AnnounceType}, {release.Origin, &base.Origin}} {
+		if field.value != "" {
+			*field.out = cond.Is(field.value)
+		}
+	}
+	if release.TrackerTags != nil {
+		base.TrackerTags = cond.Is(release.TrackerTags)
+	}
 }

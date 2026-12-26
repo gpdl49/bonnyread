@@ -8,6 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"log/slog"
+	stdmaps "maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -96,6 +97,9 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 	row.DefinitionID = valueOr(input.DefinitionId, "")
 	row.Settings = valueOr(input.Settings, map[string]string{})
 	row.DefinitionPin = valueOr(input.DefinitionPin, "")
+	row.IrcDefinitionID = valueOr(input.IrcDefinitionId, "")
+	row.EnableIrc = valueOr(input.EnableIrc, false)
+	row.IrcSettings = valueOr(input.IrcSettings, map[string]string{})
 	if err := validateIndexer(row); err != nil {
 		return indexerResponse(nil, err)
 	}
@@ -104,10 +108,14 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 			SetAPIKey(row.APIKey).SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).
 			SetEnableAutoSearch(row.EnableAutoSearch).SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).
 			SetTags(row.Tags).SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).
-			SetLimits(row.Limits).SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).Exec(ctx); err != nil {
+			SetLimits(row.Limits).SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).
+			SetIrcDefinitionID(row.IrcDefinitionID).SetEnableIrc(row.EnableIrc).SetIrcSettings(row.IrcSettings).Exec(ctx); err != nil {
 			return err
 		}
 		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
+			return err
+		}
+		if err := checkIndexerIRCDefinition(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
 		used, err := definitionSHA(ctx, tx.Catalog, row)
@@ -125,6 +133,7 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 	if err != nil {
 		return indexerResponse(nil, err)
 	}
+	app.wakeIRC()
 	return app.GetIndexer(ctx, row.ID)
 }
 
@@ -163,17 +172,26 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 		if input.Settings != nil {
 			row.Settings = *input.Settings
 		}
+		row.IrcDefinitionID = valueOr(input.IrcDefinitionId, row.IrcDefinitionID)
+		row.EnableIrc = valueOr(input.EnableIrc, row.EnableIrc)
+		if input.IrcSettings != nil {
+			row.IrcSettings = *input.IrcSettings
+		}
 		if err := validateIndexer(row); err != nil {
 			return err
 		}
 		if err := checkIndexerDefinition(ctx, tx.Catalog, row); err != nil {
 			return err
 		}
+		if err := checkIndexerIRCDefinition(ctx, tx.Catalog, row); err != nil {
+			return err
+		}
 		if err := row.Update().SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).SetAPIKey(row.APIKey).
 			SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).SetEnableAutoSearch(row.EnableAutoSearch).
 			SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).SetTags(row.Tags).
 			SetRssIntervalMinutes(row.RssIntervalMinutes).SetSearchParameters(row.SearchParameters).SetLimits(row.Limits).
-			SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).AddVersion(1).Exec(ctx); err != nil {
+			SetDefinitionID(row.DefinitionID).SetSettings(row.Settings).SetDefinitionPin(row.DefinitionPin).
+			SetIrcDefinitionID(row.IrcDefinitionID).SetEnableIrc(row.EnableIrc).SetIrcSettings(row.IrcSettings).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
 		used, err := definitionSHA(ctx, tx.Catalog, row)
@@ -197,10 +215,12 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 	if err != nil {
 		return indexerResponse(nil, err)
 	}
+	app.wakeIRC()
 	return app.GetIndexer(ctx, id)
 }
 
 func (app *App) DeleteIndexer(ctx context.Context, id, tag string) error {
+	defer app.wakeIRC()
 	if err := app.deleteIndexer(ctx, id, tag); err != nil {
 		return err
 	}
@@ -306,6 +326,16 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 			result.DefinitionUsed = &state.DefinitionUsed
 		}
 	}
+	if row.IrcDefinitionID != "" || row.EnableIrc || len(row.IrcSettings) > 0 {
+		definitionID, enabled := row.IrcDefinitionID, row.EnableIrc
+		names := slices.Sorted(stdmaps.Keys(row.IrcSettings))
+		result.IrcDefinitionId, result.EnableIrc, result.IrcSettingsSet = &definitionID, &enabled, &names
+	}
+	if state := row.Edges.State; state != nil {
+		if facet, ok := state.Facets["irc"]; ok {
+			result.IrcFacet = apiFacet(facet)
+		}
+	}
 	if len(row.SearchParameters) > 0 {
 		params := gen.IndexerSearchParameters{}
 		if values, ok := row.SearchParameters["movie"]; ok {
@@ -392,6 +422,20 @@ func validateIndexer(row *ent.Indexer) error {
 	}
 	if row.DefinitionPin != "" && row.Driver != indexer.DriverCardigann {
 		return problem(400, "validation_failed", "Only Cardigann indexers can pin a definition.")
+	}
+	if row.EnableIrc && row.IrcDefinitionID == "" {
+		return problem(400, "validation_failed", "Choose an IRC definition before enabling IRC.")
+	}
+	if len(row.IrcSettings) > 32 {
+		return problem(400, "validation_failed", "Enter at most 32 IRC settings.")
+	}
+	for name, value := range row.IrcSettings {
+		if len(name) > 128 || len(value) > 4096 || strings.ContainsAny(name, "\r\n") || strings.ContainsAny(value, "\r\n") {
+			return problem(400, "validation_failed", "Enter shorter IRC settings on one line.")
+		}
+		if value != "" && len(value) >= 8 && (strings.Contains(row.Name, value) || strings.Contains(row.BaseURL, value)) {
+			return problem(400, "validation_failed", "Enter credentials only in the IRC settings.")
+		}
 	}
 	if _, err := acquisition.NewIndexer(row.BaseURL, row.APIKey); err != nil {
 		return problem(400, "validation_failed", "Enter an HTTP or HTTPS base URL without credentials, query or fragment.")
@@ -565,4 +609,30 @@ func definitionSHA(ctx context.Context, catalog *ent.Client, row *ent.Indexer) (
 	}
 	resolved, err := definitions.ResolveFor(ctx, catalog, row.DefinitionID, row.DefinitionPin)
 	return resolved.SHA256, err
+}
+
+// checkIndexerIRCDefinition requires a set IRC definition to resolve from
+// the autobrr feed (ACQ-137).
+func checkIndexerIRCDefinition(ctx context.Context, catalog *ent.Client, row *ent.Indexer) error {
+	if row.IrcDefinitionID == "" {
+		return nil
+	}
+	if _, _, err := ircDefinition(ctx, catalog, row.IrcDefinitionID); err != nil {
+		return problem(422, "validation_failed", "Choose an available IRC definition.")
+	}
+	return nil
+}
+
+func apiFacet(state acquisition.FacetState) *gen.IndexerFacet {
+	facet := gen.IndexerFacet{State: state.State}
+	if state.Class != "" {
+		facet.Class = &state.Class
+	}
+	if !state.LastSuccess.IsZero() {
+		facet.LastSuccess = &state.LastSuccess
+	}
+	if !state.FailingSince.IsZero() {
+		facet.FailingSince = &state.FailingSince
+	}
+	return &facet
 }

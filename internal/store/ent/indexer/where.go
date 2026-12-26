@@ -128,6 +128,16 @@ func DefinitionPin(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldDefinitionPin, v))
 }
 
+// IrcDefinitionID applies equality check predicate on the "irc_definition_id" field. It's identical to IrcDefinitionIDEQ.
+func IrcDefinitionID(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldIrcDefinitionID, v))
+}
+
+// EnableIrc applies equality check predicate on the "enable_irc" field. It's identical to EnableIrcEQ.
+func EnableIrc(v bool) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldEnableIrc, v))
+}
+
 // NameEQ applies the EQ predicate on the "name" field.
 func NameEQ(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldEQ(FieldName, v))
@@ -783,6 +793,91 @@ func DefinitionPinContainsFold(v string) predicate.Indexer {
 	return predicate.Indexer(sql.FieldContainsFold(FieldDefinitionPin, v))
 }
 
+// IrcDefinitionIDEQ applies the EQ predicate on the "irc_definition_id" field.
+func IrcDefinitionIDEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDNEQ applies the NEQ predicate on the "irc_definition_id" field.
+func IrcDefinitionIDNEQ(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNEQ(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDIn applies the In predicate on the "irc_definition_id" field.
+func IrcDefinitionIDIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldIn(FieldIrcDefinitionID, vs...))
+}
+
+// IrcDefinitionIDNotIn applies the NotIn predicate on the "irc_definition_id" field.
+func IrcDefinitionIDNotIn(vs ...string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotIn(FieldIrcDefinitionID, vs...))
+}
+
+// IrcDefinitionIDGT applies the GT predicate on the "irc_definition_id" field.
+func IrcDefinitionIDGT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGT(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDGTE applies the GTE predicate on the "irc_definition_id" field.
+func IrcDefinitionIDGTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldGTE(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDLT applies the LT predicate on the "irc_definition_id" field.
+func IrcDefinitionIDLT(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLT(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDLTE applies the LTE predicate on the "irc_definition_id" field.
+func IrcDefinitionIDLTE(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldLTE(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDContains applies the Contains predicate on the "irc_definition_id" field.
+func IrcDefinitionIDContains(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContains(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDHasPrefix applies the HasPrefix predicate on the "irc_definition_id" field.
+func IrcDefinitionIDHasPrefix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasPrefix(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDHasSuffix applies the HasSuffix predicate on the "irc_definition_id" field.
+func IrcDefinitionIDHasSuffix(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldHasSuffix(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDEqualFold applies the EqualFold predicate on the "irc_definition_id" field.
+func IrcDefinitionIDEqualFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEqualFold(FieldIrcDefinitionID, v))
+}
+
+// IrcDefinitionIDContainsFold applies the ContainsFold predicate on the "irc_definition_id" field.
+func IrcDefinitionIDContainsFold(v string) predicate.Indexer {
+	return predicate.Indexer(sql.FieldContainsFold(FieldIrcDefinitionID, v))
+}
+
+// EnableIrcEQ applies the EQ predicate on the "enable_irc" field.
+func EnableIrcEQ(v bool) predicate.Indexer {
+	return predicate.Indexer(sql.FieldEQ(FieldEnableIrc, v))
+}
+
+// EnableIrcNEQ applies the NEQ predicate on the "enable_irc" field.
+func EnableIrcNEQ(v bool) predicate.Indexer {
+	return predicate.Indexer(sql.FieldNEQ(FieldEnableIrc, v))
+}
+
+// IrcSettingsIsNil applies the IsNil predicate on the "irc_settings" field.
+func IrcSettingsIsNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldIsNull(FieldIrcSettings))
+}
+
+// IrcSettingsNotNil applies the NotNil predicate on the "irc_settings" field.
+func IrcSettingsNotNil() predicate.Indexer {
+	return predicate.Indexer(sql.FieldNotNull(FieldIrcSettings))
+}
+
 // HasState applies the HasEdge predicate on the "state" edge.
 func HasState() predicate.Indexer {
 	return predicate.Indexer(func(s *sql.Selector) {
@@ -844,6 +939,29 @@ func HasSearches() predicate.Indexer {
 func HasSearchesWith(preds ...predicate.IndexerSearch) predicate.Indexer {
 	return predicate.Indexer(func(s *sql.Selector) {
 		step := newSearchesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasIrcChannels applies the HasEdge predicate on the "irc_channels" edge.
+func HasIrcChannels() predicate.Indexer {
+	return predicate.Indexer(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, IrcChannelsTable, IrcChannelsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasIrcChannelsWith applies the HasEdge predicate on the "irc_channels" edge with a given conditions (other predicates).
+func HasIrcChannelsWith(preds ...predicate.IrcChannel) predicate.Indexer {
+	return predicate.Indexer(func(s *sql.Selector) {
+		step := newIrcChannelsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

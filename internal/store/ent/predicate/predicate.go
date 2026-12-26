@@ -132,6 +132,12 @@ type IndexerSession func(*sql.Selector)
 // IndexerState is the predicate function for indexerstate builders.
 type IndexerState func(*sql.Selector)
 
+// IrcChannel is the predicate function for ircchannel builders.
+type IrcChannel func(*sql.Selector)
+
+// IrcNetwork is the predicate function for ircnetwork builders.
+type IrcNetwork func(*sql.Selector)
+
 // Item is the predicate function for item builders.
 type Item func(*sql.Selector)
 

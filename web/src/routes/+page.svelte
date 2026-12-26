@@ -14,6 +14,7 @@
   import { discoverRequestSupport, mayRequest, requestAccess, type RequestSupport } from '$lib/requests/requests';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
+  import IrcNetworks from '$lib/indexers/IrcNetworks.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
   import Backups from '$lib/backups/Backups.svelte';
   import Plugins from '$lib/plugins/Plugins.svelte';
@@ -187,7 +188,7 @@
         <a href="#activity">Activity</a>
         <a href="#adoption">Adoption</a>
         <a href="#settings-preview">Settings preview</a>
-        {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a>{/if}
+        {#if can(security.principal, 'indexer:read')}<a href="#indexers">Indexers</a><a href="#irc-networks">IRC networks</a>{/if}
         {#if can(security.principal, 'notification:read')}<a href="#notifications">Notifications</a>{/if}
         <a href="#files">Library files</a>
         {#if can(security.principal, 'settings:read')}<a href="#download-client">Download client</a>{/if}
@@ -548,7 +549,7 @@
             {/if}
           </section>
 
-          {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} />{/if}
+          {#if can(security.principal, 'indexer:read')}<Indexers principal={security.principal} /><IrcNetworks principal={security.principal} />{/if}
           {#if can(security.principal, 'notification:read')}<Notifications principal={security.principal} />{/if}
           {#if can(security.principal, 'settings:read')}<OutboundSettings principal={security.principal} />{/if}
           <section id="settings-preview" class="panel" aria-labelledby="settings-preview-title">

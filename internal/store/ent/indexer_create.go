@@ -14,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 )
 
 // IndexerCreate is the builder for creating a Indexer entity.
@@ -225,6 +226,40 @@ func (_c *IndexerCreate) SetNillableDefinitionPin(v *string) *IndexerCreate {
 	return _c
 }
 
+// SetIrcDefinitionID sets the "irc_definition_id" field.
+func (_c *IndexerCreate) SetIrcDefinitionID(v string) *IndexerCreate {
+	_c.mutation.SetIrcDefinitionID(v)
+	return _c
+}
+
+// SetNillableIrcDefinitionID sets the "irc_definition_id" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableIrcDefinitionID(v *string) *IndexerCreate {
+	if v != nil {
+		_c.SetIrcDefinitionID(*v)
+	}
+	return _c
+}
+
+// SetEnableIrc sets the "enable_irc" field.
+func (_c *IndexerCreate) SetEnableIrc(v bool) *IndexerCreate {
+	_c.mutation.SetEnableIrc(v)
+	return _c
+}
+
+// SetNillableEnableIrc sets the "enable_irc" field if the given value is not nil.
+func (_c *IndexerCreate) SetNillableEnableIrc(v *bool) *IndexerCreate {
+	if v != nil {
+		_c.SetEnableIrc(*v)
+	}
+	return _c
+}
+
+// SetIrcSettings sets the "irc_settings" field.
+func (_c *IndexerCreate) SetIrcSettings(v map[string]string) *IndexerCreate {
+	_c.mutation.SetIrcSettings(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *IndexerCreate) SetID(v string) *IndexerCreate {
 	_c.mutation.SetID(v)
@@ -278,6 +313,21 @@ func (_c *IndexerCreate) AddSearches(v ...*IndexerSearch) *IndexerCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSearchIDs(ids...)
+}
+
+// AddIrcChannelIDs adds the "irc_channels" edge to the IrcChannel entity by IDs.
+func (_c *IndexerCreate) AddIrcChannelIDs(ids ...int) *IndexerCreate {
+	_c.mutation.AddIrcChannelIDs(ids...)
+	return _c
+}
+
+// AddIrcChannels adds the "irc_channels" edges to the IrcChannel entity.
+func (_c *IndexerCreate) AddIrcChannels(v ...*IrcChannel) *IndexerCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddIrcChannelIDs(ids...)
 }
 
 // Mutation returns the IndexerMutation object of the builder.
@@ -350,6 +400,14 @@ func (_c *IndexerCreate) defaults() {
 	if _, ok := _c.mutation.DefinitionPin(); !ok {
 		v := indexer.DefaultDefinitionPin
 		_c.mutation.SetDefinitionPin(v)
+	}
+	if _, ok := _c.mutation.IrcDefinitionID(); !ok {
+		v := indexer.DefaultIrcDefinitionID
+		_c.mutation.SetIrcDefinitionID(v)
+	}
+	if _, ok := _c.mutation.EnableIrc(); !ok {
+		v := indexer.DefaultEnableIrc
+		_c.mutation.SetEnableIrc(v)
 	}
 }
 
@@ -432,6 +490,12 @@ func (_c *IndexerCreate) check() error {
 	}
 	if _, ok := _c.mutation.DefinitionPin(); !ok {
 		return &ValidationError{Name: "definition_pin", err: errors.New(`ent: missing required field "Indexer.definition_pin"`)}
+	}
+	if _, ok := _c.mutation.IrcDefinitionID(); !ok {
+		return &ValidationError{Name: "irc_definition_id", err: errors.New(`ent: missing required field "Indexer.irc_definition_id"`)}
+	}
+	if _, ok := _c.mutation.EnableIrc(); !ok {
+		return &ValidationError{Name: "enable_irc", err: errors.New(`ent: missing required field "Indexer.enable_irc"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := indexer.IDValidator(v); err != nil {
@@ -549,6 +613,18 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 		_spec.SetField(indexer.FieldDefinitionPin, field.TypeString, value)
 		_node.DefinitionPin = value
 	}
+	if value, ok := _c.mutation.IrcDefinitionID(); ok {
+		_spec.SetField(indexer.FieldIrcDefinitionID, field.TypeString, value)
+		_node.IrcDefinitionID = value
+	}
+	if value, ok := _c.mutation.EnableIrc(); ok {
+		_spec.SetField(indexer.FieldEnableIrc, field.TypeBool, value)
+		_node.EnableIrc = value
+	}
+	if value, ok := _c.mutation.IrcSettings(); ok {
+		_spec.SetField(indexer.FieldIrcSettings, field.TypeJSON, value)
+		_node.IrcSettings = value
+	}
 	if nodes := _c.mutation.StateIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -590,6 +666,22 @@ func (_c *IndexerCreate) createSpec() (*Indexer, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(indexersearch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.IrcChannelsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   indexer.IrcChannelsTable,
+			Columns: []string{indexer.IrcChannelsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(ircchannel.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

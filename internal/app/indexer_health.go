@@ -100,7 +100,10 @@ func (check indexerHealthCheck) Run(ctx context.Context) ([]health.Issue, error)
 	now := time.Now()
 	for _, row := range rows {
 		for facet, state := range row.Facets {
-			if state.State == "ok" || (state.Class == "budget_denied" && !state.Until.After(now)) {
+			// A connecting IRC facet is covered by the network check, which
+			// waits out a grace period (irc.go).
+			if state.State == "ok" || (state.Class == "budget_denied" && !state.Until.After(now)) ||
+				(facet == "irc" && state.State == "connecting") {
 				continue
 			}
 			severity := health.SeverityWarning

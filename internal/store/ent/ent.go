@@ -54,6 +54,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
+	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/lease"
@@ -226,6 +228,8 @@ func checkColumn(t, c string) error {
 			indexersearch.Table:            indexersearch.ValidColumn,
 			indexersession.Table:           indexersession.ValidColumn,
 			indexerstate.Table:             indexerstate.ValidColumn,
+			ircchannel.Table:               ircchannel.ValidColumn,
+			ircnetwork.Table:               ircnetwork.ValidColumn,
 			item.Table:                     item.ValidColumn,
 			itemslot.Table:                 itemslot.ValidColumn,
 			lease.Table:                    lease.ValidColumn,
