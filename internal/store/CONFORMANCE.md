@@ -42,6 +42,7 @@ the same SQLite write transaction, including rows from before dedupe was added.
 | Claims and recovery | `TestPlatformStoreConformance`, `TestSQLiteConformanceHardRestart`, `TestPostgresConformancePeerRescue` | Two claimants compete for one River row. The winning attempt is persisted once. A replacement fences stale completion. SQLite exercises a killed process, and PostgreSQL exercises maintenance and replay on a peer after aging an abandoned attempt. |
 | Dedupe | `TestPlatformConcurrentWorkflowDedupe`, `TestPlatformWorkflowFollowUpDedupe`, `TestPlatformWorkflowSelfRescheduling` | Concurrent enqueue returns one scheduled ID and publishes one event. The workflow tests cover pending and applicable running states, legacy rows and successor chains. |
 | Leases | `TestLeaseProtocol`, `TestPostgresWatcherLeasesSpreadAndWake` | Competing watcher holders get one live token. Renew, expiry, takeover and stale renew, release and fence checks exercise ownership. PostgreSQL also exercises balancing and notifications. |
+| Row claims | `TestRowClaim...`, `TestClearanceClaimSerializesHostAndRespectsSolverCapacity`, `TestPostgresClearanceClaimAcrossNodes` | PLT-062 with two connection pools acting as nodes: one holder at a time, waiters skip completed work, the holder re-reads after claiming, an expired claim is taken over, a stale holder cannot release its successor, a waiter returns at its deadline, a cancelled holder releases and a capacity guard spans rows. Solver clearance uses this claim. Tracker login (ACQ-120) has no session row yet. |
 | Schedules | `TestPlatformStoreConformance/periodic_schedule`, `TestPlatformIndexerScheduleHandover` | River enqueues one periodic execution. The persisted RSS dispatcher coalesces an overdue schedule, leaves future work alone and advances a due row even when an existing RSS job absorbs the enqueue. PostgreSQL runs successive dispatches on different nodes. |
 | Rate limits | `TestIndexerBudgetAcrossConnectionsAndRestart`, `TestPlatformIndexerCooldownAndReservedQuota` | Query and grab budget accounting, slot spacing, RSS quota reservation and cooldown are visible across connections. Query and grab usage persists across reopen. |
 
@@ -52,7 +53,8 @@ whose user can create schemas. The PostgreSQL cases skip when it is unset.
 
 ```sh
 go test -race -count=1 ./internal/store ./internal/app ./internal/libraryscan \
-  -run 'TestPlatform(Store|Concurrent|Workflow|Indexer)|Test(SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross)'
+  ./internal/claim ./internal/httpx/settings \
+  -run 'TestRowClaim|Test(PostgresClearance|ClearanceClaim)|TestPlatform(Store|Concurrent|Workflow|Indexer)|Test(SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross)'
 ```
 
 These checks cover the current River, watcher and indexer implementations.

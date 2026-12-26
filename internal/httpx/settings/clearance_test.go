@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
 func TestIndexerSolverReplayAndPersistedReuse(t *testing.T) {
@@ -97,7 +98,28 @@ func TestClearanceClaimSerializesHostAndRespectsSolverCapacity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	store := settings.ClearanceStore{DB: db.State.DB}
+	testClearanceCapacity(t, db, db)
+}
+
+func TestPostgresClearanceClaimAcrossNodes(t *testing.T) {
+	dsn := storetest.PostgresDSN(t)
+	config, err := store.ParseDatabaseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nodes [2]*store.Store
+	for i := range nodes {
+		if nodes[i], err = store.OpenConfigured(t.Context(), t.TempDir(), config, store.BackupOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		defer nodes[i].Close()
+	}
+	testClearanceCapacity(t, nodes[0], nodes[1])
+}
+
+func testClearanceCapacity(t *testing.T, first, second *store.Store) {
+	t.Helper()
+	stores := []settings.ClearanceStore{{DB: first.State.DB}, {DB: second.State.DB}}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
@@ -121,9 +143,9 @@ func TestClearanceClaimSerializesHostAndRespectsSolverCapacity(t *testing.T) {
 		}, nil
 	}
 	var wait sync.WaitGroup
-	for _, origin := range []string{"https://a.invalid", "https://a.invalid", "https://b.invalid"} {
+	for i, origin := range []string{"https://a.invalid", "https://a.invalid", "https://b.invalid"} {
 		wait.Go(func() {
-			c, err := store.Solve(ctx, httpx.ClearanceKey{Origin: origin, Egress: "direct"}, "",
+			c, err := stores[i%2].Solve(ctx, httpx.ClearanceKey{Origin: origin, Egress: "direct"}, "",
 				"same-solver", 1, 2*time.Second, solve)
 			if err != nil || c.Cookie == nil {
 				t.Errorf("claim result: clearance present=%t, %v", c.Cookie != nil, err)
