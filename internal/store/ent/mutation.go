@@ -69,6 +69,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
@@ -191,6 +193,8 @@ const (
 	TypeLoginChallenge           = "LoginChallenge"
 	TypeLoginThrottle            = "LoginThrottle"
 	TypeMediaFile                = "MediaFile"
+	TypeMetadataDoc              = "MetadataDoc"
+	TypeMetadataRefresh          = "MetadataRefresh"
 	TypeMovie                    = "Movie"
 	TypeNamingScheme             = "NamingScheme"
 	TypeNode                     = "Node"
@@ -47338,6 +47342,2606 @@ func (m *MediaFileMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *MediaFileMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown MediaFile edge %s", name)
+}
+
+// MetadataDocMutation represents an operation that mutates the MetadataDoc nodes in the graph.
+type MetadataDocMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	created_at      *time.Time
+	updated_at      *time.Time
+	source          *metadatadoc.Source
+	kind            *metadatadoc.Kind
+	source_id       *string
+	doc             *jsontext.Value
+	appenddoc       jsontext.Value
+	doc_hash        *[]byte
+	fetched_at      *time.Time
+	hard_expires_at *time.Time
+	etag            *string
+	last_modified   *string
+	status          *metadatadoc.Status
+	redirect_source *string
+	redirect_kind   *string
+	redirect_id     *string
+	purged_at       *time.Time
+	clearedFields   map[string]struct{}
+	done            bool
+	oldValue        func(context.Context) (*MetadataDoc, error)
+	predicates      []predicate.MetadataDoc
+}
+
+var _ ent.Mutation = (*MetadataDocMutation)(nil)
+
+// metadatadocOption allows management of the mutation configuration using functional options.
+type metadatadocOption func(*MetadataDocMutation)
+
+// newMetadataDocMutation creates new mutation for the MetadataDoc entity.
+func newMetadataDocMutation(c config, op Op, opts ...metadatadocOption) *MetadataDocMutation {
+	m := &MetadataDocMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMetadataDoc,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMetadataDocID sets the ID field of the mutation.
+func withMetadataDocID(id int64) metadatadocOption {
+	return func(m *MetadataDocMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MetadataDoc
+		)
+		m.oldValue = func(ctx context.Context) (*MetadataDoc, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MetadataDoc.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMetadataDoc sets the old MetadataDoc of the mutation.
+func withMetadataDoc(node *MetadataDoc) metadatadocOption {
+	return func(m *MetadataDocMutation) {
+		m.oldValue = func(context.Context) (*MetadataDoc, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MetadataDocMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MetadataDocMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MetadataDoc entities.
+func (m *MetadataDocMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MetadataDocMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MetadataDocMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MetadataDoc.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MetadataDocMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MetadataDocMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MetadataDocMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *MetadataDocMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *MetadataDocMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *MetadataDocMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetSource sets the "source" field.
+func (m *MetadataDocMutation) SetSource(value metadatadoc.Source) {
+	m.source = &value
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *MetadataDocMutation) Source() (r metadatadoc.Source, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldSource(ctx context.Context) (v metadatadoc.Source, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *MetadataDocMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *MetadataDocMutation) SetKind(value metadatadoc.Kind) {
+	m.kind = &value
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *MetadataDocMutation) Kind() (r metadatadoc.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldKind(ctx context.Context) (v metadatadoc.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *MetadataDocMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetSourceID sets the "source_id" field.
+func (m *MetadataDocMutation) SetSourceID(s string) {
+	m.source_id = &s
+}
+
+// SourceID returns the value of the "source_id" field in the mutation.
+func (m *MetadataDocMutation) SourceID() (r string, exists bool) {
+	v := m.source_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceID returns the old "source_id" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldSourceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceID: %w", err)
+	}
+	return oldValue.SourceID, nil
+}
+
+// ResetSourceID resets all changes to the "source_id" field.
+func (m *MetadataDocMutation) ResetSourceID() {
+	m.source_id = nil
+}
+
+// SetDoc sets the "doc" field.
+func (m *MetadataDocMutation) SetDoc(j jsontext.Value) {
+	m.doc = &j
+	m.appenddoc = nil
+}
+
+// Doc returns the value of the "doc" field in the mutation.
+func (m *MetadataDocMutation) Doc() (r jsontext.Value, exists bool) {
+	v := m.doc
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDoc returns the old "doc" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldDoc(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDoc is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDoc requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDoc: %w", err)
+	}
+	return oldValue.Doc, nil
+}
+
+// AppendDoc adds j to the "doc" field.
+func (m *MetadataDocMutation) AppendDoc(j jsontext.Value) {
+	m.appenddoc = append(m.appenddoc, j...)
+}
+
+// AppendedDoc returns the list of values that were appended to the "doc" field in this mutation.
+func (m *MetadataDocMutation) AppendedDoc() (jsontext.Value, bool) {
+	if len(m.appenddoc) == 0 {
+		return nil, false
+	}
+	return m.appenddoc, true
+}
+
+// ResetDoc resets all changes to the "doc" field.
+func (m *MetadataDocMutation) ResetDoc() {
+	m.doc = nil
+	m.appenddoc = nil
+}
+
+// SetDocHash sets the "doc_hash" field.
+func (m *MetadataDocMutation) SetDocHash(b []byte) {
+	m.doc_hash = &b
+}
+
+// DocHash returns the value of the "doc_hash" field in the mutation.
+func (m *MetadataDocMutation) DocHash() (r []byte, exists bool) {
+	v := m.doc_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDocHash returns the old "doc_hash" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldDocHash(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDocHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDocHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDocHash: %w", err)
+	}
+	return oldValue.DocHash, nil
+}
+
+// ClearDocHash clears the value of the "doc_hash" field.
+func (m *MetadataDocMutation) ClearDocHash() {
+	m.doc_hash = nil
+	m.clearedFields[metadatadoc.FieldDocHash] = struct{}{}
+}
+
+// DocHashCleared returns if the "doc_hash" field was cleared in this mutation.
+func (m *MetadataDocMutation) DocHashCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldDocHash]
+	return ok
+}
+
+// ResetDocHash resets all changes to the "doc_hash" field.
+func (m *MetadataDocMutation) ResetDocHash() {
+	m.doc_hash = nil
+	delete(m.clearedFields, metadatadoc.FieldDocHash)
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (m *MetadataDocMutation) SetFetchedAt(t time.Time) {
+	m.fetched_at = &t
+}
+
+// FetchedAt returns the value of the "fetched_at" field in the mutation.
+func (m *MetadataDocMutation) FetchedAt() (r time.Time, exists bool) {
+	v := m.fetched_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFetchedAt returns the old "fetched_at" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldFetchedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFetchedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFetchedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFetchedAt: %w", err)
+	}
+	return oldValue.FetchedAt, nil
+}
+
+// ResetFetchedAt resets all changes to the "fetched_at" field.
+func (m *MetadataDocMutation) ResetFetchedAt() {
+	m.fetched_at = nil
+}
+
+// SetHardExpiresAt sets the "hard_expires_at" field.
+func (m *MetadataDocMutation) SetHardExpiresAt(t time.Time) {
+	m.hard_expires_at = &t
+}
+
+// HardExpiresAt returns the value of the "hard_expires_at" field in the mutation.
+func (m *MetadataDocMutation) HardExpiresAt() (r time.Time, exists bool) {
+	v := m.hard_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHardExpiresAt returns the old "hard_expires_at" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldHardExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHardExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHardExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHardExpiresAt: %w", err)
+	}
+	return oldValue.HardExpiresAt, nil
+}
+
+// ClearHardExpiresAt clears the value of the "hard_expires_at" field.
+func (m *MetadataDocMutation) ClearHardExpiresAt() {
+	m.hard_expires_at = nil
+	m.clearedFields[metadatadoc.FieldHardExpiresAt] = struct{}{}
+}
+
+// HardExpiresAtCleared returns if the "hard_expires_at" field was cleared in this mutation.
+func (m *MetadataDocMutation) HardExpiresAtCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldHardExpiresAt]
+	return ok
+}
+
+// ResetHardExpiresAt resets all changes to the "hard_expires_at" field.
+func (m *MetadataDocMutation) ResetHardExpiresAt() {
+	m.hard_expires_at = nil
+	delete(m.clearedFields, metadatadoc.FieldHardExpiresAt)
+}
+
+// SetEtag sets the "etag" field.
+func (m *MetadataDocMutation) SetEtag(s string) {
+	m.etag = &s
+}
+
+// Etag returns the value of the "etag" field in the mutation.
+func (m *MetadataDocMutation) Etag() (r string, exists bool) {
+	v := m.etag
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEtag returns the old "etag" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldEtag(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEtag is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEtag requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEtag: %w", err)
+	}
+	return oldValue.Etag, nil
+}
+
+// ClearEtag clears the value of the "etag" field.
+func (m *MetadataDocMutation) ClearEtag() {
+	m.etag = nil
+	m.clearedFields[metadatadoc.FieldEtag] = struct{}{}
+}
+
+// EtagCleared returns if the "etag" field was cleared in this mutation.
+func (m *MetadataDocMutation) EtagCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldEtag]
+	return ok
+}
+
+// ResetEtag resets all changes to the "etag" field.
+func (m *MetadataDocMutation) ResetEtag() {
+	m.etag = nil
+	delete(m.clearedFields, metadatadoc.FieldEtag)
+}
+
+// SetLastModified sets the "last_modified" field.
+func (m *MetadataDocMutation) SetLastModified(s string) {
+	m.last_modified = &s
+}
+
+// LastModified returns the value of the "last_modified" field in the mutation.
+func (m *MetadataDocMutation) LastModified() (r string, exists bool) {
+	v := m.last_modified
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastModified returns the old "last_modified" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldLastModified(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastModified is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastModified requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastModified: %w", err)
+	}
+	return oldValue.LastModified, nil
+}
+
+// ClearLastModified clears the value of the "last_modified" field.
+func (m *MetadataDocMutation) ClearLastModified() {
+	m.last_modified = nil
+	m.clearedFields[metadatadoc.FieldLastModified] = struct{}{}
+}
+
+// LastModifiedCleared returns if the "last_modified" field was cleared in this mutation.
+func (m *MetadataDocMutation) LastModifiedCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldLastModified]
+	return ok
+}
+
+// ResetLastModified resets all changes to the "last_modified" field.
+func (m *MetadataDocMutation) ResetLastModified() {
+	m.last_modified = nil
+	delete(m.clearedFields, metadatadoc.FieldLastModified)
+}
+
+// SetStatus sets the "status" field.
+func (m *MetadataDocMutation) SetStatus(value metadatadoc.Status) {
+	m.status = &value
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *MetadataDocMutation) Status() (r metadatadoc.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldStatus(ctx context.Context) (v metadatadoc.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *MetadataDocMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetRedirectSource sets the "redirect_source" field.
+func (m *MetadataDocMutation) SetRedirectSource(s string) {
+	m.redirect_source = &s
+}
+
+// RedirectSource returns the value of the "redirect_source" field in the mutation.
+func (m *MetadataDocMutation) RedirectSource() (r string, exists bool) {
+	v := m.redirect_source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedirectSource returns the old "redirect_source" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldRedirectSource(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedirectSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedirectSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedirectSource: %w", err)
+	}
+	return oldValue.RedirectSource, nil
+}
+
+// ClearRedirectSource clears the value of the "redirect_source" field.
+func (m *MetadataDocMutation) ClearRedirectSource() {
+	m.redirect_source = nil
+	m.clearedFields[metadatadoc.FieldRedirectSource] = struct{}{}
+}
+
+// RedirectSourceCleared returns if the "redirect_source" field was cleared in this mutation.
+func (m *MetadataDocMutation) RedirectSourceCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldRedirectSource]
+	return ok
+}
+
+// ResetRedirectSource resets all changes to the "redirect_source" field.
+func (m *MetadataDocMutation) ResetRedirectSource() {
+	m.redirect_source = nil
+	delete(m.clearedFields, metadatadoc.FieldRedirectSource)
+}
+
+// SetRedirectKind sets the "redirect_kind" field.
+func (m *MetadataDocMutation) SetRedirectKind(s string) {
+	m.redirect_kind = &s
+}
+
+// RedirectKind returns the value of the "redirect_kind" field in the mutation.
+func (m *MetadataDocMutation) RedirectKind() (r string, exists bool) {
+	v := m.redirect_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedirectKind returns the old "redirect_kind" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldRedirectKind(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedirectKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedirectKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedirectKind: %w", err)
+	}
+	return oldValue.RedirectKind, nil
+}
+
+// ClearRedirectKind clears the value of the "redirect_kind" field.
+func (m *MetadataDocMutation) ClearRedirectKind() {
+	m.redirect_kind = nil
+	m.clearedFields[metadatadoc.FieldRedirectKind] = struct{}{}
+}
+
+// RedirectKindCleared returns if the "redirect_kind" field was cleared in this mutation.
+func (m *MetadataDocMutation) RedirectKindCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldRedirectKind]
+	return ok
+}
+
+// ResetRedirectKind resets all changes to the "redirect_kind" field.
+func (m *MetadataDocMutation) ResetRedirectKind() {
+	m.redirect_kind = nil
+	delete(m.clearedFields, metadatadoc.FieldRedirectKind)
+}
+
+// SetRedirectID sets the "redirect_id" field.
+func (m *MetadataDocMutation) SetRedirectID(s string) {
+	m.redirect_id = &s
+}
+
+// RedirectID returns the value of the "redirect_id" field in the mutation.
+func (m *MetadataDocMutation) RedirectID() (r string, exists bool) {
+	v := m.redirect_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedirectID returns the old "redirect_id" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldRedirectID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedirectID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedirectID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedirectID: %w", err)
+	}
+	return oldValue.RedirectID, nil
+}
+
+// ClearRedirectID clears the value of the "redirect_id" field.
+func (m *MetadataDocMutation) ClearRedirectID() {
+	m.redirect_id = nil
+	m.clearedFields[metadatadoc.FieldRedirectID] = struct{}{}
+}
+
+// RedirectIDCleared returns if the "redirect_id" field was cleared in this mutation.
+func (m *MetadataDocMutation) RedirectIDCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldRedirectID]
+	return ok
+}
+
+// ResetRedirectID resets all changes to the "redirect_id" field.
+func (m *MetadataDocMutation) ResetRedirectID() {
+	m.redirect_id = nil
+	delete(m.clearedFields, metadatadoc.FieldRedirectID)
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (m *MetadataDocMutation) SetPurgedAt(t time.Time) {
+	m.purged_at = &t
+}
+
+// PurgedAt returns the value of the "purged_at" field in the mutation.
+func (m *MetadataDocMutation) PurgedAt() (r time.Time, exists bool) {
+	v := m.purged_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPurgedAt returns the old "purged_at" field's value of the MetadataDoc entity.
+// If the MetadataDoc object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataDocMutation) OldPurgedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPurgedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPurgedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPurgedAt: %w", err)
+	}
+	return oldValue.PurgedAt, nil
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (m *MetadataDocMutation) ClearPurgedAt() {
+	m.purged_at = nil
+	m.clearedFields[metadatadoc.FieldPurgedAt] = struct{}{}
+}
+
+// PurgedAtCleared returns if the "purged_at" field was cleared in this mutation.
+func (m *MetadataDocMutation) PurgedAtCleared() bool {
+	_, ok := m.clearedFields[metadatadoc.FieldPurgedAt]
+	return ok
+}
+
+// ResetPurgedAt resets all changes to the "purged_at" field.
+func (m *MetadataDocMutation) ResetPurgedAt() {
+	m.purged_at = nil
+	delete(m.clearedFields, metadatadoc.FieldPurgedAt)
+}
+
+// Where appends a list predicates to the MetadataDocMutation builder.
+func (m *MetadataDocMutation) Where(ps ...predicate.MetadataDoc) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MetadataDocMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MetadataDocMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MetadataDoc, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MetadataDocMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MetadataDocMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MetadataDoc).
+func (m *MetadataDocMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MetadataDocMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.created_at != nil {
+		fields = append(fields, metadatadoc.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, metadatadoc.FieldUpdatedAt)
+	}
+	if m.source != nil {
+		fields = append(fields, metadatadoc.FieldSource)
+	}
+	if m.kind != nil {
+		fields = append(fields, metadatadoc.FieldKind)
+	}
+	if m.source_id != nil {
+		fields = append(fields, metadatadoc.FieldSourceID)
+	}
+	if m.doc != nil {
+		fields = append(fields, metadatadoc.FieldDoc)
+	}
+	if m.doc_hash != nil {
+		fields = append(fields, metadatadoc.FieldDocHash)
+	}
+	if m.fetched_at != nil {
+		fields = append(fields, metadatadoc.FieldFetchedAt)
+	}
+	if m.hard_expires_at != nil {
+		fields = append(fields, metadatadoc.FieldHardExpiresAt)
+	}
+	if m.etag != nil {
+		fields = append(fields, metadatadoc.FieldEtag)
+	}
+	if m.last_modified != nil {
+		fields = append(fields, metadatadoc.FieldLastModified)
+	}
+	if m.status != nil {
+		fields = append(fields, metadatadoc.FieldStatus)
+	}
+	if m.redirect_source != nil {
+		fields = append(fields, metadatadoc.FieldRedirectSource)
+	}
+	if m.redirect_kind != nil {
+		fields = append(fields, metadatadoc.FieldRedirectKind)
+	}
+	if m.redirect_id != nil {
+		fields = append(fields, metadatadoc.FieldRedirectID)
+	}
+	if m.purged_at != nil {
+		fields = append(fields, metadatadoc.FieldPurgedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MetadataDocMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case metadatadoc.FieldCreatedAt:
+		return m.CreatedAt()
+	case metadatadoc.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case metadatadoc.FieldSource:
+		return m.Source()
+	case metadatadoc.FieldKind:
+		return m.Kind()
+	case metadatadoc.FieldSourceID:
+		return m.SourceID()
+	case metadatadoc.FieldDoc:
+		return m.Doc()
+	case metadatadoc.FieldDocHash:
+		return m.DocHash()
+	case metadatadoc.FieldFetchedAt:
+		return m.FetchedAt()
+	case metadatadoc.FieldHardExpiresAt:
+		return m.HardExpiresAt()
+	case metadatadoc.FieldEtag:
+		return m.Etag()
+	case metadatadoc.FieldLastModified:
+		return m.LastModified()
+	case metadatadoc.FieldStatus:
+		return m.Status()
+	case metadatadoc.FieldRedirectSource:
+		return m.RedirectSource()
+	case metadatadoc.FieldRedirectKind:
+		return m.RedirectKind()
+	case metadatadoc.FieldRedirectID:
+		return m.RedirectID()
+	case metadatadoc.FieldPurgedAt:
+		return m.PurgedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MetadataDocMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case metadatadoc.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case metadatadoc.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case metadatadoc.FieldSource:
+		return m.OldSource(ctx)
+	case metadatadoc.FieldKind:
+		return m.OldKind(ctx)
+	case metadatadoc.FieldSourceID:
+		return m.OldSourceID(ctx)
+	case metadatadoc.FieldDoc:
+		return m.OldDoc(ctx)
+	case metadatadoc.FieldDocHash:
+		return m.OldDocHash(ctx)
+	case metadatadoc.FieldFetchedAt:
+		return m.OldFetchedAt(ctx)
+	case metadatadoc.FieldHardExpiresAt:
+		return m.OldHardExpiresAt(ctx)
+	case metadatadoc.FieldEtag:
+		return m.OldEtag(ctx)
+	case metadatadoc.FieldLastModified:
+		return m.OldLastModified(ctx)
+	case metadatadoc.FieldStatus:
+		return m.OldStatus(ctx)
+	case metadatadoc.FieldRedirectSource:
+		return m.OldRedirectSource(ctx)
+	case metadatadoc.FieldRedirectKind:
+		return m.OldRedirectKind(ctx)
+	case metadatadoc.FieldRedirectID:
+		return m.OldRedirectID(ctx)
+	case metadatadoc.FieldPurgedAt:
+		return m.OldPurgedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown MetadataDoc field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataDocMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case metadatadoc.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case metadatadoc.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case metadatadoc.FieldSource:
+		v, ok := value.(metadatadoc.Source)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case metadatadoc.FieldKind:
+		v, ok := value.(metadatadoc.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case metadatadoc.FieldSourceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceID(v)
+		return nil
+	case metadatadoc.FieldDoc:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDoc(v)
+		return nil
+	case metadatadoc.FieldDocHash:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDocHash(v)
+		return nil
+	case metadatadoc.FieldFetchedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFetchedAt(v)
+		return nil
+	case metadatadoc.FieldHardExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHardExpiresAt(v)
+		return nil
+	case metadatadoc.FieldEtag:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEtag(v)
+		return nil
+	case metadatadoc.FieldLastModified:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastModified(v)
+		return nil
+	case metadatadoc.FieldStatus:
+		v, ok := value.(metadatadoc.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case metadatadoc.FieldRedirectSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedirectSource(v)
+		return nil
+	case metadatadoc.FieldRedirectKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedirectKind(v)
+		return nil
+	case metadatadoc.FieldRedirectID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedirectID(v)
+		return nil
+	case metadatadoc.FieldPurgedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPurgedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataDoc field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MetadataDocMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MetadataDocMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataDocMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown MetadataDoc numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MetadataDocMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(metadatadoc.FieldDocHash) {
+		fields = append(fields, metadatadoc.FieldDocHash)
+	}
+	if m.FieldCleared(metadatadoc.FieldHardExpiresAt) {
+		fields = append(fields, metadatadoc.FieldHardExpiresAt)
+	}
+	if m.FieldCleared(metadatadoc.FieldEtag) {
+		fields = append(fields, metadatadoc.FieldEtag)
+	}
+	if m.FieldCleared(metadatadoc.FieldLastModified) {
+		fields = append(fields, metadatadoc.FieldLastModified)
+	}
+	if m.FieldCleared(metadatadoc.FieldRedirectSource) {
+		fields = append(fields, metadatadoc.FieldRedirectSource)
+	}
+	if m.FieldCleared(metadatadoc.FieldRedirectKind) {
+		fields = append(fields, metadatadoc.FieldRedirectKind)
+	}
+	if m.FieldCleared(metadatadoc.FieldRedirectID) {
+		fields = append(fields, metadatadoc.FieldRedirectID)
+	}
+	if m.FieldCleared(metadatadoc.FieldPurgedAt) {
+		fields = append(fields, metadatadoc.FieldPurgedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MetadataDocMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MetadataDocMutation) ClearField(name string) error {
+	switch name {
+	case metadatadoc.FieldDocHash:
+		m.ClearDocHash()
+		return nil
+	case metadatadoc.FieldHardExpiresAt:
+		m.ClearHardExpiresAt()
+		return nil
+	case metadatadoc.FieldEtag:
+		m.ClearEtag()
+		return nil
+	case metadatadoc.FieldLastModified:
+		m.ClearLastModified()
+		return nil
+	case metadatadoc.FieldRedirectSource:
+		m.ClearRedirectSource()
+		return nil
+	case metadatadoc.FieldRedirectKind:
+		m.ClearRedirectKind()
+		return nil
+	case metadatadoc.FieldRedirectID:
+		m.ClearRedirectID()
+		return nil
+	case metadatadoc.FieldPurgedAt:
+		m.ClearPurgedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataDoc nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MetadataDocMutation) ResetField(name string) error {
+	switch name {
+	case metadatadoc.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case metadatadoc.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case metadatadoc.FieldSource:
+		m.ResetSource()
+		return nil
+	case metadatadoc.FieldKind:
+		m.ResetKind()
+		return nil
+	case metadatadoc.FieldSourceID:
+		m.ResetSourceID()
+		return nil
+	case metadatadoc.FieldDoc:
+		m.ResetDoc()
+		return nil
+	case metadatadoc.FieldDocHash:
+		m.ResetDocHash()
+		return nil
+	case metadatadoc.FieldFetchedAt:
+		m.ResetFetchedAt()
+		return nil
+	case metadatadoc.FieldHardExpiresAt:
+		m.ResetHardExpiresAt()
+		return nil
+	case metadatadoc.FieldEtag:
+		m.ResetEtag()
+		return nil
+	case metadatadoc.FieldLastModified:
+		m.ResetLastModified()
+		return nil
+	case metadatadoc.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case metadatadoc.FieldRedirectSource:
+		m.ResetRedirectSource()
+		return nil
+	case metadatadoc.FieldRedirectKind:
+		m.ResetRedirectKind()
+		return nil
+	case metadatadoc.FieldRedirectID:
+		m.ResetRedirectID()
+		return nil
+	case metadatadoc.FieldPurgedAt:
+		m.ResetPurgedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataDoc field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MetadataDocMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MetadataDocMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MetadataDocMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MetadataDocMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MetadataDocMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MetadataDocMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MetadataDocMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown MetadataDoc unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MetadataDocMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown MetadataDoc edge %s", name)
+}
+
+// MetadataRefreshMutation represents an operation that mutates the MetadataRefresh nodes in the graph.
+type MetadataRefreshMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	created_at      *time.Time
+	updated_at      *time.Time
+	root_source     *string
+	root_kind       *string
+	root_id         *string
+	policy          *metadatarefresh.Policy
+	priority        *metadatarefresh.Priority
+	next_due_at     *time.Time
+	terms_deadline  *time.Time
+	last_success_at *time.Time
+	last_attempt_at *time.Time
+	failures        *int
+	addfailures     *int
+	clearedFields   map[string]struct{}
+	entity          *int64
+	clearedentity   bool
+	item            *int64
+	cleareditem     bool
+	done            bool
+	oldValue        func(context.Context) (*MetadataRefresh, error)
+	predicates      []predicate.MetadataRefresh
+}
+
+var _ ent.Mutation = (*MetadataRefreshMutation)(nil)
+
+// metadatarefreshOption allows management of the mutation configuration using functional options.
+type metadatarefreshOption func(*MetadataRefreshMutation)
+
+// newMetadataRefreshMutation creates new mutation for the MetadataRefresh entity.
+func newMetadataRefreshMutation(c config, op Op, opts ...metadatarefreshOption) *MetadataRefreshMutation {
+	m := &MetadataRefreshMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMetadataRefresh,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMetadataRefreshID sets the ID field of the mutation.
+func withMetadataRefreshID(id int64) metadatarefreshOption {
+	return func(m *MetadataRefreshMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *MetadataRefresh
+		)
+		m.oldValue = func(ctx context.Context) (*MetadataRefresh, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().MetadataRefresh.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMetadataRefresh sets the old MetadataRefresh of the mutation.
+func withMetadataRefresh(node *MetadataRefresh) metadatarefreshOption {
+	return func(m *MetadataRefreshMutation) {
+		m.oldValue = func(context.Context) (*MetadataRefresh, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MetadataRefreshMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MetadataRefreshMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of MetadataRefresh entities.
+func (m *MetadataRefreshMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MetadataRefreshMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MetadataRefreshMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().MetadataRefresh.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MetadataRefreshMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MetadataRefreshMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MetadataRefreshMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *MetadataRefreshMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *MetadataRefreshMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *MetadataRefreshMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetRootSource sets the "root_source" field.
+func (m *MetadataRefreshMutation) SetRootSource(s string) {
+	m.root_source = &s
+}
+
+// RootSource returns the value of the "root_source" field in the mutation.
+func (m *MetadataRefreshMutation) RootSource() (r string, exists bool) {
+	v := m.root_source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootSource returns the old "root_source" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldRootSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootSource: %w", err)
+	}
+	return oldValue.RootSource, nil
+}
+
+// ResetRootSource resets all changes to the "root_source" field.
+func (m *MetadataRefreshMutation) ResetRootSource() {
+	m.root_source = nil
+}
+
+// SetRootKind sets the "root_kind" field.
+func (m *MetadataRefreshMutation) SetRootKind(s string) {
+	m.root_kind = &s
+}
+
+// RootKind returns the value of the "root_kind" field in the mutation.
+func (m *MetadataRefreshMutation) RootKind() (r string, exists bool) {
+	v := m.root_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootKind returns the old "root_kind" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldRootKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootKind: %w", err)
+	}
+	return oldValue.RootKind, nil
+}
+
+// ResetRootKind resets all changes to the "root_kind" field.
+func (m *MetadataRefreshMutation) ResetRootKind() {
+	m.root_kind = nil
+}
+
+// SetRootID sets the "root_id" field.
+func (m *MetadataRefreshMutation) SetRootID(s string) {
+	m.root_id = &s
+}
+
+// RootID returns the value of the "root_id" field in the mutation.
+func (m *MetadataRefreshMutation) RootID() (r string, exists bool) {
+	v := m.root_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootID returns the old "root_id" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldRootID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootID: %w", err)
+	}
+	return oldValue.RootID, nil
+}
+
+// ResetRootID resets all changes to the "root_id" field.
+func (m *MetadataRefreshMutation) ResetRootID() {
+	m.root_id = nil
+}
+
+// SetEntityID sets the "entity_id" field.
+func (m *MetadataRefreshMutation) SetEntityID(i int64) {
+	m.entity = &i
+}
+
+// EntityID returns the value of the "entity_id" field in the mutation.
+func (m *MetadataRefreshMutation) EntityID() (r int64, exists bool) {
+	v := m.entity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEntityID returns the old "entity_id" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldEntityID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEntityID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEntityID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEntityID: %w", err)
+	}
+	return oldValue.EntityID, nil
+}
+
+// ClearEntityID clears the value of the "entity_id" field.
+func (m *MetadataRefreshMutation) ClearEntityID() {
+	m.entity = nil
+	m.clearedFields[metadatarefresh.FieldEntityID] = struct{}{}
+}
+
+// EntityIDCleared returns if the "entity_id" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) EntityIDCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldEntityID]
+	return ok
+}
+
+// ResetEntityID resets all changes to the "entity_id" field.
+func (m *MetadataRefreshMutation) ResetEntityID() {
+	m.entity = nil
+	delete(m.clearedFields, metadatarefresh.FieldEntityID)
+}
+
+// SetItemID sets the "item_id" field.
+func (m *MetadataRefreshMutation) SetItemID(i int64) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *MetadataRefreshMutation) ItemID() (r int64, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldItemID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ClearItemID clears the value of the "item_id" field.
+func (m *MetadataRefreshMutation) ClearItemID() {
+	m.item = nil
+	m.clearedFields[metadatarefresh.FieldItemID] = struct{}{}
+}
+
+// ItemIDCleared returns if the "item_id" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) ItemIDCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldItemID]
+	return ok
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *MetadataRefreshMutation) ResetItemID() {
+	m.item = nil
+	delete(m.clearedFields, metadatarefresh.FieldItemID)
+}
+
+// SetPolicy sets the "policy" field.
+func (m *MetadataRefreshMutation) SetPolicy(value metadatarefresh.Policy) {
+	m.policy = &value
+}
+
+// Policy returns the value of the "policy" field in the mutation.
+func (m *MetadataRefreshMutation) Policy() (r metadatarefresh.Policy, exists bool) {
+	v := m.policy
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPolicy returns the old "policy" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldPolicy(ctx context.Context) (v metadatarefresh.Policy, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPolicy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPolicy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPolicy: %w", err)
+	}
+	return oldValue.Policy, nil
+}
+
+// ResetPolicy resets all changes to the "policy" field.
+func (m *MetadataRefreshMutation) ResetPolicy() {
+	m.policy = nil
+}
+
+// SetPriority sets the "priority" field.
+func (m *MetadataRefreshMutation) SetPriority(value metadatarefresh.Priority) {
+	m.priority = &value
+}
+
+// Priority returns the value of the "priority" field in the mutation.
+func (m *MetadataRefreshMutation) Priority() (r metadatarefresh.Priority, exists bool) {
+	v := m.priority
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPriority returns the old "priority" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldPriority(ctx context.Context) (v metadatarefresh.Priority, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPriority is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPriority requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPriority: %w", err)
+	}
+	return oldValue.Priority, nil
+}
+
+// ResetPriority resets all changes to the "priority" field.
+func (m *MetadataRefreshMutation) ResetPriority() {
+	m.priority = nil
+}
+
+// SetNextDueAt sets the "next_due_at" field.
+func (m *MetadataRefreshMutation) SetNextDueAt(t time.Time) {
+	m.next_due_at = &t
+}
+
+// NextDueAt returns the value of the "next_due_at" field in the mutation.
+func (m *MetadataRefreshMutation) NextDueAt() (r time.Time, exists bool) {
+	v := m.next_due_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextDueAt returns the old "next_due_at" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldNextDueAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextDueAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextDueAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextDueAt: %w", err)
+	}
+	return oldValue.NextDueAt, nil
+}
+
+// ClearNextDueAt clears the value of the "next_due_at" field.
+func (m *MetadataRefreshMutation) ClearNextDueAt() {
+	m.next_due_at = nil
+	m.clearedFields[metadatarefresh.FieldNextDueAt] = struct{}{}
+}
+
+// NextDueAtCleared returns if the "next_due_at" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) NextDueAtCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldNextDueAt]
+	return ok
+}
+
+// ResetNextDueAt resets all changes to the "next_due_at" field.
+func (m *MetadataRefreshMutation) ResetNextDueAt() {
+	m.next_due_at = nil
+	delete(m.clearedFields, metadatarefresh.FieldNextDueAt)
+}
+
+// SetTermsDeadline sets the "terms_deadline" field.
+func (m *MetadataRefreshMutation) SetTermsDeadline(t time.Time) {
+	m.terms_deadline = &t
+}
+
+// TermsDeadline returns the value of the "terms_deadline" field in the mutation.
+func (m *MetadataRefreshMutation) TermsDeadline() (r time.Time, exists bool) {
+	v := m.terms_deadline
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTermsDeadline returns the old "terms_deadline" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldTermsDeadline(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTermsDeadline is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTermsDeadline requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTermsDeadline: %w", err)
+	}
+	return oldValue.TermsDeadline, nil
+}
+
+// ClearTermsDeadline clears the value of the "terms_deadline" field.
+func (m *MetadataRefreshMutation) ClearTermsDeadline() {
+	m.terms_deadline = nil
+	m.clearedFields[metadatarefresh.FieldTermsDeadline] = struct{}{}
+}
+
+// TermsDeadlineCleared returns if the "terms_deadline" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) TermsDeadlineCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldTermsDeadline]
+	return ok
+}
+
+// ResetTermsDeadline resets all changes to the "terms_deadline" field.
+func (m *MetadataRefreshMutation) ResetTermsDeadline() {
+	m.terms_deadline = nil
+	delete(m.clearedFields, metadatarefresh.FieldTermsDeadline)
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (m *MetadataRefreshMutation) SetLastSuccessAt(t time.Time) {
+	m.last_success_at = &t
+}
+
+// LastSuccessAt returns the value of the "last_success_at" field in the mutation.
+func (m *MetadataRefreshMutation) LastSuccessAt() (r time.Time, exists bool) {
+	v := m.last_success_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSuccessAt returns the old "last_success_at" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldLastSuccessAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSuccessAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSuccessAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSuccessAt: %w", err)
+	}
+	return oldValue.LastSuccessAt, nil
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (m *MetadataRefreshMutation) ClearLastSuccessAt() {
+	m.last_success_at = nil
+	m.clearedFields[metadatarefresh.FieldLastSuccessAt] = struct{}{}
+}
+
+// LastSuccessAtCleared returns if the "last_success_at" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) LastSuccessAtCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldLastSuccessAt]
+	return ok
+}
+
+// ResetLastSuccessAt resets all changes to the "last_success_at" field.
+func (m *MetadataRefreshMutation) ResetLastSuccessAt() {
+	m.last_success_at = nil
+	delete(m.clearedFields, metadatarefresh.FieldLastSuccessAt)
+}
+
+// SetLastAttemptAt sets the "last_attempt_at" field.
+func (m *MetadataRefreshMutation) SetLastAttemptAt(t time.Time) {
+	m.last_attempt_at = &t
+}
+
+// LastAttemptAt returns the value of the "last_attempt_at" field in the mutation.
+func (m *MetadataRefreshMutation) LastAttemptAt() (r time.Time, exists bool) {
+	v := m.last_attempt_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastAttemptAt returns the old "last_attempt_at" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldLastAttemptAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastAttemptAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastAttemptAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastAttemptAt: %w", err)
+	}
+	return oldValue.LastAttemptAt, nil
+}
+
+// ClearLastAttemptAt clears the value of the "last_attempt_at" field.
+func (m *MetadataRefreshMutation) ClearLastAttemptAt() {
+	m.last_attempt_at = nil
+	m.clearedFields[metadatarefresh.FieldLastAttemptAt] = struct{}{}
+}
+
+// LastAttemptAtCleared returns if the "last_attempt_at" field was cleared in this mutation.
+func (m *MetadataRefreshMutation) LastAttemptAtCleared() bool {
+	_, ok := m.clearedFields[metadatarefresh.FieldLastAttemptAt]
+	return ok
+}
+
+// ResetLastAttemptAt resets all changes to the "last_attempt_at" field.
+func (m *MetadataRefreshMutation) ResetLastAttemptAt() {
+	m.last_attempt_at = nil
+	delete(m.clearedFields, metadatarefresh.FieldLastAttemptAt)
+}
+
+// SetFailures sets the "failures" field.
+func (m *MetadataRefreshMutation) SetFailures(i int) {
+	m.failures = &i
+	m.addfailures = nil
+}
+
+// Failures returns the value of the "failures" field in the mutation.
+func (m *MetadataRefreshMutation) Failures() (r int, exists bool) {
+	v := m.failures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFailures returns the old "failures" field's value of the MetadataRefresh entity.
+// If the MetadataRefresh object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MetadataRefreshMutation) OldFailures(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFailures is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFailures requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailures: %w", err)
+	}
+	return oldValue.Failures, nil
+}
+
+// AddFailures adds i to the "failures" field.
+func (m *MetadataRefreshMutation) AddFailures(i int) {
+	if m.addfailures != nil {
+		*m.addfailures += i
+	} else {
+		m.addfailures = &i
+	}
+}
+
+// AddedFailures returns the value that was added to the "failures" field in this mutation.
+func (m *MetadataRefreshMutation) AddedFailures() (r int, exists bool) {
+	v := m.addfailures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFailures resets all changes to the "failures" field.
+func (m *MetadataRefreshMutation) ResetFailures() {
+	m.failures = nil
+	m.addfailures = nil
+}
+
+// ClearEntity clears the "entity" edge to the Entity entity.
+func (m *MetadataRefreshMutation) ClearEntity() {
+	m.clearedentity = true
+	m.clearedFields[metadatarefresh.FieldEntityID] = struct{}{}
+}
+
+// EntityCleared reports if the "entity" edge to the Entity entity was cleared.
+func (m *MetadataRefreshMutation) EntityCleared() bool {
+	return m.EntityIDCleared() || m.clearedentity
+}
+
+// EntityIDs returns the "entity" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// EntityID instead. It exists only for internal usage by the builders.
+func (m *MetadataRefreshMutation) EntityIDs() (ids []int64) {
+	if id := m.entity; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetEntity resets all changes to the "entity" edge.
+func (m *MetadataRefreshMutation) ResetEntity() {
+	m.entity = nil
+	m.clearedentity = false
+}
+
+// ClearItem clears the "item" edge to the Item entity.
+func (m *MetadataRefreshMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[metadatarefresh.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the Item entity was cleared.
+func (m *MetadataRefreshMutation) ItemCleared() bool {
+	return m.ItemIDCleared() || m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *MetadataRefreshMutation) ItemIDs() (ids []int64) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *MetadataRefreshMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// Where appends a list predicates to the MetadataRefreshMutation builder.
+func (m *MetadataRefreshMutation) Where(ps ...predicate.MetadataRefresh) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MetadataRefreshMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MetadataRefreshMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.MetadataRefresh, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MetadataRefreshMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MetadataRefreshMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (MetadataRefresh).
+func (m *MetadataRefreshMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MetadataRefreshMutation) Fields() []string {
+	fields := make([]string, 0, 14)
+	if m.created_at != nil {
+		fields = append(fields, metadatarefresh.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, metadatarefresh.FieldUpdatedAt)
+	}
+	if m.root_source != nil {
+		fields = append(fields, metadatarefresh.FieldRootSource)
+	}
+	if m.root_kind != nil {
+		fields = append(fields, metadatarefresh.FieldRootKind)
+	}
+	if m.root_id != nil {
+		fields = append(fields, metadatarefresh.FieldRootID)
+	}
+	if m.entity != nil {
+		fields = append(fields, metadatarefresh.FieldEntityID)
+	}
+	if m.item != nil {
+		fields = append(fields, metadatarefresh.FieldItemID)
+	}
+	if m.policy != nil {
+		fields = append(fields, metadatarefresh.FieldPolicy)
+	}
+	if m.priority != nil {
+		fields = append(fields, metadatarefresh.FieldPriority)
+	}
+	if m.next_due_at != nil {
+		fields = append(fields, metadatarefresh.FieldNextDueAt)
+	}
+	if m.terms_deadline != nil {
+		fields = append(fields, metadatarefresh.FieldTermsDeadline)
+	}
+	if m.last_success_at != nil {
+		fields = append(fields, metadatarefresh.FieldLastSuccessAt)
+	}
+	if m.last_attempt_at != nil {
+		fields = append(fields, metadatarefresh.FieldLastAttemptAt)
+	}
+	if m.failures != nil {
+		fields = append(fields, metadatarefresh.FieldFailures)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MetadataRefreshMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case metadatarefresh.FieldCreatedAt:
+		return m.CreatedAt()
+	case metadatarefresh.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case metadatarefresh.FieldRootSource:
+		return m.RootSource()
+	case metadatarefresh.FieldRootKind:
+		return m.RootKind()
+	case metadatarefresh.FieldRootID:
+		return m.RootID()
+	case metadatarefresh.FieldEntityID:
+		return m.EntityID()
+	case metadatarefresh.FieldItemID:
+		return m.ItemID()
+	case metadatarefresh.FieldPolicy:
+		return m.Policy()
+	case metadatarefresh.FieldPriority:
+		return m.Priority()
+	case metadatarefresh.FieldNextDueAt:
+		return m.NextDueAt()
+	case metadatarefresh.FieldTermsDeadline:
+		return m.TermsDeadline()
+	case metadatarefresh.FieldLastSuccessAt:
+		return m.LastSuccessAt()
+	case metadatarefresh.FieldLastAttemptAt:
+		return m.LastAttemptAt()
+	case metadatarefresh.FieldFailures:
+		return m.Failures()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MetadataRefreshMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case metadatarefresh.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case metadatarefresh.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case metadatarefresh.FieldRootSource:
+		return m.OldRootSource(ctx)
+	case metadatarefresh.FieldRootKind:
+		return m.OldRootKind(ctx)
+	case metadatarefresh.FieldRootID:
+		return m.OldRootID(ctx)
+	case metadatarefresh.FieldEntityID:
+		return m.OldEntityID(ctx)
+	case metadatarefresh.FieldItemID:
+		return m.OldItemID(ctx)
+	case metadatarefresh.FieldPolicy:
+		return m.OldPolicy(ctx)
+	case metadatarefresh.FieldPriority:
+		return m.OldPriority(ctx)
+	case metadatarefresh.FieldNextDueAt:
+		return m.OldNextDueAt(ctx)
+	case metadatarefresh.FieldTermsDeadline:
+		return m.OldTermsDeadline(ctx)
+	case metadatarefresh.FieldLastSuccessAt:
+		return m.OldLastSuccessAt(ctx)
+	case metadatarefresh.FieldLastAttemptAt:
+		return m.OldLastAttemptAt(ctx)
+	case metadatarefresh.FieldFailures:
+		return m.OldFailures(ctx)
+	}
+	return nil, fmt.Errorf("unknown MetadataRefresh field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataRefreshMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case metadatarefresh.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case metadatarefresh.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case metadatarefresh.FieldRootSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootSource(v)
+		return nil
+	case metadatarefresh.FieldRootKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootKind(v)
+		return nil
+	case metadatarefresh.FieldRootID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootID(v)
+		return nil
+	case metadatarefresh.FieldEntityID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEntityID(v)
+		return nil
+	case metadatarefresh.FieldItemID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case metadatarefresh.FieldPolicy:
+		v, ok := value.(metadatarefresh.Policy)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPolicy(v)
+		return nil
+	case metadatarefresh.FieldPriority:
+		v, ok := value.(metadatarefresh.Priority)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPriority(v)
+		return nil
+	case metadatarefresh.FieldNextDueAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextDueAt(v)
+		return nil
+	case metadatarefresh.FieldTermsDeadline:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTermsDeadline(v)
+		return nil
+	case metadatarefresh.FieldLastSuccessAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSuccessAt(v)
+		return nil
+	case metadatarefresh.FieldLastAttemptAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastAttemptAt(v)
+		return nil
+	case metadatarefresh.FieldFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFailures(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataRefresh field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MetadataRefreshMutation) AddedFields() []string {
+	var fields []string
+	if m.addfailures != nil {
+		fields = append(fields, metadatarefresh.FieldFailures)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MetadataRefreshMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case metadatarefresh.FieldFailures:
+		return m.AddedFailures()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MetadataRefreshMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case metadatarefresh.FieldFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFailures(v)
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataRefresh numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MetadataRefreshMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(metadatarefresh.FieldEntityID) {
+		fields = append(fields, metadatarefresh.FieldEntityID)
+	}
+	if m.FieldCleared(metadatarefresh.FieldItemID) {
+		fields = append(fields, metadatarefresh.FieldItemID)
+	}
+	if m.FieldCleared(metadatarefresh.FieldNextDueAt) {
+		fields = append(fields, metadatarefresh.FieldNextDueAt)
+	}
+	if m.FieldCleared(metadatarefresh.FieldTermsDeadline) {
+		fields = append(fields, metadatarefresh.FieldTermsDeadline)
+	}
+	if m.FieldCleared(metadatarefresh.FieldLastSuccessAt) {
+		fields = append(fields, metadatarefresh.FieldLastSuccessAt)
+	}
+	if m.FieldCleared(metadatarefresh.FieldLastAttemptAt) {
+		fields = append(fields, metadatarefresh.FieldLastAttemptAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MetadataRefreshMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MetadataRefreshMutation) ClearField(name string) error {
+	switch name {
+	case metadatarefresh.FieldEntityID:
+		m.ClearEntityID()
+		return nil
+	case metadatarefresh.FieldItemID:
+		m.ClearItemID()
+		return nil
+	case metadatarefresh.FieldNextDueAt:
+		m.ClearNextDueAt()
+		return nil
+	case metadatarefresh.FieldTermsDeadline:
+		m.ClearTermsDeadline()
+		return nil
+	case metadatarefresh.FieldLastSuccessAt:
+		m.ClearLastSuccessAt()
+		return nil
+	case metadatarefresh.FieldLastAttemptAt:
+		m.ClearLastAttemptAt()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataRefresh nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MetadataRefreshMutation) ResetField(name string) error {
+	switch name {
+	case metadatarefresh.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case metadatarefresh.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case metadatarefresh.FieldRootSource:
+		m.ResetRootSource()
+		return nil
+	case metadatarefresh.FieldRootKind:
+		m.ResetRootKind()
+		return nil
+	case metadatarefresh.FieldRootID:
+		m.ResetRootID()
+		return nil
+	case metadatarefresh.FieldEntityID:
+		m.ResetEntityID()
+		return nil
+	case metadatarefresh.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case metadatarefresh.FieldPolicy:
+		m.ResetPolicy()
+		return nil
+	case metadatarefresh.FieldPriority:
+		m.ResetPriority()
+		return nil
+	case metadatarefresh.FieldNextDueAt:
+		m.ResetNextDueAt()
+		return nil
+	case metadatarefresh.FieldTermsDeadline:
+		m.ResetTermsDeadline()
+		return nil
+	case metadatarefresh.FieldLastSuccessAt:
+		m.ResetLastSuccessAt()
+		return nil
+	case metadatarefresh.FieldLastAttemptAt:
+		m.ResetLastAttemptAt()
+		return nil
+	case metadatarefresh.FieldFailures:
+		m.ResetFailures()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataRefresh field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MetadataRefreshMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.entity != nil {
+		edges = append(edges, metadatarefresh.EdgeEntity)
+	}
+	if m.item != nil {
+		edges = append(edges, metadatarefresh.EdgeItem)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MetadataRefreshMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case metadatarefresh.EdgeEntity:
+		if id := m.entity; id != nil {
+			return []ent.Value{*id}
+		}
+	case metadatarefresh.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MetadataRefreshMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MetadataRefreshMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MetadataRefreshMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedentity {
+		edges = append(edges, metadatarefresh.EdgeEntity)
+	}
+	if m.cleareditem {
+		edges = append(edges, metadatarefresh.EdgeItem)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MetadataRefreshMutation) EdgeCleared(name string) bool {
+	switch name {
+	case metadatarefresh.EdgeEntity:
+		return m.clearedentity
+	case metadatarefresh.EdgeItem:
+		return m.cleareditem
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MetadataRefreshMutation) ClearEdge(name string) error {
+	switch name {
+	case metadatarefresh.EdgeEntity:
+		m.ClearEntity()
+		return nil
+	case metadatarefresh.EdgeItem:
+		m.ClearItem()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataRefresh unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MetadataRefreshMutation) ResetEdge(name string) error {
+	switch name {
+	case metadatarefresh.EdgeEntity:
+		m.ResetEntity()
+		return nil
+	case metadatarefresh.EdgeItem:
+		m.ResetItem()
+		return nil
+	}
+	return fmt.Errorf("unknown MetadataRefresh edge %s", name)
 }
 
 // MovieMutation represents an operation that mutates the Movie nodes in the graph.

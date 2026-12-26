@@ -385,6 +385,7 @@ MetadataDoc {
   etag, last_modified string?
   status        enum(ok, not_found, redirected)
   redirect_source, redirect_kind, redirect_id string?
+  purged_at     time?         // set by the TMDb terms purge (MET-066); cleared by a full fetch
   unique (source, kind, source_id)
   index (source, hard_expires_at)
 }

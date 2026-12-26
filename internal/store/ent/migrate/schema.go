@@ -1700,6 +1700,109 @@ var (
 			},
 		},
 	}
+	// MetadataDocsColumns holds the columns for the "metadata_docs" table.
+	MetadataDocsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"tvdb", "tmdb", "thexem", "musicbrainz", "caa", "hardcover", "openlibrary", "audnexus", "stashdb", "tpdb", "comicvine", "metron"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"series", "episode", "movie", "collection", "person", "artist", "release_group", "release", "recording", "work", "edition", "author", "scene", "performer", "studio", "volume", "issue"}},
+		{Name: "source_id", Type: field.TypeString, Size: 128},
+		{Name: "doc", Type: field.TypeJSON},
+		{Name: "doc_hash", Type: field.TypeBytes, Nullable: true},
+		{Name: "fetched_at", Type: field.TypeTime},
+		{Name: "hard_expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "etag", Type: field.TypeString, Nullable: true},
+		{Name: "last_modified", Type: field.TypeString, Nullable: true},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"ok", "not_found", "redirected"}, Default: "ok"},
+		{Name: "redirect_source", Type: field.TypeString, Nullable: true},
+		{Name: "redirect_kind", Type: field.TypeString, Nullable: true},
+		{Name: "redirect_id", Type: field.TypeString, Nullable: true},
+		{Name: "purged_at", Type: field.TypeTime, Nullable: true},
+	}
+	// MetadataDocsTable holds the schema information for the "metadata_docs" table.
+	MetadataDocsTable = &schema.Table{
+		Name:       "metadata_docs",
+		Columns:    MetadataDocsColumns,
+		PrimaryKey: []*schema.Column{MetadataDocsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "metadatadoc_source_kind_source_id",
+				Unique:  true,
+				Columns: []*schema.Column{MetadataDocsColumns[3], MetadataDocsColumns[4], MetadataDocsColumns[5]},
+			},
+			{
+				Name:    "metadatadoc_source_hard_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{MetadataDocsColumns[3], MetadataDocsColumns[9]},
+			},
+		},
+	}
+	// MetadataRefreshesColumns holds the columns for the "metadata_refreshes" table.
+	MetadataRefreshesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "root_source", Type: field.TypeString},
+		{Name: "root_kind", Type: field.TypeString},
+		{Name: "root_id", Type: field.TypeString, Size: 128},
+		{Name: "policy", Type: field.TypeEnum, Enums: []string{"tv_continuing", "tv_ended", "movie", "music_artist", "music_release_group", "book_author", "comic_volume", "adult_followed"}},
+		{Name: "priority", Type: field.TypeEnum, Enums: []string{"interactive", "change", "due", "background"}, Default: "due"},
+		{Name: "next_due_at", Type: field.TypeTime, Nullable: true},
+		{Name: "terms_deadline", Type: field.TypeTime, Nullable: true},
+		{Name: "last_success_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_attempt_at", Type: field.TypeTime, Nullable: true},
+		{Name: "failures", Type: field.TypeInt, Default: 0},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// MetadataRefreshesTable holds the schema information for the "metadata_refreshes" table.
+	MetadataRefreshesTable = &schema.Table{
+		Name:       "metadata_refreshes",
+		Columns:    MetadataRefreshesColumns,
+		PrimaryKey: []*schema.Column{MetadataRefreshesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "metadata_refreshes_entities_entity",
+				Columns:    []*schema.Column{MetadataRefreshesColumns[13]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "metadata_refreshes_items_item",
+				Columns:    []*schema.Column{MetadataRefreshesColumns[14]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "metadatarefresh_root_source_root_kind_root_id",
+				Unique:  true,
+				Columns: []*schema.Column{MetadataRefreshesColumns[3], MetadataRefreshesColumns[4], MetadataRefreshesColumns[5]},
+			},
+			{
+				Name:    "metadatarefresh_next_due_at_priority",
+				Unique:  false,
+				Columns: []*schema.Column{MetadataRefreshesColumns[8], MetadataRefreshesColumns[7]},
+			},
+			{
+				Name:    "metadatarefresh_terms_deadline",
+				Unique:  false,
+				Columns: []*schema.Column{MetadataRefreshesColumns[9]},
+			},
+			{
+				Name:    "metadatarefresh_entity_id",
+				Unique:  false,
+				Columns: []*schema.Column{MetadataRefreshesColumns[13]},
+			},
+			{
+				Name:    "metadatarefresh_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{MetadataRefreshesColumns[14]},
+			},
+		},
+	}
 	// MoviesColumns holds the columns for the "movies" table.
 	MoviesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -3583,6 +3686,8 @@ var (
 		LoginChallengesTable,
 		LoginThrottlesTable,
 		MediaFilesTable,
+		MetadataDocsTable,
+		MetadataRefreshesTable,
 		MoviesTable,
 		NamingSchemesTable,
 		NodesTable,
@@ -3715,6 +3820,12 @@ func init() {
 	}
 	LibraryGroupMembersTable.ForeignKeys[0].RefTable = LibraryGroupsTable
 	LibraryGroupMembersTable.ForeignKeys[1].RefTable = RootFoldersTable
+	MetadataRefreshesTable.ForeignKeys[0].RefTable = EntitiesTable
+	MetadataRefreshesTable.ForeignKeys[1].RefTable = ItemsTable
+	MetadataRefreshesTable.Annotation = &entsql.Annotation{}
+	MetadataRefreshesTable.Annotation.Checks = map[string]string{
+		"metadata_refresh_owner": "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
+	}
 	NotificationDeliveriesTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	NotificationSubscriptionsTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	PcdEntitiesTable.ForeignKeys[0].RefTable = PcdDatabasesTable

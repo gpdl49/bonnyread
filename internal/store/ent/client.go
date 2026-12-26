@@ -68,6 +68,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediafile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
 	"github.com/gpdl49/bonnyread/internal/store/ent/movie"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
@@ -238,6 +240,10 @@ type Client struct {
 	LoginThrottle *LoginThrottleClient
 	// MediaFile is the client for interacting with the MediaFile builders.
 	MediaFile *MediaFileClient
+	// MetadataDoc is the client for interacting with the MetadataDoc builders.
+	MetadataDoc *MetadataDocClient
+	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
+	MetadataRefresh *MetadataRefreshClient
 	// Movie is the client for interacting with the Movie builders.
 	Movie *MovieClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
@@ -415,6 +421,8 @@ func (c *Client) init() {
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
 	c.MediaFile = NewMediaFileClient(c.config)
+	c.MetadataDoc = NewMetadataDocClient(c.config)
+	c.MetadataRefresh = NewMetadataRefreshClient(c.config)
 	c.Movie = NewMovieClient(c.config)
 	c.NamingScheme = NewNamingSchemeClient(c.config)
 	c.Node = NewNodeClient(c.config)
@@ -616,6 +624,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
+		MetadataDoc:              NewMetadataDocClient(cfg),
+		MetadataRefresh:          NewMetadataRefreshClient(cfg),
 		Movie:                    NewMovieClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
@@ -744,6 +754,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
 		MediaFile:                NewMediaFileClient(cfg),
+		MetadataDoc:              NewMetadataDocClient(cfg),
+		MetadataRefresh:          NewMetadataRefreshClient(cfg),
 		Movie:                    NewMovieClient(cfg),
 		NamingScheme:             NewNamingSchemeClient(cfg),
 		Node:                     NewNodeClient(cfg),
@@ -841,15 +853,15 @@ func (c *Client) Use(hooks ...Hook) {
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.LoginThrottle, c.MediaFile, c.MetadataDoc, c.MetadataRefresh, c.Movie,
+		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull,
+		c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
+		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
 		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
 		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
 		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
@@ -874,15 +886,15 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession, c.IndexerState,
 		c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
 		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
-		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.LoginThrottle, c.MediaFile, c.MetadataDoc, c.MetadataRefresh, c.Movie,
+		c.NamingScheme, c.Node, c.NotificationDelivery, c.NotificationJobFailure,
+		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
+		c.PairingSecret, c.PcdBlob, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull,
+		c.PcdTreeFile, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
+		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
 		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
 		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
 		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
@@ -999,6 +1011,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LoginThrottle.mutate(ctx, m)
 	case *MediaFileMutation:
 		return c.MediaFile.mutate(ctx, m)
+	case *MetadataDocMutation:
+		return c.MetadataDoc.mutate(ctx, m)
+	case *MetadataRefreshMutation:
+		return c.MetadataRefresh.mutate(ctx, m)
 	case *MovieMutation:
 		return c.Movie.mutate(ctx, m)
 	case *NamingSchemeMutation:
@@ -8687,6 +8703,304 @@ func (c *MediaFileClient) mutate(ctx context.Context, m *MediaFileMutation) (Val
 		return (&MediaFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown MediaFile mutation op: %q", m.Op())
+	}
+}
+
+// MetadataDocClient is a client for the MetadataDoc schema.
+type MetadataDocClient struct {
+	config
+}
+
+// NewMetadataDocClient returns a client for the MetadataDoc from the given config.
+func NewMetadataDocClient(c config) *MetadataDocClient {
+	return &MetadataDocClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `metadatadoc.Hooks(f(g(h())))`.
+func (c *MetadataDocClient) Use(hooks ...Hook) {
+	c.hooks.MetadataDoc = append(c.hooks.MetadataDoc, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `metadatadoc.Intercept(f(g(h())))`.
+func (c *MetadataDocClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MetadataDoc = append(c.inters.MetadataDoc, interceptors...)
+}
+
+// Create returns a builder for creating a MetadataDoc entity.
+func (c *MetadataDocClient) Create() *MetadataDocCreate {
+	mutation := newMetadataDocMutation(c.config, OpCreate)
+	return &MetadataDocCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MetadataDoc entities.
+func (c *MetadataDocClient) CreateBulk(builders ...*MetadataDocCreate) *MetadataDocCreateBulk {
+	return &MetadataDocCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MetadataDocClient) MapCreateBulk(slice any, setFunc func(*MetadataDocCreate, int)) *MetadataDocCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MetadataDocCreateBulk{err: fmt.Errorf("calling to MetadataDocClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MetadataDocCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MetadataDocCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MetadataDoc.
+func (c *MetadataDocClient) Update() *MetadataDocUpdate {
+	mutation := newMetadataDocMutation(c.config, OpUpdate)
+	return &MetadataDocUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MetadataDocClient) UpdateOne(_m *MetadataDoc) *MetadataDocUpdateOne {
+	mutation := newMetadataDocMutation(c.config, OpUpdateOne, withMetadataDoc(_m))
+	return &MetadataDocUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MetadataDocClient) UpdateOneID(id int64) *MetadataDocUpdateOne {
+	mutation := newMetadataDocMutation(c.config, OpUpdateOne, withMetadataDocID(id))
+	return &MetadataDocUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MetadataDoc.
+func (c *MetadataDocClient) Delete() *MetadataDocDelete {
+	mutation := newMetadataDocMutation(c.config, OpDelete)
+	return &MetadataDocDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MetadataDocClient) DeleteOne(_m *MetadataDoc) *MetadataDocDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MetadataDocClient) DeleteOneID(id int64) *MetadataDocDeleteOne {
+	builder := c.Delete().Where(metadatadoc.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MetadataDocDeleteOne{builder}
+}
+
+// Query returns a query builder for MetadataDoc.
+func (c *MetadataDocClient) Query() *MetadataDocQuery {
+	return &MetadataDocQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMetadataDoc},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MetadataDoc entity by its id.
+func (c *MetadataDocClient) Get(ctx context.Context, id int64) (*MetadataDoc, error) {
+	return c.Query().Where(metadatadoc.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MetadataDocClient) GetX(ctx context.Context, id int64) *MetadataDoc {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MetadataDocClient) Hooks() []Hook {
+	return c.hooks.MetadataDoc
+}
+
+// Interceptors returns the client interceptors.
+func (c *MetadataDocClient) Interceptors() []Interceptor {
+	return c.inters.MetadataDoc
+}
+
+func (c *MetadataDocClient) mutate(ctx context.Context, m *MetadataDocMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MetadataDocCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MetadataDocUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MetadataDocUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MetadataDocDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MetadataDoc mutation op: %q", m.Op())
+	}
+}
+
+// MetadataRefreshClient is a client for the MetadataRefresh schema.
+type MetadataRefreshClient struct {
+	config
+}
+
+// NewMetadataRefreshClient returns a client for the MetadataRefresh from the given config.
+func NewMetadataRefreshClient(c config) *MetadataRefreshClient {
+	return &MetadataRefreshClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `metadatarefresh.Hooks(f(g(h())))`.
+func (c *MetadataRefreshClient) Use(hooks ...Hook) {
+	c.hooks.MetadataRefresh = append(c.hooks.MetadataRefresh, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `metadatarefresh.Intercept(f(g(h())))`.
+func (c *MetadataRefreshClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MetadataRefresh = append(c.inters.MetadataRefresh, interceptors...)
+}
+
+// Create returns a builder for creating a MetadataRefresh entity.
+func (c *MetadataRefreshClient) Create() *MetadataRefreshCreate {
+	mutation := newMetadataRefreshMutation(c.config, OpCreate)
+	return &MetadataRefreshCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MetadataRefresh entities.
+func (c *MetadataRefreshClient) CreateBulk(builders ...*MetadataRefreshCreate) *MetadataRefreshCreateBulk {
+	return &MetadataRefreshCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MetadataRefreshClient) MapCreateBulk(slice any, setFunc func(*MetadataRefreshCreate, int)) *MetadataRefreshCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MetadataRefreshCreateBulk{err: fmt.Errorf("calling to MetadataRefreshClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MetadataRefreshCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MetadataRefreshCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MetadataRefresh.
+func (c *MetadataRefreshClient) Update() *MetadataRefreshUpdate {
+	mutation := newMetadataRefreshMutation(c.config, OpUpdate)
+	return &MetadataRefreshUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MetadataRefreshClient) UpdateOne(_m *MetadataRefresh) *MetadataRefreshUpdateOne {
+	mutation := newMetadataRefreshMutation(c.config, OpUpdateOne, withMetadataRefresh(_m))
+	return &MetadataRefreshUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MetadataRefreshClient) UpdateOneID(id int64) *MetadataRefreshUpdateOne {
+	mutation := newMetadataRefreshMutation(c.config, OpUpdateOne, withMetadataRefreshID(id))
+	return &MetadataRefreshUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MetadataRefresh.
+func (c *MetadataRefreshClient) Delete() *MetadataRefreshDelete {
+	mutation := newMetadataRefreshMutation(c.config, OpDelete)
+	return &MetadataRefreshDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MetadataRefreshClient) DeleteOne(_m *MetadataRefresh) *MetadataRefreshDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MetadataRefreshClient) DeleteOneID(id int64) *MetadataRefreshDeleteOne {
+	builder := c.Delete().Where(metadatarefresh.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MetadataRefreshDeleteOne{builder}
+}
+
+// Query returns a query builder for MetadataRefresh.
+func (c *MetadataRefreshClient) Query() *MetadataRefreshQuery {
+	return &MetadataRefreshQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMetadataRefresh},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MetadataRefresh entity by its id.
+func (c *MetadataRefreshClient) Get(ctx context.Context, id int64) (*MetadataRefresh, error) {
+	return c.Query().Where(metadatarefresh.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MetadataRefreshClient) GetX(ctx context.Context, id int64) *MetadataRefresh {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a MetadataRefresh.
+func (c *MetadataRefreshClient) QueryEntity(_m *MetadataRefresh) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(metadatarefresh.Table, metadatarefresh.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, metadatarefresh.EntityTable, metadatarefresh.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a MetadataRefresh.
+func (c *MetadataRefreshClient) QueryItem(_m *MetadataRefresh) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(metadatarefresh.Table, metadatarefresh.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, metadatarefresh.ItemTable, metadatarefresh.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *MetadataRefreshClient) Hooks() []Hook {
+	return c.hooks.MetadataRefresh
+}
+
+// Interceptors returns the client interceptors.
+func (c *MetadataRefreshClient) Interceptors() []Interceptor {
+	return c.inters.MetadataRefresh
+}
+
+func (c *MetadataRefreshClient) mutate(ctx context.Context, m *MetadataRefreshMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MetadataRefreshCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MetadataRefreshUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MetadataRefreshUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MetadataRefreshDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MetadataRefresh mutation op: %q", m.Op())
 	}
 }
 
@@ -17051,17 +17365,17 @@ type (
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey,
-		ProfileScore, QualityProfile, QualitySize, RateLimitKey, RateLimitUsage,
-		ReleaseDecision, RequestChild, RequestQuota, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Hook
+		LoginThrottle, MediaFile, MetadataDoc, MetadataRefresh, Movie, NamingScheme,
+		Node, NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin,
+		PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
+		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
+		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -17073,17 +17387,17 @@ type (
 		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerSession, IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey,
-		ProfileScore, QualityProfile, QualitySize, RateLimitKey, RateLimitUsage,
-		ReleaseDecision, RequestChild, RequestQuota, RoleAssignment, RootFolder,
-		RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Interceptor
+		LoginThrottle, MediaFile, MetadataDoc, MetadataRefresh, Movie, NamingScheme,
+		Node, NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin,
+		PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
+		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
+		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
+		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

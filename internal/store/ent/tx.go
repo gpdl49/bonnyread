@@ -118,6 +118,10 @@ type Tx struct {
 	LoginThrottle *LoginThrottleClient
 	// MediaFile is the client for interacting with the MediaFile builders.
 	MediaFile *MediaFileClient
+	// MetadataDoc is the client for interacting with the MetadataDoc builders.
+	MetadataDoc *MetadataDocClient
+	// MetadataRefresh is the client for interacting with the MetadataRefresh builders.
+	MetadataRefresh *MetadataRefreshClient
 	// Movie is the client for interacting with the Movie builders.
 	Movie *MovieClient
 	// NamingScheme is the client for interacting with the NamingScheme builders.
@@ -415,6 +419,8 @@ func (tx *Tx) init() {
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
 	tx.MediaFile = NewMediaFileClient(tx.config)
+	tx.MetadataDoc = NewMetadataDocClient(tx.config)
+	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)
 	tx.Movie = NewMovieClient(tx.config)
 	tx.NamingScheme = NewNamingSchemeClient(tx.config)
 	tx.Node = NewNodeClient(tx.config)

@@ -68,6 +68,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		libraryScanCheck{app: app},
 		metadataSourceCheck{app: app},
 		oidcHealthCheck{app: app},
+		metadataTermsCheck{app: app},
 		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},
 		eventLogLagCheck{app: app},
