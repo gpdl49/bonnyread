@@ -34,7 +34,7 @@ func (app *App) outboundIndexer(ctx context.Context, row *ent.Indexer, purpose s
 		if err != nil {
 			return nil, err
 		}
-		challengeSolver, err = httpx.NewSolver(settings.Solver(config), proxy, egress, settings.ClearanceStore{DB: app.store.State.DB})
+		challengeSolver, err = httpx.NewSolver(settings.Solver(config), proxy, egress, settings.ClearanceStore{DB: app.store.State.DB, Node: app.nodeID})
 		if err != nil {
 			return nil, err
 		}

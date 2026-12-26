@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -119,7 +120,7 @@ func TestPostgresClearanceClaimAcrossNodes(t *testing.T) {
 
 func testClearanceCapacity(t *testing.T, first, second *store.Store) {
 	t.Helper()
-	stores := []settings.ClearanceStore{{DB: first.State.DB}, {DB: second.State.DB}}
+	stores := []settings.ClearanceStore{{DB: first.State.DB, Node: "node-a"}, {DB: second.State.DB, Node: "node-b"}}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
@@ -141,6 +142,23 @@ func testClearanceCapacity(t *testing.T, first, second *store.Store) {
 			Cookie: &http.Cookie{Name: "cf_clearance", Value: "synthetic"}, UserAgent: "synthetic",
 			ExpiresAt: time.Now().Add(time.Hour),
 		}, nil
+	}
+	// The claim names the configured node while the solve runs (PLT-062).
+	_, err := stores[1].Solve(ctx, httpx.ClearanceKey{Origin: "https://node.invalid", Egress: "direct"}, "",
+		"node-solver", 1, 2*time.Second, func(ctx context.Context) (httpx.Clearance, error) {
+			var holder string
+			if err := first.State.DB.QueryRowContext(ctx, `SELECT lock_holder FROM solver_clearances
+				WHERE origin = 'https://node.invalid'`).Scan(&holder); err != nil {
+				return httpx.Clearance{}, err
+			}
+			if !strings.HasPrefix(holder, "node-b:") {
+				t.Errorf("lock holder %q does not name node-b", holder)
+			}
+			return httpx.Clearance{Cookie: &http.Cookie{Name: "cf_clearance", Value: "synthetic"},
+				ExpiresAt: time.Now().Add(time.Hour)}, nil
+		})
+	if err != nil {
+		t.Fatal(err)
 	}
 	var wait sync.WaitGroup
 	for i, origin := range []string{"https://a.invalid", "https://a.invalid", "https://b.invalid"} {

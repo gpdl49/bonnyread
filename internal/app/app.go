@@ -2,6 +2,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -107,6 +108,7 @@ type Config struct {
 
 type App struct {
 	backups         *backupService
+	nodeID          string // Config.NodeID, or "local"
 	store           *store.Store
 	acquisition     *acquisition.Client
 	adoption        *libraryadoption.Library
@@ -205,7 +207,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := &App{store: db, backups: backupConfig}
+	app := &App{store: db, backups: backupConfig, nodeID: cmp.Or(config.NodeID, "local")}
 	if err := app.checkUncleanShutdown(ctx, config.StateDir); err != nil {
 		_ = app.Close()
 		return nil, fmt.Errorf("check state after unclean shutdown: %w", err)
