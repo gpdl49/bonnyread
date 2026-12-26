@@ -1373,6 +1373,72 @@ paths:
                 $ref: '#/components/schemas/BacklogPreview'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/search-queue:
+    get:
+      operationId: listSearchQueue
+      tags:
+        - Search queue
+      summary: List search intents
+      description: |
+        The durable search queue (05-downloads.md DLD-110), newest first. `state` filters by state. A dispatched or finished intent carries its `searchId`; a finished one carries the outcome set by the search's completion signal (DLD-118), with the downloads grabbed in the same transaction.
+      x-permission: indexer:read
+      parameters:
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum:
+              - queued
+              - dispatched
+              - done
+              - dropped
+            x-enum-varnames:
+              - SearchIntentQueued
+              - SearchIntentDispatched
+              - SearchIntentDone
+              - SearchIntentDropped
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of intents.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchIntentPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/search-queue/acknowledgements:
+    post:
+      operationId: acknowledgeSearchRecurrence
+      tags:
+        - Search queue
+      summary: Acknowledge a recurring download failure
+      description: |
+        Lifts the recurrence exclusion of an (item, slot) pair (DLD-093): failures recorded before now no longer exclude it from automatic search. Unknown items or slots return 404.
+      x-permission: indexer:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - itemId
+                - slot
+              properties:
+                itemId:
+                  type: string
+                  pattern: ^[1-9][0-9]*$
+                slot:
+                  type: string
+                  minLength: 1
+      responses:
+        '204':
+          description: Acknowledged.
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/backlog-rules/{ruleId}:
     parameters:
       - name: ruleId
@@ -8518,6 +8584,85 @@ components:
           format: date-time
         eligible:
           type: boolean
+    SearchIntentPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchIntent'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    SearchIntent:
+      type: object
+      required:
+        - id
+        - itemId
+        - slot
+        - lane
+        - state
+        - reason
+        - createdAt
+      properties:
+        id:
+          type: string
+        itemId:
+          type: string
+        slot:
+          type: string
+        lane:
+          type: string
+          enum:
+            - user
+            - redownload
+            - added
+            - backlog
+          x-enum-varnames:
+            - LaneUser
+            - LaneRedownload
+            - LaneAdded
+            - LaneBacklog
+        state:
+          type: string
+        reason:
+          type: string
+        ruleId:
+          type: integer
+          format: int64
+        notBefore:
+          type: string
+          format: date-time
+          description: Set while the indexers have no budget (DLD-112).
+        searchId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        dispatchedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        outcome:
+          type: object
+          required:
+            - result
+          properties:
+            result:
+              type: string
+              description: searched, failed, expired or dropped.
+            reason:
+              type: string
+            grabbed:
+              type: array
+              items:
+                type: string
     WantedPage:
       type: object
       required:

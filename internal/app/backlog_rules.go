@@ -278,11 +278,3 @@ func (app *App) PreviewBacklogRule(ctx context.Context, in gen.BacklogRuleInput,
 }
 
 func secondsDuration(s int) time.Duration { return time.Duration(s) * time.Second }
-
-// backlogRuleChanged keeps a rule's schedule in step with it. The backlog
-// scheduler registers its job kind in the next change; until then rules are
-// stored and previewed only.
-func (app *App) backlogRuleChanged(context.Context, *store.Tx, *ent.BacklogRule) error { return nil }
-
-// backlogRuleDeleted removes a rule's schedule.
-func (app *App) backlogRuleDeleted(context.Context, *store.Tx, *ent.BacklogRule) error { return nil }

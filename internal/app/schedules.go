@@ -63,6 +63,8 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 		{Name: definitionsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: mappingUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
 		{Name: mappingsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
+		{Name: backlogRuleArgs{}.Kind(), MinInterval: time.Minute, UniqueOpts: indexerPendingUnique()},
+		{Name: searchQueueDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
@@ -103,6 +105,7 @@ func (app *App) systemSchedules() []schedule.Def {
 			SpecKind: schedule.Cron, Spec: "30 3 * * *", TZ: "UTC", Overlap: schedule.Skip},
 		interval("system:login_throttle.prune", loginThrottlePruneArgs{}.Kind(), nil, time.Hour, false),
 		interval("system:pcd.schedule", pcdScheduleArgs{}.Kind(), nil, time.Minute, true),
+		interval(searchQueueDispatchKey, searchQueueDispatchArgs{}.Kind(), nil, time.Minute, true),
 		ircFeedSchedule(),
 		definitionsFollowSchedule,
 		mappingsFollowSchedule,
