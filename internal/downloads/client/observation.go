@@ -159,3 +159,38 @@ const collapseFloor = 3
 func Collapsed(previous, current int) bool {
 	return current == 0 && previous >= collapseFloor
 }
+
+// PollBands are a client's adaptive poll intervals (DLD-035).
+type PollBands struct {
+	Fast, Slow, SeedingOnly time.Duration
+}
+
+// DefaultPollBands are the DLD-035 defaults.
+var DefaultPollBands = PollBands{Fast: 5 * time.Second, Slow: time.Minute, SeedingOnly: 5 * time.Minute}
+
+// PollLoad is what a client currently holds for bonnyread.
+type PollLoad struct {
+	// Active counts Downloads in submitting, downloading or extracting.
+	Active int
+	// Seeding counts payloads past downloading that the client still holds.
+	Seeding int
+	// Other counts any other managed item, such as an import waiting on the
+	// user.
+	Other int
+	// Subscribed is true while a UI watches the queue.
+	Subscribed bool
+}
+
+// PollInterval picks the band (DLD-035): fast while anything is active or a
+// UI is subscribed, seeding-only when the client holds only seeding items,
+// slow otherwise.
+func PollInterval(bands PollBands, load PollLoad) time.Duration {
+	switch {
+	case load.Active > 0 || load.Subscribed:
+		return bands.Fast
+	case load.Seeding > 0 && load.Other == 0:
+		return bands.SeedingOnly
+	default:
+		return bands.Slow
+	}
+}

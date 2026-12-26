@@ -12,6 +12,7 @@ type torrentClientBackend interface {
 	ReplaceTorrentClient(context.Context, gen.TorrentClientInput) (gen.TorrentClient, error)
 	DeleteTorrentClient(context.Context) error
 	TestTorrentClient(context.Context) (gen.TorrentClientTest, error)
+	ListUnmanagedDownloadItems(context.Context) (gen.UnmanagedDownloadItems, error)
 }
 
 func (s *server) torrentClientBackend() (torrentClientBackend, error) {
@@ -55,4 +56,13 @@ func (s *server) TestTorrentClient(ctx context.Context, _ gen.TestTorrentClientR
 	}
 	body, err := backend.TestTorrentClient(ctx)
 	return gen.TestTorrentClient200JSONResponse(body), err
+}
+
+func (s *server) ListUnmanagedDownloadItems(ctx context.Context, _ gen.ListUnmanagedDownloadItemsRequestObject) (gen.ListUnmanagedDownloadItemsResponseObject, error) {
+	backend, err := s.torrentClientBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ListUnmanagedDownloadItems(ctx)
+	return gen.ListUnmanagedDownloadItems200JSONResponse(body), err
 }

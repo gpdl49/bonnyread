@@ -2884,6 +2884,21 @@ paths:
                 $ref: '#/components/schemas/TorrentClientTest'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/download-client/unmanaged:
+    get:
+      operationId: listUnmanagedDownloadItems
+      summary: List unmanaged items in the torrent client's bonnyread category
+      description: Lists, live from the torrent client, the items in bonnyread's category that carry no bonnyread marker (DLD-037). bonnyread never applies policies, seeding or housekeeping to them. Import one manually from its path; adoption is not available (OPN-015).
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Unmanaged items, or none when no torrent client is configured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnmanagedDownloadItems'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/download-client/path-mappings:
     get:
       operationId: getDownloadPathMappings
@@ -15397,6 +15412,47 @@ components:
           minLength: 1
           maxLength: 2048
           description: The absolute path where every Bonnyread node sees the same directory.
+    UnmanagedDownloadItems:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/UnmanagedDownloadItem'
+    UnmanagedDownloadItem:
+      type: object
+      additionalProperties: false
+      required:
+        - clientId
+        - ref
+        - state
+        - sizeBytes
+      properties:
+        clientId:
+          type: string
+          description: The configured client that reported the item.
+        ref:
+          type: string
+          description: The client's identifier for the item, such as an info hash.
+        state:
+          type: string
+          maxLength: 32
+          description: 'The normalised client state (DLD-021): `queued`, `metadata`, `downloading`, `paused`, `checking`, `completed`, `seeding`, `stopped`, `failed` or `warning`.'
+        progress:
+          type: number
+          minimum: 0
+          maximum: 1
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        path:
+          type: string
+          description: The item's local content path, after remote path mapping, when the client reports one.
     TorrentClientTest:
       type: object
       additionalProperties: false

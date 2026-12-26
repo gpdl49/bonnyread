@@ -1987,6 +1987,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/download-client/unmanaged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List unmanaged items in the torrent client's bonnyread category
+         * @description Lists, live from the torrent client, the items in bonnyread's category that carry no bonnyread marker (DLD-037). bonnyread never applies policies, seeding or housekeeping to them. Import one manually from its path; adoption is not available (OPN-015).
+         */
+        get: operations["listUnmanagedDownloadItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/download-client/path-mappings": {
         parameters: {
             query?: never;
@@ -7031,6 +7051,22 @@ export interface components {
             /** @description The absolute path where every Bonnyread node sees the same directory. */
             localPrefix: string;
         };
+        UnmanagedDownloadItems: {
+            items: components["schemas"]["UnmanagedDownloadItem"][];
+        };
+        UnmanagedDownloadItem: {
+            /** @description The configured client that reported the item. */
+            clientId: string;
+            /** @description The client's identifier for the item, such as an info hash. */
+            ref: string;
+            /** @description The normalised client state (DLD-021): `queued`, `metadata`, `downloading`, `paused`, `checking`, `completed`, `seeding`, `stopped`, `failed` or `warning`. */
+            state: string;
+            progress?: number;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** @description The item's local content path, after remote path mapping, when the client reports one. */
+            path?: string;
+        };
         TorrentClientTest: {
             /** @description The qBittorrent WebAPI version, or the daemon version in the `transmission`, `deluge` and `rtorrent` modes. */
             webApiVersion: string;
@@ -10895,6 +10931,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TorrentClientTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listUnmanagedDownloadItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unmanaged items, or none when no torrent client is configured. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnmanagedDownloadItems"];
                 };
             };
             default: components["responses"]["Problem"];

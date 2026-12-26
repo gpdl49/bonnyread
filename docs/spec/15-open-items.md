@@ -22,7 +22,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-012 | Download policy threshold defaults | 1 h metadata, no progress 6 h public / 24 h private, 1 h unregistered, 3 failures/24 h, 2 redownloads/min; tune in beta |
 | OPN-013 | Unpackerr watch-folder mode | Dropped |
 | OPN-014 | Pushing seed limits to download clients | Off by default |
-| OPN-015 | Adopting unmanaged client items | In P1 only if cheap; otherwise manual import from a path |
+| OPN-015 | Adopting unmanaged client items | Not in P1: unmanaged items are listed with their path (`GET /api/v1/settings/download-client/unmanaged`) for manual import; adoption follows later |
 | OPN-016 | Blocklist entry expiry | Permanent; 30-day expiry for `no_progress` on public torrents |
 | OPN-017 | Library slot vs racing rule on one announce | The racing rule skips the announce |
 | OPN-018 | Release enrichment contract | Agreed contract between acquisition and evaluation, fixed in the spec |

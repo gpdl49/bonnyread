@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 )
@@ -146,6 +148,11 @@ func (a TorrentAdapter) marker(t qbittorrent.Torrent) string {
 	}
 	save := filepath.Clean(t.SavePath)
 	if filepath.Dir(save) != filepath.Join(a.Root, a.Category) {
+		return ""
+	}
+	// Every marker is a Download UUID; another directory name there is not
+	// bonnyread's (DLD-037).
+	if _, err := uuid.Parse(filepath.Base(save)); err != nil {
 		return ""
 	}
 	return filepath.Base(save)
