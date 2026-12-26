@@ -46,6 +46,9 @@ func (PcdDatabase) Fields() []ent.Field {
 		// pcd.json at the pin and the schema dependency it resolved.
 		field.Text("manifest").Optional().Nillable(),
 		field.String("schema_version").Optional().Nillable(),
+		// The extension schema tag the pin resolved; null means the
+		// database is Profilarr-compatible (PRF-067, PRF-068).
+		field.String("extension_version").Optional().Nillable(),
 		field.Enum("health").Values("ok", "update_blocked", "error").Default("ok"),
 		field.Text("last_error").Optional().Nillable(),
 		// The access token sent as basic auth x-access-token:<token> when

@@ -9777,7 +9777,7 @@ components:
             $ref: '#/components/schemas/ProfilePatch'
     ProfileDatabase:
       type: object
-      required: [id, name, shortName, kind, strategy, writable, entityCount, pendingConflicts, createdAt, updatedAt, branch, updatePolicy, checkIntervalMin, health, hasAccessToken]
+      required: [id, name, shortName, kind, strategy, writable, entityCount, pendingConflicts, createdAt, updatedAt, branch, updatePolicy, checkIntervalMin, health, hasAccessToken, profilarrCompatible]
       properties:
         id: {type: integer, format: int64}
         name: {type: string}
@@ -9798,6 +9798,8 @@ components:
         remoteHead: {type: [string, 'null'], description: 'The branch head at the last check.'}
         checkedAt: {type: [string, 'null'], format: date-time}
         schemaVersion: {type: [string, 'null'], description: 'The upstream schema tag the pin replayed.'}
+        extensionVersion: {type: [string, 'null'], description: 'The bonnyread extension schema tag the pin replayed (PRF-067); null when the manifest does not declare it.'}
+        profilarrCompatible: {type: boolean, description: 'False when the manifest declares the bonnyread extension schema, which Profilarr does not apply (PRF-068).'}
         health: {type: string, enum: [ok, update_blocked, error], x-enum-varnames: [ProfileDatabaseHealthOk, ProfileDatabaseHealthUpdateBlocked, ProfileDatabaseHealthError]}
         lastError: {type: [string, 'null'], description: 'Why the last pull was blocked or failed.'}
         hasAccessToken: {type: boolean, description: 'Whether an access token is stored. The token itself is never returned (IAM-006).'}

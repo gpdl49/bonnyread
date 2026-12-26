@@ -356,3 +356,70 @@ func itoa(n int64) string {
 	b, _ := json.Marshal(n)
 	return string(b)
 }
+
+// TestManifestExtensionDependency: the extension schema is the only
+// dependency admitted besides the upstream schema (PRF-067), and a 0.x
+// caret range admits only patch releases.
+func TestManifestExtensionDependency(t *testing.T) {
+	m := Manifest{Name: "x", Dependencies: map[string]string{UpstreamSchemaURL: "1.1.0", "https://github.com/gpdl49/bonnyread-pcd.git": "^0.1.0"}}
+	dep, ext, err := m.Check()
+	if err != nil || dep.URL != UpstreamSchemaURL || ext == nil || ext.URL != ExtensionSchemaURL || ext.Spec != "^0.1.0" {
+		t.Fatalf("check = %+v %+v %v", dep, ext, err)
+	}
+	m.Dependencies = map[string]string{UpstreamSchemaURL: "1.1.0"}
+	if _, ext, err := m.Check(); err != nil || ext != nil {
+		t.Fatalf("no extension = %+v %v", ext, err)
+	}
+	for name, deps := range map[string]map[string]string{
+		"extension major": {UpstreamSchemaURL: "1.1.0", ExtensionSchemaURL: "1.0.0"},
+		"other":           {UpstreamSchemaURL: "1.1.0", "https://example.test/other": "1.0.0"},
+		"extension only":  {ExtensionSchemaURL: "0.1.0"},
+	} {
+		m.Dependencies = deps
+		if _, _, err := m.Check(); !errors.Is(err, ErrIncompatible) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	refs := map[string]string{"refs/tags/0.1.0": "a", "refs/tags/0.1.3": "b", "refs/tags/0.2.0": "c"}
+	if tag, _, err := ResolveTag("^0.1.0", refs); err != nil || tag != "0.1.3" {
+		t.Fatalf("^0.1.0 = %s %v", tag, err)
+	}
+}
+
+// TestPrepareAppliesExtensionSchema: the extension schema's ops replay
+// after the upstream schema, so a database's ops may write bx_ tables.
+func TestPrepareAppliesExtensionSchema(t *testing.T) {
+	ctx := context.Background()
+	schema := schemaRepo(t)
+	ext := newRepo(t)
+	files := map[string]string{"pcd.json": `{"name":"bonnyread-pcd","version":"0.1.0"}`, "ops/0.schema.sql": `
+CREATE TABLE bx_quality_profile_delay_profiles (quality_profile_name VARCHAR(100) PRIMARY KEY REFERENCES quality_profiles(name) ON UPDATE CASCADE,
+    delay_profile_name VARCHAR(100) NOT NULL REFERENCES delay_profiles(name) ON UPDATE CASCADE);
+CREATE TABLE bx_autograb_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(100) UNIQUE NOT NULL,
+    quality_profile_name VARCHAR(100) REFERENCES quality_profiles(name) ON UPDATE CASCADE, identity_policy VARCHAR(20) NOT NULL, upgrade_policy VARCHAR(30));
+`}
+	ext.tag("0.1.0", ext.commit("main", files))
+	extensionURLAliases[CanonicalRepoURL(ext.url())] = true
+	manifest, _ := json.Marshal(map[string]any{"name": "Synthetic", "version": "1.0.0",
+		"dependencies": map[string]string{schema.url(): "1.1.0", ext.url(): "^0.1.0"}})
+	db := newRepo(t)
+	commit := db.commit("main", map[string]string{"pcd.json": string(manifest), "ops/0.base.sql": baseOps + `
+INSERT INTO bx_quality_profile_delay_profiles VALUES ('1080p', 'Default');
+INSERT INTO bx_autograb_rules (name, quality_profile_name, identity_policy, upgrade_policy) VALUES ('Racing', '1080p', 'episode', 'profile_upgrade');
+`})
+	p, err := Prepare(ctx, Remote{URL: db.url()}, Target{Commit: commit}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Extension == nil || p.Extension.Tag != "0.1.0" || p.Extension.URL != ExtensionSchemaURL || len(p.ExtensionFiles) == 0 {
+		t.Fatalf("extension = %+v", p.Extension)
+	}
+	// Without the extension dependency the same ops fail.
+	plain := db.commit("main", map[string]string{"pcd.json": manifestFor(schema, "1.1.0"), "ops/0.base.sql": baseOps + `
+INSERT INTO bx_quality_profile_delay_profiles VALUES ('1080p', 'Default');
+`})
+	var prep *PrepareError
+	if _, err := Prepare(ctx, Remote{URL: db.url()}, Target{Commit: plain}, nil, nil); !errors.As(err, &prep) || !prep.Blocked {
+		t.Fatalf("bx_ op without the extension = %v", err)
+	}
+}

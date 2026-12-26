@@ -59,6 +59,8 @@ type PcdDatabase struct {
 	Manifest *string `json:"manifest,omitempty"`
 	// SchemaVersion holds the value of the "schema_version" field.
 	SchemaVersion *string `json:"schema_version,omitempty"`
+	// ExtensionVersion holds the value of the "extension_version" field.
+	ExtensionVersion *string `json:"extension_version,omitempty"`
 	// Health holds the value of the "health" field.
 	Health pcddatabase.Health `json:"health,omitempty"`
 	// LastError holds the value of the "last_error" field.
@@ -83,7 +85,7 @@ func (*PcdDatabase) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case pcddatabase.FieldID, pcddatabase.FieldPinRevision, pcddatabase.FieldCheckIntervalMin, pcddatabase.FieldPriority:
 			values[i] = new(sql.NullInt64)
-		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy, pcddatabase.FieldPinnedCommit, pcddatabase.FieldRepoURL, pcddatabase.FieldBranch, pcddatabase.FieldUpdatePolicy, pcddatabase.FieldRemoteHead, pcddatabase.FieldManifest, pcddatabase.FieldSchemaVersion, pcddatabase.FieldHealth, pcddatabase.FieldLastError, pcddatabase.FieldAccessToken, pcddatabase.FieldGitAuthorName, pcddatabase.FieldGitAuthorEmail:
+		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy, pcddatabase.FieldPinnedCommit, pcddatabase.FieldRepoURL, pcddatabase.FieldBranch, pcddatabase.FieldUpdatePolicy, pcddatabase.FieldRemoteHead, pcddatabase.FieldManifest, pcddatabase.FieldSchemaVersion, pcddatabase.FieldExtensionVersion, pcddatabase.FieldHealth, pcddatabase.FieldLastError, pcddatabase.FieldAccessToken, pcddatabase.FieldGitAuthorName, pcddatabase.FieldGitAuthorEmail:
 			values[i] = new(sql.NullString)
 		case pcddatabase.FieldCreatedAt, pcddatabase.FieldUpdatedAt, pcddatabase.FieldCheckedAt:
 			values[i] = new(sql.NullTime)
@@ -239,6 +241,13 @@ func (_m *PcdDatabase) assignValues(columns []string, values []any) error {
 				_m.SchemaVersion = new(string)
 				*_m.SchemaVersion = value.String
 			}
+		case pcddatabase.FieldExtensionVersion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field extension_version", values[i])
+			} else if value.Valid {
+				_m.ExtensionVersion = new(string)
+				*_m.ExtensionVersion = value.String
+			}
 		case pcddatabase.FieldHealth:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field health", values[i])
@@ -380,6 +389,11 @@ func (_m *PcdDatabase) String() string {
 	builder.WriteString(", ")
 	if v := _m.SchemaVersion; v != nil {
 		builder.WriteString("schema_version=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.ExtensionVersion; v != nil {
+		builder.WriteString("extension_version=")
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")

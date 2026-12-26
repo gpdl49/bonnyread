@@ -12,7 +12,7 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
   withDatabase(stack, (db) => {
     const { created_at: now } = db.prepare('SELECT created_at FROM users LIMIT 1').get() as { created_at: string };
     const id = Number(db.prepare(`INSERT INTO pcd_databases (created_at, updated_at, name, short_name, kind, conflict_strategy, writable,
-      repo_url, branch, priority, pinned_commit, remote_head, schema_version) VALUES (?, ?, 'Synthetic Remote', 'synremote', 'git', 'override', 0, ?, 'main', 1, ?, ?, '1.1.0')`)
+      repo_url, branch, priority, pinned_commit, remote_head, schema_version, extension_version) VALUES (?, ?, 'Synthetic Remote', 'synremote', 'git', 'override', 0, ?, 'main', 1, ?, ?, '1.1.0', '0.1.0')`)
       .run(now, now, remote, pinned, 'b'.repeat(40)).lastInsertRowid);
     db.prepare(`INSERT INTO pcd_pulls (from_commit, to_commit, trigger, status, stats, started_at, finished_at, database_id)
       VALUES (NULL, ?, 'link', 'applied', ?, ?, ?, ?)`)
@@ -34,6 +34,8 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
   await expect(repo).toContainText('Healthy');
   await expect(repo).toContainText('aaaaaaaaaaaa');
   await expect(repo).toContainText('schema 1.1.0');
+  await expect(repo).toContainText('Not Profilarr-compatible');
+  await expect(repo).toContainText('extension schema 0.1.0');
   await expect(repo).toContainText('update available');
   await expect(repo.locator('li.record').first()).toContainText('2 added');
   await expect(repo.locator('li.record').first()).toContainText('Old Synthetic → New Synthetic');

@@ -6807,6 +6807,10 @@ export interface components {
             checkedAt?: string | null;
             /** @description The upstream schema tag the pin replayed. */
             schemaVersion?: string | null;
+            /** @description The bonnyread extension schema tag the pin replayed (PRF-067); null when the manifest does not declare it. */
+            extensionVersion?: string | null;
+            /** @description False when the manifest declares the bonnyread extension schema, which Profilarr does not apply (PRF-068). */
+            profilarrCompatible: boolean;
             /** @enum {string} */
             health: "ok" | "update_blocked" | "error";
             /** @description Why the last pull was blocked or failed. */

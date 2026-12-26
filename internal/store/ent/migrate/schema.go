@@ -2752,6 +2752,7 @@ var (
 		{Name: "checked_at", Type: field.TypeTime, Nullable: true},
 		{Name: "manifest", Type: field.TypeString, Nullable: true, Size: 2147483647},
 		{Name: "schema_version", Type: field.TypeString, Nullable: true},
+		{Name: "extension_version", Type: field.TypeString, Nullable: true},
 		{Name: "health", Type: field.TypeEnum, Enums: []string{"ok", "update_blocked", "error"}, Default: "ok"},
 		{Name: "last_error", Type: field.TypeString, Nullable: true, Size: 2147483647},
 		{Name: "access_token", Type: field.TypeString, Nullable: true},

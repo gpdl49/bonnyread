@@ -129,6 +129,11 @@ func SchemaVersion(v string) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldSchemaVersion, v))
 }
 
+// ExtensionVersion applies equality check predicate on the "extension_version" field. It's identical to ExtensionVersionEQ.
+func ExtensionVersion(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldExtensionVersion, v))
+}
+
 // LastError applies equality check predicate on the "last_error" field. It's identical to LastErrorEQ.
 func LastError(v string) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldLastError, v))
@@ -1067,6 +1072,81 @@ func SchemaVersionEqualFold(v string) predicate.PcdDatabase {
 // SchemaVersionContainsFold applies the ContainsFold predicate on the "schema_version" field.
 func SchemaVersionContainsFold(v string) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldContainsFold(FieldSchemaVersion, v))
+}
+
+// ExtensionVersionEQ applies the EQ predicate on the "extension_version" field.
+func ExtensionVersionEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionNEQ applies the NEQ predicate on the "extension_version" field.
+func ExtensionVersionNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionIn applies the In predicate on the "extension_version" field.
+func ExtensionVersionIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldExtensionVersion, vs...))
+}
+
+// ExtensionVersionNotIn applies the NotIn predicate on the "extension_version" field.
+func ExtensionVersionNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldExtensionVersion, vs...))
+}
+
+// ExtensionVersionGT applies the GT predicate on the "extension_version" field.
+func ExtensionVersionGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionGTE applies the GTE predicate on the "extension_version" field.
+func ExtensionVersionGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionLT applies the LT predicate on the "extension_version" field.
+func ExtensionVersionLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionLTE applies the LTE predicate on the "extension_version" field.
+func ExtensionVersionLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionContains applies the Contains predicate on the "extension_version" field.
+func ExtensionVersionContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionHasPrefix applies the HasPrefix predicate on the "extension_version" field.
+func ExtensionVersionHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionHasSuffix applies the HasSuffix predicate on the "extension_version" field.
+func ExtensionVersionHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionIsNil applies the IsNil predicate on the "extension_version" field.
+func ExtensionVersionIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldExtensionVersion))
+}
+
+// ExtensionVersionNotNil applies the NotNil predicate on the "extension_version" field.
+func ExtensionVersionNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldExtensionVersion))
+}
+
+// ExtensionVersionEqualFold applies the EqualFold predicate on the "extension_version" field.
+func ExtensionVersionEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldExtensionVersion, v))
+}
+
+// ExtensionVersionContainsFold applies the ContainsFold predicate on the "extension_version" field.
+func ExtensionVersionContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldExtensionVersion, v))
 }
 
 // HealthEQ applies the EQ predicate on the "health" field.

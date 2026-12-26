@@ -77,6 +77,9 @@ type PcdPullApply struct {
 	Notices    []string
 	Tree       PcdTree
 	Dependency *PcdDependencyTree
+	// Extension is the extension schema tree when the manifest declares
+	// it (PRF-067); nil marks the database Profilarr-compatible.
+	Extension *PcdDependencyTree
 	// OnNewConflicts, if set, runs in the apply transaction when the pull
 	// left patches pending that were not pending before (PRF-109).
 	OnNewConflicts func(ctx context.Context, tx *Tx, database *ent.PcdDatabase, conflicts PcdNewConflicts) error
@@ -319,7 +322,10 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	if err := tx.storePcdTree(ctx, pcdtreefile.OwnerDatabase, strconv.FormatInt(database.ID, 10), pull.Tree, true); err != nil {
 		return PcdPullResult{}, err
 	}
-	if dep := pull.Dependency; dep != nil {
+	for _, dep := range []*PcdDependencyTree{pull.Dependency, pull.Extension} {
+		if dep == nil {
+			continue
+		}
 		if err := tx.storePcdTree(ctx, pcdtreefile.OwnerDependency, dep.URL+"@"+dep.Tag, dep.PcdTree, false); err != nil {
 			return PcdPullResult{}, err
 		}
@@ -338,6 +344,11 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}
 	if pull.Manifest != "" {
 		update.SetManifest(pull.Manifest)
+		if pull.Extension != nil {
+			update.SetExtensionVersion(pull.Extension.Tag)
+		} else {
+			update.ClearExtensionVersion()
+		}
 	}
 	if pull.SchemaVersion != "" {
 		update.SetSchemaVersion(pull.SchemaVersion)
