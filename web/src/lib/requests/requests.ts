@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch';
-import { APIError, type Schema } from '$lib/api';
+import { APIError, reachability, type Schema } from '$lib/api';
 import { can, type Role } from '$lib/security/permissions';
 import type { components as discoveryComponents, paths as discoveryPaths } from './discovery-schema';
 import type { components as quotaComponents, paths as quotaPaths } from './quota-schema';
@@ -144,7 +144,9 @@ export function mayRequest(principal: Schema['Principal'] | undefined) {
 }
 
 export function createRequestAPI(base: string) {
-  return createClient<requestPaths & quotaPaths & discoveryPaths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
+  const client = createClient<requestPaths & quotaPaths & discoveryPaths>({ baseUrl: base, credentials: 'same-origin', cache: 'no-store' });
+  client.use(reachability);
+  return client;
 }
 
 /** The built-in TV slot that the first implementation marks as the default for requests (DOM-041). */

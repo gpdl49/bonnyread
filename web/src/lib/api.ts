@@ -1,14 +1,41 @@
-import createClient from 'openapi-fetch';
+import createClient, { type Middleware } from 'openapi-fetch';
+import { connectivity, gatewayFailure, OfflineError, safeMethod } from './connectivity.svelte';
 import type { components, paths } from './schema';
 
 export type Schema = components['schemas'];
 
+/**
+ * API-103: reports reachability from every response and refuses mutations
+ * while the server is unreachable. They are never queued.
+ */
+export const reachability: Middleware = {
+  onRequest({ request }) {
+    if (connectivity.offline && !safeMethod(request.method)) throw new OfflineError();
+  },
+  onResponse({ response }) {
+    if (gatewayFailure(response)) connectivity.reportFailure();
+    else connectivity.reportReachable();
+  },
+  onError({ error }) {
+    if (!(error instanceof DOMException && error.name === 'AbortError')) connectivity.reportFailure();
+  }
+};
+
 export function createAPI(base: string) {
-  return createClient<paths>({
+  connectivity.configure(base);
+  const client = createClient<paths>({
     baseUrl: base,
     credentials: 'same-origin',
     cache: 'no-store'
   });
+  client.use(reachability);
+  return client;
+}
+
+/** A failure that means the server did not answer, not that it refused. */
+export function unreachable(error: unknown) {
+  return error instanceof TypeError || error instanceof OfflineError ||
+    (error instanceof APIError && (error.status === 502 || error.status === 504));
 }
 
 export class APIError extends Error {

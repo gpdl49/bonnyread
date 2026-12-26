@@ -10,6 +10,7 @@ pub mod notify;
 pub mod profiles;
 pub mod service;
 pub mod signin;
+pub mod snapshot;
 pub mod transport;
 
 use bonnyread_local_pairing::PairingError;
@@ -20,6 +21,7 @@ pub use firstrun::{FirstRun, ServerSummary, Step};
 pub use profiles::{ProfileStore, ServerProfile};
 pub use service::{Elevation, LocalTarget, ServiceControl, ServiceInstall, ServiceState};
 pub use signin::{OidcSignIn, PasswordStep, SignInTarget};
+pub use snapshot::SnapshotStore;
 pub use transport::{ApiResponse, Meta, NativeClient, OidcProvider};
 
 #[derive(Debug, Error, PartialEq, Eq)]

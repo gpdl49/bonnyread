@@ -43,6 +43,10 @@ E1.8). It has two crates:
     the system browser with a loopback redirect on `127.0.0.1` (RFC 8252
     §7.3) and PKCE (S256). The server's ID is checked again before each
     secret is sent. The device credential goes straight to the keychain.
+  - `snapshot`: the offline snapshot (API-103). The web UI's last
+    dashboard, queue and job views are kept per server in `snapshots/` in
+    the app config directory: written at most once a minute, at most
+    4 MiB, mode 0600, and deleted when the profile is forgotten.
   - `links`: parses `bonnyread://pair?s=…&u=…&fp=…&c=…` (API-099),
     `bonnyread://auth?code=…` and `bonnyread://open`.
   - `bin/firstrun.rs`: `bonnyread-desktop-firstrun`, the headless E1.8
@@ -65,6 +69,11 @@ E1.8). It has two crates:
     service, Quit. Closing the window keeps the app running in the tray.
   - OS notifications come from a background event stream while the app is
     connected.
+  - Offline (API-103): when a server is unreachable, "Open the last saved
+    view" loads the web UI from its snapshot, read-only. The web UI shows a
+    banner, refuses changes without queueing them and retries `/meta` with
+    backoff capped at 30 s. `api_request` reconnects to the active profile
+    as soon as the server answers.
   - `bonnyread://` deep links go through the deep-link and single-instance
     plugins. A pair link opens a confirmation screen. The link's secret stays
     in Rust and is used only after the user confirms and the server reports
@@ -116,7 +125,8 @@ not driven in CI.
   need developer accounts. Bundling is off (`bundle.active: false`). This is
   blocked.
 - LAN discovery (API-089): the core does not advertise `_bonnyread._tcp`
-  yet. The cached offline snapshot (API-103) is not done either.
+  yet. That comes with "Allow access from other devices" (DEP-003), which
+  the core does not implement yet.
 - The OIDC browser sign-in is unit-tested (PKCE, the loopback callback),
   but CI has no identity provider, so it doesn't run it end to end.
 - The macOS default LaunchAgent has no local endpoint (OPN-023), so the app
