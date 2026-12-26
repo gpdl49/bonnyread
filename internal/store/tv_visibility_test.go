@@ -72,6 +72,17 @@ func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
 	checkTVOpenAPIValue(t, document, "#")
 }
 
+// tvEnumValueLocations are the enums outside the live TV routes that may
+// carry a TV media or item kind, because the operations using them return
+// the same TV rows as a live TV route (the cross-kind wanted list mirrors
+// GET /api/v1/tv/wanted).
+var tvEnumValueLocations = map[string]bool{
+	"#/components/schemas/ScopeKind/enum":                       true,
+	"#/components/parameters/WantedMediaKind/schema/enum":       true,
+	"#/components/schemas/WantedItem/properties/mediaKind/enum": true,
+	"#/components/schemas/WantedItem/properties/itemKind/enum":  true,
+}
+
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 	t.Helper()
 	switch value := value.(type) {
@@ -95,7 +106,7 @@ func checkTVOpenAPIValue(t *testing.T, value any, location string) {
 			checkTVOpenAPIValue(t, child, location)
 		}
 	case string:
-		if value == "tv" && location == "#/components/schemas/ScopeKind/enum" ||
+		if (value == "tv" || value == "episode") && tvEnumValueLocations[location] ||
 			value == "tv_download" && location == "#/components/schemas/ResourceChangedEvent/properties/resource/enum" {
 			return
 		}
