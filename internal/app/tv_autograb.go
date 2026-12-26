@@ -10,6 +10,8 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
@@ -416,48 +418,64 @@ func selectionParams(d evaluate.Decision) map[string]any {
 
 // commitTVGrab commits one selected TV release (EVL-093). It returns a
 // refusal code instead of an error when the release cannot be grabbed, so
-// selection can pick the next best combination. Single Usenet episodes go
-// through the interactive claim; packs and torrents are refused until the
-// download threads add their automatic commit.
+// selection can pick the next best combination. Single episodes go through
+// the interactive claims: Usenet to NZBFast, torrents to the selected
+// torrent client (DLD-023) with the seed obligation captured at grab. Packs
+// are refused until the pack commit lands.
 func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
 	d := j.decision
 	if row == nil {
 		return nil, IndexerUnavailable, nil
 	}
-	if d.FullSeason || len(d.Episodes) != 1 || (j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet) {
+	torrent := j.release.Protocol == model.ProtocolTorrent
+	if d.FullSeason || len(d.Episodes) != 1 || (j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet && !torrent) {
 		return nil, TVCommitUnsupported, nil
 	}
 	slotID := snapshot.slotByNumber[d.Episodes[0]]
 	if slotID == 0 {
 		return nil, TVSlotNotAcquirable, nil
 	}
-	link, err := safeTVNZBURL(row, j.release.Download)
-	if err != nil {
-		return nil, UntrustedNZBOrigin, nil
-	}
-	release := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ProtocolUsenet, NZBURL: link,
+	release := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ProtocolUsenet,
 		SizeBytes: j.release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
-	download, created, err := tx.ClaimTVGrab(ctx, slotID, release)
-	switch {
-	case errors.Is(err, store.ErrTVSlotBusy):
-		return nil, TVSlotBusy, nil
-	case errors.Is(err, store.ErrTVReleaseUsed), errors.Is(err, store.ErrTVDownloadRestored):
-		return nil, DownloadExists, nil
-	case errors.Is(err, store.ErrTVReleaseInvalid):
-		return nil, UntrustedNZBOrigin, nil
-	case errors.Is(err, store.ErrTVSlotNotEligible), errors.Is(err, store.ErrTVMonitoringRootUnavailable),
-		errors.Is(err, store.ErrTVMonitoringSlotUnavailable), errors.Is(err, store.ErrTVMonitoringProfileUnavailable),
-		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
-		return nil, TVSlotNotAcquirable, nil
-	case err != nil:
-		return nil, "", err
-	case !created:
-		return nil, DownloadExists, nil
+	var download *ent.Download
+	var created bool
+	var torrentTarget string
+	if torrent {
+		link, err := safeTVTorrentURL(row, j.release.Download)
+		if err != nil {
+			return nil, UntrustedNZBOrigin, nil
+		}
+		release.Protocol, release.NZBURL = model.ProtocolTorrent, link
+		release.Seed = seeding.PolicyFromAttributes(j.release.Attributes)
+		claim, err := tvTorrentClaim(ctx, tx.Catalog, release)
+		var refused *httpapi.Problem
+		switch {
+		case errors.Is(err, errTorrentNotConfigured), errors.As(err, &refused):
+			return nil, acquisition.TorrentClientUnavailable, nil
+		case err != nil:
+			return nil, "", err
+		}
+		torrentTarget = claim.Target
+		download, created, err = tx.ClaimTVTorrentGrab(ctx, slotID, release, claim)
+		if code, err := tvClaimRefusal(err, created); code != "" || err != nil {
+			return nil, code, err
+		}
+	} else {
+		link, err := safeTVNZBURL(row, j.release.Download)
+		if err != nil {
+			return nil, UntrustedNZBOrigin, nil
+		}
+		release.NZBURL = link
+		download, created, err = tx.ClaimTVGrab(ctx, slotID, release)
+		if code, err := tvClaimRefusal(err, created); code != "" || err != nil {
+			return nil, code, err
+		}
 	}
 	if err := publishTVDownload(ctx, tx, download, "created"); err != nil {
 		return nil, "", err
 	}
-	if _, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: download.ID, Owner: app.server.OwnerName}, 0); err != nil {
+	if _, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: download.ID, Owner: app.server.OwnerName,
+		TorrentTarget: torrentTarget}, 0); err != nil {
 		return nil, "", err
 	}
 	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)
@@ -465,6 +483,28 @@ func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeas
 		return nil, "", err
 	}
 	return download, "", notifyTVDownload(ctx, tx, contract.Grabbed, download, slot, "", nil)
+}
+
+// tvClaimRefusal maps a TV grab claim's outcome to a refusal code; an
+// unexpected error is returned as is.
+func tvClaimRefusal(err error, created bool) (string, error) {
+	switch {
+	case errors.Is(err, store.ErrTVSlotBusy):
+		return TVSlotBusy, nil
+	case errors.Is(err, store.ErrTVReleaseUsed), errors.Is(err, store.ErrTVDownloadRestored):
+		return DownloadExists, nil
+	case errors.Is(err, store.ErrTVReleaseInvalid):
+		return UntrustedNZBOrigin, nil
+	case errors.Is(err, store.ErrTVSlotNotEligible), errors.Is(err, store.ErrTVMonitoringRootUnavailable),
+		errors.Is(err, store.ErrTVMonitoringSlotUnavailable), errors.Is(err, store.ErrTVMonitoringProfileUnavailable),
+		errors.Is(err, store.ErrTVMonitoringPathInvalid), errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch):
+		return TVSlotNotAcquirable, nil
+	case err != nil:
+		return "", err
+	case !created:
+		return DownloadExists, nil
+	}
+	return "", nil
 }
 
 func (snapshot *tvSeasonEvaluation) payloadSlots(episodes []int) []int64 {
