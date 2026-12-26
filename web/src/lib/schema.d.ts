@@ -1717,6 +1717,240 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/import-list-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List import-list providers
+         * @description Every registered provider (DOM-094). Only providers with `available` set accept new lists; the others need an account or terms that this build has not settled.
+         */
+        get: operations["listImportListProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List import lists */
+        get: operations["listImportLists"];
+        put?: never;
+        /**
+         * Create an import list
+         * @description P1 lists target `tv` or `movie`. Invalid settings return 422 `import_list_invalid`; `remove_delete_files` retraction is refused with 422 until file deletion exists (OPN-040). A watchlist provider needs an owner; other providers must not have one.
+         */
+        post: operations["createImportList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-lists/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync every enabled import list now
+         * @description Queues one sync that fetches every enabled list even if none is due. Retraction runs only when every fetch succeeds (DOM-094). A request while a sync is queued returns the queued job.
+         */
+        post: operations["syncImportLists"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-lists/{listId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listId: number;
+            };
+            cookie?: never;
+        };
+        /** Read an import list */
+        get: operations["getImportList"];
+        /**
+         * Replace an import list's configuration
+         * @description Provider, media kind and owner cannot change; such a change returns 422 `import_list_invalid`.
+         */
+        put: operations["replaceImportList"];
+        post?: never;
+        /**
+         * Delete an import list
+         * @description Withdraws the list's pending and approved intents and deletes the list. No retraction runs, so Titles it added stay in the library; those without another intent appear in the titles-without-intent filter.
+         */
+        delete: operations["deleteImportList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-list-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List import-list and watchlist intents
+         * @description Newest first. Lists with `approval=manual` create `pending` intents to approve or decline here (OPN-041).
+         */
+        get: operations["listImportListIntents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-list-intents/{intentId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intentId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending import-list intent
+         * @description The next sync fulfils it. An intent that is not pending returns 409 `intent_state_conflict`; an excluded target returns 409 `intent_excluded`.
+         */
+        post: operations["approveImportListIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import-list-intents/{intentId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intentId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a pending import-list intent
+         * @description A declined entry stays declined while it remains on the list. An intent that is not pending returns 409 `intent_state_conflict`.
+         */
+        post: operations["declineImportListIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exclusions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List exclusions */
+        get: operations["listExclusions"];
+        put?: never;
+        /**
+         * Add an exclusion
+         * @description Keyed by exactly one of an external reference, a catalog entity or a catalog item (DOM-097). An exclusion on a node also covers its children. An existing exclusion with the same key returns 409 `exclusion_exists`.
+         */
+        post: operations["createExclusion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exclusions/{exclusionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exclusionId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an exclusion */
+        delete: operations["deleteExclusion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/titles-without-intent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Titles with no active intent
+         * @description Titles with no pending or approved intent or user request (DOM-052), for example after their import list dropped them. Only Titles in the caller's scope are listed.
+         */
+        get: operations["listTitlesWithoutIntent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/titles/{titleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                titleId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a Title from the library
+         * @description Removes the Title, its slots, follows and intents and withdraws its active requests (DOM-055). Files stay on disk as unmapped files; `deleteFiles=true` returns 409 `file_deletion_unsupported` until the import area can delete files. `exclude` also adds or widens an exclusion on the Title's node. A Title whose slots are referenced by downloads or pack grabs returns 409 `title_in_use`.
+         */
+        delete: operations["removeLibraryTitle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/download-client": {
         parameters: {
             query?: never;
@@ -5045,7 +5279,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "host_not_allowed" | "origin_not_allowed" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "invalid_filter" | "request_excluded" | "already_in_library" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "host_not_allowed" | "origin_not_allowed" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "invalid_filter" | "request_excluded" | "already_in_library" | "import_list_invalid" | "exclusion_invalid" | "exclusion_exists" | "intent_state_conflict" | "intent_excluded" | "file_deletion_unsupported" | "title_in_use" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -5757,6 +5991,157 @@ export interface components {
         };
         RootFolders: {
             roots: components["schemas"]["RootFolderResource"][];
+        };
+        ImportListProvider: {
+            name: string;
+            kinds: string[];
+            /** @description Lists of this provider are per-user watchlists and need an owner. */
+            watchlist: boolean;
+            available: boolean;
+        };
+        ImportListSlotTemplate: {
+            slotDefinitionId: string;
+            /** Format: int64 */
+            qualityProfileId?: number;
+            rootFolderId?: string;
+        };
+        /** @enum {string} */
+        ImportListPreset: "all" | "future" | "missing" | "existing" | "first_group" | "last_group" | "pilot" | "recent" | "none" | "skip";
+        /** @enum {string} */
+        ImportListApproval: "auto" | "manual";
+        /** @enum {string} */
+        ImportListRetraction: "none" | "log" | "unmonitor" | "remove_keep_files" | "remove_delete_files";
+        ImportListInput: {
+            name: string;
+            provider: string;
+            /** @enum {string} */
+            mediaKind: "tv" | "movie";
+            /** @description Provider settings, such as `url` for `custom_json`. Not for secrets. */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** @default true */
+            enabled: boolean;
+            /** @default 86400 */
+            syncIntervalSeconds: number;
+            /** @description Empty means the media kind's default slot. */
+            slotTemplates?: components["schemas"]["ImportListSlotTemplate"][];
+            preset?: components["schemas"]["ImportListPreset"];
+            /** @default false */
+            searchOnFulfil: boolean;
+            approval?: components["schemas"]["ImportListApproval"];
+            retraction?: components["schemas"]["ImportListRetraction"];
+            tags?: string[];
+            /**
+             * Format: uuid
+             * @description Required for watchlist providers only.
+             */
+            ownerId?: string;
+        };
+        ImportList: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            provider: string;
+            /** @enum {string} */
+            mediaKind: "tv" | "movie";
+            settings: {
+                [key: string]: unknown;
+            };
+            enabled: boolean;
+            syncIntervalSeconds: number;
+            slotTemplates: components["schemas"]["ImportListSlotTemplate"][];
+            preset: components["schemas"]["ImportListPreset"];
+            searchOnFulfil: boolean;
+            approval: components["schemas"]["ImportListApproval"];
+            retraction: components["schemas"]["ImportListRetraction"];
+            tags: string[];
+            ownerId: string | null;
+            /** Format: date-time */
+            lastFetchAt: string | null;
+            /** @description Null before the first fetch. */
+            lastFetchOk: boolean | null;
+            lastFetchError: string | null;
+            lastFetchEntries: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ImportListSyncQueued: {
+            /** Format: int64 */
+            jobId: number;
+        };
+        /** @enum {string} */
+        IntentStatus: "pending" | "approved" | "declined" | "withdrawn";
+        Intent: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            origin: "manual" | "user_request" | "import_list" | "watchlist" | "follow" | "disk_import";
+            status: components["schemas"]["IntentStatus"];
+            /** @description Catalog target, `entity:<id>` or `item:<id>`. */
+            targetKey: string;
+            slotDefinitionId: string;
+            preset: string | null;
+            /** Format: int64 */
+            importListId: number | null;
+            /** @description External reference of the list entry, `provider:namespace:value`. */
+            listEntryRef: string | null;
+            /** Format: int64 */
+            titleId: number | null;
+            requestedBy: string | null;
+            decidedBy: string | null;
+            declineReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** Format: date-time */
+            withdrawnAt: string | null;
+            /** Format: date-time */
+            fulfilledAt: string | null;
+        };
+        IntentDeclineInput: {
+            reason?: string;
+        };
+        /** @enum {string} */
+        ExclusionAppliesTo: "auto_adds" | "user_requests" | "both";
+        ExclusionInput: {
+            /** @description `provider:namespace:value`, for example `tmdb:movie:603` or `tvdb:series:81189`. */
+            externalRef?: string;
+            /** Format: int64 */
+            entityId?: number;
+            /** Format: int64 */
+            itemId?: number;
+            appliesTo: components["schemas"]["ExclusionAppliesTo"];
+            note?: string;
+        };
+        Exclusion: {
+            /** Format: int64 */
+            id: number;
+            externalRef: string | null;
+            /** Format: int64 */
+            entityId: number | null;
+            /** Format: int64 */
+            itemId: number | null;
+            appliesTo: components["schemas"]["ExclusionAppliesTo"];
+            /** @enum {string} */
+            reason: "manual" | "removed_with_exclusion" | "keyword_rule";
+            note: string | null;
+            createdBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LibraryTitleRef: {
+            /** Format: int64 */
+            titleId: number;
+            kind: string;
+            mediaKind: string;
+            /** Format: int64 */
+            entityId: number | null;
+            /** Format: int64 */
+            itemId: number | null;
         };
         LibraryScanRequest: {
             /**
@@ -10073,6 +10458,353 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Deleted library group. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listImportListProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Providers by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportListProvider"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listImportLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import lists by name, with sync status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createImportList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportListInput"];
+            };
+        };
+        responses: {
+            /** @description Created list. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    syncImportLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportListSyncQueued"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getImportList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceImportList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportListInput"];
+            };
+        };
+        responses: {
+            /** @description Updated list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteImportList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listImportListIntents: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["IntentStatus"];
+                importListId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Intents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Intent"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    approveImportListIntent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved intent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Intent"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    declineImportListIntent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IntentDeclineInput"];
+            };
+        };
+        responses: {
+            /** @description Declined intent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Intent"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listExclusions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exclusions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exclusion"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExclusionInput"];
+            };
+        };
+        responses: {
+            /** @description Created exclusion. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exclusion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exclusionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTitlesWithoutIntent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Titles by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTitleRef"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeLibraryTitle: {
+        parameters: {
+            query?: {
+                deleteFiles?: boolean;
+                /** @description Adds an exclusion with this scope. */
+                exclude?: components["schemas"]["ExclusionAppliesTo"];
+            };
+            header?: never;
+            path: {
+                titleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
             204: {
                 headers: {
                     [name: string]: unknown;

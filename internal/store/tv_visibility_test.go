@@ -90,6 +90,10 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/BacklogRuleInput/properties/mediaKind/enum": true,
 	// Library scans and missing files cover TV roots (IMP-079, IMP-080).
 	"#/components/schemas/LibraryMediaKind/enum": true,
+	// Import lists add TV series and movies through the live TV placement
+	// (DOM-094, Flow 4.6).
+	"#/components/schemas/ImportList/properties/mediaKind/enum":      true,
+	"#/components/schemas/ImportListInput/properties/mediaKind/enum": true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {

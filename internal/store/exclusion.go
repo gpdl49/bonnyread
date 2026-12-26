@@ -190,9 +190,10 @@ type RemoveTitleOptions struct {
 	// KeepFiles keeps the Title's files as unmapped files. Deleting files
 	// from disk is not supported yet.
 	KeepFiles bool
-	// Exclude adds Exclusion(applies_to=both, reason=removed_with_exclusion)
-	// on the Title's node, or widens an existing one to both.
-	Exclude bool
+	// Exclude adds Exclusion(reason=removed_with_exclusion) on the Title's
+	// node with AppliesTo (default both), or widens an existing one.
+	Exclude   bool
+	AppliesTo exclusion.AppliesTo
 	// Actor withdraws the Title's active user requests.
 	Actor  string
 	Reason exclusion.Reason
@@ -283,7 +284,11 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 		if reason == "" {
 			reason = exclusion.ReasonRemovedWithExclusion
 		}
-		in := ExclusionInput{AppliesTo: exclusion.AppliesToBoth, Reason: reason, CreatedBy: opts.Actor}
+		scope := opts.AppliesTo
+		if scope == "" {
+			scope = exclusion.AppliesToBoth
+		}
+		in := ExclusionInput{AppliesTo: scope, Reason: reason, CreatedBy: opts.Actor}
 		if owner.EntityID != nil {
 			in.EntityID = *owner.EntityID
 		} else if owner.ItemID != nil {
@@ -291,7 +296,10 @@ func (tx *Tx) RemoveTitle(ctx context.Context, titleID int64, opts RemoveTitleOp
 		}
 		row, err := tx.CreateExclusion(ctx, in)
 		if errors.Is(err, ErrExclusionExists) {
-			err = row.Update().SetAppliesTo(exclusion.AppliesToBoth).Exec(ctx)
+			err = nil
+			if row.AppliesTo != scope {
+				err = row.Update().SetAppliesTo(exclusion.AppliesToBoth).Exec(ctx)
+			}
 		}
 		if err != nil {
 			return err
