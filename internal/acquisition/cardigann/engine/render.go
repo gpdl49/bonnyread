@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"net/url"
 	"regexp"
 	"time"
 
@@ -77,4 +78,21 @@ func (r *renderResult) check(node *yaml.Node, tmpl cardigann.Template) {
 		}
 	}
 	r.Rendered++
+}
+
+// renderPath renders a search path, URL-escaping every substituted value in
+// the site encoding, as Cardigann does. The sitelink setting is a URL prefix
+// and stays verbatim.
+func renderPath(source string, values cardigann.SearchValues, encoding string) (string, error) {
+	t, err := cardigann.Compile(source)
+	if err != nil {
+		return "", err
+	}
+	sitelink := values.Config["sitelink"]
+	return t.RenderEscaped(values, func(s string) string {
+		if sitelink != "" && s == sitelink {
+			return s
+		}
+		return url.QueryEscape(encodeText(encoding, s))
+	})
 }

@@ -19,7 +19,7 @@ search:
   paths:
     - path: api
       response:
-        type: xml
+        type: csv
     - path: list
   preprocessingfilters:
     - name: replace
@@ -30,7 +30,7 @@ search:
       selector: 'a:only-of-type'
     title|append:
       text: x
-    magnet:
+    _number:
       text: 0
     comments:
       text: x
@@ -123,12 +123,11 @@ func TestBlockerInventory(t *testing.T) {
 	want := []blocker{
 		{5, 11, "unsupported-input", "null"},
 		{6, 5, "unsupported-input", "templated-key"},
-		{10, 9, "unsupported-response", "xml"},
+		{10, 9, "unsupported-response", "other"},
 		{13, 5, "unsupported-preprocessing", ""},
 		{15, 15, "unsupported-selector", ":eq"},
 		{18, 17, "unsupported-selector", ":only-of-type"},
 		{19, 5, "unsupported-field-modifier", "append"},
-		{21, 5, "unsupported-fields", "magnet"},
 		{23, 5, "unsupported-fields", "comments"},
 		{29, 11, "unsupported-filter", "jsonjoinarray"},
 		{34, 11, "unsupported-filter", "dateparse-templated"},
@@ -167,15 +166,15 @@ func TestBlockerSoleKinds(t *testing.T) {
 	const prefix = "id: x\nname: x\nsearch:\n  paths:\n    - path: list\n  rows:\n    selector: tr\n  fields:\n    title:\n      selector: a\n"
 	r, data := runBlockerInventory(t, map[string]string{
 		"a.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: jsonjoinarray\n          args: x\n",
-		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: jsonjoinarray\n          args: y\n    magnet:\n      selector: b\n",
-		"c.yml": prefix + "    download:\n      selector: a\n    magnet:\n      selector: b\n    comments:\n      selector: c\n",
+		"b.yml": prefix + "    download:\n      selector: a\n      filters:\n        - name: jsonjoinarray\n          args: y\n    comments:\n      selector: b\n",
+		"c.yml": prefix + "    download:\n      selector: a\n    comments:\n      selector: c\n",
 		"d.yml": prefix + "    download:\n      selector: 'a:eq(1)'\n",
 	})
 	s := r.Blockers
 	want := map[string]int{"unsupported-filter": 1, "unsupported-fields": 1, "unsupported-selector": 1}
-	wantDetail := map[string]int{"unsupported-filter:jsonjoinarray": 1, "unsupported-selector::eq": 1}
+	wantDetail := map[string]int{"unsupported-filter:jsonjoinarray": 1, "unsupported-fields:comments": 1, "unsupported-selector::eq": 1}
 	if s.Ready != 0 || !reflect.DeepEqual(s.SoleKind, want) || !reflect.DeepEqual(s.SoleDetail, wantDetail) ||
-		s.DefinitionsByKind["unsupported-fields"] != 2 || s.DefinitionsByDetail["unsupported-fields:magnet"] != 2 {
+		s.DefinitionsByKind["unsupported-fields"] != 2 || s.DefinitionsByDetail["unsupported-fields:comments"] != 2 {
 		t.Fatalf("summary %s", data)
 	}
 }
