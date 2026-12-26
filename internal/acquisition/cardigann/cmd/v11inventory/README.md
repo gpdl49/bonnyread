@@ -135,7 +135,54 @@ Cases use the golden case format above, with at most 64 cases per definition. Be
 
 Each definition's `Fixtures` result holds case counts, failures by one-based case and fixed code, and `Render` counts. Render failures carry the case, source line, column and fixed code. The top-level `Recorded` summary counts definitions in the verified tree as `Covered`, `Passed`, `Missing`, `Invalid` (malformed, absent or empty case list, or over the case limit), `Stale` (`pin-tree`, `pin-definition` or `pin-blob`) and `Rejected` (YAML decoding failed). It also has case and template totals and `FailuresByKind`. `Passed` also requires every brace candidate of the definition to compile. `.json` files that name no YAML definition are counted in `UnknownFixtures` without their names. Reports contain definition filenames, counts, source coordinates and fixed codes, never fixture values, URLs, bodies or decoder messages. Output is deterministic for a given pair of trees. Exit status is 1 if any definition is missing, invalid, stale, rejected or failing, or if an unknown fixture exists.
 
-The committed `testdata/recorded` directory (tree `388bf179e18226a6180545ec1e2a3a1c4149c656`) holds synthetic fixtures for the two project-authored golden definitions, built from `cases.json`. All five cases pass and all 11 compiled templates render. The report SHA-256 with `-validate` is `1c6d3cd5ff119b3ea022aa199e96eb8a4372d9901ea10866f2e9ba2071a3ce76`. No responses have been recorded from any indexer, so recorded coverage of the pinned Prowlarr feed is unmeasured. Run against that feed now, every decoded definition would be reported missing. The extractor limits above still apply. Definitions which use selectors outside the HTML subset, row or field-name modifiers outside the subset below, size or date values outside the subsets below, or preprocessing, fail with fixed `unsupported-*` codes even when a fixture is supplied. The lane reads a supplied search response, so login and download blocks are not exercised. [Recorded extraction blockers](#recorded-extraction-blockers) lists these failures per definition without fixtures. E1.2 and ACQ-035 remain open until reviewed recordings exist and CI runs this lane.
+The committed `testdata/recorded` directory (tree `388bf179e18226a6180545ec1e2a3a1c4149c656`) holds synthetic fixtures for the two project-authored golden definitions, built from `cases.json`. All five cases pass and all 11 compiled templates render. The report SHA-256 with `-validate` is `1c6d3cd5ff119b3ea022aa199e96eb8a4372d9901ea10866f2e9ba2071a3ce76`. Responses recorded from public indexers for the pinned Prowlarr feed live in `internal/acquisition/cardigann/testdata/prowlarr/recorded` and run in CI; see [Golden suite in CI](#golden-suite-in-ci). Run directly with `-recorded`, every definition without a fixture is reported missing. The extractor limits above still apply. Definitions which use selectors outside the HTML subset, row or field-name modifiers outside the subset below, size or date values outside the subsets below, or preprocessing, fail with fixed `unsupported-*` codes even when a fixture is supplied. The lane reads a supplied search response, so login and download blocks are not exercised. [Recorded extraction blockers](#recorded-extraction-blockers) lists these failures per definition without fixtures. Recorded cases run with the definition's category maps and public-magnet rule, as `Definition.Releases` does at runtime, so they assert the Releases the live engine would return; the synthetic golden lanes run without them.
+
+## Golden suite in CI
+
+`-suite` runs every offline stage over each definition of a verified tree and reduces the result to a sorted list of `stage:code` failures per definition. The `cardigann-golden` job in `.github/workflows/check.yaml` runs it over the pinned Prowlarr feed with `scripts/check-cardigann-golden` and compares the result with the committed [`expected-failures.json`](../../testdata/prowlarr/expected-failures.json). A failure missing from that file fails the job, and so does a listed failure that no longer occurs. Fixing a definition therefore means removing its entry in the same change. The job writes a Markdown summary and uploads `suite.json` (per-definition results) and `report.json` (the full inventory report) as the `cardigann-golden` artifact.
+
+| Stage | Checks | Codes |
+| --- | --- | --- |
+| `yaml` | the file decodes as one YAML document (load) | YAML projection kinds |
+| `schema` | v11 schema and standalone filter regexes (`-validate`) | schema keywords, fixed filter codes |
+| `compile` | every brace candidate compiles | template compile kinds |
+| `render` | every compiled candidate executes in the synthetic contexts (`-render`) | template error kinds |
+| `parse` | the runtime parser (`engine.Parse`) accepts the definition | `DefinitionError` codes |
+| `request` | the runtime builds at least one search request on the site's own host (OPN-142) for keyword and RSS searches, and for TV and movie searches where caps declare them | `<query>:<code>`, `<query>:none`, `<query>:off-site-url`, `no-link` |
+| `blocker` | static constructs the recorded extractor cannot run (`-blockers`) | `<kind>` or `<kind>:<detail>` |
+| `recorded` | the definition's recorded fixture, when one exists | fixture failure kinds, `render-<kind>` |
+
+A definition without a recorded fixture is counted as uncovered, not as a failure. The suite runs request building with a fixed clock, the definition's first link as the base URL and default settings. It reports filenames, counts and fixed codes only. The pin in `expected-failures.json` must equal `definitions.DefaultPin`, which `TestGoldenSuitePin` checks. To move the pin, update `DefaultPin`, run `scripts/check-cardigann-golden --write-expected`, re-record or delete the stale fixtures, and review the diff. The script fetches the commit's tarball into a temporary directory and deletes it afterwards. Definitions are never written inside the repository (ACQ-036).
+
+At the pin (2026-12-26), all 557 definitions decode, validate, compile, render, parse and build 2,146 requests. 497 have no failure in any stage. Sixty are listed:
+
+| Failure | Definitions |
+| --- | ---: |
+| `blocker:unsupported-selector:templated` | 45 |
+| `request:*:off-site-url` (search API on another host: `abnormal-api`, `animetosho-xyz`, `polishtracker-api`, `thepiratebay`, `v3x`, `yggreborn-api`, `yts`) | 7 |
+| `blocker:unsupported-rows-dateheaders` | 3 |
+| `blocker:unsupported-selector:syntax` | 2 |
+| `blocker:search-path` | 2 |
+| `blocker:unsupported-field-modifier:append` | 1 |
+
+### Recording fixtures
+
+`cmd/cardigannrecord` records public searches of one definition. It refuses definitions with a login block, sends no credentials or cookies, and identifies itself with a fixed User-Agent. It removes scripts, styles, frames, comments, hidden form values and meta tokens from HTML, and replaces string values under person keys (`username`, `uploader`, `author` and similar) in JSON with `redacted`. It then snapshots the expected path, inputs and Releases from the offline extractor and checks that the case replays. Review the Releases and the body before committing: the snapshot asserts current behaviour, not correctness.
+
+```fish
+set out internal/acquisition/cardigann/testdata/prowlarr/recorded
+go run ./internal/acquisition/cardigann/cmd/cardigannrecord -dir "$dir" -tree "$tree" -out $out -definition linuxtracker.yml -q debian
+sh scripts/check-cardigann-golden
+```
+
+Pick queries whose results are freely redistributable, and add a row to the fixture directory's README. Three definitions are recorded: `linuxtracker` (25 Releases), `thepiratebay` (22, recorded offline only: its search API is on another host, so the runtime refuses it under OPN-142) and `nyaasi` (a real no-results page). Attempts on 2026-12-26 that could not be recorded:
+
+- `internetarchive`: the response's `publicdate` values (`2021-10-25T16:44:43Z`) fail with `unsupported-date`, because the fuzzy date subset rejects the trailing `Z`. Live archive.org searches fail the same way.
+- `linuxtracker` with `ubuntu`: one row fails Release conversion (`invalid-release`), which fails the whole response.
+- `btetree` (Cloudflare challenge), `uindex` (HTTP 403), `torrentproject2` and a second `nyaasi` query (connection reset): blocked for automated clients and not worked around.
+- `limetorrents`: recorded and then discarded, because the result page for a neutral query listed pirated works.
+
+Private-tracker definitions (476 of 557 are not `type: public`) need accounts to record and remain uncovered.
 
 ## Row filters and selector modifiers
 

@@ -1,0 +1,61 @@
+#!/bin/sh
+# Run the Cardigann golden suite (ACQ-035, RDM-007 E1.2) over the pinned
+# Prowlarr/Indexers definitions and compare the per-definition failures with
+# the committed expected-failures list. New failures fail, and so do listed
+# failures that no longer occur (remove them from the list).
+#
+# The definitions are fetched by commit into a temporary directory outside the
+# source tree and deleted afterwards; they are never committed (ACQ-036).
+# The recorded fixtures are read from the checkout, verified as their own
+# Git tree.
+#
+# Usage: scripts/check-cardigann-golden [--write-expected]
+#   BONNYREAD_CARDIGANN_REPORT_DIR  also write suite.json and report.json there
+#   GITHUB_STEP_SUMMARY             append a Markdown summary (set by Actions)
+set -eu
+write=
+case "${1:-}" in
+--write-expected) write=1 ;;
+"") ;;
+*) echo "usage: $0 [--write-expected]" >&2; exit 2 ;;
+esac
+cd "$(dirname "$0")/.."
+data=internal/acquisition/cardigann/testdata/prowlarr
+expected=$data/expected-failures.json
+recorded=$data/recorded
+commit=$(sed -n 's/^  "Commit": "\([0-9a-f]\{40\}\)",$/\1/p' "$expected")
+tree=$(sed -n 's/^  "Tree": "\([0-9a-f]\{40\}\)",$/\1/p' "$expected")
+if [ -z "$commit" ] || [ -z "$tree" ]; then
+	echo "cannot read Commit and Tree from $expected" >&2
+	exit 1
+fi
+
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+curl -fsSL --retry 3 -o "$scratch/source.tgz" "https://codeload.github.com/Prowlarr/Indexers/tar.gz/$commit"
+tar -xzf "$scratch/source.tgz" -C "$scratch" "Indexers-$commit/definitions/v11"
+rm -f "$scratch/source.tgz"
+dir=$scratch/Indexers-$commit/definitions/v11
+
+# Hash the fixture directory as it is on disk, committed or not, with a
+# throwaway index so the user's index is untouched.
+GIT_INDEX_FILE=$scratch/index git read-tree --empty
+GIT_INDEX_FILE=$scratch/index git add -f -- "$recorded"
+recorded_tree=$(GIT_INDEX_FILE=$scratch/index git write-tree --prefix="$recorded/")
+
+set -- -suite -dir "$dir" -tree "$tree" -recorded "$recorded" -recorded-tree "$recorded_tree"
+if [ -n "$write" ]; then
+	set -- "$@" -write-expected "$expected" -commit "$commit"
+else
+	set -- "$@" -expect "$expected"
+fi
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+	set -- "$@" -summary "$GITHUB_STEP_SUMMARY"
+fi
+out=/dev/null
+if [ -n "${BONNYREAD_CARDIGANN_REPORT_DIR:-}" ]; then
+	mkdir -p "$BONNYREAD_CARDIGANN_REPORT_DIR"
+	out=$BONNYREAD_CARDIGANN_REPORT_DIR/suite.json
+	set -- "$@" -report "$BONNYREAD_CARDIGANN_REPORT_DIR/report.json"
+fi
+go run ./internal/acquisition/cardigann/cmd/v11inventory "$@" >"$out"

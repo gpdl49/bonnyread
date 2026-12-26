@@ -1,0 +1,838 @@
+{
+  "Tree": "5bf55e6be5285eddc48cfbaccc5ff4a5c0da8800",
+  "Definition": "thepiratebay.yml",
+  "Blob": "c48c32f7f981e6f1e88b34ec5ddb913eb52d6559",
+  "Cases": [
+    {
+      "PathIndex": 0,
+      "Values": {
+        "Keywords": "big.buck.bunny",
+        "Query": {
+          "Categories": "",
+          "Limit": "100",
+          "Offset": "0",
+          "Q": "big buck bunny",
+          "Type": "search"
+        },
+        "Config": {
+          "apiurl": "apibay.org",
+          "info_top100": "TPB indexer uses \u003cb\u003etop100_recent\u003c/b\u003e for its \u003ci\u003eTEST\u003c/i\u003e and \u003ci\u003ekeyword-less\u003c/i\u003e searches. However TPB will often only include Movies and TV in its top100_recent list which makes setting up Lidarr for Audio or other similar *Arr apps problematic. By changing the top100 selector you will make the indexer use a more focused top100 for the category group your *Arr app uses.",
+          "info_uploader": "You can filter by Uploader by entering a Case Sensitive username, or leave empty to get all results.\u003cbr\u003eNote: this is the username of the Uploader and not the Groupname that often show up at the end of TPB titles, eg -MeGusta.",
+          "sitelink": "https://thepiratebay.org/",
+          "top100": "recent",
+          "uploader": ""
+        },
+        "Result": null,
+        "Today": "2026-12-26T13:44:55Z",
+        "Categories": null,
+        "DownloadURI": ""
+      },
+      "ResponseURL": "https://apibay.org/q.php?cat=\u0026q=big.buck.bunny",
+      "Body": [
+        {
+          "added": "1264712003",
+          "category": "204",
+          "id": "5316077",
+          "imdb": "",
+          "info_hash": "C39FE3EEFBDB62DA9C27EB6398FF4A7D2E26E7AB",
+          "leechers": "1",
+          "name": "Big.Buck.Bunny.BDRip.XviD-MEDiC",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "183567938",
+          "status": "vip",
+          "username": "redacted"
+        },
+        {
+          "added": "1264765926",
+          "category": "204",
+          "id": "5317685",
+          "imdb": "tt1254207",
+          "info_hash": "1658902A7E0FF5838A9DEC29DC92F6CD7632EC7B",
+          "leechers": "0",
+          "name": "Big.Buck.Bunny.BDRip.360p.H264[REQ]",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "36357276",
+          "status": "trusted",
+          "username": "redacted"
+        },
+        {
+          "added": "1299498243",
+          "category": "207",
+          "id": "6225770",
+          "imdb": "tt1254207",
+          "info_hash": "54DEC3E7B1169FAD5587D5A9E30FAFA92097EAB7",
+          "leechers": "0",
+          "name": "Big Buck Bunny (2008) BRRip 720p x264 -MitZep",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "78356166",
+          "status": "trusted",
+          "username": "redacted"
+        },
+        {
+          "added": "1268107244",
+          "category": "207",
+          "id": "5421757",
+          "imdb": "",
+          "info_hash": "9EE38ECC0105ED61B0EF93A875325AFE784B6FB5",
+          "leechers": "0",
+          "name": "Big.Buck.Bunny.1080p.Surround",
+          "num_files": "3",
+          "seeders": "1",
+          "size": "928699593",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1268269388",
+          "category": "202",
+          "id": "5426602",
+          "imdb": "",
+          "info_hash": "FC84B941DC640BE59C90D7AB58819D50EDCFF906",
+          "leechers": "1",
+          "name": "big-buck-bunny-NTSC.iso",
+          "num_files": "1",
+          "seeders": "1",
+          "size": "8294793216",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1290433222",
+          "category": "207",
+          "id": "5975688",
+          "imdb": "tt1254207",
+          "info_hash": "A9DF29DE659E590A8AD3CB084407BE38EC2CE4F2",
+          "leechers": "0",
+          "name": "Big Buck Bunny (2008) 720p Bluray nHD x264-NhaNc3",
+          "num_files": "1",
+          "seeders": "1",
+          "size": "219538056",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1211828830",
+          "category": "299",
+          "id": "4206613",
+          "imdb": "",
+          "info_hash": "EE1BB44F0FD3FB1BE4CECB32FF9AA2242F7B1497",
+          "leechers": "0",
+          "name": "Big Buck Bunny (Peach): 720p Stereo OGG Theora version",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "196898674",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1212740245",
+          "category": "207",
+          "id": "4224333",
+          "imdb": "",
+          "info_hash": "2E86074B4851B2B964A1D8DB9FAE2E7F0B763D03",
+          "leechers": "0",
+          "name": "Big Buck Bunny 1080p (x264, ac3)",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "472970543",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1212886459",
+          "category": "299",
+          "id": "4227581",
+          "imdb": "",
+          "info_hash": "05D51D7153228E08D94F850E5D2CE0A9E764752E",
+          "leechers": "0",
+          "name": "Big Buck Bunny 480p (x264, he-aac)",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "129291057",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1212736340",
+          "category": "206",
+          "id": "4224248",
+          "imdb": "",
+          "info_hash": "0A697E37A195705EDA5A15B8337923041EF78E67",
+          "leechers": "0",
+          "name": "Big_Buck_Bunny.2008.640x360.x264-ozz314.mp4 (iPod/iPhone/Flash)",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "86163784",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1216030770",
+          "category": "101",
+          "id": "4294609",
+          "imdb": "",
+          "info_hash": "C6C0AD46F72E903FA83B68B494F353BEF0277A79",
+          "leechers": "0",
+          "name": "Big Buck Bunny soundtracks - Stereo Extended mp3 (MP3 Surround)",
+          "num_files": "11",
+          "seeders": "0",
+          "size": "18504763",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1229972071",
+          "category": "201",
+          "id": "4595083",
+          "imdb": "",
+          "info_hash": "D4BF35EBDCA1EC5CC4F044483632BDDEB0F0563D",
+          "leechers": "1",
+          "name": "Big.Buck.Bunny.2008.DVDRip.XviD.AC3.SHORT",
+          "num_files": "3",
+          "seeders": "0",
+          "size": "156706602",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1230519422",
+          "category": "506",
+          "id": "4607569",
+          "imdb": "",
+          "info_hash": "6366E0A6D44D49C8FA09C04669375C024E42BF7E",
+          "leechers": "0",
+          "name": "Big.Buck.Bunny.2008.DVDRip.XviD.AC3.Chusty",
+          "num_files": "3",
+          "seeders": "0",
+          "size": "156706602",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1233731833",
+          "category": "207",
+          "id": "4701481",
+          "imdb": "tt1254207",
+          "info_hash": "944A0251967AA4CFA96CA63617F874DF03176A0E",
+          "leechers": "1",
+          "name": "Big Buck Bunny 2008 720p BluRay x264-DON(No Rars)",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "387492860",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1236600979",
+          "category": "207",
+          "id": "4758718",
+          "imdb": "tt1254207",
+          "info_hash": "B988B9B8C97B92CB0FDBDD3216B2FFDAB9504A5C",
+          "leechers": "0",
+          "name": "Big.Buck.Bunny.2008.READNFO.1080P.MP4-RTT.",
+          "num_files": "3",
+          "seeders": "0",
+          "size": "928672190",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1268268398",
+          "category": "201",
+          "id": "5426580",
+          "imdb": "",
+          "info_hash": "32A32FCC219E52C771439700647C550DFA3035D5",
+          "leechers": "0",
+          "name": "big-buck-bunny-PAL.iso",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "8059486208",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1270048197",
+          "category": "699",
+          "id": "5474368",
+          "imdb": "",
+          "info_hash": "3A117861344BA32BFDA791E194934B3535395F96",
+          "leechers": "0",
+          "name": "big_buck_bunny.ogg",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "166825767",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1273573597",
+          "category": "299",
+          "id": "5552367",
+          "imdb": "",
+          "info_hash": "18543E3527002686C3E369FF92BBD2D6A2DF8A2C",
+          "leechers": "0",
+          "name": "Big_Buck_Bunny_1080p_surround_FrostWire.com.avi",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "928670754",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1274474266",
+          "category": "207",
+          "id": "5579280",
+          "imdb": "",
+          "info_hash": "E541ADF64E5D10C0827579447948AEFBA651E4F4",
+          "leechers": "0",
+          "name": "Big Buck Bunny (1080p).ogv",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "908930329",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1278197742",
+          "category": "207",
+          "id": "5667767",
+          "imdb": "",
+          "info_hash": "88B2C9FA7D3493B45130B2907D9CA31FDB8EA7B9",
+          "leechers": "0",
+          "name": "Big Buck Bunny 1080p",
+          "num_files": "4",
+          "seeders": "0",
+          "size": "932132176",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1279326636",
+          "category": "699",
+          "id": "5696784",
+          "imdb": "",
+          "info_hash": "0E8D40E2053CC693F0B8D60B845744B61C6AF59C",
+          "leechers": "0",
+          "name": "(Tkillaahh) Big buck bunny DVD - 720P - 2lions team",
+          "num_files": "14",
+          "seeders": "0",
+          "size": "567368874",
+          "status": "member",
+          "username": "redacted"
+        },
+        {
+          "added": "1287653898",
+          "category": "207",
+          "id": "5900907",
+          "imdb": "tt1254207",
+          "info_hash": "514FF0B2159607C35DA3A64FE0A702FF6399C79E",
+          "leechers": "0",
+          "name": "Big buck Bunny [1080p - H264 - Aac 5.1] [Tntvillage]",
+          "num_files": "1",
+          "seeders": "0",
+          "size": "532054719",
+          "status": "member",
+          "username": "redacted"
+        }
+      ],
+      "Now": "2026-12-26T13:44:55Z",
+      "WantPath": "https://apibay.org/q.php?q=big.buck.bunny\u0026cat=",
+      "WantInputs": {},
+      "WantReleases": [
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5316077",
+          "key": "43d0c2181502ad7a8054f5372a3858b8c43f8b7222235c1d6a99662d20466a57",
+          "title": "Big.Buck.Bunny.BDRip.XviD-MEDiC",
+          "size": 183567938,
+          "publishedAt": "2010-01-28T20:53:23Z",
+          "categories": [
+            2020
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig.Buck.Bunny.BDRip.XviD-MEDiC",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "C39FE3EEFBDB62DA9C27EB6398FF4A7D2E26E7AB",
+            "leechers": "1",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:C39FE3EEFBDB62DA9C27EB6398FF4A7D2E26E7AB\u0026dn=Big.Buck.Bunny.BDRip.XviD-MEDiC"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5317685",
+          "key": "220d26965c71f3182ba6c925bca13427e2069fa0046b065e4e5f03bc5f90a36d",
+          "title": "Big.Buck.Bunny.BDRip.360p.H264[REQ]",
+          "size": 36357276,
+          "publishedAt": "2010-01-29T11:52:06Z",
+          "categories": [
+            2020
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig.Buck.Bunny.BDRip.360p.H264[REQ]",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "imdbid": "1254207",
+            "infohash": "1658902A7E0FF5838A9DEC29DC92F6CD7632EC7B",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:1658902A7E0FF5838A9DEC29DC92F6CD7632EC7B\u0026dn=Big.Buck.Bunny.BDRip.360p.H264%5BREQ%5D"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=6225770",
+          "key": "4127d7f5a39a9876d48ccc245a1a1d8317c777922ee49bcd6720092ee4fc622d",
+          "title": "Big Buck Bunny (2008) BRRip 720p x264 -MitZep",
+          "size": 78356166,
+          "publishedAt": "2011-03-07T11:44:03Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny (2008) BRRip 720p x264 -MitZep",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "imdbid": "1254207",
+            "infohash": "54DEC3E7B1169FAD5587D5A9E30FAFA92097EAB7",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:54DEC3E7B1169FAD5587D5A9E30FAFA92097EAB7\u0026dn=Big+Buck+Bunny+%282008%29+BRRip+720p+x264+-MitZep"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5421757",
+          "key": "acb6483175a4c7e22db94ca362d242dd4b836ea8473d40ea8584f061bc7c8746",
+          "title": "Big.Buck.Bunny.1080p.Surround",
+          "size": 928699593,
+          "publishedAt": "2010-03-09T04:00:44Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig.Buck.Bunny.1080p.Surround",
+            "downloadvolumefactor": "0",
+            "files": "3",
+            "infohash": "9EE38ECC0105ED61B0EF93A875325AFE784B6FB5",
+            "leechers": "0",
+            "seeders": "1",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:9EE38ECC0105ED61B0EF93A875325AFE784B6FB5\u0026dn=Big.Buck.Bunny.1080p.Surround"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5426602",
+          "key": "7d09aa5a7037f2a361129265894b4cbadd940670acf6272099b6c99d780dfe84",
+          "title": "big-buck-bunny-NTSC.iso",
+          "size": 8294793216,
+          "publishedAt": "2010-03-11T01:03:08Z",
+          "categories": [
+            2000
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003ebig-buck-bunny-NTSC.iso",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "FC84B941DC640BE59C90D7AB58819D50EDCFF906",
+            "leechers": "1",
+            "seeders": "1",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:FC84B941DC640BE59C90D7AB58819D50EDCFF906\u0026dn=big-buck-bunny-NTSC.iso"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5975688",
+          "key": "f75f094c502f066e5f95e9e2697bcdbf8330e02be6c9c8e15e8832828b45f1f5",
+          "title": "Big Buck Bunny (2008) 720p Bluray nHD x264-NhaNc3",
+          "size": 219538056,
+          "publishedAt": "2010-11-22T13:40:22Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny (2008) 720p Bluray nHD x264-NhaNc3",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "imdbid": "1254207",
+            "infohash": "A9DF29DE659E590A8AD3CB084407BE38EC2CE4F2",
+            "leechers": "0",
+            "seeders": "1",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:A9DF29DE659E590A8AD3CB084407BE38EC2CE4F2\u0026dn=Big+Buck+Bunny+%282008%29+720p+Bluray+nHD+x264-NhaNc3"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4206613",
+          "key": "c1babe573f0d399144e69a464baceb2b5347f486dce4662ef5771c0710caabf9",
+          "title": "Big Buck Bunny (Peach): 720p Stereo OGG Theora version",
+          "size": 196898674,
+          "publishedAt": "2008-05-26T19:07:10Z",
+          "categories": [
+            2020
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny (Peach): 720p Stereo OGG Theora version",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "EE1BB44F0FD3FB1BE4CECB32FF9AA2242F7B1497",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:EE1BB44F0FD3FB1BE4CECB32FF9AA2242F7B1497\u0026dn=Big+Buck+Bunny+%28Peach%29%3A+720p+Stereo+OGG+Theora+version"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4224333",
+          "key": "53cd6082e5382a5217789705758eed7a74aab05ec91f0dc932dc4bdc320abfcf",
+          "title": "Big Buck Bunny 1080p (x264, ac3)",
+          "size": 472970543,
+          "publishedAt": "2008-06-06T08:17:25Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny 1080p (x264, ac3)",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "2E86074B4851B2B964A1D8DB9FAE2E7F0B763D03",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:2E86074B4851B2B964A1D8DB9FAE2E7F0B763D03\u0026dn=Big+Buck+Bunny+1080p+%28x264%2C+ac3%29"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4227581",
+          "key": "41a856131c5ba53fc36526ffc7ed381b297dff4c774873e56375da7e9fa5869f",
+          "title": "Big Buck Bunny 480p (x264, he-aac)",
+          "size": 129291057,
+          "publishedAt": "2008-06-08T00:54:19Z",
+          "categories": [
+            2020
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny 480p (x264, he-aac)",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "05D51D7153228E08D94F850E5D2CE0A9E764752E",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:05D51D7153228E08D94F850E5D2CE0A9E764752E\u0026dn=Big+Buck+Bunny+480p+%28x264%2C+he-aac%29"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4224248",
+          "key": "7772a39da808c0d46cb0a2cca8511a7842c756c4f16ca2f8bfa39de83793b329",
+          "title": "Big_Buck_Bunny.2008.640x360.x264-ozz314.mp4 (iPod/iPhone/Flash)",
+          "size": 86163784,
+          "publishedAt": "2008-06-06T07:12:20Z",
+          "categories": [
+            5050
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig_Buck_Bunny.2008.640x360.x264-ozz314.mp4 (iPod/iPhone/Flash)",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "0A697E37A195705EDA5A15B8337923041EF78E67",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:0A697E37A195705EDA5A15B8337923041EF78E67\u0026dn=Big_Buck_Bunny.2008.640x360.x264-ozz314.mp4+%28iPod%2FiPhone%2FFlash%29"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4294609",
+          "key": "093f1cd2b7afefe87da0ed72a3b4dd6c3265697754cbd2221daef428c9e8f8b7",
+          "title": "Big Buck Bunny soundtracks - Stereo Extended mp3 (MP3 Surround)",
+          "size": 18504763,
+          "publishedAt": "2008-07-14T10:19:30Z",
+          "categories": [
+            3000
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny soundtracks - Stereo Extended mp3 (MP3 Surround)",
+            "downloadvolumefactor": "0",
+            "files": "11",
+            "infohash": "C6C0AD46F72E903FA83B68B494F353BEF0277A79",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:C6C0AD46F72E903FA83B68B494F353BEF0277A79\u0026dn=Big+Buck+Bunny+soundtracks+-+Stereo+Extended+mp3+%28MP3+Surround%29"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4595083",
+          "key": "42e4d45731db6dda972190f8c1c62eb898b42fc58081018158e7a9e9c5c566d6",
+          "title": "Big.Buck.Bunny.2008.DVDRip.XviD.AC3.SHORT",
+          "size": 156706602,
+          "publishedAt": "2008-12-22T18:54:31Z",
+          "categories": [
+            2000
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig.Buck.Bunny.2008.DVDRip.XviD.AC3.SHORT",
+            "downloadvolumefactor": "0",
+            "files": "3",
+            "infohash": "D4BF35EBDCA1EC5CC4F044483632BDDEB0F0563D",
+            "leechers": "1",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:D4BF35EBDCA1EC5CC4F044483632BDDEB0F0563D\u0026dn=Big.Buck.Bunny.2008.DVDRip.XviD.AC3.SHORT"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4607569",
+          "key": "3a492f0ed828f90892081b2319ab20b27ead3fa6e31c39a09d27684e50be686a",
+          "title": "Big.Buck.Bunny.2008.DVDRip.XviD.AC3.Chusty",
+          "size": 156706602,
+          "publishedAt": "2008-12-29T02:57:02Z",
+          "categories": [
+            6000
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig.Buck.Bunny.2008.DVDRip.XviD.AC3.Chusty",
+            "downloadvolumefactor": "0",
+            "files": "3",
+            "infohash": "6366E0A6D44D49C8FA09C04669375C024E42BF7E",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:6366E0A6D44D49C8FA09C04669375C024E42BF7E\u0026dn=Big.Buck.Bunny.2008.DVDRip.XviD.AC3.Chusty"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4701481",
+          "key": "92350e6e4f5c908102575c53081a8b03a5df743a075ff2ff0b96797d490bb944",
+          "title": "Big Buck Bunny 2008 720p BluRay x264-DON(No Rars)",
+          "size": 387492860,
+          "publishedAt": "2009-02-04T07:17:13Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny 2008 720p BluRay x264-DON(No Rars)",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "imdbid": "1254207",
+            "infohash": "944A0251967AA4CFA96CA63617F874DF03176A0E",
+            "leechers": "1",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:944A0251967AA4CFA96CA63617F874DF03176A0E\u0026dn=Big+Buck+Bunny+2008+720p+BluRay+x264-DON%28No+Rars%29"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=4758718",
+          "key": "b969a601ccb4f384af79b9f90f9fbf899b7e5a1ea77e6653583a2fb91263fcff",
+          "title": "Big.Buck.Bunny.2008.READNFO.1080P.MP4-RTT.",
+          "size": 928672190,
+          "publishedAt": "2009-03-09T12:16:19Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig.Buck.Bunny.2008.READNFO.1080P.MP4-RTT.",
+            "downloadvolumefactor": "0",
+            "files": "3",
+            "imdbid": "1254207",
+            "infohash": "B988B9B8C97B92CB0FDBDD3216B2FFDAB9504A5C",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:B988B9B8C97B92CB0FDBDD3216B2FFDAB9504A5C\u0026dn=Big.Buck.Bunny.2008.READNFO.1080P.MP4-RTT."
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5426580",
+          "key": "63905cc98669bc64fe9afc3b72eee280b7394910fac9962d5434162013ca6756",
+          "title": "big-buck-bunny-PAL.iso",
+          "size": 8059486208,
+          "publishedAt": "2010-03-11T00:46:38Z",
+          "categories": [
+            2000
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003ebig-buck-bunny-PAL.iso",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "32A32FCC219E52C771439700647C550DFA3035D5",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:32A32FCC219E52C771439700647C550DFA3035D5\u0026dn=big-buck-bunny-PAL.iso"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5474368",
+          "key": "eb1296bbb8a1b368a29dd6174bef8e1dbd158bcff21f9f86239689a4b6917b20",
+          "title": "big_buck_bunny.ogg",
+          "size": 166825767,
+          "publishedAt": "2010-03-31T15:09:57Z",
+          "categories": [
+            7050
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003ebig_buck_bunny.ogg",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "3A117861344BA32BFDA791E194934B3535395F96",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:3A117861344BA32BFDA791E194934B3535395F96\u0026dn=big_buck_bunny.ogg"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5552367",
+          "key": "b0f0c0ffb1766d1c918e420b4f21f5e65ac86a4acf3faa49eb860ec0b7c7dd5d",
+          "title": "Big_Buck_Bunny_1080p_surround_FrostWire.com.avi",
+          "size": 928670754,
+          "publishedAt": "2010-05-11T10:26:37Z",
+          "categories": [
+            2020
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig_Buck_Bunny_1080p_surround_FrostWire.com.avi",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "18543E3527002686C3E369FF92BBD2D6A2DF8A2C",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:18543E3527002686C3E369FF92BBD2D6A2DF8A2C\u0026dn=Big_Buck_Bunny_1080p_surround_FrostWire.com.avi"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5579280",
+          "key": "a986eef0c8c555de698df7ada80dd44c1adb5200cfa471502b36425aae05c1d1",
+          "title": "Big Buck Bunny (1080p).ogv",
+          "size": 908930329,
+          "publishedAt": "2010-05-21T20:37:46Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny (1080p).ogv",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "infohash": "E541ADF64E5D10C0827579447948AEFBA651E4F4",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:E541ADF64E5D10C0827579447948AEFBA651E4F4\u0026dn=Big+Buck+Bunny+%281080p%29.ogv"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5667767",
+          "key": "05817baad307218cbc469a4390d14525a1bed80c6dee49c35c3b75ca8d520bc5",
+          "title": "Big Buck Bunny 1080p",
+          "size": 932132176,
+          "publishedAt": "2010-07-03T22:55:42Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig Buck Bunny 1080p",
+            "downloadvolumefactor": "0",
+            "files": "4",
+            "infohash": "88B2C9FA7D3493B45130B2907D9CA31FDB8EA7B9",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:88B2C9FA7D3493B45130B2907D9CA31FDB8EA7B9\u0026dn=Big+Buck+Bunny+1080p"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5696784",
+          "key": "a4916353033df919dc6480be81efe3073b7570cdf4f14d4419f21948ad85000e",
+          "title": "(Tkillaahh) Big buck bunny DVD - 720P - 2lions team",
+          "size": 567368874,
+          "publishedAt": "2010-07-17T00:30:36Z",
+          "categories": [
+            7050
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003e(Tkillaahh) Big buck bunny DVD - 720P - 2lions team",
+            "downloadvolumefactor": "0",
+            "files": "14",
+            "infohash": "0E8D40E2053CC693F0B8D60B845744B61C6AF59C",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:0E8D40E2053CC693F0B8D60B845744B61C6AF59C\u0026dn=%28Tkillaahh%29+Big+buck+bunny+DVD+-+720P+-+2lions+team"
+        },
+        {
+          "protocol": "torrent",
+          "guid": "https://thepiratebay.org/description.php?id=5900907",
+          "key": "58f110aea5e41847023ffd8a7359b8da032072854e5246f5ddd9b1c8507b0dea",
+          "title": "Big buck Bunny [1080p - H264 - Aac 5.1] [Tntvillage]",
+          "size": 532054719,
+          "publishedAt": "2010-10-21T09:38:18Z",
+          "categories": [
+            2040
+          ],
+          "attributes": {
+            "description": "Uploader: redacted\u003cbr\u003eBig buck Bunny [1080p - H264 - Aac 5.1] [Tntvillage]",
+            "downloadvolumefactor": "0",
+            "files": "1",
+            "imdbid": "1254207",
+            "infohash": "514FF0B2159607C35DA3A64FE0A702FF6399C79E",
+            "leechers": "0",
+            "seeders": "0",
+            "uploadvolumefactor": "1"
+          },
+          "priority": 0,
+          "download": "magnet:?xt=urn:btih:514FF0B2159607C35DA3A64FE0A702FF6399C79E\u0026dn=Big+buck+Bunny+%5B1080p+-+H264+-+Aac+5.1%5D+%5BTntvillage%5D"
+        }
+      ]
+    }
+  ]
+}
