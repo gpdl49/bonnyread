@@ -42,33 +42,6 @@ func (_u *DownloadUpdate) ClearUpdatedAt() *DownloadUpdate {
 	return _u
 }
 
-// SetItemSlotID sets the "item_slot_id" field.
-func (_u *DownloadUpdate) SetItemSlotID(v int64) *DownloadUpdate {
-	_u.mutation.ResetItemSlotID()
-	_u.mutation.SetItemSlotID(v)
-	return _u
-}
-
-// SetNillableItemSlotID sets the "item_slot_id" field if the given value is not nil.
-func (_u *DownloadUpdate) SetNillableItemSlotID(v *int64) *DownloadUpdate {
-	if v != nil {
-		_u.SetItemSlotID(*v)
-	}
-	return _u
-}
-
-// AddItemSlotID adds value to the "item_slot_id" field.
-func (_u *DownloadUpdate) AddItemSlotID(v int64) *DownloadUpdate {
-	_u.mutation.AddItemSlotID(v)
-	return _u
-}
-
-// ClearItemSlotID clears the value of the "item_slot_id" field.
-func (_u *DownloadUpdate) ClearItemSlotID() *DownloadUpdate {
-	_u.mutation.ClearItemSlotID()
-	return _u
-}
-
 // SetRootFolderID sets the "root_folder_id" field.
 func (_u *DownloadUpdate) SetRootFolderID(v string) *DownloadUpdate {
 	_u.mutation.SetRootFolderID(v)
@@ -636,15 +609,6 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.UpdatedAtCleared() {
 		_spec.ClearField(download.FieldUpdatedAt, field.TypeTime)
 	}
-	if value, ok := _u.mutation.ItemSlotID(); ok {
-		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedItemSlotID(); ok {
-		_spec.AddField(download.FieldItemSlotID, field.TypeInt64, value)
-	}
-	if _u.mutation.ItemSlotIDCleared() {
-		_spec.ClearField(download.FieldItemSlotID, field.TypeInt64)
-	}
 	if _u.mutation.IndexerIDCleared() {
 		_spec.ClearField(download.FieldIndexerID, field.TypeString)
 	}
@@ -851,33 +815,6 @@ func (_u *DownloadUpdateOne) SetUpdatedAt(v time.Time) *DownloadUpdateOne {
 // ClearUpdatedAt clears the value of the "updated_at" field.
 func (_u *DownloadUpdateOne) ClearUpdatedAt() *DownloadUpdateOne {
 	_u.mutation.ClearUpdatedAt()
-	return _u
-}
-
-// SetItemSlotID sets the "item_slot_id" field.
-func (_u *DownloadUpdateOne) SetItemSlotID(v int64) *DownloadUpdateOne {
-	_u.mutation.ResetItemSlotID()
-	_u.mutation.SetItemSlotID(v)
-	return _u
-}
-
-// SetNillableItemSlotID sets the "item_slot_id" field if the given value is not nil.
-func (_u *DownloadUpdateOne) SetNillableItemSlotID(v *int64) *DownloadUpdateOne {
-	if v != nil {
-		_u.SetItemSlotID(*v)
-	}
-	return _u
-}
-
-// AddItemSlotID adds value to the "item_slot_id" field.
-func (_u *DownloadUpdateOne) AddItemSlotID(v int64) *DownloadUpdateOne {
-	_u.mutation.AddItemSlotID(v)
-	return _u
-}
-
-// ClearItemSlotID clears the value of the "item_slot_id" field.
-func (_u *DownloadUpdateOne) ClearItemSlotID() *DownloadUpdateOne {
-	_u.mutation.ClearItemSlotID()
 	return _u
 }
 
@@ -1477,15 +1414,6 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.UpdatedAtCleared() {
 		_spec.ClearField(download.FieldUpdatedAt, field.TypeTime)
-	}
-	if value, ok := _u.mutation.ItemSlotID(); ok {
-		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedItemSlotID(); ok {
-		_spec.AddField(download.FieldItemSlotID, field.TypeInt64, value)
-	}
-	if _u.mutation.ItemSlotIDCleared() {
-		_spec.ClearField(download.FieldItemSlotID, field.TypeInt64)
 	}
 	if _u.mutation.IndexerIDCleared() {
 		_spec.ClearField(download.FieldIndexerID, field.TypeString)

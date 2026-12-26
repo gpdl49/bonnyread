@@ -16,9 +16,6 @@ func (Download) Fields() []ent.Field {
 	return append(downloadTimestamps(),
 		field.String("id").NotEmpty().Immutable(),
 		field.Int64("item_id").Positive().Immutable(),
-		// item_id is the movie Item and item_slot_id the ItemSlot this
-		// download feeds (D20, RDM-005).
-		field.Int64("item_slot_id").Optional().Nillable(),
 		field.String("release_title").NotEmpty().Immutable(),
 		field.String("release_id").NotEmpty().Immutable(),
 		field.String("nzb_url").NotEmpty().Immutable(),

@@ -333,8 +333,8 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 			view.RootID != "movies" || view.Folder != "Ünprojected  Movie (2023)" {
 			t.Fatalf("view = %+v, %v", view, err)
 		}
-		if row := c.Download.GetX(ctx, "d2"); row.ItemSlotID == nil || *row.ItemSlotID != view.ItemSlotID {
-			t.Errorf("download item slot = %v, want %d", row.ItemSlotID, view.ItemSlotID)
+		if slots, err := DownloadItemSlotIDs(ctx, c, "d2"); err != nil || len(slots) != 1 || slots[0] != view.ItemSlotID {
+			t.Errorf("download item slots = %v, %v, want %d", slots, err, view.ItemSlotID)
 		}
 		if files, err := MovieFilesOf(ctx, c, 100); err != nil || len(files) != 1 || files[0].Path != "Projected (2024)/projected.mkv" {
 			t.Errorf("adopted movie files = %+v, %v", files, err)

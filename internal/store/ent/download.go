@@ -25,8 +25,6 @@ type Download struct {
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 	// ItemID holds the value of the "item_id" field.
 	ItemID int64 `json:"item_id,omitempty"`
-	// ItemSlotID holds the value of the "item_slot_id" field.
-	ItemSlotID *int64 `json:"item_slot_id,omitempty"`
 	// ReleaseTitle holds the value of the "release_title" field.
 	ReleaseTitle string `json:"release_title,omitempty"`
 	// ReleaseID holds the value of the "release_id" field.
@@ -116,7 +114,7 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted:
 			values[i] = new(sql.NullBool)
-		case download.FieldItemID, download.FieldItemSlotID, download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes:
+		case download.FieldItemID, download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes:
 			values[i] = new(sql.NullInt64)
 		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
 			values[i] = new(sql.NullString)
@@ -162,13 +160,6 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
 				_m.ItemID = value.Int64
-			}
-		case download.FieldItemSlotID:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field item_slot_id", values[i])
-			} else if value.Valid {
-				_m.ItemSlotID = new(int64)
-				*_m.ItemSlotID = value.Int64
 			}
 		case download.FieldReleaseTitle:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -402,11 +393,6 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("item_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ItemID))
-	builder.WriteString(", ")
-	if v := _m.ItemSlotID; v != nil {
-		builder.WriteString("item_slot_id=")
-		builder.WriteString(fmt.Sprintf("%v", *v))
-	}
 	builder.WriteString(", ")
 	builder.WriteString("release_title=")
 	builder.WriteString(_m.ReleaseTitle)

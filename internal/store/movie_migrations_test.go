@@ -234,8 +234,8 @@ func TestLegacyMovieDropProjectsEveryMovie(t *testing.T) {
 			extras[0].Language != "en" || !extras[0].Forced || !extras[0].Managed {
 			t.Errorf("subtitle extras = %+v", extras)
 		}
-		if row := c.Download.GetX(ctx, "d1"); row.ItemSlotID == nil || *row.ItemSlotID != monitored.ItemSlotID {
-			t.Errorf("download item slot = %v", row.ItemSlotID)
+		if slots, err := DownloadItemSlotIDs(ctx, c, "d1"); err != nil || len(slots) != 1 || slots[0] != monitored.ItemSlotID {
+			t.Errorf("download item slots = %v, %v", slots, err)
 		}
 
 		adopted, err := MovieByID(ctx, c, 501)

@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 )
 
 type namingSample = struct {
@@ -50,14 +51,17 @@ func (app *App) PreviewNaming(ctx context.Context, input gen.NamingPreviewReques
 	for _, row := range catalog {
 		ids = append(ids, row.ID)
 	}
-	downloads, err := importedNamingDownloads(app.store.Catalog).Where(download.ItemIDIn(ids...)).All(ctx)
+	downloads, err := importedNamingDownloads(app.store.Catalog).Where(download.HasTargetsWith(downloadtarget.ItemIDIn(ids...))).
+		WithTargets().All(ctx)
 	if err != nil {
 		return gen.NamingPreview{}, err
 	}
 	latest := make(map[int64]*ent.Download, len(catalog))
 	for _, row := range downloads {
-		if latest[row.ItemID] == nil {
-			latest[row.ItemID] = row
+		for _, target := range row.Edges.Targets {
+			if latest[target.ItemID] == nil {
+				latest[target.ItemID] = row
+			}
 		}
 	}
 	firstFile := make(map[int64]string, len(catalog))

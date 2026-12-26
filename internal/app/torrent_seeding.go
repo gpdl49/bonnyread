@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/model"
@@ -261,7 +262,8 @@ func (app *App) requestRedownload(ctx context.Context, tx *store.Tx, movieID int
 	if err != nil || !enabled {
 		return err
 	}
-	recent, err := tx.Catalog.Download.Query().Where(download.ItemIDEQ(movieID), download.PhaseEQ(download.PhaseFailed),
+	// Failures count per target (DLD-048).
+	recent, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID)), download.PhaseEQ(download.PhaseFailed),
 		download.FailedAtGT(now.Add(-redownloadWindow))).Count(ctx)
 	if err != nil {
 		return err

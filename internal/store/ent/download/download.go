@@ -21,8 +21,6 @@ const (
 	FieldUpdatedAt = "updated_at"
 	// FieldItemID holds the string denoting the item_id field in the database.
 	FieldItemID = "item_id"
-	// FieldItemSlotID holds the string denoting the item_slot_id field in the database.
-	FieldItemSlotID = "item_slot_id"
 	// FieldReleaseTitle holds the string denoting the release_title field in the database.
 	FieldReleaseTitle = "release_title"
 	// FieldReleaseID holds the string denoting the release_id field in the database.
@@ -98,7 +96,6 @@ var Columns = []string{
 	FieldCreatedAt,
 	FieldUpdatedAt,
 	FieldItemID,
-	FieldItemSlotID,
 	FieldReleaseTitle,
 	FieldReleaseID,
 	FieldNzbURL,
@@ -289,11 +286,6 @@ func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByItemID orders the results by the item_id field.
 func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldItemID, opts...).ToFunc()
-}
-
-// ByItemSlotID orders the results by the item_slot_id field.
-func ByItemSlotID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldItemSlotID, opts...).ToFunc()
 }
 
 // ByReleaseTitle orders the results by the release_title field.

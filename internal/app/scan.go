@@ -29,6 +29,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
@@ -949,14 +950,11 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 			continue
 		}
 		name := strings.TrimSuffix(path.Base(update.Path), path.Ext(update.Path))
-		imported, err := app.store.Catalog.Download.Query().Where(download.ItemIDEQ(file.ItemID),
-			download.PhaseEQ(download.PhaseImported)).All(ctx)
+		// The release a download imported into this file names it.
+		imported, err := app.store.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
+			download.HasTargetsWith(downloadtarget.MediaFileIDEQ(file.ID))).Order(ent.Desc(download.FieldID)).First(ctx)
 		if err == nil {
-			for _, d := range imported {
-				if d.LibraryPath != "" && filepath.ToSlash(d.LibraryPath) == update.Path {
-					name = d.ReleaseTitle
-				}
-			}
+			name = imported.ReleaseTitle
 		}
 		var info *libraryscan.MediaInfo
 		if prober != nil {
