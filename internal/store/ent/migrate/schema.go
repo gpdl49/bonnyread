@@ -185,7 +185,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "size_bytes", Type: field.TypeInt64, Nullable: true},
 		{Name: "reason", Type: field.TypeString},
-		{Name: "movie_id", Type: field.TypeInt, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "download_id", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
@@ -640,7 +640,7 @@ var (
 	// DownloadsColumns holds the columns for the "downloads" table.
 	DownloadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "item_id", Type: field.TypeInt64},
 		{Name: "item_slot_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "release_title", Type: field.TypeString},
 		{Name: "release_id", Type: field.TypeString},
@@ -675,7 +675,7 @@ var (
 		PrimaryKey: []*schema.Column{DownloadsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "download_movie_id_release_id",
+				Name:    "download_item_id_release_id",
 				Unique:  true,
 				Columns: []*schema.Column{DownloadsColumns[1], DownloadsColumns[4]},
 			},
@@ -1052,7 +1052,7 @@ var (
 		{Name: "until", Type: field.TypeTime, Nullable: true},
 		{Name: "download_id", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
-		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "item_id", Type: field.TypeInt64},
 	}
 	// GrabDecisionsTable holds the schema information for the "grab_decisions" table.
 	GrabDecisionsTable = &schema.Table{
@@ -1061,15 +1061,15 @@ var (
 		PrimaryKey: []*schema.Column{GrabDecisionsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "grab_decisions_movies_movie",
+				Symbol:     "grab_decisions_items_item",
 				Columns:    []*schema.Column{GrabDecisionsColumns[19]},
-				RefColumns: []*schema.Column{MoviesColumns[0]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "grabdecision_movie_id_slot_created_at",
+				Name:    "grabdecision_item_id_slot_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{GrabDecisionsColumns[19], GrabDecisionsColumns[1], GrabDecisionsColumns[18]},
 			},
@@ -1090,7 +1090,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "slot", Type: field.TypeString},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
-		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "item_id", Type: field.TypeInt64},
 	}
 	// GrabSlotsTable holds the schema information for the "grab_slots" table.
 	GrabSlotsTable = &schema.Table{
@@ -1099,15 +1099,15 @@ var (
 		PrimaryKey: []*schema.Column{GrabSlotsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "grab_slots_movies_movie",
+				Symbol:     "grab_slots_items_item",
 				Columns:    []*schema.Column{GrabSlotsColumns[3]},
-				RefColumns: []*schema.Column{MoviesColumns[0]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "grabslot_movie_id_slot",
+				Name:    "grabslot_item_id_slot",
 				Unique:  true,
 				Columns: []*schema.Column{GrabSlotsColumns[3], GrabSlotsColumns[1]},
 			},
@@ -2098,7 +2098,7 @@ var (
 		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "item_id", Type: field.TypeInt64},
 	}
 	// PendingGrabsTable holds the schema information for the "pending_grabs" table.
 	PendingGrabsTable = &schema.Table{
@@ -2107,15 +2107,15 @@ var (
 		PrimaryKey: []*schema.Column{PendingGrabsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "pending_grabs_movies_movie",
+				Symbol:     "pending_grabs_items_item",
 				Columns:    []*schema.Column{PendingGrabsColumns[15]},
-				RefColumns: []*schema.Column{MoviesColumns[0]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "pendinggrab_movie_id_slot_release_key",
+				Name:    "pendinggrab_item_id_slot_release_key",
 				Unique:  true,
 				Columns: []*schema.Column{PendingGrabsColumns[15], PendingGrabsColumns[1], PendingGrabsColumns[2]},
 			},
@@ -2353,7 +2353,7 @@ var (
 		{Name: "indexer_id", Type: field.TypeString},
 		{Name: "title", Type: field.TypeString},
 		{Name: "target_kind", Type: field.TypeEnum, Enums: []string{"slot", "rule"}},
-		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "item_id", Type: field.TypeInt64},
 		{Name: "slot", Type: field.TypeString},
 		{Name: "rule_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "item_ids", Type: field.TypeJSON},
@@ -2375,12 +2375,12 @@ var (
 		PrimaryKey: []*schema.Column{ReleaseDecisionsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "releasedecision_movie_id_slot_created_at",
+				Name:    "releasedecision_item_id_slot_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{ReleaseDecisionsColumns[5], ReleaseDecisionsColumns[6], ReleaseDecisionsColumns[18]},
 			},
 			{
-				Name:    "releasedecision_movie_id_id",
+				Name:    "releasedecision_item_id_id",
 				Unique:  false,
 				Columns: []*schema.Column{ReleaseDecisionsColumns[5], ReleaseDecisionsColumns[0]},
 			},
@@ -2551,7 +2551,7 @@ var (
 	// SearchesColumns holds the columns for the "searches" table.
 	SearchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "movie_id", Type: field.TypeInt},
+		{Name: "item_id", Type: field.TypeInt64},
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"queued", "succeeded", "failed"}, Default: "queued"},
 		{Name: "releases", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
@@ -3253,7 +3253,7 @@ var (
 		{Name: "path", Type: field.TypeString},
 		{Name: "folder", Type: field.TypeString, Default: ""},
 		{Name: "reason", Type: field.TypeEnum, Enums: []string{"item_folder", "new_folder"}},
-		{Name: "movie_id", Type: field.TypeInt, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "size_bytes", Type: field.TypeInt64},
 		{Name: "mtime_ns", Type: field.TypeInt64, Default: 0},
 		{Name: "first_seen_ms", Type: field.TypeInt64},
@@ -3543,8 +3543,8 @@ func init() {
 		"follow_admission": "admission = 'all'",
 		"follow_monitor":   "monitor IN ('all', 'none')",
 	}
-	GrabDecisionsTable.ForeignKeys[0].RefTable = MoviesTable
-	GrabSlotsTable.ForeignKeys[0].RefTable = MoviesTable
+	GrabDecisionsTable.ForeignKeys[0].RefTable = ItemsTable
+	GrabSlotsTable.ForeignKeys[0].RefTable = ItemsTable
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSchedulesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
@@ -3569,7 +3569,7 @@ func init() {
 	PcdEntitiesTable.ForeignKeys[0].RefTable = PcdDatabasesTable
 	PcdPatchesTable.ForeignKeys[0].RefTable = PcdEntitiesTable
 	PcdPatchesTable.ForeignKeys[1].RefTable = UsersTable
-	PendingGrabsTable.ForeignKeys[0].RefTable = MoviesTable
+	PendingGrabsTable.ForeignKeys[0].RefTable = ItemsTable
 	PluginsTable.ForeignKeys[0].RefTable = PluginTrustKeysTable
 	ProfileScoresTable.ForeignKeys[0].RefTable = QualityProfilesTable
 	ProfileScoresTable.ForeignKeys[1].RefTable = CustomFormatsTable
