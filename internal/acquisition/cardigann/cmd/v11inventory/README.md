@@ -175,12 +175,14 @@ go run ./internal/acquisition/cardigann/cmd/cardigannrecord -dir "$dir" -tree "$
 sh scripts/check-cardigann-golden
 ```
 
-Pick queries whose results are freely redistributable, and add a row to the fixture directory's README. Three definitions are recorded: `linuxtracker` (25 Releases), `thepiratebay` (22, recorded offline only: its search API is on another host, so the runtime refuses it under OPN-142) and `nyaasi` (a real no-results page). Attempts on 2026-12-26 that could not be recorded:
+Pick queries whose results are freely redistributable, and add a row to the fixture directory's README. Four definitions are recorded: `internetarchive` (100 Releases), `linuxtracker` (two cases, 25 Releases each), `thepiratebay` (22, recorded offline only: its search API is on another host, so the runtime refuses it under OPN-142) and `nyaasi` (a real no-results page).
 
-- `internetarchive`: the response's `publicdate` values (`2021-10-25T16:44:43Z`) fail with `unsupported-date`, because the fuzzy date subset rejects the trailing `Z`. Live archive.org searches fail the same way.
-- `linuxtracker` with `ubuntu`: one row fails Release conversion (`invalid-release`), which fails the whole response.
-- `btetree` (Cloudflare challenge), `uindex` (HTTP 403), `torrentproject2` and a second `nyaasi` query (connection reset): blocked for automated clients and not worked around.
-- `limetorrents`: recorded and then discarded, because the result page for a neutral query listed pirated works.
+Two engine gaps found while recording on 2026-12-26 were fixed against Prowlarr's source, and the affected definitions were then recorded:
+
+- ISO dates with a trailing zone such as archive.org's `2021-10-25T16:44:43Z` failed with `unsupported-date`. The date field now follows DateTimeRoutines' yyyy-mm-dd path in full: a time after `T`, spaces, a comma or `at`, optional seconds, `AM`/`PM` and a `UTC`/`GMT`/`CST`/`EST` name. The time must be followed by the end or a non-word character, so `16:44:43Z` backtracks to `16:44` and drops the seconds, exactly as Prowlarr does. The zone is ignored, because `FromFuzzyTime` returns the civil time. Text after the date that is not such a time, or a time out of range, leaves the date at midnight. Values a dd/mm/yy form could match, and invalid dates, stay unsupported.
+- One HTML row failed the whole linuxtracker response. Its seeders cell reads `19 +780 ext`, and seeders and leechers were passed through as raw text. They now follow `ParseUtil.CoerceInt` and `CoerceLong`: only digits, dots and commas count (`19780` here, as in Prowlarr), and 5,000,000 or more reads as zero. In addition, an HTML or XML row whose Release cannot be built (an unusable download or details link, an overflowing count) is skipped, as Cardigann's per-row catch does, and the other rows are returned. JSON rows still fail the response, because Cardigann has no per-row catch for them. Skipped rows are not counted or logged.
+
+Attempts that could not be recorded: `btetree` (Cloudflare challenge), `uindex` (HTTP 403), `torrentproject2` and a second `nyaasi` query (connection reset). These sites block automated clients, and the recorder does not work around that. A `limetorrents` recording and an `internetarchive` recording for `ubuntu` were discarded because their results listed works that are not freely redistributable.
 
 Private-tracker definitions (476 of 557 are not `type: public`) need accounts to record and remain uncovered.
 
@@ -229,7 +231,7 @@ Date follows `DateTimeUtil.FromUnknown` on the trimmed value, which must be ASCI
 - A value with `ago` at the start of a word, as `\bago` matches, goes through `timeago` below.
 - `today`, `yesterday` and `tomorrow`, and `<weekday> at`, as in Prowlarr's expressions, followed by nothing or `H:mm[:ss]`. A weekday walks back to its most recent occurrence, including today. Other time text would go through `DateTime.Parse` and is unsupported.
 - A leading `M-d` gains the current year.
-- Of the `DateTimeRoutines` fuzzy fallback, only `yyyy-M-d` with an optional `T` or spaces and `H:mm[:ss]` is supported, for valid dates in years 1000 to 9999. It ignores everything else, including offsets, so those forms are unsupported. A value without digits throws.
+- Of the `DateTimeRoutines` fuzzy fallback, only values that start with `yyyy-M-d` are supported, for valid dates in years 1000 to 9999. A following time follows TryParseTime's pattern and backtracking, and zones and offsets are ignored, as described in [Recording fixtures](#recording-fixtures). Other date forms are unsupported, and so is a value that a dd/mm/yy form could match. A value without digits throws.
 
 Field filters:
 

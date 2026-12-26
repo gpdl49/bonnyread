@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,17 +71,37 @@ func formatRFC1123Z(t time.Time) string {
 func dotnetTrim(s string) string { return strings.TrimFunc(s, unicode.IsSpace) }
 
 var (
-	timeAgoWord    = regexp.MustCompile(`(?i)\bago`)
-	todayWord      = regexp.MustCompile(`(?i)\btoday(?:[\s,]+(?:at){0,1}\s*|[\s,]*|$)`)
-	tomorrowWord   = regexp.MustCompile(`(?i)\btomorrow(?:[\s,]+(?:at){0,1}\s*|[\s,]*|$)`)
-	yesterdayWord  = regexp.MustCompile(`(?i)\byesterday(?:[\s,]+(?:at){0,1}\s*|[\s,]*|$)`)
-	dayOfWeekAt    = regexp.MustCompile(`(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+at\s+`)
-	missingYear    = regexp.MustCompile(`^(\d{1,2}-\d{1,2})(\s|$)`)
-	missingYear2   = regexp.MustCompile(`^(\d{1,2}\s+\w{3})\s+(\d{1,2}\:\d{1,2}.*)$`)
-	timeAgoPart    = regexp.MustCompile(`\s*?([\d\.]+)\s*?([^\d\s\.]+)\s*?`)
-	clockTime      = regexp.MustCompile(`^(\d{1,2}):(\d{2})(?::(\d{2}))?$`)
-	numericISODate = regexp.MustCompile(`^(\d{4})-(\d{1,2})-(\d{1,2})(?:(?:T| +)(\d{1,2}):(\d{2})(?::(\d{2}))?)?$`)
+	timeAgoWord   = regexp.MustCompile(`(?i)\bago`)
+	todayWord     = regexp.MustCompile(`(?i)\btoday(?:[\s,]+(?:at){0,1}\s*|[\s,]*|$)`)
+	tomorrowWord  = regexp.MustCompile(`(?i)\btomorrow(?:[\s,]+(?:at){0,1}\s*|[\s,]*|$)`)
+	yesterdayWord = regexp.MustCompile(`(?i)\byesterday(?:[\s,]+(?:at){0,1}\s*|[\s,]*|$)`)
+	dayOfWeekAt   = regexp.MustCompile(`(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+at\s+`)
+	missingYear   = regexp.MustCompile(`^(\d{1,2}-\d{1,2})(\s|$)`)
+	missingYear2  = regexp.MustCompile(`^(\d{1,2}\s+\w{3})\s+(\d{1,2}\:\d{1,2}.*)$`)
+	timeAgoPart   = regexp.MustCompile(`\s*?([\d\.]+)\s*?([^\d\s\.]+)\s*?`)
+	clockTime     = regexp.MustCompile(`^(\d{1,2}):(\d{2})(?::(\d{2}))?$`)
+	// numericISODate is DateTimeRoutines' [yy]yy-mm-dd matcher restricted to
+	// a four-digit year at the start of the value, with single hyphens.
+	numericISODate = regexp.MustCompile(`^(\d{4})-(\d{1,2})-(\d{1,2})`)
+	// isoTimeStart is the "<date> [h]h:mm" head of TryParseTime's second
+	// pattern. Its .NET lookbehind (?<=^\s*,?\s+|^\s*at\s*|^\s*[T\-]\s*) is
+	// anchored at the end of the date, so it is a prefix here.
+	isoTimeStart = regexp.MustCompile(`^(?:` + dotnetSpace + `*,?` + dotnetSpace + `+|` + dotnetSpace + `*at` + dotnetSpace +
+		`*|` + dotnetSpace + `*[T\-]` + dotnetSpace + `*)(\d{1,2})` + dotnetSpace + `*:` + dotnetSpace + `*(\d{2})`)
+	isoTimeSeconds = regexp.MustCompile(`^` + dotnetSpace + `*:` + dotnetSpace + `*(\d{2})`)
+	isoTimeAMPM    = regexp.MustCompile(`^` + dotnetSpace + `*(AM|am|PM|pm)`)
+	isoTimeZone    = regexp.MustCompile(`^` + dotnetSpace + `*(?:UTC|GMT|CST|EST)`)
+	// slashDates are TryParseDate's dd/mm/yy forms, one per separator because
+	// RE2 has no backreference. They are tried before [yy]yy-mm-dd.
+	slashDates = []*regexp.Regexp{
+		regexp.MustCompile(`(?:^|\D)\d{1,2}\s*/+\s*\d{1,2}\s*/+\s*(?:\d{2}|\d{4})(?:$|\D)`),
+		regexp.MustCompile(`(?:^|\D)\d{1,2}\s*\\+\s*\d{1,2}\s*\\+\s*(?:\d{2}|\d{4})(?:$|\D)`),
+		regexp.MustCompile(`(?:^|\D)\d{1,2}\s*\.+\s*\d{1,2}\s*\.+\s*(?:\d{2}|\d{4})(?:$|\D)`),
+	}
 )
+
+// dotnetSpace is .NET's \s for ASCII input.
+const dotnetSpace = `[\t\n\v\f\r ]`
 
 const maxTimeAgoParts = 64
 
@@ -192,27 +213,103 @@ func parseTimeOfDay(s string) (time.Duration, error) {
 	return time.Duration(h)*time.Hour + time.Duration(mi)*time.Minute + time.Duration(sec)*time.Second, nil
 }
 
-// fuzzyNumericDate covers DateTimeRoutines' [yy]yy-mm-dd date with an
-// optional following time. Invalid dates and times take other quirky paths
-// in DateTimeRoutines and are unsupported. A value without any date or time
-// digits is rejected, as both of its matchers fail.
+// fuzzyNumericDate covers DateTimeRoutines.TryParseDateOrTime (US
+// format) for a value that starts with a yyyy-mm-dd date. The time follows
+// TryParseTime's "<date> [h]h:mm[:ss] [AM|PM] [UTC|GMT|CST|EST]" pattern,
+// including its backtracking: the time must be followed by the end or a
+// non-word character, so "10:00:05Z" matches "10:00" and drops the seconds.
+// FromFuzzyTime returns the civil time and ignores any zone, as here. Text
+// after the date that is not such a time, or a time out of range, leaves the
+// date at midnight, as in DateTimeRoutines. A value that a dd/mm/yy form
+// could match, or an invalid date, takes other paths in DateTimeRoutines and
+// is unsupported. A value without any digit is rejected, as both matchers fail.
 func fuzzyNumericDate(s string) (time.Time, error) {
 	m := numericISODate.FindStringSubmatch(s)
-	if m == nil {
+	if m == nil || slices.ContainsFunc(slashDates, func(r *regexp.Regexp) bool { return r.MatchString(s) }) {
 		if strings.IndexFunc(s, func(r rune) bool { return r >= '0' && r <= '9' }) < 0 {
 			return time.Time{}, errDateInvalid
 		}
 		return time.Time{}, errDateUnsupported
 	}
-	n := make([]int, 7)
-	for i := 1; i < len(m); i++ {
-		n[i], _ = strconv.Atoi(m[i])
-	}
-	t, ok := civilTime(n[1], n[2], n[3])
-	if !ok || n[1] < 1000 || n[4] > 23 || n[5] > 59 || n[6] > 59 {
+	rest := s[len(m[0]):]
+	if rest != "" && rest[0] >= '0' && rest[0] <= '9' {
+		// The .NET date pattern needs a non-digit after the day.
 		return time.Time{}, errDateUnsupported
 	}
-	return t.Add(time.Duration(n[4])*time.Hour + time.Duration(n[5])*time.Minute + time.Duration(n[6])*time.Second), nil
+	year, _ := strconv.Atoi(m[1])
+	month, _ := strconv.Atoi(m[2])
+	day, _ := strconv.Atoi(m[3])
+	t, ok := civilTime(year, month, day)
+	if !ok || year < 1000 {
+		return time.Time{}, errDateUnsupported
+	}
+	tm := isoTimeStart.FindStringSubmatch(rest)
+	if tm == nil {
+		return t, nil
+	}
+	hour, _ := strconv.Atoi(tm[1])
+	minute, _ := strconv.Atoi(tm[2])
+	second, ampm, found := isoTimeTail(rest[len(tm[0]):])
+	if !found || hour > 23 || minute > 59 || second > 59 {
+		// TryParseTime fails, and TryParseDateOrTime keeps the date alone.
+		return t, nil
+	}
+	switch {
+	case (ampm == "PM" || ampm == "pm") && hour < 12:
+		hour += 12
+	case (ampm == "AM" || ampm == "am") && hour == 12:
+		hour = 0
+	}
+	return t.Add(time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute + time.Duration(second)*time.Second), nil
+}
+
+// isoTimeTail matches the optional seconds, AM/PM and zone after the minutes
+// in .NET's backtracking order and returns the first combination followed by
+// the end or a non-word character. Trailing white space before such a
+// character never changes the outcome, because the white space itself
+// satisfies the lookahead.
+func isoTimeTail(rest string) (second int, ampm string, ok bool) {
+	for _, withSeconds := range []bool{true, false} {
+		pos, sec := 0, 0
+		if withSeconds {
+			sm := isoTimeSeconds.FindStringSubmatch(rest)
+			if sm == nil {
+				continue
+			}
+			pos = len(sm[0])
+			sec, _ = strconv.Atoi(sm[1])
+		}
+		for _, withAMPM := range []bool{true, false} {
+			p, marker := pos, ""
+			if withAMPM {
+				am := isoTimeAMPM.FindStringSubmatch(rest[p:])
+				if am == nil {
+					continue
+				}
+				p += len(am[0])
+				marker = am[1]
+			}
+			for _, withZone := range []bool{true, false} {
+				q := p
+				if withZone {
+					z := isoTimeZone.FindString(rest[q:])
+					if z == "" {
+						continue
+					}
+					q += len(z)
+				}
+				if q == len(rest) || !isWordByte(rest[q]) {
+					return sec, marker, true
+				}
+			}
+		}
+	}
+	return 0, "", false
+}
+
+// isWordByte is .NET's \w for an ASCII byte.
+func isWordByte(b byte) bool {
+	return b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }
 
 // Ticks per unit, as .NET TimeSpan constants.

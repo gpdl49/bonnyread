@@ -276,6 +276,21 @@ func resolvePoster(base *url.URL, value string) (string, error) {
 // default, stores its typed value and returns the text that .Result holds.
 func (t *typedFields) convertReleaseField(name, value string) (string, error) {
 	switch releaseFieldKinds[name] {
+	case "count":
+		// ParseFields reads seeders with CoerceInt and leechers with
+		// CoerceLong, and zeroes values of 5,000,000 or more (Prowlarr #6558).
+		bits := 64
+		if name == "seeders" {
+			bits = 32
+		}
+		n, err := coerceInteger(value, bits)
+		if err != nil {
+			return "", err
+		}
+		if n >= 5000000 {
+			n = 0
+		}
+		return strconv.FormatInt(n, 10), nil
 	case "int":
 		n, err := coerceInteger(value, 32)
 		if err != nil {
