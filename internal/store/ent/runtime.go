@@ -92,6 +92,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recycleentry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
@@ -2777,6 +2779,44 @@ func init() {
 	ratelimitusage.DefaultUsed = ratelimitusageDescUsed.Default.(int)
 	// ratelimitusage.UsedValidator is a validator for the "used" field. It is called by the builders before save.
 	ratelimitusage.UsedValidator = ratelimitusageDescUsed.Validators[0].(func(int) error)
+	recyclebinsettingsFields := schema.RecycleBinSettings{}.Fields()
+	_ = recyclebinsettingsFields
+	// recyclebinsettingsDescRetentionDays is the schema descriptor for retention_days field.
+	recyclebinsettingsDescRetentionDays := recyclebinsettingsFields[2].Descriptor()
+	// recyclebinsettings.DefaultRetentionDays holds the default value on creation for the retention_days field.
+	recyclebinsettings.DefaultRetentionDays = recyclebinsettingsDescRetentionDays.Default.(int)
+	// recyclebinsettings.RetentionDaysValidator is a validator for the "retention_days" field. It is called by the builders before save.
+	recyclebinsettings.RetentionDaysValidator = recyclebinsettingsDescRetentionDays.Validators[0].(func(int) error)
+	// recyclebinsettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	recyclebinsettingsDescUpdatedAt := recyclebinsettingsFields[3].Descriptor()
+	// recyclebinsettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	recyclebinsettings.DefaultUpdatedAt = recyclebinsettingsDescUpdatedAt.Default.(func() time.Time)
+	// recyclebinsettingsDescID is the schema descriptor for id field.
+	recyclebinsettingsDescID := recyclebinsettingsFields[0].Descriptor()
+	// recyclebinsettings.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	recyclebinsettings.IDValidator = recyclebinsettingsDescID.Validators[0].(func(string) error)
+	recycleentryFields := schema.RecycleEntry{}.Fields()
+	_ = recycleentryFields
+	// recycleentryDescRootFolderID is the schema descriptor for root_folder_id field.
+	recycleentryDescRootFolderID := recycleentryFields[1].Descriptor()
+	// recycleentry.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	recycleentry.RootFolderIDValidator = recycleentryDescRootFolderID.Validators[0].(func(string) error)
+	// recycleentryDescRelPath is the schema descriptor for rel_path field.
+	recycleentryDescRelPath := recycleentryFields[2].Descriptor()
+	// recycleentry.RelPathValidator is a validator for the "rel_path" field. It is called by the builders before save.
+	recycleentry.RelPathValidator = recycleentryDescRelPath.Validators[0].(func(string) error)
+	// recycleentryDescBin is the schema descriptor for bin field.
+	recycleentryDescBin := recycleentryFields[3].Descriptor()
+	// recycleentry.BinValidator is a validator for the "bin" field. It is called by the builders before save.
+	recycleentry.BinValidator = recycleentryDescBin.Validators[0].(func(string) error)
+	// recycleentryDescBinPath is the schema descriptor for bin_path field.
+	recycleentryDescBinPath := recycleentryFields[4].Descriptor()
+	// recycleentry.BinPathValidator is a validator for the "bin_path" field. It is called by the builders before save.
+	recycleentry.BinPathValidator = recycleentryDescBinPath.Validators[0].(func(string) error)
+	// recycleentryDescSizeBytes is the schema descriptor for size_bytes field.
+	recycleentryDescSizeBytes := recycleentryFields[5].Descriptor()
+	// recycleentry.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
+	recycleentry.SizeBytesValidator = recycleentryDescSizeBytes.Validators[0].(func(int64) error)
 	releasedecisionFields := schema.ReleaseDecision{}.Fields()
 	_ = releasedecisionFields
 	// releasedecisionDescReleaseKey is the schema descriptor for release_key field.

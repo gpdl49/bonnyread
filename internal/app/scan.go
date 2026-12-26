@@ -949,7 +949,7 @@ func (app *App) replaceUnmapped(ctx context.Context, tx *store.Tx, rootID string
 // scanEventTypes are the events filtered by root scope (EventVisible).
 var scanEventTypes = []string{
 	string(gen.ScanCompletedEvent), string(gen.UnmappedFoundEvent), string(gen.FileMovedEvent), string(gen.FileDeletedEvent),
-	string(gen.SlotMovedEvent),
+	string(gen.SlotMovedEvent), string(gen.RecyclePurgedEvent),
 }
 
 func isScanEvent(kind string) bool { return slices.Contains(scanEventTypes, kind) }

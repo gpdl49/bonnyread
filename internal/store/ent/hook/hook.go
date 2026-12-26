@@ -1077,6 +1077,30 @@ func (f RateLimitUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RateLimitUsageMutation", m)
 }
 
+// The RecycleBinSettingsFunc type is an adapter to allow the use of ordinary
+// function as RecycleBinSettings mutator.
+type RecycleBinSettingsFunc func(context.Context, *ent.RecycleBinSettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RecycleBinSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RecycleBinSettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RecycleBinSettingsMutation", m)
+}
+
+// The RecycleEntryFunc type is an adapter to allow the use of ordinary
+// function as RecycleEntry mutator.
+type RecycleEntryFunc func(context.Context, *ent.RecycleEntryMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f RecycleEntryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.RecycleEntryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RecycleEntryMutation", m)
+}
+
 // The ReleaseDecisionFunc type is an adapter to allow the use of ordinary
 // function as ReleaseDecision mutator.
 type ReleaseDecisionFunc func(context.Context, *ent.ReleaseDecisionMutation) (ent.Value, error)

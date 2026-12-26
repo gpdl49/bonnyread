@@ -101,6 +101,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recycleentry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
@@ -284,6 +286,8 @@ func checkColumn(t, c string) error {
 			qualitysize.Table:              qualitysize.ValidColumn,
 			ratelimitkey.Table:             ratelimitkey.ValidColumn,
 			ratelimitusage.Table:           ratelimitusage.ValidColumn,
+			recyclebinsettings.Table:       recyclebinsettings.ValidColumn,
+			recycleentry.Table:             recycleentry.ValidColumn,
 			releasedecision.Table:          releasedecision.ValidColumn,
 			requestchild.Table:             requestchild.ValidColumn,
 			requestquota.Table:             requestquota.ValidColumn,

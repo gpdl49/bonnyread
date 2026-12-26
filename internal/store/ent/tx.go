@@ -192,6 +192,10 @@ type Tx struct {
 	RateLimitKey *RateLimitKeyClient
 	// RateLimitUsage is the client for interacting with the RateLimitUsage builders.
 	RateLimitUsage *RateLimitUsageClient
+	// RecycleBinSettings is the client for interacting with the RecycleBinSettings builders.
+	RecycleBinSettings *RecycleBinSettingsClient
+	// RecycleEntry is the client for interacting with the RecycleEntry builders.
+	RecycleEntry *RecycleEntryClient
 	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
 	ReleaseDecision *ReleaseDecisionClient
 	// RequestChild is the client for interacting with the RequestChild builders.
@@ -480,6 +484,8 @@ func (tx *Tx) init() {
 	tx.QualitySize = NewQualitySizeClient(tx.config)
 	tx.RateLimitKey = NewRateLimitKeyClient(tx.config)
 	tx.RateLimitUsage = NewRateLimitUsageClient(tx.config)
+	tx.RecycleBinSettings = NewRecycleBinSettingsClient(tx.config)
+	tx.RecycleEntry = NewRecycleEntryClient(tx.config)
 	tx.ReleaseDecision = NewReleaseDecisionClient(tx.config)
 	tx.RequestChild = NewRequestChildClient(tx.config)
 	tx.RequestQuota = NewRequestQuotaClient(tx.config)

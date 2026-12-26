@@ -105,6 +105,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ratelimitusage"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/recycleentry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestchild"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
@@ -326,6 +328,10 @@ type Client struct {
 	RateLimitKey *RateLimitKeyClient
 	// RateLimitUsage is the client for interacting with the RateLimitUsage builders.
 	RateLimitUsage *RateLimitUsageClient
+	// RecycleBinSettings is the client for interacting with the RecycleBinSettings builders.
+	RecycleBinSettings *RecycleBinSettingsClient
+	// RecycleEntry is the client for interacting with the RecycleEntry builders.
+	RecycleEntry *RecycleEntryClient
 	// ReleaseDecision is the client for interacting with the ReleaseDecision builders.
 	ReleaseDecision *ReleaseDecisionClient
 	// RequestChild is the client for interacting with the RequestChild builders.
@@ -494,6 +500,8 @@ func (c *Client) init() {
 	c.QualitySize = NewQualitySizeClient(c.config)
 	c.RateLimitKey = NewRateLimitKeyClient(c.config)
 	c.RateLimitUsage = NewRateLimitUsageClient(c.config)
+	c.RecycleBinSettings = NewRecycleBinSettingsClient(c.config)
+	c.RecycleEntry = NewRecycleEntryClient(c.config)
 	c.ReleaseDecision = NewReleaseDecisionClient(c.config)
 	c.RequestChild = NewRequestChildClient(c.config)
 	c.RequestQuota = NewRequestQuotaClient(c.config)
@@ -709,6 +717,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		QualitySize:              NewQualitySizeClient(cfg),
 		RateLimitKey:             NewRateLimitKeyClient(cfg),
 		RateLimitUsage:           NewRateLimitUsageClient(cfg),
+		RecycleBinSettings:       NewRecycleBinSettingsClient(cfg),
+		RecycleEntry:             NewRecycleEntryClient(cfg),
 		ReleaseDecision:          NewReleaseDecisionClient(cfg),
 		RequestChild:             NewRequestChildClient(cfg),
 		RequestQuota:             NewRequestQuotaClient(cfg),
@@ -851,6 +861,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		QualitySize:              NewQualitySizeClient(cfg),
 		RateLimitKey:             NewRateLimitKeyClient(cfg),
 		RateLimitUsage:           NewRateLimitUsageClient(cfg),
+		RecycleBinSettings:       NewRecycleBinSettingsClient(cfg),
+		RecycleEntry:             NewRecycleEntryClient(cfg),
 		ReleaseDecision:          NewReleaseDecisionClient(cfg),
 		RequestChild:             NewRequestChildClient(cfg),
 		RequestQuota:             NewRequestQuotaClient(cfg),
@@ -933,14 +945,14 @@ func (c *Client) Use(hooks ...Hook) {
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
 		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
 		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
-		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
-		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
+		c.RecycleEntry, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
+		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -969,14 +981,14 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
 		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
 		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
-		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
-		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings,
+		c.RecycleEntry, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.SceneMapping,
+		c.Schedule, c.Search, c.SearchIntent, c.SearchLedger, c.SeriesInfo, c.Server,
+		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
+		c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1163,6 +1175,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.RateLimitKey.mutate(ctx, m)
 	case *RateLimitUsageMutation:
 		return c.RateLimitUsage.mutate(ctx, m)
+	case *RecycleBinSettingsMutation:
+		return c.RecycleBinSettings.mutate(ctx, m)
+	case *RecycleEntryMutation:
+		return c.RecycleEntry.mutate(ctx, m)
 	case *ReleaseDecisionMutation:
 		return c.ReleaseDecision.mutate(ctx, m)
 	case *RequestChildMutation:
@@ -14481,6 +14497,272 @@ func (c *RateLimitUsageClient) mutate(ctx context.Context, m *RateLimitUsageMuta
 	}
 }
 
+// RecycleBinSettingsClient is a client for the RecycleBinSettings schema.
+type RecycleBinSettingsClient struct {
+	config
+}
+
+// NewRecycleBinSettingsClient returns a client for the RecycleBinSettings from the given config.
+func NewRecycleBinSettingsClient(c config) *RecycleBinSettingsClient {
+	return &RecycleBinSettingsClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `recyclebinsettings.Hooks(f(g(h())))`.
+func (c *RecycleBinSettingsClient) Use(hooks ...Hook) {
+	c.hooks.RecycleBinSettings = append(c.hooks.RecycleBinSettings, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `recyclebinsettings.Intercept(f(g(h())))`.
+func (c *RecycleBinSettingsClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RecycleBinSettings = append(c.inters.RecycleBinSettings, interceptors...)
+}
+
+// Create returns a builder for creating a RecycleBinSettings entity.
+func (c *RecycleBinSettingsClient) Create() *RecycleBinSettingsCreate {
+	mutation := newRecycleBinSettingsMutation(c.config, OpCreate)
+	return &RecycleBinSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RecycleBinSettings entities.
+func (c *RecycleBinSettingsClient) CreateBulk(builders ...*RecycleBinSettingsCreate) *RecycleBinSettingsCreateBulk {
+	return &RecycleBinSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RecycleBinSettingsClient) MapCreateBulk(slice any, setFunc func(*RecycleBinSettingsCreate, int)) *RecycleBinSettingsCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RecycleBinSettingsCreateBulk{err: fmt.Errorf("calling to RecycleBinSettingsClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RecycleBinSettingsCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RecycleBinSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RecycleBinSettings.
+func (c *RecycleBinSettingsClient) Update() *RecycleBinSettingsUpdate {
+	mutation := newRecycleBinSettingsMutation(c.config, OpUpdate)
+	return &RecycleBinSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RecycleBinSettingsClient) UpdateOne(_m *RecycleBinSettings) *RecycleBinSettingsUpdateOne {
+	mutation := newRecycleBinSettingsMutation(c.config, OpUpdateOne, withRecycleBinSettings(_m))
+	return &RecycleBinSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RecycleBinSettingsClient) UpdateOneID(id string) *RecycleBinSettingsUpdateOne {
+	mutation := newRecycleBinSettingsMutation(c.config, OpUpdateOne, withRecycleBinSettingsID(id))
+	return &RecycleBinSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RecycleBinSettings.
+func (c *RecycleBinSettingsClient) Delete() *RecycleBinSettingsDelete {
+	mutation := newRecycleBinSettingsMutation(c.config, OpDelete)
+	return &RecycleBinSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RecycleBinSettingsClient) DeleteOne(_m *RecycleBinSettings) *RecycleBinSettingsDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RecycleBinSettingsClient) DeleteOneID(id string) *RecycleBinSettingsDeleteOne {
+	builder := c.Delete().Where(recyclebinsettings.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RecycleBinSettingsDeleteOne{builder}
+}
+
+// Query returns a query builder for RecycleBinSettings.
+func (c *RecycleBinSettingsClient) Query() *RecycleBinSettingsQuery {
+	return &RecycleBinSettingsQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRecycleBinSettings},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RecycleBinSettings entity by its id.
+func (c *RecycleBinSettingsClient) Get(ctx context.Context, id string) (*RecycleBinSettings, error) {
+	return c.Query().Where(recyclebinsettings.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RecycleBinSettingsClient) GetX(ctx context.Context, id string) *RecycleBinSettings {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RecycleBinSettingsClient) Hooks() []Hook {
+	return c.hooks.RecycleBinSettings
+}
+
+// Interceptors returns the client interceptors.
+func (c *RecycleBinSettingsClient) Interceptors() []Interceptor {
+	return c.inters.RecycleBinSettings
+}
+
+func (c *RecycleBinSettingsClient) mutate(ctx context.Context, m *RecycleBinSettingsMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RecycleBinSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RecycleBinSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RecycleBinSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RecycleBinSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RecycleBinSettings mutation op: %q", m.Op())
+	}
+}
+
+// RecycleEntryClient is a client for the RecycleEntry schema.
+type RecycleEntryClient struct {
+	config
+}
+
+// NewRecycleEntryClient returns a client for the RecycleEntry from the given config.
+func NewRecycleEntryClient(c config) *RecycleEntryClient {
+	return &RecycleEntryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `recycleentry.Hooks(f(g(h())))`.
+func (c *RecycleEntryClient) Use(hooks ...Hook) {
+	c.hooks.RecycleEntry = append(c.hooks.RecycleEntry, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `recycleentry.Intercept(f(g(h())))`.
+func (c *RecycleEntryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RecycleEntry = append(c.inters.RecycleEntry, interceptors...)
+}
+
+// Create returns a builder for creating a RecycleEntry entity.
+func (c *RecycleEntryClient) Create() *RecycleEntryCreate {
+	mutation := newRecycleEntryMutation(c.config, OpCreate)
+	return &RecycleEntryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RecycleEntry entities.
+func (c *RecycleEntryClient) CreateBulk(builders ...*RecycleEntryCreate) *RecycleEntryCreateBulk {
+	return &RecycleEntryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RecycleEntryClient) MapCreateBulk(slice any, setFunc func(*RecycleEntryCreate, int)) *RecycleEntryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RecycleEntryCreateBulk{err: fmt.Errorf("calling to RecycleEntryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RecycleEntryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RecycleEntryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RecycleEntry.
+func (c *RecycleEntryClient) Update() *RecycleEntryUpdate {
+	mutation := newRecycleEntryMutation(c.config, OpUpdate)
+	return &RecycleEntryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RecycleEntryClient) UpdateOne(_m *RecycleEntry) *RecycleEntryUpdateOne {
+	mutation := newRecycleEntryMutation(c.config, OpUpdateOne, withRecycleEntry(_m))
+	return &RecycleEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RecycleEntryClient) UpdateOneID(id int64) *RecycleEntryUpdateOne {
+	mutation := newRecycleEntryMutation(c.config, OpUpdateOne, withRecycleEntryID(id))
+	return &RecycleEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RecycleEntry.
+func (c *RecycleEntryClient) Delete() *RecycleEntryDelete {
+	mutation := newRecycleEntryMutation(c.config, OpDelete)
+	return &RecycleEntryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RecycleEntryClient) DeleteOne(_m *RecycleEntry) *RecycleEntryDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RecycleEntryClient) DeleteOneID(id int64) *RecycleEntryDeleteOne {
+	builder := c.Delete().Where(recycleentry.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RecycleEntryDeleteOne{builder}
+}
+
+// Query returns a query builder for RecycleEntry.
+func (c *RecycleEntryClient) Query() *RecycleEntryQuery {
+	return &RecycleEntryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRecycleEntry},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RecycleEntry entity by its id.
+func (c *RecycleEntryClient) Get(ctx context.Context, id int64) (*RecycleEntry, error) {
+	return c.Query().Where(recycleentry.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RecycleEntryClient) GetX(ctx context.Context, id int64) *RecycleEntry {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RecycleEntryClient) Hooks() []Hook {
+	return c.hooks.RecycleEntry
+}
+
+// Interceptors returns the client interceptors.
+func (c *RecycleEntryClient) Interceptors() []Interceptor {
+	return c.inters.RecycleEntry
+}
+
+func (c *RecycleEntryClient) mutate(ctx context.Context, m *RecycleEntryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RecycleEntryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RecycleEntryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RecycleEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RecycleEntryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RecycleEntry mutation op: %q", m.Op())
+	}
+}
+
 // ReleaseDecisionClient is a client for the ReleaseDecision schema.
 type ReleaseDecisionClient struct {
 	config
@@ -19646,13 +19928,13 @@ type (
 		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
 		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
 		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
-		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision,
-		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
-		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
-		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Hook
+		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
@@ -19671,13 +19953,14 @@ type (
 		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
 		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
 		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProfileScore,
-		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, ReleaseDecision,
-		RequestChild, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
-		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
-		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, UserRequest, WatcherNode []ent.Interceptor
+		QualityProfile, QualitySize, RateLimitKey, RateLimitUsage, RecycleBinSettings,
+		RecycleEntry, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, SceneMapping, Schedule, Search, SearchIntent,
+		SearchLedger, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest,
+		WatcherNode []ent.Interceptor
 	}
 )
 

@@ -1,0 +1,260 @@
+// Package recycle moves retired library files into a recycle bin and purges
+// them after the retention (06-import.md IMP-087, IMP-088).
+//
+// A bin is a directory outside every library root. A retired file keeps its
+// root-relative directory under <bin>/<root id>/, so files of different roots
+// never collide; a name that is already taken gets a UTC timestamp suffix.
+// Retiring is a hardlink and an unlink when the bin is on the root's
+// filesystem, as IMP-087 recommends, and a verified copy otherwise. Nothing is
+// ever overwritten.
+package recycle
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// DefaultRetention is the default time a retired file stays in the bin
+// (OPN-125).
+const DefaultRetention = 7 * 24 * time.Hour
+
+// ErrConflict means the original path is taken, so a restore would overwrite.
+var ErrConflict = errors.New("the original path is taken")
+
+// Entry describes one retired file.
+type Entry struct {
+	RootID string
+	// RelPath is the file's path relative to its root before it was retired.
+	RelPath string
+	// BinPath is the retired file's absolute path in the bin.
+	BinPath string
+	Size    int64
+	// ContentKey identifies the file's content across links: device, inode,
+	// size and modification time (06-import.md ContentKey). The download
+	// lifecycle matches it against its seeding links (IMP-088).
+	ContentKey string
+	RetiredAt  time.Time
+}
+
+// Retire moves rootPath/rel into the bin at binPath. rootPath and binPath
+// must be absolute, canonical and must not overlap.
+func Retire(rootPath, rootID, rel, binPath string, now time.Time) (Entry, error) {
+	if err := checkPaths(rootPath, rootID, rel, binPath); err != nil {
+		return Entry{}, err
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return Entry{}, err
+	}
+	defer root.Close()
+	info, err := regularFile(root, rel)
+	if err != nil {
+		return Entry{}, err
+	}
+	bin, err := os.OpenRoot(binPath)
+	if err != nil {
+		return Entry{}, err
+	}
+	defer bin.Close()
+	dir := filepath.Join(rootID, filepath.Dir(rel))
+	if err := bin.MkdirAll(dir, 0o755); err != nil {
+		return Entry{}, err
+	}
+	if _, err := regularDir(bin, dir); err != nil {
+		return Entry{}, err
+	}
+	base := filepath.Base(rel)
+	stamp := now.UTC().Format("20060102T150405Z")
+	for attempt := 0; ; attempt++ {
+		name := base
+		if attempt > 0 {
+			ext := filepath.Ext(base)
+			name = strings.TrimSuffix(base, ext) + "." + stamp + ext
+			if attempt > 1 {
+				name = fmt.Sprintf("%s.%s-%d%s", strings.TrimSuffix(base, ext), stamp, attempt, ext)
+			}
+		}
+		target := filepath.Join(dir, name)
+		err := move(root, rel, bin, target, info)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return Entry{}, err
+		}
+		return Entry{RootID: rootID, RelPath: rel, BinPath: filepath.Join(binPath, target), Size: info.Size(),
+			ContentKey: contentKey(info), RetiredAt: now.UTC()}, nil
+	}
+}
+
+// Restore moves a retired file back to its original path, which must be free.
+// It compensates a retire step whose import failed (IMP-047).
+func Restore(rootPath string, entry Entry) error {
+	binDir, name := filepath.Split(entry.BinPath)
+	if !filepath.IsAbs(entry.BinPath) || !local(entry.RelPath) {
+		return errors.New("invalid recycle entry")
+	}
+	bin, err := os.OpenRoot(filepath.Clean(binDir))
+	if err != nil {
+		return err
+	}
+	defer bin.Close()
+	info, err := regularFile(bin, name)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.MkdirAll(filepath.Dir(entry.RelPath), 0o755); err != nil {
+		return err
+	}
+	if _, err := regularDir(root, filepath.Dir(entry.RelPath)); err != nil {
+		return err
+	}
+	err = move(bin, name, root, entry.RelPath, info)
+	if errors.Is(err, fs.ErrExist) {
+		return ErrConflict
+	}
+	return err
+}
+
+// Purge deletes a retired file and the bin directories it leaves empty, up to
+// the root's directory in the bin. A file that is already gone is purged.
+func Purge(binPath string, entry Entry) error {
+	rel, err := filepath.Rel(binPath, entry.BinPath)
+	if err != nil || !local(rel) || !strings.HasPrefix(rel, entry.RootID+string(os.PathSeparator)) {
+		return errors.New("recycle entry is outside the bin")
+	}
+	bin, err := os.OpenRoot(binPath)
+	if err != nil {
+		return err
+	}
+	defer bin.Close()
+	if info, err := bin.Lstat(rel); err == nil && !info.Mode().IsRegular() {
+		return errors.New("recycle entry is not a regular file")
+	}
+	if err := bin.Remove(rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	for dir := filepath.Dir(rel); dir != entry.RootID && dir != "."; dir = filepath.Dir(dir) {
+		if bin.Remove(dir) != nil {
+			break // Not empty, or already gone.
+		}
+	}
+	return nil
+}
+
+func checkPaths(rootPath, rootID, rel, binPath string) error {
+	if !filepath.IsAbs(rootPath) || !filepath.IsAbs(binPath) || overlapping(rootPath, binPath) {
+		return errors.New("the recycle bin must be an absolute path outside the root")
+	}
+	if rootID == "" || filepath.Base(rootID) != rootID || !local(rootID) || !local(rel) {
+		return errors.New("invalid recycle path")
+	}
+	return nil
+}
+
+func local(path string) bool {
+	return path != "." && filepath.IsLocal(path) && filepath.Clean(path) == path
+}
+
+// Overlapping reports whether one path contains the other.
+func overlapping(a, b string) bool {
+	return within(a, b) || within(b, a)
+}
+
+func within(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && (rel == "." || filepath.IsLocal(rel))
+}
+
+// regularFile requires a regular file reached through real directories.
+func regularFile(root *os.Root, rel string) (os.FileInfo, error) {
+	if _, err := regularDir(root, filepath.Dir(rel)); err != nil {
+		return nil, err
+	}
+	info, err := root.Lstat(rel)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", rel)
+	}
+	return info, nil
+}
+
+// regularDir requires every component of rel to be a real directory, so a
+// link never redirects a move.
+func regularDir(root *os.Root, rel string) (os.FileInfo, error) {
+	info, err := root.Lstat(".")
+	if rel == "." {
+		return info, err
+	}
+	prefix := ""
+	for _, part := range strings.Split(rel, string(os.PathSeparator)) {
+		prefix = filepath.Join(prefix, part)
+		info, err = root.Lstat(prefix)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("%s is not a directory", prefix)
+		}
+	}
+	return info, nil
+}
+
+// move links from/name to to/target without replacing an existing entry and
+// then unlinks the original. Across filesystems it copies to a new file,
+// checks the size, syncs it and only then unlinks the original. An existing
+// target gives fs.ErrExist.
+func move(from *os.Root, name string, to *os.Root, target string, info os.FileInfo) error {
+	src := filepath.Join(from.Name(), name)
+	dst := filepath.Join(to.Name(), target)
+	err := os.Link(src, dst)
+	switch {
+	case err == nil:
+		linked, statErr := to.Lstat(target)
+		if statErr != nil || !os.SameFile(info, linked) {
+			return errors.Join(errors.New("the retired file changed while it was linked"), statErr)
+		}
+		return from.Remove(name)
+	case errors.Is(err, fs.ErrExist):
+		return fs.ErrExist
+	case !linkUnsupported(err):
+		return err
+	}
+	reader, err := from.Open(name)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+	opened, err := reader.Stat()
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(info, opened) {
+		return errors.New("the retired file changed while it was opened")
+	}
+	writer, err := to.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	copied, copyErr := io.Copy(writer, reader)
+	if err := errors.Join(copyErr, writer.Sync(), writer.Close()); err != nil || copied != info.Size() {
+		return errors.Join(err, fmt.Errorf("copied %d of %d bytes", copied, info.Size()), to.Remove(target))
+	}
+	if err := os.Chtimes(dst, info.ModTime(), info.ModTime()); err != nil {
+		return errors.Join(err, to.Remove(target))
+	}
+	return from.Remove(name)
+}

@@ -1500,6 +1500,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recycle-bin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the recycle bin settings
+         * @description The global recycle bin and the root folders that override it (06-import.md IMP-087, IMP-088).
+         */
+        get: operations["getRecycleBinSettings"];
+        /** Replace the recycle bin settings */
+        put: operations["replaceRecycleBinSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/root-folders": {
         parameters: {
             query?: never;
@@ -5829,7 +5850,7 @@ export interface components {
         /** @description Published on the `library` topic (06-import.md IMP-095). Only callers whose library:read scope covers the root receive it. */
         LibraryEvent: {
             /**
-             * @description slot.moved reports that a rescan followed an adopted movie's file to another folder of its root and moved the slot path (from, to). (enum property replaced by openapi-typescript)
+             * @description slot.moved reports that a rescan followed an adopted movie's file to another folder of its root and moved the slot path (from, to). recycle.purged reports a retired file purged from the recycle bin (06-import.md IMP-088), with its root-relative path and contentKey. (enum property replaced by openapi-typescript)
              * @enum {string}
              */
             type: "library.scan_completed" | "library.unmapped_found" | "file.moved" | "file.deleted";
@@ -5844,6 +5865,8 @@ export interface components {
             from?: string;
             to?: string;
             path?: string;
+            /** @description The purged file's device, inode, size and modification time (recycle.purged). */
+            contentKey?: string;
             /** @enum {string} */
             reason?: "missing_from_disk";
         };
@@ -6734,6 +6757,20 @@ export interface components {
             /** @description Number of entries in the bundled breached-password list. */
             readonly bundledBreachedPasswords: number;
             readonly version: number;
+        };
+        RecycleBinSettings: {
+            /** @description Absolute directory outside every root folder, ideally on the roots' filesystem so that retiring is a rename. Retired files keep their root-relative directory under <path>/<root id>/. Null disables the recycle bin: replaced files are deleted after the import is recorded. */
+            path: string | null;
+            /** @description Retired files are purged after this many days (default 7, OPN-125). */
+            retentionDays: number;
+            /** @description Root folders whose own settings replace the global ones. */
+            roots: components["schemas"]["RecycleBinRootSettings"][];
+        };
+        RecycleBinRootSettings: {
+            rootId: string;
+            /** @description Null disables the recycle bin for this root. */
+            path: string | null;
+            retentionDays: number;
         };
         FreeSpaceSettings: {
             /**
@@ -9574,6 +9611,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsPreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRecycleBinSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recycle bin settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecycleBinSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceRecycleBinSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecycleBinSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecycleBinSettings"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -3123,6 +3123,48 @@ var (
 			},
 		},
 	}
+	// RecycleBinSettingsColumns holds the columns for the "recycle_bin_settings" table.
+	RecycleBinSettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "path", Type: field.TypeString, Nullable: true},
+		{Name: "retention_days", Type: field.TypeInt, Default: 7},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// RecycleBinSettingsTable holds the schema information for the "recycle_bin_settings" table.
+	RecycleBinSettingsTable = &schema.Table{
+		Name:       "recycle_bin_settings",
+		Columns:    RecycleBinSettingsColumns,
+		PrimaryKey: []*schema.Column{RecycleBinSettingsColumns[0]},
+	}
+	// RecycleEntriesColumns holds the columns for the "recycle_entries" table.
+	RecycleEntriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "root_folder_id", Type: field.TypeString},
+		{Name: "rel_path", Type: field.TypeString},
+		{Name: "bin", Type: field.TypeString},
+		{Name: "bin_path", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "content_key", Type: field.TypeString},
+		{Name: "retired_at", Type: field.TypeTime},
+	}
+	// RecycleEntriesTable holds the schema information for the "recycle_entries" table.
+	RecycleEntriesTable = &schema.Table{
+		Name:       "recycle_entries",
+		Columns:    RecycleEntriesColumns,
+		PrimaryKey: []*schema.Column{RecycleEntriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "recycleentry_retired_at",
+				Unique:  false,
+				Columns: []*schema.Column{RecycleEntriesColumns[7]},
+			},
+			{
+				Name:    "recycleentry_root_folder_id",
+				Unique:  false,
+				Columns: []*schema.Column{RecycleEntriesColumns[1]},
+			},
+		},
+	}
 	// ReleaseDecisionsColumns holds the columns for the "release_decisions" table.
 	ReleaseDecisionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -4396,6 +4438,8 @@ var (
 		QualitySizesTable,
 		RateLimitKeyTable,
 		RateLimitUsageTable,
+		RecycleBinSettingsTable,
+		RecycleEntriesTable,
 		ReleaseDecisionsTable,
 		RequestChildrenTable,
 		RequestQuotaTable,
