@@ -8188,6 +8188,9 @@ components:
         metadataId: {type: string, pattern: '^tvdb:[1-9][0-9]*$', description: The canonical TVDB series ID.}
         title: {type: string}
         year: {type: integer, minimum: 1, maximum: 9999}
+        titleId:
+          $ref: '#/components/schemas/LocalID'
+          description: The library Title of the series, which issue reports name (createIssue). Absent while the series is not in the library.
     TVSeriesList:
       type: object
       required: [items, nextCursor]
@@ -8499,6 +8502,9 @@ components:
       required: [id, title, year, slot, monitored, files]
       properties:
         id: {type: string}
+        titleId:
+          $ref: '#/components/schemas/LocalID'
+          description: The library Title of the movie, which issue reports name (createIssue).
         metadataId: {type: string, description: The source-qualified metadata ID.}
         title: {type: string}
         year: {type: integer}

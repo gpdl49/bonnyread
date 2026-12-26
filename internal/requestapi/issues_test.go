@@ -36,6 +36,25 @@ func testIssuesOverHTTP(t *testing.T, database store.DatabaseConfig) {
 	s.must(s.db.QueryRowContext(s.Context(), "SELECT CAST(id AS TEXT) FROM titles WHERE entity_id = "+s.series[1][0]).Scan(&otherTitle))
 	s.must(s.db.QueryRowContext(s.Context(), "SELECT CAST(MIN(id) AS TEXT) FROM items WHERE container_id = "+s.series[0][1]).Scan(&episode))
 
+	// Series responses name their library Title, so the issue form can sit on
+	// the series page.
+	var details gen.TVSeriesDetails
+	s.must(json.Unmarshal(s.send(owner, "GET", "/api/v1/tv/series/"+s.series[0][0], "").body, &details))
+	if details.Series.TitleId == nil || *details.Series.TitleId != titleID {
+		t.Fatalf("series details title: %+v", details.Series)
+	}
+	var listed gen.TVSeriesList
+	s.must(json.Unmarshal(s.send(owner, "GET", "/api/v1/tv/series", "").body, &listed))
+	titled := map[string]string{}
+	for _, series := range listed.Items {
+		if series.TitleId != nil {
+			titled[series.Id] = *series.TitleId
+		}
+	}
+	if titled[s.series[0][0]] != titleID || titled[s.series[1][0]] != otherTitle {
+		t.Fatalf("series list titles: %v", titled)
+	}
+
 	issueOf := func(res reply, status int) gen.Issue {
 		t.Helper()
 		if res.StatusCode != status {

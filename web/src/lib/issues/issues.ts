@@ -11,6 +11,8 @@ export type Issue = IssueSchema['Issue'];
 export type IssueComment = IssueSchema['IssueComment'];
 export type IssueKind = IssueSchema['IssueKind'];
 export type IssueStatus = IssueSchema['IssueStatus'];
+/** A season of a series and its episodes, by catalog ID, as the report form offers them. */
+export type IssueSeason = { id: string; label: string; episodes: { id: string; label: string }[] };
 
 const operations = {
   createIssue: { path: '/api/v1/issues', method: 'post', status: '201' },

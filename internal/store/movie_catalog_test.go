@@ -153,13 +153,13 @@ func TestCreateMovie(t *testing.T) {
 		view, err := MonitoredMovie(ctx, c)
 		if err != nil || view.ID != requested.ID || view.Title != "Synthetic Movie" ||
 			view.Year != 2024 || view.MetadataID != "tmdb:7" || view.Slot != "1080p" || !view.Monitored || view.SlotPath != "" ||
-			view.RootID != "movies" || view.Folder != "Synthetic Movie (2024)" || view.ItemSlotID != slot.ID ||
+			view.RootID != "movies" || view.Folder != "Synthetic Movie (2024)" || view.ItemSlotID != slot.ID || view.TitleID != owner.ID ||
 			strings.Join(view.ExternalIds, ",") != "tmdb:7,imdb:tt0000007" {
 			t.Errorf("monitored view = %+v, %v", view, err)
 		}
 		view, err = MovieByID(ctx, c, adopted.ID)
 		if err != nil || view.Monitored || view.MetadataID != "library:tmdb:8" || view.Slot != "720p" ||
-			view.SlotPath != filepath.Join("/library/adopted", "Adopted Movie (2020)") || view.Folder != "Adopted Movie (2020)" {
+			view.SlotPath != filepath.Join("/library/adopted", "Adopted Movie (2020)") || view.Folder != "Adopted Movie (2020)" || view.TitleID != adoptedTitle.ID {
 			t.Errorf("adopted view = %+v, %v", view, err)
 		}
 		if _, err := MovieByID(ctx, c, 9999); !ent.IsNotFound(err) {
