@@ -13,9 +13,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store"
 )
 
 // nativeIndexer adapts a native tracker driver (03-acquisition §2.3) to

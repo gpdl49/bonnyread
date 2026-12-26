@@ -26,7 +26,7 @@ const site = "https://broadcasthe.net"
 // Driver describes BroadcasTheNet.
 var Driver = native.Driver{
 	ID: "broadcasthenet", Name: "BroadcasTheNet", BaseURL: "https://api.broadcasthe.net/",
-	Hosts:      []string{"api.broadcasthe.net", "broadcasthe.net"},
+	Hosts: []string{"api.broadcasthe.net", "broadcasthe.net"},
 	Settings: []native.Setting{{Name: "apikey", Label: "API key", Secret: true, Required: true,
 		Help: "The API key from your BTN security settings."}},
 	Caps: acquisition.Caps{
