@@ -92,6 +92,33 @@ func (_u *QualityProfileUpdate) SetNillableOrigin(v *qualityprofile.Origin) *Qua
 	return _u
 }
 
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_u *QualityProfileUpdate) SetPcdEntityID(v int64) *QualityProfileUpdate {
+	_u.mutation.ResetPcdEntityID()
+	_u.mutation.SetPcdEntityID(v)
+	return _u
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_u *QualityProfileUpdate) SetNillablePcdEntityID(v *int64) *QualityProfileUpdate {
+	if v != nil {
+		_u.SetPcdEntityID(*v)
+	}
+	return _u
+}
+
+// AddPcdEntityID adds value to the "pcd_entity_id" field.
+func (_u *QualityProfileUpdate) AddPcdEntityID(v int64) *QualityProfileUpdate {
+	_u.mutation.AddPcdEntityID(v)
+	return _u
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (_u *QualityProfileUpdate) ClearPcdEntityID() *QualityProfileUpdate {
+	_u.mutation.ClearPcdEntityID()
+	return _u
+}
+
 // SetItems sets the "items" field.
 func (_u *QualityProfileUpdate) SetItems(v []model.QualityProfileItem) *QualityProfileUpdate {
 	_u.mutation.SetItems(v)
@@ -333,6 +360,15 @@ func (_u *QualityProfileUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Origin(); ok {
 		_spec.SetField(qualityprofile.FieldOrigin, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.PcdEntityID(); ok {
+		_spec.SetField(qualityprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPcdEntityID(); ok {
+		_spec.AddField(qualityprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if _u.mutation.PcdEntityIDCleared() {
+		_spec.ClearField(qualityprofile.FieldPcdEntityID, field.TypeInt64)
+	}
 	if value, ok := _u.mutation.Items(); ok {
 		_spec.SetField(qualityprofile.FieldItems, field.TypeJSON, value)
 	}
@@ -453,6 +489,33 @@ func (_u *QualityProfileUpdateOne) SetNillableOrigin(v *qualityprofile.Origin) *
 	if v != nil {
 		_u.SetOrigin(*v)
 	}
+	return _u
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_u *QualityProfileUpdateOne) SetPcdEntityID(v int64) *QualityProfileUpdateOne {
+	_u.mutation.ResetPcdEntityID()
+	_u.mutation.SetPcdEntityID(v)
+	return _u
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_u *QualityProfileUpdateOne) SetNillablePcdEntityID(v *int64) *QualityProfileUpdateOne {
+	if v != nil {
+		_u.SetPcdEntityID(*v)
+	}
+	return _u
+}
+
+// AddPcdEntityID adds value to the "pcd_entity_id" field.
+func (_u *QualityProfileUpdateOne) AddPcdEntityID(v int64) *QualityProfileUpdateOne {
+	_u.mutation.AddPcdEntityID(v)
+	return _u
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (_u *QualityProfileUpdateOne) ClearPcdEntityID() *QualityProfileUpdateOne {
+	_u.mutation.ClearPcdEntityID()
 	return _u
 }
 
@@ -726,6 +789,15 @@ func (_u *QualityProfileUpdateOne) sqlSave(ctx context.Context) (_node *QualityP
 	}
 	if value, ok := _u.mutation.Origin(); ok {
 		_spec.SetField(qualityprofile.FieldOrigin, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.PcdEntityID(); ok {
+		_spec.SetField(qualityprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPcdEntityID(); ok {
+		_spec.AddField(qualityprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if _u.mutation.PcdEntityIDCleared() {
+		_spec.ClearField(qualityprofile.FieldPcdEntityID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.Items(); ok {
 		_spec.SetField(qualityprofile.FieldItems, field.TypeJSON, value)

@@ -152,6 +152,34 @@ func (_c *DelayProfileCreate) SetNillableVersion(v *int64) *DelayProfileCreate {
 	return _c
 }
 
+// SetOrigin sets the "origin" field.
+func (_c *DelayProfileCreate) SetOrigin(v delayprofile.Origin) *DelayProfileCreate {
+	_c.mutation.SetOrigin(v)
+	return _c
+}
+
+// SetNillableOrigin sets the "origin" field if the given value is not nil.
+func (_c *DelayProfileCreate) SetNillableOrigin(v *delayprofile.Origin) *DelayProfileCreate {
+	if v != nil {
+		_c.SetOrigin(*v)
+	}
+	return _c
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_c *DelayProfileCreate) SetPcdEntityID(v int64) *DelayProfileCreate {
+	_c.mutation.SetPcdEntityID(v)
+	return _c
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_c *DelayProfileCreate) SetNillablePcdEntityID(v *int64) *DelayProfileCreate {
+	if v != nil {
+		_c.SetPcdEntityID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *DelayProfileCreate) SetID(v int64) *DelayProfileCreate {
 	_c.mutation.SetID(v)
@@ -229,6 +257,10 @@ func (_c *DelayProfileCreate) defaults() {
 		v := delayprofile.DefaultVersion
 		_c.mutation.SetVersion(v)
 	}
+	if _, ok := _c.mutation.Origin(); !ok {
+		v := delayprofile.DefaultOrigin
+		_c.mutation.SetOrigin(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -286,6 +318,14 @@ func (_c *DelayProfileCreate) check() error {
 	if v, ok := _c.mutation.Version(); ok {
 		if err := delayprofile.VersionValidator(v); err != nil {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.version": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Origin(); !ok {
+		return &ValidationError{Name: "origin", err: errors.New(`ent: missing required field "DelayProfile.origin"`)}
+	}
+	if v, ok := _c.mutation.Origin(); ok {
+		if err := delayprofile.OriginValidator(v); err != nil {
+			return &ValidationError{Name: "origin", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.origin": %w`, err)}
 		}
 	}
 	return nil
@@ -359,6 +399,14 @@ func (_c *DelayProfileCreate) createSpec() (*DelayProfile, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(delayprofile.FieldVersion, field.TypeInt64, value)
 		_node.Version = value
+	}
+	if value, ok := _c.mutation.Origin(); ok {
+		_spec.SetField(delayprofile.FieldOrigin, field.TypeEnum, value)
+		_node.Origin = value
+	}
+	if value, ok := _c.mutation.PcdEntityID(); ok {
+		_spec.SetField(delayprofile.FieldPcdEntityID, field.TypeInt64, value)
+		_node.PcdEntityID = &value
 	}
 	return _node, _spec
 }

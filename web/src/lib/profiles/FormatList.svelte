@@ -46,13 +46,16 @@
               </li>
             {/each}
           </ul>
+          {#if format.origin !== 'local'}
+            <p class="subtle" data-origin={format.origin}>From a linked profile database{format.origin === 'detached' ? ' (removed upstream, kept as a detached copy)' : ''}. Change it under Profile databases.</p>
+          {/if}
           <div class="profile-actions">
-            {#if allowed('profile:update')}
+            {#if allowed('profile:update') && format.origin === 'local'}
               <button class="button secondary" type="button" disabled={busy || editing} onclick={() => profiles.startEditFormat(format)}>
                 Edit<span class="visually-hidden"> {format.name}</span>
               </button>
             {/if}
-            {#if allowed('profile:delete')}
+            {#if allowed('profile:delete') && format.origin === 'local'}
               {#if profiles.confirming === key}
                 <span class="confirm-text">Delete {format.name}? Its scores are removed from every profile.</span>
                 <button class="button danger" type="button" disabled={busy} onclick={() => profiles.deleteFormat(format)}>

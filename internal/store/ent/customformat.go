@@ -29,6 +29,8 @@ type CustomFormat struct {
 	IncludeInRename bool `json:"include_in_rename,omitempty"`
 	// Origin holds the value of the "origin" field.
 	Origin customformat.Origin `json:"origin,omitempty"`
+	// PcdEntityID holds the value of the "pcd_entity_id" field.
+	PcdEntityID *int64 `json:"pcd_entity_id,omitempty"`
 	// Version holds the value of the "version" field.
 	Version      int64 `json:"version,omitempty"`
 	selectValues sql.SelectValues
@@ -41,7 +43,7 @@ func (*CustomFormat) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case customformat.FieldIncludeInRename:
 			values[i] = new(sql.NullBool)
-		case customformat.FieldID, customformat.FieldVersion:
+		case customformat.FieldID, customformat.FieldPcdEntityID, customformat.FieldVersion:
 			values[i] = new(sql.NullInt64)
 		case customformat.FieldName, customformat.FieldDescription, customformat.FieldOrigin:
 			values[i] = new(sql.NullString)
@@ -104,6 +106,13 @@ func (_m *CustomFormat) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Origin = customformat.Origin(value.String)
 			}
+		case customformat.FieldPcdEntityID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pcd_entity_id", values[i])
+			} else if value.Valid {
+				_m.PcdEntityID = new(int64)
+				*_m.PcdEntityID = value.Int64
+			}
 		case customformat.FieldVersion:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field version", values[i])
@@ -163,6 +172,11 @@ func (_m *CustomFormat) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("origin=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Origin))
+	builder.WriteString(", ")
+	if v := _m.PcdEntityID; v != nil {
+		builder.WriteString("pcd_entity_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Version))

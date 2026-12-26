@@ -47,8 +47,11 @@
               </dd>
             {/if}
           </dl>
+          {#if profile.origin !== 'local'}
+            <p class="subtle" data-origin={profile.origin}>From a linked profile database{profile.origin === 'detached' ? ' (removed upstream, kept as a detached copy)' : ''}. Change it under Profile databases.</p>
+          {/if}
           <div class="profile-actions">
-            {#if allowed('profile:update')}
+            {#if allowed('profile:update') && profile.origin === 'local'}
               <button class="button secondary" type="button" disabled={busy || editing}
                 onclick={() => profiles.startEditProfile(profile)}>
                 Edit<span class="visually-hidden"> {profile.name}</span>
@@ -60,7 +63,7 @@
                 Copy<span class="visually-hidden"> {profile.name}</span>
               </button>
             {/if}
-            {#if allowed('profile:delete')}
+            {#if allowed('profile:delete') && profile.origin === 'local'}
               {#if profiles.confirming === key}
                 <span class="confirm-text">Delete {profile.name}? This cannot be undone.</span>
                 <button class="button danger" type="button" disabled={busy} onclick={() => profiles.deleteProfile(profile)}>

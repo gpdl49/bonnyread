@@ -79,6 +79,11 @@ func IncludeInRename(v bool) predicate.CustomFormat {
 	return predicate.CustomFormat(sql.FieldEQ(FieldIncludeInRename, v))
 }
 
+// PcdEntityID applies equality check predicate on the "pcd_entity_id" field. It's identical to PcdEntityIDEQ.
+func PcdEntityID(v int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldEQ(FieldPcdEntityID, v))
+}
+
 // Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
 func Version(v int64) predicate.CustomFormat {
 	return predicate.CustomFormat(sql.FieldEQ(FieldVersion, v))
@@ -322,6 +327,56 @@ func OriginIn(vs ...Origin) predicate.CustomFormat {
 // OriginNotIn applies the NotIn predicate on the "origin" field.
 func OriginNotIn(vs ...Origin) predicate.CustomFormat {
 	return predicate.CustomFormat(sql.FieldNotIn(FieldOrigin, vs...))
+}
+
+// PcdEntityIDEQ applies the EQ predicate on the "pcd_entity_id" field.
+func PcdEntityIDEQ(v int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldEQ(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDNEQ applies the NEQ predicate on the "pcd_entity_id" field.
+func PcdEntityIDNEQ(v int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldNEQ(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDIn applies the In predicate on the "pcd_entity_id" field.
+func PcdEntityIDIn(vs ...int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldIn(FieldPcdEntityID, vs...))
+}
+
+// PcdEntityIDNotIn applies the NotIn predicate on the "pcd_entity_id" field.
+func PcdEntityIDNotIn(vs ...int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldNotIn(FieldPcdEntityID, vs...))
+}
+
+// PcdEntityIDGT applies the GT predicate on the "pcd_entity_id" field.
+func PcdEntityIDGT(v int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldGT(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDGTE applies the GTE predicate on the "pcd_entity_id" field.
+func PcdEntityIDGTE(v int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldGTE(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDLT applies the LT predicate on the "pcd_entity_id" field.
+func PcdEntityIDLT(v int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldLT(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDLTE applies the LTE predicate on the "pcd_entity_id" field.
+func PcdEntityIDLTE(v int64) predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldLTE(FieldPcdEntityID, v))
+}
+
+// PcdEntityIDIsNil applies the IsNil predicate on the "pcd_entity_id" field.
+func PcdEntityIDIsNil() predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldIsNull(FieldPcdEntityID))
+}
+
+// PcdEntityIDNotNil applies the NotNil predicate on the "pcd_entity_id" field.
+func PcdEntityIDNotNil() predicate.CustomFormat {
+	return predicate.CustomFormat(sql.FieldNotNull(FieldPcdEntityID))
 }
 
 // VersionEQ applies the EQ predicate on the "version" field.

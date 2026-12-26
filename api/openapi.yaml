@@ -9827,7 +9827,17 @@ components:
               type: string
               enum:
                 - local
-              description: Local until PCD linking materialises upstream profiles (07-profiles.md).
+                - upstream
+                - detached
+              x-enum-varnames:
+                - QualityProfileOriginLocal
+                - QualityProfileOriginUpstream
+                - QualityProfileOriginDetached
+              description: Local, or materialised from a linked profile database (07-profiles.md §3.16). Upstream and detached profiles are named <database short name>/<name>, are read-only here and are edited under Profile databases.
+            profileEntityId:
+              type: integer
+              format: int64
+              description: The PCD entity a materialised profile comes from; absent for local profiles.
             mediaKind:
               type: string
               description: Always `movie` in this release.
@@ -9961,6 +9971,17 @@ components:
               type: string
               enum:
                 - local
+                - upstream
+                - detached
+              x-enum-varnames:
+                - CustomFormatOriginLocal
+                - CustomFormatOriginUpstream
+                - CustomFormatOriginDetached
+              description: Local, or materialised from a linked profile database; materialised formats are read-only here.
+            profileEntityId:
+              type: integer
+              format: int64
+              description: The PCD entity a materialised format comes from; absent for local formats.
             createdAt:
               type: string
               format: date-time

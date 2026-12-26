@@ -90,6 +90,33 @@ func (_u *CustomFormatUpdate) SetNillableOrigin(v *customformat.Origin) *CustomF
 	return _u
 }
 
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_u *CustomFormatUpdate) SetPcdEntityID(v int64) *CustomFormatUpdate {
+	_u.mutation.ResetPcdEntityID()
+	_u.mutation.SetPcdEntityID(v)
+	return _u
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_u *CustomFormatUpdate) SetNillablePcdEntityID(v *int64) *CustomFormatUpdate {
+	if v != nil {
+		_u.SetPcdEntityID(*v)
+	}
+	return _u
+}
+
+// AddPcdEntityID adds value to the "pcd_entity_id" field.
+func (_u *CustomFormatUpdate) AddPcdEntityID(v int64) *CustomFormatUpdate {
+	_u.mutation.AddPcdEntityID(v)
+	return _u
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (_u *CustomFormatUpdate) ClearPcdEntityID() *CustomFormatUpdate {
+	_u.mutation.ClearPcdEntityID()
+	return _u
+}
+
 // SetVersion sets the "version" field.
 func (_u *CustomFormatUpdate) SetVersion(v int64) *CustomFormatUpdate {
 	_u.mutation.ResetVersion()
@@ -199,6 +226,15 @@ func (_u *CustomFormatUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.Origin(); ok {
 		_spec.SetField(customformat.FieldOrigin, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.PcdEntityID(); ok {
+		_spec.SetField(customformat.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPcdEntityID(); ok {
+		_spec.AddField(customformat.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if _u.mutation.PcdEntityIDCleared() {
+		_spec.ClearField(customformat.FieldPcdEntityID, field.TypeInt64)
+	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(customformat.FieldVersion, field.TypeInt64, value)
 	}
@@ -284,6 +320,33 @@ func (_u *CustomFormatUpdateOne) SetNillableOrigin(v *customformat.Origin) *Cust
 	if v != nil {
 		_u.SetOrigin(*v)
 	}
+	return _u
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_u *CustomFormatUpdateOne) SetPcdEntityID(v int64) *CustomFormatUpdateOne {
+	_u.mutation.ResetPcdEntityID()
+	_u.mutation.SetPcdEntityID(v)
+	return _u
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_u *CustomFormatUpdateOne) SetNillablePcdEntityID(v *int64) *CustomFormatUpdateOne {
+	if v != nil {
+		_u.SetPcdEntityID(*v)
+	}
+	return _u
+}
+
+// AddPcdEntityID adds value to the "pcd_entity_id" field.
+func (_u *CustomFormatUpdateOne) AddPcdEntityID(v int64) *CustomFormatUpdateOne {
+	_u.mutation.AddPcdEntityID(v)
+	return _u
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (_u *CustomFormatUpdateOne) ClearPcdEntityID() *CustomFormatUpdateOne {
+	_u.mutation.ClearPcdEntityID()
 	return _u
 }
 
@@ -425,6 +488,15 @@ func (_u *CustomFormatUpdateOne) sqlSave(ctx context.Context) (_node *CustomForm
 	}
 	if value, ok := _u.mutation.Origin(); ok {
 		_spec.SetField(customformat.FieldOrigin, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.PcdEntityID(); ok {
+		_spec.SetField(customformat.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPcdEntityID(); ok {
+		_spec.AddField(customformat.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if _u.mutation.PcdEntityIDCleared() {
+		_spec.ClearField(customformat.FieldPcdEntityID, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(customformat.FieldVersion, field.TypeInt64, value)

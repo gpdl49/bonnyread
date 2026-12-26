@@ -413,7 +413,8 @@ var (
 		{Name: "name", Type: field.TypeString, Unique: true},
 		{Name: "description", Type: field.TypeString, Default: ""},
 		{Name: "include_in_rename", Type: field.TypeBool, Default: false},
-		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local"}, Default: "local"},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local", "upstream", "detached"}, Default: "local"},
+		{Name: "pcd_entity_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 	}
 	// CustomFormatsTable holds the schema information for the "custom_formats" table.
@@ -421,6 +422,13 @@ var (
 		Name:       "custom_formats",
 		Columns:    CustomFormatsColumns,
 		PrimaryKey: []*schema.Column{CustomFormatsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "customformat_pcd_entity_id",
+				Unique:  false,
+				Columns: []*schema.Column{CustomFormatsColumns[7]},
+			},
+		},
 	}
 	// CustomFormatConditionsColumns holds the columns for the "custom_format_conditions" table.
 	CustomFormatConditionsColumns = []*schema.Column{
@@ -569,12 +577,21 @@ var (
 		{Name: "bypass_if_above_score", Type: field.TypeBool, Default: false},
 		{Name: "bypass_min_score", Type: field.TypeInt, Default: 0},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local", "upstream", "detached"}, Default: "local"},
+		{Name: "pcd_entity_id", Type: field.TypeInt64, Nullable: true},
 	}
 	// DelayProfilesTable holds the schema information for the "delay_profiles" table.
 	DelayProfilesTable = &schema.Table{
 		Name:       "delay_profiles",
 		Columns:    DelayProfilesColumns,
 		PrimaryKey: []*schema.Column{DelayProfilesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "delayprofile_pcd_entity_id",
+				Unique:  false,
+				Columns: []*schema.Column{DelayProfilesColumns[12]},
+			},
+		},
 	}
 	// DelaySlotsColumns holds the columns for the "delay_slots" table.
 	DelaySlotsColumns = []*schema.Column{
@@ -2351,7 +2368,8 @@ var (
 		{Name: "description", Type: field.TypeString, Default: ""},
 		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"movie", "tv", "music", "book", "adult", "comic"}, Default: "movie"},
 		{Name: "family", Type: field.TypeEnum, Enums: []string{"video", "audio", "text", "archive"}, Default: "video"},
-		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local"}, Default: "local"},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"local", "upstream", "detached"}, Default: "local"},
+		{Name: "pcd_entity_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "items", Type: field.TypeJSON},
 		{Name: "cutoff", Type: field.TypeString},
 		{Name: "upgrades_allowed", Type: field.TypeBool, Default: false},
@@ -2366,6 +2384,13 @@ var (
 		Name:       "quality_profiles",
 		Columns:    QualityProfilesColumns,
 		PrimaryKey: []*schema.Column{QualityProfilesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "qualityprofile_pcd_entity_id",
+				Unique:  false,
+				Columns: []*schema.Column{QualityProfilesColumns[8]},
+			},
+		},
 	}
 	// QualitySizesColumns holds the columns for the "quality_sizes" table.
 	QualitySizesColumns = []*schema.Column{

@@ -117,6 +117,9 @@ func (app *App) ReplaceDelayProfile(ctx context.Context, id int64, ifMatch strin
 		if ifMatch != httpapi.NamingETag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current delay profile version.")
 		}
+		if err := materialisedRow(row.PcdEntityID, "delay profile"); err != nil {
+			return err
+		}
 		if err := checkDelayInput(input); err != nil {
 			return err
 		}
@@ -152,6 +155,9 @@ func (app *App) DeleteDelayProfile(ctx context.Context, id int64, ifMatch string
 		}
 		if ifMatch != httpapi.NamingETag(int(row.Version)) {
 			return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current delay profile version.")
+		}
+		if err := materialisedRow(row.PcdEntityID, "delay profile"); err != nil {
+			return err
 		}
 		used, err := tx.Catalog.DelaySlot.Query().Where(delayslot.DelayProfileIDEQ(id)).Exist(ctx)
 		if err != nil {

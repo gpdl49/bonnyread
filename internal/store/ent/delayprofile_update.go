@@ -174,6 +174,47 @@ func (_u *DelayProfileUpdate) AddVersion(v int64) *DelayProfileUpdate {
 	return _u
 }
 
+// SetOrigin sets the "origin" field.
+func (_u *DelayProfileUpdate) SetOrigin(v delayprofile.Origin) *DelayProfileUpdate {
+	_u.mutation.SetOrigin(v)
+	return _u
+}
+
+// SetNillableOrigin sets the "origin" field if the given value is not nil.
+func (_u *DelayProfileUpdate) SetNillableOrigin(v *delayprofile.Origin) *DelayProfileUpdate {
+	if v != nil {
+		_u.SetOrigin(*v)
+	}
+	return _u
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_u *DelayProfileUpdate) SetPcdEntityID(v int64) *DelayProfileUpdate {
+	_u.mutation.ResetPcdEntityID()
+	_u.mutation.SetPcdEntityID(v)
+	return _u
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_u *DelayProfileUpdate) SetNillablePcdEntityID(v *int64) *DelayProfileUpdate {
+	if v != nil {
+		_u.SetPcdEntityID(*v)
+	}
+	return _u
+}
+
+// AddPcdEntityID adds value to the "pcd_entity_id" field.
+func (_u *DelayProfileUpdate) AddPcdEntityID(v int64) *DelayProfileUpdate {
+	_u.mutation.AddPcdEntityID(v)
+	return _u
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (_u *DelayProfileUpdate) ClearPcdEntityID() *DelayProfileUpdate {
+	_u.mutation.ClearPcdEntityID()
+	return _u
+}
+
 // Mutation returns the DelayProfileMutation object of the builder.
 func (_u *DelayProfileUpdate) Mutation() *DelayProfileMutation {
 	return _u.mutation
@@ -242,6 +283,11 @@ func (_u *DelayProfileUpdate) check() error {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.version": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Origin(); ok {
+		if err := delayprofile.OriginValidator(v); err != nil {
+			return &ValidationError{Name: "origin", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.origin": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -295,6 +341,18 @@ func (_u *DelayProfileUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(delayprofile.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Origin(); ok {
+		_spec.SetField(delayprofile.FieldOrigin, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.PcdEntityID(); ok {
+		_spec.SetField(delayprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPcdEntityID(); ok {
+		_spec.AddField(delayprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if _u.mutation.PcdEntityIDCleared() {
+		_spec.ClearField(delayprofile.FieldPcdEntityID, field.TypeInt64)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -462,6 +520,47 @@ func (_u *DelayProfileUpdateOne) AddVersion(v int64) *DelayProfileUpdateOne {
 	return _u
 }
 
+// SetOrigin sets the "origin" field.
+func (_u *DelayProfileUpdateOne) SetOrigin(v delayprofile.Origin) *DelayProfileUpdateOne {
+	_u.mutation.SetOrigin(v)
+	return _u
+}
+
+// SetNillableOrigin sets the "origin" field if the given value is not nil.
+func (_u *DelayProfileUpdateOne) SetNillableOrigin(v *delayprofile.Origin) *DelayProfileUpdateOne {
+	if v != nil {
+		_u.SetOrigin(*v)
+	}
+	return _u
+}
+
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_u *DelayProfileUpdateOne) SetPcdEntityID(v int64) *DelayProfileUpdateOne {
+	_u.mutation.ResetPcdEntityID()
+	_u.mutation.SetPcdEntityID(v)
+	return _u
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_u *DelayProfileUpdateOne) SetNillablePcdEntityID(v *int64) *DelayProfileUpdateOne {
+	if v != nil {
+		_u.SetPcdEntityID(*v)
+	}
+	return _u
+}
+
+// AddPcdEntityID adds value to the "pcd_entity_id" field.
+func (_u *DelayProfileUpdateOne) AddPcdEntityID(v int64) *DelayProfileUpdateOne {
+	_u.mutation.AddPcdEntityID(v)
+	return _u
+}
+
+// ClearPcdEntityID clears the value of the "pcd_entity_id" field.
+func (_u *DelayProfileUpdateOne) ClearPcdEntityID() *DelayProfileUpdateOne {
+	_u.mutation.ClearPcdEntityID()
+	return _u
+}
+
 // Mutation returns the DelayProfileMutation object of the builder.
 func (_u *DelayProfileUpdateOne) Mutation() *DelayProfileMutation {
 	return _u.mutation
@@ -543,6 +642,11 @@ func (_u *DelayProfileUpdateOne) check() error {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.version": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Origin(); ok {
+		if err := delayprofile.OriginValidator(v); err != nil {
+			return &ValidationError{Name: "origin", err: fmt.Errorf(`ent: validator failed for field "DelayProfile.origin": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -613,6 +717,18 @@ func (_u *DelayProfileUpdateOne) sqlSave(ctx context.Context) (_node *DelayProfi
 	}
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(delayprofile.FieldVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Origin(); ok {
+		_spec.SetField(delayprofile.FieldOrigin, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.PcdEntityID(); ok {
+		_spec.SetField(delayprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPcdEntityID(); ok {
+		_spec.AddField(delayprofile.FieldPcdEntityID, field.TypeInt64, value)
+	}
+	if _u.mutation.PcdEntityIDCleared() {
+		_spec.ClearField(delayprofile.FieldPcdEntityID, field.TypeInt64)
 	}
 	_node = &DelayProfile{config: _u.config}
 	_spec.Assign = _node.assignValues

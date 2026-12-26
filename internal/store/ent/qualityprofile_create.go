@@ -111,6 +111,20 @@ func (_c *QualityProfileCreate) SetNillableOrigin(v *qualityprofile.Origin) *Qua
 	return _c
 }
 
+// SetPcdEntityID sets the "pcd_entity_id" field.
+func (_c *QualityProfileCreate) SetPcdEntityID(v int64) *QualityProfileCreate {
+	_c.mutation.SetPcdEntityID(v)
+	return _c
+}
+
+// SetNillablePcdEntityID sets the "pcd_entity_id" field if the given value is not nil.
+func (_c *QualityProfileCreate) SetNillablePcdEntityID(v *int64) *QualityProfileCreate {
+	if v != nil {
+		_c.SetPcdEntityID(*v)
+	}
+	return _c
+}
+
 // SetItems sets the "items" field.
 func (_c *QualityProfileCreate) SetItems(v []model.QualityProfileItem) *QualityProfileCreate {
 	_c.mutation.SetItems(v)
@@ -439,6 +453,10 @@ func (_c *QualityProfileCreate) createSpec() (*QualityProfile, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Origin(); ok {
 		_spec.SetField(qualityprofile.FieldOrigin, field.TypeEnum, value)
 		_node.Origin = value
+	}
+	if value, ok := _c.mutation.PcdEntityID(); ok {
+		_spec.SetField(qualityprofile.FieldPcdEntityID, field.TypeInt64, value)
+		_node.PcdEntityID = &value
 	}
 	if value, ok := _c.mutation.Items(); ok {
 		_spec.SetField(qualityprofile.FieldItems, field.TypeJSON, value)

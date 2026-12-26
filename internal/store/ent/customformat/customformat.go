@@ -26,6 +26,8 @@ const (
 	FieldIncludeInRename = "include_in_rename"
 	// FieldOrigin holds the string denoting the origin field in the database.
 	FieldOrigin = "origin"
+	// FieldPcdEntityID holds the string denoting the pcd_entity_id field in the database.
+	FieldPcdEntityID = "pcd_entity_id"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
 	// Table holds the table name of the customformat in the database.
@@ -41,6 +43,7 @@ var Columns = []string{
 	FieldDescription,
 	FieldIncludeInRename,
 	FieldOrigin,
+	FieldPcdEntityID,
 	FieldVersion,
 }
 
@@ -81,7 +84,9 @@ const DefaultOrigin = OriginLocal
 
 // Origin values.
 const (
-	OriginLocal Origin = "local"
+	OriginLocal    Origin = "local"
+	OriginUpstream Origin = "upstream"
+	OriginDetached Origin = "detached"
 )
 
 func (o Origin) String() string {
@@ -91,7 +96,7 @@ func (o Origin) String() string {
 // OriginValidator is a validator for the "origin" field enum values. It is called by the builders before save.
 func OriginValidator(o Origin) error {
 	switch o {
-	case OriginLocal:
+	case OriginLocal, OriginUpstream, OriginDetached:
 		return nil
 	default:
 		return fmt.Errorf("customformat: invalid enum value for origin field: %q", o)
@@ -134,6 +139,11 @@ func ByIncludeInRename(opts ...sql.OrderTermOption) OrderOption {
 // ByOrigin orders the results by the origin field.
 func ByOrigin(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrigin, opts...).ToFunc()
+}
+
+// ByPcdEntityID orders the results by the pcd_entity_id field.
+func ByPcdEntityID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPcdEntityID, opts...).ToFunc()
 }
 
 // ByVersion orders the results by the version field.
