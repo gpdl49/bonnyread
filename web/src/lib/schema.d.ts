@@ -4970,7 +4970,7 @@ export interface components {
             itemId: string;
             releaseTitle: string;
             /** @enum {string} */
-            phase: "submitting" | "submission_unknown" | "downloading" | "duplicate_held" | "import_blocked" | "importing" | "imported" | "failed";
+            phase: "submitting" | "submission_unknown" | "downloading" | "duplicate_held" | "extracting" | "processing" | "import_blocked" | "importing" | "imported" | "failed" | "abandoned";
             /** @description Stable workflow reason code. */
             detail: string;
             /** Format: int64 */
@@ -5040,7 +5040,7 @@ export interface components {
             episodeId: components["schemas"]["TVCatalogID"];
             releaseTitle: string;
             /** @enum {string} */
-            phase: "submitting" | "submission_unknown" | "downloading" | "duplicate_held" | "import_blocked" | "importing" | "imported" | "failed";
+            phase: "submitting" | "submission_unknown" | "downloading" | "duplicate_held" | "extracting" | "processing" | "import_blocked" | "importing" | "imported" | "failed" | "abandoned";
             /** @description Stable workflow reason code. */
             detail: string;
             /** Format: int64 */

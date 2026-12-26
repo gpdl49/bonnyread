@@ -27,7 +27,12 @@ func (Download) Fields() []ent.Field {
 		// TitleSlot later moves to another root. Movie journals leave it null.
 		// Not a foreign key: SQLite cannot add one without a table rebuild.
 		field.String("root_folder_id").NotEmpty().Optional().Nillable(),
-		field.Enum("phase").Values("submitting", "submission_unknown", "downloading", "duplicate_held", "import_blocked", "importing", "imported", "failed").Default("submitting"),
+		// Phase values and allowed transitions: DLD-040, DLD-042
+		// (store.DownloadPhaseAllowed). imported, failed and abandoned are
+		// terminal; extracting and processing are written by the extraction
+		// and processing-hold packages.
+		field.Enum("phase").Values("submitting", "submission_unknown", "downloading", "duplicate_held", "extracting", "processing",
+			"import_blocked", "importing", "imported", "failed", "abandoned").Default("submitting"),
 		field.String("detail").Default("queued"),
 		field.Bool("add_intent").Default(false),
 		field.String("client_id").Optional(),
@@ -39,7 +44,7 @@ func (Download) Fields() []ent.Field {
 		field.Int64("version").Positive().Default(1),
 		// Torrent lifecycle (05-downloads §6, §8, §13, §14). Retention is the
 		// payload's state in the client, orthogonal to phase (DLD-045).
-		field.Enum("retention").Values("none", "active", "seeding", "removed", "vanished").Default("none"),
+		field.Enum("retention").Values("none", "active", "seeding", "stopped", "removed", "vanished").Default("none"),
 		// torrent_target identifies the torrent client that owns the payload.
 		field.String("torrent_target").Optional(),
 		field.JSON("seed_obligation", &model.SeedObligation{}).Optional(),
@@ -58,6 +63,10 @@ func (Download) Fields() []ent.Field {
 		// example a removal demoted because a library hardlink shares the data.
 		field.String("retention_detail").Optional(),
 		field.Time("failed_at").Optional().Nillable(),
+		// absent_polls counts consecutive complete client snapshots that
+		// lacked the item since absent_since, the first miss (DLD-039).
+		field.Int64("absent_polls").NonNegative().Default(0),
+		field.Time("absent_since").Optional().Nillable(),
 	)
 }
 

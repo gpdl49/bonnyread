@@ -48,7 +48,8 @@ var JobStates = []string{"available", "cancelled", "completed", "discarded", "pe
 
 var downloadPhases = []download.Phase{
 	download.PhaseSubmitting, download.PhaseSubmissionUnknown, download.PhaseDownloading, download.PhaseDuplicateHeld,
-	download.PhaseImportBlocked, download.PhaseImporting, download.PhaseImported, download.PhaseFailed,
+	download.PhaseExtracting, download.PhaseProcessing, download.PhaseImportBlocked, download.PhaseImporting,
+	download.PhaseImported, download.PhaseFailed, download.PhaseAbandoned,
 }
 
 var healthSeverities = []string{"info", "warning", "error"}

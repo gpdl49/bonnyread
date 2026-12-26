@@ -521,7 +521,7 @@ func (app *App) registerTorrentSeeding(register func(string, time.Duration, func
 	return register("downloads.torrent_seeding", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		err := app.store.Transact(ctx, func(tx *store.Tx) error {
 			rows, err := tx.Catalog.Download.Query().Where(download.RetentionEQ(download.RetentionSeeding),
-				download.PhaseIn(download.PhaseImported, download.PhaseFailed)).All(ctx)
+				download.PhaseIn(store.DownloadTerminalPhases...)).All(ctx)
 			if err != nil {
 				return err
 			}

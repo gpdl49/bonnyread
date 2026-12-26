@@ -739,6 +739,12 @@ func init() {
 	downloadDescDataDeleted := downloadFields[28].Descriptor()
 	// download.DefaultDataDeleted holds the default value on creation for the data_deleted field.
 	download.DefaultDataDeleted = downloadDescDataDeleted.Default.(bool)
+	// downloadDescAbsentPolls is the schema descriptor for absent_polls field.
+	downloadDescAbsentPolls := downloadFields[31].Descriptor()
+	// download.DefaultAbsentPolls holds the default value on creation for the absent_polls field.
+	download.DefaultAbsentPolls = downloadDescAbsentPolls.Default.(int64)
+	// download.AbsentPollsValidator is a validator for the "absent_polls" field. It is called by the builders before save.
+	download.AbsentPollsValidator = downloadDescAbsentPolls.Validators[0].(func(int64) error)
 	// downloadDescID is the schema descriptor for id field.
 	downloadDescID := downloadFields[2].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.

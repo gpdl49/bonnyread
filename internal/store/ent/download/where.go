@@ -190,6 +190,16 @@ func FailedAt(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldFailedAt, v))
 }
 
+// AbsentPolls applies equality check predicate on the "absent_polls" field. It's identical to AbsentPollsEQ.
+func AbsentPolls(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldAbsentPolls, v))
+}
+
+// AbsentSince applies equality check predicate on the "absent_since" field. It's identical to AbsentSinceEQ.
+func AbsentSince(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldAbsentSince, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldCreatedAt, v))
@@ -1673,6 +1683,96 @@ func FailedAtIsNil() predicate.Download {
 // FailedAtNotNil applies the NotNil predicate on the "failed_at" field.
 func FailedAtNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldFailedAt))
+}
+
+// AbsentPollsEQ applies the EQ predicate on the "absent_polls" field.
+func AbsentPollsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldAbsentPolls, v))
+}
+
+// AbsentPollsNEQ applies the NEQ predicate on the "absent_polls" field.
+func AbsentPollsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldAbsentPolls, v))
+}
+
+// AbsentPollsIn applies the In predicate on the "absent_polls" field.
+func AbsentPollsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldAbsentPolls, vs...))
+}
+
+// AbsentPollsNotIn applies the NotIn predicate on the "absent_polls" field.
+func AbsentPollsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldAbsentPolls, vs...))
+}
+
+// AbsentPollsGT applies the GT predicate on the "absent_polls" field.
+func AbsentPollsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldAbsentPolls, v))
+}
+
+// AbsentPollsGTE applies the GTE predicate on the "absent_polls" field.
+func AbsentPollsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldAbsentPolls, v))
+}
+
+// AbsentPollsLT applies the LT predicate on the "absent_polls" field.
+func AbsentPollsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldAbsentPolls, v))
+}
+
+// AbsentPollsLTE applies the LTE predicate on the "absent_polls" field.
+func AbsentPollsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldAbsentPolls, v))
+}
+
+// AbsentSinceEQ applies the EQ predicate on the "absent_since" field.
+func AbsentSinceEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldAbsentSince, v))
+}
+
+// AbsentSinceNEQ applies the NEQ predicate on the "absent_since" field.
+func AbsentSinceNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldAbsentSince, v))
+}
+
+// AbsentSinceIn applies the In predicate on the "absent_since" field.
+func AbsentSinceIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldAbsentSince, vs...))
+}
+
+// AbsentSinceNotIn applies the NotIn predicate on the "absent_since" field.
+func AbsentSinceNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldAbsentSince, vs...))
+}
+
+// AbsentSinceGT applies the GT predicate on the "absent_since" field.
+func AbsentSinceGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldAbsentSince, v))
+}
+
+// AbsentSinceGTE applies the GTE predicate on the "absent_since" field.
+func AbsentSinceGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldAbsentSince, v))
+}
+
+// AbsentSinceLT applies the LT predicate on the "absent_since" field.
+func AbsentSinceLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldAbsentSince, v))
+}
+
+// AbsentSinceLTE applies the LTE predicate on the "absent_since" field.
+func AbsentSinceLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldAbsentSince, v))
+}
+
+// AbsentSinceIsNil applies the IsNil predicate on the "absent_since" field.
+func AbsentSinceIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldAbsentSince))
+}
+
+// AbsentSinceNotNil applies the NotNil predicate on the "absent_since" field.
+func AbsentSinceNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldAbsentSince))
 }
 
 // HasTargets applies the HasEdge predicate on the "targets" edge.

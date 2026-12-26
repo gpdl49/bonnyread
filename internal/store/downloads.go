@@ -23,7 +23,7 @@ import (
 var ErrDownloadTargetsMissing = errors.New("the download has no targets")
 
 // DownloadTerminalPhases are the phases after which a Download feeds nothing.
-var DownloadTerminalPhases = []download.Phase{download.PhaseImported, download.PhaseFailed}
+var DownloadTerminalPhases = []download.Phase{download.PhaseImported, download.PhaseFailed, download.PhaseAbandoned}
 
 // DownloadTerminal reports whether phase is terminal.
 func DownloadTerminal(phase download.Phase) bool {

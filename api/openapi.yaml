@@ -9993,10 +9993,13 @@ components:
             - submission_unknown
             - downloading
             - duplicate_held
+            - extracting
+            - processing
             - import_blocked
             - importing
             - imported
             - failed
+            - abandoned
         detail:
           type: string
           description: Stable workflow reason code.
@@ -10197,10 +10200,13 @@ components:
             - submission_unknown
             - downloading
             - duplicate_held
+            - extracting
+            - processing
             - import_blocked
             - importing
             - imported
             - failed
+            - abandoned
         detail:
           type: string
           description: Stable workflow reason code.

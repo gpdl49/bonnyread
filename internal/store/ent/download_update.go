@@ -466,6 +466,47 @@ func (_u *DownloadUpdate) ClearFailedAt() *DownloadUpdate {
 	return _u
 }
 
+// SetAbsentPolls sets the "absent_polls" field.
+func (_u *DownloadUpdate) SetAbsentPolls(v int64) *DownloadUpdate {
+	_u.mutation.ResetAbsentPolls()
+	_u.mutation.SetAbsentPolls(v)
+	return _u
+}
+
+// SetNillableAbsentPolls sets the "absent_polls" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableAbsentPolls(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetAbsentPolls(*v)
+	}
+	return _u
+}
+
+// AddAbsentPolls adds value to the "absent_polls" field.
+func (_u *DownloadUpdate) AddAbsentPolls(v int64) *DownloadUpdate {
+	_u.mutation.AddAbsentPolls(v)
+	return _u
+}
+
+// SetAbsentSince sets the "absent_since" field.
+func (_u *DownloadUpdate) SetAbsentSince(v time.Time) *DownloadUpdate {
+	_u.mutation.SetAbsentSince(v)
+	return _u
+}
+
+// SetNillableAbsentSince sets the "absent_since" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableAbsentSince(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetAbsentSince(*v)
+	}
+	return _u
+}
+
+// ClearAbsentSince clears the value of the "absent_since" field.
+func (_u *DownloadUpdate) ClearAbsentSince() *DownloadUpdate {
+	_u.mutation.ClearAbsentSince()
+	return _u
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
 func (_u *DownloadUpdate) AddTargetIDs(ids ...int64) *DownloadUpdate {
 	_u.mutation.AddTargetIDs(ids...)
@@ -583,6 +624,11 @@ func (_u *DownloadUpdate) check() error {
 	if v, ok := _u.mutation.Removal(); ok {
 		if err := download.RemovalValidator(v); err != nil {
 			return &ValidationError{Name: "removal", err: fmt.Errorf(`ent: validator failed for field "Download.removal": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.AbsentPolls(); ok {
+		if err := download.AbsentPollsValidator(v); err != nil {
+			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
 		}
 	}
 	return nil
@@ -740,6 +786,18 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.FailedAtCleared() {
 		_spec.ClearField(download.FieldFailedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.AbsentPolls(); ok {
+		_spec.SetField(download.FieldAbsentPolls, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAbsentPolls(); ok {
+		_spec.AddField(download.FieldAbsentPolls, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AbsentSince(); ok {
+		_spec.SetField(download.FieldAbsentSince, field.TypeTime, value)
+	}
+	if _u.mutation.AbsentSinceCleared() {
+		_spec.ClearField(download.FieldAbsentSince, field.TypeTime)
 	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1242,6 +1300,47 @@ func (_u *DownloadUpdateOne) ClearFailedAt() *DownloadUpdateOne {
 	return _u
 }
 
+// SetAbsentPolls sets the "absent_polls" field.
+func (_u *DownloadUpdateOne) SetAbsentPolls(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetAbsentPolls()
+	_u.mutation.SetAbsentPolls(v)
+	return _u
+}
+
+// SetNillableAbsentPolls sets the "absent_polls" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableAbsentPolls(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetAbsentPolls(*v)
+	}
+	return _u
+}
+
+// AddAbsentPolls adds value to the "absent_polls" field.
+func (_u *DownloadUpdateOne) AddAbsentPolls(v int64) *DownloadUpdateOne {
+	_u.mutation.AddAbsentPolls(v)
+	return _u
+}
+
+// SetAbsentSince sets the "absent_since" field.
+func (_u *DownloadUpdateOne) SetAbsentSince(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetAbsentSince(v)
+	return _u
+}
+
+// SetNillableAbsentSince sets the "absent_since" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableAbsentSince(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetAbsentSince(*v)
+	}
+	return _u
+}
+
+// ClearAbsentSince clears the value of the "absent_since" field.
+func (_u *DownloadUpdateOne) ClearAbsentSince() *DownloadUpdateOne {
+	_u.mutation.ClearAbsentSince()
+	return _u
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
 func (_u *DownloadUpdateOne) AddTargetIDs(ids ...int64) *DownloadUpdateOne {
 	_u.mutation.AddTargetIDs(ids...)
@@ -1372,6 +1471,11 @@ func (_u *DownloadUpdateOne) check() error {
 	if v, ok := _u.mutation.Removal(); ok {
 		if err := download.RemovalValidator(v); err != nil {
 			return &ValidationError{Name: "removal", err: fmt.Errorf(`ent: validator failed for field "Download.removal": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.AbsentPolls(); ok {
+		if err := download.AbsentPollsValidator(v); err != nil {
+			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
 		}
 	}
 	return nil
@@ -1546,6 +1650,18 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.FailedAtCleared() {
 		_spec.ClearField(download.FieldFailedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.AbsentPolls(); ok {
+		_spec.SetField(download.FieldAbsentPolls, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAbsentPolls(); ok {
+		_spec.AddField(download.FieldAbsentPolls, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AbsentSince(); ok {
+		_spec.SetField(download.FieldAbsentSince, field.TypeTime, value)
+	}
+	if _u.mutation.AbsentSinceCleared() {
+		_spec.ClearField(download.FieldAbsentSince, field.TypeTime)
 	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{

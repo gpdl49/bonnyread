@@ -136,6 +136,16 @@ All downloads move onto one `downloads` row with one or more
 | Repoint reads | Partial | TV season evaluation and movie evaluation read InFlight incumbents from targets: a pending target on a non-terminal download, `import_blocked` included (EVL-061). Imported incumbents match by the target's media file. The TV activity list and job authorization read the slot through the target. Scan, naming preview, seeding recurrence and the grab existence checks read movie downloads through targets. The movie activity list reads the item from the target. Per-target import (EVL-090) is open. |
 | Remove legacy | Done | D25 pre-release migrations drop `downloads.item_slot_id` (`drop_download_item_slot`) and `downloads.item_id` (`drop_download_item`) on both engines. Before the drop, a Download with no target gets one on its item's first slot (`TestDropDownloadItemMigrationKeepsEveryItem`). A Download's items and slots come only from its targets: `store.DownloadItemID` resolves the movie of a single-item Download for import, seeding, redownload, blocklist, notifications and the blackhole movie fence. |
 
+## Download phase and retention state machines (DLD-039 to DLD-045)
+
+| Requirement | State | Evidence |
+| --- | --- | --- |
+| DLD-040 phases | Done | `downloads.phase` takes `submitting`, `submission_unknown`, `downloading`, `duplicate_held`, `extracting`, `processing`, `import_blocked`, `importing`, `imported`, `failed`, `abandoned`. `store.DownloadTerminalPhases` holds `imported`, `failed` and `abandoned`, and InFlight, backlog, profile evaluation and the seeding sweep use it. The TV download API and web labels carry the new values. Nothing writes `extracting` or `processing` yet: the extraction and processing-hold packages will. |
+| DLD-041 retention | Done | `downloads.retention` adds `stopped`. `store.DownloadRetentionAllowed` encodes the DLD-045 moves (`TestDownloadPhaseTable`). |
+| DLD-042 transitions | Done | `store.DownloadPhaseAllowed` is the transition table. A catalog hook on every ent client, including transaction clients, rejects any phase write outside it, single or bulk, with `ErrDownloadTransition`. Rewriting the current phase passes (`TestDownloadPhaseWritesFollowTheTable`, both engines). |
+| DLD-043 CAS | Partial | `Tx.TransitionDownload` is a compare-and-swap on (id, version, phase) that bumps version and returns `ErrDownloadMoved` on a miss. Existing writers keep their own version-checked updates, now constrained by the hook. |
+| DLD-039 vanish | Partial | `downloads.absent_polls` and `absent_since` count consecutive complete snapshots that lacked the item. `Tx.RecordDownloadAbsence` vanishes the Download after 3 misses spanning 3 minutes, and `Tx.ClearDownloadAbsence` resets the count on a sighting. `Tx.VanishDownload` moves `submitting`/`downloading` to `abandoned(vanished)` and otherwise sets `retention=vanished`. No blocklist entry or search follows (`TestDownloadVanishRule`, both engines). Calling these from complete snapshots is the client-core package's work (DLD-020). |
+
 ## Edition and Track schema (DOM-107)
 
 Schema only; no code writes or reads these yet. The `edition_track` migration

@@ -124,7 +124,7 @@ func OpenConfigured(ctx context.Context, directory string, config DatabaseConfig
 			}
 			return err
 		}},
-		Catalog:  ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db))),
+		Catalog:  newCatalog(ent.Driver(entsql.OpenDB(dialect.Postgres, db))),
 		postgres: pool,
 		listener: listener,
 	}, nil
