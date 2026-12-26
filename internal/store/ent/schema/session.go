@@ -20,6 +20,9 @@ func (Session) Fields() []ent.Field {
 		// security change; an older value is refused (IAM-016).
 		field.Int64("principal_version").Default(0),
 		field.Time("created_at").Optional().Nillable().Default(time.Now).Immutable(),
+		// The identity whose sign-in issued it, when it was issued by an
+		// external sign-in that can lose access (IAM-042).
+		field.String("identity_id").Optional().Immutable(),
 	}
 }
 

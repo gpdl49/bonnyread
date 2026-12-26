@@ -1191,6 +1191,7 @@ var (
 		{Name: "provider", Type: field.TypeString, Size: 512},
 		{Name: "subject", Type: field.TypeString, Size: 512},
 		{Name: "oidc_provider_id", Type: field.TypeString, Nullable: true},
+		{Name: "media_server_id", Type: field.TypeString, Nullable: true},
 		{Name: "claims", Type: field.TypeJSON, Nullable: true},
 		{Name: "disabled", Type: field.TypeBool, Default: false},
 		{Name: "created_at", Type: field.TypeTime},
@@ -1640,6 +1641,27 @@ var (
 				Columns: []*schema.Column{LoginThrottlesColumns[2]},
 			},
 		},
+	}
+	// MediaServersColumns holds the columns for the "media_servers" table.
+	MediaServersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"plex", "jellyfin", "emby"}},
+		{Name: "name", Type: field.TypeString, Size: 128},
+		{Name: "url", Type: field.TypeString, Size: 512},
+		{Name: "machine_identifier", Type: field.TypeString, Nullable: true, Size: 128},
+		{Name: "sign_in_policy", Type: field.TypeEnum, Enums: []string{"off", "existing_users", "anyone_with_access"}, Default: "off"},
+		{Name: "default_role", Type: field.TypeEnum, Enums: []string{"admin", "manager", "member", "requester", "viewer"}, Default: "requester"},
+		{Name: "default_scope", Type: field.TypeJSON, Nullable: true},
+		{Name: "ca_certificates", Type: field.TypeString, Nullable: true},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// MediaServersTable holds the schema information for the "media_servers" table.
+	MediaServersTable = &schema.Table{
+		Name:       "media_servers",
+		Columns:    MediaServersColumns,
+		PrimaryKey: []*schema.Column{MediaServersColumns[0]},
 	}
 	// MetadataDocsColumns holds the columns for the "metadata_docs" table.
 	MetadataDocsColumns = []*schema.Column{
@@ -2821,6 +2843,7 @@ var (
 		{Name: "user_id", Type: field.TypeString, Nullable: true},
 		{Name: "principal_version", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeTime, Nullable: true},
+		{Name: "identity_id", Type: field.TypeString, Nullable: true},
 	}
 	// SessionsTable holds the schema information for the "sessions" table.
 	SessionsTable = &schema.Table{
@@ -3648,6 +3671,7 @@ var (
 		LocalOsIdentitiesTable,
 		LoginChallengesTable,
 		LoginThrottlesTable,
+		MediaServersTable,
 		MetadataDocsTable,
 		MetadataRefreshesTable,
 		NamingSchemesTable,

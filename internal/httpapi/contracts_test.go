@@ -26,6 +26,7 @@ func TestFirstLiveAuthenticationContract(t *testing.T) {
 		"GET /readyz",
 		"POST /api/v1/auth/login",
 		"POST /api/v1/auth/login/totp",
+		"POST /api/v1/auth/media-server/{serverId}",
 		"POST /api/v1/auth/native/exchange",
 		"POST /api/v1/pairing/claim",
 		"POST /api/v1/setup/claim",

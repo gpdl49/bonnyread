@@ -21,6 +21,8 @@ const (
 	FieldSubject = "subject"
 	// FieldOidcProviderID holds the string denoting the oidc_provider_id field in the database.
 	FieldOidcProviderID = "oidc_provider_id"
+	// FieldMediaServerID holds the string denoting the media_server_id field in the database.
+	FieldMediaServerID = "media_server_id"
 	// FieldClaims holds the string denoting the claims field in the database.
 	FieldClaims = "claims"
 	// FieldDisabled holds the string denoting the disabled field in the database.
@@ -40,6 +42,7 @@ var Columns = []string{
 	FieldProvider,
 	FieldSubject,
 	FieldOidcProviderID,
+	FieldMediaServerID,
 	FieldClaims,
 	FieldDisabled,
 	FieldCreatedAt,
@@ -97,6 +100,11 @@ func BySubject(opts ...sql.OrderTermOption) OrderOption {
 // ByOidcProviderID orders the results by the oidc_provider_id field.
 func ByOidcProviderID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOidcProviderID, opts...).ToFunc()
+}
+
+// ByMediaServerID orders the results by the media_server_id field.
+func ByMediaServerID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMediaServerID, opts...).ToFunc()
 }
 
 // ByDisabled orders the results by the disabled field.

@@ -28,6 +28,26 @@ func (_u *IdentityUpdate) Where(ps ...predicate.Identity) *IdentityUpdate {
 	return _u
 }
 
+// SetMediaServerID sets the "media_server_id" field.
+func (_u *IdentityUpdate) SetMediaServerID(v string) *IdentityUpdate {
+	_u.mutation.SetMediaServerID(v)
+	return _u
+}
+
+// SetNillableMediaServerID sets the "media_server_id" field if the given value is not nil.
+func (_u *IdentityUpdate) SetNillableMediaServerID(v *string) *IdentityUpdate {
+	if v != nil {
+		_u.SetMediaServerID(*v)
+	}
+	return _u
+}
+
+// ClearMediaServerID clears the value of the "media_server_id" field.
+func (_u *IdentityUpdate) ClearMediaServerID() *IdentityUpdate {
+	_u.mutation.ClearMediaServerID()
+	return _u
+}
+
 // SetClaims sets the "claims" field.
 func (_u *IdentityUpdate) SetClaims(v map[string]interface{}) *IdentityUpdate {
 	_u.mutation.SetClaims(v)
@@ -118,6 +138,12 @@ func (_u *IdentityUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.OidcProviderIDCleared() {
 		_spec.ClearField(identity.FieldOidcProviderID, field.TypeString)
 	}
+	if value, ok := _u.mutation.MediaServerID(); ok {
+		_spec.SetField(identity.FieldMediaServerID, field.TypeString, value)
+	}
+	if _u.mutation.MediaServerIDCleared() {
+		_spec.ClearField(identity.FieldMediaServerID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Claims(); ok {
 		_spec.SetField(identity.FieldClaims, field.TypeJSON, value)
 	}
@@ -151,6 +177,26 @@ type IdentityUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *IdentityMutation
+}
+
+// SetMediaServerID sets the "media_server_id" field.
+func (_u *IdentityUpdateOne) SetMediaServerID(v string) *IdentityUpdateOne {
+	_u.mutation.SetMediaServerID(v)
+	return _u
+}
+
+// SetNillableMediaServerID sets the "media_server_id" field if the given value is not nil.
+func (_u *IdentityUpdateOne) SetNillableMediaServerID(v *string) *IdentityUpdateOne {
+	if v != nil {
+		_u.SetMediaServerID(*v)
+	}
+	return _u
+}
+
+// ClearMediaServerID clears the value of the "media_server_id" field.
+func (_u *IdentityUpdateOne) ClearMediaServerID() *IdentityUpdateOne {
+	_u.mutation.ClearMediaServerID()
+	return _u
 }
 
 // SetClaims sets the "claims" field.
@@ -272,6 +318,12 @@ func (_u *IdentityUpdateOne) sqlSave(ctx context.Context) (_node *Identity, err 
 	}
 	if _u.mutation.OidcProviderIDCleared() {
 		_spec.ClearField(identity.FieldOidcProviderID, field.TypeString)
+	}
+	if value, ok := _u.mutation.MediaServerID(); ok {
+		_spec.SetField(identity.FieldMediaServerID, field.TypeString, value)
+	}
+	if _u.mutation.MediaServerIDCleared() {
+		_spec.ClearField(identity.FieldMediaServerID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Claims(); ok {
 		_spec.SetField(identity.FieldClaims, field.TypeJSON, value)

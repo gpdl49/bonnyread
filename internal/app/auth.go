@@ -311,6 +311,13 @@ func (app *App) Login(ctx context.Context, name, password string) (httpapi.Login
 
 // startSession creates a session for u and records `auth.login`.
 func startSession(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, method string) (httpapi.LoginSession, error) {
+	return startIdentitySession(ctx, client, log, u, "", map[string]any{"method": method})
+}
+
+// startIdentitySession creates a session for u issued by the identity
+// identityID, when not empty, so losing that identity revokes it (IAM-042),
+// and records `auth.login` with diff.
+func startIdentitySession(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, identityID string, diff map[string]any) (httpapi.LoginSession, error) {
 	token, err := randomToken()
 	if err != nil {
 		return httpapi.LoginSession{}, err
@@ -318,15 +325,19 @@ func startSession(ctx context.Context, client *ent.Client, log *auditLog, u *ent
 	now := time.Now().UTC()
 	expires := now.Add(sessionLifetime)
 	id := tokenHash(token)
-	if err := client.Session.Create().SetID(id).SetUserID(u.ID).SetPrincipalVersion(u.PrincipalVersion).
-		SetCreatedAt(now).SetExpiresAt(expires).Exec(ctx); err != nil {
+	create := client.Session.Create().SetID(id).SetUserID(u.ID).SetPrincipalVersion(u.PrincipalVersion).
+		SetCreatedAt(now).SetExpiresAt(expires)
+	if identityID != "" {
+		create.SetIdentityID(identityID)
+	}
+	if err := create.Exec(ctx); err != nil {
 		return httpapi.LoginSession{}, err
 	}
 	if err := client.User.UpdateOne(u).SetLastLoginAt(now).Exec(ctx); err != nil {
 		return httpapi.LoginSession{}, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeOk, map[string]any{"method": method}
+	record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeOk, diff
 	record.actorUser, record.actorCredential, record.actorCredentialKind = u, id, auditevent.ActorCredentialKindSession
 	if err := log.record(record); err != nil {
 		return httpapi.LoginSession{}, err

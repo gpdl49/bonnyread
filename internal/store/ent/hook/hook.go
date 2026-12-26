@@ -609,6 +609,18 @@ func (f LoginThrottleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LoginThrottleMutation", m)
 }
 
+// The MediaServerFunc type is an adapter to allow the use of ordinary
+// function as MediaServer mutator.
+type MediaServerFunc func(context.Context, *ent.MediaServerMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MediaServerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MediaServerMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MediaServerMutation", m)
+}
+
 // The MetadataDocFunc type is an adapter to allow the use of ordinary
 // function as MetadataDoc mutator.
 type MetadataDocFunc func(context.Context, *ent.MetadataDocMutation) (ent.Value, error)

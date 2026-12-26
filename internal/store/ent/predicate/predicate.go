@@ -156,6 +156,9 @@ type LoginChallenge func(*sql.Selector)
 // LoginThrottle is the predicate function for loginthrottle builders.
 type LoginThrottle func(*sql.Selector)
 
+// MediaServer is the predicate function for mediaserver builders.
+type MediaServer func(*sql.Selector)
+
 // MetadataDoc is the predicate function for metadatadoc builders.
 type MetadataDoc func(*sql.Selector)
 

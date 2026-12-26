@@ -24,7 +24,9 @@ type Session struct {
 	// PrincipalVersion holds the value of the "principal_version" field.
 	PrincipalVersion int64 `json:"principal_version,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    *time.Time `json:"created_at,omitempty"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	// IdentityID holds the value of the "identity_id" field.
+	IdentityID   string `json:"identity_id,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -35,7 +37,7 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case session.FieldPrincipalVersion:
 			values[i] = new(sql.NullInt64)
-		case session.FieldID, session.FieldUserID:
+		case session.FieldID, session.FieldUserID, session.FieldIdentityID:
 			values[i] = new(sql.NullString)
 		case session.FieldExpiresAt, session.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -84,6 +86,12 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CreatedAt = new(time.Time)
 				*_m.CreatedAt = value.Time
+			}
+		case session.FieldIdentityID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field identity_id", values[i])
+			} else if value.Valid {
+				_m.IdentityID = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -134,6 +142,9 @@ func (_m *Session) String() string {
 		builder.WriteString("created_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("identity_id=")
+	builder.WriteString(_m.IdentityID)
 	builder.WriteByte(')')
 	return builder.String()
 }
