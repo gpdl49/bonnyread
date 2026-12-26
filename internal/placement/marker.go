@@ -6,7 +6,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 
 	"github.com/google/uuid"
 )
@@ -24,6 +23,9 @@ func OpenLibrary(path string) (*os.Root, error) {
 	}
 	if canonical != path {
 		return nil, errors.New("library root is not a canonical directory")
+	}
+	if err := RealDirectoryPath(path); err != nil {
+		return nil, err
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
@@ -91,8 +93,4 @@ func VerifyMarker(root *os.Root, expected uuid.UUID) error {
 func OverlappingRoots(a, b string) bool {
 	return within(a, b) || within(b, a) ||
 		within(LibraryPathKey(a), LibraryPathKey(b)) || within(LibraryPathKey(b), LibraryPathKey(a))
-}
-
-func CanonicalLibraryPath(path string) bool {
-	return filepath.IsAbs(path) && filepath.Clean(path) == path && filepath.Dir(path) != path
 }

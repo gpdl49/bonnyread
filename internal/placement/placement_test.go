@@ -1,5 +1,3 @@
-//go:build !windows
-
 package placement
 
 import (
@@ -96,7 +94,7 @@ func TestReplayAfterInterruptedAndCompletedCopy(t *testing.T) {
 
 func TestScanAndPathBoundaries(t *testing.T) {
 	ctx := context.Background()
-	base := t.TempDir()
+	base := canonicalTempDir(t)
 	downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
 	createDirectory(t, downloads)
 	createDirectory(t, library)
@@ -159,7 +157,7 @@ func TestCommitRejectsLibraryAliases(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := context.Background()
-			base := t.TempDir()
+			base := canonicalTempDir(t)
 			downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
 			createDirectory(t, downloads)
 			writeFile(t, filepath.Join(downloads, "source.mkv"), "movie")
@@ -218,7 +216,7 @@ func writeFile(t *testing.T, path, content string) {
 func TestAttemptStageOwnership(t *testing.T) {
 	for _, method := range []string{"copy", "hardlink"} {
 		t.Run(method, func(t *testing.T) {
-			base := t.TempDir()
+			base := canonicalTempDir(t)
 			downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
 			createDirectory(t, downloads)
 			createDirectory(t, library)
@@ -272,4 +270,15 @@ func TestAttemptStageOwnership(t *testing.T) {
 			}
 		})
 	}
+}
+
+// canonicalTempDir resolves the test directory's symlinks and, on Windows,
+// its 8.3 short-name spelling, as library roots must be canonical.
+func canonicalTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

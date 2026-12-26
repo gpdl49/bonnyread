@@ -1,5 +1,3 @@
-//go:build !windows
-
 package libraryadoption
 
 import (
@@ -15,8 +13,6 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
-
-	"golang.org/x/sys/unix"
 )
 
 const maxSidecar = 1 << 20
@@ -61,12 +57,11 @@ func (result *Result) scanDirectory(ctx context.Context, config directory, root 
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	info, err := root.Stat(".")
+	key, err := rootKey(root)
 	if err != nil {
 		result.issue(config.id, relative, "unreadable_directory")
 		return nil
 	}
-	key := identity(info)
 	if blocked[key] {
 		result.issue(config.id, relative, "excluded_alias")
 		return nil
@@ -89,7 +84,7 @@ func (result *Result) scanDirectory(ctx context.Context, config directory, root 
 		switch {
 		case !utf8.ValidString(name):
 			result.issue(config.id, relative, "invalid_path_encoding")
-		case entry.Type()&os.ModeSymlink != 0:
+		case linkEntry(entry):
 			result.issue(config.id, path, "symlink")
 		case entry.IsDir():
 			if strings.HasPrefix(name, ".") || auxiliary(name) || subtitleDirectory(name) {
@@ -140,7 +135,7 @@ func (result *Result) inspect(config directory, root *os.Root, relative, name st
 	// A successful open alone doesn't establish that the filesystem can
 	// supply data (for example, for an offline file on a network share).
 	var sample [1]byte
-	if _, err := file.Read(sample[:]); err != nil && !(errors.Is(err, io.EOF) && stat.Size == 0) {
+	if _, err := file.Read(sample[:]); err != nil && !(errors.Is(err, io.EOF) && stat.size() == 0) {
 		result.issue(config.id, path, "unreadable_file")
 		return
 	}
@@ -154,15 +149,15 @@ func (result *Result) inspect(config directory, root *os.Root, relative, name st
 	}
 	candidate := Candidate{
 		RootID: config.id, Path: filepath.ToSlash(path), Folder: filepath.Join(config.path, relative),
-		FileKey: fmt.Sprintf("%x:%x", stat.Dev, stat.Ino), Size: stat.Size, Slot: defaultSlot(stem),
+		FileKey: stat.fileKey(), Size: stat.size(), Slot: defaultSlot(stem),
 	}
 	hash := sha256.New()
-	folderInfo, err := root.Stat(".")
+	folder, err := rootKey(root)
 	if err != nil {
 		result.issue(config.id, path, "unreadable_directory")
 		return
 	}
-	fmt.Fprintf(hash, "%q\n%q\n%q\n%v\n", config.id, candidate.Path, stamp(stat), identity(folderInfo))
+	fmt.Fprintf(hash, "%q\n%q\n%q\n%v\n", config.id, candidate.Path, stat.stamp(), folder)
 	var meta, plex metadata
 	for _, side := range sidecars {
 		sideName := filepath.Base(side.path)
@@ -183,7 +178,7 @@ func (result *Result) inspect(config directory, root *os.Root, relative, name st
 			result.issue(config.id, sidePath, "unreadable_sidecar")
 			return
 		}
-		fmt.Fprintf(hash, "%q\n%q\n%x\n", filepath.ToSlash(side.path), stamp(sideStat), sha256.Sum256(data))
+		fmt.Fprintf(hash, "%q\n%q\n%x\n", filepath.ToSlash(side.path), sideStat.stamp(), sha256.Sum256(data))
 		if side.kind != "" {
 			extra := Extra{Path: filepath.ToSlash(sidePath), Kind: side.kind, Managed: side.kind == "subtitle"}
 			if extra.Managed {
@@ -207,7 +202,7 @@ func (result *Result) inspect(config directory, root *os.Root, relative, name st
 	if len(meta.ids) == 0 {
 		switch strings.ToLower(filepath.Ext(name)) {
 		case ".mp4", ".m4v", ".mov":
-			meta.merge(metadata{ids: mp4IDs(file, stat.Size)})
+			meta.merge(metadata{ids: mp4IDs(file, stat.size())})
 		}
 	}
 	if !unchanged(root, name, file, stat) {
@@ -233,15 +228,10 @@ func (result *Result) inspect(config directory, root *os.Root, relative, name st
 	}
 	candidate.ID = hex.EncodeToString(hash.Sum(nil))
 	result.Candidates = append(result.Candidates, candidate)
-	blocked[inode{uint64(stat.Dev), uint64(stat.Ino)}] = true
+	blocked[stat.key()] = true
 }
 
-func stamp(stat unix.Stat_t) string {
-	return fmt.Sprintf("%x:%x:%d:%d:%d:%d:%d", stat.Dev, stat.Ino, stat.Size,
-		stat.Mtim.Sec, stat.Mtim.Nsec, stat.Ctim.Sec, stat.Ctim.Nsec)
-}
-
-func unchanged(root *os.Root, name string, file *os.File, before unix.Stat_t) bool {
+func unchanged(root *os.Root, name string, file *os.File, before fileStat) bool {
 	current, err := root.Lstat(name)
 	if err != nil || !current.Mode().IsRegular() {
 		return false
@@ -250,8 +240,8 @@ func unchanged(root *os.Root, name string, file *os.File, before unix.Stat_t) bo
 	if err != nil || !os.SameFile(current, info) {
 		return false
 	}
-	var after unix.Stat_t
-	return unix.Fstat(int(file.Fd()), &after) == nil && after.Nlink == 1 && stamp(before) == stamp(after)
+	after, err := fstat(file)
+	return err == nil && after.links() == 1 && before.stamp() == after.stamp()
 }
 
 // Current reopens the reviewed entry and its sidecars immediately before the
@@ -282,7 +272,7 @@ func (lib *Library) Current(ctx context.Context, candidate Candidate) bool {
 	parent, name := filepath.Dir(path), filepath.Base(path)
 	if parent != "." {
 		for _, component := range strings.Split(parent, string(filepath.Separator)) {
-			if info, err := root.Stat("."); err != nil || blocked[identity(info)] || ctx.Err() != nil {
+			if key, err := rootKey(root); err != nil || blocked[key] || ctx.Err() != nil {
 				return false
 			}
 			child, err := openDirectory(root, component)
@@ -293,11 +283,11 @@ func (lib *Library) Current(ctx context.Context, candidate Candidate) bool {
 			root = child
 		}
 	}
-	info, err := root.Stat(".")
-	if err != nil || blocked[identity(info)] || ctx.Err() != nil {
+	key, err := rootKey(root)
+	if err != nil || blocked[key] || ctx.Err() != nil {
 		return false
 	}
-	blocked[identity(info)] = true
+	blocked[key] = true
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return false

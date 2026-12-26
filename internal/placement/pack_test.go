@@ -1,5 +1,3 @@
-//go:build !windows
-
 package placement
 
 import (
@@ -16,7 +14,7 @@ func TestPackPublishRechecksPreparedPlacement(t *testing.T) {
 	for _, scenario := range []string{"foreign destination", "changed replay stage"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := t.Context()
-			downloads, library := t.TempDir(), t.TempDir()
+			downloads, library := canonicalTempDir(t), canonicalTempDir(t)
 			source := "episode.mkv"
 			content := []byte("synthetic episode")
 			if err := os.WriteFile(filepath.Join(downloads, source), content, 0600); err != nil {
