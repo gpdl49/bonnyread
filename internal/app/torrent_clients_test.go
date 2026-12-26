@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
 	"github.com/gpdl49/bonnyread/internal/downloads/deluge/delugetest"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
@@ -548,4 +549,32 @@ func TestRTorrentFreeSpace(t *testing.T) {
 	if err != nil || space.DefaultSavePath != dir || space.Available == nil || *space.Available != rtorrenttest.FreeBytes {
 		t.Fatalf("space = %+v, %v", space, err)
 	}
+}
+
+// TestTorrentClientPollAndUnmanaged covers the client poll schedule
+// (DLD-035, DLD-119) and the unmanaged listing (DLD-037) on every client.
+func TestTorrentClientPollAndUnmanaged(t *testing.T) {
+	forEachClient(t, func(t *testing.T, db store.DatabaseConfig, open func(string) clientFake) {
+		h := newClientHarness(t, db, open, nil)
+		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(movieTorrentClientID)); err != nil {
+			t.Fatalf("poll schedule: %v", err)
+		}
+		// A submitting Download keeps the client on the fast band.
+		if got := h.app.pollDownloadClient(h.ctx, movieTorrentClientID); got != dlclient.DefaultPollBands.Fast {
+			t.Fatalf("poll interval = %v", got)
+		}
+		items, err := h.app.ListUnmanagedDownloadItems(h.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items.Items) != 1 || items.Items[0].Ref != otherHash || items.Items[0].ClientId != movieTorrentClientID {
+			t.Fatalf("unmanaged = %+v", items.Items)
+		}
+		if err := h.app.DeleteTorrentClient(h.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.app.store.Catalog.Schedule.Get(h.ctx, downloadClientPollKey(movieTorrentClientID)); !ent.IsNotFound(err) {
+			t.Fatalf("poll schedule after delete: %v", err)
+		}
+	})
 }

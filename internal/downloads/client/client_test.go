@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
@@ -36,10 +37,11 @@ func (f *fakeTransport) Remove(context.Context, string, bool) error { return nil
 
 func TestTorrentAdapterListsMarkersFromSavePath(t *testing.T) {
 	transport := &fakeTransport{torrents: []qbittorrent.Torrent{
-		{Hash: "h1", Category: "bonnyread", SavePath: "/dl/bonnyread/0190-a", ContentPath: "/dl/bonnyread/0190-a/x.mkv",
+		{Hash: "h1", Category: "bonnyread", SavePath: "/dl/bonnyread/0190a6b2-7c1d-7e3f-8a9b-0c1d2e3f4a5b", ContentPath: "/dl/bonnyread/0190a6b2-7c1d-7e3f-8a9b-0c1d2e3f4a5b/x.mkv",
 			State: "uploading", Progress: ptr(1.0), Remaining: ptr[int64](0), Seeds: 3, Ratio: 0.5, SeedingTime: 60},
 		{Hash: "h2", Category: "bonnyread", SavePath: "/dl/other", State: "stalledDL"},
-		{Hash: "h3", Category: "bonnyread", SavePath: "/dl/bonnyread/0190-b/", State: "missingFiles"},
+		{Hash: "h4", Category: "bonnyread", SavePath: "/dl/bonnyread/not-a-uuid", State: "queuedDL"},
+		{Hash: "h3", Category: "bonnyread", SavePath: "/dl/bonnyread/0190a6b2-7c1d-7e3f-8a9b-0c1d2e3f4a5c/", State: "missingFiles"},
 	}}
 	a := TorrentAdapter{Transport: transport, Kind: QBittorrent, Root: "/dl", Category: "bonnyread"}
 	snap, err := a.List(context.Background(), ListScope{Kind: ScopeOurs, Ref: "h1"})
@@ -49,16 +51,16 @@ func TestTorrentAdapterListsMarkersFromSavePath(t *testing.T) {
 	if transport.listed != [2]string{"bonnyread", "h1"} {
 		t.Fatalf("listed %v", transport.listed)
 	}
-	got, ambiguous := snap.Match("h1", "0190-a")
-	if ambiguous || got == nil || got.State != StateSeeding || !got.Done || got.OutputPath != "/dl/bonnyread/0190-a/x.mkv" ||
+	got, ambiguous := snap.Match("h1", "0190a6b2-7c1d-7e3f-8a9b-0c1d2e3f4a5b")
+	if ambiguous || got == nil || got.State != StateSeeding || !got.Done || got.OutputPath != "/dl/bonnyread/0190a6b2-7c1d-7e3f-8a9b-0c1d2e3f4a5b/x.mkv" ||
 		got.SeedingTime.Seconds() != 60 {
 		t.Fatalf("match = %+v", got)
 	}
-	if bad, _ := snap.Match("", "0190-b"); bad == nil || bad.State != StateFailed || ProblemCode(bad.Detail) != "missing_files" {
+	if bad, _ := snap.Match("", "0190a6b2-7c1d-7e3f-8a9b-0c1d2e3f4a5c"); bad == nil || bad.State != StateFailed || ProblemCode(bad.Detail) != "missing_files" {
 		t.Fatalf("missing files = %+v", bad)
 	}
 	unmanaged := snap.Unmanaged("bonnyread")
-	if len(unmanaged) != 1 || unmanaged[0].Ref != "h2" || !unmanaged[0].Active() {
+	if len(unmanaged) != 2 || unmanaged[0].Ref != "h2" || !unmanaged[0].Active() || unmanaged[1].Ref != "h4" {
 		t.Fatalf("unmanaged = %+v", unmanaged)
 	}
 }
@@ -158,5 +160,24 @@ func TestSelect(t *testing.T) {
 	}
 	if next = Advance(all, Routing{Protocol: Torrent}, next, "b"); next[1] != 0 {
 		t.Fatalf("advance b = %v", next)
+	}
+}
+
+func TestPollInterval(t *testing.T) {
+	b := DefaultPollBands
+	cases := []struct {
+		load PollLoad
+		want time.Duration
+	}{
+		{PollLoad{}, time.Minute},
+		{PollLoad{Active: 1, Seeding: 4}, 5 * time.Second},
+		{PollLoad{Subscribed: true}, 5 * time.Second},
+		{PollLoad{Seeding: 2}, 5 * time.Minute},
+		{PollLoad{Seeding: 2, Other: 1}, time.Minute},
+	}
+	for _, c := range cases {
+		if got := PollInterval(b, c.load); got != c.want {
+			t.Errorf("%+v: %v, want %v", c.load, got, c.want)
+		}
 	}
 }

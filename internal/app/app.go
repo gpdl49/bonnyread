@@ -132,6 +132,7 @@ type App struct {
 	acquisition     *acquisition.Client
 	adoption        *libraryadoption.Library
 	downloader      downloader
+	clientSnapshots clientSnapshots // each download client's last listing size
 	torrent         torrentSettings
 	files           mediaRoots
 	downloadDir     string
@@ -349,6 +350,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addIdentityWorkers(workers)
 	app.addIndexerWorkers(workers)
 	app.addBacklogWorkers(workers)
+	river.AddWorker(workers, &downloadClientPollWorker{app: app})
 	app.addDefinitionWorkers(workers)
 	app.addMappingWorkers(workers)
 	app.addProfileDatabaseWorkers(workers)

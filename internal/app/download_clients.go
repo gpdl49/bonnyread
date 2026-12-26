@@ -287,6 +287,9 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 		if err := update.Exec(ctx); err != nil {
 			return err
 		}
+		if err := app.syncDownloadClientPoll(ctx, tx); err != nil {
+			return err
+		}
 		return outboundSettingsChange(audit, "torrent_client", "updated", movieTorrentClientID)
 	})
 	if err != nil {
@@ -301,6 +304,9 @@ func (app *App) DeleteTorrentClient(ctx context.Context) error {
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		count, err := tx.Catalog.TorrentClient.Delete().Where(torrentclient.IDEQ(movieTorrentClientID)).Exec(ctx)
 		if err != nil || count == 0 {
+			return err
+		}
+		if err := app.schedules().Delete(ctx, tx, downloadClientPollKey(movieTorrentClientID)); err != nil {
 			return err
 		}
 		return outboundSettingsChange(audit, "torrent_client", "deleted", movieTorrentClientID)

@@ -1,0 +1,152 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	entschedule "github.com/gpdl49/bonnyread/internal/store/ent/schedule"
+)
+
+// Client polling (DLD-035, DLD-119): one per-entity schedule row per client,
+// dlclient.poll:<id>, created and deleted with the client. Each run lists the
+// client and sets the row's next run from the adaptive band. Per-download
+// observation and the seeding manager still run as their own fenced jobs;
+// this job owns the client-wide listing that absence detection (DLD-039)
+// reads.
+
+type downloadClientPollArgs struct {
+	Client string `json:"client" river:"unique"`
+}
+
+func (downloadClientPollArgs) Kind() string { return "download_client_poll" }
+
+func downloadClientPollKey(id string) string { return "dlclient.poll:" + id }
+
+// downloadClientPollSchedule polls on the slow band; each run then moves
+// next_run_at to its own band.
+func downloadClientPollSchedule(id string) schedule.Def {
+	return schedule.Def{Key: downloadClientPollKey(id), Kind: downloadClientPollArgs{}.Kind(), Args: downloadClientPollArgs{Client: id},
+		SpecKind: schedule.Interval, Spec: dlclient.DefaultPollBands.Slow.String(), Overlap: schedule.Skip,
+		OwnerType: "download_client", OwnerID: id}
+}
+
+type downloadClientPollWorker struct {
+	river.WorkerDefaults[downloadClientPollArgs]
+	app *App
+}
+
+func (w *downloadClientPollWorker) Work(ctx context.Context, job *river.Job[downloadClientPollArgs]) error {
+	key := downloadClientPollKey(job.Args.Client)
+	fence, err := w.app.store.Claim(ctx, key, job.JobRow)
+	if err != nil {
+		return err
+	}
+	next := w.app.pollDownloadClient(ctx, job.Args.Client)
+	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
+		// The row may have been deleted with its client meanwhile.
+		_, err := tx.Catalog.Schedule.Update().Where(entschedule.IDEQ(key)).
+			SetNextRunAtMs(time.Now().Add(next).UnixMilli()).Save(ctx)
+		return err
+	})
+}
+
+// pollDownloadClient lists one client and returns the delay to its next
+// poll. A failed listing polls again on the slow band at the latest.
+func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration {
+	bands := dlclient.DefaultPollBands
+	if id != movieTorrentClientID {
+		return bands.Slow
+	}
+	connection, err := app.torrentClient(ctx)
+	if err != nil || connection == nil || connection.blackhole != nil {
+		// A blackhole is observed per Download from its completed folder.
+		return bands.Slow
+	}
+	load, err := app.torrentPollLoad(ctx, connection.target)
+	if err != nil {
+		return bands.Slow
+	}
+	started := time.Now()
+	snapshot, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
+	app.recordClientSnapshot(id, snapshot, err, time.Since(started))
+	return dlclient.PollInterval(bands, load)
+}
+
+// torrentPollLoad counts what the client holds for bonnyread.
+func (app *App) torrentPollLoad(ctx context.Context, target string) (dlclient.PollLoad, error) {
+	var load dlclient.PollLoad
+	rows, err := app.store.Catalog.Download.Query().Where(download.TorrentTargetEQ(target),
+		download.Or(download.PhaseNotIn(download.PhaseImported, download.PhaseFailed),
+			download.RetentionIn(download.RetentionActive, download.RetentionSeeding))).
+		Select(download.FieldPhase, download.FieldRetention).All(ctx)
+	if err != nil {
+		return load, err
+	}
+	for _, row := range rows {
+		switch row.Phase {
+		case download.PhaseSubmitting, download.PhaseSubmissionUnknown, download.PhaseDownloading, download.PhaseDuplicateHeld:
+			load.Active++
+		case download.PhaseImported, download.PhaseFailed:
+			load.Seeding++
+		default:
+			load.Other++
+		}
+	}
+	return load, nil
+}
+
+// clientSnapshots keeps each client's last listing size, a performance
+// cache (DLD-002) for the collapse check (DLD-020). After a restart the
+// first listing has no predecessor and is treated as incomplete, which the
+// three-poll absence rule (DLD-039) absorbs.
+type clientSnapshots struct {
+	mu   sync.Mutex
+	last map[string]int
+}
+
+// observe returns whether snapshot is complete enough for absence decisions
+// and records its size.
+func (c *clientSnapshots) observe(id string, snapshot dlclient.Snapshot) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.last == nil {
+		c.last = map[string]int{}
+	}
+	previous, seen := c.last[id]
+	usable := snapshot.OK && snapshot.Complete && !dlclient.Collapsed(previous, len(snapshot.Items))
+	if usable {
+		c.last[id] = len(snapshot.Items)
+	}
+	return usable && seen
+}
+
+// recordClientSnapshot logs a failed poll and updates the collapse cache.
+// It reports whether the snapshot may be used for absence decisions.
+func (app *App) recordClientSnapshot(id string, snapshot dlclient.Snapshot, err error, latency time.Duration) bool {
+	if err != nil {
+		slog.Debug("Download client poll failed", "client", id, "latency", latency, "error", err)
+		return false
+	}
+	return app.clientSnapshots.observe(id, snapshot)
+}
+
+// syncDownloadClientPoll keeps the torrent client's poll schedule in step
+// with its configuration, in the caller's transaction.
+func (app *App) syncDownloadClientPoll(ctx context.Context, tx *store.Tx) error {
+	settings, err := readTorrentSettings(ctx, tx.Catalog)
+	if err != nil {
+		return err
+	}
+	if !hasTorrentCredentials(settings) {
+		return app.schedules().Delete(ctx, tx, downloadClientPollKey(movieTorrentClientID))
+	}
+	return app.schedules().Put(ctx, tx, downloadClientPollSchedule(movieTorrentClientID))
+}

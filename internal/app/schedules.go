@@ -66,6 +66,7 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 		{Name: mappingsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: backlogRuleArgs{}.Kind(), MinInterval: time.Minute, UniqueOpts: indexerPendingUnique()},
 		{Name: searchQueueDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
+		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
@@ -196,6 +197,9 @@ func (app *App) setupSchedules(ctx context.Context) error {
 		return err
 	}
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
+		if err := app.syncDownloadClientPoll(ctx, tx); err != nil {
+			return err
+		}
 		rows, err := tx.Catalog.Indexer.Query().All(ctx)
 		if err != nil {
 			return err
