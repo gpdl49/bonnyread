@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -257,4 +258,21 @@ func TestSetupURLWithoutLogging(t *testing.T) {
 	}
 	secret := strings.TrimPrefix(cli, identityOrigin+"/setup#t=")
 	h.expect(h.send("POST", "/api/v1/setup/claim", setupClaimBody(secret), credential{}), http.StatusNoContent, "")
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("the handle is invalid") }
+
+// A Windows service has no valid stdout: printing the setup URL there must
+// not stop the core, and the secret it created stays claimable via setup-url.
+func TestSetupURLPrintFailureIsNotFatal(t *testing.T) {
+	h := openIdentityApp(t, func(c *Config) {
+		c.OwnerName, c.OwnerPasswordFile, c.SetupURLLog = "", "", true
+	})
+	h.core.setupURLs.out = failingWriter{}
+	if err := h.core.startSetupURL(t.Context()); err != nil {
+		t.Fatalf("startSetupURL with a broken stdout: %v", err)
+	}
+	t.Cleanup(h.core.stopSetupURL)
 }

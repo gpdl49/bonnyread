@@ -102,8 +102,11 @@ func (app *App) printSetupURL(ctx context.Context) error {
 		return err
 	}
 	if app.setupURLs.log {
+		// Losing the printed URL must not stop the core: `bonnyread
+		// setup-url` creates another (a Windows service has no stdout).
 		if _, err := fmt.Fprintln(app.setupURLs.out, app.setupURL(secret)); err != nil {
-			return err
+			slog.WarnContext(ctx, "No Owner exists, and the setup URL could not be printed; run `bonnyread setup-url` on the server", "error", err)
+			return nil
 		}
 		slog.InfoContext(ctx, "No Owner exists; open the setup URL printed above to create one", "expires_in", bootstrapSecretLifetime.String())
 	} else {
