@@ -110,7 +110,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-128 | Hand-monitored specials without `include_specials` | Grabbable by RSS and interactive search; not missing, not backlog-searched |
 | OPN-129 | Auto-unmonitor on delete default | Off |
 | OPN-130 | Movie availability delay scope | Global setting, default 0 days |
-| OPN-131 | TMDb TV fallback episode-order mapping layer | Needed only if TVDB OSS tier refused; design open |
+| OPN-131 | TMDb TV fallback episode-order mapping layer | Closed 2026-12-26 as not needed: TVDB key received 2026-12-21 (D20, "TVDB application"); TVDB stays the TV structure authority |
 | OPN-132 | TMDb purge scope for titles and dates | Keep titles, original title, year, release dates |
 | OPN-133 | Extension schema repository, naming and licence | Closed 2026-12-26: `gpdl49/bonnyread-pcd`, MIT licence; PCD-style additive repo with `bx_` prefix (user decision) |
 | OPN-134 | Portable references in publishable autograb rules | Client binding and exec/webhook conditions local-only; indexers by tag or definition id |
@@ -820,6 +820,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 
 **OPN-131** (MUST) TMDb TV fallback episode-order mapping layer. If the TVDB free/OSS tier is refused, TV falls back to TMDb as structure authority with an episode-order mapping layer producing TVDB-equivalent season, episode and absolute numbering (from TMDb episode groups, `external_ids.tvdb_id` and XEM's TVDB origin). The layer's design is not yet specified.
 - Question: how is the mapping layer designed, and is it needed (TVDB application outcome)?
+- Status (2026-12-26, closed as not needed): the project owner submitted the TVDB application and received a TVDB key on 2026-12-21 (`docs/decisions.md` D20, "TVDB application (2026-12-21)"). TVDB stays the TV structure authority, so the fallback mapping layer is not built. MET-017 still keeps the structure authority a single binding. Whether project keys ship in release images remains open under RDM-025 (user decision).
 - Phase: P1 (contingency).
 - Source: MET-018 (D20; open-issues B9; verification/metadata-services.md F2).
 - Used by: 08-metadata.md.
