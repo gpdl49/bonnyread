@@ -779,6 +779,10 @@ func init() {
 	eventDescCreatedAt := eventFields[3].Descriptor()
 	// event.DefaultCreatedAt holds the default value on creation for the created_at field.
 	event.DefaultCreatedAt = eventDescCreatedAt.Default.(func() time.Time)
+	// eventDescOriginNode is the schema descriptor for origin_node field.
+	eventDescOriginNode := eventFields[6].Descriptor()
+	// event.DefaultOriginNode holds the default value on creation for the origin_node field.
+	event.DefaultOriginNode = eventDescOriginNode.Default.(string)
 	externalidFields := schema.ExternalID{}.Fields()
 	_ = externalidFields
 	// externalidDescCreatedAt is the schema descriptor for created_at field.

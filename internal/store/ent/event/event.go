@@ -21,6 +21,12 @@ const (
 	FieldData = "data"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldTxid holds the string denoting the txid field in the database.
+	FieldTxid = "txid"
+	// FieldAudience holds the string denoting the audience field in the database.
+	FieldAudience = "audience"
+	// FieldOriginNode holds the string denoting the origin_node field in the database.
+	FieldOriginNode = "origin_node"
 	// Table holds the table name of the event in the database.
 	Table = "events"
 )
@@ -32,6 +38,9 @@ var Columns = []string{
 	FieldTopic,
 	FieldData,
 	FieldCreatedAt,
+	FieldTxid,
+	FieldAudience,
+	FieldOriginNode,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -51,6 +60,8 @@ var (
 	TopicValidator func(string) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
+	// DefaultOriginNode holds the default value on creation for the "origin_node" field.
+	DefaultOriginNode string
 )
 
 // OrderOption defines the ordering options for the Event queries.
@@ -74,4 +85,14 @@ func ByTopic(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByTxid orders the results by the txid field.
+func ByTxid(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTxid, opts...).ToFunc()
+}
+
+// ByOriginNode orders the results by the origin_node field.
+func ByOriginNode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOriginNode, opts...).ToFunc()
 }

@@ -120,6 +120,10 @@ type App struct {
 	tmdb               *tmdb.Client
 	tvAssembler        *tvassemble.Assembler
 	metadataValidators map[projectkeys.Source]metadataValidator
+	// Change-log tailer (changelog.go).
+	tailer     *store.ChangeTailer
+	tailerStop context.CancelFunc
+	tailerDone chan struct{}
 }
 
 type downloader interface {
@@ -261,6 +265,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	app.store.OnPublish = app.notifications.OnPublish
+	app.setupChangeLog(config)
 	app.notifications.Schedule()
 	app.scheduleHealth()
 	app.scheduleIndexerJobs()
@@ -278,6 +283,7 @@ func (app *App) Start(ctx context.Context) error {
 	if err := app.store.Queue.Start(ctx); err != nil {
 		return err
 	}
+	app.startChangeTailer(ctx)
 	app.startHealth(ctx)
 	app.startScans(ctx)
 	return app.startSetupURL(ctx)
@@ -286,12 +292,14 @@ func (app *App) Start(ctx context.Context) error {
 func (app *App) Stop(ctx context.Context) error {
 	app.stopSetupURL()
 	app.stopHealth()
+	app.stopChangeTailer()
 	app.stopScans()
 	return app.store.Queue.StopAndCancel(ctx)
 }
 func (app *App) Close() error {
 	app.stopSetupURL()
 	app.stopScans()
+	app.stopChangeTailer()
 	app.closeOutboundHTTP()
 	app.closeTorrentClient()
 	if app.notifications != nil {

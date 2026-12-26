@@ -10,7 +10,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 )
 
@@ -26,7 +25,7 @@ type Service struct {
 	triggers map[string][]string
 	scrub    func(string) string
 	now      func() time.Time
-	cursor   int64
+	cursor   store.ChangeCursor
 }
 
 // Options configure a Service. NodeID identifies this node for node-scoped
@@ -176,26 +175,20 @@ func (service *Service) WatchEvents(ctx context.Context, interval time.Duration)
 }
 
 func (service *Service) startCursor(ctx context.Context) error {
-	last, err := service.store.Catalog.Event.Query().Order(ent.Desc(event.FieldID)).First(ctx)
-	if ent.IsNotFound(err) {
-		service.cursor = 0
-		return nil
-	}
+	_, newest, err := store.ChangeLogBounds(ctx, service.store.State.DB)
 	if err != nil {
 		return err
 	}
-	service.cursor = int64(last.ID)
+	service.cursor = newest
 	return nil
 }
 
 // PollEvents reads events after the cursor once and enqueues the checks
 // they trigger. Callers serialise calls; WatchEvents is the only caller
-// outside tests.
+// outside tests. It reads in change-log delivery order (PLT-068).
 func (service *Service) PollEvents(ctx context.Context) error {
 	for {
-		events, err := service.store.Catalog.Event.Query().
-			Where(event.IDGT(int(service.cursor))).
-			Order(ent.Asc(event.FieldID)).Limit(200).All(ctx)
+		events, err := store.ReadChangeLog(ctx, service.store.State.DB, service.cursor, 200)
 		if err != nil {
 			return err
 		}
@@ -213,7 +206,7 @@ func (service *Service) PollEvents(ctx context.Context) error {
 			}
 		}
 		if len(events) > 0 {
-			service.cursor = int64(events[len(events)-1].ID)
+			service.cursor = events[len(events)-1].Cursor
 		}
 		if len(events) < 200 {
 			return nil

@@ -53,6 +53,40 @@ func (_c *EventCreate) SetNillableCreatedAt(v *time.Time) *EventCreate {
 	return _c
 }
 
+// SetTxid sets the "txid" field.
+func (_c *EventCreate) SetTxid(v int64) *EventCreate {
+	_c.mutation.SetTxid(v)
+	return _c
+}
+
+// SetNillableTxid sets the "txid" field if the given value is not nil.
+func (_c *EventCreate) SetNillableTxid(v *int64) *EventCreate {
+	if v != nil {
+		_c.SetTxid(*v)
+	}
+	return _c
+}
+
+// SetAudience sets the "audience" field.
+func (_c *EventCreate) SetAudience(v jsontext.Value) *EventCreate {
+	_c.mutation.SetAudience(v)
+	return _c
+}
+
+// SetOriginNode sets the "origin_node" field.
+func (_c *EventCreate) SetOriginNode(v string) *EventCreate {
+	_c.mutation.SetOriginNode(v)
+	return _c
+}
+
+// SetNillableOriginNode sets the "origin_node" field if the given value is not nil.
+func (_c *EventCreate) SetNillableOriginNode(v *string) *EventCreate {
+	if v != nil {
+		_c.SetOriginNode(*v)
+	}
+	return _c
+}
+
 // Mutation returns the EventMutation object of the builder.
 func (_c *EventCreate) Mutation() *EventMutation {
 	return _c.mutation
@@ -92,6 +126,10 @@ func (_c *EventCreate) defaults() {
 		v := event.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	if _, ok := _c.mutation.OriginNode(); !ok {
+		v := event.DefaultOriginNode
+		_c.mutation.SetOriginNode(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -117,6 +155,9 @@ func (_c *EventCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Event.created_at"`)}
+	}
+	if _, ok := _c.mutation.OriginNode(); !ok {
+		return &ValidationError{Name: "origin_node", err: errors.New(`ent: missing required field "Event.origin_node"`)}
 	}
 	return nil
 }
@@ -159,6 +200,18 @@ func (_c *EventCreate) createSpec() (*Event, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(event.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.Txid(); ok {
+		_spec.SetField(event.FieldTxid, field.TypeInt64, value)
+		_node.Txid = &value
+	}
+	if value, ok := _c.mutation.Audience(); ok {
+		_spec.SetField(event.FieldAudience, field.TypeJSON, value)
+		_node.Audience = value
+	}
+	if value, ok := _c.mutation.OriginNode(); ok {
+		_spec.SetField(event.FieldOriginNode, field.TypeString, value)
+		_node.OriginNode = value
 	}
 	return _node, _spec
 }

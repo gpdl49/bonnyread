@@ -26,7 +26,13 @@ type Event struct {
 	// Data holds the value of the "data" field.
 	Data jsontext.Value `json:"data,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Txid holds the value of the "txid" field.
+	Txid *int64 `json:"txid,omitempty"`
+	// Audience holds the value of the "audience" field.
+	Audience jsontext.Value `json:"audience,omitempty"`
+	// OriginNode holds the value of the "origin_node" field.
+	OriginNode   string `json:"origin_node,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -35,11 +41,11 @@ func (*Event) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case event.FieldData:
+		case event.FieldData, event.FieldAudience:
 			values[i] = new([]byte)
-		case event.FieldID:
+		case event.FieldID, event.FieldTxid:
 			values[i] = new(sql.NullInt64)
-		case event.FieldType, event.FieldTopic:
+		case event.FieldType, event.FieldTopic, event.FieldOriginNode:
 			values[i] = new(sql.NullString)
 		case event.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -90,6 +96,27 @@ func (_m *Event) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CreatedAt = value.Time
 			}
+		case event.FieldTxid:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field txid", values[i])
+			} else if value.Valid {
+				_m.Txid = new(int64)
+				*_m.Txid = value.Int64
+			}
+		case event.FieldAudience:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field audience", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Audience); err != nil {
+					return fmt.Errorf("unmarshal field audience: %w", err)
+				}
+			}
+		case event.FieldOriginNode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field origin_node", values[i])
+			} else if value.Valid {
+				_m.OriginNode = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -137,6 +164,17 @@ func (_m *Event) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.Txid; v != nil {
+		builder.WriteString("txid=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("audience=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Audience))
+	builder.WriteString(", ")
+	builder.WriteString("origin_node=")
+	builder.WriteString(_m.OriginNode)
 	builder.WriteByte(')')
 	return builder.String()
 }
