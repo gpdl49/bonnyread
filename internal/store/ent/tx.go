@@ -38,6 +38,12 @@ type Tx struct {
 	CustomFormat *CustomFormatClient
 	// CustomFormatCondition is the client for interacting with the CustomFormatCondition builders.
 	CustomFormatCondition *CustomFormatConditionClient
+	// Definition is the client for interacting with the Definition builders.
+	Definition *DefinitionClient
+	// DefinitionFeed is the client for interacting with the DefinitionFeed builders.
+	DefinitionFeed *DefinitionFeedClient
+	// DefinitionSet is the client for interacting with the DefinitionSet builders.
+	DefinitionSet *DefinitionSetClient
 	// DelayProfile is the client for interacting with the DelayProfile builders.
 	DelayProfile *DelayProfileClient
 	// DelaySlot is the client for interacting with the DelaySlot builders.
@@ -339,6 +345,9 @@ func (tx *Tx) init() {
 	tx.Credential = NewCredentialClient(tx.config)
 	tx.CustomFormat = NewCustomFormatClient(tx.config)
 	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)
+	tx.Definition = NewDefinitionClient(tx.config)
+	tx.DefinitionFeed = NewDefinitionFeedClient(tx.config)
+	tx.DefinitionSet = NewDefinitionSetClient(tx.config)
 	tx.DelayProfile = NewDelayProfileClient(tx.config)
 	tx.DelaySlot = NewDelaySlotClient(tx.config)
 	tx.DeviceCredential = NewDeviceCredentialClient(tx.config)

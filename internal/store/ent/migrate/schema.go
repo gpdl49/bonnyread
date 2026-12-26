@@ -411,6 +411,107 @@ var (
 			},
 		},
 	}
+	// DefinitionsColumns holds the columns for the "definitions" table.
+	DefinitionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "def_id", Type: field.TypeString},
+		{Name: "sha256", Type: field.TypeString},
+		{Name: "body", Type: field.TypeString, Size: 2147483647},
+		{Name: "valid", Type: field.TypeBool},
+		{Name: "meta", Type: field.TypeJSON},
+		{Name: "set_id", Type: field.TypeInt64},
+	}
+	// DefinitionsTable holds the schema information for the "definitions" table.
+	DefinitionsTable = &schema.Table{
+		Name:       "definitions",
+		Columns:    DefinitionsColumns,
+		PrimaryKey: []*schema.Column{DefinitionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "definitions_definition_sets_definitions",
+				Columns:    []*schema.Column{DefinitionsColumns[6]},
+				RefColumns: []*schema.Column{DefinitionSetsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "definition_set_id_def_id",
+				Unique:  true,
+				Columns: []*schema.Column{DefinitionsColumns[6], DefinitionsColumns[1]},
+			},
+			{
+				Name:    "definition_sha256",
+				Unique:  false,
+				Columns: []*schema.Column{DefinitionsColumns[2]},
+			},
+			{
+				Name:    "definition_def_id",
+				Unique:  false,
+				Columns: []*schema.Column{DefinitionsColumns[1]},
+			},
+		},
+	}
+	// DefinitionFeedsColumns holds the columns for the "definition_feeds" table.
+	DefinitionFeedsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"cardigann", "irc", "ddl"}},
+		{Name: "repo_url", Type: field.TypeString},
+		{Name: "path", Type: field.TypeString},
+		{Name: "schema_version", Type: field.TypeInt, Nullable: true},
+		{Name: "ref", Type: field.TypeString},
+		{Name: "follow", Type: field.TypeBool, Default: false},
+		{Name: "precedence", Type: field.TypeInt, Default: 0},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "pinned_commit", Type: field.TypeString},
+		{Name: "pinned_tree", Type: field.TypeString},
+		{Name: "last_checked", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "version", Type: field.TypeInt, Default: 1},
+		{Name: "active_set_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// DefinitionFeedsTable holds the schema information for the "definition_feeds" table.
+	DefinitionFeedsTable = &schema.Table{
+		Name:       "definition_feeds",
+		Columns:    DefinitionFeedsColumns,
+		PrimaryKey: []*schema.Column{DefinitionFeedsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "definition_feeds_definition_sets_active_set",
+				Columns:    []*schema.Column{DefinitionFeedsColumns[14]},
+				RefColumns: []*schema.Column{DefinitionSetsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+	}
+	// DefinitionSetsColumns holds the columns for the "definition_sets" table.
+	DefinitionSetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "feed_id", Type: field.TypeString},
+		{Name: "commit", Type: field.TypeString},
+		{Name: "tree", Type: field.TypeString},
+		{Name: "fetched_at", Type: field.TypeTime},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"staged", "active", "retired"}, Default: "staged"},
+		{Name: "report", Type: field.TypeJSON},
+	}
+	// DefinitionSetsTable holds the schema information for the "definition_sets" table.
+	DefinitionSetsTable = &schema.Table{
+		Name:       "definition_sets",
+		Columns:    DefinitionSetsColumns,
+		PrimaryKey: []*schema.Column{DefinitionSetsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "definitionset_feed_id_commit",
+				Unique:  true,
+				Columns: []*schema.Column{DefinitionSetsColumns[1], DefinitionSetsColumns[2]},
+			},
+			{
+				Name:    "definitionset_feed_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{DefinitionSetsColumns[1], DefinitionSetsColumns[5]},
+			},
+		},
+	}
 	// DelayProfilesColumns holds the columns for the "delay_profiles" table.
 	DelayProfilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2964,6 +3065,9 @@ var (
 		CredentialsTable,
 		CustomFormatsTable,
 		CustomFormatConditionsTable,
+		DefinitionsTable,
+		DefinitionFeedsTable,
+		DefinitionSetsTable,
 		DelayProfilesTable,
 		DelaySlotsTable,
 		DeviceCredentialsTable,
@@ -3067,6 +3171,8 @@ func init() {
 	CatalogFileLinksTable.ForeignKeys[0].RefTable = CatalogFilesTable
 	CatalogFileLinksTable.ForeignKeys[1].RefTable = ItemSlotsTable
 	CustomFormatConditionsTable.ForeignKeys[0].RefTable = CustomFormatsTable
+	DefinitionsTable.ForeignKeys[0].RefTable = DefinitionSetsTable
+	DefinitionFeedsTable.ForeignKeys[0].RefTable = DefinitionSetsTable
 	DelaySlotsTable.ForeignKeys[0].RefTable = DelayProfilesTable
 	EditionsTable.ForeignKeys[0].RefTable = ItemsTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable

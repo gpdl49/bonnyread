@@ -28,6 +28,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
@@ -140,6 +143,12 @@ type Client struct {
 	CustomFormat *CustomFormatClient
 	// CustomFormatCondition is the client for interacting with the CustomFormatCondition builders.
 	CustomFormatCondition *CustomFormatConditionClient
+	// Definition is the client for interacting with the Definition builders.
+	Definition *DefinitionClient
+	// DefinitionFeed is the client for interacting with the DefinitionFeed builders.
+	DefinitionFeed *DefinitionFeedClient
+	// DefinitionSet is the client for interacting with the DefinitionSet builders.
+	DefinitionSet *DefinitionSetClient
 	// DelayProfile is the client for interacting with the DelayProfile builders.
 	DelayProfile *DelayProfileClient
 	// DelaySlot is the client for interacting with the DelaySlot builders.
@@ -321,6 +330,9 @@ func (c *Client) init() {
 	c.Credential = NewCredentialClient(c.config)
 	c.CustomFormat = NewCustomFormatClient(c.config)
 	c.CustomFormatCondition = NewCustomFormatConditionClient(c.config)
+	c.Definition = NewDefinitionClient(c.config)
+	c.DefinitionFeed = NewDefinitionFeedClient(c.config)
+	c.DefinitionSet = NewDefinitionSetClient(c.config)
 	c.DelayProfile = NewDelayProfileClient(c.config)
 	c.DelaySlot = NewDelaySlotClient(c.config)
 	c.DeviceCredential = NewDeviceCredentialClient(c.config)
@@ -504,6 +516,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Credential:               NewCredentialClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
+		Definition:               NewDefinitionClient(cfg),
+		DefinitionFeed:           NewDefinitionFeedClient(cfg),
+		DefinitionSet:            NewDefinitionSetClient(cfg),
 		DelayProfile:             NewDelayProfileClient(cfg),
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
@@ -614,6 +629,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Credential:               NewCredentialClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
+		Definition:               NewDefinitionClient(cfg),
+		DefinitionFeed:           NewDefinitionFeedClient(cfg),
+		DefinitionSet:            NewDefinitionSetClient(cfg),
 		DelayProfile:             NewDelayProfileClient(cfg),
 		DelaySlot:                NewDelaySlotClient(cfg),
 		DeviceCredential:         NewDeviceCredentialClient(cfg),
@@ -724,17 +742,18 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.BackupSettings, c.BlackholeState,
 		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink,
-		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.DelayProfile,
-		c.DelaySlot, c.DeviceCredential, c.Download, c.Edition, c.EgressProxy,
-		c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID,
-		c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.Definition,
+		c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
+		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
+		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
@@ -753,17 +772,18 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.AltTitle, c.AuditEvent, c.BackupSettings, c.BlackholeState,
 		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileLink,
-		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.DelayProfile,
-		c.DelaySlot, c.DeviceCredential, c.Download, c.Edition, c.EgressProxy,
-		c.Entity, c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID,
-		c.ExtraFile, c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue,
-		c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule,
-		c.IndexerSearch, c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
-		c.PcdPatch, c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
+		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.Definition,
+		c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
+		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
+		c.Follow, c.GrabDecision, c.GrabSlot, c.HealthIssue, c.IdentitySettings,
+		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSchedule, c.IndexerSearch,
+		c.IndexerState, c.IndexerUsage, c.Item, c.ItemSlot, c.Lease, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch,
+		c.PendingGrab, c.ProfileScore, c.QualityProfile, c.QualitySize,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
 		c.RootFolder, c.RootFolderBootstrap, c.Search, c.SeriesInfo, c.Server,
 		c.Session, c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance,
@@ -803,6 +823,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.CustomFormat.mutate(ctx, m)
 	case *CustomFormatConditionMutation:
 		return c.CustomFormatCondition.mutate(ctx, m)
+	case *DefinitionMutation:
+		return c.Definition.mutate(ctx, m)
+	case *DefinitionFeedMutation:
+		return c.DefinitionFeed.mutate(ctx, m)
+	case *DefinitionSetMutation:
+		return c.DefinitionSet.mutate(ctx, m)
 	case *DelayProfileMutation:
 		return c.DelayProfile.mutate(ctx, m)
 	case *DelaySlotMutation:
@@ -2719,6 +2745,453 @@ func (c *CustomFormatConditionClient) mutate(ctx context.Context, m *CustomForma
 		return (&CustomFormatConditionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown CustomFormatCondition mutation op: %q", m.Op())
+	}
+}
+
+// DefinitionClient is a client for the Definition schema.
+type DefinitionClient struct {
+	config
+}
+
+// NewDefinitionClient returns a client for the Definition from the given config.
+func NewDefinitionClient(c config) *DefinitionClient {
+	return &DefinitionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `definition.Hooks(f(g(h())))`.
+func (c *DefinitionClient) Use(hooks ...Hook) {
+	c.hooks.Definition = append(c.hooks.Definition, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `definition.Intercept(f(g(h())))`.
+func (c *DefinitionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Definition = append(c.inters.Definition, interceptors...)
+}
+
+// Create returns a builder for creating a Definition entity.
+func (c *DefinitionClient) Create() *DefinitionCreate {
+	mutation := newDefinitionMutation(c.config, OpCreate)
+	return &DefinitionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Definition entities.
+func (c *DefinitionClient) CreateBulk(builders ...*DefinitionCreate) *DefinitionCreateBulk {
+	return &DefinitionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DefinitionClient) MapCreateBulk(slice any, setFunc func(*DefinitionCreate, int)) *DefinitionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DefinitionCreateBulk{err: fmt.Errorf("calling to DefinitionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DefinitionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DefinitionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Definition.
+func (c *DefinitionClient) Update() *DefinitionUpdate {
+	mutation := newDefinitionMutation(c.config, OpUpdate)
+	return &DefinitionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DefinitionClient) UpdateOne(_m *Definition) *DefinitionUpdateOne {
+	mutation := newDefinitionMutation(c.config, OpUpdateOne, withDefinition(_m))
+	return &DefinitionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DefinitionClient) UpdateOneID(id int64) *DefinitionUpdateOne {
+	mutation := newDefinitionMutation(c.config, OpUpdateOne, withDefinitionID(id))
+	return &DefinitionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Definition.
+func (c *DefinitionClient) Delete() *DefinitionDelete {
+	mutation := newDefinitionMutation(c.config, OpDelete)
+	return &DefinitionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DefinitionClient) DeleteOne(_m *Definition) *DefinitionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DefinitionClient) DeleteOneID(id int64) *DefinitionDeleteOne {
+	builder := c.Delete().Where(definition.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DefinitionDeleteOne{builder}
+}
+
+// Query returns a query builder for Definition.
+func (c *DefinitionClient) Query() *DefinitionQuery {
+	return &DefinitionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDefinition},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Definition entity by its id.
+func (c *DefinitionClient) Get(ctx context.Context, id int64) (*Definition, error) {
+	return c.Query().Where(definition.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DefinitionClient) GetX(ctx context.Context, id int64) *Definition {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySet queries the set edge of a Definition.
+func (c *DefinitionClient) QuerySet(_m *Definition) *DefinitionSetQuery {
+	query := (&DefinitionSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(definition.Table, definition.FieldID, id),
+			sqlgraph.To(definitionset.Table, definitionset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, definition.SetTable, definition.SetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DefinitionClient) Hooks() []Hook {
+	return c.hooks.Definition
+}
+
+// Interceptors returns the client interceptors.
+func (c *DefinitionClient) Interceptors() []Interceptor {
+	return c.inters.Definition
+}
+
+func (c *DefinitionClient) mutate(ctx context.Context, m *DefinitionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DefinitionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DefinitionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DefinitionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DefinitionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Definition mutation op: %q", m.Op())
+	}
+}
+
+// DefinitionFeedClient is a client for the DefinitionFeed schema.
+type DefinitionFeedClient struct {
+	config
+}
+
+// NewDefinitionFeedClient returns a client for the DefinitionFeed from the given config.
+func NewDefinitionFeedClient(c config) *DefinitionFeedClient {
+	return &DefinitionFeedClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `definitionfeed.Hooks(f(g(h())))`.
+func (c *DefinitionFeedClient) Use(hooks ...Hook) {
+	c.hooks.DefinitionFeed = append(c.hooks.DefinitionFeed, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `definitionfeed.Intercept(f(g(h())))`.
+func (c *DefinitionFeedClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DefinitionFeed = append(c.inters.DefinitionFeed, interceptors...)
+}
+
+// Create returns a builder for creating a DefinitionFeed entity.
+func (c *DefinitionFeedClient) Create() *DefinitionFeedCreate {
+	mutation := newDefinitionFeedMutation(c.config, OpCreate)
+	return &DefinitionFeedCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DefinitionFeed entities.
+func (c *DefinitionFeedClient) CreateBulk(builders ...*DefinitionFeedCreate) *DefinitionFeedCreateBulk {
+	return &DefinitionFeedCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DefinitionFeedClient) MapCreateBulk(slice any, setFunc func(*DefinitionFeedCreate, int)) *DefinitionFeedCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DefinitionFeedCreateBulk{err: fmt.Errorf("calling to DefinitionFeedClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DefinitionFeedCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DefinitionFeedCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DefinitionFeed.
+func (c *DefinitionFeedClient) Update() *DefinitionFeedUpdate {
+	mutation := newDefinitionFeedMutation(c.config, OpUpdate)
+	return &DefinitionFeedUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DefinitionFeedClient) UpdateOne(_m *DefinitionFeed) *DefinitionFeedUpdateOne {
+	mutation := newDefinitionFeedMutation(c.config, OpUpdateOne, withDefinitionFeed(_m))
+	return &DefinitionFeedUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DefinitionFeedClient) UpdateOneID(id string) *DefinitionFeedUpdateOne {
+	mutation := newDefinitionFeedMutation(c.config, OpUpdateOne, withDefinitionFeedID(id))
+	return &DefinitionFeedUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DefinitionFeed.
+func (c *DefinitionFeedClient) Delete() *DefinitionFeedDelete {
+	mutation := newDefinitionFeedMutation(c.config, OpDelete)
+	return &DefinitionFeedDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DefinitionFeedClient) DeleteOne(_m *DefinitionFeed) *DefinitionFeedDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DefinitionFeedClient) DeleteOneID(id string) *DefinitionFeedDeleteOne {
+	builder := c.Delete().Where(definitionfeed.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DefinitionFeedDeleteOne{builder}
+}
+
+// Query returns a query builder for DefinitionFeed.
+func (c *DefinitionFeedClient) Query() *DefinitionFeedQuery {
+	return &DefinitionFeedQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDefinitionFeed},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DefinitionFeed entity by its id.
+func (c *DefinitionFeedClient) Get(ctx context.Context, id string) (*DefinitionFeed, error) {
+	return c.Query().Where(definitionfeed.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DefinitionFeedClient) GetX(ctx context.Context, id string) *DefinitionFeed {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryActiveSet queries the active_set edge of a DefinitionFeed.
+func (c *DefinitionFeedClient) QueryActiveSet(_m *DefinitionFeed) *DefinitionSetQuery {
+	query := (&DefinitionSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(definitionfeed.Table, definitionfeed.FieldID, id),
+			sqlgraph.To(definitionset.Table, definitionset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, definitionfeed.ActiveSetTable, definitionfeed.ActiveSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DefinitionFeedClient) Hooks() []Hook {
+	return c.hooks.DefinitionFeed
+}
+
+// Interceptors returns the client interceptors.
+func (c *DefinitionFeedClient) Interceptors() []Interceptor {
+	return c.inters.DefinitionFeed
+}
+
+func (c *DefinitionFeedClient) mutate(ctx context.Context, m *DefinitionFeedMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DefinitionFeedCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DefinitionFeedUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DefinitionFeedUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DefinitionFeedDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DefinitionFeed mutation op: %q", m.Op())
+	}
+}
+
+// DefinitionSetClient is a client for the DefinitionSet schema.
+type DefinitionSetClient struct {
+	config
+}
+
+// NewDefinitionSetClient returns a client for the DefinitionSet from the given config.
+func NewDefinitionSetClient(c config) *DefinitionSetClient {
+	return &DefinitionSetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `definitionset.Hooks(f(g(h())))`.
+func (c *DefinitionSetClient) Use(hooks ...Hook) {
+	c.hooks.DefinitionSet = append(c.hooks.DefinitionSet, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `definitionset.Intercept(f(g(h())))`.
+func (c *DefinitionSetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DefinitionSet = append(c.inters.DefinitionSet, interceptors...)
+}
+
+// Create returns a builder for creating a DefinitionSet entity.
+func (c *DefinitionSetClient) Create() *DefinitionSetCreate {
+	mutation := newDefinitionSetMutation(c.config, OpCreate)
+	return &DefinitionSetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DefinitionSet entities.
+func (c *DefinitionSetClient) CreateBulk(builders ...*DefinitionSetCreate) *DefinitionSetCreateBulk {
+	return &DefinitionSetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DefinitionSetClient) MapCreateBulk(slice any, setFunc func(*DefinitionSetCreate, int)) *DefinitionSetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DefinitionSetCreateBulk{err: fmt.Errorf("calling to DefinitionSetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DefinitionSetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DefinitionSetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DefinitionSet.
+func (c *DefinitionSetClient) Update() *DefinitionSetUpdate {
+	mutation := newDefinitionSetMutation(c.config, OpUpdate)
+	return &DefinitionSetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DefinitionSetClient) UpdateOne(_m *DefinitionSet) *DefinitionSetUpdateOne {
+	mutation := newDefinitionSetMutation(c.config, OpUpdateOne, withDefinitionSet(_m))
+	return &DefinitionSetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DefinitionSetClient) UpdateOneID(id int64) *DefinitionSetUpdateOne {
+	mutation := newDefinitionSetMutation(c.config, OpUpdateOne, withDefinitionSetID(id))
+	return &DefinitionSetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DefinitionSet.
+func (c *DefinitionSetClient) Delete() *DefinitionSetDelete {
+	mutation := newDefinitionSetMutation(c.config, OpDelete)
+	return &DefinitionSetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DefinitionSetClient) DeleteOne(_m *DefinitionSet) *DefinitionSetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DefinitionSetClient) DeleteOneID(id int64) *DefinitionSetDeleteOne {
+	builder := c.Delete().Where(definitionset.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DefinitionSetDeleteOne{builder}
+}
+
+// Query returns a query builder for DefinitionSet.
+func (c *DefinitionSetClient) Query() *DefinitionSetQuery {
+	return &DefinitionSetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDefinitionSet},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DefinitionSet entity by its id.
+func (c *DefinitionSetClient) Get(ctx context.Context, id int64) (*DefinitionSet, error) {
+	return c.Query().Where(definitionset.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DefinitionSetClient) GetX(ctx context.Context, id int64) *DefinitionSet {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDefinitions queries the definitions edge of a DefinitionSet.
+func (c *DefinitionSetClient) QueryDefinitions(_m *DefinitionSet) *DefinitionQuery {
+	query := (&DefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(definitionset.Table, definitionset.FieldID, id),
+			sqlgraph.To(definition.Table, definition.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, definitionset.DefinitionsTable, definitionset.DefinitionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DefinitionSetClient) Hooks() []Hook {
+	return c.hooks.DefinitionSet
+}
+
+// Interceptors returns the client interceptors.
+func (c *DefinitionSetClient) Interceptors() []Interceptor {
+	return c.inters.DefinitionSet
+}
+
+func (c *DefinitionSetClient) mutate(ctx context.Context, m *DefinitionSetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DefinitionSetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DefinitionSetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DefinitionSetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DefinitionSetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DefinitionSet mutation op: %q", m.Op())
 	}
 }
 
@@ -14402,41 +14875,42 @@ type (
 	hooks struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
 		CatalogExtraFile, CatalogFile, CatalogFileLink, Credential, CustomFormat,
-		CustomFormatCondition, DelayProfile, DelaySlot, DeviceCredential, Download,
-		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet, DelayProfile,
+		DelaySlot, DeviceCredential, Download, Edition, EgressProxy, Entity,
+		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
+		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
+		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
+		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
+		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
+		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, Operation, PairingSecret,
+		PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile,
+		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
 		CatalogExtraFile, CatalogFile, CatalogFileLink, Credential, CustomFormat,
-		CustomFormatCondition, DelayProfile, DelaySlot, DeviceCredential, Download,
-		Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings, Event,
-		ExternalID, ExtraFile, Follow, GrabDecision, GrabSlot, HealthIssue,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSchedule,
-		IndexerSearch, IndexerState, IndexerUsage, Item, ItemSlot, Lease, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaFile, Movie, NamingScheme, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		Operation, PairingSecret, PcdDatabase, PcdEntity, PcdPatch, PendingGrab,
-		ProfileScore, QualityProfile, QualitySize, ReleaseDecision, RequestChild,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, Search,
-		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
-		SolverClearance, Subject, Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget,
-		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
-		TotpSecret, Track, UnmappedFile, User, UserRequest,
-		WatcherNode []ent.Interceptor
+		CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet, DelayProfile,
+		DelaySlot, DeviceCredential, Download, Edition, EgressProxy, Entity,
+		EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
+		GrabDecision, GrabSlot, HealthIssue, IdentitySettings, Indexer,
+		IndexerDiscoveredRelease, IndexerSchedule, IndexerSearch, IndexerState,
+		IndexerUsage, Item, ItemSlot, Lease, LibraryGroup, LibraryGroupMember,
+		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MediaFile, Movie,
+		NamingScheme, NotificationDelivery, NotificationJobFailure,
+		NotificationSubscription, NotificationTarget, Operation, PairingSecret,
+		PcdDatabase, PcdEntity, PcdPatch, PendingGrab, ProfileScore, QualityProfile,
+		QualitySize, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 
