@@ -771,7 +771,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	settings, err := readTorrentSettings(ctx, app.store.Catalog)
+	policies, simulate, err := loadDownloadPolicies(ctx, app.store.Catalog)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -789,8 +789,16 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 		if row.HeldClientID != "" {
 			body["heldClientId"] = row.HeldClientID
 		}
-		if torrent := torrentBody(row, settings); torrent != nil {
+		if torrent := torrentBody(row, policies); torrent != nil {
 			body["torrent"] = torrent
+		}
+		// Running policy clocks with their thresholds (DLD-061).
+		subject := nzbfastPolicySubject("movie")
+		if row.TorrentTarget != "" {
+			subject = policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, clientID: policyClientTorrent, mediaKind: "movie"}
+		}
+		if clocks := runningPolicyClocks(row, policies, simulate, subject); len(clocks) > 0 {
+			body["policyClocks"] = clocks
 		}
 		bodies = append(bodies, body)
 	}

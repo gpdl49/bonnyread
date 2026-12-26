@@ -132,6 +132,9 @@ type Download struct {
 	Tags      []string
 	MediaKind string
 	Size      int64
+	// Rates is true when the client reports download rate and ETA; the
+	// slow_speed and slow_eta conditions need them.
+	Rates bool
 }
 
 // Public reports known public privacy.
@@ -216,6 +219,9 @@ func Select(policies []Policy, d Download, caps dlclient.Caps, completion float6
 	out := Selection{}
 	for _, p := range policies {
 		if !p.Enabled || !p.Condition.Applies(caps, d.Blackhole) || !p.Scope.Matches(d, completion) {
+			continue
+		}
+		if (p.Condition == SlowSpeed || p.Condition == SlowETA) && !d.Rates {
 			continue
 		}
 		if current, ok := out[p.Condition]; ok && current.Priority >= p.Priority {

@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
@@ -73,17 +73,6 @@ func seedPoll(settings *ent.TorrentClient) time.Duration {
 	return time.Duration(settings.SeedPollSeconds) * time.Second
 }
 
-func stallThreshold(settings *ent.TorrentClient, private *bool) time.Duration {
-	if settings == nil {
-		return 0
-	}
-	// Unknown privacy is treated as private: the longer threshold.
-	if private != nil && !*private {
-		return time.Duration(settings.StallPublicSeconds) * time.Second
-	}
-	return time.Duration(settings.StallPrivateSeconds) * time.Second
-}
-
 func knownPublic(private *bool) bool { return private != nil && !*private }
 
 // mergePrivate applies DLD-012: once private, never public again.
@@ -108,9 +97,10 @@ func observationOf(t dlclient.Observation) *model.TorrentObservation {
 	return observed
 }
 
-// observeTorrent polls a submitted torrent. It updates the no-progress
-// clock in its own fenced write, then records the phase observation. A
-// stalled, errored or missing-files torrent fails (DLD-052, DLD-055).
+// observeTorrent polls a submitted torrent. The policy engine updates the
+// condition clocks in its own fenced write (DLD-051), then the phase
+// observation is recorded. A torrent a policy fails, or that the client
+// reports errored or missing files, fails (DLD-052, DLD-055, DLD-057).
 func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, client torrentDownloadClient) error {
 	known := row.ClientID
 	if known == "" {
@@ -129,66 +119,15 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	if match == nil || ambiguous {
 		return work.recordObservation(ctx, row, observation)
 	}
-	settings, err := readTorrentSettings(ctx, work.app.store.Catalog)
+	row, failure, err := work.applyDownloadPolicy(ctx, row, torrentPolicySubject(client.adapter, "movie"), match)
 	if err != nil {
 		return err
 	}
-	row, err = work.recordTorrentClock(ctx, row, *match, observation.Phase == "downloading")
-	if err != nil {
-		return err
-	}
-	limit := stallThreshold(settings, row.Private)
-	if observation.Phase == "downloading" && limit > 0 && time.Duration(row.NoProgressSeconds)*time.Second >= limit {
-		observation.Phase, observation.Detail = "failed", "no_progress"
-		series.DownloadPolicyFired("no_progress", "fail")
+	// A policy fails a download only while its phase holds (DLD-042).
+	if failure != nil && observation.Phase == string(row.Phase) {
+		observation.Phase, observation.Detail = "failed", failure.detail()
 	}
 	return work.recordObservation(ctx, row, observation)
-}
-
-// recordTorrentClock persists the latest observation, privacy and the
-// no-progress clock without a new row version: they are observation state,
-// not a phase change.
-func (work attempt) recordTorrentClock(ctx context.Context, row *ent.Download, observed dlclient.Observation, downloading bool) (*ent.Download, error) {
-	now := time.Now().UTC()
-	clock := seeding.Clock{NoProgressSeconds: row.NoProgressSeconds, MarkBytes: row.ProgressMarkBytes}
-	if downloading {
-		var elapsed time.Duration
-		if row.ObservedAt != nil {
-			elapsed = now.Sub(*row.ObservedAt)
-		}
-		clock = seeding.Advance(clock, observed.Active(), observed.Downloaded, elapsed, observationDelay)
-	}
-	var updated *ent.Download
-	err := work.app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
-			return err
-		}
-		update := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version)).
-			SetObservedAt(now).SetTorrentObservation(observationOf(observed)).
-			SetNoProgressSeconds(clock.NoProgressSeconds).SetProgressMarkBytes(clock.MarkBytes)
-		if private := mergePrivate(row.Private, observed.Private); private != nil {
-			update.SetPrivate(*private)
-		}
-		if row.Retention == download.RetentionNone {
-			update.SetRetention(download.RetentionActive)
-		}
-		var err error
-		updated, err = update.Save(ctx)
-		return err
-	})
-	if err == nil {
-		// Progress is observation state: peers and streams learn it
-		// ephemerally, never through the change log (PLT-071).
-		observation := observationOf(observed)
-		if perr := work.app.store.PublishEphemeral(ctx, "activity", downloadProgressKind, map[string]any{
-			"type": downloadProgressKind, "resource": "download", "id": row.ID, "observedAt": now,
-			"state": observation.State, "progress": observation.Progress, "ratio": observation.Ratio,
-			"seeds": observation.Seeds, "peers": observation.Peers,
-		}); perr != nil {
-			slog.DebugContext(ctx, "Could not publish download progress", "download", row.ID, "error", perr)
-		}
-	}
-	return updated, err
 }
 
 // torrentFailed is the torrent part of the failure handler (DLD-089). It
@@ -203,8 +142,15 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 	if err != nil {
 		return err
 	}
-	if err := blocklistRelease(ctx, tx, row, reason, blocklist.ProtocolTorrent, knownPublic(row.Private), now); err != nil {
+	// A policy fail carries its own options (DLD-057, DLD-089).
+	options, fromPolicy, err := policyFailOptions(ctx, tx, row.ID, reason)
+	if err != nil {
 		return err
+	}
+	if !fromPolicy || options.Blocklist {
+		if err := blocklistRelease(ctx, tx, row, reason, blocklist.ProtocolTorrent, knownPublic(row.Private), now); err != nil {
+			return err
+		}
 	}
 	update := tx.Catalog.Download.UpdateOneID(row.ID).SetFailedAt(now)
 	if row.TorrentTarget == "" {
@@ -219,6 +165,10 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 		switch {
 		case reason == "missing_files":
 			update.SetRemoval(download.RemovalRemove).SetRetentionDetail(retentionFailureRemoval)
+		case fromPolicy && removalFor(options.ClientDisposition) != nil:
+			update.SetRemoval(*removalFor(options.ClientDisposition)).SetRetentionDetail(retentionFailureRemoval)
+		case fromPolicy:
+			update.SetRetentionDetail(retentionKeptFailure)
 		case knownPublic(row.Private):
 			update.SetRemoval(download.RemovalRemoveData).SetRetentionDetail(retentionFailureRemoval)
 		default:
@@ -234,7 +184,7 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 		}
 	}
 	// Interactive grabs do not redownload by default (DLD-089 step 4).
-	if work.job.Args.Requester != "" {
+	if work.job.Args.Requester != "" || (fromPolicy && !options.Search) {
 		return nil
 	}
 	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
@@ -537,8 +487,8 @@ func (app *App) registerTorrentSeeding(register func(string, time.Duration, func
 
 // torrentBody is the queue and activity view of a torrent Download
 // (DLD-061): seeding progress against the obligation and the no-progress
-// clock with the threshold that would fail it.
-func torrentBody(row *ent.Download, settings *ent.TorrentClient) map[string]any {
+// clock with the threshold of the policy that would fire.
+func torrentBody(row *ent.Download, policies []policy.Policy) map[string]any {
 	if row.SeedObligation == nil && row.TorrentTarget == "" {
 		return nil
 	}
@@ -556,8 +506,9 @@ func torrentBody(row *ent.Download, settings *ent.TorrentClient) map[string]any 
 		body["observedAt"] = row.ObservedAt.UTC()
 	}
 	if row.Phase == download.PhaseDownloading {
-		if limit := stallThreshold(settings, row.Private); limit > 0 {
-			body["stallAfterSeconds"] = int64(limit / time.Second)
+		d, completion := policyDownload(row, policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true}}, nil)
+		if stall, ok := policy.Select(policies, d, dlclient.Caps{Protocol: dlclient.Torrent, Progress: true}, completion)[policy.NoProgress]; ok {
+			body["stallAfterSeconds"] = stall.AfterSeconds
 		}
 	}
 	var observed model.TorrentObservation

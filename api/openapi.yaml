@@ -18387,6 +18387,7 @@ components:
             - download.extraction_failed
             - irc.disconnected
             - subtitle.downloaded
+            - download.attention
             - request.fulfilment_failed
             - issue.created
             - issue.commented
@@ -18414,6 +18415,7 @@ components:
             - NotificationEventExtractionFailed
             - NotificationEventIRCDisconnected
             - NotificationEventSubtitleDownloaded
+            - NotificationEventDownloadAttention
             - NotificationEventRequestFulfilmentFailed
             - NotificationEventIssueCreated
             - NotificationEventIssueCommented
@@ -18523,6 +18525,9 @@ components:
           type: string
         reason:
           type: string
+        condition:
+          type: string
+          description: The policy condition of download.attention (DLD-057).
         targets:
           type: array
           items:

@@ -98,6 +98,39 @@ A download needs manual intervention.
 
 Default subject: `Download needs attention: {{data.releaseTitle}}`
 
+## `download.attention`
+
+A download policy condition needs attention.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Download data. |
+| `data.downloadId` | string | Download ID. |
+| `data.releaseTitle` | string | Release title as grabbed. |
+| `data.targets` | list | Items and slots the download feeds. |
+| `data.targets[].itemId` | string | Item ID. |
+| `data.targets[].slot` | string | Slot name. |
+| `data.actions` | list | Manual actions offered for the download. |
+| `data.condition` | string | The download policy condition that holds (DLD-057). |
+
+Default subject: `Download condition: {{data.condition}}: {{data.releaseTitle}}`
+
 ## `file.imported`
 
 A media file was imported.

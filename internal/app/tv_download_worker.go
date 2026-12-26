@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -127,6 +128,13 @@ func (work attempt) submitTV(ctx context.Context, row *ent.Download, client tvDo
 		}
 		return retry("nzb_fetch_unavailable", delay)
 	}
+	reason, err := work.contentCheck(ctx, row, "tv", nzbFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: reason}, "", 0)
+	}
 
 	if row, err = work.claimTVIntent(ctx, row); err != nil {
 		return err
@@ -193,6 +201,16 @@ func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvO
 			phase = download.PhaseSubmissionUnknown
 		}
 		return work.recordTV(ctx, row, store.TVObservation{Phase: phase, Detail: "client_observation_unavailable"}, tvObserveAction, observationDelay)
+	}
+	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
+		updated, failure, err := work.applyDownloadPolicy(ctx, row, nzbfastPolicySubject("tv"), nil)
+		if err != nil {
+			return err
+		}
+		row = updated
+		if failure != nil && found.Phase == string(row.Phase) {
+			found.Phase, found.Detail = string(download.PhaseFailed), failure.detail()
+		}
 	}
 	return work.recordTVClient(ctx, row, found)
 }
@@ -276,6 +294,11 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.Download
 		if row.Phase != updated.Phase {
 			if err := notifyTVObservation(ctx, tx, updated, work.job.Args.Requester); err != nil {
 				return err
+			}
+			if updated.Phase == download.PhaseFailed {
+				if err := work.tvPolicyFailed(ctx, tx, updated); err != nil {
+					return err
+				}
 			}
 		}
 	}

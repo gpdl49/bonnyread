@@ -75,6 +75,13 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 			}
 			return retry("torrent_fetch_unavailable", delay)
 		}
+		reason, err := work.contentCheck(ctx, row, "tv", torrentFiles(data), connection.adapter.Caps())
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: reason}, "", 0)
+		}
 	}
 	if row, err = work.claimTVIntent(ctx, row); err != nil {
 		return err
@@ -91,8 +98,8 @@ func (work attempt) downloadTVTorrent(ctx context.Context, row *ent.Download) er
 	}
 }
 
-// observeTVTorrent observes a submitted TV torrent, runs its no-progress
-// clock (DLD-051, DLD-052) and records the phase observation.
+// observeTVTorrent observes a submitted TV torrent, runs the policy engine
+// (DLD-051–DLD-057) and records the phase observation.
 func (work attempt) observeTVTorrent(ctx context.Context, row *ent.Download, adapter dlclient.TorrentAdapter) error {
 	known := row.ClientID
 	found, err := adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(known), Marker: row.ID})
@@ -105,16 +112,13 @@ func (work attempt) observeTVTorrent(ctx context.Context, row *ent.Download, ada
 	}
 	observation := torrentObservation(found, row.ID, known)
 	if match, ambiguous := found.Match(dlclient.ClientRef(known), row.ID); match != nil && !ambiguous {
-		settings, err := readTorrentSettings(ctx, work.app.store.Catalog)
+		updated, failure, err := work.applyDownloadPolicy(ctx, row, torrentPolicySubject(adapter, "tv"), match)
 		if err != nil {
 			return err
 		}
-		if row, err = work.recordTorrentClock(ctx, row, *match, observation.Phase == "downloading"); err != nil {
-			return err
-		}
-		limit := stallThreshold(settings, row.Private)
-		if observation.Phase == "downloading" && limit > 0 && time.Duration(row.NoProgressSeconds)*time.Second >= limit {
-			observation.Phase, observation.Detail = "failed", "no_progress"
+		row = updated
+		if failure != nil && observation.Phase == string(row.Phase) {
+			observation.Phase, observation.Detail = "failed", failure.detail()
 		}
 	}
 	return work.recordTVClient(ctx, row, observation)
