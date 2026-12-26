@@ -14846,6 +14846,9 @@ components:
             - health.restored
             - job.failed
             - plugin.disabled
+            - profile.update_blocked
+            - profile.publish_failed
+            - profile.conflict_pending
             - request.fulfilment_failed
           x-enum-varnames:
             - NotificationEventGrabbed
@@ -14857,6 +14860,9 @@ components:
             - NotificationEventHealthRestored
             - NotificationEventJobFailed
             - NotificationEventPluginDisabled
+            - NotificationEventProfileUpdateBlocked
+            - NotificationEventProfilePublishFailed
+            - NotificationEventProfileConflictPending
             - NotificationEventRequestFulfilmentFailed
         version:
           type: string
@@ -14938,6 +14944,7 @@ components:
             - $ref: '#/components/schemas/NotificationHealthData'
             - $ref: '#/components/schemas/NotificationJobData'
             - $ref: '#/components/schemas/NotificationPluginData'
+            - $ref: '#/components/schemas/NotificationProfileData'
             - $ref: '#/components/schemas/NotificationTestData'
     NotificationDownloadData:
       type: object
@@ -15089,6 +15096,42 @@ components:
         reason:
           type: string
           description: Why the plug-in was disabled. auto marks PLT-151 auto-disable.
+    NotificationProfileData:
+      type: object
+      description: 'Data of the profile.* events (PRF-109). It holds names and codes, never error text: the profile database''s events have the detail.'
+      required:
+        - databaseId
+        - databaseName
+      properties:
+        databaseId:
+          type: string
+        databaseName:
+          type: string
+        commit:
+          type: string
+          description: The upstream commit concerned, when known.
+        reason:
+          type: string
+          description: update_blocked only. incompatible when the manifest or schema is unsupported, operation_failed when an op file fails.
+        file:
+          type: string
+          description: update_blocked only. The failing op file.
+        stage:
+          type: string
+          description: publish_failed only. check, fetch, pull, plan, verify or push.
+        outcome:
+          type: string
+          description: publish_failed only. failed, stale or unknown; unknown means the push may have landed.
+        conflicts:
+          type: integer
+          description: conflict_pending only. Changes the pull newly left pending.
+        entityId:
+          type: string
+          description: conflict_pending only. Set when every new conflict is on one entity.
+        entityKind:
+          type: string
+        entityName:
+          type: string
     NotificationTestData:
       type: object
       maxProperties: 0

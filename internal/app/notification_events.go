@@ -60,6 +60,10 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if source.Subject.Kind == httpapi.KindTV {
 		return tvNotificationAudience(ctx, catalog, principal, kind, source)
 	}
+	if source.Subject.Kind == profileDatabaseSubject {
+		// Profile permissions are not scoped to libraries or owners.
+		return principal.Can(kind.Permission), nil
+	}
 	if source.Subject.Kind == "request" {
 		return app.requestAudience(ctx, catalog, principal, source.Subject.ID)
 	}

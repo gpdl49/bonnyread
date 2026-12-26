@@ -84,7 +84,8 @@ func (app *App) publishProfileDatabase(ctx context.Context, args pcdPublishArgs)
 		stdmaps.Copy(detail, extra)
 		slog.ErrorContext(ctx, "profile database publish did not land", "database", args.DatabaseID, "stage", stage,
 			"outcome", outcome, "error", safeGitError(cause))
-		if err := app.store.RecordPcdPublishFailure(ctx, args.DatabaseID, detail); err != nil && !ent.IsNotFound(err) {
+		if err := app.store.RecordPcdPublishFailure(ctx, args.DatabaseID, detail,
+			notifyPublishFailed(args.ActorID, stage, string(outcome))); err != nil && !ent.IsNotFound(err) {
 			return pcdPublishOutcome{Outcome: outcome}, err
 		}
 		return pcdPublishOutcome{Outcome: outcome}, nil
@@ -338,8 +339,11 @@ func (app *App) PublishProfileDatabaseRepository(ctx context.Context, id int64, 
 	result := pcd.Push(ctx, pcd.PushRequest{Remote: remote, Branch: branch, Files: files,
 		Message: "Publish " + input.Name, Author: author, When: time.Now().UTC()})
 	if !result.Outcome.Landed() {
-		_ = app.store.RecordPcdPublishFailure(ctx, id, map[string]any{"stage": "push", "outcome": string(result.Outcome),
-			"error": safeGitError(result.Err), "commit": result.Commit})
+		if err := app.store.RecordPcdPublishFailure(context.WithoutCancel(ctx), id, map[string]any{"stage": "push", "outcome": string(result.Outcome),
+			"error": safeGitError(result.Err), "commit": result.Commit},
+			notifyPublishFailed(httpapi.RequestMetaFrom(ctx).Principal.UserID, "push", string(result.Outcome))); err != nil {
+			slog.ErrorContext(ctx, "the publish failure was not recorded", "database", id, "error", err)
+		}
 		switch {
 		case errors.Is(result.Err, pcd.ErrRemoteNotEmpty):
 			return gen.ProfileDatabase{}, problem(http.StatusConflict, "repository_not_empty", "The repository already has commits. Publish to an empty repository.")

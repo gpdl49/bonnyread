@@ -7,6 +7,9 @@ import "sync/atomic"
 type Hooks struct {
 	// MatchTimeout runs after each match that hits MatchTimeout.
 	MatchTimeout func()
+	// CustomFormatMatchTimeout runs instead of MatchTimeout for a
+	// custom-format condition match (PRF-102).
+	CustomFormatMatchTimeout func()
 	// CardigannMatchTimeout observes timed-out replacements from Cardigann.
 	CardigannMatchTimeout func()
 	// PatternSlow runs the first time a compiled pattern times out (EVL-048).
@@ -21,7 +24,15 @@ var hooks atomic.Pointer[Hooks]
 // patterns are matching.
 func SetHooks(h *Hooks) { hooks.Store(h) }
 
-func noteMatchTimeout(r *Regex, cardigann bool) {
+type timeoutSource int
+
+const (
+	sourceRegex timeoutSource = iota
+	sourceCustomFormat
+	sourceCardigann
+)
+
+func noteMatchTimeout(r *Regex, source timeoutSource) {
 	h := hooks.Load()
 	first := r.timeouts.Add(1) == 1
 	if h == nil {
@@ -30,12 +41,15 @@ func noteMatchTimeout(r *Regex, cardigann bool) {
 	if first && h.PatternSlow != nil {
 		h.PatternSlow()
 	}
-	if cardigann {
-		if h.CardigannMatchTimeout != nil {
-			h.CardigannMatchTimeout()
-		}
-	} else if h.MatchTimeout != nil {
-		h.MatchTimeout()
+	count := h.MatchTimeout
+	switch source {
+	case sourceCustomFormat:
+		count = h.CustomFormatMatchTimeout
+	case sourceCardigann:
+		count = h.CardigannMatchTimeout
+	}
+	if count != nil {
+		count()
 	}
 }
 

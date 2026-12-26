@@ -30,9 +30,10 @@ func registerRegexMetrics(registry *prometheus.Registry) {
 	// Pre-create the series so it is exported at zero.
 	timeoutCounter := timeouts.WithLabelValues(regexSource)
 	dotnetregex.SetHooks(&dotnetregex.Hooks{
-		MatchTimeout:          timeoutCounter.Inc,
-		CardigannMatchTimeout: timeouts.WithLabelValues("cardigann").Inc,
-		PatternSlow:           slow.Inc,
-		CacheEvict:            evictions.Inc,
+		MatchTimeout:             timeoutCounter.Inc,
+		CustomFormatMatchTimeout: timeouts.WithLabelValues("custom_format").Inc,
+		CardigannMatchTimeout:    timeouts.WithLabelValues("cardigann").Inc,
+		PatternSlow:              slow.Inc,
+		CacheEvict:               evictions.Inc,
 	})
 }

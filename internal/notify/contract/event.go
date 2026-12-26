@@ -24,6 +24,10 @@ const (
 	PluginDisabled    = "plugin.disabled"
 	Test              = "notification.test"
 
+	ProfileUpdateBlocked   = "profile.update_blocked"
+	ProfilePublishFailed   = "profile.publish_failed"
+	ProfileConflictPending = "profile.conflict_pending"
+
 	RequestFulfilmentFailed = "request.fulfilment_failed"
 )
 
@@ -45,6 +49,9 @@ var Types = []EventType{
 	{HealthRestored, "A health issue resolved.", "NotificationHealthData", "system:read:health", true},
 	{JobFailed, "A workflow job exhausted its attempts.", "NotificationJobData", "system:read:jobs", true},
 	{PluginDisabled, "A plug-in was disabled after repeated failures.", "NotificationPluginData", "system:read:health", true},
+	{ProfileUpdateBlocked, "A profile database update is blocked; the previous version stays in effect.", "NotificationProfileData", "profile:read", false},
+	{ProfilePublishFailed, "Publishing profile drafts failed, or its outcome is unknown.", "NotificationProfileData", "profile:read", false},
+	{ProfileConflictPending, "A profile database pull left local changes in conflict.", "NotificationProfileData", "profile:read", false},
 }
 
 // staged types belong to the request contract. The server lists them with

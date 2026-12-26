@@ -133,24 +133,34 @@ type Span struct {
 // Match reports whether the pattern matches the text and where. A timeout
 // returns ErrTimeout and increments the pattern's counter.
 func (r *Regex) Match(text *Text) (Span, bool, error) {
+	return r.match(text, sourceRegex)
+}
+
+// MatchCustomFormat is Match for a custom-format condition, whose timeouts
+// are counted under their own source (PRF-102).
+func (r *Regex) MatchCustomFormat(text *Text) (Span, bool, error) {
+	return r.match(text, sourceCustomFormat)
+}
+
+func (r *Regex) match(text *Text, source timeoutSource) (Span, bool, error) {
 	text.prepare()
 	if r.literal != "" && !strings.Contains(text.folded, r.literal) {
 		return Span{}, false, nil
 	}
-	return r.run(text)
+	return r.run(text, source)
 }
 
 // MatchUnfiltered skips the prefilter. Tests use it to prove the prefilter
 // never changes a result.
 func (r *Regex) MatchUnfiltered(text *Text) (Span, bool, error) {
 	text.prepare()
-	return r.run(text)
+	return r.run(text, sourceRegex)
 }
 
-func (r *Regex) run(text *Text) (Span, bool, error) {
+func (r *Regex) run(text *Text, source timeoutSource) (Span, bool, error) {
 	match, err := r.re.FindRunesMatch(text.runes)
 	if err != nil {
-		noteMatchTimeout(r, false)
+		noteMatchTimeout(r, source)
 		return Span{}, false, fmt.Errorf("%w after %v", ErrTimeout, MatchTimeout)
 	}
 	if match == nil {

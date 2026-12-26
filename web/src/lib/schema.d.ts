@@ -6795,7 +6795,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -6826,7 +6826,7 @@ export interface components {
                 id: string;
                 slot?: string;
             };
-            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationTestData"];
+            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationTestData"];
         };
         NotificationDownloadData: {
             /** Format: uuid */
@@ -6885,6 +6885,27 @@ export interface components {
             version: string;
             /** @description Why the plug-in was disabled. auto marks PLT-151 auto-disable. */
             reason: string;
+        };
+        /** @description Data of the profile.* events (PRF-109). It holds names and codes, never error text: the profile database's events have the detail. */
+        NotificationProfileData: {
+            databaseId: string;
+            databaseName: string;
+            /** @description The upstream commit concerned, when known. */
+            commit?: string;
+            /** @description update_blocked only. incompatible when the manifest or schema is unsupported, operation_failed when an op file fails. */
+            reason?: string;
+            /** @description update_blocked only. The failing op file. */
+            file?: string;
+            /** @description publish_failed only. check, fetch, pull, plan, verify or push. */
+            stage?: string;
+            /** @description publish_failed only. failed, stale or unknown; unknown means the push may have landed. */
+            outcome?: string;
+            /** @description conflict_pending only. Changes the pull newly left pending. */
+            conflicts?: number;
+            /** @description conflict_pending only. Set when every new conflict is on one entity. */
+            entityId?: string;
+            entityKind?: string;
+            entityName?: string;
         };
         NotificationTestData: Record<string, never>;
     };

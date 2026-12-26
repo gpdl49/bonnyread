@@ -77,6 +77,17 @@ type PcdPullApply struct {
 	Notices    []string
 	Tree       PcdTree
 	Dependency *PcdDependencyTree
+	// OnNewConflicts, if set, runs in the apply transaction when the pull
+	// left patches pending that were not pending before (PRF-109).
+	OnNewConflicts func(ctx context.Context, tx *Tx, database *ent.PcdDatabase, conflicts PcdNewConflicts) error
+}
+
+// PcdNewConflicts are the patches one pull newly left pending.
+type PcdNewConflicts struct {
+	Commit string
+	Count  int
+	// Entity is set when every conflict is on one entity.
+	Entity *ent.PcdEntity
 }
 
 // PcdPullResult is the outcome of an applied pull.
@@ -145,6 +156,10 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}
 	stats := &result.Stats
 	stats.Notices = slices.Clone(pull.Notices)
+	pendingBefore, err := tx.pcdPendingPatches(ctx, database.ID)
+	if err != nil {
+		return PcdPullResult{}, err
+	}
 
 	rows, err := tx.Catalog.PcdEntity.Query().Where(pcdentity.DatabaseID(database.ID)).All(ctx)
 	if err != nil {
@@ -346,7 +361,55 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}}); err != nil {
 		return result, err
 	}
+	if pull.OnNewConflicts != nil {
+		conflicts, err := tx.pcdNewConflicts(ctx, database.ID, pendingBefore)
+		if err != nil {
+			return result, err
+		}
+		if conflicts.Count > 0 {
+			conflicts.Commit = pull.Commit
+			if err := pull.OnNewConflicts(ctx, tx, database, conflicts); err != nil {
+				return result, err
+			}
+		}
+	}
 	return result, tx.linkPcdEvents(ctx, database.ID, mark, result.PullID)
+}
+
+func (tx *Tx) pcdPendingPatches(ctx context.Context, databaseID int64) ([]*ent.PcdPatch, error) {
+	return tx.Catalog.PcdPatch.Query().Where(pcdpatch.StateEQ(pcdpatch.StatePending),
+		pcdpatch.HasEntityWith(pcdentity.DatabaseID(databaseID))).All(ctx)
+}
+
+// pcdNewConflicts compares the pending patches with those before a pull. A
+// patch that stays pending, even against a newer upstream value, is not new.
+func (tx *Tx) pcdNewConflicts(ctx context.Context, databaseID int64, before []*ent.PcdPatch) (PcdNewConflicts, error) {
+	after, err := tx.pcdPendingPatches(ctx, databaseID)
+	if err != nil {
+		return PcdNewConflicts{}, err
+	}
+	// Keyed by entity, layer and path: a rewritten patch keeps its identity.
+	key := func(p *ent.PcdPatch) string { return fmt.Sprintf("%d/%s/%s", p.EntityID, p.Layer, p.Path) }
+	known := make(map[string]bool, len(before))
+	for _, p := range before {
+		known[key(p)] = true
+	}
+	var conflicts PcdNewConflicts
+	entities := map[int64]bool{}
+	for _, p := range after {
+		if !known[key(p)] {
+			conflicts.Count++
+			entities[p.EntityID] = true
+		}
+	}
+	if len(entities) == 1 {
+		for id := range entities {
+			if conflicts.Entity, err = tx.Catalog.PcdEntity.Get(ctx, id); err != nil {
+				return PcdNewConflicts{}, err
+			}
+		}
+	}
+	return conflicts, nil
 }
 
 func sortedKeys(docs map[entityKey]PcdPullDoc) []entityKey {
@@ -593,6 +656,10 @@ type PcdPullFailure struct {
 	Target  string
 	File    string
 	Error   string
+	// OnBlocked, if set, runs in the transaction when this failure blocks a
+	// database that the last pull to reach the repository did not leave
+	// blocked (PRF-109).
+	OnBlocked func(ctx context.Context, tx *Tx, database *ent.PcdDatabase) error
 }
 
 // RecordPcdPullFailure writes the pull record and the database health. The
@@ -616,6 +683,17 @@ func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFai
 			SetCheckedAt(time.Now().UTC()).Exec(ctx); err != nil {
 			return err
 		}
+		notify := false
+		if failure.Blocked && failure.OnBlocked != nil {
+			// A fetch failure in between says nothing about compatibility,
+			// so it does not end a blocked spell.
+			last, err := tx.Catalog.PcdPull.Query().Where(pcdpull.DatabaseID(database.ID), pcdpull.StatusNEQ(pcdpull.StatusFailed)).
+				Order(ent.Desc(pcdpull.FieldID)).First(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			notify = last == nil || last.Status != pcdpull.StatusBlocked
+		}
 		id, err = tx.recordPcdPull(ctx, database.ID, database.PinnedCommit, failure.Target, failure.Trigger, status,
 			model.PcdPullStats{File: failure.File, Error: failure.Error}, time.Now().UTC())
 		if err != nil {
@@ -625,7 +703,13 @@ func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFai
 		if failure.File != "" {
 			detail["file"] = failure.File
 		}
-		return tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, PullID: id, Type: pcdevent.TypePullFailed, Detail: detail})
+		if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, PullID: id, Type: pcdevent.TypePullFailed, Detail: detail}); err != nil {
+			return err
+		}
+		if notify {
+			return failure.OnBlocked(ctx, tx, database)
+		}
+		return nil
 	})
 	return id, err
 }

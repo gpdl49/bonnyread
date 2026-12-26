@@ -75,6 +75,21 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "A plug-in was disabled after repeated failures. It receives no calls until an administrator re-enables it.\n\nPlug-in: {{data.pluginId}}\nVersion: {{data.version}}\n" + textFooter,
 		HTML:    htmlPage("Plug-in disabled", `<p>Plug-in {{data.pluginId}} {{data.version}} was disabled after repeated failures. It receives no calls until an administrator re-enables it.</p>`),
 	},
+	contract.ProfileUpdateBlocked: {
+		Subject: "Profile update blocked: {{data.databaseName}}",
+		Text:    "A profile database update is blocked. The previous version stays in effect. Open Bonnyread for details.\n\nDatabase: {{data.databaseName}}\nReason: {{data.reason}}\nFile: {{data.file}}\nCommit: {{data.commit}}\n" + textFooter,
+		HTML:    htmlPage("Profile update blocked", `<p>The update of profile database {{data.databaseName}} is blocked (<code>{{data.reason}}</code>). The previous version stays in effect. Open Bonnyread for details.</p>`),
+	},
+	contract.ProfilePublishFailed: {
+		Subject: "Profile publish failed: {{data.databaseName}}",
+		Text:    "Publishing profile drafts did not succeed. The drafts are kept. If the outcome is unknown, check the repository before publishing again.\n\nDatabase: {{data.databaseName}}\nStage: {{data.stage}}\nOutcome: {{data.outcome}}\n" + textFooter,
+		HTML:    htmlPage("Profile publish failed", `<p>Publishing the drafts of profile database {{data.databaseName}} did not succeed (stage <code>{{data.stage}}</code>, outcome <code>{{data.outcome}}</code>). The drafts are kept.</p>`),
+	},
+	contract.ProfileConflictPending: {
+		Subject: "Profile conflicts to resolve: {{data.databaseName}}",
+		Text:    "A profile database pull left local changes in conflict. Your values stay in effect until you resolve them.\n\nDatabase: {{data.databaseName}}\nConflicts: {{data.conflicts}}\nItem: {{data.entityName}}\n" + textFooter,
+		HTML:    htmlPage("Profile conflicts to resolve", `<p>A pull of profile database {{data.databaseName}} left {{data.conflicts}} local change(s) in conflict. Your values stay in effect until you resolve them.</p>`),
+	},
 	contract.RequestFulfilmentFailed: {
 		Subject: "Request {{subject.id}} cannot be fulfilled",
 		Text:    "An approved request cannot be fulfilled until someone acts. Open Bonnyread for details.\n\nRequest: {{data.requestId}}\nSlot: {{subject.slot}}\nState: {{data.state}}\nReason: {{data.reason}}\n" + textFooter,
@@ -127,6 +142,20 @@ func SyntheticEvent(eventType string, instance contract.Instance, now time.Time)
 		source.Actor = contract.Actor{Type: "system", ID: "plugins"}
 		source.Subject = contract.Subject{Kind: "plugin", ID: "01939d2e-7c1a-7000-8000-000000000002"}
 		data = map[string]any{"id": "01939d2e-7c1a-7000-8000-000000000002", "pluginId": "example.subtitles", "version": "1.3.0", "reason": "auto"}
+	case contract.ProfileUpdateBlocked, contract.ProfilePublishFailed, contract.ProfileConflictPending:
+		source.Actor = contract.Actor{Type: "system", ID: "pcd_sync"}
+		source.Subject = contract.Subject{Kind: "profile_database", ID: "1"}
+		profile := map[string]any{"databaseId": "1", "databaseName": "Dictionarry", "commit": "0123456789abcdef0123456789abcdef01234567"}
+		switch eventType {
+		case contract.ProfileUpdateBlocked:
+			profile["reason"], profile["file"] = "operation_failed", "ops/12.example.sql"
+		case contract.ProfilePublishFailed:
+			source.Actor.ID = "pcd_publish"
+			profile["stage"], profile["outcome"] = "push", "unknown"
+		default:
+			profile["conflicts"], profile["entityId"], profile["entityKind"], profile["entityName"] = 1, "7", "quality_profile", "1080p Quality"
+		}
+		data = profile
 	case contract.RequestFulfilmentFailed:
 		source.Actor = contract.Actor{Type: "system", ID: "request_fulfil"}
 		source.Subject = contract.Subject{Kind: "request", ID: "5", Slot: "tv-hd"}
