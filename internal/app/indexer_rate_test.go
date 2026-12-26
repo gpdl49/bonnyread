@@ -66,3 +66,131 @@ func TestIndexerRateBudgetsKeepUsageAndPrune(t *testing.T) {
 		}
 	})
 }
+
+// TestIndexerBudgetClasses checks ACQ-066 and ACQ-068 with the OPN-004
+// defaults: an interactive reserve of 25 %, backlog capped at half of what
+// the reserves leave, Budget.Available per class, and the rate key going
+// with a deleted indexer.
+func TestIndexerBudgetClasses(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx := t.Context()
+		app := &App{store: openPlatformStore(t, ctx, t.TempDir(), database)}
+		row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Classes fixture", Driver: "newznab",
+			BaseUrl: "http://127.0.0.1:1", Limits: &gen.IndexerLimits{QueryLimit: 8, QueryWindow: "hour", GrabLimit: 2, GrabWindow: "day"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := row.Id.String()
+		indexer := app.store.Catalog.Indexer.GetX(ctx, id)
+		available := func(class string) int {
+			t.Helper()
+			n, _, err := app.IndexerBudget(ctx, id, class)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		for class, want := range map[string]int{"interactive": 8, "automatic": 6, "backlog": 3, "grab": 2} {
+			if got := available(class); got != want {
+				t.Errorf("%s available %d, want %d", class, got, want)
+			}
+		}
+		for range 3 {
+			if _, err := app.reserveIndexerRequest(ctx, indexer, "backlog"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err = app.reserveIndexerRequest(ctx, indexer, "backlog")
+		var denied *acquisition.RequestError
+		if !errors.As(err, &denied) || denied.Class != "budget_denied" || denied.RetryAt.IsZero() {
+			t.Fatalf("backlog beyond its share = %v", err)
+		}
+		if n, reset, _ := app.IndexerBudget(ctx, id, "backlog"); n != 0 || reset.IsZero() {
+			t.Fatalf("backlog budget %d, reset %v", n, reset)
+		}
+		for range 3 {
+			if _, err := app.reserveIndexerRequest(ctx, indexer, "automatic"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Automatic work has used everything but the interactive reserve.
+		if got := available("automatic"); got != 0 {
+			t.Fatalf("automatic left %d", got)
+		}
+		if got := available("interactive"); got != 2 {
+			t.Fatalf("interactive left %d, want the reserve of 2", got)
+		}
+		// Grabs ignore the query reserves.
+		for range 2 {
+			if _, err := app.reserveIndexerRequest(ctx, indexer, "grab"); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if err := app.DeleteIndexer(ctx, id, indexerETag(app.store.Catalog.Indexer.GetX(ctx, id))); err != nil {
+			t.Fatal(err)
+		}
+		for _, table := range []string{"rate_limit_key", "rate_limit_usage"} {
+			var n int
+			if err := app.store.State.DB.QueryRowContext(ctx, store.Bind(app.store.IsPostgres(),
+				"SELECT count(*) FROM "+table+" WHERE key = ?"), indexerRateKey(id)).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n != 0 {
+				t.Errorf("%s keeps %d rows of the deleted indexer", table, n)
+			}
+		}
+	})
+}
+
+// TestIndexerIRCStretchesRSS checks the ACQ-095 hook: while the IRC facet is
+// ok the RSS interval is ×4, and leaving ok restores it and enqueues a
+// catch-up poll at high priority. A restart keeps the stretched interval.
+func TestIndexerIRCStretchesRSS(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		ctx := t.Context()
+		config := rootFolderTestConfig(t, false)
+		config.Database = database
+		app := openTestApp(t, config)
+		enabled := true
+		row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "IRC fixture", Driver: "newznab",
+			BaseUrl: "http://127.0.0.1:1", EnableRss: &enabled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := row.Id.String()
+		spec := func() string {
+			t.Helper()
+			return app.store.Catalog.Schedule.GetX(ctx, rssScheduleKey(id)).Spec
+		}
+		base := spec()
+		if err := app.SetIndexerIRCHealth(ctx, id, true); err != nil {
+			t.Fatal(err)
+		}
+		stretched := spec()
+		if stretched == base {
+			t.Fatalf("RSS interval %s not stretched while IRC is ok", stretched)
+		}
+		// Boot re-syncs every indexer's schedule from its stored facet.
+		if err := app.setupSchedules(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if spec() != stretched {
+			t.Fatalf("boot reset the stretched interval to %s", spec())
+		}
+		if err := app.SetIndexerIRCHealth(ctx, id, false); err != nil {
+			t.Fatal(err)
+		}
+		if spec() != base {
+			t.Fatalf("RSS interval %s after IRC left ok, want %s", spec(), base)
+		}
+		var priority int
+		if err := app.store.State.DB.QueryRowContext(ctx, store.Bind(app.store.IsPostgres(),
+			"SELECT priority FROM river_job WHERE kind = ? ORDER BY id DESC LIMIT 1"), indexerRSSArgs{}.Kind()).Scan(&priority); err != nil {
+			t.Fatalf("no catch-up poll: %v", err)
+		}
+		if priority != 2 {
+			t.Fatalf("catch-up priority %d, want high (2)", priority)
+		}
+	})
+}

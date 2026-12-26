@@ -45,8 +45,12 @@ type Quota struct {
 	// CountOnly records usage without ever denying, so that a limit set later
 	// sees the recent requests. Limit is ignored.
 	CountOnly bool
-	Window    time.Duration
-	Reset     *DailyReset
+	// IgnoreLanes lets every lane use the whole limit: lane reserves and
+	// caps shape only the other quotas of the key. Use it for a quota that
+	// one lane owns, such as an indexer's grab budget.
+	IgnoreLanes bool
+	Window      time.Duration
+	Reset       *DailyReset
 }
 
 // Lane is a traffic class. KeyConfig.Lanes lists them from the highest
@@ -151,6 +155,7 @@ type storedQuota struct {
 	Name      string `json:"name"`
 	Limit     int    `json:"limit"`
 	CountOnly bool   `json:"count_only,omitempty"`
+	Unlaned   bool   `json:"ignore_lanes,omitempty"`
 	WindowS   int64  `json:"window_s,omitempty"`
 	ResetAtS  *int64 `json:"reset_at_s,omitempty"`
 	Timezone  string `json:"timezone,omitempty"`
@@ -165,7 +170,7 @@ type storedLane struct {
 func (config KeyConfig) columns() (quotas, lanes string, err error) {
 	storedQuotas := []storedQuota{}
 	for _, quota := range config.Quotas {
-		stored := storedQuota{Name: quota.Name, Limit: quota.Limit, CountOnly: quota.CountOnly, WindowS: int64(quota.Window / time.Second)}
+		stored := storedQuota{Name: quota.Name, Limit: quota.Limit, CountOnly: quota.CountOnly, Unlaned: quota.IgnoreLanes, WindowS: int64(quota.Window / time.Second)}
 		if quota.Reset != nil {
 			at := int64(quota.Reset.At / time.Second)
 			stored.ResetAtS, stored.Timezone = &at, quota.location().String()

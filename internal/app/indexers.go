@@ -5,6 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -182,6 +185,17 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 }
 
 func (app *App) DeleteIndexer(ctx context.Context, id, tag string) error {
+	if err := app.deleteIndexer(ctx, id, tag); err != nil {
+		return err
+	}
+	// The indexer's spacing, budgets and cooldown go with it.
+	if err := app.rateLimiter().DeleteKey(context.WithoutCancel(ctx), indexerRateKey(id)); err != nil {
+		slog.WarnContext(ctx, "Could not delete the rate key of a deleted indexer", "indexer", id, "error", err)
+	}
+	return nil
+}
+
+func (app *App) deleteIndexer(ctx context.Context, id, tag string) error {
 	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		row, err := readIndexer(ctx, tx.Catalog, id)
 		if err != nil {
@@ -397,7 +411,67 @@ func (app *App) syncIndexerSchedule(ctx context.Context, tx *store.Tx, row *ent.
 	if !row.EnableRss {
 		return app.schedules().Delete(ctx, tx, rssScheduleKey(row.ID))
 	}
-	return app.schedules().Put(ctx, tx, rssSchedule(row))
+	state, err := tx.Catalog.IndexerState.Query().Where(indexerstate.IndexerIDEQ(row.ID)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	return app.schedules().Put(ctx, tx, rssSchedule(row, state != nil && indexerIRCOK(state)))
+}
+
+// indexerIRCFacet is the facet the IRC announce listener keeps (ACQ-095).
+const indexerIRCFacet = "irc"
+
+func indexerIRCOK(state *ent.IndexerState) bool {
+	return state.Facets[indexerIRCFacet].State == "ok"
+}
+
+// SetIndexerIRCHealth records whether the indexer's IRC facet is ok and
+// stretches or restores its RSS interval to match (×4 while ok). When the
+// facet leaves ok, an RSS catch-up poll is enqueued at high priority
+// (ACQ-095). It is the hook for the IRC announce listener.
+func (app *App) SetIndexerIRCHealth(ctx context.Context, indexerID string, ok bool) error {
+	left := false
+	err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		row, err := tx.Catalog.Indexer.Get(ctx, indexerID)
+		if err != nil {
+			return err
+		}
+		state, err := tx.Catalog.IndexerState.Query().Where(indexerstate.IndexerIDEQ(indexerID)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		facets := make(map[string]acquisition.FacetState, len(state.Facets)+1)
+		for name, facet := range state.Facets {
+			facets[name] = facet
+		}
+		left = indexerIRCOK(state) && !ok
+		facet := facets[indexerIRCFacet]
+		if ok {
+			facet.State, facet.LastSuccess = "ok", time.Now().UTC()
+		} else {
+			facet.State = "down"
+		}
+		facets[indexerIRCFacet] = facet
+		if err := tx.Catalog.IndexerState.UpdateOneID(state.ID).SetFacets(facets).Exec(ctx); err != nil {
+			return err
+		}
+		return app.syncIndexerSchedule(ctx, tx, row)
+	})
+	if err != nil || !left {
+		return err
+	}
+	return app.CatchUpIndexerRSS(ctx, indexerID)
+}
+
+// CatchUpIndexerRSS enqueues an immediate RSS poll at high priority, for the
+// IRC listener when announces may have been missed: the facet left ok or the
+// network lease changed holder (ACQ-095). It does nothing when RSS is off.
+func (app *App) CatchUpIndexerRSS(ctx context.Context, indexerID string) error {
+	_, err := app.schedules().RunNowPriority(ctx, rssScheduleKey(indexerID), schedule.PriorityHigh)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	return err
 }
 
 func publishIndexerChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, action string) error {

@@ -221,7 +221,9 @@ func checkTVEpisodeSearchHTTP(t *testing.T, database store.DatabaseConfig) {
 	if valueOf(unfinished.State) != "failed" || len(unfinished.Items) != 0 {
 		t.Fatalf("unexpected results of a failed search: %+v", unfinished)
 	}
-	if queries.Load() != 2 {
+	// The repeated identical search was served from the query memo
+	// (ACQ-085), so the upstream saw one request.
+	if queries.Load() != 1 {
 		t.Fatalf("disabled indexer was queried, got %d requests", queries.Load())
 	}
 }

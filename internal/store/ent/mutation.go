@@ -38027,8 +38027,6 @@ type IndexerStateMutation struct {
 	caps             *acquisition.Caps
 	caps_fetched_at  *time.Time
 	facets           *map[string]acquisition.FacetState
-	next_slot_ms     *int64
-	addnext_slot_ms  *int64
 	cooldown_ms      *int64
 	addcooldown_ms   *int64
 	rss_guid         *string
@@ -38323,62 +38321,6 @@ func (m *IndexerStateMutation) ResetFacets() {
 	delete(m.clearedFields, indexerstate.FieldFacets)
 }
 
-// SetNextSlotMs sets the "next_slot_ms" field.
-func (m *IndexerStateMutation) SetNextSlotMs(i int64) {
-	m.next_slot_ms = &i
-	m.addnext_slot_ms = nil
-}
-
-// NextSlotMs returns the value of the "next_slot_ms" field in the mutation.
-func (m *IndexerStateMutation) NextSlotMs() (r int64, exists bool) {
-	v := m.next_slot_ms
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldNextSlotMs returns the old "next_slot_ms" field's value of the IndexerState entity.
-// If the IndexerState object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexerStateMutation) OldNextSlotMs(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldNextSlotMs is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldNextSlotMs requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldNextSlotMs: %w", err)
-	}
-	return oldValue.NextSlotMs, nil
-}
-
-// AddNextSlotMs adds i to the "next_slot_ms" field.
-func (m *IndexerStateMutation) AddNextSlotMs(i int64) {
-	if m.addnext_slot_ms != nil {
-		*m.addnext_slot_ms += i
-	} else {
-		m.addnext_slot_ms = &i
-	}
-}
-
-// AddedNextSlotMs returns the value that was added to the "next_slot_ms" field in this mutation.
-func (m *IndexerStateMutation) AddedNextSlotMs() (r int64, exists bool) {
-	v := m.addnext_slot_ms
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetNextSlotMs resets all changes to the "next_slot_ms" field.
-func (m *IndexerStateMutation) ResetNextSlotMs() {
-	m.next_slot_ms = nil
-	m.addnext_slot_ms = nil
-}
-
 // SetCooldownMs sets the "cooldown_ms" field.
 func (m *IndexerStateMutation) SetCooldownMs(i int64) {
 	m.cooldown_ms = &i
@@ -38617,7 +38559,7 @@ func (m *IndexerStateMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexerStateMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 8)
 	if m.indexer != nil {
 		fields = append(fields, indexerstate.FieldIndexerID)
 	}
@@ -38629,9 +38571,6 @@ func (m *IndexerStateMutation) Fields() []string {
 	}
 	if m.facets != nil {
 		fields = append(fields, indexerstate.FieldFacets)
-	}
-	if m.next_slot_ms != nil {
-		fields = append(fields, indexerstate.FieldNextSlotMs)
 	}
 	if m.cooldown_ms != nil {
 		fields = append(fields, indexerstate.FieldCooldownMs)
@@ -38661,8 +38600,6 @@ func (m *IndexerStateMutation) Field(name string) (ent.Value, bool) {
 		return m.CapsFetchedAt()
 	case indexerstate.FieldFacets:
 		return m.Facets()
-	case indexerstate.FieldNextSlotMs:
-		return m.NextSlotMs()
 	case indexerstate.FieldCooldownMs:
 		return m.CooldownMs()
 	case indexerstate.FieldRssGUID:
@@ -38688,8 +38625,6 @@ func (m *IndexerStateMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldCapsFetchedAt(ctx)
 	case indexerstate.FieldFacets:
 		return m.OldFacets(ctx)
-	case indexerstate.FieldNextSlotMs:
-		return m.OldNextSlotMs(ctx)
 	case indexerstate.FieldCooldownMs:
 		return m.OldCooldownMs(ctx)
 	case indexerstate.FieldRssGUID:
@@ -38735,13 +38670,6 @@ func (m *IndexerStateMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFacets(v)
 		return nil
-	case indexerstate.FieldNextSlotMs:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetNextSlotMs(v)
-		return nil
 	case indexerstate.FieldCooldownMs:
 		v, ok := value.(int64)
 		if !ok {
@@ -38778,9 +38706,6 @@ func (m *IndexerStateMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *IndexerStateMutation) AddedFields() []string {
 	var fields []string
-	if m.addnext_slot_ms != nil {
-		fields = append(fields, indexerstate.FieldNextSlotMs)
-	}
 	if m.addcooldown_ms != nil {
 		fields = append(fields, indexerstate.FieldCooldownMs)
 	}
@@ -38792,8 +38717,6 @@ func (m *IndexerStateMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *IndexerStateMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case indexerstate.FieldNextSlotMs:
-		return m.AddedNextSlotMs()
 	case indexerstate.FieldCooldownMs:
 		return m.AddedCooldownMs()
 	}
@@ -38805,13 +38728,6 @@ func (m *IndexerStateMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *IndexerStateMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case indexerstate.FieldNextSlotMs:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddNextSlotMs(v)
-		return nil
 	case indexerstate.FieldCooldownMs:
 		v, ok := value.(int64)
 		if !ok {
@@ -38884,9 +38800,6 @@ func (m *IndexerStateMutation) ResetField(name string) error {
 		return nil
 	case indexerstate.FieldFacets:
 		m.ResetFacets()
-		return nil
-	case indexerstate.FieldNextSlotMs:
-		m.ResetNextSlotMs()
 		return nil
 	case indexerstate.FieldCooldownMs:
 		m.ResetCooldownMs()

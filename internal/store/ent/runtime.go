@@ -1196,20 +1196,16 @@ func init() {
 	indexersession.DefaultLockUntilMs = indexersessionDescLockUntilMs.Default.(int64)
 	indexerstateFields := schema.IndexerState{}.Fields()
 	_ = indexerstateFields
-	// indexerstateDescNextSlotMs is the schema descriptor for next_slot_ms field.
-	indexerstateDescNextSlotMs := indexerstateFields[4].Descriptor()
-	// indexerstate.DefaultNextSlotMs holds the default value on creation for the next_slot_ms field.
-	indexerstate.DefaultNextSlotMs = indexerstateDescNextSlotMs.Default.(int64)
 	// indexerstateDescCooldownMs is the schema descriptor for cooldown_ms field.
-	indexerstateDescCooldownMs := indexerstateFields[5].Descriptor()
+	indexerstateDescCooldownMs := indexerstateFields[4].Descriptor()
 	// indexerstate.DefaultCooldownMs holds the default value on creation for the cooldown_ms field.
 	indexerstate.DefaultCooldownMs = indexerstateDescCooldownMs.Default.(int64)
 	// indexerstateDescRssGUID is the schema descriptor for rss_guid field.
-	indexerstateDescRssGUID := indexerstateFields[6].Descriptor()
+	indexerstateDescRssGUID := indexerstateFields[5].Descriptor()
 	// indexerstate.DefaultRssGUID holds the default value on creation for the rss_guid field.
 	indexerstate.DefaultRssGUID = indexerstateDescRssGUID.Default.(string)
 	// indexerstateDescRssGap is the schema descriptor for rss_gap field.
-	indexerstateDescRssGap := indexerstateFields[8].Descriptor()
+	indexerstateDescRssGap := indexerstateFields[7].Descriptor()
 	// indexerstate.DefaultRssGap holds the default value on creation for the rss_gap field.
 	indexerstate.DefaultRssGap = indexerstateDescRssGap.Default.(bool)
 	itemFields := schema.Item{}.Fields()

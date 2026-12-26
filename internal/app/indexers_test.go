@@ -279,6 +279,9 @@ func TestIndexerFanoutRSSAndAutomaticSearch(t *testing.T) {
 	if sources["search"] != 2 || sources["rss"] != 2 {
 		t.Fatalf("decision history lacks search or RSS evaluations: %v", sources)
 	}
+	// The automatic search repeats the interactive queries; forget the
+	// memo (ACQ-085) so that it fans out to the indexers again.
+	app.queryMemo = indexerQueryMemo{}
 	if _, err := app.store.Queue.Insert(ctx, indexerAutomaticArgs{}, nil); err != nil {
 		t.Fatal(err)
 	}

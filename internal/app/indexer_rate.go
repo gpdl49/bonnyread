@@ -58,6 +58,7 @@ const (
 	indexerLaneGrab      = "grab"
 	indexerLaneRSS       = "rss"
 	indexerLaneAutomatic = "automatic"
+	indexerLaneBacklog   = "backlog"
 )
 
 // Both window sizes are always counted, so that changing the configured window
@@ -79,28 +80,72 @@ func indexerRateConfig(row *ent.Indexer) ratelimit.KeyConfig {
 			budget.window = "day"
 		}
 		for _, window := range []string{"hour", "day"} {
-			quota := ratelimit.Quota{Name: budget.kind + "." + window, Window: indexerWindows[window], CountOnly: true}
+			// Lane reserves shape queries; the grab budget is the grab
+			// lane's alone.
+			quota := ratelimit.Quota{Name: budget.kind + "." + window, Window: indexerWindows[window], CountOnly: true,
+				IgnoreLanes: budget.kind == "grab"}
 			if window == budget.window && budget.limit > 0 {
 				quota.Limit, quota.CountOnly = budget.limit, false
 			}
 			config.Quotas = append(config.Quotas, quota)
 		}
 	}
+	interactive := float64(acquisition.DefaultInteractiveReservePercent) / 100
 	reserve := 0.0
 	if row.EnableRss && row.Limits.QueryLimit > 0 {
 		window := int(budgetWindow(row.Limits.QueryWindow))
 		interval := row.RssIntervalMinutes * 60
-		reserve = min(1, float64((window+interval-1)/interval)/float64(row.Limits.QueryLimit))
+		reserve = min(1-interactive, float64((window+interval-1)/interval)/float64(row.Limits.QueryLimit))
 	}
+	backlog := row.Limits.BacklogSharePercent
+	if backlog <= 0 || backlog > 100 {
+		backlog = acquisition.DefaultBacklogSharePercent
+	}
+	// ACQ-066: RSS keeps ceil(window / interval) polls; interactive use
+	// keeps a reserve no background lane may take (PLT-130); automatic
+	// searches use the rest; backlog is capped at a share of it.
 	config.Lanes = []ratelimit.Lane{
 		{Name: indexerLaneGrab},
 		{Name: indexerLaneRSS, Reserve: reserve},
-		// The limiter requires an interactive reserve (PLT-130). No size is
-		// specified for indexers yet, so this one rounds to no requests.
-		{Name: ratelimit.LaneInteractive, Reserve: 1e-18},
+		{Name: ratelimit.LaneInteractive, Reserve: interactive},
 		{Name: indexerLaneAutomatic},
+		{Name: indexerLaneBacklog, Cap: float64(backlog) / 100},
 	}
 	return config
+}
+
+// indexerLane maps a request purpose or budget class to its lane and quota
+// kind.
+func indexerLane(purpose string) (lane, kind string) {
+	switch purpose {
+	case "grab", "racing":
+		return indexerLaneGrab, "grab"
+	case "rss":
+		return indexerLaneRSS, "query"
+	case "interactive":
+		return ratelimit.LaneInteractive, "query"
+	case "backlog":
+		return indexerLaneBacklog, "query"
+	default:
+		return indexerLaneAutomatic, "query"
+	}
+}
+
+// IndexerBudget is Budget.Available (ACQ-068): how many more requests of a
+// class (interactive, rss, automatic, backlog or grab) the indexer's budget
+// admits now, and when it next frees capacity. n is -1 when no budget limits
+// the class. It consumes nothing.
+func (app *App) IndexerBudget(ctx context.Context, indexerID, class string) (int, time.Time, error) {
+	row, err := app.store.Catalog.Indexer.Get(ctx, indexerID)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	limiter := app.rateLimiter()
+	if err := limiter.Register(ctx, indexerRateConfig(row)); err != nil {
+		return 0, time.Time{}, err
+	}
+	lane, kind := indexerLane(class)
+	return limiter.Available(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
 }
 
 func budgetWindow(window string) int64 {
@@ -135,15 +180,7 @@ func (app *App) reserveIndexerRequest(ctx context.Context, row *ent.Indexer, pur
 	if err := limiter.Register(ctx, indexerRateConfig(row)); err != nil {
 		return time.Time{}, err
 	}
-	kind, lane := "query", indexerLaneAutomatic
-	switch purpose {
-	case "grab":
-		kind, lane = "grab", indexerLaneGrab
-	case "rss":
-		lane = indexerLaneRSS
-	case "interactive":
-		lane = ratelimit.LaneInteractive
-	}
+	lane, kind := indexerLane(purpose)
 	reservation, err := limiter.AcquireQuotas(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
 	return reservation.Slot, indexerDenial(err)
 }

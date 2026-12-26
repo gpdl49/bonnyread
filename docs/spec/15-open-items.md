@@ -11,7 +11,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-001 | Primary Cardigann definition feed | Prowlarr `definitions/v11` from GitHub, pinned by commit; Jackett overlay opt-in, later |
 | OPN-002 | Embedded IRC definition baseline | Embed an autobrr IRC baseline (GPL-2.0-or-later); fetch updates at runtime |
 | OPN-003 | TrackerAlias map curation | Curated in-repo data file with CI checks against upstream id lists |
-| OPN-004 | Indexer budget default values | Backlog share 50%, RSS reserve, 10 min query memo, 60 min interactive TTL, IRC-healthy RSS ×4; validate in beta |
+| OPN-004 | Indexer budget default values | Backlog share 50%, RSS reserve, interactive reserve 25%, 10 min query memo, 60 min interactive TTL, IRC-healthy RSS ×4; validate in beta |
 | OPN-005 | Prowlarr/Jackett/autobrr config importers | Not in P1; later phase |
 | OPN-006 | Seed policy and client routing ownership | Download lifecycle owns enforcement and routing; indexer supplies hints |
 | OPN-007 | DDL site definitions format | Extend the Cardigann engine with an `article.groups` block |
@@ -168,7 +168,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/acquisition.md §3.3, §6.2 Q3.
 - Used by: 03-acquisition.md.
 
-**OPN-004** (SHOULD) Indexer budget default values. Budget defaults are: backlog share 50% of each indexer's query budget; a reserved RSS share; a 10-minute query result memo; a 60-minute interactive search-result TTL; RSS interval multiplier ×4 while the indexer's IRC facet is healthy. The values are validated against real private-tracker limits (for example BTN's hourly call limit) before release.
+**OPN-004** (SHOULD) Indexer budget default values. Budget defaults are: backlog share 50% of each indexer's query budget; a reserved RSS share; an interactive reserve of 25% of the query budget (no indexer value is specified; it follows the 25% that MET-082 reserves for interactive use of strict metadata budgets, as PLT-130 requires an interactive reserve); a 10-minute query result memo; a 60-minute interactive search-result TTL; RSS interval multiplier ×4 while the indexer's IRC facet is healthy. All are implemented (`internal/acquisition` `DefaultBacklogSharePercent`, `DefaultInteractiveReservePercent`; `internal/app` `indexerQueryMemoTTL`, `indexerSearchTTL`, `ircRSSMultiplier`); the backlog share is per indexer in `limits.backlogSharePercent`, not yet in the API. The values are validated against real private-tracker limits (for example BTN's hourly call limit) before release.
 - Question: are these defaults right for real tracker limits?
 - Phase: P1.
 - Source: design/acquisition.md §3.6, §3.9, §6.2 Q4.

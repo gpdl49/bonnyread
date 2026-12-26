@@ -272,12 +272,26 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client index
 	seen := map[string]bool{}
 	for offset := 0; offset < maxIndexerResults; {
 		limit := min(caps.MaxPage, maxIndexerResults-offset)
+		fetch := func() (acquisition.Page, error) {
+			var page acquisition.Page
+			err := app.indexerRequest(ctx, row, purpose, func() error {
+				var err error
+				page, err = client.Query(ctx, query, offset, limit)
+				return err
+			})
+			return page, err
+		}
 		var page acquisition.Page
-		err := app.indexerRequest(ctx, row, purpose, func() error {
-			var err error
-			page, err = client.Query(ctx, query, offset, limit)
-			return err
-		})
+		var err error
+		if purpose == "rss" {
+			page, err = fetch()
+		} else {
+			now := time.Now()
+			if app.now != nil {
+				now = app.now()
+			}
+			page, err = app.queryMemo.do(ctx, indexerQueryKey(row, query, offset, limit), now, fetch)
+		}
 		if err != nil {
 			return releases, false, err
 		}
