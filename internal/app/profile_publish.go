@@ -62,7 +62,9 @@ type pcdPublishWorker struct {
 	app *App
 }
 
-func (w *pcdPublishWorker) Timeout(*river.Job[pcdPublishArgs]) time.Duration { return pcdPublishTimeout }
+func (w *pcdPublishWorker) Timeout(*river.Job[pcdPublishArgs]) time.Duration {
+	return pcdPublishTimeout
+}
 
 // Work never returns a publish failure as a job error: a retry would be a
 // replay, which D28 forbids. Failures are recorded as events.

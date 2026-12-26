@@ -118,8 +118,12 @@ func (tx *Tx) UnlinkPcdDatabase(ctx context.Context, id int64, moveToLocal bool)
 		func() (bool, error) {
 			return tx.Catalog.QualityProfile.Query().Where(qualityprofile.PcdEntityIDIn(ids...)).Exist(ctx)
 		},
-		func() (bool, error) { return tx.Catalog.CustomFormat.Query().Where(customformat.PcdEntityIDIn(ids...)).Exist(ctx) },
-		func() (bool, error) { return tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityIDIn(ids...)).Exist(ctx) },
+		func() (bool, error) {
+			return tx.Catalog.CustomFormat.Query().Where(customformat.PcdEntityIDIn(ids...)).Exist(ctx)
+		},
+		func() (bool, error) {
+			return tx.Catalog.DelayProfile.Query().Where(delayprofile.PcdEntityIDIn(ids...)).Exist(ctx)
+		},
 	} {
 		if left, err := check(); err != nil {
 			return out, err

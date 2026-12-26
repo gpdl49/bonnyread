@@ -178,6 +178,9 @@ jobs:
           status=$?
           printf '%s\n' "$output" | grep -E '(floor|agreement)_test\.go:[0-9]+: ' || true
           if [ "$status" -ne 0 ]; then
+            # Toolchain, module and compile errors carry no corpus rows; show them so a
+            # build failure (for example go.mod drift in the eval module) is not silent.
+            printf '%s\n' "$output" | grep -E '^(go: |# |FAIL|--- FAIL)|\.go:[0-9]+:[0-9]+: ' || true
             echo 'Parser floor or attribute agreement check failed; rerun locally with a private export (see testdata/release-parser/attribute-agreement.md).'
           fi
           exit "$status"
