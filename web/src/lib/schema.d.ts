@@ -2241,7 +2241,7 @@ export interface paths {
         put?: never;
         /**
          * Link a PCD git repository as a profile database
-         * @description Validates the https repository URL and branch (PRF-007, PRF-012), creates the database with the chosen strategy, update policy and priority, and queues the initial pull as a durable job (`pcd.sync:<db>`, PRF-103). The pull fetches the branch head at depth 1, checks the manifest (PRF-004 to PRF-006), replays the ops and creates the entities; follow it through the database's `health`, `pinnedCommit` and pulls. A repository that needs a token returns 422 `token_required` (tokens are not stored yet). A taken name, short name or priority returns 409 `conflict`.
+         * @description Validates the https repository URL and branch (PRF-007, PRF-012), creates the database with the chosen strategy, update policy and priority, and queues the initial pull as a durable job (`pcd.sync:<db>`, PRF-103). The pull fetches the branch head at depth 1, checks the manifest (PRF-004 to PRF-006), replays the ops and creates the entities; follow it through the database's `health`, `pinnedCommit` and pulls. A repository that refuses anonymous access returns 422 `token_required` unless `accessToken` is given; a refused token returns the same code. The token is stored as a write-only secret (IAM-006). A taken name, short name or priority returns 409 `conflict`.
          */
         post: operations["linkProfileDatabase"];
         delete?: never;
@@ -2271,7 +2271,7 @@ export interface paths {
         head?: never;
         /**
          * Change the settings of a PCD profile database
-         * @description Changes the conflict strategy, update policy, check interval, branch or priority (PRF-010, PRF-054). Omitted fields are unchanged. A strategy change applies at the next re-merge of each entity. A branch change takes effect at the next pull. A taken priority returns 409 `conflict`.
+         * @description Changes the conflict strategy, update policy, check interval, branch, priority, access token or publishing identity (PRF-007, PRF-010, PRF-054, PRF-057). Omitted fields are unchanged. A strategy change applies at the next re-merge of each entity. A branch change takes effect at the next pull. A taken priority returns 409 `conflict`.
          */
         patch: operations["updateProfileDatabase"];
         trace?: never;
@@ -2334,6 +2334,28 @@ export interface paths {
          * @description Lists pull records newest first (07-profiles §4 PcdPull), cursor-paged (API-024): the commits, trigger, status, counts by outcome, renames, notices and, for a blocked or failed pull, the failing file and error (PRF-024).
          */
         get: operations["listProfileDatabasePulls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the events of a PCD profile database
+         * @description Lists events newest first (07-profiles §4 PcdEvent, PRF-107), cursor-paged (API-024): merge outcomes (satisfied, rebased, aligned, pending, resolved), upstream renames and detaches, applied and failed pulls, and publishes. `entityId` keeps one entity's events. A cursor is bound to the database and the entity filter (API-025). An unknown database returns 404 `not_found`.
+         */
+        get: operations["listProfileDatabaseEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4927,6 +4949,12 @@ export interface components {
             health: "ok" | "update_blocked" | "error";
             /** @description Why the last pull was blocked or failed. */
             lastError?: string | null;
+            /** @description Whether an access token is stored. The token itself is never returned (IAM-006). */
+            hasAccessToken: boolean;
+            /** @description The git author of published op files (PRF-057). */
+            gitAuthorName?: string | null;
+            /** @description The git author e-mail of published op files. */
+            gitAuthorEmail?: string | null;
         };
         ProfileDatabaseLinkInput: {
             name: string;
@@ -4950,6 +4978,10 @@ export interface components {
             checkIntervalMin: number;
             /** @description Defaults to one more than the highest priority in use. */
             priority?: number;
+            /** @description Sent as basic auth `x-access-token:<token>` when the repository refuses anonymous access (PRF-007). Never returned. */
+            accessToken?: string;
+            gitAuthorName?: string;
+            gitAuthorEmail?: string;
         };
         ProfileDatabaseSettingsInput: {
             /** @enum {string} */
@@ -4959,6 +4991,12 @@ export interface components {
             checkIntervalMin?: number;
             branch?: string;
             priority?: number;
+            /** @description Replaces the stored access token; an empty string removes it. Never returned. */
+            accessToken?: string;
+            /** @description An empty string removes it. */
+            gitAuthorName?: string;
+            /** @description An empty string removes it. */
+            gitAuthorEmail?: string;
         };
         ProfileDatabasePullInput: {
             /** @description A full commit hash to pin; omit for the branch head. */
@@ -4998,6 +5036,27 @@ export interface components {
         };
         ProfileDatabasePullPage: {
             items: components["schemas"]["ProfileDatabasePull"][];
+            nextCursor: string | null;
+        };
+        /** @description One change to the database's entities or patches (07-profiles §4 PcdEvent). */
+        ProfileDatabaseEvent: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            type: "applied" | "satisfied" | "rebased" | "aligned" | "pending" | "resolved" | "detached" | "renamed" | "published" | "pull_failed" | "publish_failed" | "created" | "deleted";
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            pullId?: number | null;
+            /** Format: int64 */
+            entityId?: number | null;
+            /** @description Type-specific facts, such as the path and layer of a merge outcome, the names of a rename or the commit of a publish. Never holds secrets. */
+            detail: {
+                [key: string]: unknown;
+            };
+        };
+        ProfileDatabaseEventPage: {
+            items: components["schemas"]["ProfileDatabaseEvent"][];
             nextCursor: string | null;
         };
         ProfileDatabasePage: {
@@ -9817,6 +9876,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileDatabasePullPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProfileDatabaseEvents: {
+        parameters: {
+            query?: {
+                entityId?: number;
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabaseEventPage"];
                 };
             };
             default: components["responses"]["Problem"];

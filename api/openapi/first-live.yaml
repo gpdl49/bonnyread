@@ -3366,8 +3366,10 @@ paths:
         (`pcd.sync:<db>`, PRF-103). The pull fetches the branch head at
         depth 1, checks the manifest (PRF-004 to PRF-006), replays the
         ops and creates the entities; follow it through the database's
-        `health`, `pinnedCommit` and pulls. A repository that needs a token
-        returns 422 `token_required` (tokens are not stored yet). A taken
+        `health`, `pinnedCommit` and pulls. A repository that refuses
+        anonymous access returns 422 `token_required` unless `accessToken`
+        is given; a refused token returns the same code. The token is
+        stored as a write-only secret (IAM-006). A taken
         name, short name or priority returns 409 `conflict`.
       x-permission: profile:create
       requestBody:
@@ -3407,7 +3409,8 @@ paths:
       summary: Change the settings of a PCD profile database
       description: >-
         Changes the conflict strategy, update policy, check interval,
-        branch or priority (PRF-010, PRF-054). Omitted fields are unchanged.
+        branch, priority, access token or publishing identity (PRF-007,
+        PRF-010, PRF-054, PRF-057). Omitted fields are unchanged.
         A strategy change applies at the next re-merge of each entity. A
         branch change takes effect at the next pull. A taken priority
         returns 409 `conflict`.
@@ -3499,6 +3502,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProfileDatabasePullPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/events:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    get:
+      operationId: listProfileDatabaseEvents
+      summary: List the events of a PCD profile database
+      description: 'Lists events newest first (07-profiles §4 PcdEvent, PRF-107), cursor-paged (API-024): merge outcomes (satisfied, rebased, aligned, pending, resolved), upstream renames and detaches, applied and failed pulls, and publishes. `entityId` keeps one entity''s events. A cursor is bound to the database and the entity filter (API-025). An unknown database returns 404 `not_found`.'
+      x-permission: profile:read
+      parameters:
+        - name: entityId
+          in: query
+          required: false
+          schema: {type: integer, format: int64, minimum: 1}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabaseEventPage'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/profile-databases/{databaseId}/entities:
@@ -7054,7 +7081,7 @@ components:
             $ref: '#/components/schemas/ProfilePatch'
     ProfileDatabase:
       type: object
-      required: [id, name, shortName, kind, strategy, writable, entityCount, pendingConflicts, createdAt, updatedAt, branch, updatePolicy, checkIntervalMin, health]
+      required: [id, name, shortName, kind, strategy, writable, entityCount, pendingConflicts, createdAt, updatedAt, branch, updatePolicy, checkIntervalMin, health, hasAccessToken]
       properties:
         id: {type: integer, format: int64}
         name: {type: string}
@@ -7077,6 +7104,9 @@ components:
         schemaVersion: {type: [string, 'null'], description: 'The upstream schema tag the pin replayed.'}
         health: {type: string, enum: [ok, update_blocked, error], x-enum-varnames: [ProfileDatabaseHealthOk, ProfileDatabaseHealthUpdateBlocked, ProfileDatabaseHealthError]}
         lastError: {type: [string, 'null'], description: 'Why the last pull was blocked or failed.'}
+        hasAccessToken: {type: boolean, description: 'Whether an access token is stored. The token itself is never returned (IAM-006).'}
+        gitAuthorName: {type: [string, 'null'], description: 'The git author of published op files (PRF-057).'}
+        gitAuthorEmail: {type: [string, 'null'], description: 'The git author e-mail of published op files.'}
     ProfileDatabaseLinkInput:
       type: object
       additionalProperties: false
@@ -7090,6 +7120,9 @@ components:
         updatePolicy: {type: string, enum: [auto, notify, frozen], default: auto}
         checkIntervalMin: {type: integer, minimum: 5, maximum: 10080, default: 60}
         priority: {type: integer, minimum: 1, description: 'Defaults to one more than the highest priority in use.'}
+        accessToken: {type: string, minLength: 1, maxLength: 1024, writeOnly: true, description: 'Sent as basic auth `x-access-token:<token>` when the repository refuses anonymous access (PRF-007). Never returned.'}
+        gitAuthorName: {type: string, minLength: 1, maxLength: 255}
+        gitAuthorEmail: {type: string, minLength: 3, maxLength: 255}
     ProfileDatabaseSettingsInput:
       type: object
       additionalProperties: false
@@ -7099,6 +7132,9 @@ components:
         checkIntervalMin: {type: integer, minimum: 5, maximum: 10080}
         branch: {type: string, minLength: 1, maxLength: 255}
         priority: {type: integer, minimum: 1}
+        accessToken: {type: string, maxLength: 1024, writeOnly: true, description: 'Replaces the stored access token; an empty string removes it. Never returned.'}
+        gitAuthorName: {type: string, maxLength: 255, description: 'An empty string removes it.'}
+        gitAuthorEmail: {type: string, maxLength: 255, description: 'An empty string removes it.'}
     ProfileDatabasePullInput:
       type: object
       additionalProperties: false
@@ -7142,6 +7178,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProfileDatabasePull'
+        nextCursor: {type: [string, 'null']}
+    ProfileDatabaseEvent:
+      type: object
+      required: [id, type, at, detail]
+      description: One change to the database's entities or patches (07-profiles §4 PcdEvent).
+      properties:
+        id: {type: integer, format: int64}
+        type:
+          type: string
+          enum: [applied, satisfied, rebased, aligned, pending, resolved, detached, renamed, published, pull_failed, publish_failed, created, deleted]
+          x-enum-varnames: [ProfileEventApplied, ProfileEventSatisfied, ProfileEventRebased, ProfileEventAligned, ProfileEventPending, ProfileEventResolved, ProfileEventDetached, ProfileEventRenamed, ProfileEventPublished, ProfileEventPullFailed, ProfileEventPublishFailed, ProfileEventCreated, ProfileEventDeleted]
+        at: {type: string, format: date-time}
+        pullId: {type: [integer, 'null'], format: int64}
+        entityId: {type: [integer, 'null'], format: int64}
+        detail:
+          type: object
+          additionalProperties: true
+          description: Type-specific facts, such as the path and layer of a merge outcome, the names of a rename or the commit of a publish. Never holds secrets.
+    ProfileDatabaseEventPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileDatabaseEvent'
         nextCursor: {type: [string, 'null']}
     ProfileDatabasePage:
       type: object

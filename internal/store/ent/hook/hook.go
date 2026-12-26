@@ -777,6 +777,18 @@ func (f PcdEntityFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdEntityMutation", m)
 }
 
+// The PcdEventFunc type is an adapter to allow the use of ordinary
+// function as PcdEvent mutator.
+type PcdEventFunc func(context.Context, *ent.PcdEventMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PcdEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PcdEventMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PcdEventMutation", m)
+}
+
 // The PcdPatchFunc type is an adapter to allow the use of ordinary
 // function as PcdPatch mutator.
 type PcdPatchFunc func(context.Context, *ent.PcdPatchMutation) (ent.Value, error)

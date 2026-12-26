@@ -77,7 +77,7 @@ A manual "pin to commit X" **MUST** be accepted under every policy. _Source: des
 
 **PRF-014** (MUST) On first boot bonnyread **MUST** link Dictionarry-Hub/database, branch `v2`, policy `auto`, strategy `override`, priority 1. _Source: D9a; design/profiles.md I6, §3.5.5._
 
-**PRF-015** (SHOULD) The binary **SHOULD** embed a bundled snapshot of a pinned Dictionarry commit, with its MIT licence notice, used as a `kind = bundled` database when the first-boot link fails or the node is offline. On the first successful fetch the bundled database **MUST** convert in place to `kind = git`, keeping entity ids (the diff is keyed by names). The snapshot **MUST** be refreshed each release. [OPN-062] _Source: design/profiles.md §3.5.5, Q7; open-issues.md Group C._
+**PRF-015** (SHOULD) The binary **SHOULD** embed a bundled snapshot of a pinned Dictionarry commit, with its MIT licence notice, used as a `kind = bundled` database when the first-boot link fails or the node is offline. On the first successful fetch the bundled database **MUST** convert in place to `kind = git`, keeping entity ids (the diff is keyed by names). The snapshot **MUST** be refreshed each release. Until its licence is verified (RDM-020), releases ship no snapshot and first boot is network-only. [OPN-062] _Source: design/profiles.md §3.5.5, Q7; open-issues.md Group C._
 
 **PRF-016** (MUST) The built-in **Local** database **MUST** always exist. It has an empty upstream; all its patches are in the `draft` layer. It **MUST** be publishable to an empty remote repository (PRF-063). _Source: design/profiles.md §3.5.3._
 

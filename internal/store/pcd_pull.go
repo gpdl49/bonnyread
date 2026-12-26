@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
@@ -33,7 +34,8 @@ import (
 // A removed entity with patches, or whose materialised rows a slot or a
 // local profile uses, is detached; any other is tombstoned. The
 // materialiser then rewrites the effective rows (pcd_materialise.go).
-// Not yet: PcdEvent rows.
+// Events (renamed, detached, merge outcomes, applied) are tied to the pull
+// record.
 
 // PcdResolver maps a reference to an entity id of the pulled database.
 type PcdResolver = func(kind merge.Aggregate, name string) (int64, bool)
@@ -118,6 +120,10 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	}
 	result := PcdPullResult{Pin: pcdPin(database)}
 	from := database.PinnedCommit
+	mark, err := tx.pcdEventMark(ctx)
+	if err != nil {
+		return PcdPullResult{}, err
+	}
 	if result.Pin.Commit == pull.Commit {
 		result.Status = pcdpull.StatusNoChange
 		update := tx.Catalog.PcdDatabase.UpdateOneID(database.ID).SetHealth(pcddatabase.HealthOk).ClearLastError().SetCheckedAt(started)
@@ -187,6 +193,14 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	if err := tx.inferPcdRenames(byKey, docs, resolve, renamed, stats); err != nil {
 		return PcdPullResult{}, err
 	}
+	for _, r := range stats.Renames {
+		if row, ok := byKey[entityKey{merge.Aggregate(r.Kind), r.NewName}]; ok {
+			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeRenamed,
+				Detail: map[string]any{"oldName": r.OldName, "newName": r.NewName, "journal": r.Journal}}); err != nil {
+				return PcdPullResult{}, err
+			}
+		}
+	}
 
 	// Create identities for added aggregates so references resolve.
 	for _, key := range sortedKeys(docs) {
@@ -243,6 +257,12 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 		if err := update.Exec(ctx); err != nil {
 			return PcdPullResult{}, err
 		}
+		if patched || referenced {
+			if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, EntityID: row.ID, Type: pcdevent.TypeDetached,
+				Detail: map[string]any{"kind": string(key.kind), "name": key.name, "patched": patched, "referenced": referenced}}); err != nil {
+				return PcdPullResult{}, err
+			}
+		}
 	}
 
 	if _, err := tx.MaterialisePcd(ctx, database.ID); err != nil {
@@ -285,7 +305,16 @@ func (tx *Tx) applyPcdPull(ctx context.Context, pull PcdPullApply) (PcdPullResul
 	result.Pin = pcdPin(updated)
 	result.Status = pcdpull.StatusApplied
 	result.PullID, err = tx.recordPcdPull(ctx, database.ID, from, pull.Commit, pull.Trigger, result.Status, *stats, started)
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	if err := tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, Type: pcdevent.TypeApplied, Detail: map[string]any{
+		"commit": pull.Commit, "trigger": string(pull.Trigger), "added": stats.Added, "changed": stats.Changed,
+		"removed": stats.Removed, "detached": stats.Detached, "conflicts": stats.Conflicts,
+	}}); err != nil {
+		return result, err
+	}
+	return result, tx.linkPcdEvents(ctx, database.ID, mark, result.PullID)
 }
 
 func sortedKeys(docs map[entityKey]PcdPullDoc) []entityKey {
@@ -530,7 +559,14 @@ func (store *Store) RecordPcdPullFailure(ctx context.Context, failure PcdPullFai
 		}
 		id, err = tx.recordPcdPull(ctx, database.ID, database.PinnedCommit, failure.Target, failure.Trigger, status,
 			model.PcdPullStats{File: failure.File, Error: failure.Error}, time.Now().UTC())
-		return err
+		if err != nil {
+			return err
+		}
+		detail := map[string]any{"trigger": string(failure.Trigger), "blocked": failure.Blocked, "error": failure.Error}
+		if failure.File != "" {
+			detail["file"] = failure.File
+		}
+		return tx.RecordPcdEvent(ctx, PcdEventSpec{DatabaseID: database.ID, PullID: id, Type: pcdevent.TypePullFailed, Detail: detail})
 	})
 	return id, err
 }

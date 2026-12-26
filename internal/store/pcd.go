@@ -526,6 +526,9 @@ func (tx *Tx) storePcdOutcomes(ctx context.Context, state PcdEntityState, rows [
 	if err != nil {
 		return PcdWriteResult{}, err
 	}
+	if err := tx.recordMergeEvents(ctx, state.DatabaseID, state.ID, merged.Outcomes); err != nil {
+		return PcdWriteResult{}, err
+	}
 	return PcdWriteResult{Revision: revision, Changed: changed, Effective: merged.Effective, Outcomes: merged.Outcomes, Patches: patches}, nil
 }
 

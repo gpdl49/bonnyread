@@ -283,6 +283,48 @@ func (_c *PcdDatabaseCreate) SetNillableLastError(v *string) *PcdDatabaseCreate 
 	return _c
 }
 
+// SetAccessToken sets the "access_token" field.
+func (_c *PcdDatabaseCreate) SetAccessToken(v string) *PcdDatabaseCreate {
+	_c.mutation.SetAccessToken(v)
+	return _c
+}
+
+// SetNillableAccessToken sets the "access_token" field if the given value is not nil.
+func (_c *PcdDatabaseCreate) SetNillableAccessToken(v *string) *PcdDatabaseCreate {
+	if v != nil {
+		_c.SetAccessToken(*v)
+	}
+	return _c
+}
+
+// SetGitAuthorName sets the "git_author_name" field.
+func (_c *PcdDatabaseCreate) SetGitAuthorName(v string) *PcdDatabaseCreate {
+	_c.mutation.SetGitAuthorName(v)
+	return _c
+}
+
+// SetNillableGitAuthorName sets the "git_author_name" field if the given value is not nil.
+func (_c *PcdDatabaseCreate) SetNillableGitAuthorName(v *string) *PcdDatabaseCreate {
+	if v != nil {
+		_c.SetGitAuthorName(*v)
+	}
+	return _c
+}
+
+// SetGitAuthorEmail sets the "git_author_email" field.
+func (_c *PcdDatabaseCreate) SetGitAuthorEmail(v string) *PcdDatabaseCreate {
+	_c.mutation.SetGitAuthorEmail(v)
+	return _c
+}
+
+// SetNillableGitAuthorEmail sets the "git_author_email" field if the given value is not nil.
+func (_c *PcdDatabaseCreate) SetNillableGitAuthorEmail(v *string) *PcdDatabaseCreate {
+	if v != nil {
+		_c.SetGitAuthorEmail(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *PcdDatabaseCreate) SetID(v int64) *PcdDatabaseCreate {
 	_c.mutation.SetID(v)
@@ -560,6 +602,18 @@ func (_c *PcdDatabaseCreate) createSpec() (*PcdDatabase, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LastError(); ok {
 		_spec.SetField(pcddatabase.FieldLastError, field.TypeString, value)
 		_node.LastError = &value
+	}
+	if value, ok := _c.mutation.AccessToken(); ok {
+		_spec.SetField(pcddatabase.FieldAccessToken, field.TypeString, value)
+		_node.AccessToken = &value
+	}
+	if value, ok := _c.mutation.GitAuthorName(); ok {
+		_spec.SetField(pcddatabase.FieldGitAuthorName, field.TypeString, value)
+		_node.GitAuthorName = &value
+	}
+	if value, ok := _c.mutation.GitAuthorEmail(); ok {
+		_spec.SetField(pcddatabase.FieldGitAuthorEmail, field.TypeString, value)
+		_node.GitAuthorEmail = &value
 	}
 	return _node, _spec
 }

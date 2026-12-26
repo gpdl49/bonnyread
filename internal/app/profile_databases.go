@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/pcd"
 	"github.com/gpdl49/bonnyread/internal/pcd/bundled"
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
@@ -31,10 +32,11 @@ import (
 // database is queued or running cluster-wide. A minute schedule enqueues
 // checks for auto and notify databases whose interval has passed.
 //
-// Not served yet: tokens (anonymous access only; a repository that needs a
-// token is refused with token_required until secret storage for PCD tokens
-// exists), unlink with "move in-use profiles to Local" (PRF-013) and the
-// update preview (PRF-094).
+// Access tokens (PRF-007) are stored as write-only secrets (IAM-006): every
+// remote call tries anonymous access first and sends the token only when
+// the remote asks for authentication. A token is added to the process
+// redaction set whenever it is loaded and never appears in a response, an
+// audit diff, a pull record or a log line.
 
 const profileDatabaseTarget = "profile_database"
 
@@ -191,7 +193,7 @@ func (app *App) checkProfileDatabase(ctx context.Context, id int64) error {
 	if row.RepoURL == nil || row.Kind == pcddatabase.KindLocal {
 		return nil
 	}
-	head, err := pcd.Head(ctx, pcd.Remote{URL: *row.RepoURL}, row.Branch)
+	head, err := pcd.Head(ctx, pcdRemote(row), row.Branch)
 	if err != nil {
 		_, recordErr := app.store.RecordPcdPullFailure(ctx, store.PcdPullFailure{
 			DatabaseID: id, Trigger: pcdpull.TriggerSchedule, Error: safeGitError(err),
@@ -236,7 +238,7 @@ func (app *App) pullProfileDatabase(ctx context.Context, id int64, trigger pcdpu
 	if commit != "" {
 		target.Branch = ""
 	}
-	prepared, err := pcd.Prepare(ctx, pcd.Remote{URL: *row.RepoURL}, target, app.store, row.AppliedOps)
+	prepared, err := pcd.Prepare(ctx, pcdRemote(row), target, app.store, row.AppliedOps)
 	if err != nil {
 		failure := store.PcdPullFailure{DatabaseID: id, Trigger: trigger, Target: commit, Error: safeGitError(err)}
 		var prepErr *pcd.PrepareError
@@ -279,6 +281,20 @@ func (app *App) applyPrepared(ctx context.Context, row *ent.PcdDatabase, trigger
 	return result, nil
 }
 
+// pcdRemote is the database's repository with its access token, which is
+// added to the redaction set before any use (IAM-006).
+func pcdRemote(row *ent.PcdDatabase) pcd.Remote {
+	remote := pcd.Remote{}
+	if row.RepoURL != nil {
+		remote.URL = *row.RepoURL
+	}
+	if row.AccessToken != nil {
+		remote.Token = *row.AccessToken
+		metrics.Secrets.Add(remote.Token)
+	}
+	return remote
+}
+
 // safeGitError is the stored and logged form of a git or replay error. It
 // never contains a token (tokens are not sent) and names the failing step.
 func safeGitError(err error) string {
@@ -288,7 +304,7 @@ func safeGitError(err error) string {
 	case errors.Is(err, pcd.ErrRefNotFound):
 		return "the repository has no such branch, tag or commit"
 	}
-	return err.Error()
+	return metrics.Secrets.String(err.Error())
 }
 
 // ---- HTTP ---------------------------------------------------------------
@@ -313,6 +329,9 @@ func profileDatabaseBody(r store.PcdDatabaseSummary) gen.ProfileDatabase {
 	body.SchemaVersion = nullableOf(row.SchemaVersion)
 	body.LastError = nullableOf(row.LastError)
 	body.Priority = nullableOf(row.Priority)
+	body.HasAccessToken = row.AccessToken != nil && *row.AccessToken != ""
+	body.GitAuthorName = nullableOf(row.GitAuthorName)
+	body.GitAuthorEmail = nullableOf(row.GitAuthorEmail)
 	if row.CheckedAt != nil {
 		body.CheckedAt = nullable.NewNullableWithValue(row.CheckedAt.UTC())
 	} else {
@@ -351,17 +370,20 @@ func (app *App) LinkProfileDatabase(ctx context.Context, input gen.ProfileDataba
 	}
 	remoteCtx, cancel := context.WithTimeout(ctx, pcdRemoteTimeout)
 	defer cancel()
-	if _, err := pcd.Head(remoteCtx, pcd.Remote{URL: url}, branch); err != nil {
+	token := valueOf(input.AccessToken)
+	metrics.Secrets.Add(token)
+	if _, err := pcd.Head(remoteCtx, pcd.Remote{URL: url, Token: token}, branch); err != nil {
 		switch {
 		case errors.Is(err, pcd.ErrAuthRequired):
-			return gen.ProfileDatabase{}, problem(http.StatusUnprocessableEntity, "token_required", "The repository refused anonymous access. Access tokens are not supported yet.")
+			return gen.ProfileDatabase{}, problem(http.StatusUnprocessableEntity, "token_required", "The repository refused anonymous access. Enter an access token that can read it.")
 		case errors.Is(err, pcd.ErrRefNotFound):
 			return gen.ProfileDatabase{}, problem(http.StatusUnprocessableEntity, "invalid_repository", "The repository or branch was not found.")
 		}
 		return gen.ProfileDatabase{}, problem(http.StatusBadGateway, "repository_unavailable", "The repository could not be reached.")
 	}
 	spec := store.PcdLinkSpec{Name: name, ShortName: short, RepoURL: url, Branch: branch, Priority: valueOf(input.Priority),
-		CheckInterval: valueOf(input.CheckIntervalMin)}
+		CheckInterval: valueOf(input.CheckIntervalMin), Token: token,
+		AuthorName: strings.TrimSpace(valueOf(input.GitAuthorName)), AuthorEmail: strings.TrimSpace(valueOf(input.GitAuthorEmail))}
 	if input.Strategy != nil {
 		spec.Strategy = merge.Strategy(*input.Strategy)
 	}
@@ -380,7 +402,7 @@ func (app *App) LinkProfileDatabase(ctx context.Context, input gen.ProfileDataba
 		}
 		return audit.record(auditRecord{action: profileDatabaseTarget + ".linked", targetType: profileDatabaseTarget,
 			targetID: fmt.Sprint(id), targetName: name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"repoUrl": url, "branch": branch, "strategy": spec.Strategy, "updatePolicy": spec.Policy}})
+			diff: map[string]any{"repoUrl": url, "branch": branch, "strategy": spec.Strategy, "updatePolicy": spec.Policy, "accessToken": token != ""}})
 	})
 	if ent.IsConstraintError(err) {
 		return gen.ProfileDatabase{}, problem(http.StatusConflict, "conflict", "The name, short name or priority is already used by another profile database.")
@@ -414,6 +436,20 @@ func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.P
 	}
 	if input.Priority != nil {
 		settings.Priority, diff["priority"] = input.Priority, *input.Priority
+	}
+	if input.AccessToken != nil {
+		token := strings.TrimSpace(*input.AccessToken)
+		metrics.Secrets.Add(token)
+		// The audit diff records only whether a token is stored (IAM-006).
+		settings.Token, diff["accessToken"] = &token, token != ""
+	}
+	if input.GitAuthorName != nil {
+		v := strings.TrimSpace(*input.GitAuthorName)
+		settings.AuthorName, diff["gitAuthorName"] = &v, v
+	}
+	if input.GitAuthorEmail != nil {
+		v := strings.TrimSpace(*input.GitAuthorEmail)
+		settings.AuthorEmail, diff["gitAuthorEmail"] = &v, v
 	}
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		row, err := tx.Catalog.PcdDatabase.Get(ctx, id)
@@ -529,4 +565,30 @@ func optionalText(s string) nullable.Nullable[string] {
 		return nullable.NewNullNullable[string]()
 	}
 	return nullable.NewNullableWithValue(s)
+}
+
+const pcdEventsCursor = "pcd-events"
+
+func (app *App) ListProfileDatabaseEvents(ctx context.Context, id int64, params gen.ListProfileDatabaseEventsParams) (gen.ProfileDatabaseEventPage, error) {
+	body := gen.ProfileDatabaseEventPage{Items: []gen.ProfileDatabaseEvent{}, NextCursor: nullable.NewNullNullable[string]()}
+	entity := valueOf(params.EntityId)
+	scope := fmt.Sprintf("%s:%d:%d", pcdEventsCursor, id, entity)
+	before, err := pcdCursorPosition(params.Cursor, scope)
+	if err != nil {
+		return body, err
+	}
+	rows, next, err := app.store.ListPcdEvents(ctx, store.PcdEventFilter{DatabaseID: id, EntityID: entity, Before: before, Limit: pcdLimit(params.Limit)})
+	if err != nil {
+		return body, profileDatabaseProblem(err)
+	}
+	for _, r := range rows {
+		detail := r.Detail
+		if detail == nil {
+			detail = map[string]any{}
+		}
+		body.Items = append(body.Items, gen.ProfileDatabaseEvent{Id: r.ID, Type: gen.ProfileDatabaseEventType(r.Type), At: r.At.UTC(),
+			PullId: nullableOf(r.PullID), EntityId: nullableOf(r.EntityID), Detail: detail})
+	}
+	setPcdNextCursor(&body.NextCursor, scope, next)
+	return body, nil
 }

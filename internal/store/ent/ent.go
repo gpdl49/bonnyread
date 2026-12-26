@@ -76,6 +76,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
@@ -244,6 +245,7 @@ func checkColumn(t, c string) error {
 			pcdblob.Table:                  pcdblob.ValidColumn,
 			pcddatabase.Table:              pcddatabase.ValidColumn,
 			pcdentity.Table:                pcdentity.ValidColumn,
+			pcdevent.Table:                 pcdevent.ValidColumn,
 			pcdpatch.Table:                 pcdpatch.ValidColumn,
 			pcdpull.Table:                  pcdpull.ValidColumn,
 			pcdtreefile.Table:              pcdtreefile.ValidColumn,

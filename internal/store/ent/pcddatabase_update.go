@@ -375,6 +375,66 @@ func (_u *PcdDatabaseUpdate) ClearLastError() *PcdDatabaseUpdate {
 	return _u
 }
 
+// SetAccessToken sets the "access_token" field.
+func (_u *PcdDatabaseUpdate) SetAccessToken(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetAccessToken(v)
+	return _u
+}
+
+// SetNillableAccessToken sets the "access_token" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableAccessToken(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetAccessToken(*v)
+	}
+	return _u
+}
+
+// ClearAccessToken clears the value of the "access_token" field.
+func (_u *PcdDatabaseUpdate) ClearAccessToken() *PcdDatabaseUpdate {
+	_u.mutation.ClearAccessToken()
+	return _u
+}
+
+// SetGitAuthorName sets the "git_author_name" field.
+func (_u *PcdDatabaseUpdate) SetGitAuthorName(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetGitAuthorName(v)
+	return _u
+}
+
+// SetNillableGitAuthorName sets the "git_author_name" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableGitAuthorName(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetGitAuthorName(*v)
+	}
+	return _u
+}
+
+// ClearGitAuthorName clears the value of the "git_author_name" field.
+func (_u *PcdDatabaseUpdate) ClearGitAuthorName() *PcdDatabaseUpdate {
+	_u.mutation.ClearGitAuthorName()
+	return _u
+}
+
+// SetGitAuthorEmail sets the "git_author_email" field.
+func (_u *PcdDatabaseUpdate) SetGitAuthorEmail(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetGitAuthorEmail(v)
+	return _u
+}
+
+// SetNillableGitAuthorEmail sets the "git_author_email" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableGitAuthorEmail(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetGitAuthorEmail(*v)
+	}
+	return _u
+}
+
+// ClearGitAuthorEmail clears the value of the "git_author_email" field.
+func (_u *PcdDatabaseUpdate) ClearGitAuthorEmail() *PcdDatabaseUpdate {
+	_u.mutation.ClearGitAuthorEmail()
+	return _u
+}
+
 // Mutation returns the PcdDatabaseMutation object of the builder.
 func (_u *PcdDatabaseUpdate) Mutation() *PcdDatabaseMutation {
 	return _u.mutation
@@ -578,6 +638,24 @@ func (_u *PcdDatabaseUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if _u.mutation.LastErrorCleared() {
 		_spec.ClearField(pcddatabase.FieldLastError, field.TypeString)
+	}
+	if value, ok := _u.mutation.AccessToken(); ok {
+		_spec.SetField(pcddatabase.FieldAccessToken, field.TypeString, value)
+	}
+	if _u.mutation.AccessTokenCleared() {
+		_spec.ClearField(pcddatabase.FieldAccessToken, field.TypeString)
+	}
+	if value, ok := _u.mutation.GitAuthorName(); ok {
+		_spec.SetField(pcddatabase.FieldGitAuthorName, field.TypeString, value)
+	}
+	if _u.mutation.GitAuthorNameCleared() {
+		_spec.ClearField(pcddatabase.FieldGitAuthorName, field.TypeString)
+	}
+	if value, ok := _u.mutation.GitAuthorEmail(); ok {
+		_spec.SetField(pcddatabase.FieldGitAuthorEmail, field.TypeString, value)
+	}
+	if _u.mutation.GitAuthorEmailCleared() {
+		_spec.ClearField(pcddatabase.FieldGitAuthorEmail, field.TypeString)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -944,6 +1022,66 @@ func (_u *PcdDatabaseUpdateOne) ClearLastError() *PcdDatabaseUpdateOne {
 	return _u
 }
 
+// SetAccessToken sets the "access_token" field.
+func (_u *PcdDatabaseUpdateOne) SetAccessToken(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetAccessToken(v)
+	return _u
+}
+
+// SetNillableAccessToken sets the "access_token" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableAccessToken(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetAccessToken(*v)
+	}
+	return _u
+}
+
+// ClearAccessToken clears the value of the "access_token" field.
+func (_u *PcdDatabaseUpdateOne) ClearAccessToken() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearAccessToken()
+	return _u
+}
+
+// SetGitAuthorName sets the "git_author_name" field.
+func (_u *PcdDatabaseUpdateOne) SetGitAuthorName(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetGitAuthorName(v)
+	return _u
+}
+
+// SetNillableGitAuthorName sets the "git_author_name" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableGitAuthorName(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetGitAuthorName(*v)
+	}
+	return _u
+}
+
+// ClearGitAuthorName clears the value of the "git_author_name" field.
+func (_u *PcdDatabaseUpdateOne) ClearGitAuthorName() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearGitAuthorName()
+	return _u
+}
+
+// SetGitAuthorEmail sets the "git_author_email" field.
+func (_u *PcdDatabaseUpdateOne) SetGitAuthorEmail(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetGitAuthorEmail(v)
+	return _u
+}
+
+// SetNillableGitAuthorEmail sets the "git_author_email" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableGitAuthorEmail(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetGitAuthorEmail(*v)
+	}
+	return _u
+}
+
+// ClearGitAuthorEmail clears the value of the "git_author_email" field.
+func (_u *PcdDatabaseUpdateOne) ClearGitAuthorEmail() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearGitAuthorEmail()
+	return _u
+}
+
 // Mutation returns the PcdDatabaseMutation object of the builder.
 func (_u *PcdDatabaseUpdateOne) Mutation() *PcdDatabaseMutation {
 	return _u.mutation
@@ -1177,6 +1315,24 @@ func (_u *PcdDatabaseUpdateOne) sqlSave(ctx context.Context) (_node *PcdDatabase
 	}
 	if _u.mutation.LastErrorCleared() {
 		_spec.ClearField(pcddatabase.FieldLastError, field.TypeString)
+	}
+	if value, ok := _u.mutation.AccessToken(); ok {
+		_spec.SetField(pcddatabase.FieldAccessToken, field.TypeString, value)
+	}
+	if _u.mutation.AccessTokenCleared() {
+		_spec.ClearField(pcddatabase.FieldAccessToken, field.TypeString)
+	}
+	if value, ok := _u.mutation.GitAuthorName(); ok {
+		_spec.SetField(pcddatabase.FieldGitAuthorName, field.TypeString, value)
+	}
+	if _u.mutation.GitAuthorNameCleared() {
+		_spec.ClearField(pcddatabase.FieldGitAuthorName, field.TypeString)
+	}
+	if value, ok := _u.mutation.GitAuthorEmail(); ok {
+		_spec.SetField(pcddatabase.FieldGitAuthorEmail, field.TypeString, value)
+	}
+	if _u.mutation.GitAuthorEmailCleared() {
+		_spec.ClearField(pcddatabase.FieldGitAuthorEmail, field.TypeString)
 	}
 	_node = &PcdDatabase{config: _u.config}
 	_spec.Assign = _node.assignValues

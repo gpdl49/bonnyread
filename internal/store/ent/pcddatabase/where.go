@@ -134,6 +134,21 @@ func LastError(v string) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldLastError, v))
 }
 
+// AccessToken applies equality check predicate on the "access_token" field. It's identical to AccessTokenEQ.
+func AccessToken(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldAccessToken, v))
+}
+
+// GitAuthorName applies equality check predicate on the "git_author_name" field. It's identical to GitAuthorNameEQ.
+func GitAuthorName(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldGitAuthorName, v))
+}
+
+// GitAuthorEmail applies equality check predicate on the "git_author_email" field. It's identical to GitAuthorEmailEQ.
+func GitAuthorEmail(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldGitAuthorEmail, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldEQ(FieldCreatedAt, v))
@@ -1137,6 +1152,231 @@ func LastErrorEqualFold(v string) predicate.PcdDatabase {
 // LastErrorContainsFold applies the ContainsFold predicate on the "last_error" field.
 func LastErrorContainsFold(v string) predicate.PcdDatabase {
 	return predicate.PcdDatabase(sql.FieldContainsFold(FieldLastError, v))
+}
+
+// AccessTokenEQ applies the EQ predicate on the "access_token" field.
+func AccessTokenEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldAccessToken, v))
+}
+
+// AccessTokenNEQ applies the NEQ predicate on the "access_token" field.
+func AccessTokenNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldAccessToken, v))
+}
+
+// AccessTokenIn applies the In predicate on the "access_token" field.
+func AccessTokenIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldAccessToken, vs...))
+}
+
+// AccessTokenNotIn applies the NotIn predicate on the "access_token" field.
+func AccessTokenNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldAccessToken, vs...))
+}
+
+// AccessTokenGT applies the GT predicate on the "access_token" field.
+func AccessTokenGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldAccessToken, v))
+}
+
+// AccessTokenGTE applies the GTE predicate on the "access_token" field.
+func AccessTokenGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldAccessToken, v))
+}
+
+// AccessTokenLT applies the LT predicate on the "access_token" field.
+func AccessTokenLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldAccessToken, v))
+}
+
+// AccessTokenLTE applies the LTE predicate on the "access_token" field.
+func AccessTokenLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldAccessToken, v))
+}
+
+// AccessTokenContains applies the Contains predicate on the "access_token" field.
+func AccessTokenContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldAccessToken, v))
+}
+
+// AccessTokenHasPrefix applies the HasPrefix predicate on the "access_token" field.
+func AccessTokenHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldAccessToken, v))
+}
+
+// AccessTokenHasSuffix applies the HasSuffix predicate on the "access_token" field.
+func AccessTokenHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldAccessToken, v))
+}
+
+// AccessTokenIsNil applies the IsNil predicate on the "access_token" field.
+func AccessTokenIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldAccessToken))
+}
+
+// AccessTokenNotNil applies the NotNil predicate on the "access_token" field.
+func AccessTokenNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldAccessToken))
+}
+
+// AccessTokenEqualFold applies the EqualFold predicate on the "access_token" field.
+func AccessTokenEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldAccessToken, v))
+}
+
+// AccessTokenContainsFold applies the ContainsFold predicate on the "access_token" field.
+func AccessTokenContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldAccessToken, v))
+}
+
+// GitAuthorNameEQ applies the EQ predicate on the "git_author_name" field.
+func GitAuthorNameEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameNEQ applies the NEQ predicate on the "git_author_name" field.
+func GitAuthorNameNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameIn applies the In predicate on the "git_author_name" field.
+func GitAuthorNameIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldGitAuthorName, vs...))
+}
+
+// GitAuthorNameNotIn applies the NotIn predicate on the "git_author_name" field.
+func GitAuthorNameNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldGitAuthorName, vs...))
+}
+
+// GitAuthorNameGT applies the GT predicate on the "git_author_name" field.
+func GitAuthorNameGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameGTE applies the GTE predicate on the "git_author_name" field.
+func GitAuthorNameGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameLT applies the LT predicate on the "git_author_name" field.
+func GitAuthorNameLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameLTE applies the LTE predicate on the "git_author_name" field.
+func GitAuthorNameLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameContains applies the Contains predicate on the "git_author_name" field.
+func GitAuthorNameContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameHasPrefix applies the HasPrefix predicate on the "git_author_name" field.
+func GitAuthorNameHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameHasSuffix applies the HasSuffix predicate on the "git_author_name" field.
+func GitAuthorNameHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameIsNil applies the IsNil predicate on the "git_author_name" field.
+func GitAuthorNameIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldGitAuthorName))
+}
+
+// GitAuthorNameNotNil applies the NotNil predicate on the "git_author_name" field.
+func GitAuthorNameNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldGitAuthorName))
+}
+
+// GitAuthorNameEqualFold applies the EqualFold predicate on the "git_author_name" field.
+func GitAuthorNameEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldGitAuthorName, v))
+}
+
+// GitAuthorNameContainsFold applies the ContainsFold predicate on the "git_author_name" field.
+func GitAuthorNameContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldGitAuthorName, v))
+}
+
+// GitAuthorEmailEQ applies the EQ predicate on the "git_author_email" field.
+func GitAuthorEmailEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEQ(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailNEQ applies the NEQ predicate on the "git_author_email" field.
+func GitAuthorEmailNEQ(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNEQ(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailIn applies the In predicate on the "git_author_email" field.
+func GitAuthorEmailIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIn(FieldGitAuthorEmail, vs...))
+}
+
+// GitAuthorEmailNotIn applies the NotIn predicate on the "git_author_email" field.
+func GitAuthorEmailNotIn(vs ...string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotIn(FieldGitAuthorEmail, vs...))
+}
+
+// GitAuthorEmailGT applies the GT predicate on the "git_author_email" field.
+func GitAuthorEmailGT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGT(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailGTE applies the GTE predicate on the "git_author_email" field.
+func GitAuthorEmailGTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldGTE(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailLT applies the LT predicate on the "git_author_email" field.
+func GitAuthorEmailLT(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLT(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailLTE applies the LTE predicate on the "git_author_email" field.
+func GitAuthorEmailLTE(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldLTE(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailContains applies the Contains predicate on the "git_author_email" field.
+func GitAuthorEmailContains(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContains(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailHasPrefix applies the HasPrefix predicate on the "git_author_email" field.
+func GitAuthorEmailHasPrefix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasPrefix(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailHasSuffix applies the HasSuffix predicate on the "git_author_email" field.
+func GitAuthorEmailHasSuffix(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldHasSuffix(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailIsNil applies the IsNil predicate on the "git_author_email" field.
+func GitAuthorEmailIsNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldIsNull(FieldGitAuthorEmail))
+}
+
+// GitAuthorEmailNotNil applies the NotNil predicate on the "git_author_email" field.
+func GitAuthorEmailNotNil() predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldNotNull(FieldGitAuthorEmail))
+}
+
+// GitAuthorEmailEqualFold applies the EqualFold predicate on the "git_author_email" field.
+func GitAuthorEmailEqualFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldEqualFold(FieldGitAuthorEmail, v))
+}
+
+// GitAuthorEmailContainsFold applies the ContainsFold predicate on the "git_author_email" field.
+func GitAuthorEmailContainsFold(v string) predicate.PcdDatabase {
+	return predicate.PcdDatabase(sql.FieldContainsFold(FieldGitAuthorEmail, v))
 }
 
 // And groups predicates with the AND operator between them.

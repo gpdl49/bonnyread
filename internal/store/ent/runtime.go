@@ -68,6 +68,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
@@ -1921,6 +1922,12 @@ func init() {
 	pcdentity.DefaultRevision = pcdentityDescRevision.Default.(int64)
 	// pcdentity.RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
 	pcdentity.RevisionValidator = pcdentityDescRevision.Validators[0].(func(int64) error)
+	pcdeventFields := schema.PcdEvent{}.Fields()
+	_ = pcdeventFields
+	// pcdeventDescAt is the schema descriptor for at field.
+	pcdeventDescAt := pcdeventFields[7].Descriptor()
+	// pcdevent.DefaultAt holds the default value on creation for the at field.
+	pcdevent.DefaultAt = pcdeventDescAt.Default.(func() time.Time)
 	pcdpatchFields := schema.PcdPatch{}.Fields()
 	_ = pcdpatchFields
 	// pcdpatchDescPath is the schema descriptor for path field.

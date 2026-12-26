@@ -14,6 +14,10 @@
   let checkIntervalMin = $state(60);
   let priority = $state<number | undefined>();
   let commit = $state('');
+  let accessToken = $state('');
+  let clearToken = $state(false);
+  let authorName = $state('');
+  let authorEmail = $state('');
 
   function startEdit() {
     branch = db.branch;
@@ -21,12 +25,18 @@
     strategy = db.strategy;
     checkIntervalMin = db.checkIntervalMin;
     priority = db.priority ?? undefined;
+    accessToken = '';
+    clearToken = false;
+    authorName = db.gitAuthorName ?? '';
+    authorEmail = db.gitAuthorEmail ?? '';
     editing = true;
   }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    await pcd.saveSettings(db.id, { branch: branch.trim(), updatePolicy, strategy, checkIntervalMin, ...(priority ? { priority } : {}) });
+    const token = clearToken ? { accessToken: '' } : accessToken.trim() ? { accessToken: accessToken.trim() } : {};
+    await pcd.saveSettings(db.id, { branch: branch.trim(), updatePolicy, strategy, checkIntervalMin, ...(priority ? { priority } : {}),
+      ...token, gitAuthorName: authorName.trim(), gitAuthorEmail: authorEmail.trim() });
     if (!pcd.error) editing = false;
   }
 
@@ -55,6 +65,8 @@
       {#if db.remoteHead && db.pinnedCommit && db.remoteHead !== db.pinnedCommit}<span class="pill" data-tone="warn">update available</span>{/if}</dd>
     <dt>Updates</dt><dd>{policyText[db.updatePolicy]} · every {db.checkIntervalMin} min</dd>
     <dt>Priority</dt><dd>{db.priority ?? '—'}</dd>
+    <dt>Access token</dt><dd>{db.hasAccessToken ? 'Stored' : 'None (anonymous access)'}</dd>
+    <dt>Publishing identity</dt><dd>{db.gitAuthorName ? `${db.gitAuthorName} <${db.gitAuthorEmail ?? ''}>` : 'Server default'}</dd>
   </dl>
 
   {#if canUpdate}
@@ -87,6 +99,10 @@
         </label>
         <label>Check every (minutes) <input type="number" min="5" max="10080" required bind:value={checkIntervalMin} /></label>
         <label>Priority <input type="number" min="1" bind:value={priority} /></label>
+        <label>New access token <input type="password" autocomplete="off" maxlength="1024" disabled={clearToken} placeholder={db.hasAccessToken ? 'Leave empty to keep the stored token' : 'Only for private repositories'} bind:value={accessToken} /></label>
+        {#if db.hasAccessToken}<label class="inline"><input type="checkbox" bind:checked={clearToken} /> Remove the stored token</label>{/if}
+        <label>Git author name <input maxlength="255" bind:value={authorName} /></label>
+        <label>Git author e-mail <input type="email" maxlength="255" bind:value={authorEmail} /></label>
         <div class="profile-actions">
           <button class="button" type="submit" disabled={busy}>Save settings</button>
           <button class="button secondary" type="button" onclick={() => (editing = false)}>Cancel</button>
