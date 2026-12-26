@@ -45,6 +45,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
+	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/groupmappingrule"
@@ -187,6 +188,8 @@ type Client struct {
 	ExtraFile *ExtraFileClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
+	// ForwardAuthSettings is the client for interacting with the ForwardAuthSettings builders.
+	ForwardAuthSettings *ForwardAuthSettingsClient
 	// GrabDecision is the client for interacting with the GrabDecision builders.
 	GrabDecision *GrabDecisionClient
 	// GrabSlot is the client for interacting with the GrabSlot builders.
@@ -377,6 +380,7 @@ func (c *Client) init() {
 	c.ExternalID = NewExternalIDClient(c.config)
 	c.ExtraFile = NewExtraFileClient(c.config)
 	c.Follow = NewFollowClient(c.config)
+	c.ForwardAuthSettings = NewForwardAuthSettingsClient(c.config)
 	c.GrabDecision = NewGrabDecisionClient(c.config)
 	c.GrabSlot = NewGrabSlotClient(c.config)
 	c.GroupMappingRule = NewGroupMappingRuleClient(c.config)
@@ -573,6 +577,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ExternalID:               NewExternalIDClient(cfg),
 		ExtraFile:                NewExtraFileClient(cfg),
 		Follow:                   NewFollowClient(cfg),
+		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
 		GroupMappingRule:         NewGroupMappingRuleClient(cfg),
@@ -696,6 +701,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ExternalID:               NewExternalIDClient(cfg),
 		ExtraFile:                NewExtraFileClient(cfg),
 		Follow:                   NewFollowClient(cfg),
+		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
 		GrabDecision:             NewGrabDecisionClient(cfg),
 		GrabSlot:                 NewGrabSlotClient(cfg),
 		GroupMappingRule:         NewGroupMappingRuleClient(cfg),
@@ -806,22 +812,23 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue,
-		c.Identity, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSearch, c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
-		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
-		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
-		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
+		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerState, c.Item,
+		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
+		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
+		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -837,22 +844,23 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.Edition, c.EgressProxy, c.Entity,
 		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.ExternalID, c.ExtraFile,
-		c.Follow, c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue,
-		c.Identity, c.IdentitySettings, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSearch, c.IndexerState, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaFile, c.Movie, c.NamingScheme,
-		c.Node, c.NotificationDelivery, c.NotificationJobFailure,
-		c.NotificationSubscription, c.NotificationTarget, c.OIDCProvider, c.Operation,
-		c.PairingSecret, c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
-		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
-		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
-		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
-		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
+		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings, c.Indexer,
+		c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerState, c.Item,
+		c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember,
+		c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle,
+		c.MediaFile, c.Movie, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdDatabase, c.PcdEntity,
+		c.PcdPatch, c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.RateLimitKey,
+		c.RateLimitUsage, c.ReleaseDecision, c.RequestChild, c.RequestQuota,
+		c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search,
+		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
+		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
+		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
+		c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -919,6 +927,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ExtraFile.mutate(ctx, m)
 	case *FollowMutation:
 		return c.Follow.mutate(ctx, m)
+	case *ForwardAuthSettingsMutation:
+		return c.ForwardAuthSettings.mutate(ctx, m)
 	case *GrabDecisionMutation:
 		return c.GrabDecision.mutate(ctx, m)
 	case *GrabSlotMutation:
@@ -5344,6 +5354,139 @@ func (c *FollowClient) mutate(ctx context.Context, m *FollowMutation) (Value, er
 		return (&FollowDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Follow mutation op: %q", m.Op())
+	}
+}
+
+// ForwardAuthSettingsClient is a client for the ForwardAuthSettings schema.
+type ForwardAuthSettingsClient struct {
+	config
+}
+
+// NewForwardAuthSettingsClient returns a client for the ForwardAuthSettings from the given config.
+func NewForwardAuthSettingsClient(c config) *ForwardAuthSettingsClient {
+	return &ForwardAuthSettingsClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `forwardauthsettings.Hooks(f(g(h())))`.
+func (c *ForwardAuthSettingsClient) Use(hooks ...Hook) {
+	c.hooks.ForwardAuthSettings = append(c.hooks.ForwardAuthSettings, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `forwardauthsettings.Intercept(f(g(h())))`.
+func (c *ForwardAuthSettingsClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ForwardAuthSettings = append(c.inters.ForwardAuthSettings, interceptors...)
+}
+
+// Create returns a builder for creating a ForwardAuthSettings entity.
+func (c *ForwardAuthSettingsClient) Create() *ForwardAuthSettingsCreate {
+	mutation := newForwardAuthSettingsMutation(c.config, OpCreate)
+	return &ForwardAuthSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ForwardAuthSettings entities.
+func (c *ForwardAuthSettingsClient) CreateBulk(builders ...*ForwardAuthSettingsCreate) *ForwardAuthSettingsCreateBulk {
+	return &ForwardAuthSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ForwardAuthSettingsClient) MapCreateBulk(slice any, setFunc func(*ForwardAuthSettingsCreate, int)) *ForwardAuthSettingsCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ForwardAuthSettingsCreateBulk{err: fmt.Errorf("calling to ForwardAuthSettingsClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ForwardAuthSettingsCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ForwardAuthSettingsCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ForwardAuthSettings.
+func (c *ForwardAuthSettingsClient) Update() *ForwardAuthSettingsUpdate {
+	mutation := newForwardAuthSettingsMutation(c.config, OpUpdate)
+	return &ForwardAuthSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ForwardAuthSettingsClient) UpdateOne(_m *ForwardAuthSettings) *ForwardAuthSettingsUpdateOne {
+	mutation := newForwardAuthSettingsMutation(c.config, OpUpdateOne, withForwardAuthSettings(_m))
+	return &ForwardAuthSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ForwardAuthSettingsClient) UpdateOneID(id string) *ForwardAuthSettingsUpdateOne {
+	mutation := newForwardAuthSettingsMutation(c.config, OpUpdateOne, withForwardAuthSettingsID(id))
+	return &ForwardAuthSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ForwardAuthSettings.
+func (c *ForwardAuthSettingsClient) Delete() *ForwardAuthSettingsDelete {
+	mutation := newForwardAuthSettingsMutation(c.config, OpDelete)
+	return &ForwardAuthSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ForwardAuthSettingsClient) DeleteOne(_m *ForwardAuthSettings) *ForwardAuthSettingsDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ForwardAuthSettingsClient) DeleteOneID(id string) *ForwardAuthSettingsDeleteOne {
+	builder := c.Delete().Where(forwardauthsettings.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ForwardAuthSettingsDeleteOne{builder}
+}
+
+// Query returns a query builder for ForwardAuthSettings.
+func (c *ForwardAuthSettingsClient) Query() *ForwardAuthSettingsQuery {
+	return &ForwardAuthSettingsQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeForwardAuthSettings},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ForwardAuthSettings entity by its id.
+func (c *ForwardAuthSettingsClient) Get(ctx context.Context, id string) (*ForwardAuthSettings, error) {
+	return c.Query().Where(forwardauthsettings.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ForwardAuthSettingsClient) GetX(ctx context.Context, id string) *ForwardAuthSettings {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ForwardAuthSettingsClient) Hooks() []Hook {
+	return c.hooks.ForwardAuthSettings
+}
+
+// Interceptors returns the client interceptors.
+func (c *ForwardAuthSettingsClient) Interceptors() []Interceptor {
+	return c.inters.ForwardAuthSettings
+}
+
+func (c *ForwardAuthSettingsClient) mutate(ctx context.Context, m *ForwardAuthSettingsMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ForwardAuthSettingsCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ForwardAuthSettingsUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ForwardAuthSettingsUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ForwardAuthSettingsDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ForwardAuthSettings mutation op: %q", m.Op())
 	}
 }
 
@@ -16306,8 +16449,8 @@ type (
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
-		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
+		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
+		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,
@@ -16327,8 +16470,8 @@ type (
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, Edition, EgressProxy,
 		Entity, EpisodeInfo, EvaluationSettings, Event, ExternalID, ExtraFile, Follow,
-		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
-		IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
+		ForwardAuthSettings, GrabDecision, GrabSlot, GroupMappingRule, HealthIssue,
+		Identity, IdentitySettings, Indexer, IndexerDiscoveredRelease, IndexerSearch,
 		IndexerState, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
 		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
 		LoginThrottle, MediaFile, Movie, NamingScheme, Node, NotificationDelivery,

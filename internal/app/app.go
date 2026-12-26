@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sync"
@@ -70,6 +71,9 @@ type Config struct {
 	// OIDCSeed providers are created at start when their slug is absent
 	// (DEP-064).
 	OIDCSeed []OIDCSeed
+	// TrustedProxies are the TRUSTED_PROXIES CIDRs whose X-Forwarded-For
+	// and forward-auth headers are honoured (DEP-061, IAM-046).
+	TrustedProxies []netip.Prefix
 	// OIDCHTTPClient replaces the providers' HTTP client. Test-only.
 	OIDCHTTPClient *http.Client
 	RadarrPreview  SettingsPreviewSource
@@ -137,8 +141,9 @@ type App struct {
 	loopbackOnly       bool
 	localHTTPURL       string
 	localPairing       localPairingState
-	setupURLs          setupState   // auth_bootstrap.go
-	oidc               oidcRegistry // auth_oidc.go
+	setupURLs          setupState       // auth_bootstrap.go
+	oidc               oidcRegistry     // auth_oidc.go
+	forward            forwardAuthState // auth_forward.go
 	auditRetentionDays int
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
@@ -280,6 +285,9 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	if err := app.seedOIDC(ctx, config.OIDCSeed); err != nil {
+		return err
+	}
+	if err := app.setupForwardAuth(ctx, config.TrustedProxies); err != nil {
 		return err
 	}
 	if err := app.cleanBackupSpools(ctx); err != nil {

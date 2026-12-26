@@ -167,7 +167,7 @@ func headerCredential(r *http.Request) bool {
 // authenticate resolves the request credential. A request with an
 // Authorization or X-Api-Key header is authenticated by that header alone and
 // its cookies are ignored; otherwise the session cookie is used (F4 step 1).
-func (s *server) authenticate(r *http.Request) (Principal, string, error) {
+func (s *server) authenticateCredential(r *http.Request) (Principal, string, error) {
 	unauthenticated := &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."}
 	if headerCredential(r) {
 		authorization, keys := r.Header.Values("Authorization"), r.Header.Values("X-Api-Key")

@@ -92,9 +92,10 @@ type ActorCredentialKind string
 
 // ActorCredentialKind values.
 const (
-	ActorCredentialKindSession ActorCredentialKind = "session"
-	ActorCredentialKindAPIKey  ActorCredentialKind = "api_key"
-	ActorCredentialKindDevice  ActorCredentialKind = "device"
+	ActorCredentialKindSession     ActorCredentialKind = "session"
+	ActorCredentialKindAPIKey      ActorCredentialKind = "api_key"
+	ActorCredentialKindDevice      ActorCredentialKind = "device"
+	ActorCredentialKindForwardAuth ActorCredentialKind = "forward_auth"
 )
 
 func (ack ActorCredentialKind) String() string {
@@ -104,7 +105,7 @@ func (ack ActorCredentialKind) String() string {
 // ActorCredentialKindValidator is a validator for the "actor_credential_kind" field enum values. It is called by the builders before save.
 func ActorCredentialKindValidator(ack ActorCredentialKind) error {
 	switch ack {
-	case ActorCredentialKindSession, ActorCredentialKindAPIKey, ActorCredentialKindDevice:
+	case ActorCredentialKindSession, ActorCredentialKindAPIKey, ActorCredentialKindDevice, ActorCredentialKindForwardAuth:
 		return nil
 	default:
 		return fmt.Errorf("auditevent: invalid enum value for actor_credential_kind field: %q", ack)

@@ -41,6 +41,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/extrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
+	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/groupmappingrule"
@@ -205,6 +206,7 @@ func checkColumn(t, c string) error {
 			externalid.Table:               externalid.ValidColumn,
 			extrafile.Table:                extrafile.ValidColumn,
 			follow.Table:                   follow.ValidColumn,
+			forwardauthsettings.Table:      forwardauthsettings.ValidColumn,
 			grabdecision.Table:             grabdecision.ValidColumn,
 			grabslot.Table:                 grabslot.ValidColumn,
 			groupmappingrule.Table:         groupmappingrule.ValidColumn,

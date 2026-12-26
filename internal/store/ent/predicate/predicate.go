@@ -93,6 +93,9 @@ type ExtraFile func(*sql.Selector)
 // Follow is the predicate function for follow builders.
 type Follow func(*sql.Selector)
 
+// ForwardAuthSettings is the predicate function for forwardauthsettings builders.
+type ForwardAuthSettings func(*sql.Selector)
+
 // GrabDecision is the predicate function for grabdecision builders.
 type GrabDecision func(*sql.Selector)
 

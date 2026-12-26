@@ -165,7 +165,8 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 		return
 	}
 	ctx := r.Context()
-	info := requestInfo{operation: route.Operation.OperationID, peer: peerIP(r.RemoteAddr), userAgent: r.UserAgent()}
+	_, policy := s.forwardAuth()
+	info := requestInfo{operation: route.Operation.OperationID, peer: clientIP(r, policy.TrustedProxies), userAgent: r.UserAgent()}
 	var authErr error
 	authenticated := false
 	input := &openapi3filter.RequestValidationInput{

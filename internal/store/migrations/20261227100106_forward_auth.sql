@@ -1,0 +1,2 @@
+-- Create "forward_auth_settings" table
+CREATE TABLE `forward_auth_settings` (`id` text NOT NULL, `enabled` bool NOT NULL DEFAULT (false), `user_header` text NOT NULL DEFAULT ('Remote-User'), `groups_header` text NOT NULL DEFAULT ('Remote-Groups'), `email_header` text NOT NULL DEFAULT ('Remote-Email'), `name_header` text NOT NULL DEFAULT ('Remote-Name'), `match_by_username` bool NOT NULL DEFAULT (false), `jit` bool NOT NULL DEFAULT (false), `default_role` text NULL, `default_scope` json NULL, `version` integer NOT NULL DEFAULT (1), PRIMARY KEY (`id`));

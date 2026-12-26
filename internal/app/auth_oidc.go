@@ -473,7 +473,12 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *auditLog, row
 	} else if err := client.Identity.UpdateOne(ident).SetClaims(oidcClaimSnapshot(claims, claimMap)).SetLastVerifiedAt(now).Exec(ctx); err != nil {
 		return oidcOutcome{}, err
 	}
-	changed, err := syncOIDCGroups(ctx, client, log, u, row, groups)
+	var defaultRole *user.Role
+	if row.DefaultRole != nil {
+		defaultRole = new(user.Role(*row.DefaultRole))
+	}
+	changed, err := syncGroupRules(ctx, client, log, u, groupSync{rules: groupmappingrule.ProviderOidc, providerID: row.ID,
+		source: roleassignment.SourceOidcGroup, defaultRole: defaultRole, defaultScope: row.DefaultScope, label: row.Slug, system: "oidc"}, groups)
 	if err != nil {
 		return oidcOutcome{}, err
 	}
@@ -523,10 +528,25 @@ func oidcClaimSnapshot(claims oidc.Claims, claimMap schema.OIDCClaimMap) map[str
 // taken or invalid username gets a numeric suffix or a name derived from the
 // subject; it never links to the existing user (IAM-011).
 func createOIDCUser(ctx context.Context, client *ent.Client, log *auditLog, row *ent.OIDCProvider, username, subject string, role user.Role) (*ent.User, error) {
-	base := strings.TrimSpace(username)
+	return provisionUser(ctx, client, log, provisioning{username: username, fallbackPrefix: row.Slug,
+		fallbackSeed: row.ID + "\x00" + subject, createdBy: "oidc:" + row.Slug, system: "oidc", label: row.Slug}, role)
+}
+
+// provisioning describes a just-in-time user.
+type provisioning struct {
+	username       string
+	fallbackPrefix string // used with a hash of fallbackSeed when username is invalid
+	fallbackSeed   string
+	createdBy      string
+	system         string
+	label          string
+}
+
+func provisionUser(ctx context.Context, client *ent.Client, log *auditLog, p provisioning, role user.Role) (*ent.User, error) {
+	base := strings.TrimSpace(p.username)
 	if validUsername(base) != nil {
-		sum := sha256.Sum256([]byte(row.ID + "\x00" + subject))
-		base = row.Slug + "-" + hex.EncodeToString(sum[:4])
+		sum := sha256.Sum256([]byte(p.fallbackSeed))
+		base = p.fallbackPrefix + "-" + hex.EncodeToString(sum[:4])
 	}
 	name := ""
 	for i := 1; i <= 100; i++ {
@@ -552,13 +572,13 @@ func createOIDCUser(ctx context.Context, client *ent.Client, log *auditLog, row 
 		return nil, err
 	}
 	u, err := client.User.Create().SetID(id.String()).SetKind(user.KindHuman).SetUsername(name).
-		SetUsernameFolded(foldUsername(name)).SetRole(role).SetCreatedBy("oidc:" + row.Slug).Save(ctx)
+		SetUsernameFolded(foldUsername(name)).SetRole(role).SetCreatedBy(p.createdBy).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "oidc"
-	record.diff = map[string]any{"after": map[string]any{"kind": "human"}, "provider": row.Slug}
+	record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, p.system
+	record.diff = map[string]any{"after": map[string]any{"kind": "human"}, "provider": p.label}
 	return u, log.record(record)
 }
 
@@ -570,14 +590,28 @@ func truncateRunes(value string, n int) string {
 	return value
 }
 
-// syncOIDCGroups recomputes the user's oidc_group assignments for one
-// provider (IAM-034, IAM-035): assignments of rules that match are kept or
+// groupSync names the rules and assignments one sign-in method syncs.
+type groupSync struct {
+	rules        groupmappingrule.Provider
+	providerID   string // the OIDC provider; empty for forward-auth
+	source       roleassignment.Source
+	defaultRole  *user.Role
+	defaultScope schema.AssignmentScope
+	label        string // audited as "provider"
+	system       string // audited actor
+}
+
+// syncGroupRules recomputes the user's group assignments for one provider
+// (IAM-034, IAM-035, IAM-047): assignments of rules that match are kept or
 // added, others are removed; manual assignments are never touched. When no
-// rule matches and the user holds no manual assignment, the provider's
-// default role applies. It reports whether anything changed.
-func syncOIDCGroups(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, row *ent.OIDCProvider, groups []string) (bool, error) {
-	rules, err := client.GroupMappingRule.Query().Where(groupmappingrule.ProviderEQ(groupmappingrule.ProviderOidc),
-		groupmappingrule.OidcProviderIDEQ(row.ID)).Order(ent.Asc(groupmappingrule.FieldPosition)).All(ctx)
+// rule matches and the user holds no manual assignment, the default role
+// applies. It reports whether anything changed.
+func syncGroupRules(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, sync groupSync, groups []string) (bool, error) {
+	ruleQuery := client.GroupMappingRule.Query().Where(groupmappingrule.ProviderEQ(sync.rules))
+	if sync.providerID != "" {
+		ruleQuery.Where(groupmappingrule.OidcProviderIDEQ(sync.providerID))
+	}
+	rules, err := ruleQuery.Order(ent.Asc(groupmappingrule.FieldPosition)).All(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -589,22 +623,24 @@ func syncOIDCGroups(ctx context.Context, client *ent.Client, log *auditLog, u *e
 			want = append(want, spec)
 		}
 	}
-	if len(want) == 0 && row.DefaultRole != nil {
+	if len(want) == 0 && sync.defaultRole != nil {
 		manual, err := client.RoleAssignment.Query().Where(roleassignment.UserIDEQ(u.ID),
 			roleassignment.SourceEQ(roleassignment.SourceManual)).Exist(ctx)
 		if err != nil {
 			return false, err
 		}
 		if !manual {
-			want = append(want, scopeSpec(user.Role(*row.DefaultRole), row.DefaultScope))
+			want = append(want, scopeSpec(*sync.defaultRole, sync.defaultScope))
 		}
 	}
 	for i := range want {
-		want[i].source, want[i].providerID = roleassignment.SourceOidcGroup, row.ID
+		want[i].source, want[i].providerID = sync.source, sync.providerID
 	}
-	existing, err := client.RoleAssignment.Query().Where(roleassignment.UserIDEQ(u.ID),
-		roleassignment.SourceEQ(roleassignment.SourceOidcGroup), roleassignment.SourceProviderIDEQ(row.ID)).
-		Order(ent.Asc(roleassignment.FieldID)).All(ctx)
+	existingQuery := client.RoleAssignment.Query().Where(roleassignment.UserIDEQ(u.ID), roleassignment.SourceEQ(sync.source))
+	if sync.providerID != "" {
+		existingQuery.Where(roleassignment.SourceProviderIDEQ(sync.providerID))
+	}
+	existing, err := existingQuery.Order(ent.Asc(roleassignment.FieldID)).All(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -622,8 +658,8 @@ func syncOIDCGroups(ctx context.Context, client *ent.Client, log *auditLog, u *e
 			return false, err
 		}
 		record := userTarget(u)
-		record.action, record.outcome, record.system = "role.unassigned", auditevent.OutcomeOk, "oidc"
-		record.diff = map[string]any{"before": assignmentDiff(current), "source": string(current.Source), "provider": row.Slug}
+		record.action, record.outcome, record.system = "role.unassigned", auditevent.OutcomeOk, sync.system
+		record.diff = map[string]any{"before": assignmentDiff(current), "source": string(current.Source), "provider": sync.label}
 		if err := log.record(record); err != nil {
 			return false, err
 		}

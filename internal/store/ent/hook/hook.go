@@ -357,6 +357,18 @@ func (f FollowFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FollowMutation", m)
 }
 
+// The ForwardAuthSettingsFunc type is an adapter to allow the use of ordinary
+// function as ForwardAuthSettings mutator.
+type ForwardAuthSettingsFunc func(context.Context, *ent.ForwardAuthSettingsMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ForwardAuthSettingsFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ForwardAuthSettingsMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ForwardAuthSettingsMutation", m)
+}
+
 // The GrabDecisionFunc type is an adapter to allow the use of ordinary
 // function as GrabDecision mutator.
 type GrabDecisionFunc func(context.Context, *ent.GrabDecisionMutation) (ent.Value, error)

@@ -149,6 +149,11 @@ func run(ctx context.Context, args []string) error {
 	// API-101 and DEP-064: unattended first Owner through OIDC, and
 	// providers seeded at first start. Seed secrets come from files.
 	config.BootstrapOwnerOIDCGroup = os.Getenv("BOOTSTRAP_OWNER_OIDC_GROUP")
+	proxies, err := app.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		return err
+	}
+	config.TrustedProxies = proxies
 	if value := os.Getenv("OIDC_SEED"); value != "" {
 		seeds, err := app.ParseOIDCSeed(value, os.ReadFile)
 		if err != nil {

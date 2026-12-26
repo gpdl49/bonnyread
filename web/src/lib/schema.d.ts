@@ -457,6 +457,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/forward-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read forward-auth settings
+         * @description Forward-auth sign-in through an authenticating reverse proxy (IAM-045). `trustedProxies` shows `TRUSTED_PROXIES`, which only the deployment sets.
+         */
+        get: operations["getForwardAuthSettings"];
+        /**
+         * Replace forward-auth settings
+         * @description Owner only (`auth_settings:manage`). Off by default (IAM-045). Enabling it while `TRUSTED_PROXIES` is empty returns 422 `validation_failed` (IAM-046). Group rules and the default role may not be Owner or Admin (IAM-048). Trusted headers are honoured only from peers inside `TRUSTED_PROXIES`; a request with both a trusted user header and a credential for a different user is rejected with 400 `ambiguous_credentials`.
+         */
+        put: operations["replaceForwardAuthSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/api-keys": {
         parameters: {
             query?: never;
@@ -3153,6 +3177,55 @@ export interface components {
             healthy: boolean;
             healthDetail?: string;
         };
+        /**
+         * @description A built-in role other than Owner, Admin and Service (IAM-048).
+         * @enum {string}
+         */
+        ForwardAuthRole: "manager" | "member" | "requester" | "viewer";
+        ForwardAuthGroupRule: {
+            claimValue: string;
+            role: components["schemas"]["ForwardAuthRole"];
+            scope?: components["schemas"]["AssignmentScope"];
+        };
+        ForwardAuthSettingsInput: {
+            enabled: boolean;
+            /** @default Remote-User */
+            userHeader: string;
+            /** @default Remote-Groups */
+            groupsHeader: string;
+            /** @default Remote-Email */
+            emailHeader: string;
+            /** @default Remote-Name */
+            nameHeader: string;
+            /**
+             * @description Map the user header to a human user with that username when no forward-auth identity exists.
+             * @default false
+             */
+            matchByUsername: boolean;
+            /**
+             * @description Create unknown users at their first request (IAM-047).
+             * @default false
+             */
+            jit: boolean;
+            defaultRole?: components["schemas"]["ForwardAuthRole"];
+            defaultScope?: components["schemas"]["AssignmentScope"];
+            groupRules?: components["schemas"]["ForwardAuthGroupRule"][];
+        };
+        ForwardAuthSettings: {
+            enabled: boolean;
+            userHeader: string;
+            groupsHeader: string;
+            emailHeader: string;
+            nameHeader: string;
+            matchByUsername: boolean;
+            jit: boolean;
+            defaultRole?: components["schemas"]["ForwardAuthRole"];
+            defaultScope?: components["schemas"]["AssignmentScope"];
+            groupRules: components["schemas"]["ForwardAuthGroupRule"][];
+            /** @description The `TRUSTED_PROXIES` CIDRs (DEP-061). */
+            trustedProxies: string[];
+            version: number;
+        };
         OidcProviders: {
             items: components["schemas"]["OidcProvider"][];
         };
@@ -3274,7 +3347,7 @@ export interface components {
             /** @description The caller's role assignments and their scopes (IAM-063). */
             assignments: components["schemas"]["RoleAssignment"][];
             /** @enum {string} */
-            credentialKind: "session" | "api_key" | "device";
+            credentialKind: "session" | "api_key" | "device" | "forward_auth";
             /** @description Effective permission grants; `*` grants everything. */
             permissions: string[];
             /** @description The server listens and is published only on loopback addresses (IAM-024). */
@@ -3339,7 +3412,7 @@ export interface components {
                 username?: string;
                 credentialId?: string;
                 /** @enum {string} */
-                credentialKind?: "session" | "api_key" | "device";
+                credentialKind?: "session" | "api_key" | "device" | "forward_auth";
                 system?: string;
             };
             action: string;
@@ -6089,6 +6162,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getForwardAuthSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForwardAuthSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceForwardAuthSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForwardAuthSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForwardAuthSettings"];
+                };
             };
             default: components["responses"]["Problem"];
         };
