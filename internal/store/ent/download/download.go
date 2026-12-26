@@ -79,8 +79,30 @@ const (
 	FieldAbsentPolls = "absent_polls"
 	// FieldAbsentSince holds the string denoting the absent_since field in the database.
 	FieldAbsentSince = "absent_since"
+	// FieldMetadataSeconds holds the string denoting the metadata_seconds field in the database.
+	FieldMetadataSeconds = "metadata_seconds"
+	// FieldSlowSeconds holds the string denoting the slow_seconds field in the database.
+	FieldSlowSeconds = "slow_seconds"
+	// FieldSlowEtaSeconds holds the string denoting the slow_eta_seconds field in the database.
+	FieldSlowEtaSeconds = "slow_eta_seconds"
+	// FieldUnregisteredSeconds holds the string denoting the unregistered_seconds field in the database.
+	FieldUnregisteredSeconds = "unregistered_seconds"
+	// FieldNoSeedersSeconds holds the string denoting the no_seeders_seconds field in the database.
+	FieldNoSeedersSeconds = "no_seeders_seconds"
+	// FieldSpeedWindow holds the string denoting the speed_window field in the database.
+	FieldSpeedWindow = "speed_window"
+	// FieldPolicyEpisodes holds the string denoting the policy_episodes field in the database.
+	FieldPolicyEpisodes = "policy_episodes"
+	// FieldStoppedByPolicy holds the string denoting the stopped_by_policy field in the database.
+	FieldStoppedByPolicy = "stopped_by_policy"
+	// FieldBlockedSince holds the string denoting the blocked_since field in the database.
+	FieldBlockedSince = "blocked_since"
 	// EdgeTargets holds the string denoting the targets edge name in mutations.
 	EdgeTargets = "targets"
+	// EdgeEvents holds the string denoting the events edge name in mutations.
+	EdgeEvents = "events"
+	// EdgeFiles holds the string denoting the files edge name in mutations.
+	EdgeFiles = "files"
 	// Table holds the table name of the download in the database.
 	Table = "downloads"
 	// TargetsTable is the table that holds the targets relation/edge.
@@ -90,6 +112,20 @@ const (
 	TargetsInverseTable = "download_targets"
 	// TargetsColumn is the table column denoting the targets relation/edge.
 	TargetsColumn = "download_id"
+	// EventsTable is the table that holds the events relation/edge.
+	EventsTable = "download_events"
+	// EventsInverseTable is the table name for the DownloadEvent entity.
+	// It exists in this package in order to avoid circular dependency with the "downloadevent" package.
+	EventsInverseTable = "download_events"
+	// EventsColumn is the table column denoting the events relation/edge.
+	EventsColumn = "download_id"
+	// FilesTable is the table that holds the files relation/edge.
+	FilesTable = "download_files"
+	// FilesInverseTable is the table name for the DownloadFile entity.
+	// It exists in this package in order to avoid circular dependency with the "downloadfile" package.
+	FilesInverseTable = "download_files"
+	// FilesColumn is the table column denoting the files relation/edge.
+	FilesColumn = "download_id"
 )
 
 // Columns holds all SQL columns for download fields.
@@ -127,6 +163,15 @@ var Columns = []string{
 	FieldFailedAt,
 	FieldAbsentPolls,
 	FieldAbsentSince,
+	FieldMetadataSeconds,
+	FieldSlowSeconds,
+	FieldSlowEtaSeconds,
+	FieldUnregisteredSeconds,
+	FieldNoSeedersSeconds,
+	FieldSpeedWindow,
+	FieldPolicyEpisodes,
+	FieldStoppedByPolicy,
+	FieldBlockedSince,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -182,6 +227,28 @@ var (
 	DefaultAbsentPolls int64
 	// AbsentPollsValidator is a validator for the "absent_polls" field. It is called by the builders before save.
 	AbsentPollsValidator func(int64) error
+	// DefaultMetadataSeconds holds the default value on creation for the "metadata_seconds" field.
+	DefaultMetadataSeconds int64
+	// MetadataSecondsValidator is a validator for the "metadata_seconds" field. It is called by the builders before save.
+	MetadataSecondsValidator func(int64) error
+	// DefaultSlowSeconds holds the default value on creation for the "slow_seconds" field.
+	DefaultSlowSeconds int64
+	// SlowSecondsValidator is a validator for the "slow_seconds" field. It is called by the builders before save.
+	SlowSecondsValidator func(int64) error
+	// DefaultSlowEtaSeconds holds the default value on creation for the "slow_eta_seconds" field.
+	DefaultSlowEtaSeconds int64
+	// SlowEtaSecondsValidator is a validator for the "slow_eta_seconds" field. It is called by the builders before save.
+	SlowEtaSecondsValidator func(int64) error
+	// DefaultUnregisteredSeconds holds the default value on creation for the "unregistered_seconds" field.
+	DefaultUnregisteredSeconds int64
+	// UnregisteredSecondsValidator is a validator for the "unregistered_seconds" field. It is called by the builders before save.
+	UnregisteredSecondsValidator func(int64) error
+	// DefaultNoSeedersSeconds holds the default value on creation for the "no_seeders_seconds" field.
+	DefaultNoSeedersSeconds int64
+	// NoSeedersSecondsValidator is a validator for the "no_seeders_seconds" field. It is called by the builders before save.
+	NoSeedersSecondsValidator func(int64) error
+	// DefaultStoppedByPolicy holds the default value on creation for the "stopped_by_policy" field.
+	DefaultStoppedByPolicy bool
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -432,6 +499,41 @@ func ByAbsentSince(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAbsentSince, opts...).ToFunc()
 }
 
+// ByMetadataSeconds orders the results by the metadata_seconds field.
+func ByMetadataSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMetadataSeconds, opts...).ToFunc()
+}
+
+// BySlowSeconds orders the results by the slow_seconds field.
+func BySlowSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSlowSeconds, opts...).ToFunc()
+}
+
+// BySlowEtaSeconds orders the results by the slow_eta_seconds field.
+func BySlowEtaSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSlowEtaSeconds, opts...).ToFunc()
+}
+
+// ByUnregisteredSeconds orders the results by the unregistered_seconds field.
+func ByUnregisteredSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUnregisteredSeconds, opts...).ToFunc()
+}
+
+// ByNoSeedersSeconds orders the results by the no_seeders_seconds field.
+func ByNoSeedersSeconds(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNoSeedersSeconds, opts...).ToFunc()
+}
+
+// ByStoppedByPolicy orders the results by the stopped_by_policy field.
+func ByStoppedByPolicy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStoppedByPolicy, opts...).ToFunc()
+}
+
+// ByBlockedSince orders the results by the blocked_since field.
+func ByBlockedSince(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBlockedSince, opts...).ToFunc()
+}
+
 // ByTargetsCount orders the results by targets count.
 func ByTargetsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -445,10 +547,52 @@ func ByTargets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newTargetsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByEventsCount orders the results by events count.
+func ByEventsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newEventsStep(), opts...)
+	}
+}
+
+// ByEvents orders the results by events terms.
+func ByEvents(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEventsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByFilesCount orders the results by files count.
+func ByFilesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newFilesStep(), opts...)
+	}
+}
+
+// ByFiles orders the results by files terms.
+func ByFiles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newFilesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newTargetsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(TargetsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, TargetsTable, TargetsColumn),
+	)
+}
+func newEventsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EventsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, EventsTable, EventsColumn),
+	)
+}
+func newFilesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(FilesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, FilesTable, FilesColumn),
 	)
 }

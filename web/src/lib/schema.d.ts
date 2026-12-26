@@ -2068,6 +2068,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/download-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the time-based download policies
+         * @description Every DownloadPolicy and the global simulate switch (05-downloads DLD-054–DLD-060). A fresh installation has the DLD-059 defaults.
+         */
+        get: operations["getDownloadPolicies"];
+        /**
+         * Replace the time-based download policies
+         * @description Replaces every policy and the global simulate switch. Per condition, the enabled policy in scope with the highest priority applies (DLD-056). In simulate mode, globally or per policy, actions are recorded as `would_<action>` download events and have no side effects (DLD-060). The change is audited as `download_policies.updated`.
+         */
+        put: operations["replaceDownloadPolicies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/file-content-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the file-content policies
+         * @description One file-content policy per media kind (05-downloads DLD-062).
+         */
+        get: operations["getFileContentPolicies"];
+        /**
+         * Replace the file-content policies
+         * @description Replaces the policy of each listed media kind. Rules are globs or `regex:` patterns in the Cleanuparr list format; an invalid rule is rejected with 422. Executable and dangerous files are always denied, samples are always skipped, and archives are never blocked while extraction is enabled (DLD-062–DLD-066). The change is audited as `file_content_policies.updated`.
+         */
+        put: operations["replaceFileContentPolicies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/{downloadId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a download's history events
+         * @description Policy actions (`policy_<action>`), simulated decisions (`would_<action>`, DLD-060) and content checkpoint outcomes of one movie or TV download, newest first, at most 200.
+         */
+        get: operations["listDownloadEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/identity": {
         parameters: {
             query?: never;
@@ -5229,6 +5297,8 @@ export interface components {
             clientId?: string;
             heldClientId?: string;
             torrent?: components["schemas"]["DownloadTorrent"];
+            /** @description Running policy clocks with the threshold that would fire (DLD-061). */
+            policyClocks?: components["schemas"]["DownloadPolicyClock"][];
         };
         TVPackReservationPage: {
             items: components["schemas"]["TVPackReservation"][];
@@ -7442,6 +7512,150 @@ export interface components {
              * @description How often a seeding torrent is evaluated.
              */
             seedPollSeconds: number;
+        };
+        DownloadPolicies: {
+            /** @description Global simulate mode (DLD-060): every policy only records would_<action> events. */
+            simulate: boolean;
+            items: components["schemas"]["DownloadPolicy"][];
+        };
+        DownloadPolicy: {
+            /** @description Stable identifier; default policies start with `default-`. */
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** @description Per condition the matching policy with the highest priority applies. */
+            priority: number;
+            /** @enum {string} */
+            condition: "no_progress" | "metadata" | "slow_speed" | "slow_eta" | "unregistered" | "no_seeders" | "max_age" | "import_blocked" | "extract_failed";
+            scope?: components["schemas"]["DownloadPolicyScope"];
+            /**
+             * Format: int64
+             * @description The policy fires when its clock reaches this many seconds.
+             */
+            afterSeconds: number;
+            params?: components["schemas"]["DownloadPolicyParams"];
+            /** @enum {string} */
+            action: "fail" | "notify" | "stop" | "relabel";
+            actionParams?: components["schemas"]["DownloadPolicyActionParams"];
+            /** @description Record would_<action> events instead of acting. */
+            simulate: boolean;
+        };
+        /** @description Empty lists match every download (DLD-056). */
+        DownloadPolicyScope: {
+            protocols?: ("torrent" | "usenet" | "ddl")[];
+            /**
+             * @description Unknown privacy counts as private.
+             * @enum {string}
+             */
+            privacy?: "any" | "public" | "private";
+            indexerIds?: string[];
+            clientIds?: ("torrent" | "nzbfast")[];
+            tags?: string[];
+            mediaKinds?: ("movie" | "tv")[];
+            /**
+             * Format: double
+             * @description Lower completion bound in percent, exclusive.
+             */
+            completionMin?: number;
+            /**
+             * Format: double
+             * @description Upper completion bound in percent, inclusive.
+             */
+            completionMax?: number;
+            /** Format: int64 */
+            minSize?: number;
+            /** Format: int64 */
+            maxSize?: number;
+            /** @description Restrict the policy to blackhole clients. */
+            blackhole?: boolean;
+        };
+        DownloadPolicyParams: {
+            /**
+             * Format: int64
+             * @description Progress that resets no_progress; the smallest in scope applies.
+             */
+            minProgressBytes?: number;
+            /**
+             * Format: int64
+             * @description slow_speed threshold in bytes per second.
+             */
+            minSpeed?: number;
+            /**
+             * Format: int64
+             * @description slow_speed averaging window.
+             */
+            windowSeconds?: number;
+            /**
+             * Format: int64
+             * @description slow_eta threshold in seconds.
+             */
+            maxEta?: number;
+            ignoreWhenAltSpeed?: boolean;
+            /**
+             * @description Restricts import_blocked to one reason class.
+             * @enum {string}
+             */
+            reasonClass?: "content_blocked" | "permanent" | "overridable" | "transient" | "needs_user" | "not_wanted" | "partial";
+        };
+        DownloadPolicyActionParams: {
+            blocklist?: boolean;
+            search?: boolean;
+            /**
+             * @description Absent uses DLD-058 (keep private torrents, otherwise remove_data).
+             * @enum {string}
+             */
+            clientDisposition?: "keep" | "stop" | "remove" | "remove_data";
+            /** @description The relabel action's cosmetic label. */
+            label?: string;
+        };
+        FileContentPolicies: {
+            items: components["schemas"]["FileContentPolicy"][];
+        };
+        FileContentPolicy: {
+            /** @enum {string} */
+            mediaKind: "movie" | "tv";
+            /** @enum {string} */
+            mode: "denylist" | "allowlist";
+            /** @description Globs or `regex:` patterns (Cleanuparr list format). */
+            rules: string[];
+            /** @description Optional list source; recorded, not refreshed yet. */
+            sourceUrl?: string | null;
+            /** Format: int64 */
+            refreshSeconds?: number;
+            /** @enum {string} */
+            onBlocked: "skip_files" | "fail_if_all" | "fail_if_any";
+            /** @description Reserved for pushing deny globs to the client (DLD-067); not pushed yet. */
+            pushToClient: boolean;
+        };
+        DownloadEvents: {
+            items: components["schemas"]["DownloadEvent"][];
+        };
+        DownloadEvent: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            /** @description policy_<action>, would_<action>, content_skipped or content_blocked. */
+            type: string;
+            /** @description The condition or typed reason. */
+            reason?: string;
+            detail?: string;
+            /** @enum {string} */
+            actor: "system" | "user";
+            data?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description One running condition clock and the threshold of the policy that would fire (DLD-061). */
+        DownloadPolicyClock: {
+            condition: string;
+            /** Format: int64 */
+            seconds: number;
+            /** Format: int64 */
+            afterSeconds: number;
+            /** @enum {string} */
+            action: "fail" | "notify" | "stop" | "relabel";
+            simulate: boolean;
         };
         DownloadPathMappings: {
             /** @description At most 32 mappings per client. Within a client, remote and local prefixes must each be unique. */
@@ -11611,6 +11825,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadPathMappings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDownloadPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policies in evaluation order and the global settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPolicies"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceDownloadPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadPolicies"];
+            };
+        };
+        responses: {
+            /** @description Saved policies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadPolicies"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFileContentPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy of every media kind. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContentPolicies"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceFileContentPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileContentPolicies"];
+            };
+        };
+        responses: {
+            /** @description Saved policies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContentPolicies"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDownloadEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download's events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadEvents"];
                 };
             };
             default: components["responses"]["Problem"];

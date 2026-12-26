@@ -2980,6 +2980,98 @@ paths:
                 $ref: '#/components/schemas/DownloadPathMappings'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/download-policies:
+    get:
+      operationId: getDownloadPolicies
+      summary: Get the time-based download policies
+      description: Every DownloadPolicy and the global simulate switch (05-downloads DLD-054–DLD-060). A fresh installation has the DLD-059 defaults.
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Policies in evaluation order and the global settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadPolicies'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceDownloadPolicies
+      summary: Replace the time-based download policies
+      description: Replaces every policy and the global simulate switch. Per condition, the enabled policy in scope with the highest priority applies (DLD-056). In simulate mode, globally or per policy, actions are recorded as `would_<action>` download events and have no side effects (DLD-060). The change is audited as `download_policies.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadPolicies'
+      responses:
+        '200':
+          description: Saved policies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadPolicies'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/file-content-policies:
+    get:
+      operationId: getFileContentPolicies
+      summary: Get the file-content policies
+      description: One file-content policy per media kind (05-downloads DLD-062).
+      x-permission: settings:read
+      responses:
+        '200':
+          description: The policy of every media kind.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileContentPolicies'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceFileContentPolicies
+      summary: Replace the file-content policies
+      description: Replaces the policy of each listed media kind. Rules are globs or `regex:` patterns in the Cleanuparr list format; an invalid rule is rejected with 422. Executable and dangerous files are always denied, samples are always skipped, and archives are never blocked while extraction is enabled (DLD-062–DLD-066). The change is audited as `file_content_policies.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileContentPolicies'
+      responses:
+        '200':
+          description: Saved policies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileContentPolicies'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/downloads/{downloadId}/events:
+    get:
+      operationId: listDownloadEvents
+      summary: List a download's history events
+      description: Policy actions (`policy_<action>`), simulated decisions (`would_<action>`, DLD-060) and content checkpoint outcomes of one movie or TV download, newest first, at most 200.
+      x-permission: activity:read
+      parameters:
+        - name: downloadId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The download's events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadEvents'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/identity:
     get:
       operationId: getIdentitySettings
@@ -10288,6 +10380,11 @@ components:
           type: string
         torrent:
           $ref: '#/components/schemas/DownloadTorrent'
+        policyClocks:
+          type: array
+          description: Running policy clocks with the threshold that would fire (DLD-061).
+          items:
+            $ref: '#/components/schemas/DownloadPolicyClock'
     TVPackReservationPage:
       type: object
       required:
@@ -16103,6 +16200,357 @@ components:
           minimum: 1
           maximum: 86400
           description: How often a seeding torrent is evaluated.
+    DownloadPolicies:
+      type: object
+      additionalProperties: false
+      required:
+        - simulate
+        - items
+      properties:
+        simulate:
+          type: boolean
+          description: 'Global simulate mode (DLD-060): every policy only records would_<action> events.'
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DownloadPolicy'
+    DownloadPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - enabled
+        - priority
+        - condition
+        - afterSeconds
+        - action
+        - simulate
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9][a-z0-9-]*$
+          description: Stable identifier; default policies start with `default-`.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        enabled:
+          type: boolean
+        priority:
+          type: integer
+          minimum: -1000000
+          maximum: 1000000
+          description: Per condition the matching policy with the highest priority applies.
+        condition:
+          type: string
+          enum:
+            - no_progress
+            - metadata
+            - slow_speed
+            - slow_eta
+            - unregistered
+            - no_seeders
+            - max_age
+            - import_blocked
+            - extract_failed
+        scope:
+          $ref: '#/components/schemas/DownloadPolicyScope'
+        afterSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 31536000
+          description: The policy fires when its clock reaches this many seconds.
+        params:
+          $ref: '#/components/schemas/DownloadPolicyParams'
+        action:
+          type: string
+          enum:
+            - fail
+            - notify
+            - stop
+            - relabel
+        actionParams:
+          $ref: '#/components/schemas/DownloadPolicyActionParams'
+        simulate:
+          type: boolean
+          description: Record would_<action> events instead of acting.
+    DownloadPolicyScope:
+      type: object
+      additionalProperties: false
+      description: Empty lists match every download (DLD-056).
+      properties:
+        protocols:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            enum:
+              - torrent
+              - usenet
+              - ddl
+        privacy:
+          type: string
+          enum:
+            - any
+            - public
+            - private
+          description: Unknown privacy counts as private.
+        indexerIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+        clientIds:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            enum:
+              - torrent
+              - nzbfast
+        tags:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+        mediaKinds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            enum:
+              - movie
+              - tv
+            x-enum-varnames:
+              - PolicyKindMovie
+              - PolicyKindTV
+        completionMin:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Lower completion bound in percent, exclusive.
+        completionMax:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Upper completion bound in percent, inclusive.
+        minSize:
+          type: integer
+          format: int64
+          minimum: 0
+        maxSize:
+          type: integer
+          format: int64
+          minimum: 0
+        blackhole:
+          type: boolean
+          description: Restrict the policy to blackhole clients.
+    DownloadPolicyParams:
+      type: object
+      additionalProperties: false
+      properties:
+        minProgressBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Progress that resets no_progress; the smallest in scope applies.
+        minSpeed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: slow_speed threshold in bytes per second.
+        windowSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 86400
+          description: slow_speed averaging window.
+        maxEta:
+          type: integer
+          format: int64
+          minimum: 0
+          description: slow_eta threshold in seconds.
+        ignoreWhenAltSpeed:
+          type: boolean
+        reasonClass:
+          type: string
+          enum:
+            - content_blocked
+            - permanent
+            - overridable
+            - transient
+            - needs_user
+            - not_wanted
+            - partial
+          description: Restricts import_blocked to one reason class.
+    DownloadPolicyActionParams:
+      type: object
+      additionalProperties: false
+      properties:
+        blocklist:
+          type: boolean
+        search:
+          type: boolean
+        clientDisposition:
+          type: string
+          enum:
+            - keep
+            - stop
+            - remove
+            - remove_data
+          x-enum-varnames:
+            - DispositionKeep
+            - DispositionStop
+            - DispositionRemove
+            - DispositionRemoveData
+          description: Absent uses DLD-058 (keep private torrents, otherwise remove_data).
+        label:
+          type: string
+          maxLength: 64
+          description: The relabel action's cosmetic label.
+    FileContentPolicies:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/FileContentPolicy'
+    FileContentPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - mediaKind
+        - mode
+        - rules
+        - onBlocked
+        - pushToClient
+      properties:
+        mediaKind:
+          type: string
+          enum:
+            - movie
+            - tv
+          x-enum-varnames:
+            - ContentKindMovie
+            - ContentKindTV
+        mode:
+          type: string
+          enum:
+            - denylist
+            - allowlist
+          x-enum-varnames:
+            - ContentDenylist
+            - ContentAllowlist
+        rules:
+          type: array
+          maxItems: 2000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          description: Globs or `regex:` patterns (Cleanuparr list format).
+        sourceUrl:
+          type:
+            - string
+            - 'null'
+          maxLength: 2048
+          description: Optional list source; recorded, not refreshed yet.
+        refreshSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        onBlocked:
+          type: string
+          enum:
+            - skip_files
+            - fail_if_all
+            - fail_if_any
+          x-enum-varnames:
+            - ContentSkipFiles
+            - ContentFailIfAll
+            - ContentFailIfAny
+        pushToClient:
+          type: boolean
+          description: Reserved for pushing deny globs to the client (DLD-067); not pushed yet.
+    DownloadEvents:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DownloadEvent'
+    DownloadEvent:
+      type: object
+      required:
+        - id
+        - at
+        - type
+        - actor
+      properties:
+        id:
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+        type:
+          type: string
+          description: policy_<action>, would_<action>, content_skipped or content_blocked.
+        reason:
+          type: string
+          description: The condition or typed reason.
+        detail:
+          type: string
+        actor:
+          type: string
+          enum:
+            - system
+            - user
+        data:
+          type: object
+          additionalProperties: true
+    DownloadPolicyClock:
+      type: object
+      required:
+        - condition
+        - seconds
+        - afterSeconds
+        - action
+        - simulate
+      description: One running condition clock and the threshold of the policy that would fire (DLD-061).
+      properties:
+        condition:
+          type: string
+        seconds:
+          type: integer
+          format: int64
+          minimum: 0
+        afterSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+        action:
+          type: string
+          enum:
+            - fail
+            - notify
+            - stop
+            - relabel
+        simulate:
+          type: boolean
     DownloadPathMappings:
       type: object
       additionalProperties: false

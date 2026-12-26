@@ -34,7 +34,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
@@ -44,6 +48,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/filecontentpolicy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
@@ -225,7 +230,11 @@ func checkColumn(t, c string) error {
 			delayslot.Table:                delayslot.ValidColumn,
 			devicecredential.Table:         devicecredential.ValidColumn,
 			download.Table:                 download.ValidColumn,
+			downloadevent.Table:            downloadevent.ValidColumn,
+			downloadfile.Table:             downloadfile.ValidColumn,
 			downloadpathmapping.Table:      downloadpathmapping.ValidColumn,
+			downloadpolicy.Table:           downloadpolicy.ValidColumn,
+			downloadpolicysettings.Table:   downloadpolicysettings.ValidColumn,
 			downloadtarget.Table:           downloadtarget.ValidColumn,
 			edition.Table:                  edition.ValidColumn,
 			egressproxy.Table:              egressproxy.ValidColumn,
@@ -235,6 +244,7 @@ func checkColumn(t, c string) error {
 			event.Table:                    event.ValidColumn,
 			exclusion.Table:                exclusion.ValidColumn,
 			externalid.Table:               externalid.ValidColumn,
+			filecontentpolicy.Table:        filecontentpolicy.ValidColumn,
 			follow.Table:                   follow.ValidColumn,
 			forwardauthsettings.Table:      forwardauthsettings.ValidColumn,
 			grabdecision.Table:             grabdecision.ValidColumn,

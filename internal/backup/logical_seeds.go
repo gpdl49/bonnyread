@@ -9,11 +9,13 @@ import (
 )
 
 // migrationSeededTables hold rows that a migration inserts into every new
-// catalog (the default movie profile and its custom format, and the default
-// backlog rule). A logical import replaces them with the archive's rows, so a
-// freshly migrated catalog still counts as empty.
+// catalog (the default movie profile and its custom format, the default
+// backlog rule, and the default download and file-content policies). A
+// logical import replaces them with the archive's rows, so a freshly migrated
+// catalog still counts as empty.
 var migrationSeededTables = []string{
 	"quality_profiles", "custom_formats", "custom_format_conditions", "profile_scores", "slot_profiles", "backlog_rules",
+	"download_policies", "download_policy_settings", "file_content_policies",
 }
 
 // clearMigrationSeeds checks that every other catalog table is empty, then

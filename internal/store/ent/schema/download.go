@@ -13,7 +13,7 @@ import (
 type Download struct{ ent.Schema }
 
 func (Download) Fields() []ent.Field {
-	return append(downloadTimestamps(),
+	return append(append(downloadTimestamps(),
 		field.String("id").NotEmpty().Immutable(),
 		field.String("release_title").NotEmpty().Immutable(),
 		field.String("release_id").NotEmpty().Immutable(),
@@ -67,7 +67,7 @@ func (Download) Fields() []ent.Field {
 		// lacked the item since absent_since, the first miss (DLD-039).
 		field.Int64("absent_polls").NonNegative().Default(0),
 		field.Time("absent_since").Optional().Nillable(),
-	)
+	), downloadPolicyFields()...)
 }
 
 // downloadTimestamps are null on movie downloads recorded before the columns
@@ -81,10 +81,10 @@ func downloadTimestamps() []ent.Field {
 }
 
 func (Download) Edges() []ent.Edge {
-	return []ent.Edge{
+	return append([]ent.Edge{
 		// The targets are the Download's (Item, slot) pairs (D20, DLD-047).
 		edge.To("targets", DownloadTarget.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
-	}
+	}, downloadPolicyEdges()...)
 }
 
 func (Download) Indexes() []ent.Index {

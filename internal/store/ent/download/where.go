@@ -200,6 +200,41 @@ func AbsentSince(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldAbsentSince, v))
 }
 
+// MetadataSeconds applies equality check predicate on the "metadata_seconds" field. It's identical to MetadataSecondsEQ.
+func MetadataSeconds(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldMetadataSeconds, v))
+}
+
+// SlowSeconds applies equality check predicate on the "slow_seconds" field. It's identical to SlowSecondsEQ.
+func SlowSeconds(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldSlowSeconds, v))
+}
+
+// SlowEtaSeconds applies equality check predicate on the "slow_eta_seconds" field. It's identical to SlowEtaSecondsEQ.
+func SlowEtaSeconds(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldSlowEtaSeconds, v))
+}
+
+// UnregisteredSeconds applies equality check predicate on the "unregistered_seconds" field. It's identical to UnregisteredSecondsEQ.
+func UnregisteredSeconds(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUnregisteredSeconds, v))
+}
+
+// NoSeedersSeconds applies equality check predicate on the "no_seeders_seconds" field. It's identical to NoSeedersSecondsEQ.
+func NoSeedersSeconds(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldNoSeedersSeconds, v))
+}
+
+// StoppedByPolicy applies equality check predicate on the "stopped_by_policy" field. It's identical to StoppedByPolicyEQ.
+func StoppedByPolicy(v bool) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldStoppedByPolicy, v))
+}
+
+// BlockedSince applies equality check predicate on the "blocked_since" field. It's identical to BlockedSinceEQ.
+func BlockedSince(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldBlockedSince, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldCreatedAt, v))
@@ -1775,6 +1810,286 @@ func AbsentSinceNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldAbsentSince))
 }
 
+// MetadataSecondsEQ applies the EQ predicate on the "metadata_seconds" field.
+func MetadataSecondsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldMetadataSeconds, v))
+}
+
+// MetadataSecondsNEQ applies the NEQ predicate on the "metadata_seconds" field.
+func MetadataSecondsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldMetadataSeconds, v))
+}
+
+// MetadataSecondsIn applies the In predicate on the "metadata_seconds" field.
+func MetadataSecondsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldMetadataSeconds, vs...))
+}
+
+// MetadataSecondsNotIn applies the NotIn predicate on the "metadata_seconds" field.
+func MetadataSecondsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldMetadataSeconds, vs...))
+}
+
+// MetadataSecondsGT applies the GT predicate on the "metadata_seconds" field.
+func MetadataSecondsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldMetadataSeconds, v))
+}
+
+// MetadataSecondsGTE applies the GTE predicate on the "metadata_seconds" field.
+func MetadataSecondsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldMetadataSeconds, v))
+}
+
+// MetadataSecondsLT applies the LT predicate on the "metadata_seconds" field.
+func MetadataSecondsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldMetadataSeconds, v))
+}
+
+// MetadataSecondsLTE applies the LTE predicate on the "metadata_seconds" field.
+func MetadataSecondsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldMetadataSeconds, v))
+}
+
+// SlowSecondsEQ applies the EQ predicate on the "slow_seconds" field.
+func SlowSecondsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldSlowSeconds, v))
+}
+
+// SlowSecondsNEQ applies the NEQ predicate on the "slow_seconds" field.
+func SlowSecondsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldSlowSeconds, v))
+}
+
+// SlowSecondsIn applies the In predicate on the "slow_seconds" field.
+func SlowSecondsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldSlowSeconds, vs...))
+}
+
+// SlowSecondsNotIn applies the NotIn predicate on the "slow_seconds" field.
+func SlowSecondsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldSlowSeconds, vs...))
+}
+
+// SlowSecondsGT applies the GT predicate on the "slow_seconds" field.
+func SlowSecondsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldSlowSeconds, v))
+}
+
+// SlowSecondsGTE applies the GTE predicate on the "slow_seconds" field.
+func SlowSecondsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldSlowSeconds, v))
+}
+
+// SlowSecondsLT applies the LT predicate on the "slow_seconds" field.
+func SlowSecondsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldSlowSeconds, v))
+}
+
+// SlowSecondsLTE applies the LTE predicate on the "slow_seconds" field.
+func SlowSecondsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldSlowSeconds, v))
+}
+
+// SlowEtaSecondsEQ applies the EQ predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldSlowEtaSeconds, v))
+}
+
+// SlowEtaSecondsNEQ applies the NEQ predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldSlowEtaSeconds, v))
+}
+
+// SlowEtaSecondsIn applies the In predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldSlowEtaSeconds, vs...))
+}
+
+// SlowEtaSecondsNotIn applies the NotIn predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldSlowEtaSeconds, vs...))
+}
+
+// SlowEtaSecondsGT applies the GT predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldSlowEtaSeconds, v))
+}
+
+// SlowEtaSecondsGTE applies the GTE predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldSlowEtaSeconds, v))
+}
+
+// SlowEtaSecondsLT applies the LT predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldSlowEtaSeconds, v))
+}
+
+// SlowEtaSecondsLTE applies the LTE predicate on the "slow_eta_seconds" field.
+func SlowEtaSecondsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldSlowEtaSeconds, v))
+}
+
+// UnregisteredSecondsEQ applies the EQ predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUnregisteredSeconds, v))
+}
+
+// UnregisteredSecondsNEQ applies the NEQ predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldUnregisteredSeconds, v))
+}
+
+// UnregisteredSecondsIn applies the In predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldUnregisteredSeconds, vs...))
+}
+
+// UnregisteredSecondsNotIn applies the NotIn predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldUnregisteredSeconds, vs...))
+}
+
+// UnregisteredSecondsGT applies the GT predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldUnregisteredSeconds, v))
+}
+
+// UnregisteredSecondsGTE applies the GTE predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldUnregisteredSeconds, v))
+}
+
+// UnregisteredSecondsLT applies the LT predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldUnregisteredSeconds, v))
+}
+
+// UnregisteredSecondsLTE applies the LTE predicate on the "unregistered_seconds" field.
+func UnregisteredSecondsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldUnregisteredSeconds, v))
+}
+
+// NoSeedersSecondsEQ applies the EQ predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldNoSeedersSeconds, v))
+}
+
+// NoSeedersSecondsNEQ applies the NEQ predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldNoSeedersSeconds, v))
+}
+
+// NoSeedersSecondsIn applies the In predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldNoSeedersSeconds, vs...))
+}
+
+// NoSeedersSecondsNotIn applies the NotIn predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldNoSeedersSeconds, vs...))
+}
+
+// NoSeedersSecondsGT applies the GT predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldNoSeedersSeconds, v))
+}
+
+// NoSeedersSecondsGTE applies the GTE predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldNoSeedersSeconds, v))
+}
+
+// NoSeedersSecondsLT applies the LT predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldNoSeedersSeconds, v))
+}
+
+// NoSeedersSecondsLTE applies the LTE predicate on the "no_seeders_seconds" field.
+func NoSeedersSecondsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldNoSeedersSeconds, v))
+}
+
+// SpeedWindowIsNil applies the IsNil predicate on the "speed_window" field.
+func SpeedWindowIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldSpeedWindow))
+}
+
+// SpeedWindowNotNil applies the NotNil predicate on the "speed_window" field.
+func SpeedWindowNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldSpeedWindow))
+}
+
+// PolicyEpisodesIsNil applies the IsNil predicate on the "policy_episodes" field.
+func PolicyEpisodesIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldPolicyEpisodes))
+}
+
+// PolicyEpisodesNotNil applies the NotNil predicate on the "policy_episodes" field.
+func PolicyEpisodesNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldPolicyEpisodes))
+}
+
+// StoppedByPolicyEQ applies the EQ predicate on the "stopped_by_policy" field.
+func StoppedByPolicyEQ(v bool) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldStoppedByPolicy, v))
+}
+
+// StoppedByPolicyNEQ applies the NEQ predicate on the "stopped_by_policy" field.
+func StoppedByPolicyNEQ(v bool) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldStoppedByPolicy, v))
+}
+
+// BlockedSinceEQ applies the EQ predicate on the "blocked_since" field.
+func BlockedSinceEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldBlockedSince, v))
+}
+
+// BlockedSinceNEQ applies the NEQ predicate on the "blocked_since" field.
+func BlockedSinceNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldBlockedSince, v))
+}
+
+// BlockedSinceIn applies the In predicate on the "blocked_since" field.
+func BlockedSinceIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldBlockedSince, vs...))
+}
+
+// BlockedSinceNotIn applies the NotIn predicate on the "blocked_since" field.
+func BlockedSinceNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldBlockedSince, vs...))
+}
+
+// BlockedSinceGT applies the GT predicate on the "blocked_since" field.
+func BlockedSinceGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldBlockedSince, v))
+}
+
+// BlockedSinceGTE applies the GTE predicate on the "blocked_since" field.
+func BlockedSinceGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldBlockedSince, v))
+}
+
+// BlockedSinceLT applies the LT predicate on the "blocked_since" field.
+func BlockedSinceLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldBlockedSince, v))
+}
+
+// BlockedSinceLTE applies the LTE predicate on the "blocked_since" field.
+func BlockedSinceLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldBlockedSince, v))
+}
+
+// BlockedSinceIsNil applies the IsNil predicate on the "blocked_since" field.
+func BlockedSinceIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldBlockedSince))
+}
+
+// BlockedSinceNotNil applies the NotNil predicate on the "blocked_since" field.
+func BlockedSinceNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldBlockedSince))
+}
+
 // HasTargets applies the HasEdge predicate on the "targets" edge.
 func HasTargets() predicate.Download {
 	return predicate.Download(func(s *sql.Selector) {
@@ -1790,6 +2105,52 @@ func HasTargets() predicate.Download {
 func HasTargetsWith(preds ...predicate.DownloadTarget) predicate.Download {
 	return predicate.Download(func(s *sql.Selector) {
 		step := newTargetsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasEvents applies the HasEdge predicate on the "events" edge.
+func HasEvents() predicate.Download {
+	return predicate.Download(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, EventsTable, EventsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEventsWith applies the HasEdge predicate on the "events" edge with a given conditions (other predicates).
+func HasEventsWith(preds ...predicate.DownloadEvent) predicate.Download {
+	return predicate.Download(func(s *sql.Selector) {
+		step := newEventsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasFiles applies the HasEdge predicate on the "files" edge.
+func HasFiles() predicate.Download {
+	return predicate.Download(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, FilesTable, FilesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasFilesWith applies the HasEdge predicate on the "files" edge with a given conditions (other predicates).
+func HasFilesWith(preds ...predicate.DownloadFile) predicate.Download {
+	return predicate.Download(func(s *sql.Selector) {
+		step := newFilesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)
