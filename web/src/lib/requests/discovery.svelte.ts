@@ -1,5 +1,12 @@
 import { APIError, type Schema } from '$lib/api';
-import { createRequestAPI, requestProblem, tvRequestSlotId, type TVDiscoveryResult, type TVRequestTarget } from './requests';
+import {
+  createRequestAPI,
+  requestProblem,
+  tvRequestSlotId,
+  type MovieDiscoveryResult,
+  type TVDiscoveryResult,
+  type TVRequestTarget
+} from './requests';
 
 /**
  * Requester TV discovery (api/openapi/p1-request-discovery.yaml): a TMDb
@@ -90,6 +97,54 @@ export class TVDiscovery {
       this.fail(cause, 'Could not check whether this series can be requested.');
     } finally {
       if (run === this.sequence) this.busy = '';
+    }
+  }
+}
+
+export type MovieList = 'trending' | 'popular' | 'upcoming';
+
+/** One page of a TMDb movie list (MET-100). Nothing is read until the requester asks. */
+export class MovieDiscovery {
+  results = $state<MovieDiscoveryResult[]>([]);
+  list = $state<MovieList>();
+  page = $state(0);
+  totalPages = $state(0);
+  busy = $state(false);
+  error = $state('');
+
+  private readonly api;
+  private readonly requests = new AbortController();
+
+  constructor(base: string, private readonly unauthenticated: () => void) {
+    this.api = createRequestAPI(base);
+  }
+
+  dispose() {
+    this.requests.abort();
+  }
+
+  async load(list: MovieList, page = 1) {
+    if (this.busy) return;
+    this.busy = true;
+    this.error = '';
+    try {
+      const { data, error, response } = await this.api.GET('/api/v1/discover/lists/movie/{list}', {
+        params: { path: { list }, query: { page } }, signal: this.requests.signal
+      });
+      if (!response.ok || !data) throw new APIError(response.status, error as Schema['Problem'] | undefined);
+      this.results = data.results;
+      this.list = list;
+      this.page = data.page;
+      this.totalPages = data.totalPages;
+    } catch (cause) {
+      if (this.requests.signal.aborted) return;
+      if (cause instanceof APIError && cause.status === 401) return this.unauthenticated();
+      this.results = [];
+      this.list = undefined;
+      this.error = cause instanceof APIError && cause.status === 403 ? 'You cannot find movies to request.' :
+        requestProblem(cause, 'Could not load movies from TMDb.', 'movie').message;
+    } finally {
+      this.busy = false;
     }
   }
 }

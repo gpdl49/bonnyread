@@ -92,8 +92,9 @@ func TestCreateMovie(t *testing.T) {
 		if monitored.ID != requested.ID {
 			t.Fatalf("monitored movie item = %d, want the requested item %d", monitored.ID, requested.ID)
 		}
-		if _, err := create(MovieInput{Title: "Second", Year: 2024, Slot: "1080p"}); !errors.Is(err, ErrMonitoredMovieExists) {
-			t.Fatalf("second monitored movie: %v", err)
+		// A movie is added once, whichever of its ids names it.
+		if _, err := create(MovieInput{Title: "Again", Year: 2024, Slot: "1080p", ExternalIDs: []string{"imdb:tt0000007"}}); !errors.Is(err, ErrMovieExists) {
+			t.Fatalf("same movie again: %v", err)
 		}
 		adopted, err := create(MovieInput{Title: "Adopted Movie", Year: 2020, Slot: "720p", ExternalIDs: []string{"library:tmdb:8"},
 			Placement: &MoviePlacement{RootID: "adopted", Folder: "Adopted Movie (2020)"}})
@@ -103,6 +104,16 @@ func TestCreateMovie(t *testing.T) {
 		if n := c.Item.Query().Where(item.KindEQ(item.KindMovie)).CountX(ctx); n != 2 {
 			t.Fatalf("movie items = %d, want 2", n)
 		}
+		defer func() {
+			// Another movie is monitored beside the first (multi-movie library).
+			second, err := create(MovieInput{Title: "Second", Year: 2024, Slot: "1080p", ExternalIDs: []string{"tmdb:9"}})
+			if err != nil || !second.Monitored {
+				t.Fatalf("second monitored movie: %+v %v", second, err)
+			}
+			if movies, err := MonitoredMovies(ctx, c); err != nil || len(movies) != 2 {
+				t.Fatalf("monitored movies = %d %v", len(movies), err)
+			}
+		}()
 		if !c.ExternalID.Query().Where(externalid.ItemIDEQ(requested.ID), externalid.ProviderEQ("imdb"), externalid.ValueEQ("tt0000007")).ExistX(ctx) {
 			t.Error("the IMDb alias was not recorded on the item")
 		}

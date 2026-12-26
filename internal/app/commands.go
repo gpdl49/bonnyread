@@ -252,11 +252,14 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if err := authorizeMovieMonitor(ctx, tx.Catalog); err != nil {
 		return httpapi.Reply{}, err
 	}
-	prior, err := store.MonitoredMovie(ctx, tx.Catalog)
-	if err == nil {
-		if prior.MetadataID != input.ID {
-			return httpapi.Reply{}, problem(409, "title_exists", "The monitored movie slot is already in use")
-		}
+	// Adding a monitored movie again is idempotent; another movie is added
+	// beside it (multi-movie library).
+	monitored, err := store.MonitoredMovies(ctx, tx.Catalog)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if i := slices.IndexFunc(monitored, func(m *store.Movie) bool { return m.MetadataID == input.ID }); i >= 0 {
+		prior := monitored[i]
 		if prior.RuntimeMinutes == nil && input.RuntimeMinutes != nil {
 			if err := store.SetMovieRuntime(ctx, tx, prior.ID, *input.RuntimeMinutes); err != nil {
 				return httpapi.Reply{}, err
@@ -266,9 +269,6 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 			}
 		}
 		return response(201, itemBody(prior, nil))
-	}
-	if !ent.IsNotFound(err) {
-		return httpapi.Reply{}, err
 	}
 	if strings.HasPrefix(input.ID, "tmdb:") {
 		adoptedIDs := make([]string, 0, len(input.ExternalIDs))
@@ -288,8 +288,8 @@ func (app *App) monitorMovie(ctx context.Context, tx *store.Tx, input acquisitio
 	if errors.Is(err, store.ErrMovieHasNoSlot) {
 		return httpapi.Reply{}, problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before monitoring a movie")
 	}
-	if errors.Is(err, store.ErrMonitoredMovieExists) {
-		return httpapi.Reply{}, problem(409, "title_exists", "The monitored movie slot is already in use")
+	if errors.Is(err, store.ErrMovieExists) {
+		return httpapi.Reply{}, problem(409, "title_exists", "This movie already exists in the library")
 	}
 	if err != nil {
 		return httpapi.Reply{}, err

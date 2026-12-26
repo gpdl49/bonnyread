@@ -89,6 +89,14 @@ func (tx *Tx) CreateUserRequest(ctx context.Context, input UserRequestInput) (*e
 			return nil, fmt.Errorf("%w: item kind %q", ErrRequestUnitsUndefined, row.Kind)
 		}
 		units = 1
+		active, err := tx.Catalog.Intent.Query().Where(activeRequest, intent.RequestedByEQ(req.RequestedBy()),
+			intent.SlotDefinitionIDEQ(scope.SlotID), intent.ItemIDEQ(row.ID)).Order(intent.ByID()).IDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(active) != 0 {
+			return nil, &request.OverlapError{RequestIDs: active}
+		}
 		create.SetItemID(row.ID).SetTargetKey(library.ItemTargetKey(row.ID))
 	} else {
 		target, err := tx.requestEntity(ctx, scope)

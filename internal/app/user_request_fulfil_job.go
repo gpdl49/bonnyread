@@ -136,7 +136,7 @@ var errFulfilmentMoot = errors.New("the request is not waiting to be fulfilled")
 
 func waitingRequest(ctx context.Context, c *ent.Client, id int64) (*ent.Intent, error) {
 	row, err := requestRecordQuery(c).Where(intent.IDEQ(id), intent.StatusEQ(intent.StatusApproved),
-		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDNotNil(), intent.EntityIDNotNil()).Only(ctx)
+		intent.FulfilledAtIsNil(), intent.FulfilmentRootIDNotNil()).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, errFulfilmentMoot
 	}
@@ -200,13 +200,13 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 	// respond would otherwise hold open on every attempt.
 	folder, err := db.Catalog.RootFolder.Get(ctx, root)
 	if ent.IsNotFound(err) {
-		return blockFulfilment(wire.PlacementChanged, "The series root no longer exists.")
+		return blockFulfilment(wire.PlacementChanged, "The library root no longer exists.")
 	}
 	if err != nil {
 		return err
 	}
 	if issue, _ := inspectRoot(folder); issue != "" {
-		return deferFulfilment(wire.StorageUnavailable, "The series root is unavailable.")
+		return deferFulfilment(wire.StorageUnavailable, "The library root is unavailable.")
 	}
 	fence, err := db.Claim(ctx, "request:"+strconv.FormatInt(job.Args.RequestID, 10), job.JobRow)
 	if err != nil {
@@ -217,7 +217,7 @@ func (w *requestFulfilWorker) fulfil(ctx context.Context, job *river.Job[request
 		if err != nil {
 			return err
 		}
-		if err := w.app.fulfilRequestedTVScope(ctx, tx, row, *row.FulfilmentRootID); err != nil {
+		if err := w.app.fulfilApprovedRequest(ctx, tx, row, *row.FulfilmentRootID); err != nil {
 			return requestFulfilmentProblem(err)
 		}
 		return recordRequestFulfilment(ctx, tx, row.ID)

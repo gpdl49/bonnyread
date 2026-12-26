@@ -38,6 +38,8 @@ func TestTVRequestSlotBackfill(t *testing.T) {
 		unmark := func() { c.SlotDefinition.UpdateOneID(tvMonitoringSlotID).SetDefaultForRequests(false).ExecX(ctx) }
 		unmark()
 		slot("tv-uhd", "tv", false)
+		// Startup marks the built-in movie slot; another movie default replaces it.
+		c.SlotDefinition.Update().Where(slotdefinition.MediaKindEQ(slotdefinition.MediaKindMovie)).SetDefaultForRequests(false).ExecX(ctx)
 		slot("movie-hd", "movie", true)
 		start()
 		if !c.SlotDefinition.GetX(ctx, tvMonitoringSlotID).DefaultForRequests || c.SlotDefinition.GetX(ctx, "tv-uhd").DefaultForRequests || !c.SlotDefinition.GetX(ctx, "movie-hd").DefaultForRequests {

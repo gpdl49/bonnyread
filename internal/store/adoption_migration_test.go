@@ -106,8 +106,8 @@ func TestUpgradeOldCatalogForAdoption(t *testing.T) {
 			return err
 		})
 	}
-	if err := create(MovieInput{Title: "Movie", Year: 2025, Slot: "1080p", ExternalIDs: []string{"tmdb:6"}}); !errors.Is(err, ErrMonitoredMovieExists) {
-		t.Fatalf("second monitored movie should be blocked: %v", err)
+	if err := create(MovieInput{Title: "Movie", Year: 2025, Slot: "1080p", ExternalIDs: []string{fixture.MetadataID}}); !errors.Is(err, ErrMovieExists) {
+		t.Fatalf("the fixture movie added again: %v", err)
 	}
 	if err := create(MovieInput{Title: "Movie", Year: 2025, Slot: "1080p", ExternalIDs: []string{"library:tmdb:111"},
 		Placement: &MoviePlacement{RootID: "library", Folder: "Movie (2025)"}}); err != nil {

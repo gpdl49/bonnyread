@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page, Route } from '@playwright/test';
-import type { KindQuota, RequestQuotas, RequestSchema, UserRequest } from '../../src/lib/requests/requests';
+import type { DiscoverySchema, KindQuota, RequestQuotas, RequestSchema, UserRequest } from '../../src/lib/requests/requests';
 import { repo } from './stack';
 
 // A contract-shaped stand-in for the request API (api/openapi/p1-requests.yaml
@@ -25,11 +25,21 @@ const advertised = {
   '/api/v1/users/me/quota': { get: { operationId: 'getMyRequestQuota', responses: { 200: {} } } }
 } as const;
 
+/** Advertised only when `discovery` is set, so other specs see no discovery panels. */
+const discoveryAdvertised = {
+  '/api/v1/discover/tv/search': { get: { operationId: 'searchRequestableTV', responses: { 200: {} } } },
+  '/api/v1/discover/tv/{tmdbId}/request-target': { get: { operationId: 'getTVRequestTarget', responses: { 200: {} } } },
+  '/api/v1/discover/lists/movie/{list}': { get: { operationId: 'listMovieDiscovery', responses: { 200: {} } } }
+} as const;
+
+/** TMDb answers for the discovery routes; every TV match is outside the catalog. */
+type Discovery = { tv: DiscoverySchema['TVDiscoveryResult'][]; movies: DiscoverySchema['DiscoveryResult'][] };
+
 /** Fails if an operation this fake advertises is not in the request contract at that path. */
 export async function assertAdvertisedMatchesDrafts() {
-  const drafts = (await Promise.all(['p1-requests.yaml', 'p1-request-quotas.yaml'].map((name) =>
+  const drafts = (await Promise.all(['p1-requests.yaml', 'p1-request-quotas.yaml', 'p1-request-discovery.yaml'].map((name) =>
     readFile(join(repo, 'api/openapi', name), 'utf8')))).join('\n');
-  for (const [path, methods] of Object.entries(advertised)) {
+  for (const [path, methods] of Object.entries({ ...advertised, ...discoveryAdvertised })) {
     const start = drafts.indexOf(`\n  ${path}:\n`);
     if (start < 0) throw new Error(`${path} is not in the request contract`);
     const next = drafts.slice(start + 1).search(/\n {2}\/api\/|\n[a-z]/);
@@ -55,6 +65,11 @@ export class FakeRequests {
   staleBeforeWithdraw = new Set<string>();
   /** Replies once with this problem to the next create. */
   failNextCreate?: Problem;
+  discovery?: Discovery;
+  /** Set to report a movie quota too. */
+  movieQuota?: KindQuota;
+  /** The bodies of accepted and refused creates. */
+  readonly createBodies: RequestSchema['CreateUserRequest'][] = [];
   private readonly versions = new Map<string, number>();
   private readonly receipts = new Map<string, { body: string; response: UserRequest; etag: string }>();
   private nextId = 700;
@@ -66,10 +81,33 @@ export class FakeRequests {
       const response = await route.fetch();
       const spec = await response.json();
       const published = Object.entries(spec.paths as Record<string, unknown>).filter(([path]) => !isRequestPath(path));
-      await route.fulfill({ response, json: { ...spec, paths: { ...Object.fromEntries(published), ...advertised } } });
+      await route.fulfill({ response, json: {
+        ...spec, paths: { ...Object.fromEntries(published), ...advertised, ...(this.discovery ? discoveryAdvertised : {}) }
+      } });
     });
     await page.route((url) => url.pathname.endsWith('/api/v1/users/me/quota') || /\/api\/v1\/requests(\/|$)/.test(url.pathname),
       (route) => this.handle(route));
+    if (this.discovery) await page.route((url) => url.pathname.includes('/api/v1/discover/'), (route) => this.discover(route));
+  }
+
+  private discover(route: Route) {
+    const path = new URL(route.request().url()).pathname.replace(/^.*(\/api\/v1\/)/, '$1');
+    this.calls.push(`${route.request().method()} ${path}`);
+    const { tv, movies } = this.discovery!;
+    if (path === '/api/v1/discover/tv/search') {
+      const body: DiscoverySchema['TVDiscoveryResults'] = { results: tv };
+      return route.fulfill({ json: body });
+    }
+    const target = path.match(/^\/api\/v1\/discover\/tv\/(\d+)\/request-target$/);
+    if (target) {
+      const body: DiscoverySchema['TVRequestTarget'] = { tmdbId: target[1]!, slotId: 'tv-hd', status: 'not_in_catalog' };
+      return route.fulfill({ json: body });
+    }
+    if (path.startsWith('/api/v1/discover/lists/movie/')) {
+      const body: DiscoverySchema['DiscoveryPage'] = { page: 1, totalPages: 1, libraryStatus: 'withheld', results: movies };
+      return route.fulfill({ json: body });
+    }
+    return this.problem(route, { status: 404, code: 'not_found', detail: 'Not found.' });
   }
 
   private etag(id: string) {
@@ -107,7 +145,7 @@ export class FakeRequests {
     const path = new URL(request.url()).pathname.replace(/^.*(\/api\/v1\/)/, '$1');
     this.calls.push(`${request.method()} ${path}`);
     if (path === '/api/v1/users/me/quota') {
-      const body: RequestQuotas = { tv: this.quota };
+      const body: RequestQuotas = { tv: this.quota, ...(this.movieQuota ? { movie: this.movieQuota } : {}) };
       return route.fulfill({ json: body });
     }
     if (path === '/api/v1/requests' && request.method() === 'GET') {
@@ -144,6 +182,8 @@ export class FakeRequests {
       this.failNextCreate = undefined;
       return this.problem(route, failure);
     }
+    this.createBodies.push(body);
+    if ('provider' in body.target) return this.createExternal(route, key, raw, body, body.target);
     if (body.preset !== 'all' || typeof body.searchOnFulfil !== 'boolean' || !('entityId' in body.target) || body.slotId !== 'tv-hd') {
       return this.problem(route, { status: 422, code: 'validation_failed', detail: 'Only complete TV series and seasons can be requested.' });
     }
@@ -175,6 +215,25 @@ export class FakeRequests {
     this.requests.push(created);
     this.quota = { ...this.quota, used: this.quota.used + units, remaining: this.quota.remaining === null ? null : this.quota.remaining - units,
       resetsAt: '2026-12-29T10:00:00Z' };
+    const etag = this.etag(created.id);
+    this.receipts.set(key, { body: raw, response: created, etag });
+    return route.fulfill({ status: 201, headers: { ETag: etag, Location: `/api/v1/requests/${created.id}` }, json: created });
+  }
+
+  /** A provider target becomes a catalog target whose ID is derived from the provider's. */
+  private createExternal(route: Route, key: string, raw: string, body: RequestSchema['CreateUserRequest'],
+    target: RequestSchema['RequestExternalTarget']) {
+    const movie = target.mediaKind === 'movie';
+    const valid = movie
+      ? body.slotId === 'movie-1080p' && body.preset === undefined && body.includeSpecials === undefined
+      : body.slotId === 'tv-hd' && body.preset === 'all' && typeof body.searchOnFulfil === 'boolean';
+    if (!valid) return this.problem(route, { status: 422, code: 'validation_failed', detail: 'Invalid provider request.' });
+    const created: UserRequest = {
+      id: String(this.nextId++), requestedBy: this.userId, target: movie ? { itemId: `9${target.id}` } : { entityId: `9${target.id}` },
+      slotId: body.slotId, mediaKind: target.mediaKind, includeSpecials: body.includeSpecials ?? false, status: 'pending', quotaUnits: 1,
+      createdAt: '2026-12-22T10:00:00Z', searchOnFulfil: body.searchOnFulfil ?? true, ...(movie ? {} : { preset: 'all' as const })
+    };
+    this.requests.push(created);
     const etag = this.etag(created.id);
     this.receipts.set(key, { body: raw, response: created, etag });
     return route.fulfill({ status: 201, headers: { ETag: etag, Location: `/api/v1/requests/${created.id}` }, json: created });

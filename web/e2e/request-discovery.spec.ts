@@ -59,8 +59,10 @@ test('a Requester without library access finds, requests and withdraws a TV seri
   const absent = await check(rhea, harborSignal.name, harborSignal.year);
   expect(absent).toEqual({ tmdbId: '8101', slotId: 'tv-hd', status: 'not_in_catalog' });
   await expect(discoveryPanel(rhea).getByRole('status'))
-    .toHaveText(`${harborSignal.name} (${harborSignal.year}): This series cannot be requested yet. Ask an administrator to add it to the TV library.`);
-  await expect(rhea.getByRole('button', { name: 'Submit request' })).toHaveCount(0);
+    .toHaveText(`${harborSignal.name} (${harborSignal.year}): This series is not in the TV library yet. You can request it below.`);
+  // Only a whole-series request by TMDb id is offered; no catalog data.
+  const byProvider = region(rhea, `Request ${harborSignal.name} (${harborSignal.year})`);
+  await expect(byProvider.getByRole('button', { name: 'Submit request' })).toBeVisible();
 
   // TMDb names no unique TheTVDB series for this one.
   expect(await check(rhea, eveningAtlas.name, eveningAtlas.year)).toMatchObject({ status: 'selection_required' });
@@ -157,7 +159,8 @@ test('a hidden scope looks absent and a principal without request:create gets no
   const hidden = await check(sol, harborSignal.name, harborSignal.year);
   expect(hidden).toEqual(absent);
   expect(hidden).toEqual({ tmdbId: '8101', slotId: 'tv-hd', status: 'not_in_catalog' });
-  await expect(sol.getByRole('button', { name: 'Submit request' })).toHaveCount(0);
+  // The offer to request by TMDb id is the same one an absent series gets.
+  await expect(region(sol, `Request ${harborSignal.name} (${harborSignal.year})`).getByText('The whole series is requested.')).toBeVisible();
   await solContext.close();
 
   // A Viewer can read requests but not create them: no discovery panel and no discovery calls.

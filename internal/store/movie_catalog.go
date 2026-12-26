@@ -31,9 +31,9 @@ func MovieSlotDefinitionID(slot string) string {
 	return "movie-" + strings.ToLower(slot)
 }
 
-// ErrMonitoredMovieExists reports a second monitored movie: first-live
-// monitors one movie; other movies are read-only adopted placements.
-var ErrMonitoredMovieExists = errors.New("a monitored movie already exists")
+// ErrMovieExists reports a movie whose TMDb, IMDb or fixture id another movie
+// in the library already has: a movie is added once.
+var ErrMovieExists = errors.New("the movie already exists in the library")
 
 // MovieProjection is where a movie lives in the catalog.
 type MovieProjection struct {
@@ -77,33 +77,24 @@ func LocalMovieMetadataID(title string, year int) string {
 	return fmt.Sprintf("library:local:%x", key)
 }
 
-// monitoredMovieLock serializes creating the monitored movie on PostgreSQL;
-// SQLite serializes writers already.
-const monitoredMovieLock = 0x6d6f766965 // "movie"
-
 // CreateMovie writes a movie as Item(kind=movie), its ExternalIDs, Title,
 // TitleSlot and ItemSlot (D20, RDM-005). A movie request may already have
-// created the item (DOM-027); it is reused unless another movie owns it. The
-// monitored movie is placed in the default movie root; it fails with
-// ErrMonitoredMovieExists when one exists. ErrMovieHasNoSlot reports that no
-// movie root folder or quality profile exists.
+// created the item (DOM-027); it is reused unless another movie owns it. A
+// monitored movie is placed in the default movie root. ErrMovieExists reports
+// that a monitored add names a movie already in the library, and
+// ErrMovieHasNoSlot that no movie root folder or quality profile exists.
 func CreateMovie(ctx context.Context, tx *Tx, in MovieInput) (*Movie, error) {
 	monitored := in.Placement == nil
+	ids := movieExternalIDs(in.ExternalIDs)
+	// Adding a movie twice is refused; adopting another copy from disk
+	// beside it is not.
 	if monitored {
-		if tx.postgres {
-			if _, err := tx.SQL.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", monitoredMovieLock); err != nil {
-				return nil, err
-			}
-		}
-		exists, err := tx.Catalog.ItemSlot.Query().Where(itemslot.MonitoredEQ(true), movieItemSlot()).Exist(ctx)
-		if err != nil {
+		if owner, err := movieOwning(ctx, tx, ids); err != nil {
 			return nil, err
-		}
-		if exists {
-			return nil, ErrMonitoredMovieExists
+		} else if owner != 0 {
+			return nil, ErrMovieExists
 		}
 	}
-	ids := movieExternalIDs(in.ExternalIDs)
 	row, err := reusableMovieItem(ctx, tx, ids)
 	if err != nil {
 		return nil, err
@@ -255,6 +246,28 @@ func refreshMovie(ctx context.Context, tx *Tx, itemID int64, filesChanged bool) 
 func movieItemSlot() predicate.ItemSlot {
 	return itemslot.And(itemslot.HasItemWith(item.KindEQ(item.KindMovie)),
 		itemslot.HasSlotDefinitionWith(slotdefinition.MediaKindEQ(slotdefinition.MediaKindMovie)))
+}
+
+// movieOwning returns the item of a movie in the library (one with a movie
+// ItemSlot) that has one of the ids, or zero.
+func movieOwning(ctx context.Context, tx *Tx, ids [][3]string) (int64, error) {
+	for _, id := range ids {
+		found, err := tx.Catalog.ExternalID.Query().Where(externalid.ProviderEQ(id[0]),
+			externalid.NamespaceEQ(id[1]), externalid.ValueEQ(id[2]), externalid.ItemIDNotNil()).All(ctx)
+		if err != nil {
+			return 0, err
+		}
+		for _, row := range found {
+			owned, err := tx.Catalog.ItemSlot.Query().Where(itemslot.ItemIDEQ(*row.ItemID), movieItemSlot()).Exist(ctx)
+			if err != nil {
+				return 0, err
+			}
+			if owned {
+				return *row.ItemID, nil
+			}
+		}
+	}
+	return 0, nil
 }
 
 // reusableMovieItem returns the movie item that a movie request created for

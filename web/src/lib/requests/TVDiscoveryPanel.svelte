@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TVProviderRequestForm from './TVProviderRequestForm.svelte';
   import TVRequestForm from './TVRequestForm.svelte';
   import type { TVDiscovery } from './discovery.svelte';
   import type { RequestBook } from './requests.svelte';
@@ -14,11 +15,11 @@
     seasons: requestable.seasons.map(({ entityId, number, title }) => ({ id: entityId, number, title: title || `Season ${number}` }))
   });
 
-  // Each answer other than requestable is final for this principal and slot.
-  // not_in_catalog covers absent series and series outside the request scope alike.
+  // not_in_catalog covers absent series and series outside the request scope alike;
+  // either can be asked for by its TMDb id, and the server decides.
   const outcomes = {
     slot_not_requestable: 'Your role cannot request TV series in this quality slot. Ask an administrator.',
-    not_in_catalog: 'This series cannot be requested yet. Ask an administrator to add it to the TV library.',
+    not_in_catalog: 'This series is not in the TV library yet. You can request it below.',
     selection_required: 'TMDb does not identify a single TheTVDB series for this title. An administrator must choose it before it can be requested.'
   } as const;
 
@@ -68,6 +69,10 @@
 {#if details}
   {#key details.series.id}
     <TVRequestForm {book} {details} />
+  {/key}
+{:else if discovery.target?.status === 'not_in_catalog' && discovery.chosen}
+  {#key discovery.chosen.tmdbId}
+    <TVProviderRequestForm {book} tmdbId={discovery.chosen.tmdbId} title={label(discovery.chosen)} />
   {/key}
 {/if}
 

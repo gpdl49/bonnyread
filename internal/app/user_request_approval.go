@@ -106,13 +106,21 @@ func (app *App) ApproveUserRequest(ctx context.Context, id string, params wire.A
 // its fulfilment, for a decision or an auto-approval. The caller has authorized
 // actor and must return any error, so that no part of this is kept.
 //
-// A series or season request whose catalog scope still has stubs, or whose root
-// is unavailable, is approved without a stamp. Its job commits with it.
+// A series or season request whose catalog scope still has stubs, or a movie,
+// series or season request whose root is unavailable, is approved without a
+// stamp. Its job commits with it.
 func (app *App) approveAndFulfil(ctx context.Context, tx *store.Tx, row *ent.Intent, actor string) (*ent.Intent, error) {
 	var err error
 	var root string
 	var waiting *deferredFulfilment
-	if row.EntityID != nil {
+	if isMovieRequest(row) {
+		if root, err = approvedMovieRoot(ctx, tx, row); err == nil {
+			err = app.fulfilRequestedMovie(ctx, tx, row, root)
+			if errors.As(err, &waiting) {
+				err = nil
+			}
+		}
+	} else if row.EntityID != nil {
 		var seriesID int64
 		if seriesID, root, err = approvedRequestRoot(ctx, tx, row); err != nil {
 			return nil, err

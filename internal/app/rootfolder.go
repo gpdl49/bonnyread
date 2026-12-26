@@ -271,8 +271,8 @@ func rootReferenced(ctx context.Context, tx *store.Tx, row *ent.RootFolder) (boo
 	if inUse || err != nil || !row.DefaultImport {
 		return inUse, err
 	}
-	// The first-live monitored movie slot and its import journals all resolve
-	// through the one default import root.
+	// Monitored movie slots and their import journals resolve through the
+	// default import root.
 	if _, err := store.MonitoredMovie(ctx, tx.Catalog); err == nil || !ent.IsNotFound(err) {
 		return err == nil, err
 	}
