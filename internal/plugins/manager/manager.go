@@ -333,12 +333,9 @@ func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*p
 		}
 		env.HTTP = client
 		if m.RateLimiter != nil {
-			key, skipped, err := RateKey(RateKeyName(cfg), v.manifest, v.quotaSettings)
+			key, err := RateKey(RateKeyName(cfg), v.manifest, v.quotaSettings)
 			if err != nil {
 				return nil, fmt.Errorf("plug-in %s rate key: %w", v.pluginID, err)
-			}
-			if len(skipped) > 0 {
-				m.logger().Warn("plug-in quotas with week or month windows are not enforced", "plugin", v.pluginID, "quotas", skipped)
 			}
 			if err := m.RateLimiter.Register(ctx, key); err != nil {
 				return nil, err

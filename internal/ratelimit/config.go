@@ -23,8 +23,13 @@ const (
 // (PLT-130).
 const LaneInteractive = "interactive"
 
-// Day is the rolling daily window.
-const Day = 24 * time.Hour
+// Day, Week and Month are the long rolling windows. They are not calendar
+// periods: a week is any 7 days and a month any 30 days.
+const (
+	Day   = 24 * time.Hour
+	Week  = 7 * Day
+	Month = 30 * Day
+)
 
 // DailyReset is a quota window that starts afresh at a local time of day.
 type DailyReset struct {
@@ -33,7 +38,7 @@ type DailyReset struct {
 }
 
 // Quota is a named window with a request limit (PLT-129). Set either Window
-// (a rolling time.Minute, time.Hour or Day) or Reset.
+// (a rolling time.Minute, time.Hour, Day, Week or Month) or Reset.
 type Quota struct {
 	Name  string
 	Limit int
@@ -93,8 +98,8 @@ func (config KeyConfig) validate() error {
 			if quota.Window != 0 || quota.Reset.At < 0 || quota.Reset.At >= Day {
 				return invalid("quota %q needs a reset time within a day and no window", quota.Name)
 			}
-		} else if quota.Window != time.Minute && quota.Window != time.Hour && quota.Window != Day {
-			return invalid("quota %q needs a minute, hour or day window", quota.Name)
+		} else if !slices.Contains([]time.Duration{time.Minute, time.Hour, Day, Week, Month}, quota.Window) {
+			return invalid("quota %q needs a minute, hour, day, week or month window", quota.Name)
 		}
 	}
 	if len(config.Quotas) == 0 && len(config.Lanes) == 0 {

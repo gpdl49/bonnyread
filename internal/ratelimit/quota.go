@@ -20,6 +20,8 @@ func (quota Quota) width() time.Duration {
 		return time.Second
 	case time.Hour:
 		return time.Minute
+	case Week, Month:
+		return Day // UTC days: at most 8 or 31 buckets per lane
 	default:
 		return time.Hour
 	}
