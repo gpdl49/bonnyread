@@ -22,7 +22,7 @@ import (
 var (
 	ErrExists      = errors.New("rTorrent already has the expected hash")
 	ErrUnconfirmed = errors.New("rTorrent paused load outcome unconfirmed")
-	safeRoot       = regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`)
+	safeRoot       = regexp.MustCompile(`^/[A-Za-z0-9_./+@~:%-]+$`)
 	attemptID      = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 

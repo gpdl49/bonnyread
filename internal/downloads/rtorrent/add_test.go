@@ -213,7 +213,7 @@ func TestLoadInputsBeforeIO(t *testing.T) {
 	data := []byte("d4:info" + testInfo + "e")
 	hash := fmt.Sprintf("%x", sha1.Sum([]byte(testInfo)))
 	c := new(Client) // any transport access fails the test
-	for _, root := range []string{"/x/../y", "relative", "/root;next", "/root$call", "/root,arg", "/root\nmore", "/x/", strings.Repeat("/a", 1100)} {
+	for _, root := range []string{"/x/../y", "relative", "/root;next", "/root$call", "/root,arg", "/root\nmore", "/x/", "/with space", `/quote"d`, "/brace{x}", `/back\slash`, "/eq=x", strings.Repeat("/a", 1100)} {
 		if err := c.AddFilePaused(t.Context(), data, hash, root, testAttempt); err != ErrConfig {
 			t.Fatal(err)
 		}

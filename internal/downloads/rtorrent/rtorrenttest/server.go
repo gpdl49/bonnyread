@@ -21,6 +21,8 @@ import (
 const (
 	Username = "test-downloader"
 	Secret   = "synthetic-rtorrent-credential"
+	// FreeBytes is every torrent's default d.free_diskspace.
+	FreeBytes = 5 << 30
 )
 
 const absentFault = "<methodResponse><fault><value><struct><member><name>faultCode</name><value><i4>-501</i4></value></member><member><name>faultString</name><value><string>Could not find info-hash.</string></value></member></struct></value></fault></methodResponse>"
@@ -110,7 +112,7 @@ func defaults(hash string) Torrent {
 		"d.is_meta": false, "d.state": true, "d.is_active": true, "d.is_hash_checking": false, "d.hashing_failed": false,
 		"d.complete": false, "d.is_private": false, "d.completed_bytes": int64(0), "d.size_bytes": int64(1 << 30),
 		"d.left_bytes": int64(1 << 30), "d.ratio": int64(0), "d.timestamp.finished": int64(0),
-		"d.peers_complete": int64(0), "d.peers_accounted": int64(0),
+		"d.peers_complete": int64(0), "d.peers_accounted": int64(0), "d.free_diskspace": int64(FreeBytes),
 	}
 }
 
@@ -228,6 +230,26 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			panic(http.ErrAbortHandler)
 		}
 		io.WriteString(w, reply("<i4>0</i4>"))
+	case "d.multicall2":
+		hashes := make([]string, 0, len(s.torrents))
+		for hash := range s.torrents {
+			hashes = append(hashes, hash)
+		}
+		sort.Strings(hashes)
+		var b strings.Builder
+		for _, hash := range hashes {
+			b.WriteString("<value><array><data>")
+			for i := 2; i < len(call.Params); i++ {
+				value, ok := s.getter(strings.TrimSuffix(arg(i), "="), hash)
+				if !ok {
+					io.WriteString(w, absentFault)
+					return
+				}
+				b.WriteString("<value>" + value + "</value>")
+			}
+			b.WriteString("</data></array></value>")
+		}
+		io.WriteString(w, reply("<array><data>"+b.String()+"</data></array>"))
 	case "d.erase":
 		hash := strings.ToUpper(arg(0))
 		if s.torrents[hash] == nil {
