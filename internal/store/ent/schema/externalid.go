@@ -20,7 +20,9 @@ func (ExternalID) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("provider").Validate(func(value string) error {
 			providers := []string{"tvdb", "tmdb", "imdb", "tvmaze", "mal", "anilist", "anidb",
-				"musicbrainz", "hardcover", "openlibrary", "isbn", "asin", "goodreads", "stashdb", "tpdb", "comicvine", "metron"}
+				"musicbrainz", "hardcover", "openlibrary", "isbn", "asin", "goodreads", "stashdb", "tpdb", "comicvine", "metron",
+				// fixture is the first-live metadata fixture service (fixture:lantern-harbor).
+				"fixture"}
 			if !slices.Contains(providers, value) {
 				return fmt.Errorf("unknown external ID provider %q", value)
 			}

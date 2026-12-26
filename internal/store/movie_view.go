@@ -169,13 +169,21 @@ func movieView(a *ent.Movie, items map[int64]*ent.Item, externals map[int64][]*e
 	if it.ReleaseAt != nil {
 		m.Year = it.ReleaseAt.Year()
 	}
-	var primary string
+	// The metadata id is the fixture service's id, else the TMDb id, else
+	// the first id.
+	var primary, fixtureID string
 	for _, id := range externals[it.ID] {
 		value := id.Provider + ":" + id.Value
 		m.ExternalIds = append(m.ExternalIds, value)
 		if id.Provider == "tmdb" && primary == "" {
 			primary = value
 		}
+		if id.Provider == "fixture" && fixtureID == "" {
+			fixtureID = value
+		}
+	}
+	if fixtureID != "" {
+		primary = fixtureID
 	}
 	if primary == "" && len(m.ExternalIds) > 0 {
 		primary = m.ExternalIds[0]

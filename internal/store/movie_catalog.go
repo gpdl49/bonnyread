@@ -283,6 +283,9 @@ func movieExternalIDs(m *ent.Movie) [][3]string {
 			out = append(out, [3]string{"tmdb", "movie", value})
 		case "imdb":
 			out = append(out, [3]string{"imdb", "title", value})
+		case "fixture":
+			// The metadata fixture service names its movie fixture:<slug>.
+			out = append(out, [3]string{"fixture", "movie", value})
 		}
 	}
 	return out
