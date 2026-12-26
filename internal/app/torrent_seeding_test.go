@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -370,6 +371,10 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 			s := newSeedingHarness(t, nil, tc.private, func(update *ent.TorrentClientUpdateOne) {
 				update.SetStallPublicSeconds(3).SetStallPrivateSeconds(3)
 			})
+			// The default no-progress policies carry the stall thresholds.
+			if err := s.app.store.Transact(t.Context(), func(tx *store.Tx) error { return syncStallPolicies(t.Context(), tx, 3, 3) }); err != nil {
+				t.Fatal(err)
+			}
 			autoSearchIndexer(t, s.app)
 			before := time.Now()
 			tc.fail(s)
@@ -517,7 +522,7 @@ func TestTorrentSeedingSettings(t *testing.T) {
 }
 
 func TestTorrentActivityBody(t *testing.T) {
-	settings := &ent.TorrentClient{StallPublicSeconds: 21600, StallPrivateSeconds: 86400}
+	settings := policy.Defaults()
 	if torrentBody(&ent.Download{Phase: download.PhaseImported}, settings) != nil {
 		t.Fatal("a Usenet download has torrent state")
 	}

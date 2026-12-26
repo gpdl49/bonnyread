@@ -110,6 +110,25 @@ func (app *App) torrentPollLoad(ctx context.Context, target string) (dlclient.Po
 type clientSnapshots struct {
 	mu   sync.Mutex
 	last map[string]int
+	// unusable marks a client whose last listing failed or was incomplete:
+	// its per-client degraded health of DLD-053.
+	unusable map[string]bool
+}
+
+// degraded reports DLD-053 per-client degradation: the last client-wide
+// listing failed, was incomplete or collapsed. Condition clocks do not
+// advance while it holds.
+func (c *clientSnapshots) degraded(id string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.unusable[id]
+}
+
+func (c *clientSnapshots) markUnusable(id string, unusable bool) {
+	if c.unusable == nil {
+		c.unusable = map[string]bool{}
+	}
+	c.unusable[id] = unusable
 }
 
 // observe returns whether snapshot is complete enough for absence decisions
@@ -122,6 +141,7 @@ func (c *clientSnapshots) observe(id string, snapshot dlclient.Snapshot) bool {
 	}
 	previous, seen := c.last[id]
 	usable := snapshot.OK && snapshot.Complete && !dlclient.Collapsed(previous, len(snapshot.Items))
+	c.markUnusable(id, !usable)
 	if usable {
 		c.last[id] = len(snapshot.Items)
 	}
@@ -133,6 +153,9 @@ func (c *clientSnapshots) observe(id string, snapshot dlclient.Snapshot) bool {
 func (app *App) recordClientSnapshot(id string, snapshot dlclient.Snapshot, err error, latency time.Duration) bool {
 	if err != nil {
 		slog.Debug("Download client poll failed", "client", id, "latency", latency, "error", err)
+		app.clientSnapshots.mu.Lock()
+		app.clientSnapshots.markUnusable(id, true)
+		app.clientSnapshots.mu.Unlock()
 		return false
 	}
 	return app.clientSnapshots.observe(id, snapshot)

@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
@@ -229,6 +230,13 @@ func (work attempt) submit(ctx context.Context, row *ent.Download) error {
 		}
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "submitting", Detail: "nzb_fetch_unavailable"}, nil, "submit", delay)
 	}
+	reason, err := work.contentCheck(ctx, row, "movie", nzbFiles(nzb), dlclient.NZBFastAdapter{}.Caps())
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: reason}, nil, "", 0)
+	}
 	return work.sendDownload(ctx, row, client, nzb)
 }
 
@@ -284,6 +292,16 @@ func (work attempt) observe(ctx context.Context, row *ent.Download, client downl
 			phase = "submission_unknown"
 		}
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: phase, Detail: "client_observation_unavailable"}, nil, "observe", observationDelay)
+	}
+	if row.Phase == download.PhaseDownloading || row.Phase == download.PhaseImportBlocked {
+		updated, failure, err := work.applyDownloadPolicy(ctx, row, nzbfastPolicySubject("movie"), nil)
+		if err != nil {
+			return err
+		}
+		row = updated
+		if failure != nil && observation.Phase == string(row.Phase) {
+			observation.Phase, observation.Detail = "failed", failure.detail()
+		}
 	}
 	return work.recordObservation(ctx, row, observation)
 }
@@ -361,6 +379,10 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 				var failed error
 				if work.job.Args.TorrentTarget != "" {
 					failed = work.torrentFailed(ctx, tx, row, observation.Detail)
+				} else if options, fromPolicy, err := policyFailOptions(ctx, tx, row.ID, observation.Detail); err != nil {
+					failed = err
+				} else if fromPolicy {
+					failed = work.policyFailed(ctx, tx, row, nzbfastPolicySubject("movie"), observation.Detail, options)
 				} else {
 					failed = blocklistDownload(ctx, tx, row, observation.Detail)
 				}
