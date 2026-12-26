@@ -8,11 +8,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -48,7 +48,10 @@ func (work attempt) tvPayloadRefusal(ctx context.Context, row *ent.Download, roo
 		// Without the category directory, the download root itself may be
 		// missing, for example because it is not mounted. The worker's own
 		// handle must also agree that the payload is gone.
-		category, err := os.Lstat(filepath.Join(work.app.downloadDir, nzbfast.TVCategory))
+		// The category is the source's first component: the NZBFast TV
+		// category, or the torrent category for a TV torrent.
+		top, _, _ := strings.Cut(filepath.ToSlash(source), "/")
+		category, err := os.Lstat(filepath.Join(work.app.downloadDir, top))
 		if err != nil || !category.IsDir() {
 			return ""
 		}

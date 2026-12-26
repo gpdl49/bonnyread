@@ -52,6 +52,11 @@ type tvDownloader interface {
 
 var _ tvDownloader = (*nzbfast.Client)(nil)
 
+// tvObserver observes one TV download in its client.
+type tvObserver interface {
+	Observe(ctx context.Context, marker, knownID string) (nzbfast.Observation, error)
+}
+
 // downloadTV advances one TV download. A row whose add intent is committed is
 // only ever observed, so a lost response or a retried job cannot add it twice.
 func (work attempt) downloadTV(ctx context.Context) error {
@@ -68,6 +73,9 @@ func (work attempt) downloadTV(ctx context.Context) error {
 	// A journaled import belongs to the import worker, whatever the client says.
 	if store.DownloadTerminal(row.Phase) || row.RootFolderID != nil {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
+	}
+	if work.job.Args.TorrentTarget != "" {
+		return work.downloadTVTorrent(ctx, row)
 	}
 	client, ok := work.app.downloader.(tvDownloader)
 	if !ok {
@@ -173,7 +181,7 @@ func (work attempt) claimTVIntent(ctx context.Context, row *ent.Download) (*ent.
 	return updated, err
 }
 
-func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvDownloader) error {
+func (work attempt) observeTV(ctx context.Context, row *ent.Download, client tvObserver) error {
 	known := row.ClientID
 	if known == "" {
 		known = row.HeldClientID

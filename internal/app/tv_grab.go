@@ -13,6 +13,8 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpx"
@@ -21,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -39,7 +42,20 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 	if err := app.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
 		return httpapi.Reply{}, err
 	}
-	row, created, err := tx.ClaimTVGrab(ctx, slot.ID, candidate)
+	var row *ent.Download
+	var created bool
+	var torrentTarget string
+	if candidate.Protocol == model.ProtocolTorrent {
+		// Client selection (DLD-023) routes a TV torrent like a movie one.
+		var claim store.TVTorrentClaim
+		if claim, err = tvTorrentClaim(ctx, tx.Catalog, candidate); err != nil {
+			return httpapi.Reply{}, err
+		}
+		torrentTarget = claim.Target
+		row, created, err = tx.ClaimTVTorrentGrab(ctx, slot.ID, candidate, claim)
+	} else {
+		row, created, err = tx.ClaimTVGrab(ctx, slot.ID, candidate)
+	}
 	if err != nil {
 		return httpapi.Reply{}, tvGrabClaimProblem(err)
 	}
@@ -61,7 +77,8 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 		return httpapi.Reply{}, err
 	}
 	owner := requestPrincipal(ctx).UserID
-	job, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: row.ID, Owner: app.server.OwnerName, Requester: owner}, 0)
+	job, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: row.ID, Owner: app.server.OwnerName, Requester: owner,
+		TorrentTarget: torrentTarget}, 0)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
@@ -97,13 +114,20 @@ func readTVGrabResult(ctx context.Context, catalog *ent.Client, search *ent.TVSe
 		return empty, "", problem(http.StatusNotFound, "not_found", "Release not found.")
 	}
 	result := stored.Releases[i]
-	if stored.Edges.Indexer == nil || stored.Edges.Indexer.Driver != indexer.DriverNewznab || result.Protocol != model.ProtocolUsenet {
-		return empty, "", problem(http.StatusConflict, "protocol_unsupported", "TV grab requires a managed Newznab release.")
+	torrent := stored.Edges.Indexer != nil && result.Protocol == model.ProtocolTorrent &&
+		acquisition.IndexerProtocol(string(stored.Edges.Indexer.Driver)) == model.ProtocolTorrent
+	usenet := stored.Edges.Indexer != nil && stored.Edges.Indexer.Driver == indexer.DriverNewznab && result.Protocol == model.ProtocolUsenet
+	if !torrent && !usenet {
+		return empty, "", problem(http.StatusConflict, "protocol_unsupported", "TV grab requires a managed Newznab or torrent indexer release.")
 	}
 	if !result.Accepted {
 		return empty, "", problem(http.StatusUnprocessableEntity, "release_rejected", "The search rejected this release.")
 	}
-	link, err := safeTVNZBURL(stored.Edges.Indexer, result.NZBURL)
+	safe := safeTVNZBURL
+	if torrent {
+		safe = safeTVTorrentURL
+	}
+	link, err := safe(stored.Edges.Indexer, result.NZBURL)
 	if err != nil {
 		return empty, "", err
 	}
@@ -138,6 +162,44 @@ func safeTVNZBURL(row *ent.Indexer, raw string) (string, error) {
 		return "", refusal
 	}
 	return link.String(), nil
+}
+
+// safeTVTorrentURL accepts a magnet or a torrent URL without embedded
+// credentials. The fetch goes through the indexer's own outbound client,
+// which applies its egress rules (ACQ), so the host is not pinned here:
+// Cardigann and native indexers often serve downloads from another host.
+func safeTVTorrentURL(row *ent.Indexer, raw string) (string, error) {
+	if qbittorrent.Magnet(raw) {
+		return raw, nil
+	}
+	refusal := problem(http.StatusUnprocessableEntity, "invalid_release_url", "This release has no usable torrent URL for the configured indexer.")
+	link, err := url.Parse(raw)
+	if err != nil || link.Opaque != "" || link.Hostname() == "" || (link.Scheme != "http" && link.Scheme != "https") ||
+		link.User != nil || strings.Contains(raw, "#") {
+		return "", refusal
+	}
+	redact := httpx.Redactor(row.APIKey)
+	decoded, err := url.QueryUnescape(raw)
+	if row.APIKey != "" && (err != nil || redact(raw) != raw || redact(decoded) != decoded) {
+		return "", refusal
+	}
+	return link.String(), nil
+}
+
+// tvTorrentClaim selects the torrent client for a TV grab and captures the
+// seed obligation (DLD-011, DLD-023). The blackhole serves movies only.
+func tvTorrentClaim(ctx context.Context, catalog *ent.Client, candidate model.Release) (store.TVTorrentClaim, error) {
+	clients, err := selectDownloadClients(ctx, catalog, model.ProtocolTorrent, dlclient.Routing{})
+	if err != nil {
+		return store.TVTorrentClaim{}, err
+	}
+	if len(clients) == 0 {
+		return store.TVTorrentClaim{}, errTorrentNotConfigured
+	}
+	if clients[0].settings.Mode == torrentclient.Mode(blackholeMode) {
+		return store.TVTorrentClaim{}, problem(http.StatusConflict, "protocol_unsupported", "The torrent blackhole accepts movie grabs only.")
+	}
+	return store.TVTorrentClaim{Target: clients[0].target, Obligation: captureSeedObligation(candidate.Seed, clients[0].settings)}, nil
 }
 
 func (app *App) revalidateTVGrab(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, candidate model.Release, indexerID string) error {

@@ -134,6 +134,12 @@ func (work attempt) importTV(ctx context.Context) error {
 		if err := notifyTVDownload(ctx, tx, contract.FileImported, updated, slot, owner, file); err != nil {
 			return err
 		}
+		if updated.TorrentTarget != "" {
+			// An imported TV torrent goes to the seeding manager (DLD-095).
+			if err := work.startSeeding(ctx, tx, updated); err != nil {
+				return err
+			}
+		}
 		return notifyTVDownload(ctx, tx, contract.DownloadImported, updated, slot, owner, nil)
 	})
 }
