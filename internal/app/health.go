@@ -125,13 +125,6 @@ func (app *App) platformChecks(config Config, listRoots func(context.Context) ([
 	)
 }
 
-// scheduleHealth adds the periodic health jobs to the configured queue.
-func (app *App) scheduleHealth() {
-	if app.observability != nil {
-		app.store.Queue.PeriodicJobs().AddMany(app.observability.health.PeriodicJobs())
-	}
-}
-
 // startHealth runs the trigger watcher until stopHealth or ctx ends.
 func (app *App) startHealth(ctx context.Context) {
 	obs := app.observability

@@ -35,17 +35,14 @@ type alertsWorker struct {
 	service *Service
 }
 
-func (s *Service) Schedule() {
-	s.db.Queue.PeriodicJobs().Add(river.NewPeriodicJob(
-		river.PeriodicInterval(time.Minute),
-		func() (river.JobArgs, *river.InsertOpts) {
-			return alertsArgs{}, &river.InsertOpts{Queue: Queue, UniqueOpts: river.UniqueOpts{
-				ByState: []rivertype.JobState{rivertype.JobStateAvailable, rivertype.JobStatePending,
-					rivertype.JobStateRunning, rivertype.JobStateScheduled, rivertype.JobStateRetryable},
-			}}
-		},
-		&river.PeriodicJobOpts{ID: alertsTick, RunOnStart: true},
-	))
+// AlertsKind is the minute tick that evaluates alert rules; the platform
+// scheduler enqueues it on Queue (PLT-046).
+const AlertsKind = alertsTick
+
+// AlertsUnique keeps one alerts tick pending or running at a time.
+func AlertsUnique() river.UniqueOpts {
+	return river.UniqueOpts{ByState: []rivertype.JobState{rivertype.JobStateAvailable, rivertype.JobStatePending,
+		rivertype.JobStateRunning, rivertype.JobStateScheduled, rivertype.JobStateRetryable}}
 }
 
 func (w *alertsWorker) Work(ctx context.Context, job *river.Job[alertsArgs]) error {

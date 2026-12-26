@@ -63,22 +63,25 @@ func (service *Service) RegisterWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &pruneWorker{service: service})
 }
 
-// PeriodicJobs returns one schedule per check at its interval, run on start.
-// Resolved-issue retention runs through the housekeeping framework (PLT-108).
-func (service *Service) PeriodicJobs() []*river.PeriodicJob {
-	jobs := make([]*river.PeriodicJob, 0, len(service.ids))
-	for _, id := range service.ids {
-		check := service.checks[id]
-		jobs = append(jobs, river.NewPeriodicJob(
-			river.PeriodicInterval(check.Interval()),
-			func() (river.JobArgs, *river.InsertOpts) {
-				return RunArgs{CheckID: id}, &river.InsertOpts{UniqueOpts: runUnique()}
-			},
-			&river.PeriodicJobOpts{ID: RunKind + ":" + id, RunOnStart: true},
-		))
-	}
-	return jobs
+// CheckSchedule is one check's periodic run.
+type CheckSchedule struct {
+	CheckID  string
+	Interval time.Duration
 }
+
+// Schedules returns one schedule per check at its interval; the platform
+// scheduler runs them (PLT-046). Resolved-issue retention runs through the
+// housekeeping framework (PLT-108).
+func (service *Service) Schedules() []CheckSchedule {
+	schedules := make([]CheckSchedule, 0, len(service.ids))
+	for _, id := range service.ids {
+		schedules = append(schedules, CheckSchedule{CheckID: id, Interval: service.checks[id].Interval()})
+	}
+	return schedules
+}
+
+// RunUnique dedupes a check's run against other pending or running runs.
+func RunUnique() river.UniqueOpts { return runUnique() }
 
 // EnqueueTriggered schedules health.run for a check at now + TriggerDelay.
 // A pending or running job for the same check absorbs the request.

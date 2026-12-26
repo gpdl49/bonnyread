@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -311,33 +310,7 @@ func (w *auditPruneWorker) Work(ctx context.Context, _ *river.Job[auditPruneArgs
 	return err
 }
 
-// dailyAt is a periodic schedule that fires once a day at a fixed UTC time,
-// so process restarts neither skip nor repeat the run.
-type dailyAt struct{ hour, minute int }
-
-func (d dailyAt) Next(current time.Time) time.Time {
-	current = current.UTC()
-	next := time.Date(current.Year(), current.Month(), current.Day(), d.hour, d.minute, 0, 0, time.UTC)
-	if !next.After(current) {
-		next = next.AddDate(0, 0, 1)
-	}
-	return next
-}
-
 func (app *App) addIdentityWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &auditPruneWorker{app: app})
 	river.AddWorker(workers, &loginThrottlePruneWorker{app: app})
-}
-
-// scheduleIdentityJobs adds the daily audit prune and the hourly login
-// throttle prune to the configured queue.
-func (app *App) scheduleIdentityJobs() error {
-	if app.store.Queue == nil {
-		return errors.New("queue is not configured")
-	}
-	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(dailyAt{hour: 3, minute: 30},
-		func() (river.JobArgs, *river.InsertOpts) { return auditPruneArgs{}, nil }, nil))
-	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
-		func() (river.JobArgs, *river.InsertOpts) { return loginThrottlePruneArgs{}, nil }, nil))
-	return nil
 }

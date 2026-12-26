@@ -6,8 +6,12 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/node"
+	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -36,12 +40,104 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 	for _, kind := range []schedule.Kind{
 		{Name: indexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute},
 		{Name: housekeeping.ParentKind, Priority: schedule.PriorityBackground},
+		{Name: notify.AlertsKind, Queue: notify.Queue, UniqueOpts: notify.AlertsUnique()},
+		{Name: health.RunKind, UniqueOpts: health.RunUnique()},
+		{Name: indexerDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
+		{Name: indexerAutomaticArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
+		kindOf(tvImportRecoveryArgs{}),
+		kindOf(backupArgs{}),
+		kindOf(scanArgs{}),
+		{Name: auditPruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
+		{Name: loginThrottlePruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
 		}
 	}
 	return s
+}
+
+// kindOf takes a kind's queue, attempts and uniqueness from its args'
+// InsertOpts.
+func kindOf(args river.JobArgs) schedule.Kind {
+	kind := schedule.Kind{Name: args.Kind()}
+	if withOpts, ok := args.(river.JobArgsWithInsertOpts); ok {
+		opts := withOpts.InsertOpts()
+		kind.Queue, kind.MaxAttempts, kind.UniqueOpts = opts.Queue, opts.MaxAttempts, opts.UniqueOpts
+	}
+	return kind
+}
+
+// systemSchedules are the platform's fixed periodic jobs (PLT-046). Those
+// marked RunOnStart also run at every boot, as their River periodic jobs
+// did.
+func (app *App) systemSchedules() []schedule.Def {
+	interval := func(key, kind string, args any, every time.Duration, onStart bool) schedule.Def {
+		return schedule.Def{Key: key, Kind: kind, Args: args, SpecKind: schedule.Interval,
+			Spec: every.String(), Overlap: schedule.Skip, RunOnStart: onStart}
+	}
+	defs := []schedule.Def{
+		{Key: housekeepingScheduleKey, Kind: housekeeping.ParentKind,
+			SpecKind: schedule.Cron, Spec: "15 4 * * *", TZ: "UTC", Overlap: schedule.Skip},
+		interval("system:notify.alerts", notify.AlertsKind, nil, time.Minute, true),
+		interval("system:indexer.dispatch", indexerDispatchArgs{}.Kind(), nil, time.Minute, true),
+		interval("system:indexer.automatic", indexerAutomaticArgs{}.Kind(), nil, 15*time.Minute, false),
+		interval("system:tv.import_recovery", tvImportRecoveryArgs{}.Kind(), nil, time.Minute, true),
+		interval("system:library.scan", scanArgs{}.Kind(),
+			scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, scanScheduleInterval, false),
+		{Key: "system:audit.prune", Kind: auditPruneArgs{}.Kind(),
+			SpecKind: schedule.Cron, Spec: "30 3 * * *", TZ: "UTC", Overlap: schedule.Skip},
+		interval("system:login_throttle.prune", loginThrottlePruneArgs{}.Kind(), nil, time.Hour, false),
+	}
+	if app.backups != nil {
+		// PostgreSQL physical backups are operator-managed.
+		def := backupScheduleDef(app.backups.interval)
+		def.Disabled = app.store.IsPostgres()
+		defs = append(defs, def)
+	}
+	return defs
+}
+
+// backupScheduleDef runs scheduled backups on the UTC cadence boundaries
+// that name their archives (backup.BackupSlot, aligned to Monday 00:00
+// UTC). Cadences cron can express keep that alignment; others run every
+// interval from boot.
+func backupScheduleDef(every time.Duration) schedule.Def {
+	def := schedule.Def{Key: "system:backup", Kind: backupArgs{}.Kind(), Args: backupArgs{Action: "scheduled"},
+		SpecKind: schedule.Cron, TZ: "UTC", Overlap: schedule.Skip, RunOnStart: true}
+	const day = 24 * time.Hour
+	switch {
+	case every == 7*day:
+		def.Spec = "0 0 * * 1"
+	case every == day:
+		def.Spec = "0 0 * * *"
+	case every < day && day%every == 0 && every%time.Hour == 0:
+		def.Spec = fmt.Sprintf("0 */%d * * *", every/time.Hour)
+	case every < time.Hour && time.Hour%every == 0 && every%time.Minute == 0:
+		def.Spec = fmt.Sprintf("*/%d * * * *", every/time.Minute)
+	default:
+		def.SpecKind, def.Spec = schedule.Interval, every.String()
+	}
+	return def
+}
+
+// healthSchedules runs each health check at its interval, and at boot.
+func (app *App) healthSchedules(ctx context.Context) error {
+	var checks []health.CheckSchedule
+	if app.observability != nil {
+		checks = app.observability.health.Schedules()
+	}
+	keep := make([]string, 0, len(checks))
+	for _, check := range checks {
+		key := "health:" + check.CheckID
+		keep = append(keep, key)
+		if err := app.schedules().EnsureSystem(ctx, schedule.Def{Key: key, Kind: health.RunKind,
+			Args: health.RunArgs{CheckID: check.CheckID}, SpecKind: schedule.Interval, Spec: check.Interval.String(),
+			Overlap: schedule.Skip, RunOnStart: true}); err != nil {
+			return fmt.Errorf("health schedule %s: %w", check.CheckID, err)
+		}
+	}
+	return app.schedules().PruneSystem(ctx, "health:", keep)
 }
 
 // schedules returns the node's scheduler. Tests that build an App by hand
@@ -63,10 +159,12 @@ func (app *App) schedules() *schedule.Scheduler {
 // from the legacy indexer_schedules table onto the scheduler (PLT-046).
 func (app *App) setupSchedules(ctx context.Context) error {
 	s := app.schedules()
-	if err := s.EnsureSystem(ctx, schedule.Def{
-		Key: housekeepingScheduleKey, Kind: housekeeping.ParentKind,
-		SpecKind: schedule.Cron, Spec: "15 4 * * *", TZ: "UTC", Overlap: schedule.Skip,
-	}); err != nil {
+	for _, def := range app.systemSchedules() {
+		if err := s.EnsureSystem(ctx, def); err != nil {
+			return fmt.Errorf("schedule %s: %w", def.Key, err)
+		}
+	}
+	if err := app.healthSchedules(ctx); err != nil {
 		return err
 	}
 	return app.store.Transact(ctx, func(tx *store.Tx) error {

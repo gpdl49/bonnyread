@@ -36,22 +36,6 @@ type backupWorker struct {
 
 func (backupWorker) Timeout(*river.Job[backupArgs]) time.Duration { return 30 * time.Minute }
 
-type backupSchedule time.Duration
-
-func (interval backupSchedule) Next(now time.Time) time.Time {
-	return backup.BackupSlot(now, time.Duration(interval)).Add(time.Duration(interval))
-}
-
-func (app *App) scheduleBackups() {
-	if app.store.IsPostgres() {
-		return // PostgreSQL physical backups are operator-managed.
-	}
-	app.store.Queue.PeriodicJobs().Add(river.NewPeriodicJob(backupSchedule(app.backups.interval),
-		func() (river.JobArgs, *river.InsertOpts) {
-			return backupArgs{Action: "scheduled"}, nil
-		}, &river.PeriodicJobOpts{RunOnStart: true}))
-}
-
 func (app *App) QueueBackup(ctx context.Context, export, sanitised bool) (int64, error) {
 	if !export && app.store.IsPostgres() {
 		if err := checkBackupPermission(ctx); err != nil {

@@ -63,17 +63,6 @@ func (app *App) addIndexerWorkers(workers *river.Workers) {
 	app.addAutograbWorkers(workers)
 }
 
-func (app *App) scheduleIndexerJobs() {
-	app.store.Queue.PeriodicJobs().AddMany([]*river.PeriodicJob{
-		river.NewPeriodicJob(river.PeriodicInterval(time.Minute), func() (river.JobArgs, *river.InsertOpts) {
-			return indexerDispatchArgs{}, &river.InsertOpts{UniqueOpts: indexerPendingUnique()}
-		}, &river.PeriodicJobOpts{RunOnStart: true}),
-		river.NewPeriodicJob(river.PeriodicInterval(15*time.Minute), func() (river.JobArgs, *river.InsertOpts) {
-			return indexerAutomaticArgs{}, &river.InsertOpts{UniqueOpts: indexerPendingUnique()}
-		}, nil),
-	})
-}
-
 func indexerPendingUnique() river.UniqueOpts {
 	return river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
 		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,

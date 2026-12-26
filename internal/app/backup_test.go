@@ -15,6 +15,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/schedule"
 )
 
 func backupApp(t *testing.T) (*App, Config) {
@@ -88,8 +89,12 @@ func TestRiverBackupScheduleAndSanitisedImport(t *testing.T) {
 		}
 	}()
 	principal := httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: "owner", Grants: []string{"*"}})
-	next := backupSchedule(backup.DefaultInterval).Next(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
-	if next != time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC) {
+	def := backupScheduleDef(backup.DefaultInterval)
+	spec, err := schedule.ParseSpec(def.SpecKind, def.Spec, def.TZ, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next, _ := spec.Next(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC), def.Key, def.JitterPct); next != time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC) {
 		t.Fatalf("expected Monday 00:00 UTC, got %s", next)
 	}
 	waitBackup(t, ctx, func() bool {

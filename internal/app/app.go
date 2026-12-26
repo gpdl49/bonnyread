@@ -322,16 +322,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	app.store.OnPublish = app.notifications.OnPublish
 	app.setupChangeLog(config)
-	app.notifications.Schedule()
-	app.scheduleHealth()
-	app.scheduleIndexerJobs()
-	app.scheduleTVImportRecovery()
-	app.scheduleBackups()
-	app.scheduleScans()
-	if err := app.setupSchedules(ctx); err != nil {
-		return err
-	}
-	return app.scheduleIdentityJobs()
+	return app.setupSchedules(ctx)
 }
 
 func (app *App) Start(ctx context.Context) error {
