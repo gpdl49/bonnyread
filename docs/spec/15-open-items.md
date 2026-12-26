@@ -355,6 +355,8 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/import.md §3.6, §6.2 Q4.
 - Used by: 06-import.md, 14-roadmap.md.
 
+Status of the P1 writers (IMP-074, IMP-075): the Kodi writer (movie and episode `.nfo`, `tvshow.nfo`) and the Plex writer (`.plexmatch`) are implemented for TV and movie, with ids, titles, years and dates only, and are off by default. Their images (`poster`, `fanart`, `folder.jpg`, Plex images) are blocked on the TMDb and TVDB image licence terms. Original titles are not yet stored in the catalog, so none is written; taking over existing metadata is not yet offered.
+
 **OPN-032** (MUST) EPUB metadata tag writing. Rewriting EPUB OPF metadata on import is opt-in (off by default), because it changes the file hash that reader sync (KOReader, Kobo) relies on.
 - Question: on or opt-in?
 - Phase: P3.

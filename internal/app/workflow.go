@@ -84,7 +84,7 @@ func workSubject(args workArgs) string {
 		return "tv_search:" + args.Target
 	case tvSeasonSearchAction:
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
-	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
+	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvDownloadSubject(args.Target)
 	default:
 		return "movie:" + strconv.FormatInt(args.ItemID, 10)
@@ -115,6 +115,8 @@ func (work attempt) run(ctx context.Context) error {
 		return work.releaseMovieSource(ctx)
 	case tvReleaseSourceAction:
 		return work.releaseTVSource(ctx)
+	case writeMetadataAction, tvWriteMetadataAction:
+		return work.writeMetadata(ctx)
 	default:
 		return river.JobCancel(errors.New("unknown Bonnyread job"))
 	}
@@ -471,6 +473,9 @@ func (work attempt) importFile(ctx context.Context) error {
 			return err
 		}
 		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, row.ItemID, row.ID, root.ID); err != nil {
+			return err
+		}
+		if err := work.app.enqueueMetadata(ctx, tx, writeMetadataAction, row.ItemID, row.ID, work.job.Args.Owner, root.ID); err != nil {
 			return err
 		}
 		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {

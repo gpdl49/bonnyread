@@ -40,6 +40,10 @@ func OpenLibrary(path string) (*os.Root, error) {
 	return root, nil
 }
 
+// SyncDirectory makes the directory entries of root durable, for example
+// after a rename.
+func SyncDirectory(root *os.Root) error { return syncDirectory(root) }
+
 // CreateMarker exclusively creates and syncs the marker. The caller holds the
 // same rooted handle through catalog commit and can remove its own marker on
 // rollback.

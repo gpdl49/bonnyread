@@ -155,6 +155,10 @@ func (CatalogFileExtra) Fields() []ent.Field {
 		field.Bool("forced").Default(false).Immutable(),
 		field.Bool("hearing_impaired").Default(false).Immutable(),
 		field.Time("created_at").Default(domainNow).Immutable(),
+		// The SHA-256 of the content a metadata writer last wrote (IMP-074).
+		// Null for sidecars no writer produced; only a row with a hash may be
+		// overwritten.
+		field.String("content_hash").Optional().Nillable(),
 	}
 }
 
@@ -166,5 +170,7 @@ func (CatalogFileExtra) Edges() []ent.Edge {
 }
 
 func (CatalogFileExtra) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("file_id", "path").Unique()}
+	// The path index serves metadata writers, which look a folder-level
+	// sidecar up across the files of a root.
+	return []ent.Index{index.Fields("file_id", "path").Unique(), index.Fields("path")}
 }

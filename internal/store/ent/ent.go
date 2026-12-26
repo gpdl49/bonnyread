@@ -76,6 +76,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/store/ent/metadatawritersettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/store/ent/node"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
@@ -261,6 +262,7 @@ func checkColumn(t, c string) error {
 			mediaserver.Table:              mediaserver.ValidColumn,
 			metadatadoc.Table:              metadatadoc.ValidColumn,
 			metadatarefresh.Table:          metadatarefresh.ValidColumn,
+			metadatawritersettings.Table:   metadatawritersettings.ValidColumn,
 			namingscheme.Table:             namingscheme.ValidColumn,
 			node.Table:                     node.ValidColumn,
 			notificationdelivery.Table:     notificationdelivery.ValidColumn,

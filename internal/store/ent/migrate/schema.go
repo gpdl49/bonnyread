@@ -418,6 +418,7 @@ var (
 		{Name: "forced", Type: field.TypeBool, Default: false},
 		{Name: "hearing_impaired", Type: field.TypeBool, Default: false},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "content_hash", Type: field.TypeString, Nullable: true},
 		{Name: "file_id", Type: field.TypeInt64},
 	}
 	// CatalogFileExtrasTable holds the schema information for the "catalog_file_extras" table.
@@ -428,7 +429,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "catalog_file_extras_catalog_files_file",
-				Columns:    []*schema.Column{CatalogFileExtrasColumns[8]},
+				Columns:    []*schema.Column{CatalogFileExtrasColumns[9]},
 				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -437,7 +438,12 @@ var (
 			{
 				Name:    "catalogfileextra_file_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{CatalogFileExtrasColumns[8], CatalogFileExtrasColumns[1]},
+				Columns: []*schema.Column{CatalogFileExtrasColumns[9], CatalogFileExtrasColumns[1]},
+			},
+			{
+				Name:    "catalogfileextra_path",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogFileExtrasColumns[1]},
 			},
 		},
 	}
@@ -2343,6 +2349,18 @@ var (
 				Columns: []*schema.Column{MetadataRefreshesColumns[14]},
 			},
 		},
+	}
+	// MetadataWriterSettingsColumns holds the columns for the "metadata_writer_settings" table.
+	MetadataWriterSettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "enabled", Type: field.TypeBool, Default: false},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// MetadataWriterSettingsTable holds the schema information for the "metadata_writer_settings" table.
+	MetadataWriterSettingsTable = &schema.Table{
+		Name:       "metadata_writer_settings",
+		Columns:    MetadataWriterSettingsColumns,
+		PrimaryKey: []*schema.Column{MetadataWriterSettingsColumns[0]},
 	}
 	// NamingSchemesColumns holds the columns for the "naming_schemes" table.
 	NamingSchemesColumns = []*schema.Column{
@@ -4413,6 +4431,7 @@ var (
 		MediaServersTable,
 		MetadataDocsTable,
 		MetadataRefreshesTable,
+		MetadataWriterSettingsTable,
 		NamingSchemesTable,
 		NodesTable,
 		NotificationDeliveriesTable,

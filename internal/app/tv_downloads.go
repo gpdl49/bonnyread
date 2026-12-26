@@ -31,7 +31,7 @@ func authorizeTVDownloadJob(ctx context.Context, catalog *ent.Client, args workA
 		return notFound(err, "Job not found")
 	}
 	slot := tvTargetSlot(row)
-	if (args.Action == tvImportAction || args.Action == tvReleaseSourceAction) && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot) == nil {
+	if (args.Action == tvImportAction || args.Action == tvReleaseSourceAction || args.Action == tvWriteMetadataAction) && authorizeTVAcquisitionSlot(ctx, catalog, tvImportPermission, slot) == nil {
 		return nil
 	}
 	return authorizeTVAcquisitionSlot(ctx, catalog, tvGrabPermission, slot)

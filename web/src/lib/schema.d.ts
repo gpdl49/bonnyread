@@ -1521,6 +1521,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata-writers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the metadata writer settings
+         * @description Which metadata writers run after an import (06-import.md IMP-074, IMP-075). The writers emit ids, titles, years, numbers and dates only, and no images. Every writer is off until enabled.
+         */
+        get: operations["getMetadataWriterSettings"];
+        /**
+         * Replace the metadata writer settings
+         * @description A writer that is not listed is disabled.
+         */
+        put: operations["replaceMetadataWriterSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/root-folders": {
         parameters: {
             query?: never;
@@ -6772,6 +6796,14 @@ export interface components {
             path: string | null;
             retentionDays: number;
         };
+        MetadataWriterSettings: {
+            writers: components["schemas"]["MetadataWriterSetting"][];
+        };
+        MetadataWriterSetting: {
+            /** @description "kodi" (NFO files, also read by Jellyfin and Emby) or "plex" (.plexmatch). */
+            id: string;
+            enabled: boolean;
+        };
         FreeSpaceSettings: {
             /**
              * Format: int64
@@ -9657,6 +9689,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecycleBinSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMetadataWriterSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metadata writer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataWriterSettings"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceMetadataWriterSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataWriterSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataWriterSettings"];
                 };
             };
             default: components["responses"]["Problem"];

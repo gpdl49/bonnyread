@@ -101,6 +101,20 @@ func (_c *CatalogFileExtraCreate) SetNillableCreatedAt(v *time.Time) *CatalogFil
 	return _c
 }
 
+// SetContentHash sets the "content_hash" field.
+func (_c *CatalogFileExtraCreate) SetContentHash(v string) *CatalogFileExtraCreate {
+	_c.mutation.SetContentHash(v)
+	return _c
+}
+
+// SetNillableContentHash sets the "content_hash" field if the given value is not nil.
+func (_c *CatalogFileExtraCreate) SetNillableContentHash(v *string) *CatalogFileExtraCreate {
+	if v != nil {
+		_c.SetContentHash(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *CatalogFileExtraCreate) SetID(v int64) *CatalogFileExtraCreate {
 	_c.mutation.SetID(v)
@@ -263,6 +277,10 @@ func (_c *CatalogFileExtraCreate) createSpec() (*CatalogFileExtra, *sqlgraph.Cre
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(catalogfileextra.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.ContentHash(); ok {
+		_spec.SetField(catalogfileextra.FieldContentHash, field.TypeString, value)
+		_node.ContentHash = &value
 	}
 	if nodes := _c.mutation.FileIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
