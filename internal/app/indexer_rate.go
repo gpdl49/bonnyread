@@ -2,14 +2,16 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
+	"sync"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 )
 
 var errIndexerChanged = errors.New("indexer settings changed")
@@ -32,6 +34,75 @@ func currentIndexer(ctx context.Context, catalog *ent.Client, row *ent.Indexer) 
 	}
 }
 
+// appLimiter holds the node's rate limiter. It is rebuilt if the store is
+// replaced.
+type appLimiter struct {
+	mu      sync.Mutex
+	db      *sql.DB
+	limiter *ratelimit.Limiter
+}
+
+func (app *App) rateLimiter() *ratelimit.Limiter {
+	app.limits.mu.Lock()
+	defer app.limits.mu.Unlock()
+	if db := app.store.State.DB; app.limits.db != db {
+		app.limits.db, app.limits.limiter = db, ratelimit.New(db)
+		app.limits.limiter.Now = app.now
+	}
+	return app.limits.limiter
+}
+
+// Indexer lanes on one rate key. Grabs have their own quota, so their lane
+// comes first and ignores the RSS reserve on queries.
+const (
+	indexerLaneGrab      = "grab"
+	indexerLaneRSS       = "rss"
+	indexerLaneAutomatic = "automatic"
+)
+
+// Both window sizes are always counted, so that changing the configured window
+// does not reset recent usage.
+var indexerWindows = map[string]time.Duration{"hour": time.Hour, "day": ratelimit.Day}
+
+func indexerRateKey(id string) string { return "acq:indexer:" + id }
+
+// indexerRateConfig describes an indexer's spacing, query and grab budgets and
+// the queries reserved for RSS polls (ACQ-064 to ACQ-066).
+func indexerRateConfig(row *ent.Indexer) ratelimit.KeyConfig {
+	config := ratelimit.KeyConfig{Key: indexerRateKey(row.ID), Scope: ratelimit.Global,
+		Interval: time.Duration(row.Limits.MinIntervalSeconds) * time.Second}
+	for _, budget := range []struct {
+		kind, window string
+		limit        int
+	}{{"query", row.Limits.QueryWindow, row.Limits.QueryLimit}, {"grab", row.Limits.GrabWindow, row.Limits.GrabLimit}} {
+		if budget.window != "hour" {
+			budget.window = "day"
+		}
+		for _, window := range []string{"hour", "day"} {
+			quota := ratelimit.Quota{Name: budget.kind + "." + window, Window: indexerWindows[window], CountOnly: true}
+			if window == budget.window && budget.limit > 0 {
+				quota.Limit, quota.CountOnly = budget.limit, false
+			}
+			config.Quotas = append(config.Quotas, quota)
+		}
+	}
+	reserve := 0.0
+	if row.EnableRss && row.Limits.QueryLimit > 0 {
+		window := int(budgetWindow(row.Limits.QueryWindow))
+		interval := row.RssIntervalMinutes * 60
+		reserve = min(1, float64((window+interval-1)/interval)/float64(row.Limits.QueryLimit))
+	}
+	config.Lanes = []ratelimit.Lane{
+		{Name: indexerLaneGrab},
+		{Name: indexerLaneRSS, Reserve: reserve},
+		// The limiter requires an interactive reserve (PLT-130). No size is
+		// specified for indexers yet, so this one rounds to no requests.
+		{Name: ratelimit.LaneInteractive, Reserve: 1e-18},
+		{Name: indexerLaneAutomatic},
+	}
+	return config
+}
+
 func budgetWindow(window string) int64 {
 	if window == "hour" {
 		return 3600
@@ -39,66 +110,76 @@ func budgetWindow(window string) int64 {
 	return 86400
 }
 
-// reserveIndexerRequest serializes quota and spacing through SQLite's immediate
-// transactions. Keep both bucket sizes so changing the configured window does
-// not reset recent usage.
-func (app *App) reserveIndexerRequest(ctx context.Context, row *ent.Indexer, purpose string, now time.Time) (time.Time, error) {
-	var slot time.Time
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := currentIndexer(ctx, tx.Catalog, row); err != nil {
-			return err
-		}
-		state, err := indexerState(ctx, tx.Catalog, row.ID)
+// reserveIndexerRequest takes a slot and budget from the shared rate limiter
+// and waits for the slot.
+func (app *App) reserveIndexerRequest(ctx context.Context, row *ent.Indexer, purpose string) (time.Time, error) {
+	if err := currentIndexer(ctx, app.store.Catalog, row); err != nil {
+		return time.Time{}, err
+	}
+	limiter := app.rateLimiter()
+	// SQLite keeps the limiter's cooldown in memory (PLT-132), so the indexer
+	// state is what carries it over a restart. PostgreSQL uses its own clock.
+	if !app.store.IsPostgres() {
+		state, err := indexerState(ctx, app.store.Catalog, row.ID)
 		if err != nil {
-			return err
+			return time.Time{}, err
+		}
+		now := time.Now()
+		if limiter.Now != nil {
+			now = limiter.Now()
 		}
 		if state.CooldownMs > now.UnixMilli() {
-			return &acquisition.RequestError{Class: "rate_limited", RetryAt: time.UnixMilli(state.CooldownMs)}
+			return time.Time{}, &acquisition.RequestError{Class: "rate_limited", RetryAt: time.UnixMilli(state.CooldownMs)}
 		}
+	}
+	if err := limiter.Register(ctx, indexerRateConfig(row)); err != nil {
+		return time.Time{}, err
+	}
+	kind, lane := "query", indexerLaneAutomatic
+	switch purpose {
+	case "grab":
+		kind, lane = "grab", indexerLaneGrab
+	case "rss":
+		lane = indexerLaneRSS
+	case "interactive":
+		lane = ratelimit.LaneInteractive
+	}
+	reservation, err := limiter.AcquireQuotas(ctx, indexerRateKey(row.ID), lane, kind+".hour", kind+".day")
+	return reservation.Slot, indexerDenial(err)
+}
 
-		kind, limit, window := "query", row.Limits.QueryLimit, budgetWindow(row.Limits.QueryWindow)
-		if purpose == "grab" {
-			kind, limit, window = "grab", row.Limits.GrabLimit, budgetWindow(row.Limits.GrabWindow)
-		}
-		slot = time.UnixMilli(max(now.UnixMilli(), state.NextSlotMs))
-		if deadline, ok := ctx.Deadline(); ok && !slot.Before(deadline) {
-			return &acquisition.RequestError{Class: "spacing", RetryAt: slot}
-		}
-		bucket := slot.Unix() / window
-		usage, err := tx.Catalog.IndexerUsage.Query().Where(indexerusage.IndexerIDEQ(row.ID),
-			indexerusage.KindEQ(kind), indexerusage.WindowSecondsEQ(window), indexerusage.BucketEQ(bucket)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
-		var used, other int
-		if usage != nil {
-			used, other = usage.Used, usage.NonRssUsed
-		}
-		reserve := 0
-		if kind == "query" && purpose != "rss" && row.EnableRss {
-			interval := int64(row.RssIntervalMinutes * 60)
-			reserve = int((window + interval - 1) / interval)
-		}
-		if limit > 0 && (used >= limit || (kind == "query" && purpose != "rss" && other >= limit-reserve)) {
-			return &acquisition.RequestError{Class: "budget_denied", RetryAt: time.Unix((bucket+1)*window, 0)}
-		}
-		incrementOther := 0
-		if purpose != "rss" {
-			incrementOther = 1
-		}
-		for _, size := range []int64{3600, 86400} {
-			if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), `
-				INSERT INTO indexer_usages (indexer_id, kind, window_seconds, bucket, used, non_rss_used)
-				VALUES (?, ?, ?, ?, 1, ?)
-				ON CONFLICT (indexer_id, kind, window_seconds, bucket) DO UPDATE
-				SET used = indexer_usages.used + 1, non_rss_used = indexer_usages.non_rss_used + excluded.non_rss_used
-			`), row.ID, kind, size, slot.Unix()/size, incrementOther); err != nil {
-				return err
-			}
-		}
-		return state.Update().SetNextSlotMs(slot.UnixMilli() + int64(row.Limits.MinIntervalSeconds)*1000).Exec(ctx)
-	})
-	return slot, err
+// indexerDenial gives the limiter's denials the classes of upstream requests.
+func indexerDenial(err error) error {
+	var budget *ratelimit.ErrBudget
+	var cooling *ratelimit.ErrCooldown
+	var deadline *ratelimit.ErrDeadline
+	denial := &acquisition.RequestError{}
+	switch {
+	case errors.As(err, &budget):
+		denial.Class, denial.RetryAt = "budget_denied", budget.RetryAt
+	case errors.As(err, &cooling):
+		denial.Class, denial.RetryAt = "rate_limited", cooling.Until
+	case errors.As(err, &deadline):
+		denial.Class, denial.RetryAt = "spacing", deadline.Slot
+	default:
+		return err
+	}
+	return fmt.Errorf("%w: %w", denial, err)
+}
+
+// cooldownIndexer stops every node's requests after the indexer answered that
+// it is rate limited (ACQ-064, PLT-131).
+func (app *App) cooldownIndexer(ctx context.Context, row *ent.Indexer, outcome error) error {
+	var upstream *acquisition.RequestError
+	var ours *ratelimit.ErrCooldown
+	if !errors.As(outcome, &upstream) || upstream.Class != "rate_limited" || errors.As(outcome, &ours) {
+		return nil
+	}
+	length := time.Hour
+	if !upstream.RetryAt.IsZero() {
+		length = time.Until(upstream.RetryAt)
+	}
+	return app.rateLimiter().Cooldown(context.WithoutCancel(ctx), indexerRateKey(row.ID), length, "indexer rate limit")
 }
 
 func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose string, request func() error) error {
@@ -107,6 +188,9 @@ func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose st
 			return err
 		}
 		err := request()
+		if cooldownErr := app.cooldownIndexer(ctx, row, err); cooldownErr != nil {
+			return errors.Join(err, cooldownErr)
+		}
 		var upstream *acquisition.RequestError
 		if !errors.As(err, &upstream) || upstream.Class != "transient" || attempt == 2 {
 			return err
@@ -119,11 +203,7 @@ func (app *App) indexerRequest(ctx context.Context, row *ent.Indexer, purpose st
 }
 
 func (app *App) awaitIndexerSlot(ctx context.Context, row *ent.Indexer, purpose string) error {
-	slot, err := app.reserveIndexerRequest(ctx, row, purpose, time.Now())
-	if err != nil {
-		return err
-	}
-	if err := waitIndexer(ctx, time.Until(slot)); err != nil {
+	if _, err := app.reserveIndexerRequest(ctx, row, purpose); err != nil {
 		return err
 	}
 	// A configuration edit can occur while a queued slot is waiting.

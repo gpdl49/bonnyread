@@ -35,10 +35,13 @@ type DailyReset struct {
 // Quota is a named window with a request limit (PLT-129). Set either Window
 // (a rolling time.Minute, time.Hour or Day) or Reset.
 type Quota struct {
-	Name   string
-	Limit  int
-	Window time.Duration
-	Reset  *DailyReset
+	Name  string
+	Limit int
+	// CountOnly records usage without ever denying, so that a limit set later
+	// sees the recent requests. Limit is ignored.
+	CountOnly bool
+	Window    time.Duration
+	Reset     *DailyReset
 }
 
 // Lane is a traffic class. KeyConfig.Lanes lists them from the highest
@@ -83,7 +86,7 @@ func (config KeyConfig) validate() error {
 			return invalid("quota names must be set and unique")
 		}
 		quotas[quota.Name] = true
-		if quota.Limit <= 0 {
+		if quota.Limit <= 0 && !quota.CountOnly {
 			return invalid("quota %q needs a positive limit", quota.Name)
 		}
 		if quota.Reset != nil {
@@ -140,11 +143,12 @@ const epsilon = 1e-9
 
 // storedQuota and storedLane are the JSON columns of rate_limit_key.
 type storedQuota struct {
-	Name     string `json:"name"`
-	Limit    int    `json:"limit"`
-	WindowS  int64  `json:"window_s,omitempty"`
-	ResetAtS *int64 `json:"reset_at_s,omitempty"`
-	Timezone string `json:"timezone,omitempty"`
+	Name      string `json:"name"`
+	Limit     int    `json:"limit"`
+	CountOnly bool   `json:"count_only,omitempty"`
+	WindowS   int64  `json:"window_s,omitempty"`
+	ResetAtS  *int64 `json:"reset_at_s,omitempty"`
+	Timezone  string `json:"timezone,omitempty"`
 }
 
 type storedLane struct {
@@ -156,7 +160,7 @@ type storedLane struct {
 func (config KeyConfig) columns() (quotas, lanes string, err error) {
 	storedQuotas := []storedQuota{}
 	for _, quota := range config.Quotas {
-		stored := storedQuota{Name: quota.Name, Limit: quota.Limit, WindowS: int64(quota.Window / time.Second)}
+		stored := storedQuota{Name: quota.Name, Limit: quota.Limit, CountOnly: quota.CountOnly, WindowS: int64(quota.Window / time.Second)}
 		if quota.Reset != nil {
 			at := int64(quota.Reset.At / time.Second)
 			stored.ResetAtS, stored.Timezone = &at, quota.location().String()

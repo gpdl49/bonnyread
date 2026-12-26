@@ -31,7 +31,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerusage"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -364,9 +363,10 @@ func verifyTorrentGrabRejected(t *testing.T, ctx context.Context, app *App, sear
 	if _, exists := state.Facets["grab"]; exists {
 		t.Fatal("the torrent attempt changed grab health")
 	}
-	if count, err := app.store.Catalog.IndexerUsage.Query().
-		Where(indexerusage.IndexerIDEQ(indexerID), indexerusage.KindEQ("grab")).Count(ctx); err != nil || count != 0 {
-		t.Fatalf("the torrent attempt consumed grab budget: %d (%v)", count, err)
+	var grabs int
+	if err := app.store.State.DB.QueryRowContext(ctx,
+		"SELECT count(*) FROM rate_limit_usage WHERE quota LIKE 'grab.%'").Scan(&grabs); err != nil || grabs != 0 {
+		t.Fatalf("the torrent attempt consumed grab budget: %d (%v)", grabs, err)
 	}
 }
 
@@ -395,36 +395,53 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 		t.Fatal(err)
 	}
 	peer := &App{store: openPlatformPeer(t, ctx, dir, database)}
-	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
-	results := make(chan error, 2)
+	type attempt struct {
+		node *App
+		slot time.Time
+		err  error
+	}
+	before := time.Now()
+	results := make(chan attempt, 2)
 	start := make(chan struct{})
 	for _, instance := range []*App{app, peer} {
 		go func() {
 			<-start
-			_, err := instance.reserveIndexerRequest(ctx, config, "interactive", now)
-			results <- err
+			slot, err := instance.reserveIndexerRequest(ctx, config, "interactive")
+			results <- attempt{instance, slot, err}
 		}()
 	}
 	close(start)
-	var permitted, denied int
+	var permitted []attempt
+	var denied int
 	for range 2 {
 		outcome := <-results
 		var limited *acquisition.RequestError
 		switch {
-		case outcome == nil:
-			permitted++
-		case errors.As(outcome, &limited) && limited.Class == "budget_denied" && limited.RetryAt.Equal(now.Add(time.Hour)):
+		case outcome.err == nil:
+			permitted = append(permitted, outcome)
+		case errors.As(outcome.err, &limited) && limited.Class == "budget_denied" &&
+			limited.RetryAt.After(before.Add(59*time.Minute)) && limited.RetryAt.Before(before.Add(62*time.Minute)):
 			denied++
 		default:
-			t.Fatalf("unexpected shared quota outcome: %v", outcome)
+			t.Fatalf("unexpected shared quota outcome: %v", outcome.err)
 		}
 	}
-	if permitted != 1 || denied != 1 {
-		t.Fatalf("allowed=%d denied=%d", permitted, denied)
+	if len(permitted) != 1 || denied != 1 {
+		t.Fatalf("allowed=%d denied=%d", len(permitted), denied)
 	}
-	slot, err := peer.reserveIndexerRequest(ctx, config, "grab", now)
-	if err != nil || !slot.Equal(now.Add(2*time.Second)) {
-		t.Fatalf("cross-connection spacing slot=%s err=%v", slot, err)
+	// SQLite has one node and spaces requests in memory (PLT-132); PostgreSQL
+	// shares the spacing with the other node.
+	spaced := permitted[0].node
+	if database.IsPostgres() {
+		if spaced == app {
+			spaced = peer
+		} else {
+			spaced = app
+		}
+	}
+	slot, err := spaced.reserveIndexerRequest(ctx, config, "grab")
+	if err != nil || slot.Sub(permitted[0].slot) < 2*time.Second {
+		t.Fatalf("spacing slot=%s after %s, err=%v", slot, permitted[0].slot, err)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
@@ -435,13 +452,17 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 	}
 	app.store = restarted
 	for _, purpose := range []string{"interactive", "grab"} {
-		_, err := app.reserveIndexerRequest(ctx, config, purpose, now.Add(3*time.Second))
+		_, err := app.reserveIndexerRequest(ctx, config, purpose)
 		var limited *acquisition.RequestError
 		if !errors.As(err, &limited) || limited.Class != "budget_denied" {
 			t.Fatalf("%s budget reset after restart: %v", purpose, err)
 		}
 	}
-	if _, err := app.reserveIndexerRequest(ctx, config, "interactive", now.Add(time.Hour)); err != nil {
+	// Age the usage past the hour window.
+	if _, err := restarted.State.DB.ExecContext(ctx, "UPDATE rate_limit_usage SET bucket_start = bucket_start - 7200"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.reserveIndexerRequest(ctx, config, "interactive"); err != nil {
 		t.Fatalf("query window did not reset: %v", err)
 	}
 }

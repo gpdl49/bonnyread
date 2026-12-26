@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -156,9 +157,34 @@ func (limiter *Limiter) key(name string) (*keyState, KeyConfig, error) {
 // cool down, while it waits has spent its slot and budget. Do not call it
 // inside a database transaction.
 func (limiter *Limiter) Acquire(ctx context.Context, key, lane string) (Reservation, error) {
+	return limiter.acquire(ctx, key, lane, nil)
+}
+
+// AcquireQuotas is Acquire for a request that counts against only the named
+// quotas of the key. Spacing and cooldown still cover the whole key, so that
+// different kinds of request to one service share them.
+func (limiter *Limiter) AcquireQuotas(ctx context.Context, key, lane string, quotas ...string) (Reservation, error) {
+	if len(quotas) == 0 {
+		return Reservation{}, fmt.Errorf("rate key %q: no quota named", key)
+	}
+	return limiter.acquire(ctx, key, lane, quotas)
+}
+
+func (limiter *Limiter) acquire(ctx context.Context, key, lane string, only []string) (Reservation, error) {
 	state, config, err := limiter.key(key)
 	if err != nil {
 		return Reservation{}, err
+	}
+	if only != nil {
+		selected := make([]Quota, 0, len(only))
+		for _, name := range only {
+			i := slices.IndexFunc(config.Quotas, func(quota Quota) bool { return quota.Name == name })
+			if i < 0 {
+				return Reservation{}, fmt.Errorf("rate key %q has no quota %q", key, name)
+			}
+			selected = append(selected, config.Quotas[i])
+		}
+		config.Quotas = selected
 	}
 	if !config.hasLane(lane) {
 		return Reservation{}, fmt.Errorf("rate key %q has no lane %q", key, lane)

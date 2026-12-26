@@ -224,36 +224,44 @@ func TestPlatformIndexerCooldownAndReservedQuota(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		now := time.Date(2020, 1, 1, 9, 0, 0, 0, time.UTC)
-		assertDenied := func(node *App, purpose string, at time.Time, class string, retry time.Time) {
+		assertDenied := func(node *App, purpose, class string, earliest, latest time.Time) {
 			t.Helper()
-			_, err := node.reserveIndexerRequest(ctx, indexer, purpose, at)
+			_, err := node.reserveIndexerRequest(ctx, indexer, purpose)
 			var denied *acquisition.RequestError
-			if !errors.As(err, &denied) || denied.Class != class || !denied.RetryAt.Equal(retry) {
-				t.Fatalf("%s reservation error = %v, want %s until %s", purpose, err, class, retry)
+			if !errors.As(err, &denied) || denied.Class != class ||
+				denied.RetryAt.Before(earliest) || denied.RetryAt.After(latest) {
+				t.Fatalf("%s reservation error = %v, want %s between %s and %s", purpose, err, class, earliest, latest)
 			}
 		}
-		if _, err := one.reserveIndexerRequest(ctx, indexer, "interactive", now); err != nil {
+		start := time.Now()
+		window := func() (time.Time, time.Time) { return start.Add(59 * time.Minute), start.Add(62 * time.Minute) }
+		if _, err := one.reserveIndexerRequest(ctx, indexer, "interactive"); err != nil {
 			t.Fatal(err)
 		}
-		assertDenied(two, "interactive", now, "budget_denied", now.Add(time.Hour))
+		earliest, latest := window()
+		assertDenied(two, "interactive", "budget_denied", earliest, latest)
 
-		until := now.Add(time.Minute)
+		until := time.Now().Add(5 * time.Second)
+		limited := &acquisition.RequestError{Class: "rate_limited", RetryAt: until}
+		if err := one.indexerRequest(ctx, indexer, "grab", func() error { return limited }); !errors.Is(err, limited) {
+			t.Fatalf("rate limited request = %v", err)
+		}
 		if err := one.store.Transact(ctx, func(tx *store.Tx) error {
 			state, err := indexerState(ctx, tx.Catalog, indexer.ID)
 			if err != nil {
 				return err
 			}
-			return one.recordIndexerOutcome(ctx, tx, state.ID, "search",
-				&acquisition.RequestError{Class: "rate_limited", RetryAt: until})
+			return one.recordIndexerOutcome(ctx, tx, state.ID, "search", limited)
 		}); err != nil {
 			t.Fatal(err)
 		}
-		assertDenied(two, "rss", until.Add(-time.Millisecond), "rate_limited", until)
-		assertDenied(two, "grab", until.Add(-time.Millisecond), "rate_limited", until)
-		if slot, err := two.reserveIndexerRequest(ctx, indexer, "rss", until); err != nil || !slot.Equal(until) {
-			t.Fatalf("reserved RSS slot at cooldown expiry = %s, %v", slot, err)
+		for _, purpose := range []string{"rss", "grab"} {
+			assertDenied(two, purpose, "rate_limited", until.Add(-time.Second), until.Add(time.Second))
 		}
-		assertDenied(one, "rss", until, "budget_denied", now.Add(time.Hour))
+		time.Sleep(time.Until(until.Add(100 * time.Millisecond)))
+		if _, err := two.reserveIndexerRequest(ctx, indexer, "rss"); err != nil {
+			t.Fatalf("reserved RSS slot after cooldown: %v", err)
+		}
+		assertDenied(one, "rss", "budget_denied", earliest, latest)
 	})
 }

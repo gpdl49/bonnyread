@@ -110,6 +110,9 @@ func admits(limit int, lanes []Lane, name string, used map[string]int) bool {
 func (config KeyConfig) check(lane string, at time.Time, usage map[bucket]int) *ErrBudget {
 	var denial *ErrBudget
 	for _, quota := range config.Quotas {
+		if quota.CountOnly {
+			continue
+		}
 		type counted struct {
 			expiry time.Time
 			lane   string

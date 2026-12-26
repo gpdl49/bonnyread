@@ -104,8 +104,13 @@ func TestTVFileWorkGetsLongDeadline(t *testing.T) {
 // The long timeout must not let a submission sleep until a distant indexer slot.
 func TestTVSubmitReschedulesDistantIndexerSlot(t *testing.T) {
 	f := newTVWorkerFixture(t, store.DatabaseConfig{})
-	slot := time.Now().Add(5 * time.Minute)
-	f.must(f.app.store.Catalog.IndexerState.Update().SetNextSlotMs(slot.UnixMilli()).Exec(t.Context()))
+	source := f.app.store.Catalog.Indexer.GetX(t.Context(), f.indexerID)
+	limits := source.Limits
+	limits.MinIntervalSeconds = 300
+	source = source.Update().SetLimits(limits).SaveX(t.Context())
+	first, err := f.app.reserveIndexerRequest(t.Context(), source, "grab")
+	f.must(err)
+	slot := first.Add(5 * time.Minute)
 	work := f.start(tvSubmitAction)
 	ctx, cancel := context.WithTimeout(f.workCtx, tvFileTimeout) // as River sets it
 	defer cancel()

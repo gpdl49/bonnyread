@@ -124,8 +124,7 @@ func (w *indexerDispatchWorker) Work(ctx context.Context, job *river.Job[indexer
 		if _, err := tx.Catalog.IndexerSearch.Delete().Where(indexersearch.ExpiresAtLTE(now)).Exec(ctx); err != nil {
 			return err
 		}
-		_, err = tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "DELETE FROM indexer_usages WHERE (bucket + 1) * window_seconds < ?"), now.Add(-14*24*time.Hour).Unix())
-		return err
+		return nil
 	})
 }
 

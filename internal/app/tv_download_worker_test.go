@@ -493,7 +493,7 @@ func TestTVFetchPolicy(t *testing.T) {
 		f := newTVWorkerFixture(t, store.DatabaseConfig{})
 		row, err := readIndexer(t.Context(), f.app.store.Catalog, f.indexerID)
 		f.must(err)
-		_, err = f.app.reserveIndexerRequest(t.Context(), row, "grab", time.Now())
+		_, err = f.app.reserveIndexerRequest(t.Context(), row, "grab")
 		f.must(err)
 		f.run(tvSubmitAction)
 		if row := f.want(tvdownload.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent {

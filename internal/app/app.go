@@ -135,6 +135,7 @@ type App struct {
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
 	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
 	scans              *scanService     // library scan and watch (scan.go)
+	limits             appLimiter       // indexer_rate.go
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
