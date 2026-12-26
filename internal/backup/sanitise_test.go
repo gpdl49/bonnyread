@@ -20,7 +20,7 @@ func TestSensitiveEntFieldsHaveSanitisationRules(t *testing.T) {
 		"APIKey": "api_keys", "Credential": "credentials", "Indexer": "indexers", "NotificationTarget": "notification_targets", "Server": "servers",
 		"TotpRecoveryCode": "totp_recovery_codes", "TotpSecret": "totp_secrets", "User": "users",
 		"DeviceCredential": "device_credentials", "TVPackGrab": "tv_pack_grabs", "PairingSecret": "pairing_secrets", "IndexerSession": "indexer_sessions",
-		"OIDCProvider": "oidc_providers", "IdentitySettings": "identity_settings", "PcdDatabase": "pcd_databases",
+		"OIDCProvider": "oidc_providers", "IdentitySettings": "identity_settings", "PcdDatabase": "pcd_databases", "IrcNetwork": "irc_networks", "IrcChannel": "irc_channels",
 	}
 	found := 0
 	for _, file := range packages["schema"].Files {
