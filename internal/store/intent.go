@@ -190,11 +190,18 @@ func (tx *Tx) checkIntentSlot(ctx context.Context, in IntentInput) error {
 // EnsureTitleIntent records an approved, fulfilled intent of origin for a
 // Title that an add path has just created or placed in slotID (DOM-052,
 // DOM-065). An empty slotID uses the kind's default request slot, for a Title
-// that has no TitleSlot yet.
+// that has no TitleSlot yet; with no slot of the kind at all it records
+// nothing and returns nil.
 func (tx *Tx) EnsureTitleIntent(ctx context.Context, owner *ent.Title, origin library.Origin, slotID, requestedBy string) (*ent.Intent, error) {
 	if slotID == "" {
 		slot, err := tx.Catalog.SlotDefinition.Query().Where(slotdefinition.MediaKindEQ(slotdefinition.MediaKind(owner.MediaKind))).
 			Order(ent.Desc(slotdefinition.FieldDefaultForRequests), ent.Asc(slotdefinition.FieldPosition), ent.Asc(slotdefinition.FieldID)).First(ctx)
+		if ent.IsNotFound(err) {
+			// No slot of the kind exists yet (DOM-039 creates them at first
+			// use). The Title shows in the no-active-intent filter until an
+			// add path places it in a slot.
+			return nil, nil
+		}
 		if err != nil {
 			return nil, fmt.Errorf("default %s slot for the title's intent: %w", owner.MediaKind, err)
 		}

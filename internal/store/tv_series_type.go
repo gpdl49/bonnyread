@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
@@ -112,8 +113,13 @@ func (tx *Tx) SetTVSeriesType(ctx context.Context, seriesID int64, choice title.
 	}
 	libraryTitle, err := catalog.Title.Query().Where(title.EntityIDEQ(seriesID), title.MediaKindEQ(title.MediaKindTv)).Only(ctx)
 	if ent.IsNotFound(err) {
-		_, err = catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
+		// Choosing a series type adds the series by hand, without a slot yet:
+		// its Intent uses the default TV request slot (DOM-052).
+		created, err := catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
 			SetEntityID(seriesID).SetSeriesType(newTVTitleSeriesType(&choice)).Save(ctx)
+		if err == nil {
+			_, err = tx.EnsureTitleIntent(ctx, created, library.OriginManual, "", "")
+		}
 		return choice != title.SeriesTypeStandard, err
 	}
 	if err != nil {

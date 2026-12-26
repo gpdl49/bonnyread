@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
@@ -56,6 +57,12 @@ type MovieInput struct {
 	// Placement is where an adopted movie's files already are. It is nil for
 	// the monitored movie, which lives in the default movie root.
 	Placement *MoviePlacement
+	// RequestedBy is the user who added the movie, if known. The Intent is
+	// disk_import for an adopted movie and manual otherwise (DOM-065).
+	RequestedBy string
+	// IntentRecorded says that the caller records the Intent itself, as a
+	// list entry being fulfilled.
+	IntentRecorded bool
 }
 
 // MoviePlacement is a root folder and a root-relative folder (DOM-043).
@@ -151,6 +158,15 @@ func CreateMovie(ctx context.Context, tx *Tx, in MovieInput) (*Movie, error) {
 	if err := tx.Catalog.ItemSlot.Create().SetItemID(row.ID).SetTitleSlotID(ts.ID).SetSlotDefinitionID(slotID).
 		SetMonitored(monitored).Exec(ctx); err != nil {
 		return nil, err
+	}
+	if !in.IntentRecorded {
+		origin := library.OriginManual
+		if !monitored {
+			origin = library.OriginDiskImport
+		}
+		if _, err := tx.EnsureTitleIntent(ctx, owner, origin, slotID, in.RequestedBy); err != nil {
+			return nil, err
+		}
 	}
 	return MovieByID(ctx, tx.Catalog, row.ID)
 }

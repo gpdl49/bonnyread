@@ -12,6 +12,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -238,6 +239,10 @@ func (store *Store) CreateTVTitle(ctx context.Context, input TVTitleInput) (*ent
 		libraryTitle, err = tx.Catalog.Title.Create().SetKind(title.KindSeries).SetMediaKind(title.MediaKindTv).
 			SetEntityID(input.SeriesID).SetSeriesType(newTVTitleSeriesType(input.SeriesType)).SetNillableUseSceneNumbering(input.UseSceneNumbering).
 			SetIncludeSpecials(input.IncludeSpecials).Save(ctx)
+		if err != nil {
+			return err
+		}
+		_, err = tx.EnsureTitleIntent(ctx, libraryTitle, library.OriginManual, "", "")
 		return err
 	})
 	if err != nil {

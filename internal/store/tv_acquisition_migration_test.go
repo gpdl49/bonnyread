@@ -327,8 +327,11 @@ func seedTVAcquisition(t *testing.T, db *Store) tvAcquisitionFixture {
 			t.Fatal(err)
 		}
 		if err := db.Transact(ctx, func(tx *Tx) error {
+			// Upgrade tests seed schemas older than the intents table, so the
+			// fixture records no Intent for the placement.
 			row, _, err = tx.SetTVEpisodeMonitoring(ctx, TVMonitoringInput{SeriesID: series.ID, EpisodeID: episode.ID,
-				QualityProfileID: profile.ID, RootFolderID: tvAcquisitionRoot, SlotDefinitionID: slotID, Path: "tvdb-900", Monitored: true})
+				QualityProfileID: profile.ID, RootFolderID: tvAcquisitionRoot, SlotDefinitionID: slotID, Path: "tvdb-900", Monitored: true,
+				IntentRecorded: true})
 			return err
 		}); err != nil {
 			t.Fatal(err)
