@@ -484,10 +484,10 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, row.ItemID, row.ID, root.ID); err != nil {
+		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, movieID, row.ID, root.ID); err != nil {
 			return err
 		}
-		if err := work.app.enqueueMetadata(ctx, tx, writeMetadataAction, row.ItemID, row.ID, work.job.Args.Owner, root.ID); err != nil {
+		if err := work.app.enqueueMetadata(ctx, tx, writeMetadataAction, movieID, row.ID, work.job.Args.Owner, root.ID); err != nil {
 			return err
 		}
 		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {
