@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -325,8 +326,22 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 		s := newSeedingHarness(t, map[string]string{"minimumratio": "5"}, boolPointer(false), nil)
 		s.importAndSeed()
 		s.fake.Drop()
-		row := s.waitFor(func(row *ent.Download) bool { return row.Retention == download.RetentionVanished })
-		if row.RetentionDetail != retentionVanished || row.Phase != download.PhaseImported {
+		// One missing listing only counts an absence (DLD-039).
+		row := s.waitFor(func(row *ent.Download) bool { return row.AbsentPolls > 0 })
+		if row.Retention != download.RetentionSeeding || row.AbsentSince == nil {
+			t.Fatalf("after one absence = %+v", row)
+		}
+		// Backdate the run so the next checks complete the three polls
+		// spanning three minutes. A check may rewrite absent_since from a read
+		// taken before the backdate, so it is applied until the row vanishes.
+		backdated := time.Now().Add(-store.VanishSpan - time.Minute)
+		row = s.waitFor(func(row *ent.Download) bool {
+			if row.Retention != download.RetentionVanished && row.AbsentSince != nil && row.AbsentSince.After(backdated) {
+				_ = s.app.store.Catalog.Download.UpdateOneID(s.id).Where(download.AbsentPollsGT(0)).SetAbsentSince(backdated).Exec(s.ctx)
+			}
+			return row.Retention == download.RetentionVanished
+		})
+		if row.RetentionDetail != store.DetailVanished || row.Phase != download.PhaseImported || row.AbsentPolls != 0 {
 			t.Fatalf("vanished = %+v", row)
 		}
 	})
@@ -543,5 +558,43 @@ func TestTorrentActivityBody(t *testing.T) {
 	downloading.Private = nil
 	if body = torrentBody(downloading, settings); body["stallAfterSeconds"] != int64(86400) {
 		t.Fatalf("unknown privacy threshold = %v", body["stallAfterSeconds"])
+	}
+}
+
+// TestTorrentPollAbsenceAbandonsDownload covers DLD-039 from the client poll:
+// a Download the listing shows again ends its absence run, and one missing
+// from three complete listings over three minutes is abandoned as vanished.
+func TestTorrentPollAbsenceAbandonsDownload(t *testing.T) {
+	s := newSeedingHarness(t, nil, boolPointer(false), nil)
+	row := s.waitFor(func(row *ent.Download) bool { return row.Phase == download.PhaseDownloading && row.TorrentTarget != "" })
+	empty := dlclient.Snapshot{OK: true, Complete: true}
+	listed := dlclient.Snapshot{OK: true, Complete: true, Items: []dlclient.Observation{{Ref: "other", Marker: s.id}}}
+	absences := func(snapshot dlclient.Snapshot, at time.Time, want func(*ent.Download) bool) *ent.Download {
+		t.Helper()
+		// The observer may move the row between the read and the CAS; the
+		// listing is applied until the row reflects it.
+		var last *ent.Download
+		waitUntil(t, s.ctx, func() bool {
+			if err := s.app.recordClientAbsences(s.ctx, row.TorrentTarget, snapshot, at); err != nil {
+				t.Fatal(err)
+			}
+			last = s.row()
+			return want(last)
+		})
+		return last
+	}
+	base := time.Now()
+	absences(empty, base, func(row *ent.Download) bool { return row.AbsentPolls == 1 })
+	// Presence is by marker, whatever the hash.
+	absences(listed, base.Add(time.Minute), func(row *ent.Download) bool { return row.AbsentPolls == 0 && row.AbsentSince == nil })
+	absences(empty, base.Add(2*time.Minute), func(row *ent.Download) bool { return row.AbsentPolls == 1 })
+	absences(empty, base.Add(3*time.Minute), func(row *ent.Download) bool { return row.AbsentPolls == 2 })
+	// Three polls but under three minutes: not yet.
+	if got := s.row(); got.Phase != download.PhaseDownloading {
+		t.Fatalf("vanished early: %+v", got)
+	}
+	got := absences(empty, base.Add(5*time.Minute+time.Second), func(row *ent.Download) bool { return row.Phase == download.PhaseAbandoned })
+	if got.Retention != download.RetentionVanished || got.Detail != store.DetailVanished {
+		t.Fatalf("abandoned = %+v", got)
 	}
 }

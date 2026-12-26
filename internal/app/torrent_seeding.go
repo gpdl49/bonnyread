@@ -49,7 +49,6 @@ const (
 	retentionRemovedData    = "removed_with_data"
 	retentionKeptLinked     = "data_kept_library_hardlink"
 	retentionKeptOutside    = "data_kept_outside_download_root"
-	retentionVanished       = "client_removed_externally"
 	retentionKeptFailure    = "kept_private_failure"
 )
 
@@ -351,9 +350,10 @@ func (work attempt) seed(ctx context.Context) error {
 			deleted := *row.Removal == download.RemovalRemoveData && errors.Is(statErr, os.ErrNotExist)
 			return work.recordRemoval(ctx, row, deleted, removalDetail(deleted))
 		}
-		return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
-			update.SetRetention(download.RetentionVanished).SetRetentionDetail(retentionVanished)
-		}, -1)
+		// One missing listing is not a vanish: the item may be moving or the
+		// client restarting. The absence counts toward DLD-039 and the next
+		// check comes sooner.
+		return work.recordSeedAbsence(ctx, row, min(poll, time.Minute))
 	}
 	if row.Removal != nil {
 		return work.removeTorrent(ctx, row, connection, settings, *match)
@@ -374,6 +374,10 @@ func (work attempt) seed(ctx context.Context) error {
 	}
 	return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
 		update.SetObservedAt(time.Now().UTC()).SetTorrentObservation(observed)
+		if row.AbsentPolls > 0 {
+			// Seen again: the absence run ends (DLD-039).
+			update.SetAbsentPolls(0).ClearAbsentSince()
+		}
 		if private := mergePrivate(row.Private, match.Private); private != nil {
 			update.SetPrivate(*private)
 		}
@@ -397,6 +401,25 @@ func (work attempt) updateSeeding(ctx context.Context, row *ent.Download, change
 		}
 		if next < 0 {
 			return nil
+		}
+		return work.enqueueSeed(ctx, tx, row, next)
+	})
+}
+
+// recordSeedAbsence records that the client's listing lacked a seeding
+// Download (DLD-039). Once the store reports it vanished, the manager stops;
+// otherwise it checks again after next. A concurrent writer moved the row
+// when the CAS misses, so the check reruns at once with a fresh read.
+func (work attempt) recordSeedAbsence(ctx context.Context, row *ent.Download, next time.Duration) error {
+	return work.complete(ctx, func(tx *store.Tx) error {
+		vanished, err := tx.RecordDownloadAbsence(ctx, row.ID, row.Version, work.app.clock())
+		switch {
+		case errors.Is(err, store.ErrDownloadMoved):
+			return work.enqueueSeed(ctx, tx, row, 0)
+		case err != nil:
+			return err
+		case vanished:
+			return publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1)
 		}
 		return work.enqueueSeed(ctx, tx, row, next)
 	})
