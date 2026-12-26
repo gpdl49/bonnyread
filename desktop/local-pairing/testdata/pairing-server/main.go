@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 // The desktop interoperability fixture serves Bonnyread's real handlers
 // against disposable SQLite state. It does not start background workers.
@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -32,9 +33,14 @@ func main() {
 }
 
 func run(dir, socket, readyFile string) error {
-	group, err := user.LookupGroupId(strconv.Itoa(os.Getegid()))
-	if err != nil {
-		return err
+	// Windows pipes have no group: the DACL admits this account.
+	var group string
+	if runtime.GOOS != "windows" {
+		found, err := user.LookupGroupId(strconv.Itoa(os.Getegid()))
+		if err != nil {
+			return err
+		}
+		group = found.Name
 	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -76,7 +82,7 @@ func run(dir, socket, readyFile string) error {
 	if err != nil {
 		return err
 	}
-	local, err := localpeer.Listen(socket, group.Name, nil, httpapi.NewLocalPairingHandler(core))
+	local, err := localpeer.Listen(socket, group, nil, httpapi.NewLocalPairingHandler(core))
 	if err != nil {
 		return err
 	}

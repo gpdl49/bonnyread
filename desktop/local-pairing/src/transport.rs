@@ -8,11 +8,11 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use tokio::{net::UnixStream, task::AbortHandle, time::timeout};
+use tokio::{task::AbortHandle, time::timeout};
 
-use crate::PairingError;
+use crate::{platform, PairingError, ServiceId};
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+pub(super) const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_REQUEST: usize = 8192; // The server's local JSON limit.
 const MAX_RESPONSE: usize = 64 * 1024;
@@ -23,17 +23,12 @@ pub(super) struct Connection {
 }
 
 impl Connection {
-    pub(super) async fn connect(path: &Path, service_uid: u32) -> Result<Self, PairingError> {
-        let stream = timeout(CONNECT_TIMEOUT, UnixStream::connect(path))
+    /// Opens the endpoint and verifies that the server end runs as the
+    /// service account before any byte is written (API-095).
+    pub(super) async fn connect(path: &Path, service: &ServiceId) -> Result<Self, PairingError> {
+        let stream = timeout(CONNECT_TIMEOUT, platform::open(path, service))
             .await
-            .map_err(|_| PairingError::Timeout)?
-            .map_err(|_| PairingError::Unavailable)?;
-        let peer = stream
-            .peer_cred()
-            .map_err(|_| PairingError::UnverifiedPeer)?;
-        if peer.uid() != service_uid {
-            return Err(PairingError::UnverifiedPeer);
-        }
+            .map_err(|_| PairingError::Timeout)??;
         let (sender, connection) = http1::handshake(TokioIo::new(stream))
             .await
             .map_err(|_| PairingError::Protocol)?;

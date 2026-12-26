@@ -16,12 +16,13 @@ use hyper::{
 use hyper_util::rt::TokioIo;
 use serde_json::Value;
 use tokio::{
-    net::{TcpStream, UnixStream},
+    net::TcpStream,
     time::{sleep, timeout},
 };
 
 use crate::{
-    transport::Connection, BeginPairing, LocalPairing, PairingError, PendingOwner, Server,
+    current_account, transport::Connection, BeginPairing, LocalPairing, PairingError, PendingOwner,
+    Server, ServiceId,
 };
 
 const DEVICE: &str = "Synthetic desktop";
@@ -38,9 +39,17 @@ impl Fixture {
             "set BONNYREAD_PAIRING_FIXTURE to the absolute path of the Go testdata/pairing-server binary",
         ));
         assert!(binary.is_absolute(), "fixture binary path must be absolute");
+        let mut command = Command::new(binary);
+        command.env_clear();
+        // Windows processes need these to load system libraries.
+        #[cfg(windows)]
+        for key in ["SystemRoot", "windir", "TEMP", "TMP"] {
+            if let Some(value) = env::var_os(key) {
+                command.env(key, value);
+            }
+        }
         let mut fixture = Self(
-            Command::new(binary)
-                .env_clear()
+            command
                 .current_dir(dir)
                 .arg(dir)
                 .arg(socket)
@@ -74,6 +83,39 @@ impl Drop for Fixture {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+#[cfg(unix)]
+fn temp_root() -> PathBuf {
+    fs::canonicalize(env::temp_dir()).unwrap()
+}
+
+// canonicalize would return a verbatim \\?\ path, which SQLite rejects.
+#[cfg(windows)]
+fn temp_root() -> PathBuf {
+    env::temp_dir()
+}
+
+#[cfg(unix)]
+fn endpoint(dir: &Path) -> PathBuf {
+    dir.join("run/br.sock")
+}
+
+#[cfg(windows)]
+fn endpoint(dir: &Path) -> PathBuf {
+    let unique = dir.file_name().unwrap().to_str().unwrap();
+    PathBuf::from(format!(r"\\.\pipe\bonnyread-test-{unique}"))
+}
+
+#[cfg(unix)]
+fn other_account(uid: &ServiceId) -> ServiceId {
+    uid ^ 1
+}
+
+#[cfg(windows)]
+fn other_account(_: &ServiceId) -> ServiceId {
+    // LocalSystem never runs this test's fixture.
+    "S-1-5-18".into()
 }
 
 async fn begin_owner(client: &LocalPairing) -> PendingOwner {
@@ -117,18 +159,20 @@ async fn who_am_i(address: SocketAddr, token: Option<&str>) -> (StatusCode, Valu
 
 #[tokio::test]
 #[ignore = "requires a built Go pairing fixture"]
+#[allow(clippy::clone_on_copy)] // ServiceId is a String on Windows.
 async fn first_run_against_go_server() {
     // Resolve /tmp and TMPDIR symlinks before Go checks socket ancestors.
     let tmp = tempfile::Builder::new()
         .prefix("br-pair-")
-        .tempdir_in(fs::canonicalize(env::temp_dir()).unwrap())
+        .tempdir_in(temp_root())
         .unwrap();
-    let socket = tmp.path().join("run/br.sock");
-    let uid = UnixStream::pair().unwrap().0.peer_cred().unwrap().uid();
-    let unpaired = LocalPairing::new(socket.clone(), uid, None).unwrap();
+    let socket = endpoint(tmp.path());
+    // The fixture runs as this account, so it plays the service account.
+    let uid = current_account().unwrap();
+    let unpaired = LocalPairing::new(socket.clone(), uid.clone(), None).unwrap();
 
     let (original, _) = Fixture::start(&tmp.path().join("original"), &socket).await;
-    let wrong_uid = LocalPairing::new(socket.clone(), uid ^ 1, None).unwrap();
+    let wrong_uid = LocalPairing::new(socket.clone(), other_account(&uid), None).unwrap();
     assert_eq!(
         wrong_uid.begin(DEVICE).await.err(),
         Some(PairingError::UnverifiedPeer)
@@ -136,10 +180,12 @@ async fn first_run_against_go_server() {
     let stale = begin_owner(&unpaired).await;
     let original_id = stale.server().server_id;
     drop(original);
+    // A Windows pipe disappears with its last server handle.
+    #[cfg(unix)]
     fs::remove_file(&socket).unwrap();
 
     let (_replacement, api) = Fixture::start(&tmp.path().join("replacement"), &socket).await;
-    let pinned = LocalPairing::new(socket.clone(), uid, Some(original_id)).unwrap();
+    let pinned = LocalPairing::new(socket.clone(), uid.clone(), Some(original_id)).unwrap();
     assert_eq!(
         pinned.begin(DEVICE).await.err(),
         Some(PairingError::ServerMismatch)
@@ -159,7 +205,7 @@ async fn first_run_against_go_server() {
     assert!(device.take_recovery_codes().is_empty());
 
     // Read setup state from Go, independently of the PairedDevice flag.
-    let mut ipc = Connection::connect(&socket, uid).await.unwrap();
+    let mut ipc = Connection::connect(&socket, &uid).await.unwrap();
     let meta: Server = ipc.get("/api/v1/meta").await.unwrap();
     assert!(meta.setup_complete);
     assert_eq!(meta.server_id, server_id);

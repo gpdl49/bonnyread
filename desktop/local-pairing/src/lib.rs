@@ -1,9 +1,15 @@
 //! Native first-run pairing for the Bonnyread Tauri client.
-#![cfg(any(target_os = "linux", target_os = "macos"))]
+#![cfg(any(target_os = "linux", target_os = "macos", windows))]
 
 #[cfg(test)]
 mod go_interop;
+#[cfg_attr(unix, path = "platform/unix.rs")]
+#[cfg_attr(windows, path = "platform/windows.rs")]
+mod platform;
 mod transport;
+
+/// The expected service account: a UID on Unix, a SID string on Windows.
+pub use platform::{current_account, service_account, ServiceId};
 
 use std::path::PathBuf;
 
@@ -13,14 +19,19 @@ use transport::Connection;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+/// The keychain service name; the account is the server ID (API-081).
+pub const KEYCHAIN_SERVICE: &str = "dev.bonnyread.desktop";
+
 const META: &str = "/api/v1/meta";
 const PAIR: &str = "/api/v1/local/pair";
 const COMPLETE: &str = "/api/v1/local/pair/complete";
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum PairingError {
-    #[error("Use an absolute local socket path.")]
+    #[error("Use an absolute local socket path or a local named pipe (\\\\.\\pipe\\name).")]
     InvalidEndpoint,
+    #[error("The Bonnyread service account could not be resolved.")]
+    UnknownServiceAccount,
     #[error("The Bonnyread service socket is unavailable.")]
     Unavailable,
     #[error("The socket peer could not be verified as the configured Bonnyread service account.")]
@@ -42,11 +53,12 @@ pub enum PairingError {
 }
 
 /// Native-side settings from trusted service configuration. Resolve the service
-/// account's UID independently of the socket and of any response it sends.
+/// account (UID or SID) independently of the endpoint and of any response it
+/// sends, for example with [`service_account`].
 #[derive(Clone)]
 pub struct LocalPairing {
     socket: PathBuf,
-    service_uid: u32,
+    service: ServiceId,
     expected_server_id: Option<Uuid>,
 }
 
@@ -171,10 +183,22 @@ impl PairedDevice {
     /// object for another keychain attempt without replaying a pairing request.
     /// The keychain reference is service "dev.bonnyread.desktop", account server ID.
     pub fn save_credential(&mut self) -> Result<(), PairingError> {
-        if let Some(credential) = &self.credential {
-            keyring::Entry::new("dev.bonnyread.desktop", &self.server.server_id.to_string())
+        self.save_credential_with(|server_id, credential| {
+            keyring::Entry::new(KEYCHAIN_SERVICE, &server_id.to_string())
                 .and_then(|entry| entry.set_password(credential))
-                .map_err(|_| PairingError::Keychain)?;
+                .map_err(|_| PairingError::Keychain)
+        })
+    }
+
+    /// Hands the credential to another store, such as a native transport's
+    /// in-memory store in headless tests. The credential is dropped only
+    /// after `store` succeeds.
+    pub fn save_credential_with(
+        &mut self,
+        store: impl FnOnce(Uuid, &str) -> Result<(), PairingError>,
+    ) -> Result<(), PairingError> {
+        if let Some(credential) = &self.credential {
+            store(self.server.server_id, credential)?;
             self.credential = None;
         }
         Ok(())
@@ -187,18 +211,18 @@ impl PairedDevice {
 }
 
 impl LocalPairing {
-    /// Supply the pinned server ID when pairing with an existing profile.
+    /// `endpoint` is the socket pathname on Unix or the pipe name on
+    /// Windows. Supply the pinned server ID when pairing with an existing
+    /// profile.
     pub fn new(
-        socket: PathBuf,
-        service_uid: u32,
+        endpoint: PathBuf,
+        service: ServiceId,
         expected_server_id: Option<Uuid>,
     ) -> Result<Self, PairingError> {
-        if !socket.is_absolute() {
-            return Err(PairingError::InvalidEndpoint);
-        }
+        platform::check_path(&endpoint)?;
         Ok(Self {
-            socket,
-            service_uid,
+            socket: endpoint,
+            service,
             expected_server_id,
         })
     }
@@ -248,11 +272,19 @@ impl LocalPairing {
         }
     }
 
+    /// Reads `/api/v1/meta` after verifying the server end, without
+    /// pairing. Use it to detect a running service.
+    pub async fn probe(&self) -> Result<Server, PairingError> {
+        self.verified_connection(self.expected_server_id)
+            .await
+            .map(|(_, server)| server)
+    }
+
     async fn verified_connection(
         &self,
         expected_server_id: Option<Uuid>,
     ) -> Result<(Connection, Server), PairingError> {
-        let mut conn = Connection::connect(&self.socket, self.service_uid).await?;
+        let mut conn = Connection::connect(&self.socket, &self.service).await?;
         let server: Server = conn.get(META).await?;
         if server.server_id.is_nil() {
             return Err(PairingError::Protocol);
