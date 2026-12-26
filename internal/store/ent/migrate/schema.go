@@ -2019,6 +2019,9 @@ var (
 		{Name: "schema_version", Type: field.TypeString, Nullable: true},
 		{Name: "health", Type: field.TypeEnum, Enums: []string{"ok", "update_blocked", "error"}, Default: "ok"},
 		{Name: "last_error", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "access_token", Type: field.TypeString, Nullable: true},
+		{Name: "git_author_name", Type: field.TypeString, Nullable: true},
+		{Name: "git_author_email", Type: field.TypeString, Nullable: true},
 	}
 	// PcdDatabasesTable holds the schema information for the "pcd_databases" table.
 	PcdDatabasesTable = &schema.Table{
@@ -2064,6 +2067,60 @@ var (
 				Name:    "pcdentity_database_id_kind_name_fold",
 				Unique:  false,
 				Columns: []*schema.Column{PcdEntitiesColumns[11], PcdEntitiesColumns[3], PcdEntitiesColumns[5]},
+			},
+		},
+	}
+	// PcdEventsColumns holds the columns for the "pcd_events" table.
+	PcdEventsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "patch_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "type", Type: field.TypeEnum, Enums: []string{"applied", "satisfied", "rebased", "aligned", "pending", "resolved", "detached", "renamed", "published", "pull_failed", "publish_failed", "created", "deleted"}},
+		{Name: "detail", Type: field.TypeJSON, Nullable: true},
+		{Name: "at", Type: field.TypeTime},
+		{Name: "database_id", Type: field.TypeInt64},
+		{Name: "pull_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// PcdEventsTable holds the schema information for the "pcd_events" table.
+	PcdEventsTable = &schema.Table{
+		Name:       "pcd_events",
+		Columns:    PcdEventsColumns,
+		PrimaryKey: []*schema.Column{PcdEventsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "pcd_events_pcd_databases_database",
+				Columns:    []*schema.Column{PcdEventsColumns[5]},
+				RefColumns: []*schema.Column{PcdDatabasesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "pcd_events_pcd_pulls_pull",
+				Columns:    []*schema.Column{PcdEventsColumns[6]},
+				RefColumns: []*schema.Column{PcdPullsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "pcd_events_pcd_entities_entity",
+				Columns:    []*schema.Column{PcdEventsColumns[7]},
+				RefColumns: []*schema.Column{PcdEntitiesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pcdevent_database_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{PcdEventsColumns[5], PcdEventsColumns[0]},
+			},
+			{
+				Name:    "pcdevent_entity_id",
+				Unique:  false,
+				Columns: []*schema.Column{PcdEventsColumns[7]},
+			},
+			{
+				Name:    "pcdevent_pull_id",
+				Unique:  false,
+				Columns: []*schema.Column{PcdEventsColumns[6]},
 			},
 		},
 	}
@@ -3605,6 +3662,7 @@ var (
 		PcdBlobsTable,
 		PcdDatabasesTable,
 		PcdEntitiesTable,
+		PcdEventsTable,
 		PcdPatchesTable,
 		PcdPullsTable,
 		PcdTreeFilesTable,
@@ -3733,6 +3791,9 @@ func init() {
 	NotificationDeliveriesTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	NotificationSubscriptionsTable.ForeignKeys[0].RefTable = NotificationTargetsTable
 	PcdEntitiesTable.ForeignKeys[0].RefTable = PcdDatabasesTable
+	PcdEventsTable.ForeignKeys[0].RefTable = PcdDatabasesTable
+	PcdEventsTable.ForeignKeys[1].RefTable = PcdPullsTable
+	PcdEventsTable.ForeignKeys[2].RefTable = PcdEntitiesTable
 	PcdPatchesTable.ForeignKeys[0].RefTable = PcdEntitiesTable
 	PcdPatchesTable.ForeignKeys[1].RefTable = UsersTable
 	PcdPullsTable.ForeignKeys[0].RefTable = PcdDatabasesTable

@@ -56,6 +56,12 @@ const (
 	FieldHealth = "health"
 	// FieldLastError holds the string denoting the last_error field in the database.
 	FieldLastError = "last_error"
+	// FieldAccessToken holds the string denoting the access_token field in the database.
+	FieldAccessToken = "access_token"
+	// FieldGitAuthorName holds the string denoting the git_author_name field in the database.
+	FieldGitAuthorName = "git_author_name"
+	// FieldGitAuthorEmail holds the string denoting the git_author_email field in the database.
+	FieldGitAuthorEmail = "git_author_email"
 	// Table holds the table name of the pcddatabase in the database.
 	Table = "pcd_databases"
 )
@@ -84,6 +90,9 @@ var Columns = []string{
 	FieldSchemaVersion,
 	FieldHealth,
 	FieldLastError,
+	FieldAccessToken,
+	FieldGitAuthorName,
+	FieldGitAuthorEmail,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -334,4 +343,19 @@ func ByHealth(opts ...sql.OrderTermOption) OrderOption {
 // ByLastError orders the results by the last_error field.
 func ByLastError(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastError, opts...).ToFunc()
+}
+
+// ByAccessToken orders the results by the access_token field.
+func ByAccessToken(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAccessToken, opts...).ToFunc()
+}
+
+// ByGitAuthorName orders the results by the git_author_name field.
+func ByGitAuthorName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldGitAuthorName, opts...).ToFunc()
+}
+
+// ByGitAuthorEmail orders the results by the git_author_email field.
+func ByGitAuthorEmail(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldGitAuthorEmail, opts...).ToFunc()
 }

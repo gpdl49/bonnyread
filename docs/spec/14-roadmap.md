@@ -186,7 +186,8 @@ The first public release requires every gate below, regardless of phase.
 9. whether test fixtures form part of the Corresponding Source of a published image;
 10. whether short regexes and title-normalisation rules reproduced in `internal/naming` and `internal/releaseparser` need GPL attribution in the shipped binary's notices (they are attributed in any case);
 11. third-party content embedded in upstream test files (captured indexer feeds, XEM and Plex data) and real titles in naming rows;
-12. confirmation that fetching Arr fixtures at a pinned commit in CI, without republishing them, is not conveying.
+12. confirmation that fetching Arr fixtures at a pinned commit in CI, without republishing them, is not conveying;
+13. whether a release may embed a snapshot of Dictionarry-Hub/database (PRF-015, OPN-062), whose only licence statement is `"license": "MIT"` in `pcd.json`, with no LICENSE file or copyright notice. Releases are network-only until this is settled; an upstream LICENSE file would unblock bundling.
 
 _Source: D5b; D20; D24; open-issues B12; design/acquisition.md §6.1 I1–I2; design/metadata-and-subtitles.md §6.1 items 4, 6; design/import.md §6.1 item 7; E2 fixture evaluation §3.3._
 

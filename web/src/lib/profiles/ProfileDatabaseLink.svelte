@@ -11,14 +11,15 @@
   let strategy = $state<NonNullable<LinkInput['strategy']>>('override');
   let updatePolicy = $state<NonNullable<LinkInput['updatePolicy']>>('auto');
   let checkIntervalMin = $state(60);
+  let accessToken = $state('');
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const input: LinkInput = { name: name.trim(), shortName: shortName.trim(), repoUrl: repoUrl.trim(), branch: branch.trim() || 'main',
-      strategy, updatePolicy, checkIntervalMin };
+      strategy, updatePolicy, checkIntervalMin, ...(accessToken.trim() ? { accessToken: accessToken.trim() } : {}) };
     if (await pcd.link(input)) {
       open = false;
-      name = shortName = repoUrl = '';
+      name = shortName = repoUrl = accessToken = '';
       branch = 'main';
     }
   }
@@ -48,7 +49,8 @@
         </select>
       </label>
       <label>Check every (minutes) <input type="number" min="5" max="10080" required bind:value={checkIntervalMin} /></label>
-      <p class="subtle">Public repositories only for now; access tokens are not supported yet.</p>
+      <label>Access token <input type="password" autocomplete="off" maxlength="1024" placeholder="Only for private repositories" bind:value={accessToken} /></label>
+      <p class="subtle">Anonymous access is tried first. The token is stored as a secret and never shown again.</p>
       <div class="profile-actions">
         <button class="button" type="submit" disabled={Boolean(pcd.busy)}>Link</button>
         <button class="button secondary" type="button" onclick={() => (open = false)}>Cancel</button>

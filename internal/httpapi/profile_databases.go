@@ -84,3 +84,18 @@ func (s *server) ListProfileDatabasePulls(ctx context.Context, req gen.ListProfi
 	body, err := backend.ListProfileDatabasePulls(ctx, req.DatabaseId, req.Params)
 	return gen.ListProfileDatabasePulls200JSONResponse(body), err
 }
+
+// ProfileDatabaseEventBackend lists a database's events (07-profiles §4
+// PcdEvent).
+type ProfileDatabaseEventBackend interface {
+	ListProfileDatabaseEvents(ctx context.Context, id int64, params gen.ListProfileDatabaseEventsParams) (gen.ProfileDatabaseEventPage, error)
+}
+
+func (s *server) ListProfileDatabaseEvents(ctx context.Context, req gen.ListProfileDatabaseEventsRequestObject) (gen.ListProfileDatabaseEventsResponseObject, error) {
+	backend, ok := s.backend.(ProfileDatabaseEventBackend)
+	if !ok {
+		return nil, &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Detail: "This backend does not manage profile databases."}
+	}
+	body, err := backend.ListProfileDatabaseEvents(ctx, req.DatabaseId, req.Params)
+	return gen.ListProfileDatabaseEvents200JSONResponse(body), err
+}

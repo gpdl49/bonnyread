@@ -80,6 +80,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdblob"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pcdevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdtreefile"
@@ -261,6 +262,8 @@ type Client struct {
 	PcdDatabase *PcdDatabaseClient
 	// PcdEntity is the client for interacting with the PcdEntity builders.
 	PcdEntity *PcdEntityClient
+	// PcdEvent is the client for interacting with the PcdEvent builders.
+	PcdEvent *PcdEventClient
 	// PcdPatch is the client for interacting with the PcdPatch builders.
 	PcdPatch *PcdPatchClient
 	// PcdPull is the client for interacting with the PcdPull builders.
@@ -424,6 +427,7 @@ func (c *Client) init() {
 	c.PcdBlob = NewPcdBlobClient(c.config)
 	c.PcdDatabase = NewPcdDatabaseClient(c.config)
 	c.PcdEntity = NewPcdEntityClient(c.config)
+	c.PcdEvent = NewPcdEventClient(c.config)
 	c.PcdPatch = NewPcdPatchClient(c.config)
 	c.PcdPull = NewPcdPullClient(c.config)
 	c.PcdTreeFile = NewPcdTreeFileClient(c.config)
@@ -624,6 +628,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PcdBlob:                  NewPcdBlobClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
 		PcdEntity:                NewPcdEntityClient(cfg),
+		PcdEvent:                 NewPcdEventClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
 		PcdPull:                  NewPcdPullClient(cfg),
 		PcdTreeFile:              NewPcdTreeFileClient(cfg),
@@ -751,6 +756,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PcdBlob:                  NewPcdBlobClient(cfg),
 		PcdDatabase:              NewPcdDatabaseClient(cfg),
 		PcdEntity:                NewPcdEntityClient(cfg),
+		PcdEvent:                 NewPcdEventClient(cfg),
 		PcdPatch:                 NewPcdPatchClient(cfg),
 		PcdPull:                  NewPcdPullClient(cfg),
 		PcdTreeFile:              NewPcdTreeFileClient(cfg),
@@ -838,7 +844,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.LoginThrottle, c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
 		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
 		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
 		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
@@ -871,7 +877,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.LoginThrottle, c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
 		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
 		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
+		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
 		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
 		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
 		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
@@ -1017,6 +1023,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PcdDatabase.mutate(ctx, m)
 	case *PcdEntityMutation:
 		return c.PcdEntity.mutate(ctx, m)
+	case *PcdEventMutation:
+		return c.PcdEvent.mutate(ctx, m)
 	case *PcdPatchMutation:
 		return c.PcdPatch.mutate(ctx, m)
 	case *PcdPullMutation:
@@ -10390,6 +10398,187 @@ func (c *PcdEntityClient) mutate(ctx context.Context, m *PcdEntityMutation) (Val
 	}
 }
 
+// PcdEventClient is a client for the PcdEvent schema.
+type PcdEventClient struct {
+	config
+}
+
+// NewPcdEventClient returns a client for the PcdEvent from the given config.
+func NewPcdEventClient(c config) *PcdEventClient {
+	return &PcdEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pcdevent.Hooks(f(g(h())))`.
+func (c *PcdEventClient) Use(hooks ...Hook) {
+	c.hooks.PcdEvent = append(c.hooks.PcdEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pcdevent.Intercept(f(g(h())))`.
+func (c *PcdEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PcdEvent = append(c.inters.PcdEvent, interceptors...)
+}
+
+// Create returns a builder for creating a PcdEvent entity.
+func (c *PcdEventClient) Create() *PcdEventCreate {
+	mutation := newPcdEventMutation(c.config, OpCreate)
+	return &PcdEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PcdEvent entities.
+func (c *PcdEventClient) CreateBulk(builders ...*PcdEventCreate) *PcdEventCreateBulk {
+	return &PcdEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PcdEventClient) MapCreateBulk(slice any, setFunc func(*PcdEventCreate, int)) *PcdEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PcdEventCreateBulk{err: fmt.Errorf("calling to PcdEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PcdEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PcdEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PcdEvent.
+func (c *PcdEventClient) Update() *PcdEventUpdate {
+	mutation := newPcdEventMutation(c.config, OpUpdate)
+	return &PcdEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PcdEventClient) UpdateOne(_m *PcdEvent) *PcdEventUpdateOne {
+	mutation := newPcdEventMutation(c.config, OpUpdateOne, withPcdEvent(_m))
+	return &PcdEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PcdEventClient) UpdateOneID(id int64) *PcdEventUpdateOne {
+	mutation := newPcdEventMutation(c.config, OpUpdateOne, withPcdEventID(id))
+	return &PcdEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PcdEvent.
+func (c *PcdEventClient) Delete() *PcdEventDelete {
+	mutation := newPcdEventMutation(c.config, OpDelete)
+	return &PcdEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PcdEventClient) DeleteOne(_m *PcdEvent) *PcdEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PcdEventClient) DeleteOneID(id int64) *PcdEventDeleteOne {
+	builder := c.Delete().Where(pcdevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PcdEventDeleteOne{builder}
+}
+
+// Query returns a query builder for PcdEvent.
+func (c *PcdEventClient) Query() *PcdEventQuery {
+	return &PcdEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePcdEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PcdEvent entity by its id.
+func (c *PcdEventClient) Get(ctx context.Context, id int64) (*PcdEvent, error) {
+	return c.Query().Where(pcdevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PcdEventClient) GetX(ctx context.Context, id int64) *PcdEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDatabase queries the database edge of a PcdEvent.
+func (c *PcdEventClient) QueryDatabase(_m *PcdEvent) *PcdDatabaseQuery {
+	query := (&PcdDatabaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(pcdevent.Table, pcdevent.FieldID, id),
+			sqlgraph.To(pcddatabase.Table, pcddatabase.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pcdevent.DatabaseTable, pcdevent.DatabaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPull queries the pull edge of a PcdEvent.
+func (c *PcdEventClient) QueryPull(_m *PcdEvent) *PcdPullQuery {
+	query := (&PcdPullClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(pcdevent.Table, pcdevent.FieldID, id),
+			sqlgraph.To(pcdpull.Table, pcdpull.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pcdevent.PullTable, pcdevent.PullColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEntity queries the entity edge of a PcdEvent.
+func (c *PcdEventClient) QueryEntity(_m *PcdEvent) *PcdEntityQuery {
+	query := (&PcdEntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(pcdevent.Table, pcdevent.FieldID, id),
+			sqlgraph.To(pcdentity.Table, pcdentity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, pcdevent.EntityTable, pcdevent.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PcdEventClient) Hooks() []Hook {
+	return c.hooks.PcdEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *PcdEventClient) Interceptors() []Interceptor {
+	return c.inters.PcdEvent
+}
+
+func (c *PcdEventClient) mutate(ctx context.Context, m *PcdEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PcdEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PcdEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PcdEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PcdEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PcdEvent mutation op: %q", m.Op())
+	}
+}
+
 // PcdPatchClient is a client for the PcdPatch schema.
 type PcdPatchClient struct {
 	config
@@ -16945,8 +17134,8 @@ type (
 		LoginThrottle, MetadataDoc, MetadataRefresh, NamingScheme, Node,
 		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin,
-		PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
 		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
 		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
 		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
@@ -16967,8 +17156,8 @@ type (
 		LoginThrottle, MetadataDoc, MetadataRefresh, NamingScheme, Node,
 		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
 		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin,
-		PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
 		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
 		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
 		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,

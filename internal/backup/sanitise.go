@@ -16,6 +16,7 @@ var sanitisedColumns = map[string]map[string]any{
 	"indexers":             {"api_key": "", "base_url": "", "enable_interactive_search": false, "enable_rss": false, "enable_auto_search": false, "search_parameters": "{}", "settings": nil},
 	"indexer_states":       {"caps": nil, "facets": nil},
 	"oidc_providers":       {"client_secret": ""},
+	"pcd_databases":        {"access_token": nil},
 	"notification_targets": {"urls": "[]", "signing_secret": "", "script_args": "[]", "smtp_username": "", "smtp_password": "", "access_token": "", "recipient": "", "last_error": "", "enabled": false},
 	"searches":             {"releases": nil},
 	"torrent_clients":      {"username": "", "secret": ""},

@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 
 	git "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
@@ -50,6 +51,27 @@ const (
 // allowFileRemotes admits file:// remotes. Tests set it; production fetches
 // over HTTPS only (PRF-007).
 var allowFileRemotes = false
+
+// caBundle is extra trust for test TLS servers (pcdtest.Serve). It is nil in
+// production, where certificate verification uses the system roots
+// (IAM-004).
+var (
+	caMu     sync.RWMutex
+	caBundle []byte
+)
+
+// TrustCAForTests trusts a PEM bundle for every remote; nil removes it.
+func TrustCAForTests(pem []byte) {
+	caMu.Lock()
+	defer caMu.Unlock()
+	caBundle = pem
+}
+
+func trustedCA() []byte {
+	caMu.RLock()
+	defer caMu.RUnlock()
+	return caBundle
+}
 
 // Remote is a repository and the optional token for it.
 type Remote struct {
@@ -136,7 +158,7 @@ func ListRefs(ctx context.Context, remote Remote) (map[string]string, error) {
 	var refs []*plumbing.Reference
 	err := withAuth(remote, func(auth transport.AuthMethod) error {
 		var err error
-		refs, err = r.ListContext(ctx, &git.ListOptions{Auth: auth, PeelingOption: git.AppendPeeled})
+		refs, err = r.ListContext(ctx, &git.ListOptions{Auth: auth, PeelingOption: git.AppendPeeled, CABundle: trustedCA()})
 		return err
 	})
 	if err != nil {
@@ -204,7 +226,7 @@ func Fetch(ctx context.Context, remote Remote, ref Target) (Snapshot, error) {
 	}
 	err = withAuth(remote, func(auth transport.AuthMethod) error {
 		return origin.FetchContext(ctx, &git.FetchOptions{
-			RefSpecs: []config.RefSpec{spec}, Depth: 1, Auth: auth, Tags: git.NoTags,
+			RefSpecs: []config.RefSpec{spec}, Depth: 1, Auth: auth, Tags: git.NoTags, CABundle: trustedCA(),
 		})
 	})
 	hash := plumbing.ZeroHash
@@ -216,6 +238,7 @@ func Fetch(ctx context.Context, remote Remote, ref Target) (Snapshot, error) {
 		err = withAuth(remote, func(auth transport.AuthMethod) error {
 			return origin.FetchContext(ctx, &git.FetchOptions{
 				RefSpecs: []config.RefSpec{"+refs/heads/*:refs/remotes/origin/*", "+refs/tags/*:refs/tags/*"}, Auth: auth, Tags: git.NoTags,
+				CABundle: trustedCA(),
 			})
 		})
 		hash = plumbing.NewHash(strings.ToLower(ref.Commit))

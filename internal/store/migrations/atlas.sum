@@ -1,4 +1,4 @@
-h1:31Tv1Or7XxrhdmPa63DGeXS7uL/jRf/QfUlGGbzEuHs=
+h1:6fte7VeGasFJgdg1SxHS8M+hgwoJy0Aa9sLg/w6dATg=
 20261212161723_first_live.sql h1:67uEXS7OJ+pdLtchrJYnI0CF/x2qdm25KnQQTDI9upU=
 20261212165440_library_adoption.sql h1:RH/ZCPwsqiQIvlk8aaO9JRi68lNOzfKP2r2mKTRpGNU=
 20261214082653_naming_schemes.sql h1:LHt0sLAvICvASzVna6WAta6KJboFXaySNCd+NeE6Z4A=
@@ -69,3 +69,4 @@ h1:31Tv1Or7XxrhdmPa63DGeXS7uL/jRf/QfUlGGbzEuHs=
 20261227200007_drop_indexer_next_slot.sql h1:oPdIJKfqz5s7gCM4uFhY01lYp9GimLJHvTkXBpSVkM4=
 20261227210000_metadata_docs.sql h1:gJLwXO4wFs49iQN74+u8lz93KRxxm0i/WXqHZU9WDv4=
 20261227230000_drop_legacy_movies.sql h1:wYVaAKcpetj/OHqIggh6VSMQDHo/y6GeFmNZknxmjc4=
+20261228000000_pcd_tokens_events.sql h1:et4DNjvYheVJ7MAXcDOnKub9WlPWBAOYo24If4ahJ8I=

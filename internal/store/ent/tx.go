@@ -142,6 +142,8 @@ type Tx struct {
 	PcdDatabase *PcdDatabaseClient
 	// PcdEntity is the client for interacting with the PcdEntity builders.
 	PcdEntity *PcdEntityClient
+	// PcdEvent is the client for interacting with the PcdEvent builders.
+	PcdEvent *PcdEventClient
 	// PcdPatch is the client for interacting with the PcdPatch builders.
 	PcdPatch *PcdPatchClient
 	// PcdPull is the client for interacting with the PcdPull builders.
@@ -425,6 +427,7 @@ func (tx *Tx) init() {
 	tx.PcdBlob = NewPcdBlobClient(tx.config)
 	tx.PcdDatabase = NewPcdDatabaseClient(tx.config)
 	tx.PcdEntity = NewPcdEntityClient(tx.config)
+	tx.PcdEvent = NewPcdEventClient(tx.config)
 	tx.PcdPatch = NewPcdPatchClient(tx.config)
 	tx.PcdPull = NewPcdPullClient(tx.config)
 	tx.PcdTreeFile = NewPcdTreeFileClient(tx.config)

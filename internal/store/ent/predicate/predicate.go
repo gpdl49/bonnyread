@@ -198,6 +198,9 @@ type PcdDatabase func(*sql.Selector)
 // PcdEntity is the predicate function for pcdentity builders.
 type PcdEntity func(*sql.Selector)
 
+// PcdEvent is the predicate function for pcdevent builders.
+type PcdEvent func(*sql.Selector)
+
 // PcdPatch is the predicate function for pcdpatch builders.
 type PcdPatch func(*sql.Selector)
 

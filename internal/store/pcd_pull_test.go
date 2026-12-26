@@ -154,6 +154,25 @@ func TestPcdPullLifecycle(t *testing.T) {
 			t.Fatalf("inferred rename = %+v, stats %+v", hm, res.Stats)
 		}
 
+		// Events, tied to their pulls (07-profiles §4 PcdEvent).
+		events, next, err := s.ListPcdEvents(ctx, PcdEventFilter{DatabaseID: db, Limit: 50})
+		pcdCheck(t, err)
+		counts := map[string]int{}
+		for _, e := range events {
+			counts[string(e.Type)]++
+			if e.PullID == nil {
+				t.Fatalf("event %+v has no pull", e)
+			}
+		}
+		if next != 0 || counts["applied"] != 3 || counts["renamed"] != 2 || counts["detached"] != 1 || len(events) != 6 {
+			t.Fatalf("events = %v (next %d)", counts, next)
+		}
+		page, next, err := s.ListPcdEvents(ctx, PcdEventFilter{DatabaseID: db, EntityID: ids["Kept"], Limit: 1})
+		pcdCheck(t, err)
+		if len(page) != 1 || page[0].Type != "detached" || next != 0 {
+			t.Fatalf("Kept events = %+v next %d", page, next)
+		}
+
 		// Stored trees (PRF-018, PRF-011).
 		files, ok, err := s.LoadPcdTree(ctx, db, "c3")
 		pcdCheck(t, err)

@@ -46,7 +46,49 @@ func (PcdDatabase) Fields() []ent.Field {
 		field.String("schema_version").Optional().Nillable(),
 		field.Enum("health").Values("ok", "update_blocked", "error").Default("ok"),
 		field.Text("last_error").Optional().Nillable(),
+		// The access token sent as basic auth x-access-token:<token> when
+		// the remote refuses anonymous access (PRF-007). Write-only over the
+		// API and redacted everywhere (IAM-006).
+		field.String("access_token").Optional().Nillable().Sensitive(),
+		// The commit identity of published op files (PRF-057).
+		field.String("git_author_name").Optional().Nillable(),
+		field.String("git_author_email").Optional().Nillable(),
 	)
+}
+
+// PcdEvent records one change to a database's entities or patches: a merge
+// outcome, an upstream rename or detach, an applied or failed pull, a
+// publish (07-profiles §4 PcdEvent).
+type PcdEvent struct{ ent.Schema }
+
+func (PcdEvent) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id"),
+		field.Int64("database_id").Immutable(),
+		field.Int64("pull_id").Optional().Nillable(),
+		field.Int64("entity_id").Optional().Nillable().Immutable(),
+		// The patch is not a foreign key: satisfied patches are deleted.
+		field.Int64("patch_id").Optional().Nillable().Immutable(),
+		field.Enum("type").Values("applied", "satisfied", "rebased", "aligned", "pending", "resolved", "detached",
+			"renamed", "published", "pull_failed", "publish_failed", "created", "deleted").Immutable(),
+		field.JSON("detail", map[string]any{}).Optional().Immutable(),
+		field.Time("at").Default(domainNow).Immutable(),
+	}
+}
+
+func (PcdEvent) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("database", PcdDatabase.Type).Field("database_id").Unique().Required().Immutable().
+			Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("pull", PcdPull.Type).Field("pull_id").Unique().
+			Annotations(entsql.OnDelete(entsql.SetNull)),
+		edge.To("entity", PcdEntity.Type).Field("entity_id").Unique().Immutable().
+			Annotations(entsql.OnDelete(entsql.SetNull)),
+	}
+}
+
+func (PcdEvent) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("database_id", "id"), index.Fields("entity_id"), index.Fields("pull_id")}
 }
 
 // PcdPull records one pull attempt (07-profiles §4 PcdPull, PRF-024).

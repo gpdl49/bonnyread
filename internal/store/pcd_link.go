@@ -27,6 +27,12 @@ type PcdLinkSpec struct {
 	CheckInterval   int
 	// Priority 0 takes one more than the highest priority in use.
 	Priority int
+	// Token is the access token for a repository that refuses anonymous
+	// access (PRF-007); empty for none.
+	Token string
+	// AuthorName and AuthorEmail are the git identity of published op
+	// files (PRF-057); empty for the server default.
+	AuthorName, AuthorEmail string
 }
 
 // LinkPcdDatabase stores a new git or bundled database.
@@ -77,6 +83,15 @@ func (tx *Tx) LinkPcdDatabase(ctx context.Context, spec PcdLinkSpec) (int64, err
 	if spec.CheckInterval > 0 {
 		create.SetCheckIntervalMin(spec.CheckInterval)
 	}
+	if spec.Token != "" {
+		create.SetAccessToken(spec.Token)
+	}
+	if spec.AuthorName != "" {
+		create.SetGitAuthorName(spec.AuthorName)
+	}
+	if spec.AuthorEmail != "" {
+		create.SetGitAuthorEmail(spec.AuthorEmail)
+	}
 	row, err := create.Save(ctx)
 	if err != nil {
 		return 0, err
@@ -116,6 +131,11 @@ type PcdSettings struct {
 	CheckInterval *int
 	Branch        *string
 	Priority      *int
+	// Token sets the access token; an empty string clears it.
+	Token *string
+	// AuthorName and AuthorEmail set the publishing identity; an empty
+	// string clears it.
+	AuthorName, AuthorEmail *string
 }
 
 // UpdatePcdSettings applies settings under the database lock (PRF-104).
@@ -151,6 +171,18 @@ func (store *Store) UpdatePcdSettingsTx(ctx context.Context, tx *Tx, id int64, s
 		}
 		update.SetPriority(*settings.Priority)
 	}
+	if settings.Token != nil {
+		if database.Kind == pcddatabase.KindLocal && database.RepoURL == nil {
+			return fmt.Errorf("%w: the local database has no repository", ErrPcdUnsupported)
+		}
+		if *settings.Token == "" {
+			update.ClearAccessToken()
+		} else {
+			update.SetAccessToken(*settings.Token)
+		}
+	}
+	setOrClearText(settings.AuthorName, update.SetGitAuthorName, update.ClearGitAuthorName)
+	setOrClearText(settings.AuthorEmail, update.SetGitAuthorEmail, update.ClearGitAuthorEmail)
 	return update.Exec(ctx)
 }
 
@@ -253,4 +285,14 @@ func (tx *Tx) checkPcdPriority(ctx context.Context, self int64, priority int) er
 		return fmt.Errorf("%w: %d", ErrPcdPriorityTaken, priority)
 	}
 	return nil
+}
+
+func setOrClearText[U any](v *string, set func(string) U, clear func() U) {
+	switch {
+	case v == nil:
+	case *v == "":
+		clear()
+	default:
+		set(*v)
+	}
 }

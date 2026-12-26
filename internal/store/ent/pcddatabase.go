@@ -60,8 +60,14 @@ type PcdDatabase struct {
 	// Health holds the value of the "health" field.
 	Health pcddatabase.Health `json:"health,omitempty"`
 	// LastError holds the value of the "last_error" field.
-	LastError    *string `json:"last_error,omitempty"`
-	selectValues sql.SelectValues
+	LastError *string `json:"last_error,omitempty"`
+	// AccessToken holds the value of the "access_token" field.
+	AccessToken *string `json:"-"`
+	// GitAuthorName holds the value of the "git_author_name" field.
+	GitAuthorName *string `json:"git_author_name,omitempty"`
+	// GitAuthorEmail holds the value of the "git_author_email" field.
+	GitAuthorEmail *string `json:"git_author_email,omitempty"`
+	selectValues   sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -75,7 +81,7 @@ func (*PcdDatabase) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case pcddatabase.FieldID, pcddatabase.FieldPinRevision, pcddatabase.FieldCheckIntervalMin, pcddatabase.FieldPriority:
 			values[i] = new(sql.NullInt64)
-		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy, pcddatabase.FieldPinnedCommit, pcddatabase.FieldRepoURL, pcddatabase.FieldBranch, pcddatabase.FieldUpdatePolicy, pcddatabase.FieldRemoteHead, pcddatabase.FieldManifest, pcddatabase.FieldSchemaVersion, pcddatabase.FieldHealth, pcddatabase.FieldLastError:
+		case pcddatabase.FieldName, pcddatabase.FieldShortName, pcddatabase.FieldKind, pcddatabase.FieldConflictStrategy, pcddatabase.FieldPinnedCommit, pcddatabase.FieldRepoURL, pcddatabase.FieldBranch, pcddatabase.FieldUpdatePolicy, pcddatabase.FieldRemoteHead, pcddatabase.FieldManifest, pcddatabase.FieldSchemaVersion, pcddatabase.FieldHealth, pcddatabase.FieldLastError, pcddatabase.FieldAccessToken, pcddatabase.FieldGitAuthorName, pcddatabase.FieldGitAuthorEmail:
 			values[i] = new(sql.NullString)
 		case pcddatabase.FieldCreatedAt, pcddatabase.FieldUpdatedAt, pcddatabase.FieldCheckedAt:
 			values[i] = new(sql.NullTime)
@@ -236,6 +242,27 @@ func (_m *PcdDatabase) assignValues(columns []string, values []any) error {
 				_m.LastError = new(string)
 				*_m.LastError = value.String
 			}
+		case pcddatabase.FieldAccessToken:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field access_token", values[i])
+			} else if value.Valid {
+				_m.AccessToken = new(string)
+				*_m.AccessToken = value.String
+			}
+		case pcddatabase.FieldGitAuthorName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field git_author_name", values[i])
+			} else if value.Valid {
+				_m.GitAuthorName = new(string)
+				*_m.GitAuthorName = value.String
+			}
+		case pcddatabase.FieldGitAuthorEmail:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field git_author_email", values[i])
+			} else if value.Valid {
+				_m.GitAuthorEmail = new(string)
+				*_m.GitAuthorEmail = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -348,6 +375,18 @@ func (_m *PcdDatabase) String() string {
 	builder.WriteString(", ")
 	if v := _m.LastError; v != nil {
 		builder.WriteString("last_error=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("access_token=<sensitive>")
+	builder.WriteString(", ")
+	if v := _m.GitAuthorName; v != nil {
+		builder.WriteString("git_author_name=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.GitAuthorEmail; v != nil {
+		builder.WriteString("git_author_email=")
 		builder.WriteString(*v)
 	}
 	builder.WriteByte(')')
