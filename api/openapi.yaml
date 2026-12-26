@@ -14661,6 +14661,7 @@ components:
         - checkIntervalMin
         - health
         - hasAccessToken
+        - profilarrCompatible
       properties:
         id:
           type: integer
@@ -14740,6 +14741,14 @@ components:
             - string
             - 'null'
           description: The upstream schema tag the pin replayed.
+        extensionVersion:
+          type:
+            - string
+            - 'null'
+          description: The bonnyread extension schema tag the pin replayed (PRF-067); null when the manifest does not declare it.
+        profilarrCompatible:
+          type: boolean
+          description: False when the manifest declares the bonnyread extension schema, which Profilarr does not apply (PRF-068).
         health:
           type: string
           enum:

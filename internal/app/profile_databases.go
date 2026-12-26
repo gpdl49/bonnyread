@@ -336,6 +336,7 @@ func pullApply(row *ent.PcdDatabase, trigger pcdpull.Trigger, prepared *pcd.Prep
 		SchemaVersion: dep.Tag, RemoteHead: remoteHead, Docs: docs, Renames: prepared.Renames, Notices: prepared.Notices,
 		Tree:       store.PcdTree{Commit: prepared.Commit, Files: prepared.Files},
 		Dependency: &store.PcdDependencyTree{URL: dep.URL, Tag: dep.Tag, PcdTree: store.PcdTree{Commit: dep.Commit, Files: prepared.DependencyFiles}},
+		Extension:  extensionTree(prepared),
 	}
 }
 
@@ -374,6 +375,7 @@ func profileDatabaseBody(r store.PcdDatabaseSummary) gen.ProfileDatabase {
 		EntityCount: r.EntityCount, PendingConflicts: r.PendingConflicts,
 		CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC(),
 		Branch: "main", UpdatePolicy: gen.ProfileDatabaseUpdatePolicyAuto, CheckIntervalMin: 60, Health: gen.ProfileDatabaseHealthOk,
+		ProfilarrCompatible: true,
 	}
 	row := r.Row
 	if row == nil {
@@ -385,6 +387,8 @@ func profileDatabaseBody(r store.PcdDatabaseSummary) gen.ProfileDatabase {
 	body.PinnedCommit = nullableOf(row.PinnedCommit)
 	body.RemoteHead = nullableOf(row.RemoteHead)
 	body.SchemaVersion = nullableOf(row.SchemaVersion)
+	body.ExtensionVersion = nullableOf(row.ExtensionVersion)
+	body.ProfilarrCompatible = row.ExtensionVersion == nil
 	body.LastError = nullableOf(row.LastError)
 	body.Priority = nullableOf(row.Priority)
 	body.HasAccessToken = row.AccessToken != nil && *row.AccessToken != ""
@@ -706,4 +710,14 @@ func (w *pcdPreviewWorker) Timeout(*river.Job[pcdPreviewArgs]) time.Duration { r
 
 func (w *pcdPreviewWorker) Work(ctx context.Context, job *river.Job[pcdPreviewArgs]) error {
 	return w.app.previewProfileDatabase(ctx, job.Args.DatabaseID, job.Args.Commit)
+}
+
+// extensionTree is the prepared extension schema tree, or nil when the
+// manifest does not declare it (PRF-067).
+func extensionTree(prepared *pcd.Prepared) *store.PcdDependencyTree {
+	ext := prepared.Extension
+	if ext == nil {
+		return nil
+	}
+	return &store.PcdDependencyTree{URL: ext.URL, Tag: ext.Tag, PcdTree: store.PcdTree{Commit: ext.Commit, Files: prepared.ExtensionFiles}}
 }

@@ -75511,6 +75511,7 @@ type PcdDatabaseMutation struct {
 	checked_at            *time.Time
 	manifest              *string
 	schema_version        *string
+	extension_version     *string
 	health                *pcddatabase.Health
 	last_error            *string
 	access_token          *string
@@ -76540,6 +76541,55 @@ func (m *PcdDatabaseMutation) ResetSchemaVersion() {
 	delete(m.clearedFields, pcddatabase.FieldSchemaVersion)
 }
 
+// SetExtensionVersion sets the "extension_version" field.
+func (m *PcdDatabaseMutation) SetExtensionVersion(s string) {
+	m.extension_version = &s
+}
+
+// ExtensionVersion returns the value of the "extension_version" field in the mutation.
+func (m *PcdDatabaseMutation) ExtensionVersion() (r string, exists bool) {
+	v := m.extension_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExtensionVersion returns the old "extension_version" field's value of the PcdDatabase entity.
+// If the PcdDatabase object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PcdDatabaseMutation) OldExtensionVersion(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExtensionVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExtensionVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExtensionVersion: %w", err)
+	}
+	return oldValue.ExtensionVersion, nil
+}
+
+// ClearExtensionVersion clears the value of the "extension_version" field.
+func (m *PcdDatabaseMutation) ClearExtensionVersion() {
+	m.extension_version = nil
+	m.clearedFields[pcddatabase.FieldExtensionVersion] = struct{}{}
+}
+
+// ExtensionVersionCleared returns if the "extension_version" field was cleared in this mutation.
+func (m *PcdDatabaseMutation) ExtensionVersionCleared() bool {
+	_, ok := m.clearedFields[pcddatabase.FieldExtensionVersion]
+	return ok
+}
+
+// ResetExtensionVersion resets all changes to the "extension_version" field.
+func (m *PcdDatabaseMutation) ResetExtensionVersion() {
+	m.extension_version = nil
+	delete(m.clearedFields, pcddatabase.FieldExtensionVersion)
+}
+
 // SetHealth sets the "health" field.
 func (m *PcdDatabaseMutation) SetHealth(pc pcddatabase.Health) {
 	m.health = &pc
@@ -76806,7 +76856,7 @@ func (m *PcdDatabaseMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PcdDatabaseMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 26)
 	if m.created_at != nil {
 		fields = append(fields, pcddatabase.FieldCreatedAt)
 	}
@@ -76866,6 +76916,9 @@ func (m *PcdDatabaseMutation) Fields() []string {
 	}
 	if m.schema_version != nil {
 		fields = append(fields, pcddatabase.FieldSchemaVersion)
+	}
+	if m.extension_version != nil {
+		fields = append(fields, pcddatabase.FieldExtensionVersion)
 	}
 	if m.health != nil {
 		fields = append(fields, pcddatabase.FieldHealth)
@@ -76930,6 +76983,8 @@ func (m *PcdDatabaseMutation) Field(name string) (ent.Value, bool) {
 		return m.Manifest()
 	case pcddatabase.FieldSchemaVersion:
 		return m.SchemaVersion()
+	case pcddatabase.FieldExtensionVersion:
+		return m.ExtensionVersion()
 	case pcddatabase.FieldHealth:
 		return m.Health()
 	case pcddatabase.FieldLastError:
@@ -76989,6 +77044,8 @@ func (m *PcdDatabaseMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldManifest(ctx)
 	case pcddatabase.FieldSchemaVersion:
 		return m.OldSchemaVersion(ctx)
+	case pcddatabase.FieldExtensionVersion:
+		return m.OldExtensionVersion(ctx)
 	case pcddatabase.FieldHealth:
 		return m.OldHealth(ctx)
 	case pcddatabase.FieldLastError:
@@ -77148,6 +77205,13 @@ func (m *PcdDatabaseMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSchemaVersion(v)
 		return nil
+	case pcddatabase.FieldExtensionVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExtensionVersion(v)
+		return nil
 	case pcddatabase.FieldHealth:
 		v, ok := value.(pcddatabase.Health)
 		if !ok {
@@ -77279,6 +77343,9 @@ func (m *PcdDatabaseMutation) ClearedFields() []string {
 	if m.FieldCleared(pcddatabase.FieldSchemaVersion) {
 		fields = append(fields, pcddatabase.FieldSchemaVersion)
 	}
+	if m.FieldCleared(pcddatabase.FieldExtensionVersion) {
+		fields = append(fields, pcddatabase.FieldExtensionVersion)
+	}
 	if m.FieldCleared(pcddatabase.FieldLastError) {
 		fields = append(fields, pcddatabase.FieldLastError)
 	}
@@ -77331,6 +77398,9 @@ func (m *PcdDatabaseMutation) ClearField(name string) error {
 		return nil
 	case pcddatabase.FieldSchemaVersion:
 		m.ClearSchemaVersion()
+		return nil
+	case pcddatabase.FieldExtensionVersion:
+		m.ClearExtensionVersion()
 		return nil
 	case pcddatabase.FieldLastError:
 		m.ClearLastError()
@@ -77411,6 +77481,9 @@ func (m *PcdDatabaseMutation) ResetField(name string) error {
 		return nil
 	case pcddatabase.FieldSchemaVersion:
 		m.ResetSchemaVersion()
+		return nil
+	case pcddatabase.FieldExtensionVersion:
+		m.ResetExtensionVersion()
 		return nil
 	case pcddatabase.FieldHealth:
 		m.ResetHealth()

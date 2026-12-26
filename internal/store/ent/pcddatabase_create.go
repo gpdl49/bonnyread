@@ -261,6 +261,20 @@ func (_c *PcdDatabaseCreate) SetNillableSchemaVersion(v *string) *PcdDatabaseCre
 	return _c
 }
 
+// SetExtensionVersion sets the "extension_version" field.
+func (_c *PcdDatabaseCreate) SetExtensionVersion(v string) *PcdDatabaseCreate {
+	_c.mutation.SetExtensionVersion(v)
+	return _c
+}
+
+// SetNillableExtensionVersion sets the "extension_version" field if the given value is not nil.
+func (_c *PcdDatabaseCreate) SetNillableExtensionVersion(v *string) *PcdDatabaseCreate {
+	if v != nil {
+		_c.SetExtensionVersion(*v)
+	}
+	return _c
+}
+
 // SetHealth sets the "health" field.
 func (_c *PcdDatabaseCreate) SetHealth(v pcddatabase.Health) *PcdDatabaseCreate {
 	_c.mutation.SetHealth(v)
@@ -604,6 +618,10 @@ func (_c *PcdDatabaseCreate) createSpec() (*PcdDatabase, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SchemaVersion(); ok {
 		_spec.SetField(pcddatabase.FieldSchemaVersion, field.TypeString, value)
 		_node.SchemaVersion = &value
+	}
+	if value, ok := _c.mutation.ExtensionVersion(); ok {
+		_spec.SetField(pcddatabase.FieldExtensionVersion, field.TypeString, value)
+		_node.ExtensionVersion = &value
 	}
 	if value, ok := _c.mutation.Health(); ok {
 		_spec.SetField(pcddatabase.FieldHealth, field.TypeEnum, value)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,9 +15,17 @@ import (
 // repository (07-profiles §2).
 const UpstreamSchemaURL = "https://github.com/dictionarry-hub/schema"
 
-// schemaURLAliases admits other spellings of the upstream schema
-// repository; tests point it at a local repository.
-var schemaURLAliases = map[string]bool{}
+// ExtensionSchemaURL is the canonical form of bonnyread's extension schema
+// repository (PRF-067, OPN-133).
+const ExtensionSchemaURL = "https://github.com/gpdl49/bonnyread-pcd"
+
+// SupportedExtensionMajor is the extension schema major bonnyread decodes.
+const SupportedExtensionMajor = 0
+
+// schemaURLAliases and extensionURLAliases admit other spellings of the
+// upstream and extension schema repositories; tests point them at local
+// repositories.
+var schemaURLAliases, extensionURLAliases = map[string]bool{}, map[string]bool{}
 
 // CompatibilityLevel is the Profilarr major version bonnyread replays like
 // (PRF-006, OPN-060).
@@ -78,44 +87,50 @@ func CanonicalRepoURL(raw string) string {
 }
 
 // Check applies the compatibility gate (PRF-004 to PRF-006) and returns the
-// schema dependency to resolve. A non-schema dependency, such as the
-// extension schema (PRF-067, OPN-133), is not supported yet.
-func (m Manifest) Check() (Dependency, error) {
+// upstream schema dependency to resolve, and the extension schema
+// dependency when the manifest declares it (PRF-067). Any other dependency
+// is refused.
+func (m Manifest) Check() (Dependency, *Dependency, error) {
 	if v := strings.TrimSpace(m.Profilarr.MinimumVersion); v != "" {
 		parsed, ok := parseVersion(v)
 		if !ok {
-			return Dependency{}, fmt.Errorf("%w: profilarr.minimum_version %q is not a version", ErrIncompatible, v)
+			return Dependency{}, nil, fmt.Errorf("%w: profilarr.minimum_version %q is not a version", ErrIncompatible, v)
 		}
 		if parsed[0] > CompatibilityLevel {
-			return Dependency{}, fmt.Errorf("%w: it needs Profilarr %s; bonnyread is compatible with Profilarr %d",
+			return Dependency{}, nil, fmt.Errorf("%w: it needs Profilarr %s; bonnyread is compatible with Profilarr %d",
 				ErrIncompatible, v, CompatibilityLevel)
 		}
 	}
-	var schema *Dependency
-	for _, url := range slices.Sorted(func(yield func(string) bool) {
-		for k := range m.Dependencies {
-			if !yield(k) {
-				return
-			}
-		}
-	}) {
+	var schema, extension *Dependency
+	for _, url := range slices.Sorted(maps.Keys(m.Dependencies)) {
 		spec := strings.TrimSpace(m.Dependencies[url])
-		if canonical := CanonicalRepoURL(url); canonical != UpstreamSchemaURL && !schemaURLAliases[canonical] {
-			return Dependency{}, fmt.Errorf("%w: dependency %s is not supported (only the upstream schema is)", ErrIncompatible, url)
-		}
+		canonical := CanonicalRepoURL(url)
 		r, ok := parseRange(spec)
-		if !ok {
-			return Dependency{}, fmt.Errorf("%w: schema dependency version %q is not a version or caret range", ErrIncompatible, spec)
+		switch {
+		case canonical == UpstreamSchemaURL || schemaURLAliases[canonical]:
+			if !ok {
+				return Dependency{}, nil, fmt.Errorf("%w: schema dependency version %q is not a version or caret range", ErrIncompatible, spec)
+			}
+			if r.min[0] != SupportedSchemaMajor {
+				return Dependency{}, nil, fmt.Errorf("%w: schema major %d is not supported (bonnyread reads ^%d.1)", ErrIncompatible, r.min[0], SupportedSchemaMajor)
+			}
+			schema = &Dependency{URL: UpstreamSchemaURL, FetchURL: url, Spec: spec}
+		case canonical == ExtensionSchemaURL || extensionURLAliases[canonical]:
+			if !ok {
+				return Dependency{}, nil, fmt.Errorf("%w: extension schema version %q is not a version or caret range", ErrIncompatible, spec)
+			}
+			if r.min[0] != SupportedExtensionMajor {
+				return Dependency{}, nil, fmt.Errorf("%w: extension schema major %d is not supported (bonnyread reads ^%d)", ErrIncompatible, r.min[0], SupportedExtensionMajor)
+			}
+			extension = &Dependency{URL: ExtensionSchemaURL, FetchURL: url, Spec: spec}
+		default:
+			return Dependency{}, nil, fmt.Errorf("%w: dependency %s is not supported (only the upstream schema and the bonnyread extension schema are)", ErrIncompatible, url)
 		}
-		if r.min[0] != SupportedSchemaMajor {
-			return Dependency{}, fmt.Errorf("%w: schema major %d is not supported (bonnyread reads ^%d.1)", ErrIncompatible, r.min[0], SupportedSchemaMajor)
-		}
-		schema = &Dependency{URL: UpstreamSchemaURL, FetchURL: url, Spec: spec}
 	}
 	if schema == nil {
-		return Dependency{}, fmt.Errorf("%w: pcd.json declares no schema dependency", ErrIncompatible)
+		return Dependency{}, nil, fmt.Errorf("%w: pcd.json declares no schema dependency", ErrIncompatible)
 	}
-	return *schema, nil
+	return *schema, extension, nil
 }
 
 // ResolveTag picks the tag a dependency spec names: the exact version, or
@@ -205,6 +220,10 @@ func (r versionRange) contains(v version) bool {
 	if r.exact {
 		return v == r.min
 	}
+	// As in semver, a 0.x caret range admits only patch releases.
+	if r.min[0] == 0 && v[1] != r.min[1] {
+		return false
+	}
 	return v[0] == r.min[0] && v.compare(r.min) >= 0
 }
 
@@ -213,4 +232,11 @@ func (r versionRange) contains(v version) bool {
 func AllowLocalRemotesForTests(schemaURL string) {
 	allowFileRemotes = true
 	schemaURLAliases[CanonicalRepoURL(schemaURL)] = true
+}
+
+// AllowExtensionRemoteForTests treats url as the extension schema
+// repository. Only tests call it.
+func AllowExtensionRemoteForTests(url string) {
+	allowFileRemotes = true
+	extensionURLAliases[CanonicalRepoURL(url)] = true
 }

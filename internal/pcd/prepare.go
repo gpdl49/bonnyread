@@ -30,6 +30,10 @@ type Prepared struct {
 	Dependency Dependency
 	// DependencyFiles is the dependency tree at Dependency.Commit.
 	DependencyFiles map[string][]byte
+	// Extension is the extension schema dependency when the manifest
+	// declares it (PRF-067), with its tree; nil means Profilarr-compatible.
+	Extension      *Dependency
+	ExtensionFiles map[string][]byte
 	// AppliedOps is the manifest of the database's own op and tweak files
 	// at Commit (PRF-019).
 	AppliedOps []model.PcdAppliedOp
@@ -81,7 +85,7 @@ func PrepareSnapshot(ctx context.Context, snap Snapshot, token string, cache Dep
 	if err != nil {
 		return nil, &PrepareError{Stage: StageManifest, Blocked: true, Err: err}
 	}
-	dep, err := manifest.Check()
+	dep, ext, err := manifest.Check()
 	if err != nil {
 		return nil, &PrepareError{Stage: StageManifest, Blocked: true, Err: err}
 	}
@@ -89,7 +93,13 @@ func PrepareSnapshot(ctx context.Context, snap Snapshot, token string, cache Dep
 	if err != nil {
 		return nil, err
 	}
-	return prepareTree(ctx, snap, manifest, dep, depFiles, previous)
+	var extFiles map[string][]byte
+	if ext != nil {
+		if extFiles, err = loadDependency(ctx, ext, token, cache); err != nil {
+			return nil, err
+		}
+	}
+	return prepareTree(ctx, snap, manifest, dep, depFiles, ext, extFiles, previous)
 }
 
 // PrepareOffline decodes a tree whose schema dependency is supplied, without
@@ -104,24 +114,36 @@ func PrepareOffline(ctx context.Context, snap Snapshot, schemaTag, schemaCommit 
 	if err != nil {
 		return nil, &PrepareError{Stage: StageManifest, Blocked: true, Err: err}
 	}
-	dep, err := manifest.Check()
+	dep, ext, err := manifest.Check()
 	if err != nil {
 		return nil, &PrepareError{Stage: StageManifest, Blocked: true, Err: err}
+	}
+	if ext != nil {
+		return nil, &PrepareError{Stage: StageManifest, Blocked: true,
+			Err: fmt.Errorf("%w: the extension schema is not bundled for offline use", ErrIncompatible)}
 	}
 	if _, _, err := ResolveTag(dep.Spec, map[string]string{"refs/tags/" + schemaTag: schemaCommit}); err != nil {
 		return nil, &PrepareError{Stage: StageManifest, Blocked: true,
 			Err: fmt.Errorf("%w: schema %s does not satisfy %q", ErrIncompatible, schemaTag, dep.Spec)}
 	}
 	dep.Tag, dep.Commit = schemaTag, schemaCommit
-	return prepareTree(ctx, snap, manifest, dep, schema, previous)
+	return prepareTree(ctx, snap, manifest, dep, schema, nil, nil, previous)
 }
 
-func prepareTree(ctx context.Context, snap Snapshot, manifest Manifest, dep Dependency, depFiles map[string][]byte, previous []model.PcdAppliedOp) (*Prepared, error) {
-	p := &Prepared{Commit: snap.Commit, Files: snap.Files, Manifest: manifest, Dependency: dep, DependencyFiles: depFiles}
+func prepareTree(ctx context.Context, snap Snapshot, manifest Manifest, dep Dependency, depFiles map[string][]byte,
+	ext *Dependency, extFiles map[string][]byte, previous []model.PcdAppliedOp) (*Prepared, error) {
+	p := &Prepared{Commit: snap.Commit, Files: snap.Files, Manifest: manifest, Dependency: dep, DependencyFiles: depFiles,
+		Extension: ext, ExtensionFiles: extFiles}
 
 	var schemaOps, ownOps []OpFile
 	for _, path := range OrderedOps(depFiles, "ops") {
 		schemaOps = append(schemaOps, OpFile{Path: dep.URL + "@" + dep.Tag + ":" + path, Content: depFiles[path]})
+	}
+	// The extension schema applies after the upstream schema (PRF-067).
+	if ext != nil {
+		for _, path := range OrderedOps(extFiles, "ops") {
+			schemaOps = append(schemaOps, OpFile{Path: ext.URL + "@" + ext.Tag + ":" + path, Content: extFiles[path]})
+		}
 	}
 	for _, dir := range []string{"ops", "tweaks"} {
 		for _, path := range OrderedOps(snap.Files, dir) {

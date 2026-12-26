@@ -102,6 +102,46 @@ func SchemaFiles() map[string]string {
 	return files
 }
 
+// ExtensionFiles is a synthetic extension schema tree: additive bx_ tables
+// shaped like the real ones, not a copy of the extension repository.
+func ExtensionFiles() map[string]string {
+	return map[string]string{
+		"pcd.json": `{"name":"bonnyread-pcd","version":"0.1.0","license":"MIT"}`,
+		"ops/0.schema.sql": `
+CREATE TABLE bx_quality_profile_delay_profiles (
+    quality_profile_name VARCHAR(100) PRIMARY KEY,
+    delay_profile_name VARCHAR(100) NOT NULL,
+    FOREIGN KEY (quality_profile_name) REFERENCES quality_profiles(name) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (delay_profile_name) REFERENCES delay_profiles(name) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE TABLE bx_autograb_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(100) UNIQUE NOT NULL,
+    quality_profile_name VARCHAR(100) REFERENCES quality_profiles(name) ON UPDATE CASCADE,
+    identity_policy VARCHAR(20) NOT NULL
+);
+`,
+	}
+}
+
+// Extension serves ExtensionFiles at tag 0.1.0 and admits it as the
+// extension schema repository.
+func Extension(t testing.TB) *Repo {
+	t.Helper()
+	r := NewRepo(t)
+	r.Tag("0.1.0", r.Commit("main", ExtensionFiles()))
+	pcd.AllowExtensionRemoteForTests(r.URL())
+	return r
+}
+
+// ManifestWithExtension is a pcd.json depending on schema and the
+// extension schema.
+func ManifestWithExtension(schema *Repo, spec string, extension *Repo, extensionSpec string) string {
+	b, _ := json.Marshal(map[string]any{"name": "Synthetic", "version": "1.0.0", "license": "MIT",
+		"dependencies": map[string]string{schema.URL(): spec, extension.URL(): extensionSpec}, "profilarr": map[string]string{"minimum_version": "2.0.0"}})
+	return string(b)
+}
+
 // Schema serves the upstream schema at tag 1.1.0 and admits local remotes.
 func Schema(t testing.TB) *Repo {
 	t.Helper()

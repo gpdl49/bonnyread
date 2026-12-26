@@ -60,6 +60,9 @@
     <dd><span class="pill" data-tone={db.health === 'ok' ? undefined : 'warn'}>{healthText[db.health]}</span>
       {#if db.lastError}<span class="subtle"> {db.lastError}</span>{/if}</dd>
     <dt>Pinned commit</dt><dd><code>{short(db.pinnedCommit)}</code>{#if db.schemaVersion}<span class="subtle"> · schema {db.schemaVersion}</span>{/if}</dd>
+    <dt>Profilarr</dt>
+    <dd>{#if db.profilarrCompatible}Compatible{:else}<span class="pill" data-tone="warn">Not Profilarr-compatible</span>
+      <span class="subtle"> uses the bonnyread extension schema {db.extensionVersion}</span>{/if}</dd>
     <dt>Branch head</dt>
     <dd><code>{short(db.remoteHead)}</code> <span class="subtle">checked {when(db.checkedAt)}</span>
       {#if db.remoteHead && db.pinnedCommit && db.remoteHead !== db.pinnedCommit}<span class="pill" data-tone="warn">update available</span>{/if}</dd>

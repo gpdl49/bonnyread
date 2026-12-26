@@ -54,6 +54,8 @@ const (
 	FieldManifest = "manifest"
 	// FieldSchemaVersion holds the string denoting the schema_version field in the database.
 	FieldSchemaVersion = "schema_version"
+	// FieldExtensionVersion holds the string denoting the extension_version field in the database.
+	FieldExtensionVersion = "extension_version"
 	// FieldHealth holds the string denoting the health field in the database.
 	FieldHealth = "health"
 	// FieldLastError holds the string denoting the last_error field in the database.
@@ -91,6 +93,7 @@ var Columns = []string{
 	FieldCheckedAt,
 	FieldManifest,
 	FieldSchemaVersion,
+	FieldExtensionVersion,
 	FieldHealth,
 	FieldLastError,
 	FieldAccessToken,
@@ -336,6 +339,11 @@ func ByManifest(opts ...sql.OrderTermOption) OrderOption {
 // BySchemaVersion orders the results by the schema_version field.
 func BySchemaVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSchemaVersion, opts...).ToFunc()
+}
+
+// ByExtensionVersion orders the results by the extension_version field.
+func ByExtensionVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExtensionVersion, opts...).ToFunc()
 }
 
 // ByHealth orders the results by the health field.

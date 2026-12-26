@@ -353,6 +353,26 @@ func (_u *PcdDatabaseUpdate) ClearSchemaVersion() *PcdDatabaseUpdate {
 	return _u
 }
 
+// SetExtensionVersion sets the "extension_version" field.
+func (_u *PcdDatabaseUpdate) SetExtensionVersion(v string) *PcdDatabaseUpdate {
+	_u.mutation.SetExtensionVersion(v)
+	return _u
+}
+
+// SetNillableExtensionVersion sets the "extension_version" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableExtensionVersion(v *string) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetExtensionVersion(*v)
+	}
+	return _u
+}
+
+// ClearExtensionVersion clears the value of the "extension_version" field.
+func (_u *PcdDatabaseUpdate) ClearExtensionVersion() *PcdDatabaseUpdate {
+	_u.mutation.ClearExtensionVersion()
+	return _u
+}
+
 // SetHealth sets the "health" field.
 func (_u *PcdDatabaseUpdate) SetHealth(v pcddatabase.Health) *PcdDatabaseUpdate {
 	_u.mutation.SetHealth(v)
@@ -647,6 +667,12 @@ func (_u *PcdDatabaseUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if _u.mutation.SchemaVersionCleared() {
 		_spec.ClearField(pcddatabase.FieldSchemaVersion, field.TypeString)
+	}
+	if value, ok := _u.mutation.ExtensionVersion(); ok {
+		_spec.SetField(pcddatabase.FieldExtensionVersion, field.TypeString, value)
+	}
+	if _u.mutation.ExtensionVersionCleared() {
+		_spec.ClearField(pcddatabase.FieldExtensionVersion, field.TypeString)
 	}
 	if value, ok := _u.mutation.Health(); ok {
 		_spec.SetField(pcddatabase.FieldHealth, field.TypeEnum, value)
@@ -1018,6 +1044,26 @@ func (_u *PcdDatabaseUpdateOne) ClearSchemaVersion() *PcdDatabaseUpdateOne {
 	return _u
 }
 
+// SetExtensionVersion sets the "extension_version" field.
+func (_u *PcdDatabaseUpdateOne) SetExtensionVersion(v string) *PcdDatabaseUpdateOne {
+	_u.mutation.SetExtensionVersion(v)
+	return _u
+}
+
+// SetNillableExtensionVersion sets the "extension_version" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableExtensionVersion(v *string) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetExtensionVersion(*v)
+	}
+	return _u
+}
+
+// ClearExtensionVersion clears the value of the "extension_version" field.
+func (_u *PcdDatabaseUpdateOne) ClearExtensionVersion() *PcdDatabaseUpdateOne {
+	_u.mutation.ClearExtensionVersion()
+	return _u
+}
+
 // SetHealth sets the "health" field.
 func (_u *PcdDatabaseUpdateOne) SetHealth(v pcddatabase.Health) *PcdDatabaseUpdateOne {
 	_u.mutation.SetHealth(v)
@@ -1342,6 +1388,12 @@ func (_u *PcdDatabaseUpdateOne) sqlSave(ctx context.Context) (_node *PcdDatabase
 	}
 	if _u.mutation.SchemaVersionCleared() {
 		_spec.ClearField(pcddatabase.FieldSchemaVersion, field.TypeString)
+	}
+	if value, ok := _u.mutation.ExtensionVersion(); ok {
+		_spec.SetField(pcddatabase.FieldExtensionVersion, field.TypeString, value)
+	}
+	if _u.mutation.ExtensionVersionCleared() {
+		_spec.ClearField(pcddatabase.FieldExtensionVersion, field.TypeString)
 	}
 	if value, ok := _u.mutation.Health(); ok {
 		_spec.SetField(pcddatabase.FieldHealth, field.TypeEnum, value)
