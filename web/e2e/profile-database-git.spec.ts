@@ -20,7 +20,8 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
         renames: [{ kind: 'custom_format', oldName: 'Old Synthetic', newName: 'New Synthetic', journal: true }] }), now, now, id);
     // A notify check would have built this preview of the head (PRF-094).
     db.prepare('UPDATE pcd_databases SET update_preview = ? WHERE id = ?').run(JSON.stringify({
-      commit: 'b'.repeat(40), fromCommit: pinned, builtAt: now,
+      // The preview is JSON, so it needs RFC 3339, not the column's time format.
+      commit: 'b'.repeat(40), fromCommit: pinned, builtAt: new Date().toISOString(),
       stats: { added: 0, changed: 1, removed: 0, detached: 0, unchanged: 3, conflicts: 0 },
       changes: [{ entityId: 1, kind: 'custom_format', name: 'Synthetic HDR', change: 'changed', fields: [{ path: 'conditions', before: 1, after: 2 }] }],
       conflicts: [], profiles: [{ profileId: 1, name: 'Synthetic HD', mediaKind: 'movie', entityId: 2, slots: 4, becomeMet: 0, becomeUnmet: 1 }],
@@ -51,7 +52,8 @@ test('show a git profile database, queue a pull and see it recorded, and reject 
   await expect(panel.getByRole('status').filter({ hasText: 'Queued a pull of “Synthetic Remote”.' })).toBeVisible();
   await expect(async () => {
     await repo.getByRole('button', { name: 'Refresh' }).click();
-    await expect(repo.locator('li.record').first()).toContainText('failed', { timeout: 1000 });
+    // The preview above also lists records; the pulls follow their heading.
+    await expect(repo.locator('h4 + ul > li.record').first()).toContainText('failed', { timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   await expect(repo).toContainText('Last pull failed');
   // The pin is kept when a pull fails.
