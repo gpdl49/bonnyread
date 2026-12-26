@@ -13,6 +13,7 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -139,6 +140,7 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	limit := stallThreshold(settings, row.Private)
 	if observation.Phase == "downloading" && limit > 0 && time.Duration(row.NoProgressSeconds)*time.Second >= limit {
 		observation.Phase, observation.Detail = "failed", "no_progress"
+		series.DownloadPolicyFired("no_progress", "fail")
 	}
 	return work.recordObservation(ctx, row, observation)
 }
@@ -333,7 +335,9 @@ func (work attempt) seed(ctx context.Context) error {
 		// The owning client is not configured now. Check again later.
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, poll) })
 	}
+	polled := time.Now()
 	found, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs, Ref: dlclient.ClientRef(row.ClientID), Marker: row.ID})
+	series.DownloadClientPolled(torrentClientLabel(settings), time.Since(polled), err)
 	if err != nil {
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
 	}
@@ -371,6 +375,7 @@ func (work attempt) seed(ctx context.Context) error {
 	next := poll
 	if met {
 		next = 0
+		series.DownloadSeedingMet(match.Ratio)
 	}
 	return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
 		update.SetObservedAt(time.Now().UTC()).SetTorrentObservation(observed)
@@ -381,6 +386,16 @@ func (work attempt) seed(ctx context.Context) error {
 			update.SetRemoval(removal).SetRetentionDetail(retentionGoalMet)
 		}
 	}, next)
+}
+
+// torrentClientLabel is the bounded client label of the DLD-123 poll
+// metrics: the configured torrent client mode (qBittorrent auth modes,
+// transmission, deluge, rtorrent or blackhole).
+func torrentClientLabel(settings *ent.TorrentClient) string {
+	if settings == nil {
+		return "torrent"
+	}
+	return string(settings.Mode)
 }
 
 // updateSeeding writes one seeding-manager change, publishes it and

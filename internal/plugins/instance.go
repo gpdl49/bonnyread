@@ -11,6 +11,11 @@ import (
 
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/sys"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
 
 const (
@@ -79,7 +84,41 @@ func (i *Instance) Call(ctx context.Context, export string, input json.RawMessag
 	return i.invoke(ctx, export, input, true)
 }
 
-func (i *Instance) invoke(ctx context.Context, export string, input json.RawMessage, hasInput bool) (json.RawMessage, error) {
+// invoke records the call's span (PLT-104) and metrics (PLT-096) around
+// call.
+func (i *Instance) invoke(ctx context.Context, export string, input json.RawMessage, hasInput bool) (output json.RawMessage, err error) {
+	plugin := i.env.Manifest.ID
+	started := time.Now()
+	err = telemetry.PluginCall(ctx, export, func(ctx context.Context) error {
+		output, err = i.call(ctx, export, input, hasInput)
+		if telemetry.Enabled() {
+			trace.SpanFromContext(ctx).SetAttributes(attribute.String("plugin.id", plugin),
+				attribute.String("plugin.outcome", pluginOutcome(err)))
+		}
+		return err
+	})
+	series.PluginCall(plugin, export, pluginOutcome(err), time.Since(started))
+	return output, err
+}
+
+func pluginOutcome(err error) string {
+	var guest *GuestError
+	var execution *ExecutionError
+	switch {
+	case err == nil:
+		return series.PluginOK
+	case errors.As(err, &guest):
+		return series.PluginGuestError
+	case errors.As(err, &execution) && errors.Is(execution.Cause, context.DeadlineExceeded):
+		return series.PluginTimeout
+	case errors.As(err, &execution):
+		return series.PluginTrap
+	default:
+		return series.PluginError
+	}
+}
+
+func (i *Instance) call(ctx context.Context, export string, input json.RawMessage, hasInput bool) (json.RawMessage, error) {
 	if i.module.IsClosed() {
 		return nil, ErrClosed
 	}

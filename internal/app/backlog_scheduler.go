@@ -16,6 +16,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/backlog"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -368,6 +369,7 @@ func (app *App) dispatchSearchQueue(ctx context.Context, tx *store.Tx, budgets m
 			if ok {
 				started++
 				quota[lane]--
+				series.BacklogSearch(string(lane))
 			}
 		}
 		if !progressed {

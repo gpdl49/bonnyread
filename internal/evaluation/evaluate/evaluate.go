@@ -21,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
@@ -253,6 +254,8 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	if opt.Propers == "" {
 		opt.Propers = PreferAndUpgrade
 	}
+	started := time.Now()
+	defer func() { series.EvaluationStage(series.StageTotal, time.Since(started)) }()
 	r := &run{c: c, opt: opt}
 	d := Decision{ReleaseID: release.ID, Quality: QualityModel{Quality: quality.Unknown}}
 
@@ -272,6 +275,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	default:
 		parsed = r.matchMovie(release.Title, target)
 	}
+	series.EvaluationStage(series.StageMatch, time.Since(started))
 	if r.rejected {
 		d.Season, d.Episodes, d.FullSeason = 0, nil, false
 		return r.decision(d)
@@ -338,7 +342,9 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	r.check(StageProfile, QualityNotAllowed, !c.Allowed(d.Quality.Quality), map[string]any{"quality": d.Quality.Quality})
 	r.check(StageProfile, RawDisk, d.Quality.Quality == "BR-DISK" && !c.Allowed("BR-DISK"), nil)
 	c.languageGate(r, f)
+	scoring := time.Now()
 	d.Score, d.Formats = c.score(ctx, &f)
+	series.EvaluationStage(series.StageCF, time.Since(scoring))
 	params := map[string]any{"score": d.Score, "minimum": c.MinFormatScore}
 	if dominant := dominantNegative(d.Formats); dominant != "" && d.Score < c.MinFormatScore {
 		params["format"] = dominant
@@ -381,7 +387,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 }
 
 func (r *run) matchMovie(title string, target Target) movie.Release {
-	parsed, err := movie.Parse(title)
+	parsed, err := timedParse(title)
 	if err != nil {
 		r.unparseable("movie")
 		return movie.Release{}
@@ -562,4 +568,13 @@ func announceFacts(base *cond.Facts, release Release) {
 	if release.TrackerTags != nil {
 		base.TrackerTags = cond.Is(release.TrackerTags)
 	}
+}
+
+// timedParse parses a release title and records the parse stage time
+// (EVL-105).
+func timedParse(title string) (movie.Release, error) {
+	started := time.Now()
+	parsed, err := movie.Parse(title)
+	series.EvaluationStage(series.StageParse, time.Since(started))
+	return parsed, err
 }

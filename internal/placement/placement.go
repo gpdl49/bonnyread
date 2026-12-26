@@ -12,11 +12,14 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 )
 
 // ErrDurablePlacementUnsupported means library writes cannot be committed safely.
@@ -170,7 +173,23 @@ func (roots *Roots) Inspect(ctx context.Context, source string) (Fingerprint, er
 // Every method stages under a private name, verifies the staged content
 // against the journal and then links the final name. Replaying a previously
 // published effect verifies the existing file's digest.
-func (roots *Roots) Commit(ctx context.Context, effect Effect) (transfer Transfer, commitErr error) {
+func (roots *Roots) Commit(ctx context.Context, effect Effect) (Transfer, error) {
+	transfer, err := roots.commit(ctx, effect)
+	if err == nil {
+		series.ImportTransfer(string(transfer.Method), transfer.Method == MethodCopy && linkable(effect))
+	}
+	return transfer, err
+}
+
+// linkable reports whether the effect would have linked or renamed, so a
+// copy is a fallback the import must not hide (IMP-091).
+func linkable(effect Effect) bool {
+	return slices.ContainsFunc(effect.methods(), func(method Method) bool {
+		return method == MethodHardlink || method == MethodRename
+	})
+}
+
+func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfer, commitErr error) {
 	if effect.AttemptID == uuid.Nil || !effectID(effect.ID) || !safeRelative(effect.Source) || !safeRelative(effect.Destination) {
 		return Transfer{}, errors.New("invalid import effect")
 	}

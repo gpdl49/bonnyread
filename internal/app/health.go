@@ -106,7 +106,12 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		cluster: &metrics.Cluster{
 			Checks: service.CheckIDs(), Queues: []string{river.QueueDefault, tvQueue},
 			Load: func(ctx context.Context) (metrics.Snapshot, error) {
-				return metrics.LoadSnapshot(ctx, app.store.Catalog, app.store.State.DB, time.Now())
+				snapshot, err := metrics.LoadSnapshot(ctx, app.store.Catalog, app.store.State.DB, time.Now())
+				if err != nil {
+					return snapshot, err
+				}
+				snapshot.Budgets, err = app.indexerBudgets(ctx)
+				return snapshot, err
 			},
 		},
 	}

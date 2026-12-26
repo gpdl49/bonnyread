@@ -13,6 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 )
 
 // Format is a named set of conditions.
@@ -213,6 +214,7 @@ func (ix *Index) EvaluateLazily(ctx context.Context, facts *cond.Facts, explain 
 	started := time.Now()
 	enriched, err := enrich(enrichCtx, fields)
 	report := Enrichment{Fields: fields, Duration: time.Since(started), Err: err}
+	series.EvaluationEnrichment(report.Duration, errors.Is(err, context.DeadlineExceeded) || errors.Is(enrichCtx.Err(), context.DeadlineExceeded))
 	if err != nil || enriched == nil {
 		return result, report
 	}

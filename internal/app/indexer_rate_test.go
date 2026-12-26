@@ -7,6 +7,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
@@ -108,6 +110,15 @@ func TestIndexerBudgetClasses(t *testing.T) {
 		if n, reset, _ := app.IndexerBudget(ctx, id, "backlog"); n != 0 || reset.IsZero() {
 			t.Fatalf("backlog budget %d, reset %v", n, reset)
 		}
+		// bonnyread_acquisition_budget_remaining reads the same classes (ACQ-070).
+		budgets, err := app.indexerBudgets(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if budgets[metrics.BudgetKey{Indexer: id, Class: "backlog"}] != 0 || budgets[metrics.BudgetKey{Indexer: id, Class: "grab"}] != 2 ||
+			budgets[metrics.BudgetKey{Indexer: id, Class: "interactive"}] != available("interactive") {
+			t.Fatalf("cluster budgets = %v", budgets)
+		}
 		for range 3 {
 			if _, err := app.reserveIndexerRequest(ctx, indexer, "automatic"); err != nil {
 				t.Fatal(err)
@@ -193,4 +204,25 @@ func TestIndexerIRCStretchesRSS(t *testing.T) {
 			t.Fatalf("catch-up priority %d, want high (2)", priority)
 		}
 	})
+}
+
+// TestIndexerRequestMetric checks bonnyread_acquisition_requests_total and
+// _request_seconds labels (ACQ-117).
+func TestIndexerRequestMetric(t *testing.T) {
+	labels := func(facet, class, outcome string) map[string]string {
+		return map[string]string{"indexer": "metric-idx", "facet": facet, "class": class, "outcome": outcome}
+	}
+	observeIndexerRequest("metric-idx", "rss", nil, time.Second)
+	observeIndexerRequest("metric-idx", "racing", &acquisition.RequestError{Class: "auth"}, time.Second)
+	observeIndexerRequest("metric-idx", "interactive", errors.New("connection reset"), time.Second)
+	for _, want := range []map[string]string{
+		labels("rss", "none", "ok"), labels("grab", "auth", "failed"), labels("search", "transient", "failed"),
+	} {
+		if got := seriestest.Value("bonnyread_acquisition_requests_total", want); got != 1 {
+			t.Errorf("%v = %v, want 1", want, got)
+		}
+	}
+	if got := seriestest.Value("bonnyread_acquisition_request_seconds", map[string]string{"indexer": "metric-idx", "facet": "rss"}); got != 1 {
+		t.Errorf("request seconds samples = %v", got)
+	}
 }

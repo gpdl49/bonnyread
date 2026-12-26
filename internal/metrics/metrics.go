@@ -16,6 +16,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
+
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 )
 
 // ContentType is the Prometheus text exposition format 0.0.4.
@@ -52,6 +54,7 @@ func NewProcess() *Process {
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		p.requests, p.duration,
 	)
+	series.Register(p.registry)
 	registerRegexMetrics(p.registry)
 	p.evaluationRejections, p.evaluationSelectionFallback = registerEvaluationMetrics(p.registry)
 	registerHousekeepingMetrics(p.registry)

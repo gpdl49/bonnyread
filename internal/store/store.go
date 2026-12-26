@@ -19,6 +19,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/telemetry"
@@ -116,6 +117,9 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 	for _, name := range extraQueues {
 		queues[name] = river.QueueConfig{MaxWorkers: 1}
 	}
+	for name, queue := range queues {
+		series.SetWorkerPoolSize(name, queue.MaxWorkers)
+	}
 	var driver riverdriver.Driver[*sql.Tx] = riversqlite.New(store.State.DB)
 	if store.IsPostgres() {
 		driver = riverdatabasesql.NewWithPgxListener(store.State.DB, store.listenPool())
@@ -125,6 +129,7 @@ func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string
 		Workers:                     workers,
 		Queues:                      queues,
 		Middleware:                  telemetry.RiverMiddleware(),
+		Hooks:                       telemetry.RiverHooks(),
 		JobTimeout:                  30 * time.Second,
 		RescueStuckJobsAfter:        45 * time.Second,
 		FetchPollInterval:           500 * time.Millisecond,

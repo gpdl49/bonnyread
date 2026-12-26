@@ -9,11 +9,13 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
+	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
+	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 )
 
 // ClusterTTL is how long /metrics/cluster reuses one snapshot (PLT-097).
@@ -37,7 +39,17 @@ type Snapshot struct {
 	ProfileDatabases map[string]ProfileDatabaseCounts
 	// RegexCompileErrors counts regex entities whose pattern does not compile.
 	RegexCompileErrors int
+	// NodesLive counts nodes with a recent heartbeat (PLT-025).
+	NodesLive int
+	// RSSLag is the time since each RSS-enabled indexer's last successful
+	// poll (ACQ-161). Indexers that never polled successfully are absent.
+	RSSLag map[string]time.Duration
+	// Budgets is how many more requests each indexer's budget admits by
+	// class (ACQ-070). The caller fills it; a class without a limit is absent.
+	Budgets map[BudgetKey]int
 }
+
+type BudgetKey struct{ Indexer, Class string }
 
 type JobKey struct{ Queue, State string }
 
@@ -157,6 +169,15 @@ func (c *Cluster) render(s Snapshot) ([]*dto.MetricFamily, error) {
 	}
 	gauge("bonnyread_profiles_regex_compile_errors", "Regex entities whose pattern does not compile.").
 		WithLabelValues().Set(float64(s.RegexCompileErrors))
+	gauge("bonnyread_nodes_live", "Nodes with a heartbeat in the last 30 s (PLT-097).").WithLabelValues().Set(float64(s.NodesLive))
+	lag := gauge("bonnyread_acquisition_rss_lag_seconds", "Time since each RSS indexer's last successful poll (ACQ-161).", "indexer")
+	for indexer, age := range s.RSSLag {
+		lag.WithLabelValues(indexer).Set(age.Seconds())
+	}
+	budget := gauge("bonnyread_acquisition_budget_remaining", "Requests each indexer's budget still admits by class (ACQ-070).", "indexer", "class")
+	for key, remaining := range s.Budgets {
+		budget.WithLabelValues(key.Indexer, key.Class).Set(float64(remaining))
+	}
 	return registry.Gather()
 }
 
@@ -205,6 +226,24 @@ func LoadSnapshot(ctx context.Context, catalog *ent.Client, db *sql.DB, now time
 	}
 	if err := loadProfiles(ctx, catalog, &s); err != nil {
 		return s, err
+	}
+	live, err := node.Live(ctx, db)
+	if err != nil {
+		return s, err
+	}
+	s.NodesLive = len(live)
+	indexers, err := catalog.Indexer.Query().Where(indexer.EnableRss(true)).WithState().All(ctx)
+	if err != nil {
+		return s, err
+	}
+	s.RSSLag = map[string]time.Duration{}
+	for _, row := range indexers {
+		if row.Edges.State == nil {
+			continue
+		}
+		if last := row.Edges.State.Facets["rss"].LastSuccess; !last.IsZero() {
+			s.RSSLag[row.ID] = max(now.Sub(last), 0).Round(time.Millisecond)
+		}
 	}
 	// River stores timestamps as text in more than one layout; julianday()
 	// reads them all.
