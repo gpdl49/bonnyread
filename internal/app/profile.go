@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
@@ -416,6 +417,10 @@ func (app *App) ReplaceTVSlotProfile(ctx context.Context, slotDefinitionID strin
 		}
 		if err := tx.Catalog.TitleSlot.Update().Where(titleslot.SlotDefinitionIDEQ(slotDefinitionID)).
 			SetQualityProfileID(profile.ID).Exec(ctx); err != nil {
+			return err
+		}
+		// Holds of the slot are re-evaluated under the new profile (EVL-079).
+		if err := app.resolveTVHolds(ctx, tx, tx.Catalog.PendingGrab.Query().Where(pendinggrab.SlotEQ(slotDefinitionID))); err != nil {
 			return err
 		}
 		body = gen.TVSlotProfile{SlotDefinitionId: slotDefinitionID, Slot: definition.Name, ProfileId: nullable.NewNullableWithValue(profile.ID), ProfileName: nullable.NewNullableWithValue(profile.Name)}

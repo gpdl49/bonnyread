@@ -50,6 +50,12 @@ type PendingGrab struct {
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// TitleSlotID holds the value of the "title_slot_id" field.
+	TitleSlotID *int64 `json:"title_slot_id,omitempty"`
+	// SeasonID holds the value of the "season_id" field.
+	SeasonID *int64 `json:"season_id,omitempty"`
+	// ItemSlotIds holds the value of the "item_slot_ids" field.
+	ItemSlotIds []int64 `json:"item_slot_ids,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the PendingGrabQuery when eager-loading is set.
 	Edges        PendingGrabEdges `json:"edges"`
@@ -81,9 +87,9 @@ func (*PendingGrab) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case pendinggrab.FieldRelease, pendinggrab.FieldReasonParams:
+		case pendinggrab.FieldRelease, pendinggrab.FieldReasonParams, pendinggrab.FieldItemSlotIds:
 			values[i] = new([]byte)
-		case pendinggrab.FieldID, pendinggrab.FieldItemID:
+		case pendinggrab.FieldID, pendinggrab.FieldItemID, pendinggrab.FieldTitleSlotID, pendinggrab.FieldSeasonID:
 			values[i] = new(sql.NullInt64)
 		case pendinggrab.FieldSlot, pendinggrab.FieldReleaseKey, pendinggrab.FieldIndexerID, pendinggrab.FieldTitle, pendinggrab.FieldSource, pendinggrab.FieldReason:
 			values[i] = new(sql.NullString)
@@ -205,6 +211,28 @@ func (_m *PendingGrab) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.UpdatedAt = value.Time
 			}
+		case pendinggrab.FieldTitleSlotID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field title_slot_id", values[i])
+			} else if value.Valid {
+				_m.TitleSlotID = new(int64)
+				*_m.TitleSlotID = value.Int64
+			}
+		case pendinggrab.FieldSeasonID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field season_id", values[i])
+			} else if value.Valid {
+				_m.SeasonID = new(int64)
+				*_m.SeasonID = value.Int64
+			}
+		case pendinggrab.FieldItemSlotIds:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field item_slot_ids", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ItemSlotIds); err != nil {
+					return fmt.Errorf("unmarshal field item_slot_ids: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -292,6 +320,19 @@ func (_m *PendingGrab) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("updated_at=")
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.TitleSlotID; v != nil {
+		builder.WriteString("title_slot_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.SeasonID; v != nil {
+		builder.WriteString("season_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("item_slot_ids=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ItemSlotIds))
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -125,6 +125,11 @@ func CreatedAt(v time.Time) predicate.GrabDecision {
 	return predicate.GrabDecision(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// TitleSlotID applies equality check predicate on the "title_slot_id" field. It's identical to TitleSlotIDEQ.
+func TitleSlotID(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldEQ(FieldTitleSlotID, v))
+}
+
 // ItemIDEQ applies the EQ predicate on the "item_id" field.
 func ItemIDEQ(v int64) predicate.GrabDecision {
 	return predicate.GrabDecision(sql.FieldEQ(FieldItemID, v))
@@ -928,6 +933,76 @@ func CreatedAtLT(v time.Time) predicate.GrabDecision {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.GrabDecision {
 	return predicate.GrabDecision(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// TitleSlotIDEQ applies the EQ predicate on the "title_slot_id" field.
+func TitleSlotIDEQ(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldEQ(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDNEQ applies the NEQ predicate on the "title_slot_id" field.
+func TitleSlotIDNEQ(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldNEQ(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDIn applies the In predicate on the "title_slot_id" field.
+func TitleSlotIDIn(vs ...int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldIn(FieldTitleSlotID, vs...))
+}
+
+// TitleSlotIDNotIn applies the NotIn predicate on the "title_slot_id" field.
+func TitleSlotIDNotIn(vs ...int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldNotIn(FieldTitleSlotID, vs...))
+}
+
+// TitleSlotIDGT applies the GT predicate on the "title_slot_id" field.
+func TitleSlotIDGT(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldGT(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDGTE applies the GTE predicate on the "title_slot_id" field.
+func TitleSlotIDGTE(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldGTE(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDLT applies the LT predicate on the "title_slot_id" field.
+func TitleSlotIDLT(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldLT(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDLTE applies the LTE predicate on the "title_slot_id" field.
+func TitleSlotIDLTE(v int64) predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldLTE(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDIsNil applies the IsNil predicate on the "title_slot_id" field.
+func TitleSlotIDIsNil() predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldIsNull(FieldTitleSlotID))
+}
+
+// TitleSlotIDNotNil applies the NotNil predicate on the "title_slot_id" field.
+func TitleSlotIDNotNil() predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldNotNull(FieldTitleSlotID))
+}
+
+// ItemSlotIdsIsNil applies the IsNil predicate on the "item_slot_ids" field.
+func ItemSlotIdsIsNil() predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldIsNull(FieldItemSlotIds))
+}
+
+// ItemSlotIdsNotNil applies the NotNil predicate on the "item_slot_ids" field.
+func ItemSlotIdsNotNil() predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldNotNull(FieldItemSlotIds))
+}
+
+// GainItemSlotIdsIsNil applies the IsNil predicate on the "gain_item_slot_ids" field.
+func GainItemSlotIdsIsNil() predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldIsNull(FieldGainItemSlotIds))
+}
+
+// GainItemSlotIdsNotNil applies the NotNil predicate on the "gain_item_slot_ids" field.
+func GainItemSlotIdsNotNil() predicate.GrabDecision {
+	return predicate.GrabDecision(sql.FieldNotNull(FieldGainItemSlotIds))
 }
 
 // HasItem applies the HasEdge predicate on the "item" edge.

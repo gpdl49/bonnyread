@@ -1355,6 +1355,9 @@ var (
 		{Name: "until", Type: field.TypeTime, Nullable: true},
 		{Name: "download_id", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_slot_ids", Type: field.TypeJSON, Nullable: true},
+		{Name: "gain_item_slot_ids", Type: field.TypeJSON, Nullable: true},
 		{Name: "item_id", Type: field.TypeInt64},
 	}
 	// GrabDecisionsTable holds the schema information for the "grab_decisions" table.
@@ -1365,7 +1368,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "grab_decisions_items_item",
-				Columns:    []*schema.Column{GrabDecisionsColumns[19]},
+				Columns:    []*schema.Column{GrabDecisionsColumns[22]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1374,7 +1377,12 @@ var (
 			{
 				Name:    "grabdecision_item_id_slot_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{GrabDecisionsColumns[19], GrabDecisionsColumns[1], GrabDecisionsColumns[18]},
+				Columns: []*schema.Column{GrabDecisionsColumns[22], GrabDecisionsColumns[1], GrabDecisionsColumns[18]},
+			},
+			{
+				Name:    "grabdecision_title_slot_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{GrabDecisionsColumns[19], GrabDecisionsColumns[18]},
 			},
 			{
 				Name:    "grabdecision_release_key",
@@ -3118,6 +3126,9 @@ var (
 		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "season_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_slot_ids", Type: field.TypeJSON, Nullable: true},
 		{Name: "item_id", Type: field.TypeInt64},
 	}
 	// PendingGrabsTable holds the schema information for the "pending_grabs" table.
@@ -3128,7 +3139,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "pending_grabs_items_item",
-				Columns:    []*schema.Column{PendingGrabsColumns[15]},
+				Columns:    []*schema.Column{PendingGrabsColumns[18]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3137,12 +3148,17 @@ var (
 			{
 				Name:    "pendinggrab_item_id_slot_release_key",
 				Unique:  true,
-				Columns: []*schema.Column{PendingGrabsColumns[15], PendingGrabsColumns[1], PendingGrabsColumns[2]},
+				Columns: []*schema.Column{PendingGrabsColumns[18], PendingGrabsColumns[1], PendingGrabsColumns[2]},
 			},
 			{
 				Name:    "pendinggrab_due_at",
 				Unique:  false,
 				Columns: []*schema.Column{PendingGrabsColumns[11]},
+			},
+			{
+				Name:    "pendinggrab_title_slot_id_season_id",
+				Unique:  false,
+				Columns: []*schema.Column{PendingGrabsColumns[15], PendingGrabsColumns[16]},
 			},
 		},
 	}

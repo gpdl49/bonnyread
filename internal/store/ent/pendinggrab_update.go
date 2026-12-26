@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
@@ -151,6 +152,24 @@ func (_u *PendingGrabUpdate) SetUpdatedAt(v time.Time) *PendingGrabUpdate {
 	return _u
 }
 
+// SetItemSlotIds sets the "item_slot_ids" field.
+func (_u *PendingGrabUpdate) SetItemSlotIds(v []int64) *PendingGrabUpdate {
+	_u.mutation.SetItemSlotIds(v)
+	return _u
+}
+
+// AppendItemSlotIds appends value to the "item_slot_ids" field.
+func (_u *PendingGrabUpdate) AppendItemSlotIds(v []int64) *PendingGrabUpdate {
+	_u.mutation.AppendItemSlotIds(v)
+	return _u
+}
+
+// ClearItemSlotIds clears the value of the "item_slot_ids" field.
+func (_u *PendingGrabUpdate) ClearItemSlotIds() *PendingGrabUpdate {
+	_u.mutation.ClearItemSlotIds()
+	return _u
+}
+
 // Mutation returns the PendingGrabMutation object of the builder.
 func (_u *PendingGrabUpdate) Mutation() *PendingGrabMutation {
 	return _u.mutation
@@ -259,6 +278,23 @@ func (_u *PendingGrabUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(pendinggrab.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.TitleSlotIDCleared() {
+		_spec.ClearField(pendinggrab.FieldTitleSlotID, field.TypeInt64)
+	}
+	if _u.mutation.SeasonIDCleared() {
+		_spec.ClearField(pendinggrab.FieldSeasonID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.ItemSlotIds(); ok {
+		_spec.SetField(pendinggrab.FieldItemSlotIds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedItemSlotIds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, pendinggrab.FieldItemSlotIds, value)
+		})
+	}
+	if _u.mutation.ItemSlotIdsCleared() {
+		_spec.ClearField(pendinggrab.FieldItemSlotIds, field.TypeJSON)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -402,6 +438,24 @@ func (_u *PendingGrabUpdateOne) SetUpdatedAt(v time.Time) *PendingGrabUpdateOne 
 	return _u
 }
 
+// SetItemSlotIds sets the "item_slot_ids" field.
+func (_u *PendingGrabUpdateOne) SetItemSlotIds(v []int64) *PendingGrabUpdateOne {
+	_u.mutation.SetItemSlotIds(v)
+	return _u
+}
+
+// AppendItemSlotIds appends value to the "item_slot_ids" field.
+func (_u *PendingGrabUpdateOne) AppendItemSlotIds(v []int64) *PendingGrabUpdateOne {
+	_u.mutation.AppendItemSlotIds(v)
+	return _u
+}
+
+// ClearItemSlotIds clears the value of the "item_slot_ids" field.
+func (_u *PendingGrabUpdateOne) ClearItemSlotIds() *PendingGrabUpdateOne {
+	_u.mutation.ClearItemSlotIds()
+	return _u
+}
+
 // Mutation returns the PendingGrabMutation object of the builder.
 func (_u *PendingGrabUpdateOne) Mutation() *PendingGrabMutation {
 	return _u.mutation
@@ -540,6 +594,23 @@ func (_u *PendingGrabUpdateOne) sqlSave(ctx context.Context) (_node *PendingGrab
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(pendinggrab.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.TitleSlotIDCleared() {
+		_spec.ClearField(pendinggrab.FieldTitleSlotID, field.TypeInt64)
+	}
+	if _u.mutation.SeasonIDCleared() {
+		_spec.ClearField(pendinggrab.FieldSeasonID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.ItemSlotIds(); ok {
+		_spec.SetField(pendinggrab.FieldItemSlotIds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedItemSlotIds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, pendinggrab.FieldItemSlotIds, value)
+		})
+	}
+	if _u.mutation.ItemSlotIdsCleared() {
+		_spec.ClearField(pendinggrab.FieldItemSlotIds, field.TypeJSON)
 	}
 	_node = &PendingGrab{config: _u.config}
 	_spec.Assign = _node.assignValues

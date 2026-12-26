@@ -94,6 +94,15 @@ func (_u *GrabDecisionUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(grabdecision.FieldDownloadID, field.TypeString)
 	}
+	if _u.mutation.TitleSlotIDCleared() {
+		_spec.ClearField(grabdecision.FieldTitleSlotID, field.TypeInt64)
+	}
+	if _u.mutation.ItemSlotIdsCleared() {
+		_spec.ClearField(grabdecision.FieldItemSlotIds, field.TypeJSON)
+	}
+	if _u.mutation.GainItemSlotIdsCleared() {
+		_spec.ClearField(grabdecision.FieldGainItemSlotIds, field.TypeJSON)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{grabdecision.Label}
@@ -210,6 +219,15 @@ func (_u *GrabDecisionUpdateOne) sqlSave(ctx context.Context) (_node *GrabDecisi
 	}
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(grabdecision.FieldDownloadID, field.TypeString)
+	}
+	if _u.mutation.TitleSlotIDCleared() {
+		_spec.ClearField(grabdecision.FieldTitleSlotID, field.TypeInt64)
+	}
+	if _u.mutation.ItemSlotIdsCleared() {
+		_spec.ClearField(grabdecision.FieldItemSlotIds, field.TypeJSON)
+	}
+	if _u.mutation.GainItemSlotIdsCleared() {
+		_spec.ClearField(grabdecision.FieldGainItemSlotIds, field.TypeJSON)
 	}
 	_node = &GrabDecision{config: _u.config}
 	_spec.Assign = _node.assignValues

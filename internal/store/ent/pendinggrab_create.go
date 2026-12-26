@@ -136,6 +136,40 @@ func (_c *PendingGrabCreate) SetNillableUpdatedAt(v *time.Time) *PendingGrabCrea
 	return _c
 }
 
+// SetTitleSlotID sets the "title_slot_id" field.
+func (_c *PendingGrabCreate) SetTitleSlotID(v int64) *PendingGrabCreate {
+	_c.mutation.SetTitleSlotID(v)
+	return _c
+}
+
+// SetNillableTitleSlotID sets the "title_slot_id" field if the given value is not nil.
+func (_c *PendingGrabCreate) SetNillableTitleSlotID(v *int64) *PendingGrabCreate {
+	if v != nil {
+		_c.SetTitleSlotID(*v)
+	}
+	return _c
+}
+
+// SetSeasonID sets the "season_id" field.
+func (_c *PendingGrabCreate) SetSeasonID(v int64) *PendingGrabCreate {
+	_c.mutation.SetSeasonID(v)
+	return _c
+}
+
+// SetNillableSeasonID sets the "season_id" field if the given value is not nil.
+func (_c *PendingGrabCreate) SetNillableSeasonID(v *int64) *PendingGrabCreate {
+	if v != nil {
+		_c.SetSeasonID(*v)
+	}
+	return _c
+}
+
+// SetItemSlotIds sets the "item_slot_ids" field.
+func (_c *PendingGrabCreate) SetItemSlotIds(v []int64) *PendingGrabCreate {
+	_c.mutation.SetItemSlotIds(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *PendingGrabCreate) SetID(v int64) *PendingGrabCreate {
 	_c.mutation.SetID(v)
@@ -358,6 +392,18 @@ func (_c *PendingGrabCreate) createSpec() (*PendingGrab, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(pendinggrab.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if value, ok := _c.mutation.TitleSlotID(); ok {
+		_spec.SetField(pendinggrab.FieldTitleSlotID, field.TypeInt64, value)
+		_node.TitleSlotID = &value
+	}
+	if value, ok := _c.mutation.SeasonID(); ok {
+		_spec.SetField(pendinggrab.FieldSeasonID, field.TypeInt64, value)
+		_node.SeasonID = &value
+	}
+	if value, ok := _c.mutation.ItemSlotIds(); ok {
+		_spec.SetField(pendinggrab.FieldItemSlotIds, field.TypeJSON, value)
+		_node.ItemSlotIds = value
 	}
 	if nodes := _c.mutation.ItemIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

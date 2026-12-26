@@ -45,6 +45,12 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
+	// FieldTitleSlotID holds the string denoting the title_slot_id field in the database.
+	FieldTitleSlotID = "title_slot_id"
+	// FieldSeasonID holds the string denoting the season_id field in the database.
+	FieldSeasonID = "season_id"
+	// FieldItemSlotIds holds the string denoting the item_slot_ids field in the database.
+	FieldItemSlotIds = "item_slot_ids"
 	// EdgeItem holds the string denoting the item edge name in mutations.
 	EdgeItem = "item"
 	// Table holds the table name of the pendinggrab in the database.
@@ -76,6 +82,9 @@ var Columns = []string{
 	FieldExpiresAt,
 	FieldCreatedAt,
 	FieldUpdatedAt,
+	FieldTitleSlotID,
+	FieldSeasonID,
+	FieldItemSlotIds,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -224,6 +233,16 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByTitleSlotID orders the results by the title_slot_id field.
+func ByTitleSlotID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTitleSlotID, opts...).ToFunc()
+}
+
+// BySeasonID orders the results by the season_id field.
+func BySeasonID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSeasonID, opts...).ToFunc()
 }
 
 // ByItemField orders the results by item field.

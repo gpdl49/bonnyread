@@ -58,6 +58,12 @@ type GrabDecision struct {
 	DownloadID *string `json:"download_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
+	// TitleSlotID holds the value of the "title_slot_id" field.
+	TitleSlotID *int64 `json:"title_slot_id,omitempty"`
+	// ItemSlotIds holds the value of the "item_slot_ids" field.
+	ItemSlotIds []int64 `json:"item_slot_ids,omitempty"`
+	// GainItemSlotIds holds the value of the "gain_item_slot_ids" field.
+	GainItemSlotIds []int64 `json:"gain_item_slot_ids,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the GrabDecisionQuery when eager-loading is set.
 	Edges        GrabDecisionEdges `json:"edges"`
@@ -89,9 +95,9 @@ func (*GrabDecision) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case grabdecision.FieldCodes, grabdecision.FieldFindings, grabdecision.FieldRankKey:
+		case grabdecision.FieldCodes, grabdecision.FieldFindings, grabdecision.FieldRankKey, grabdecision.FieldItemSlotIds, grabdecision.FieldGainItemSlotIds:
 			values[i] = new([]byte)
-		case grabdecision.FieldID, grabdecision.FieldItemID, grabdecision.FieldScore, grabdecision.FieldProfileID, grabdecision.FieldProfileVersion, grabdecision.FieldSlotVersion:
+		case grabdecision.FieldID, grabdecision.FieldItemID, grabdecision.FieldScore, grabdecision.FieldProfileID, grabdecision.FieldProfileVersion, grabdecision.FieldSlotVersion, grabdecision.FieldTitleSlotID:
 			values[i] = new(sql.NullInt64)
 		case grabdecision.FieldSlot, grabdecision.FieldReleaseKey, grabdecision.FieldIndexerID, grabdecision.FieldTitle, grabdecision.FieldProtocol, grabdecision.FieldSource, grabdecision.FieldVerdict, grabdecision.FieldQuality, grabdecision.FieldDownloadID:
 			values[i] = new(sql.NullString)
@@ -242,6 +248,29 @@ func (_m *GrabDecision) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CreatedAt = value.Time
 			}
+		case grabdecision.FieldTitleSlotID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field title_slot_id", values[i])
+			} else if value.Valid {
+				_m.TitleSlotID = new(int64)
+				*_m.TitleSlotID = value.Int64
+			}
+		case grabdecision.FieldItemSlotIds:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field item_slot_ids", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ItemSlotIds); err != nil {
+					return fmt.Errorf("unmarshal field item_slot_ids: %w", err)
+				}
+			}
+		case grabdecision.FieldGainItemSlotIds:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field gain_item_slot_ids", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.GainItemSlotIds); err != nil {
+					return fmt.Errorf("unmarshal field gain_item_slot_ids: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -347,6 +376,17 @@ func (_m *GrabDecision) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.TitleSlotID; v != nil {
+		builder.WriteString("title_slot_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("item_slot_ids=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ItemSlotIds))
+	builder.WriteString(", ")
+	builder.WriteString("gain_item_slot_ids=")
+	builder.WriteString(fmt.Sprintf("%v", _m.GainItemSlotIds))
 	builder.WriteByte(')')
 	return builder.String()
 }

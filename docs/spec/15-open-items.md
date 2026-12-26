@@ -711,6 +711,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: EVL-073, PRF-073 (D20; open-issues B3; design/evaluation.md §3.14, §6 I4).
 - Used by: 04-evaluation.md, 07-profiles.md.
+- Status (2026-12-26): implemented in part. Movies resolve the slot override, then no delay. TV resolves the TitleSlot override (`delay_profile_override_id`), then the SlotDefinition link (`GET`/`PUT /api/v1/tv-delay-slots`), then no delay. Tag-scoped delay profiles and the quality profile's `delay_profile` are not stored yet. TV automatic grabs hold per (slot, Item) and are released by the durable `tv_pending_resolve` job (EVL-075, EVL-077, EVL-078). The propers policy is the per-kind `propers_repacks` media setting (`GET /api/v1/settings/media`, `PUT /api/v1/settings/media/{mediaKind}`, EVL-068). Code: `internal/app/tv_autograb.go`, `internal/app/media_settings.go`.
 
 **OPN-114** (MUST) Coverage gain weighting. The selection objective maximises the number of distinct wanted Items covered first, counting a missing Item and an upgradable Item equally, then compares RankKeys, then release ids.
 - Question: should missing Items outweigh upgradable Items in the coverage term?

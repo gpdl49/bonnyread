@@ -110,6 +110,16 @@ func UpdatedAt(v time.Time) predicate.PendingGrab {
 	return predicate.PendingGrab(sql.FieldEQ(FieldUpdatedAt, v))
 }
 
+// TitleSlotID applies equality check predicate on the "title_slot_id" field. It's identical to TitleSlotIDEQ.
+func TitleSlotID(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldEQ(FieldTitleSlotID, v))
+}
+
+// SeasonID applies equality check predicate on the "season_id" field. It's identical to SeasonIDEQ.
+func SeasonID(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldEQ(FieldSeasonID, v))
+}
+
 // ItemIDEQ applies the EQ predicate on the "item_id" field.
 func ItemIDEQ(v int64) predicate.PendingGrab {
 	return predicate.PendingGrab(sql.FieldEQ(FieldItemID, v))
@@ -688,6 +698,116 @@ func UpdatedAtLT(v time.Time) predicate.PendingGrab {
 // UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
 func UpdatedAtLTE(v time.Time) predicate.PendingGrab {
 	return predicate.PendingGrab(sql.FieldLTE(FieldUpdatedAt, v))
+}
+
+// TitleSlotIDEQ applies the EQ predicate on the "title_slot_id" field.
+func TitleSlotIDEQ(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldEQ(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDNEQ applies the NEQ predicate on the "title_slot_id" field.
+func TitleSlotIDNEQ(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldNEQ(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDIn applies the In predicate on the "title_slot_id" field.
+func TitleSlotIDIn(vs ...int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldIn(FieldTitleSlotID, vs...))
+}
+
+// TitleSlotIDNotIn applies the NotIn predicate on the "title_slot_id" field.
+func TitleSlotIDNotIn(vs ...int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldNotIn(FieldTitleSlotID, vs...))
+}
+
+// TitleSlotIDGT applies the GT predicate on the "title_slot_id" field.
+func TitleSlotIDGT(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldGT(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDGTE applies the GTE predicate on the "title_slot_id" field.
+func TitleSlotIDGTE(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldGTE(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDLT applies the LT predicate on the "title_slot_id" field.
+func TitleSlotIDLT(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldLT(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDLTE applies the LTE predicate on the "title_slot_id" field.
+func TitleSlotIDLTE(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldLTE(FieldTitleSlotID, v))
+}
+
+// TitleSlotIDIsNil applies the IsNil predicate on the "title_slot_id" field.
+func TitleSlotIDIsNil() predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldIsNull(FieldTitleSlotID))
+}
+
+// TitleSlotIDNotNil applies the NotNil predicate on the "title_slot_id" field.
+func TitleSlotIDNotNil() predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldNotNull(FieldTitleSlotID))
+}
+
+// SeasonIDEQ applies the EQ predicate on the "season_id" field.
+func SeasonIDEQ(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldEQ(FieldSeasonID, v))
+}
+
+// SeasonIDNEQ applies the NEQ predicate on the "season_id" field.
+func SeasonIDNEQ(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldNEQ(FieldSeasonID, v))
+}
+
+// SeasonIDIn applies the In predicate on the "season_id" field.
+func SeasonIDIn(vs ...int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldIn(FieldSeasonID, vs...))
+}
+
+// SeasonIDNotIn applies the NotIn predicate on the "season_id" field.
+func SeasonIDNotIn(vs ...int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldNotIn(FieldSeasonID, vs...))
+}
+
+// SeasonIDGT applies the GT predicate on the "season_id" field.
+func SeasonIDGT(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldGT(FieldSeasonID, v))
+}
+
+// SeasonIDGTE applies the GTE predicate on the "season_id" field.
+func SeasonIDGTE(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldGTE(FieldSeasonID, v))
+}
+
+// SeasonIDLT applies the LT predicate on the "season_id" field.
+func SeasonIDLT(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldLT(FieldSeasonID, v))
+}
+
+// SeasonIDLTE applies the LTE predicate on the "season_id" field.
+func SeasonIDLTE(v int64) predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldLTE(FieldSeasonID, v))
+}
+
+// SeasonIDIsNil applies the IsNil predicate on the "season_id" field.
+func SeasonIDIsNil() predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldIsNull(FieldSeasonID))
+}
+
+// SeasonIDNotNil applies the NotNil predicate on the "season_id" field.
+func SeasonIDNotNil() predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldNotNull(FieldSeasonID))
+}
+
+// ItemSlotIdsIsNil applies the IsNil predicate on the "item_slot_ids" field.
+func ItemSlotIdsIsNil() predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldIsNull(FieldItemSlotIds))
+}
+
+// ItemSlotIdsNotNil applies the NotNil predicate on the "item_slot_ids" field.
+func ItemSlotIdsNotNil() predicate.PendingGrab {
+	return predicate.PendingGrab(sql.FieldNotNull(FieldItemSlotIds))
 }
 
 // HasItem applies the HasEdge predicate on the "item" edge.
