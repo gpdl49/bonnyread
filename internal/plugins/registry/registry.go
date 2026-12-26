@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/plugins/trust"
@@ -346,7 +347,14 @@ func (r *Registry) SetEnabled(ctx context.Context, id string, enabled bool, reas
 			return err
 		}
 		if !enabled && reason == DisabledAuto {
-			return tx.Publish(ctx, EventTopic, EventDisabled, ChangedEvent{row.ID, row.PluginID, row.Version, ActionDisabled, ""})
+			// plugin.disabled is a notification event (PLT-074): publish the
+			// notification source shape with NotificationPluginData.
+			data, _ := json.Marshal(map[string]string{"id": row.ID, "pluginId": row.PluginID, "version": row.Version, "reason": reason})
+			return tx.Publish(ctx, EventTopic, EventDisabled, contract.Source{
+				Actor:   contract.Actor{Type: "system", ID: "plugins"},
+				Subject: contract.Subject{Kind: "plugin", ID: row.ID},
+				Data:    data, Severity: "error",
+			})
 		}
 		return nil
 	})

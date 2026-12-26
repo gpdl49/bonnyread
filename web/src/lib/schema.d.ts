@@ -2457,6 +2457,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List installed plug-in versions and the install policy */
+        get: operations["listPlugins"];
+        put?: never;
+        /**
+         * Upload a .bnyplug package
+         * @description Verifies the package against the trust keys and PLUGINS_ALLOW. A first install and an upgrade that requests new capabilities, hosts or larger limits are held for approval while the running version continues. An upgrade within the approved grant replaces the running version.
+         */
+        post: operations["installPlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginVersionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        /** Read one installed plug-in version */
+        get: operations["getPlugin"];
+        put?: never;
+        post?: never;
+        /** Delete an installed plug-in version */
+        delete: operations["deletePlugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginVersionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a held version's requested grants and enable it */
+        post: operations["approvePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginVersionId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable an approved version */
+        post: operations["enablePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginVersionId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable a version */
+        post: operations["disablePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugin-trust-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List plug-in signing trust keys */
+        get: operations["listPluginTrustKeys"];
+        put?: never;
+        /** Add a minisign public key */
+        post: operations["addPluginTrustKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugin-trust-keys/{trustKeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trustKeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a trust key; installed versions keep running */
+        delete: operations["deletePluginTrustKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backups": {
         parameters: {
             query?: never;
@@ -3745,6 +3880,91 @@ export interface components {
             isDefault?: boolean;
             username?: string | null;
             password?: string | null;
+        };
+        PluginList: {
+            /**
+             * @description PLUGINS_ALLOW for third-party plug-ins.
+             * @enum {string}
+             */
+            policy: "none" | "signed" | "any";
+            plugins: components["schemas"]["PluginVersion"][];
+        };
+        /** @enum {string} */
+        PluginKind: "subtitle_provider" | "indexer" | "ddl_host" | "notification_target" | "announce_parser";
+        PluginVersion: {
+            /** Format: uuid */
+            id: string;
+            pluginId: string;
+            version: string;
+            kind: components["schemas"]["PluginKind"];
+            /** @enum {string} */
+            source: "builtin" | "installed";
+            sha256: string;
+            signed: boolean;
+            /** @description Id of the trust key that verified the signature. */
+            signerKeyId?: string;
+            enabled: boolean;
+            /** @description "auto" after repeated failures (PLT-151). */
+            disabledReason?: string;
+            /** Format: date-time */
+            disabledAt?: string;
+            approved: boolean;
+            approvedBy?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+            /** @description Accepted without a trusted signature. */
+            unverified: boolean;
+            pending?: components["schemas"]["PluginPendingGrants"];
+            /** Format: date-time */
+            installedAt: string;
+            installedBy: string;
+            revision: number;
+            license: string;
+            hosts: string[];
+            /** @description Requested capability names, for example kv, archives, cloudflare. */
+            capabilities: string[];
+            /** @description The version requests private network access; shown as a distinct warning. */
+            privateNetworks: boolean;
+            memoryMiB: number;
+            credentials: string[];
+        };
+        PluginPendingGrants: {
+            changes: components["schemas"]["PluginGrantChange"][];
+            privateNetworksWarning: boolean;
+        };
+        PluginGrantChange: {
+            /** @description For example initial_approval, host_added, capability_added, limit_increased. */
+            reason: string;
+            field: string;
+            name?: string;
+        };
+        PluginInstallResult: {
+            plugin: components["schemas"]["PluginVersion"];
+            /** @description The version waits for approval. */
+            held: boolean;
+            /** @description The version an in-grant upgrade replaced. */
+            replaced?: string;
+        };
+        PluginApproval: {
+            /** @description Values for quotas declared with limit_from_setting. */
+            quotaSettings?: {
+                [key: string]: number;
+            };
+        };
+        PluginTrustKey: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            keyId: string;
+            publicKey: string;
+            /** Format: date-time */
+            addedAt: string;
+            addedBy: string;
+        };
+        PluginTrustKeyCreate: {
+            name: string;
+            /** @description A minisign public key file or its base64 line. */
+            publicKey: string;
         };
         OutboundProxy: {
             name: string;
@@ -5052,7 +5272,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -5083,7 +5303,7 @@ export interface components {
                 id: string;
                 slot?: string;
             };
-            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationTestData"];
+            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationTestData"];
         };
         NotificationDownloadData: {
             /** Format: uuid */
@@ -5135,6 +5355,14 @@ export interface components {
             action: string;
             attempts: number;
         };
+        NotificationPluginData: {
+            /** Format: uuid */
+            id: string;
+            pluginId: string;
+            version: string;
+            /** @description Why the plug-in was disabled. auto marks PLT-151 auto-disable. */
+            reason: string;
+        };
         NotificationTestData: Record<string, never>;
     };
     responses: {
@@ -5162,6 +5390,7 @@ export interface components {
     parameters: {
         OidcSlug: string;
         OidcProviderId: string;
+        PluginVersionId: string;
         TVSeriesID: components["schemas"]["TVCatalogID"];
         TVEpisodeID: components["schemas"]["TVCatalogID"];
         ProfileDatabaseId: number;
@@ -9291,6 +9520,240 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GrabDecisions"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installed plug-in versions, grouped by plug-in id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    installPlugin: {
+        parameters: {
+            query?: {
+                /** @description Accept an unsigned or untrusted package. Only honoured with PLUGINS_ALLOW=any. */
+                allowUnsigned?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Package stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstallResult"];
+                };
+            };
+            413: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plug-in version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Version deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    approvePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginApproval"];
+            };
+        };
+        responses: {
+            /** @description The approved, enabled version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    enablePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    disablePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginVersionId: components["parameters"]["PluginVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The disabled version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginVersion"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPluginTrustKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trust keys by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginTrustKey"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addPluginTrustKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginTrustKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Key added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginTrustKey"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePluginTrustKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trustKeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Key removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };
