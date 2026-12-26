@@ -13,7 +13,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/irc"
 	"github.com/gpdl49/bonnyread/internal/acquisition/irc/ircfake"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
@@ -182,6 +184,28 @@ func TestIRCNetworkLifecycle(t *testing.T) {
 	if err != nil || got.Status.State != "connected" || got.Channels[0].State != "joined" {
 		t.Fatalf("network status %+v %v", got, err)
 	}
+	// Losing the connection sends irc.disconnected once, without server
+	// text (PLT-074); the client reconnects.
+	srv.DropAll()
+	waitForIRC(t, func() bool {
+		n, _ := app.store.Catalog.Event.Query().Where(event.TopicEQ("notifications"), event.TypeEQ(contract.IRCDisconnected)).Count(ctx)
+		return n >= 1
+	})
+	notice := app.store.Catalog.Event.Query().Where(event.TopicEQ("notifications"), event.TypeEQ(contract.IRCDisconnected)).FirstX(ctx)
+	var source contract.Source
+	eventData(t, notice, &source)
+	var data gen.NotificationIRCData
+	if err := json.Unmarshal(source.Data, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.NetworkId != network.Id.String() || data.NetworkName != name || data.State != string(irc.StateDisconnected) ||
+		source.Subject.Kind != "irc_network" || source.Actor.Type != "system" {
+		t.Fatalf("irc.disconnected = %+v %s", source, source.Data)
+	}
+	waitForIRC(t, func() bool {
+		n, err := app.store.Catalog.IrcNetwork.Get(ctx, network.Id.String())
+		return err == nil && n.State == string(irc.StateConnected)
+	})
 	app.stopIRC()
 	n, err := app.store.Catalog.IrcNetwork.Get(ctx, network.Id.String())
 	if err != nil || n.State != string(irc.StateStopped) || n.HolderNode != "" {

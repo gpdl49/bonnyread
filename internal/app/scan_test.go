@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -78,6 +80,28 @@ func scanEvents(t *testing.T, core *App, after int) []*ent.Event {
 		t.Fatal(err)
 	}
 	return events
+}
+
+type deletedNotice struct {
+	source contract.Source
+	data   gen.NotificationFileDeletedData
+}
+
+func fileDeletedNotices(t *testing.T, core *App, after int) []deletedNotice {
+	t.Helper()
+	events, err := core.store.Catalog.Event.Query().Where(event.IDGT(after), event.TopicEQ("notifications"),
+		event.TypeEQ(contract.FileDeleted)).Order(ent.Asc(event.FieldID)).All(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	notices := make([]deletedNotice, len(events))
+	for i, row := range events {
+		eventData(t, row, &notices[i].source)
+		if err := json.Unmarshal(notices[i].source.Data, &notices[i].data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return notices
 }
 
 func lastEventID(t *testing.T, core *App) int {
@@ -238,6 +262,13 @@ func TestLibraryScanReconcilesRootWithoutTouchingFiles(t *testing.T) {
 	deleted := scanEvents(t, core, mark)
 	if len(deleted) != 2 || deleted[0].Type != "file.deleted" || !strings.Contains(string(deleted[0].Data), `"reason":"missing_from_disk"`) {
 		t.Fatalf("expiry events = %v", eventTypes(deleted))
+	}
+	// The expiry also sends the file.deleted notification (PLT-074, IMP-095).
+	notices := fileDeletedNotices(t, core, mark)
+	if len(notices) != 1 || notices[0].data.Reason != gen.NotificationFileDeletedMissingFromDisk ||
+		notices[0].data.File.Id != strconv.FormatInt(alpha.ID, 10) || notices[0].data.File.RootId != root.ID ||
+		notices[0].source.Subject.Kind != "movie" || notices[0].data.ItemId == nil || *notices[0].data.ItemId != notices[0].source.Subject.ID {
+		t.Fatalf("file.deleted notices = %+v", notices)
 	}
 	if _, err := os.Stat(filepath.Join(root.Path, "Alpha (2001)/movie.nfo")); err != nil {
 		t.Fatal("the scan removed a sidecar from disk")

@@ -8,6 +8,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 )
 
+// scriptCheckID runs PLT-094's platform.script_missing: an enabled script
+// target whose file is absent or not executable.
 const scriptCheckID = "notification.scripts"
 
 type ScriptCheck struct{ Service *Service }
@@ -29,7 +31,7 @@ func (check ScriptCheck) Run(ctx context.Context) ([]health.Issue, error) {
 		case !check.Service.AllowScripts:
 			issues = append(issues, health.Issue{Code: "platform.notification_scripts_disabled", Severity: health.SeverityWarning, Subject: target.ID})
 		case !executable(target.ScriptPath):
-			issues = append(issues, health.Issue{Code: "platform.notification_script_unavailable", Severity: health.SeverityWarning, Subject: target.ID})
+			issues = append(issues, health.Issue{Code: "platform.script_missing", Severity: health.SeverityWarning, Subject: target.ID})
 		}
 	}
 	return issues, nil

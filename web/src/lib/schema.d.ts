@@ -8127,7 +8127,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -8158,7 +8158,7 @@ export interface components {
                 id: string;
                 slot?: string;
             };
-            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationTestData"];
+            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationFileUpgradedData"] | components["schemas"]["NotificationFileDeletedData"] | components["schemas"]["NotificationIRCData"] | components["schemas"]["NotificationSubtitleData"] | components["schemas"]["NotificationTestData"];
         };
         NotificationDownloadData: {
             /** Format: uuid */
@@ -8238,6 +8238,58 @@ export interface components {
             entityId?: string;
             entityKind?: string;
             entityName?: string;
+        };
+        NotificationFile: {
+            id: string;
+            rootId: string;
+            /** @description Path relative to the root folder. */
+            path: string;
+            sizeBytes: number;
+        };
+        /** @description Data of file.upgraded (06-import.md IMP-095). */
+        NotificationFileUpgradedData: {
+            file: components["schemas"]["NotificationFile"];
+            /** @description The files the new file replaced. */
+            retired: {
+                id: string;
+                rootId: string;
+                path: string;
+                /** @description Path in the recycle bin, when the file was kept there. */
+                recyclePath?: string;
+            }[];
+            slot: string;
+            itemId?: string;
+            /** Format: uuid */
+            downloadId?: string;
+        };
+        /** @description Data of file.deleted (06-import.md IMP-095; reasons as in 02-domain-model.md DOM-085). */
+        NotificationFileDeletedData: {
+            file: components["schemas"]["NotificationFile"];
+            /**
+             * @description Receivers must tolerate other values.
+             * @enum {string}
+             */
+            reason: "upgrade" | "missing_from_disk" | "user_delete" | "manual_override" | "item_deleted" | "slot_removed";
+            slot?: string;
+            itemId?: string;
+        };
+        /** @description Data of irc.disconnected (ACQ-139). It never carries server error text. */
+        NotificationIRCData: {
+            networkId: string;
+            networkName: string;
+            /** @description disconnected or auth_failed. Receivers must tolerate other values. */
+            state: string;
+        };
+        /** @description Data of subtitle.downloaded. The contract is published ahead of the subtitle providers (14-roadmap.md Phase 2). */
+        NotificationSubtitleData: {
+            file: components["schemas"]["NotificationFile"];
+            /** @description ISO 639 language code. */
+            language: string;
+            hearingImpaired?: boolean;
+            forced?: boolean;
+            provider?: string;
+            itemId?: string;
+            slot?: string;
         };
         NotificationTestData: Record<string, never>;
     };

@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
@@ -32,6 +33,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
@@ -759,12 +761,20 @@ func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, ro
 		if err := touchSlots(row.ID); err != nil {
 			return counts, 0, err
 		}
+		owner := byID[expired.ID].ItemID
+		// The notice reads the file's slots, so build it before the cascade.
+		notice, err := fileDeletedNotice(ctx, tx, row, tv, owner, contract.FileDeletedMissing)
+		if err != nil {
+			return counts, 0, err
+		}
 		// Extras, links and subtitles cascade with the file.
 		if err := client.CatalogFile.DeleteOne(row).Exec(ctx); err != nil {
 			return counts, 0, err
 		}
 		counts.Deleted++
-		owner := byID[expired.ID].ItemID
+		if err := notice(); err != nil {
+			return counts, 0, err
+		}
 		affected[owner] = true
 		id, reason := strconv.FormatInt(row.ID, 10), gen.LibraryFileDeletedMissing
 		event := gen.LibraryEvent{Type: gen.FileDeletedEvent, RootId: rootID, MediaFileId: &id, Path: &row.Path, Reason: &reason}
@@ -1008,6 +1018,54 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 	return tx.Publish(ctx, "library", string(gen.SlotMovedEvent), gen.LibraryEvent{
 		Type: gen.SlotMovedEvent, RootId: root.ID, ItemId: &id, MediaFileId: &fileID, From: &from, To: &to,
 	})
+}
+
+// fileDeletedNotice returns a function that sends file.deleted (IMP-095)
+// for a file about to be removed from the library. Call it after the delete,
+// in the same transaction.
+func fileDeletedNotice(ctx context.Context, tx *store.Tx, file *ent.CatalogFile, tv bool, owner int64, reason string) (func() error, error) {
+	data := map[string]any{
+		"file":   map[string]any{"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID, "path": filepath.ToSlash(file.Path), "sizeBytes": file.SizeBytes},
+		"reason": reason,
+	}
+	subject := contract.Subject{Kind: "media_file", ID: strconv.FormatInt(file.ID, 10)}
+	if tv {
+		links, err := tx.Catalog.CatalogFileLink.Query().Where(catalogfilelink.FileIDEQ(file.ID)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]int64, 0, len(links))
+		for _, link := range links {
+			ids = append(ids, link.ItemSlotID)
+		}
+		slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDIn(ids...)).Order(ent.Asc(itemslot.FieldItemID)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return nil, err
+		}
+		if slot != nil {
+			item := strconv.FormatInt(slot.ItemID, 10)
+			data["itemId"], data["slot"] = item, slot.SlotDefinitionID
+			subject = contract.Subject{Kind: httpapi.KindTV, ID: item, Slot: slot.SlotDefinitionID}
+		}
+	} else if owner != 0 {
+		item, err := store.MovieByID(ctx, tx.Catalog, owner)
+		if err != nil && !ent.IsNotFound(err) {
+			return nil, err
+		}
+		if item != nil {
+			data["itemId"], data["slot"] = item.APIID(), item.Slot
+			subject = contract.Subject{Kind: "movie", ID: item.APIID(), Slot: item.Slot}
+		}
+	}
+	payload, err := json.Marshal(data)
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		return tx.Publish(ctx, "notifications", contract.FileDeleted, contract.Source{
+			Actor: contract.Actor{Type: "system", ID: "library_scan"}, Subject: subject, Data: payload,
+		})
+	}, nil
 }
 
 // notifyScanImport sends file.imported for a file a scan linked in place

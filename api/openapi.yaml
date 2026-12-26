@@ -17934,6 +17934,11 @@ components:
             - profile.update_blocked
             - profile.publish_failed
             - profile.conflict_pending
+            - file.upgraded
+            - file.deleted
+            - download.extraction_failed
+            - irc.disconnected
+            - subtitle.downloaded
             - request.fulfilment_failed
             - issue.created
             - issue.commented
@@ -17956,6 +17961,11 @@ components:
             - NotificationEventProfileUpdateBlocked
             - NotificationEventProfilePublishFailed
             - NotificationEventProfileConflictPending
+            - NotificationEventFileUpgraded
+            - NotificationEventFileDeleted
+            - NotificationEventExtractionFailed
+            - NotificationEventIRCDisconnected
+            - NotificationEventSubtitleDownloaded
             - NotificationEventRequestFulfilmentFailed
             - NotificationEventIssueCreated
             - NotificationEventIssueCommented
@@ -18046,6 +18056,10 @@ components:
             - $ref: '#/components/schemas/NotificationJobData'
             - $ref: '#/components/schemas/NotificationPluginData'
             - $ref: '#/components/schemas/NotificationProfileData'
+            - $ref: '#/components/schemas/NotificationFileUpgradedData'
+            - $ref: '#/components/schemas/NotificationFileDeletedData'
+            - $ref: '#/components/schemas/NotificationIRCData'
+            - $ref: '#/components/schemas/NotificationSubtitleData'
             - $ref: '#/components/schemas/NotificationTestData'
     NotificationDownloadData:
       type: object
@@ -18232,6 +18246,126 @@ components:
         entityKind:
           type: string
         entityName:
+          type: string
+    NotificationFile:
+      type: object
+      required:
+        - id
+        - rootId
+        - path
+        - sizeBytes
+      properties:
+        id:
+          type: string
+        rootId:
+          type: string
+        path:
+          type: string
+          description: Path relative to the root folder.
+        sizeBytes:
+          type: integer
+    NotificationFileUpgradedData:
+      type: object
+      description: Data of file.upgraded (06-import.md IMP-095).
+      required:
+        - file
+        - retired
+        - slot
+      properties:
+        file:
+          $ref: '#/components/schemas/NotificationFile'
+        retired:
+          type: array
+          description: The files the new file replaced.
+          items:
+            type: object
+            required:
+              - id
+              - rootId
+              - path
+            properties:
+              id:
+                type: string
+              rootId:
+                type: string
+              path:
+                type: string
+              recyclePath:
+                type: string
+                description: Path in the recycle bin, when the file was kept there.
+        slot:
+          type: string
+        itemId:
+          type: string
+        downloadId:
+          type: string
+          format: uuid
+    NotificationFileDeletedData:
+      type: object
+      description: Data of file.deleted (06-import.md IMP-095; reasons as in 02-domain-model.md DOM-085).
+      required:
+        - file
+        - reason
+      properties:
+        file:
+          $ref: '#/components/schemas/NotificationFile'
+        reason:
+          type: string
+          description: Receivers must tolerate other values.
+          enum:
+            - upgrade
+            - missing_from_disk
+            - user_delete
+            - manual_override
+            - item_deleted
+            - slot_removed
+          x-enum-varnames:
+            - NotificationFileDeletedUpgrade
+            - NotificationFileDeletedMissingFromDisk
+            - NotificationFileDeletedUserDelete
+            - NotificationFileDeletedManualOverride
+            - NotificationFileDeletedItemDeleted
+            - NotificationFileDeletedSlotRemoved
+        slot:
+          type: string
+        itemId:
+          type: string
+    NotificationIRCData:
+      type: object
+      description: Data of irc.disconnected (ACQ-139). It never carries server error text.
+      required:
+        - networkId
+        - networkName
+        - state
+      properties:
+        networkId:
+          type: string
+        networkName:
+          type: string
+        state:
+          type: string
+          description: disconnected or auth_failed. Receivers must tolerate other values.
+    NotificationSubtitleData:
+      type: object
+      description: Data of subtitle.downloaded. The contract is published ahead of the subtitle providers (14-roadmap.md Phase 2).
+      required:
+        - file
+        - language
+      properties:
+        file:
+          $ref: '#/components/schemas/NotificationFile'
+        language:
+          type: string
+          description: ISO 639 language code.
+        hearingImpaired:
+          type: boolean
+        forced:
+          type: boolean
+        provider:
+          type: string
+        itemId:
+          type: string
+        slot:
           type: string
     NotificationTestData:
       type: object

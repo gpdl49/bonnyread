@@ -57,4 +57,18 @@ head -c 70000 /dev/zero | tr '\000' 'x'
 	if len(issues) != 1 || issues[0].Code != "platform.notification_scripts_disabled" {
 		t.Fatalf("unexpected script health issues: %+v", issues)
 	}
+	// PLT-094 names the absent or non-executable script platform.script_missing.
+	service.AllowScripts = true
+	requireOK(t, os.Chmod(path, 0o600))
+	issues, err = (ScriptCheck{Service: service}).Run(ctx)
+	requireOK(t, err)
+	if len(issues) != 1 || issues[0].Code != "platform.script_missing" || issues[0].Subject != "script" {
+		t.Fatalf("non-executable script issues: %+v", issues)
+	}
+	requireOK(t, os.Remove(path))
+	issues, err = (ScriptCheck{Service: service}).Run(ctx)
+	requireOK(t, err)
+	if len(issues) != 1 || issues[0].Code != "platform.script_missing" {
+		t.Fatalf("absent script issues: %+v", issues)
+	}
 }
