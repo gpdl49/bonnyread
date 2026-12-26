@@ -16,6 +16,7 @@ const (
 	Grabbed            = "download.grabbed"
 	DownloadFailed     = "download.failed"
 	ManualInteraction  = "download.manual_interaction_required"
+	Attention          = "download.attention"
 	FileImported       = "file.imported"
 	FileUpgraded       = "file.upgraded"
 	FileDeleted        = "file.deleted"
@@ -67,6 +68,7 @@ var Types = []EventType{
 	{Grabbed, "A release was grabbed.", "NotificationDownloadData", "activity:read", false},
 	{DownloadFailed, "A download failed.", "NotificationDownloadData", "activity:read", false},
 	{ManualInteraction, "A download needs manual intervention.", "NotificationDownloadData", "activity:read", false},
+	{Attention, "A download policy condition needs attention.", "NotificationDownloadData", "activity:read", false},
 	{FileImported, "A media file was imported.", "NotificationImportData", "library:read", false},
 	{DownloadImported, "A download was imported.", "NotificationDownloadData", "activity:read", false},
 	{FileUpgraded, "A media file replaced the files it upgraded.", "NotificationFileUpgradedData", "library:read", false},

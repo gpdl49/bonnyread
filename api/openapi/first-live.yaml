@@ -11833,8 +11833,8 @@ components:
       properties:
         id:
           type: string
-          enum: [download.grabbed, download.failed, download.manual_interaction_required, file.imported, download.imported, health.failed, health.restored, job.failed, plugin.disabled, profile.update_blocked, profile.publish_failed, profile.conflict_pending, file.upgraded, file.deleted, download.extraction_failed, irc.disconnected, subtitle.downloaded]
-          x-enum-varnames: [NotificationEventGrabbed, NotificationEventDownloadFailed, NotificationEventManualInteraction, NotificationEventFileImported, NotificationEventDownloadImported, NotificationEventHealthFailed, NotificationEventHealthRestored, NotificationEventJobFailed, NotificationEventPluginDisabled, NotificationEventProfileUpdateBlocked, NotificationEventProfilePublishFailed, NotificationEventProfileConflictPending, NotificationEventFileUpgraded, NotificationEventFileDeleted, NotificationEventExtractionFailed, NotificationEventIRCDisconnected, NotificationEventSubtitleDownloaded]
+          enum: [download.grabbed, download.failed, download.manual_interaction_required, file.imported, download.imported, health.failed, health.restored, job.failed, plugin.disabled, profile.update_blocked, profile.publish_failed, profile.conflict_pending, file.upgraded, file.deleted, download.extraction_failed, irc.disconnected, subtitle.downloaded, download.attention]
+          x-enum-varnames: [NotificationEventGrabbed, NotificationEventDownloadFailed, NotificationEventManualInteraction, NotificationEventFileImported, NotificationEventDownloadImported, NotificationEventHealthFailed, NotificationEventHealthRestored, NotificationEventJobFailed, NotificationEventPluginDisabled, NotificationEventProfileUpdateBlocked, NotificationEventProfilePublishFailed, NotificationEventProfileConflictPending, NotificationEventFileUpgraded, NotificationEventFileDeleted, NotificationEventExtractionFailed, NotificationEventIRCDisconnected, NotificationEventSubtitleDownloaded, NotificationEventDownloadAttention]
         version: {type: string, const: bonnyread.event/1}
         description: {type: string}
         dataSchema: {type: string, description: A JSON Pointer fragment in this OpenAPI document.}
@@ -11886,6 +11886,7 @@ components:
         downloadId: {type: string, format: uuid}
         releaseTitle: {type: string}
         reason: {type: string}
+        condition: {type: string, description: 'The policy condition of download.attention (DLD-057).'}
         targets:
           type: array
           items:

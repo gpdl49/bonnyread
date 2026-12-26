@@ -44,6 +44,11 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "A download needs manual intervention. Open Bonnyread to resolve it.\n\n" + downloadText + textFooter,
 		HTML:    htmlPage("Download needs attention", `<p>A download needs manual intervention. Open Bonnyread to resolve it.</p>`+"\n"+downloadHTML),
 	},
+	contract.Attention: {
+		Subject: "Download condition: {{data.condition}}: {{data.releaseTitle}}",
+		Text:    "A download policy condition holds ({{data.condition}}). Open Bonnyread to check the download.\n\n" + downloadText + textFooter,
+		HTML:    htmlPage("Download needs attention", `<p>A download policy condition holds (<strong>{{data.condition}}</strong>). Open Bonnyread to check the download.</p>`+"\n"+downloadHTML),
+	},
 	contract.FileImported: {
 		Subject: "Imported: {{data.file.path}}",
 		Text: "Bonnyread imported a media file.{{#data.fromScan}} A library scan found it in place.{{/data.fromScan}}\n\nFile: {{data.file.path}}\nSize: {{data.file.sizeBytes}} bytes\nRoot folder: {{data.file.rootId}}\n" +
@@ -193,6 +198,9 @@ func SyntheticEvent(eventType string, instance contract.Instance, now time.Time)
 	var data any = map[string]any{}
 	switch eventType {
 	case contract.Grabbed, contract.DownloadFailed, contract.ManualInteraction, contract.DownloadImported:
+		data = download
+	case contract.Attention:
+		download["condition"] = "no_progress"
 		data = download
 	case contract.FileImported:
 		download["file"] = map[string]any{"id": "7", "rootId": "movies", "path": "Synthetic Movie (2024)/Synthetic Movie (2024).mkv", "sizeBytes": 4294967296}

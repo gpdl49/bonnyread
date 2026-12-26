@@ -8341,7 +8341,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "download.attention";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -8379,6 +8379,8 @@ export interface components {
             downloadId: string;
             releaseTitle: string;
             reason?: string;
+            /** @description The policy condition of download.attention (DLD-057). */
+            condition?: string;
             targets: {
                 itemId: string;
                 slot: string;
