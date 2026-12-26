@@ -1,0 +1,19 @@
+{
+  "id": "example.subtitles",
+  "version": "0.1.0",
+  "abi": 1,
+  "kind": "subtitle_provider",
+  "min_host_version": "0.2.0",
+  "license": "AGPL-3.0-or-later",
+  "settings_schema": {"type": "object", "properties": {"api_key": {"type": "string"}}, "required": ["api_key"]},
+  "credentials": [{"name": "api_key", "kind": "api_key"}],
+  "capabilities": {"kv": {"quota_kb": 64}},
+  "hosts": ["api.subtitles.example.test"],
+  "memory_mib": 32,
+  "rate": {"rps": 2, "burst": 4},
+  "quotas": [{"name": "searches", "per": "day", "limit": 500}],
+  "media": ["movie", "episode"],
+  "languages": ["en", "fr"],
+  "throttle": {},
+  "flags": {"ai_translated_opt_in": false, "machine_translated_opt_in": false}
+}

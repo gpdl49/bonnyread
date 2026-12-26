@@ -1,0 +1,61 @@
+{
+  "settings": {"api_key": "synthetic-key"},
+  "cases": [
+    {
+      "name": "search returns parsed rows",
+      "export": "bonny_search",
+      "input": {"title": "Synthetic Movie", "year": 2024, "language": "en"},
+      "http": [
+        {
+          "request": {"method": "GET", "url": "https://api.subtitles.example.test/search?lang=en&q=Synthetic+Movie&year=2024", "headers": {"X-Api-Key": "synthetic-key"}},
+          "response": {"status": 200, "headers": {"Content-Type": ["text/html"]}, "body_file": "fixtures/search.html"}
+        }
+      ],
+      "expect": {"results": [
+        {"id": "s-101", "release": "Synthetic.Movie.2024.1080p.WEB-DL-GROUP", "group": "GROUP", "language": "en", "hearing_impaired": false, "downloads": 1520},
+        {"id": "s-102", "release": "Synthetic.Movie.2024.720p.BluRay-OTHER", "group": "OTHER", "language": "en", "hearing_impaired": true, "downloads": 87}
+      ]}
+    },
+    {
+      "name": "repeated search is served from kv",
+      "export": "bonny_search",
+      "input": {"title": "Synthetic Movie", "year": 2024, "language": "en"},
+      "http": [],
+      "expect": {"results": [
+        {"id": "s-101", "release": "Synthetic.Movie.2024.1080p.WEB-DL-GROUP", "group": "GROUP", "language": "en", "hearing_impaired": false, "downloads": 1520},
+        {"id": "s-102", "release": "Synthetic.Movie.2024.720p.BluRay-OTHER", "group": "OTHER", "language": "en", "hearing_impaired": true, "downloads": 87}
+      ]}
+    },
+    {
+      "name": "no results",
+      "export": "bonny_search",
+      "input": {"title": "Nothing", "language": "fr"},
+      "http": [
+        {
+          "request": {"method": "GET", "url": "https://api.subtitles.example.test/search?lang=fr&q=Nothing"},
+          "response": {"status": 200, "body_file": "fixtures/empty.html"}
+        }
+      ],
+      "expect": {"results": []}
+    },
+    {
+      "name": "rejected credentials",
+      "export": "bonny_test",
+      "input": {},
+      "http": [
+        {
+          "request": {"method": "GET", "url": "https://api.subtitles.example.test/ping"},
+          "response": {"status": 401, "body": "unauthorized"}
+        }
+      ],
+      "expect_error": "upstream_auth_failed"
+    },
+    {
+      "name": "missing input is a guest error",
+      "export": "bonny_search",
+      "input": {"title": ""},
+      "http": [],
+      "expect_error": "title and language are required"
+    }
+  ]
+}
