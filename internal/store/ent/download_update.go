@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -460,9 +461,45 @@ func (_u *DownloadUpdate) ClearFailedAt() *DownloadUpdate {
 	return _u
 }
 
+// AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
+func (_u *DownloadUpdate) AddTargetIDs(ids ...int64) *DownloadUpdate {
+	_u.mutation.AddTargetIDs(ids...)
+	return _u
+}
+
+// AddTargets adds the "targets" edges to the DownloadTarget entity.
+func (_u *DownloadUpdate) AddTargets(v ...*DownloadTarget) *DownloadUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTargetIDs(ids...)
+}
+
 // Mutation returns the DownloadMutation object of the builder.
 func (_u *DownloadUpdate) Mutation() *DownloadMutation {
 	return _u.mutation
+}
+
+// ClearTargets clears all "targets" edges to the DownloadTarget entity.
+func (_u *DownloadUpdate) ClearTargets() *DownloadUpdate {
+	_u.mutation.ClearTargets()
+	return _u
+}
+
+// RemoveTargetIDs removes the "targets" edge to DownloadTarget entities by IDs.
+func (_u *DownloadUpdate) RemoveTargetIDs(ids ...int64) *DownloadUpdate {
+	_u.mutation.RemoveTargetIDs(ids...)
+	return _u
+}
+
+// RemoveTargets removes "targets" edges to DownloadTarget entities.
+func (_u *DownloadUpdate) RemoveTargets(v ...*DownloadTarget) *DownloadUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTargetIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -672,6 +709,51 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.FailedAtCleared() {
 		_spec.ClearField(download.FieldFailedAt, field.TypeTime)
+	}
+	if _u.mutation.TargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.TargetsTable,
+			Columns: []string{download.TargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTargetsIDs(); len(nodes) > 0 && !_u.mutation.TargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.TargetsTable,
+			Columns: []string{download.TargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TargetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.TargetsTable,
+			Columns: []string{download.TargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -1124,9 +1206,45 @@ func (_u *DownloadUpdateOne) ClearFailedAt() *DownloadUpdateOne {
 	return _u
 }
 
+// AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
+func (_u *DownloadUpdateOne) AddTargetIDs(ids ...int64) *DownloadUpdateOne {
+	_u.mutation.AddTargetIDs(ids...)
+	return _u
+}
+
+// AddTargets adds the "targets" edges to the DownloadTarget entity.
+func (_u *DownloadUpdateOne) AddTargets(v ...*DownloadTarget) *DownloadUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTargetIDs(ids...)
+}
+
 // Mutation returns the DownloadMutation object of the builder.
 func (_u *DownloadUpdateOne) Mutation() *DownloadMutation {
 	return _u.mutation
+}
+
+// ClearTargets clears all "targets" edges to the DownloadTarget entity.
+func (_u *DownloadUpdateOne) ClearTargets() *DownloadUpdateOne {
+	_u.mutation.ClearTargets()
+	return _u
+}
+
+// RemoveTargetIDs removes the "targets" edge to DownloadTarget entities by IDs.
+func (_u *DownloadUpdateOne) RemoveTargetIDs(ids ...int64) *DownloadUpdateOne {
+	_u.mutation.RemoveTargetIDs(ids...)
+	return _u
+}
+
+// RemoveTargets removes "targets" edges to DownloadTarget entities.
+func (_u *DownloadUpdateOne) RemoveTargets(v ...*DownloadTarget) *DownloadUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTargetIDs(ids...)
 }
 
 // Where appends a list predicates to the DownloadUpdate builder.
@@ -1366,6 +1484,51 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.FailedAtCleared() {
 		_spec.ClearField(download.FieldFailedAt, field.TypeTime)
+	}
+	if _u.mutation.TargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.TargetsTable,
+			Columns: []string{download.TargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTargetsIDs(); len(nodes) > 0 && !_u.mutation.TargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.TargetsTable,
+			Columns: []string{download.TargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TargetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   download.TargetsTable,
+			Columns: []string{download.TargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &Download{config: _u.config}
 	_spec.Assign = _node.assignValues

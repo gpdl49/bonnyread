@@ -53,6 +53,8 @@ const (
 	FieldCandidateID = "candidate_id"
 	// FieldTransfer holds the string denoting the transfer field in the database.
 	FieldTransfer = "transfer"
+	// FieldDownloadID holds the string denoting the download_id field in the database.
+	FieldDownloadID = "download_id"
 	// EdgeRootFolder holds the string denoting the root_folder edge name in mutations.
 	EdgeRootFolder = "root_folder"
 	// EdgeTitleSlot holds the string denoting the title_slot edge name in mutations.
@@ -115,6 +117,7 @@ var Columns = []string{
 	FieldSource,
 	FieldCandidateID,
 	FieldTransfer,
+	FieldDownloadID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -351,6 +354,11 @@ func ByCandidateID(opts ...sql.OrderTermOption) OrderOption {
 // ByTransfer orders the results by the transfer field.
 func ByTransfer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTransfer, opts...).ToFunc()
+}
+
+// ByDownloadID orders the results by the download_id field.
+func ByDownloadID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDownloadID, opts...).ToFunc()
 }
 
 // ByRootFolderField orders the results by root_folder field.

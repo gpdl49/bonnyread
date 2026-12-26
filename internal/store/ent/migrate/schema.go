@@ -265,6 +265,7 @@ var (
 		{Name: "source", Type: field.TypeEnum, Nullable: true, Enums: []string{"import", "reindex", "library_import", "rescan"}},
 		{Name: "candidate_id", Type: field.TypeString, Nullable: true},
 		{Name: "transfer", Type: field.TypeEnum, Nullable: true, Enums: []string{"in_place"}},
+		{Name: "download_id", Type: field.TypeString, Nullable: true},
 		{Name: "root_folder_id", Type: field.TypeString},
 		{Name: "title_slot_id", Type: field.TypeInt64, Nullable: true},
 	}
@@ -276,13 +277,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "catalog_files_root_folders_root_folder",
-				Columns:    []*schema.Column{CatalogFilesColumns[18]},
+				Columns:    []*schema.Column{CatalogFilesColumns[19]},
 				RefColumns: []*schema.Column{RootFoldersColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "catalog_files_title_slots_title_slot",
-				Columns:    []*schema.Column{CatalogFilesColumns[19]},
+				Columns:    []*schema.Column{CatalogFilesColumns[20]},
 				RefColumns: []*schema.Column{TitleSlotsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -291,17 +292,22 @@ var (
 			{
 				Name:    "catalogfile_root_folder_id_path",
 				Unique:  true,
-				Columns: []*schema.Column{CatalogFilesColumns[18], CatalogFilesColumns[3]},
+				Columns: []*schema.Column{CatalogFilesColumns[19], CatalogFilesColumns[3]},
 			},
 			{
 				Name:    "catalogfile_title_slot_id",
 				Unique:  false,
-				Columns: []*schema.Column{CatalogFilesColumns[19]},
+				Columns: []*schema.Column{CatalogFilesColumns[20]},
 			},
 			{
 				Name:    "catalogfile_file_key",
 				Unique:  false,
 				Columns: []*schema.Column{CatalogFilesColumns[12]},
+			},
+			{
+				Name:    "catalogfile_download_id",
+				Unique:  false,
+				Columns: []*schema.Column{CatalogFilesColumns[18]},
 			},
 		},
 	}
@@ -731,6 +737,78 @@ var (
 				Name:    "downloadpathmapping_client_local_prefix",
 				Unique:  true,
 				Columns: []*schema.Column{DownloadPathMappingsColumns[1], DownloadPathMappingsColumns[4]},
+			},
+		},
+	}
+	// DownloadTargetsColumns holds the columns for the "download_targets" table.
+	DownloadTargetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "outcome", Type: field.TypeEnum, Enums: []string{"pending", "imported", "not_wanted", "rejected", "skipped", "superseded"}, Default: "pending"},
+		{Name: "reason", Type: field.TypeString, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "download_id", Type: field.TypeString},
+		{Name: "item_id", Type: field.TypeInt64},
+		{Name: "slot_definition_id", Type: field.TypeString},
+		{Name: "item_slot_id", Type: field.TypeInt64},
+		{Name: "media_file_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// DownloadTargetsTable holds the schema information for the "download_targets" table.
+	DownloadTargetsTable = &schema.Table{
+		Name:       "download_targets",
+		Columns:    DownloadTargetsColumns,
+		PrimaryKey: []*schema.Column{DownloadTargetsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "download_targets_downloads_targets",
+				Columns:    []*schema.Column{DownloadTargetsColumns[4]},
+				RefColumns: []*schema.Column{DownloadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "download_targets_items_item",
+				Columns:    []*schema.Column{DownloadTargetsColumns[5]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "download_targets_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{DownloadTargetsColumns[6]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "download_targets_item_slots_item_slot",
+				Columns:    []*schema.Column{DownloadTargetsColumns[7]},
+				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "download_targets_catalog_files_media_file",
+				Columns:    []*schema.Column{DownloadTargetsColumns[8]},
+				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "downloadtarget_download_id_item_id_slot_definition_id",
+				Unique:  true,
+				Columns: []*schema.Column{DownloadTargetsColumns[4], DownloadTargetsColumns[5], DownloadTargetsColumns[6]},
+			},
+			{
+				Name:    "downloadtarget_item_id_slot_definition_id_outcome",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadTargetsColumns[5], DownloadTargetsColumns[6], DownloadTargetsColumns[1]},
+			},
+			{
+				Name:    "downloadtarget_item_slot_id_outcome",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadTargetsColumns[7], DownloadTargetsColumns[1]},
+			},
+			{
+				Name:    "downloadtarget_media_file_id",
+				Unique:  false,
+				Columns: []*schema.Column{DownloadTargetsColumns[8]},
 			},
 		},
 	}
@@ -3673,6 +3751,7 @@ var (
 		DeviceCredentialsTable,
 		DownloadsTable,
 		DownloadPathMappingsTable,
+		DownloadTargetsTable,
 		EditionsTable,
 		EgressProxiesTable,
 		EntitiesTable,
@@ -3791,6 +3870,16 @@ func init() {
 	DefinitionsTable.ForeignKeys[0].RefTable = DefinitionSetsTable
 	DefinitionFeedsTable.ForeignKeys[0].RefTable = DefinitionSetsTable
 	DelaySlotsTable.ForeignKeys[0].RefTable = DelayProfilesTable
+	DownloadTargetsTable.ForeignKeys[0].RefTable = DownloadsTable
+	DownloadTargetsTable.ForeignKeys[1].RefTable = ItemsTable
+	DownloadTargetsTable.ForeignKeys[2].RefTable = SlotDefinitionsTable
+	DownloadTargetsTable.ForeignKeys[3].RefTable = ItemSlotsTable
+	DownloadTargetsTable.ForeignKeys[4].RefTable = CatalogFilesTable
+	DownloadTargetsTable.Annotation = &entsql.Annotation{}
+	DownloadTargetsTable.Annotation.Checks = map[string]string{
+		"download_target_media_file": "(outcome = 'imported') OR media_file_id IS NULL",
+		"download_target_reason":     "(outcome = 'rejected') OR reason IS NULL",
+	}
 	EditionsTable.ForeignKeys[0].RefTable = ItemsTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable
 	EntitiesTable.Annotation = &entsql.Annotation{}

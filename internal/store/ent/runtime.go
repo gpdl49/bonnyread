@@ -26,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/devicecredential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/edition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -668,6 +669,24 @@ func init() {
 	downloadpathmappingDescID := downloadpathmappingFields[0].Descriptor()
 	// downloadpathmapping.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	downloadpathmapping.IDValidator = downloadpathmappingDescID.Validators[0].(func(string) error)
+	downloadtargetFields := schema.DownloadTarget{}.Fields()
+	_ = downloadtargetFields
+	// downloadtargetDescDownloadID is the schema descriptor for download_id field.
+	downloadtargetDescDownloadID := downloadtargetFields[1].Descriptor()
+	// downloadtarget.DownloadIDValidator is a validator for the "download_id" field. It is called by the builders before save.
+	downloadtarget.DownloadIDValidator = downloadtargetDescDownloadID.Validators[0].(func(string) error)
+	// downloadtargetDescSlotDefinitionID is the schema descriptor for slot_definition_id field.
+	downloadtargetDescSlotDefinitionID := downloadtargetFields[3].Descriptor()
+	// downloadtarget.SlotDefinitionIDValidator is a validator for the "slot_definition_id" field. It is called by the builders before save.
+	downloadtarget.SlotDefinitionIDValidator = downloadtargetDescSlotDefinitionID.Validators[0].(func(string) error)
+	// downloadtargetDescReason is the schema descriptor for reason field.
+	downloadtargetDescReason := downloadtargetFields[6].Descriptor()
+	// downloadtarget.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	downloadtarget.ReasonValidator = downloadtargetDescReason.Validators[0].(func(string) error)
+	// downloadtargetDescCreatedAt is the schema descriptor for created_at field.
+	downloadtargetDescCreatedAt := downloadtargetFields[8].Descriptor()
+	// downloadtarget.DefaultCreatedAt holds the default value on creation for the created_at field.
+	downloadtarget.DefaultCreatedAt = downloadtargetDescCreatedAt.Default.(func() time.Time)
 	editionFields := schema.Edition{}.Fields()
 	_ = editionFields
 	// editionDescCreatedAt is the schema descriptor for created_at field.

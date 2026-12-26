@@ -130,6 +130,11 @@ func CandidateID(v string) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldCandidateID, v))
 }
 
+// DownloadID applies equality check predicate on the "download_id" field. It's identical to DownloadIDEQ.
+func DownloadID(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldDownloadID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldEQ(FieldCreatedAt, v))
@@ -1073,6 +1078,81 @@ func TransferIsNil() predicate.CatalogFile {
 // TransferNotNil applies the NotNil predicate on the "transfer" field.
 func TransferNotNil() predicate.CatalogFile {
 	return predicate.CatalogFile(sql.FieldNotNull(FieldTransfer))
+}
+
+// DownloadIDEQ applies the EQ predicate on the "download_id" field.
+func DownloadIDEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEQ(FieldDownloadID, v))
+}
+
+// DownloadIDNEQ applies the NEQ predicate on the "download_id" field.
+func DownloadIDNEQ(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNEQ(FieldDownloadID, v))
+}
+
+// DownloadIDIn applies the In predicate on the "download_id" field.
+func DownloadIDIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIn(FieldDownloadID, vs...))
+}
+
+// DownloadIDNotIn applies the NotIn predicate on the "download_id" field.
+func DownloadIDNotIn(vs ...string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotIn(FieldDownloadID, vs...))
+}
+
+// DownloadIDGT applies the GT predicate on the "download_id" field.
+func DownloadIDGT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGT(FieldDownloadID, v))
+}
+
+// DownloadIDGTE applies the GTE predicate on the "download_id" field.
+func DownloadIDGTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldGTE(FieldDownloadID, v))
+}
+
+// DownloadIDLT applies the LT predicate on the "download_id" field.
+func DownloadIDLT(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLT(FieldDownloadID, v))
+}
+
+// DownloadIDLTE applies the LTE predicate on the "download_id" field.
+func DownloadIDLTE(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldLTE(FieldDownloadID, v))
+}
+
+// DownloadIDContains applies the Contains predicate on the "download_id" field.
+func DownloadIDContains(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContains(FieldDownloadID, v))
+}
+
+// DownloadIDHasPrefix applies the HasPrefix predicate on the "download_id" field.
+func DownloadIDHasPrefix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasPrefix(FieldDownloadID, v))
+}
+
+// DownloadIDHasSuffix applies the HasSuffix predicate on the "download_id" field.
+func DownloadIDHasSuffix(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldHasSuffix(FieldDownloadID, v))
+}
+
+// DownloadIDIsNil applies the IsNil predicate on the "download_id" field.
+func DownloadIDIsNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldIsNull(FieldDownloadID))
+}
+
+// DownloadIDNotNil applies the NotNil predicate on the "download_id" field.
+func DownloadIDNotNil() predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldNotNull(FieldDownloadID))
+}
+
+// DownloadIDEqualFold applies the EqualFold predicate on the "download_id" field.
+func DownloadIDEqualFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldEqualFold(FieldDownloadID, v))
+}
+
+// DownloadIDContainsFold applies the ContainsFold predicate on the "download_id" field.
+func DownloadIDContainsFold(v string) predicate.CatalogFile {
+	return predicate.CatalogFile(sql.FieldContainsFold(FieldDownloadID, v))
 }
 
 // HasRootFolder applies the HasEdge predicate on the "root_folder" edge.
