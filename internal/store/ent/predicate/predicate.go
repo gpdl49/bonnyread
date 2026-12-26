@@ -222,9 +222,6 @@ type RootFolder func(*sql.Selector)
 // RootFolderBootstrap is the predicate function for rootfolderbootstrap builders.
 type RootFolderBootstrap func(*sql.Selector)
 
-// Schedule is the predicate function for schedule builders.
-type Schedule func(*sql.Selector)
-
 // Search is the predicate function for search builders.
 type Search func(*sql.Selector)
 

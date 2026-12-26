@@ -2,25 +2,18 @@ package backup
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
+
+	"github.com/gpdl49/bonnyread/internal/storage"
 )
 
 const stagingPrefix = ".bonnyread-archive-"
 
-// publishAtomic writes stagingPath to destination with a same-directory hard link.
-// An existing destination is never replaced.
+// publishAtomic makes a closed, synced staging file visible as destination in
+// the same directory and makes the new entry durable (storage.Publish). An
+// existing destination is never replaced.
 func publishAtomic(stagingPath, destination string) error {
-	if err := os.Link(stagingPath, destination); err != nil {
+	if err := storage.Publish(stagingPath, destination); err != nil {
 		return fmt.Errorf("publish backup archive: %w", err)
-	}
-	parent, err := os.Open(filepath.Dir(destination))
-	if err != nil {
-		return fmt.Errorf("open backup directory: %w", err)
-	}
-	defer parent.Close()
-	if err := parent.Sync(); err != nil {
-		return fmt.Errorf("sync backup directory: %w", err)
 	}
 	return nil
 }

@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -94,12 +93,4 @@ func LockStateDir(directory string) (*os.File, error) {
 func databaseURLPath(path string) string {
 	// SQLite file URIs use forward slashes and an absolute drive path.
 	return "/" + filepath.ToSlash(path)
-}
-
-var errDurableBackupUnsupported = errors.New("durable SQLite backups are unsupported on Windows")
-
-// Backup fails before staging or publishing a snapshot until directory metadata
-// can be made durable with the privileges of the Windows service account.
-func (state *SQLite) Backup(context.Context, string) error {
-	return errDurableBackupUnsupported
 }

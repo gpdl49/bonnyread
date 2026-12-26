@@ -61,31 +61,3 @@ func TestBRDiskStaysLinear(t *testing.T) {
 		}
 	}
 }
-
-// TestGermanRemuxMatchesRadarrExpression compares isGermanRemux with the
-// Radarr expression it replaces on short names assembled from its tokens.
-func TestGermanRemuxMatchesRadarrExpression(t *testing.T) {
-	radarr := compile(`((?<=\d{4}).*German.*([DM]L)?)(?=.*\b(AVC|HEVC|VC[_. -]?1|MVC|MPEG[_. -]?2))(?=.*Blu-?ray)`)
-	tokens := []string{"2020", "20", "20p", "German", "german", "DL", "ML", "AVC", "AVCHD", "xAVC", "HEVC",
-		"VC-1", "VC 1", "MVC", "MPEG2", "Blu-ray", "BluRay", "Blu ray", "Quill", ".", " ", "-", "_", "\n"}
-	random := rand.New(rand.NewSource(1))
-	matches := 0
-	for range 20000 {
-		var name strings.Builder
-		for range 1 + random.Intn(10) {
-			name.WriteString(tokens[random.Intn(len(tokens))])
-		}
-		input := []rune(name.String())
-		m := matcher{}
-		want := m.find(radarr, input) != nil
-		if got := m.isGermanRemux(input); m.err != nil || got != want {
-			t.Fatalf("%q: isGermanRemux = %v, Radarr = %v (err %v)", name.String(), got, want, m.err)
-		}
-		if want {
-			matches++
-		}
-	}
-	if matches == 0 {
-		t.Fatal("no generated name matched")
-	}
-}

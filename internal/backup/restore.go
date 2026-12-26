@@ -661,17 +661,7 @@ func writeFileSync(path string, data []byte) error {
 	return file.Close()
 }
 
-func syncDir(path string) error {
-	dir, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
-		return fmt.Errorf("sync %s: %w", path, err)
-	}
-	return nil
-}
+func syncDir(path string) error { return storage.SyncDir(path) }
 
 func readSmallFile(path string) ([]byte, error) {
 	file, err := os.Open(path)

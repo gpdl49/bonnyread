@@ -10,7 +10,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/lease"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
-	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
@@ -52,16 +51,6 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	if err := register("platform.stale_nodes", time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		deleted, err := node.PruneStale(ctx, db.State.DB, 24*time.Hour)
 		return housekeeping.Result{Deleted: int(deleted)}, err
-	}); err != nil {
-		return nil, err
-	}
-	if err := register("platform.node_schedules", time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
-		var deleted int
-		err := db.Transact(ctx, func(tx *store.Tx) (err error) {
-			deleted, err = schedule.PruneNodeSchedules(ctx, tx, 24*time.Hour)
-			return err
-		})
-		return housekeeping.Result{Deleted: deleted}, err
 	}); err != nil {
 		return nil, err
 	}
@@ -122,4 +111,10 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	}
 	service := housekeeping.NewService(db, reg)
 	return service, nil
+}
+
+func (app *App) scheduleHousekeeping(service *housekeeping.Service) {
+	if service != nil && app.store.Queue != nil {
+		app.store.Queue.PeriodicJobs().Add(service.PeriodicJob())
+	}
 }

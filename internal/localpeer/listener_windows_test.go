@@ -75,9 +75,6 @@ func TestWindowsPipeRejectsUnsupportedConfiguration(t *testing.T) {
 		}
 		listener.Close()
 	}
-	if Supported {
-		t.Fatal("Windows application startup was enabled without native validation")
-	}
 }
 
 func TestWindowsPipeDACLAndExclusiveName(t *testing.T) {

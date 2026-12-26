@@ -4,11 +4,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/localpeer"
+	"github.com/gpdl49/bonnyread/internal/service"
 )
 
 func localPairingConfig() (string, []string, error) {
@@ -37,7 +39,9 @@ func localPairingConfig() (string, []string, error) {
 }
 
 func openLocalPairing(path, stateDir string, principals []string, core *app.App) (*localpeer.Endpoint, error) {
-	if path == "default" {
+	if path == "default" && runtime.GOOS == "windows" {
+		path = service.WindowsLocalEndpoint
+	} else if path == "default" {
 		state, err := filepath.EvalSymlinks(stateDir)
 		if err != nil {
 			return nil, err

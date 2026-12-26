@@ -80,3 +80,47 @@ func (state *SQLite) Close() error {
 	}
 	return errors.Join(err, state.lock.Close())
 }
+
+// Backup writes a consistent database to a new file using SQLite's live
+// snapshot facility. The source may be in WAL mode with uncheckpointed writes.
+// The snapshot is written to an empty private file in the destination
+// directory and published only when complete; an existing backup is never
+// replaced (os.ErrExist).
+func (state *SQLite) Backup(ctx context.Context, destination string) error {
+	destination, err := filepath.Abs(destination)
+	if err != nil {
+		return err
+	}
+	file, err := os.CreateTemp(filepath.Dir(destination), ".bonnyread-backup-*")
+	if err != nil {
+		return fmt.Errorf("stage SQLite backup: %w", err)
+	}
+	staging := file.Name()
+	// Windows cannot remove or rename a file this process still has open.
+	defer os.Remove(staging)
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("stage SQLite backup: %w", err)
+	}
+	if _, err := state.DB.ExecContext(ctx, "VACUUM INTO ?", staging); err != nil {
+		return fmt.Errorf("create SQLite backup: %w", err)
+	}
+	if err := syncFile(staging); err != nil {
+		return fmt.Errorf("sync SQLite backup: %w", err)
+	}
+	if err := Publish(staging, destination); err != nil {
+		return fmt.Errorf("publish SQLite backup: %w", err)
+	}
+	return nil
+}
+
+func syncFile(path string) error {
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
+}

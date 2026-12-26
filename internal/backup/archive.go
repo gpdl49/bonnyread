@@ -118,6 +118,10 @@ func packArchive(destination string, manifest Manifest, payload *os.File, passph
 	if err := archiveStaging.Sync(); err != nil {
 		return fmt.Errorf("sync backup archive: %w", err)
 	}
+	// Windows cannot rename a file this process still has open.
+	if err := archiveStaging.Close(); err != nil {
+		return fmt.Errorf("close backup archive: %w", err)
+	}
 	if err := publishAtomic(archivePath, destination); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return ErrExists
