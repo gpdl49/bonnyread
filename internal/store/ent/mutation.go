@@ -97,6 +97,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schema"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
@@ -215,6 +216,7 @@ const (
 	TypeRoleAssignment           = "RoleAssignment"
 	TypeRootFolder               = "RootFolder"
 	TypeRootFolderBootstrap      = "RootFolderBootstrap"
+	TypeSchedule                 = "Schedule"
 	TypeSearch                   = "Search"
 	TypeSeriesInfo               = "SeriesInfo"
 	TypeServer                   = "Server"
@@ -71499,6 +71501,1342 @@ func (m *RootFolderBootstrapMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *RootFolderBootstrapMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown RootFolderBootstrap edge %s", name)
+}
+
+// ScheduleMutation represents an operation that mutates the Schedule nodes in the graph.
+type ScheduleMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *string
+	job_kind               *string
+	args                   *jsontext.Value
+	appendargs             jsontext.Value
+	spec_kind              *schedule.SpecKind
+	spec                   *string
+	tz                     *string
+	jitter_pct             *int
+	addjitter_pct          *int
+	enabled                *bool
+	next_run_at_ms         *int64
+	addnext_run_at_ms      *int64
+	last_enqueued_at_ms    *int64
+	addlast_enqueued_at_ms *int64
+	last_job_id            *int64
+	addlast_job_id         *int64
+	owner_type             *string
+	owner_id               *string
+	node_id                *string
+	overlap                *schedule.Overlap
+	system                 *bool
+	overridden             *bool
+	clearedFields          map[string]struct{}
+	done                   bool
+	oldValue               func(context.Context) (*Schedule, error)
+	predicates             []predicate.Schedule
+}
+
+var _ ent.Mutation = (*ScheduleMutation)(nil)
+
+// scheduleOption allows management of the mutation configuration using functional options.
+type scheduleOption func(*ScheduleMutation)
+
+// newScheduleMutation creates new mutation for the Schedule entity.
+func newScheduleMutation(c config, op Op, opts ...scheduleOption) *ScheduleMutation {
+	m := &ScheduleMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSchedule,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withScheduleID sets the ID field of the mutation.
+func withScheduleID(id string) scheduleOption {
+	return func(m *ScheduleMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Schedule
+		)
+		m.oldValue = func(ctx context.Context) (*Schedule, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Schedule.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSchedule sets the old Schedule of the mutation.
+func withSchedule(node *Schedule) scheduleOption {
+	return func(m *ScheduleMutation) {
+		m.oldValue = func(context.Context) (*Schedule, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ScheduleMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ScheduleMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Schedule entities.
+func (m *ScheduleMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ScheduleMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ScheduleMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Schedule.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetJobKind sets the "job_kind" field.
+func (m *ScheduleMutation) SetJobKind(s string) {
+	m.job_kind = &s
+}
+
+// JobKind returns the value of the "job_kind" field in the mutation.
+func (m *ScheduleMutation) JobKind() (r string, exists bool) {
+	v := m.job_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldJobKind returns the old "job_kind" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldJobKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldJobKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldJobKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldJobKind: %w", err)
+	}
+	return oldValue.JobKind, nil
+}
+
+// ResetJobKind resets all changes to the "job_kind" field.
+func (m *ScheduleMutation) ResetJobKind() {
+	m.job_kind = nil
+}
+
+// SetArgs sets the "args" field.
+func (m *ScheduleMutation) SetArgs(j jsontext.Value) {
+	m.args = &j
+	m.appendargs = nil
+}
+
+// Args returns the value of the "args" field in the mutation.
+func (m *ScheduleMutation) Args() (r jsontext.Value, exists bool) {
+	v := m.args
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArgs returns the old "args" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldArgs(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArgs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArgs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArgs: %w", err)
+	}
+	return oldValue.Args, nil
+}
+
+// AppendArgs adds j to the "args" field.
+func (m *ScheduleMutation) AppendArgs(j jsontext.Value) {
+	m.appendargs = append(m.appendargs, j...)
+}
+
+// AppendedArgs returns the list of values that were appended to the "args" field in this mutation.
+func (m *ScheduleMutation) AppendedArgs() (jsontext.Value, bool) {
+	if len(m.appendargs) == 0 {
+		return nil, false
+	}
+	return m.appendargs, true
+}
+
+// ClearArgs clears the value of the "args" field.
+func (m *ScheduleMutation) ClearArgs() {
+	m.args = nil
+	m.appendargs = nil
+	m.clearedFields[schedule.FieldArgs] = struct{}{}
+}
+
+// ArgsCleared returns if the "args" field was cleared in this mutation.
+func (m *ScheduleMutation) ArgsCleared() bool {
+	_, ok := m.clearedFields[schedule.FieldArgs]
+	return ok
+}
+
+// ResetArgs resets all changes to the "args" field.
+func (m *ScheduleMutation) ResetArgs() {
+	m.args = nil
+	m.appendargs = nil
+	delete(m.clearedFields, schedule.FieldArgs)
+}
+
+// SetSpecKind sets the "spec_kind" field.
+func (m *ScheduleMutation) SetSpecKind(sk schedule.SpecKind) {
+	m.spec_kind = &sk
+}
+
+// SpecKind returns the value of the "spec_kind" field in the mutation.
+func (m *ScheduleMutation) SpecKind() (r schedule.SpecKind, exists bool) {
+	v := m.spec_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpecKind returns the old "spec_kind" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldSpecKind(ctx context.Context) (v schedule.SpecKind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpecKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpecKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpecKind: %w", err)
+	}
+	return oldValue.SpecKind, nil
+}
+
+// ResetSpecKind resets all changes to the "spec_kind" field.
+func (m *ScheduleMutation) ResetSpecKind() {
+	m.spec_kind = nil
+}
+
+// SetSpec sets the "spec" field.
+func (m *ScheduleMutation) SetSpec(s string) {
+	m.spec = &s
+}
+
+// Spec returns the value of the "spec" field in the mutation.
+func (m *ScheduleMutation) Spec() (r string, exists bool) {
+	v := m.spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpec returns the old "spec" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldSpec(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpec: %w", err)
+	}
+	return oldValue.Spec, nil
+}
+
+// ResetSpec resets all changes to the "spec" field.
+func (m *ScheduleMutation) ResetSpec() {
+	m.spec = nil
+}
+
+// SetTz sets the "tz" field.
+func (m *ScheduleMutation) SetTz(s string) {
+	m.tz = &s
+}
+
+// Tz returns the value of the "tz" field in the mutation.
+func (m *ScheduleMutation) Tz() (r string, exists bool) {
+	v := m.tz
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTz returns the old "tz" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldTz(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTz is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTz requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTz: %w", err)
+	}
+	return oldValue.Tz, nil
+}
+
+// ResetTz resets all changes to the "tz" field.
+func (m *ScheduleMutation) ResetTz() {
+	m.tz = nil
+}
+
+// SetJitterPct sets the "jitter_pct" field.
+func (m *ScheduleMutation) SetJitterPct(i int) {
+	m.jitter_pct = &i
+	m.addjitter_pct = nil
+}
+
+// JitterPct returns the value of the "jitter_pct" field in the mutation.
+func (m *ScheduleMutation) JitterPct() (r int, exists bool) {
+	v := m.jitter_pct
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldJitterPct returns the old "jitter_pct" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldJitterPct(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldJitterPct is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldJitterPct requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldJitterPct: %w", err)
+	}
+	return oldValue.JitterPct, nil
+}
+
+// AddJitterPct adds i to the "jitter_pct" field.
+func (m *ScheduleMutation) AddJitterPct(i int) {
+	if m.addjitter_pct != nil {
+		*m.addjitter_pct += i
+	} else {
+		m.addjitter_pct = &i
+	}
+}
+
+// AddedJitterPct returns the value that was added to the "jitter_pct" field in this mutation.
+func (m *ScheduleMutation) AddedJitterPct() (r int, exists bool) {
+	v := m.addjitter_pct
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetJitterPct resets all changes to the "jitter_pct" field.
+func (m *ScheduleMutation) ResetJitterPct() {
+	m.jitter_pct = nil
+	m.addjitter_pct = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *ScheduleMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *ScheduleMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *ScheduleMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetNextRunAtMs sets the "next_run_at_ms" field.
+func (m *ScheduleMutation) SetNextRunAtMs(i int64) {
+	m.next_run_at_ms = &i
+	m.addnext_run_at_ms = nil
+}
+
+// NextRunAtMs returns the value of the "next_run_at_ms" field in the mutation.
+func (m *ScheduleMutation) NextRunAtMs() (r int64, exists bool) {
+	v := m.next_run_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNextRunAtMs returns the old "next_run_at_ms" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldNextRunAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNextRunAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNextRunAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNextRunAtMs: %w", err)
+	}
+	return oldValue.NextRunAtMs, nil
+}
+
+// AddNextRunAtMs adds i to the "next_run_at_ms" field.
+func (m *ScheduleMutation) AddNextRunAtMs(i int64) {
+	if m.addnext_run_at_ms != nil {
+		*m.addnext_run_at_ms += i
+	} else {
+		m.addnext_run_at_ms = &i
+	}
+}
+
+// AddedNextRunAtMs returns the value that was added to the "next_run_at_ms" field in this mutation.
+func (m *ScheduleMutation) AddedNextRunAtMs() (r int64, exists bool) {
+	v := m.addnext_run_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetNextRunAtMs resets all changes to the "next_run_at_ms" field.
+func (m *ScheduleMutation) ResetNextRunAtMs() {
+	m.next_run_at_ms = nil
+	m.addnext_run_at_ms = nil
+}
+
+// SetLastEnqueuedAtMs sets the "last_enqueued_at_ms" field.
+func (m *ScheduleMutation) SetLastEnqueuedAtMs(i int64) {
+	m.last_enqueued_at_ms = &i
+	m.addlast_enqueued_at_ms = nil
+}
+
+// LastEnqueuedAtMs returns the value of the "last_enqueued_at_ms" field in the mutation.
+func (m *ScheduleMutation) LastEnqueuedAtMs() (r int64, exists bool) {
+	v := m.last_enqueued_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastEnqueuedAtMs returns the old "last_enqueued_at_ms" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldLastEnqueuedAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastEnqueuedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastEnqueuedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastEnqueuedAtMs: %w", err)
+	}
+	return oldValue.LastEnqueuedAtMs, nil
+}
+
+// AddLastEnqueuedAtMs adds i to the "last_enqueued_at_ms" field.
+func (m *ScheduleMutation) AddLastEnqueuedAtMs(i int64) {
+	if m.addlast_enqueued_at_ms != nil {
+		*m.addlast_enqueued_at_ms += i
+	} else {
+		m.addlast_enqueued_at_ms = &i
+	}
+}
+
+// AddedLastEnqueuedAtMs returns the value that was added to the "last_enqueued_at_ms" field in this mutation.
+func (m *ScheduleMutation) AddedLastEnqueuedAtMs() (r int64, exists bool) {
+	v := m.addlast_enqueued_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastEnqueuedAtMs resets all changes to the "last_enqueued_at_ms" field.
+func (m *ScheduleMutation) ResetLastEnqueuedAtMs() {
+	m.last_enqueued_at_ms = nil
+	m.addlast_enqueued_at_ms = nil
+}
+
+// SetLastJobID sets the "last_job_id" field.
+func (m *ScheduleMutation) SetLastJobID(i int64) {
+	m.last_job_id = &i
+	m.addlast_job_id = nil
+}
+
+// LastJobID returns the value of the "last_job_id" field in the mutation.
+func (m *ScheduleMutation) LastJobID() (r int64, exists bool) {
+	v := m.last_job_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastJobID returns the old "last_job_id" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldLastJobID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastJobID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastJobID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastJobID: %w", err)
+	}
+	return oldValue.LastJobID, nil
+}
+
+// AddLastJobID adds i to the "last_job_id" field.
+func (m *ScheduleMutation) AddLastJobID(i int64) {
+	if m.addlast_job_id != nil {
+		*m.addlast_job_id += i
+	} else {
+		m.addlast_job_id = &i
+	}
+}
+
+// AddedLastJobID returns the value that was added to the "last_job_id" field in this mutation.
+func (m *ScheduleMutation) AddedLastJobID() (r int64, exists bool) {
+	v := m.addlast_job_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearLastJobID clears the value of the "last_job_id" field.
+func (m *ScheduleMutation) ClearLastJobID() {
+	m.last_job_id = nil
+	m.addlast_job_id = nil
+	m.clearedFields[schedule.FieldLastJobID] = struct{}{}
+}
+
+// LastJobIDCleared returns if the "last_job_id" field was cleared in this mutation.
+func (m *ScheduleMutation) LastJobIDCleared() bool {
+	_, ok := m.clearedFields[schedule.FieldLastJobID]
+	return ok
+}
+
+// ResetLastJobID resets all changes to the "last_job_id" field.
+func (m *ScheduleMutation) ResetLastJobID() {
+	m.last_job_id = nil
+	m.addlast_job_id = nil
+	delete(m.clearedFields, schedule.FieldLastJobID)
+}
+
+// SetOwnerType sets the "owner_type" field.
+func (m *ScheduleMutation) SetOwnerType(s string) {
+	m.owner_type = &s
+}
+
+// OwnerType returns the value of the "owner_type" field in the mutation.
+func (m *ScheduleMutation) OwnerType() (r string, exists bool) {
+	v := m.owner_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerType returns the old "owner_type" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldOwnerType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerType: %w", err)
+	}
+	return oldValue.OwnerType, nil
+}
+
+// ResetOwnerType resets all changes to the "owner_type" field.
+func (m *ScheduleMutation) ResetOwnerType() {
+	m.owner_type = nil
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (m *ScheduleMutation) SetOwnerID(s string) {
+	m.owner_id = &s
+}
+
+// OwnerID returns the value of the "owner_id" field in the mutation.
+func (m *ScheduleMutation) OwnerID() (r string, exists bool) {
+	v := m.owner_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerID returns the old "owner_id" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldOwnerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerID: %w", err)
+	}
+	return oldValue.OwnerID, nil
+}
+
+// ResetOwnerID resets all changes to the "owner_id" field.
+func (m *ScheduleMutation) ResetOwnerID() {
+	m.owner_id = nil
+}
+
+// SetNodeID sets the "node_id" field.
+func (m *ScheduleMutation) SetNodeID(s string) {
+	m.node_id = &s
+}
+
+// NodeID returns the value of the "node_id" field in the mutation.
+func (m *ScheduleMutation) NodeID() (r string, exists bool) {
+	v := m.node_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNodeID returns the old "node_id" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldNodeID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNodeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNodeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNodeID: %w", err)
+	}
+	return oldValue.NodeID, nil
+}
+
+// ResetNodeID resets all changes to the "node_id" field.
+func (m *ScheduleMutation) ResetNodeID() {
+	m.node_id = nil
+}
+
+// SetOverlap sets the "overlap" field.
+func (m *ScheduleMutation) SetOverlap(s schedule.Overlap) {
+	m.overlap = &s
+}
+
+// Overlap returns the value of the "overlap" field in the mutation.
+func (m *ScheduleMutation) Overlap() (r schedule.Overlap, exists bool) {
+	v := m.overlap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOverlap returns the old "overlap" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldOverlap(ctx context.Context) (v schedule.Overlap, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOverlap is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOverlap requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOverlap: %w", err)
+	}
+	return oldValue.Overlap, nil
+}
+
+// ResetOverlap resets all changes to the "overlap" field.
+func (m *ScheduleMutation) ResetOverlap() {
+	m.overlap = nil
+}
+
+// SetSystem sets the "system" field.
+func (m *ScheduleMutation) SetSystem(b bool) {
+	m.system = &b
+}
+
+// System returns the value of the "system" field in the mutation.
+func (m *ScheduleMutation) System() (r bool, exists bool) {
+	v := m.system
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSystem returns the old "system" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldSystem(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSystem is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSystem requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSystem: %w", err)
+	}
+	return oldValue.System, nil
+}
+
+// ResetSystem resets all changes to the "system" field.
+func (m *ScheduleMutation) ResetSystem() {
+	m.system = nil
+}
+
+// SetOverridden sets the "overridden" field.
+func (m *ScheduleMutation) SetOverridden(b bool) {
+	m.overridden = &b
+}
+
+// Overridden returns the value of the "overridden" field in the mutation.
+func (m *ScheduleMutation) Overridden() (r bool, exists bool) {
+	v := m.overridden
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOverridden returns the old "overridden" field's value of the Schedule entity.
+// If the Schedule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ScheduleMutation) OldOverridden(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOverridden is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOverridden requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOverridden: %w", err)
+	}
+	return oldValue.Overridden, nil
+}
+
+// ResetOverridden resets all changes to the "overridden" field.
+func (m *ScheduleMutation) ResetOverridden() {
+	m.overridden = nil
+}
+
+// Where appends a list predicates to the ScheduleMutation builder.
+func (m *ScheduleMutation) Where(ps ...predicate.Schedule) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ScheduleMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ScheduleMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Schedule, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ScheduleMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ScheduleMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Schedule).
+func (m *ScheduleMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ScheduleMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.job_kind != nil {
+		fields = append(fields, schedule.FieldJobKind)
+	}
+	if m.args != nil {
+		fields = append(fields, schedule.FieldArgs)
+	}
+	if m.spec_kind != nil {
+		fields = append(fields, schedule.FieldSpecKind)
+	}
+	if m.spec != nil {
+		fields = append(fields, schedule.FieldSpec)
+	}
+	if m.tz != nil {
+		fields = append(fields, schedule.FieldTz)
+	}
+	if m.jitter_pct != nil {
+		fields = append(fields, schedule.FieldJitterPct)
+	}
+	if m.enabled != nil {
+		fields = append(fields, schedule.FieldEnabled)
+	}
+	if m.next_run_at_ms != nil {
+		fields = append(fields, schedule.FieldNextRunAtMs)
+	}
+	if m.last_enqueued_at_ms != nil {
+		fields = append(fields, schedule.FieldLastEnqueuedAtMs)
+	}
+	if m.last_job_id != nil {
+		fields = append(fields, schedule.FieldLastJobID)
+	}
+	if m.owner_type != nil {
+		fields = append(fields, schedule.FieldOwnerType)
+	}
+	if m.owner_id != nil {
+		fields = append(fields, schedule.FieldOwnerID)
+	}
+	if m.node_id != nil {
+		fields = append(fields, schedule.FieldNodeID)
+	}
+	if m.overlap != nil {
+		fields = append(fields, schedule.FieldOverlap)
+	}
+	if m.system != nil {
+		fields = append(fields, schedule.FieldSystem)
+	}
+	if m.overridden != nil {
+		fields = append(fields, schedule.FieldOverridden)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ScheduleMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case schedule.FieldJobKind:
+		return m.JobKind()
+	case schedule.FieldArgs:
+		return m.Args()
+	case schedule.FieldSpecKind:
+		return m.SpecKind()
+	case schedule.FieldSpec:
+		return m.Spec()
+	case schedule.FieldTz:
+		return m.Tz()
+	case schedule.FieldJitterPct:
+		return m.JitterPct()
+	case schedule.FieldEnabled:
+		return m.Enabled()
+	case schedule.FieldNextRunAtMs:
+		return m.NextRunAtMs()
+	case schedule.FieldLastEnqueuedAtMs:
+		return m.LastEnqueuedAtMs()
+	case schedule.FieldLastJobID:
+		return m.LastJobID()
+	case schedule.FieldOwnerType:
+		return m.OwnerType()
+	case schedule.FieldOwnerID:
+		return m.OwnerID()
+	case schedule.FieldNodeID:
+		return m.NodeID()
+	case schedule.FieldOverlap:
+		return m.Overlap()
+	case schedule.FieldSystem:
+		return m.System()
+	case schedule.FieldOverridden:
+		return m.Overridden()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ScheduleMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case schedule.FieldJobKind:
+		return m.OldJobKind(ctx)
+	case schedule.FieldArgs:
+		return m.OldArgs(ctx)
+	case schedule.FieldSpecKind:
+		return m.OldSpecKind(ctx)
+	case schedule.FieldSpec:
+		return m.OldSpec(ctx)
+	case schedule.FieldTz:
+		return m.OldTz(ctx)
+	case schedule.FieldJitterPct:
+		return m.OldJitterPct(ctx)
+	case schedule.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case schedule.FieldNextRunAtMs:
+		return m.OldNextRunAtMs(ctx)
+	case schedule.FieldLastEnqueuedAtMs:
+		return m.OldLastEnqueuedAtMs(ctx)
+	case schedule.FieldLastJobID:
+		return m.OldLastJobID(ctx)
+	case schedule.FieldOwnerType:
+		return m.OldOwnerType(ctx)
+	case schedule.FieldOwnerID:
+		return m.OldOwnerID(ctx)
+	case schedule.FieldNodeID:
+		return m.OldNodeID(ctx)
+	case schedule.FieldOverlap:
+		return m.OldOverlap(ctx)
+	case schedule.FieldSystem:
+		return m.OldSystem(ctx)
+	case schedule.FieldOverridden:
+		return m.OldOverridden(ctx)
+	}
+	return nil, fmt.Errorf("unknown Schedule field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ScheduleMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case schedule.FieldJobKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetJobKind(v)
+		return nil
+	case schedule.FieldArgs:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArgs(v)
+		return nil
+	case schedule.FieldSpecKind:
+		v, ok := value.(schedule.SpecKind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpecKind(v)
+		return nil
+	case schedule.FieldSpec:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpec(v)
+		return nil
+	case schedule.FieldTz:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTz(v)
+		return nil
+	case schedule.FieldJitterPct:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetJitterPct(v)
+		return nil
+	case schedule.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case schedule.FieldNextRunAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNextRunAtMs(v)
+		return nil
+	case schedule.FieldLastEnqueuedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastEnqueuedAtMs(v)
+		return nil
+	case schedule.FieldLastJobID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastJobID(v)
+		return nil
+	case schedule.FieldOwnerType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerType(v)
+		return nil
+	case schedule.FieldOwnerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerID(v)
+		return nil
+	case schedule.FieldNodeID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNodeID(v)
+		return nil
+	case schedule.FieldOverlap:
+		v, ok := value.(schedule.Overlap)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOverlap(v)
+		return nil
+	case schedule.FieldSystem:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSystem(v)
+		return nil
+	case schedule.FieldOverridden:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOverridden(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Schedule field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ScheduleMutation) AddedFields() []string {
+	var fields []string
+	if m.addjitter_pct != nil {
+		fields = append(fields, schedule.FieldJitterPct)
+	}
+	if m.addnext_run_at_ms != nil {
+		fields = append(fields, schedule.FieldNextRunAtMs)
+	}
+	if m.addlast_enqueued_at_ms != nil {
+		fields = append(fields, schedule.FieldLastEnqueuedAtMs)
+	}
+	if m.addlast_job_id != nil {
+		fields = append(fields, schedule.FieldLastJobID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ScheduleMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case schedule.FieldJitterPct:
+		return m.AddedJitterPct()
+	case schedule.FieldNextRunAtMs:
+		return m.AddedNextRunAtMs()
+	case schedule.FieldLastEnqueuedAtMs:
+		return m.AddedLastEnqueuedAtMs()
+	case schedule.FieldLastJobID:
+		return m.AddedLastJobID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ScheduleMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case schedule.FieldJitterPct:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddJitterPct(v)
+		return nil
+	case schedule.FieldNextRunAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddNextRunAtMs(v)
+		return nil
+	case schedule.FieldLastEnqueuedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastEnqueuedAtMs(v)
+		return nil
+	case schedule.FieldLastJobID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastJobID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Schedule numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ScheduleMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(schedule.FieldArgs) {
+		fields = append(fields, schedule.FieldArgs)
+	}
+	if m.FieldCleared(schedule.FieldLastJobID) {
+		fields = append(fields, schedule.FieldLastJobID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ScheduleMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ScheduleMutation) ClearField(name string) error {
+	switch name {
+	case schedule.FieldArgs:
+		m.ClearArgs()
+		return nil
+	case schedule.FieldLastJobID:
+		m.ClearLastJobID()
+		return nil
+	}
+	return fmt.Errorf("unknown Schedule nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ScheduleMutation) ResetField(name string) error {
+	switch name {
+	case schedule.FieldJobKind:
+		m.ResetJobKind()
+		return nil
+	case schedule.FieldArgs:
+		m.ResetArgs()
+		return nil
+	case schedule.FieldSpecKind:
+		m.ResetSpecKind()
+		return nil
+	case schedule.FieldSpec:
+		m.ResetSpec()
+		return nil
+	case schedule.FieldTz:
+		m.ResetTz()
+		return nil
+	case schedule.FieldJitterPct:
+		m.ResetJitterPct()
+		return nil
+	case schedule.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case schedule.FieldNextRunAtMs:
+		m.ResetNextRunAtMs()
+		return nil
+	case schedule.FieldLastEnqueuedAtMs:
+		m.ResetLastEnqueuedAtMs()
+		return nil
+	case schedule.FieldLastJobID:
+		m.ResetLastJobID()
+		return nil
+	case schedule.FieldOwnerType:
+		m.ResetOwnerType()
+		return nil
+	case schedule.FieldOwnerID:
+		m.ResetOwnerID()
+		return nil
+	case schedule.FieldNodeID:
+		m.ResetNodeID()
+		return nil
+	case schedule.FieldOverlap:
+		m.ResetOverlap()
+		return nil
+	case schedule.FieldSystem:
+		m.ResetSystem()
+		return nil
+	case schedule.FieldOverridden:
+		m.ResetOverridden()
+		return nil
+	}
+	return fmt.Errorf("unknown Schedule field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ScheduleMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ScheduleMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ScheduleMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ScheduleMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ScheduleMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ScheduleMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ScheduleMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown Schedule unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ScheduleMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown Schedule edge %s", name)
 }
 
 // SearchMutation represents an operation that mutates the Search nodes in the graph.

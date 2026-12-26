@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"hash/fnv"
 	"strconv"
 	"time"
 
@@ -18,7 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexerschedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
@@ -83,14 +81,6 @@ func indexerPendingUnique() river.UniqueOpts {
 	}}
 }
 
-func nextIndexerPoll(row *ent.Indexer, now time.Time) time.Time {
-	hash := fnv.New32a()
-	_, _ = hash.Write([]byte(row.ID))
-	interval := time.Duration(row.RssIntervalMinutes) * time.Minute
-	jitter := time.Duration(hash.Sum32()%201) * interval / 1000
-	return now.Add(interval + jitter)
-}
-
 type indexerDispatchWorker struct {
 	river.WorkerDefaults[indexerDispatchArgs]
 	app *App
@@ -102,21 +92,9 @@ func (w *indexerDispatchWorker) Work(ctx context.Context, job *river.Job[indexer
 		return err
 	}
 	return store.Complete(ctx, w.app.store, fence, job, func(tx *store.Tx) error {
+		// RSS polls come from the platform scheduler (rss:indexer:<id>);
+		// this job only expires indexer records.
 		now := time.Now().UTC()
-		rows, err := tx.Catalog.IndexerSchedule.Query().Where(indexerschedule.NextAtLTE(now)).
-			Order(ent.Asc(indexerschedule.FieldNextAt)).Limit(500).WithIndexer().All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, schedule := range rows {
-			if _, err := w.app.store.Queue.InsertTx(ctx, tx.SQL, indexerRSSArgs{ID: schedule.IndexerID},
-				&river.InsertOpts{UniqueOpts: indexerPendingUnique()}); err != nil {
-				return err
-			}
-			if err := schedule.Update().SetNextAt(nextIndexerPoll(schedule.Edges.Indexer, now)).Exec(ctx); err != nil {
-				return err
-			}
-		}
 		if _, err := tx.Catalog.IndexerDiscoveredRelease.Delete().Where(
 			indexerdiscoveredrelease.DiscoveredAtLT(now.Add(-14 * 24 * time.Hour))).Exec(ctx); err != nil {
 			return err

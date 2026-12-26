@@ -72,11 +72,15 @@ type cssPseudo struct {
 
 // compileCSS parses selector into the supported subset. It reports false for
 // anything outside the subset, including the empty selector.
-func compileCSS(selector string) (cssSelector, bool) {
+func compileCSS(selector string) (cssSelector, bool) { return compileSelectorCSS(selector, false) }
+
+// compileSelectorCSS is compileCSS for an HTML or an XML document. XML element
+// and attribute names are case-sensitive.
+func compileSelectorCSS(selector string, xml bool) (cssSelector, bool) {
 	if len(selector) > maxSelectorBytes || !utf8.ValidString(selector) || strings.ContainsAny(selector, "{}") {
 		return nil, false
 	}
-	p := &cssParser{s: selector}
+	p := &cssParser{s: selector, xml: xml}
 	result, ok := p.list(false)
 	return result, ok && p.eof()
 }
@@ -84,8 +88,16 @@ func compileCSS(selector string) (cssSelector, bool) {
 type cssParser struct {
 	s      string
 	i      int
-	depth  int // open :not and :has arguments
-	hasArg int // open :has arguments
+	depth  int  // open :not and :has arguments
+	hasArg int  // open :has arguments
+	xml    bool // keep the case of names
+}
+
+func (p *cssParser) foldName(name string) string {
+	if p.xml {
+		return name
+	}
+	return strings.ToLower(name)
 }
 
 func (p *cssParser) eof() bool { return p.i >= len(p.s) }
@@ -170,7 +182,7 @@ func (p *cssParser) compound() (cssCompound, bool) {
 	var c cssCompound
 	start := p.i
 	if !p.take('*') {
-		c.tag = strings.ToLower(p.ident())
+		c.tag = p.foldName(p.ident())
 	}
 	for {
 		switch p.peek() {
@@ -274,7 +286,7 @@ func (p *cssParser) escape() (rune, bool) {
 
 func (p *cssParser) attr() (cssAttr, bool) {
 	p.space()
-	a := cssAttr{name: strings.ToLower(p.ident())}
+	a := cssAttr{name: p.foldName(p.ident())}
 	if a.name == "" {
 		return a, false
 	}

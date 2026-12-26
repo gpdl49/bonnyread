@@ -328,7 +328,7 @@ func TestPortedRejects(t *testing.T) {
 	}
 	s := newSite(t, func(w http.ResponseWriter, _ *http.Request) { page(w, resultPage) })
 	for name, def := range map[string]*Definition{
-		"xml":      definition(t, plainCaps, strings.Replace(plainSearch, "- path: browse\n", "- path: browse\n      response: {type: xml}\n", 1)),
+		"response": definition(t, plainCaps, strings.Replace(plainSearch, "- path: browse\n", "- path: browse\n      response: {type: csv}\n", 1)),
 		"selector": definition(t, plainCaps, strings.Replace(plainSearch, "selector: a.name", "selector: a:hover", 1)),
 		"method":   definition(t, plainCaps, plainSearch, "login:\n  method: oauth"),
 	} {
