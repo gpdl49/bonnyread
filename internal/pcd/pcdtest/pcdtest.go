@@ -130,6 +130,28 @@ CREATE TABLE bx_delay_profile_seconds (
     torrent_delay_s INTEGER,
     ddl_delay_s INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE bx_condition_patterns (
+    custom_format_name VARCHAR(100) NOT NULL,
+    condition_name VARCHAR(100) NOT NULL,
+    regular_expression_name VARCHAR(100) NOT NULL REFERENCES regular_expressions(name) ON UPDATE CASCADE,
+    PRIMARY KEY (custom_format_name, condition_name),
+    FOREIGN KEY (custom_format_name, condition_name) REFERENCES custom_format_conditions(custom_format_name, name) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE TABLE bx_condition_ranges (
+    custom_format_name VARCHAR(100) NOT NULL,
+    condition_name VARCHAR(100) NOT NULL,
+    min_value INTEGER NULL,
+    max_value INTEGER NULL,
+    PRIMARY KEY (custom_format_name, condition_name),
+    FOREIGN KEY (custom_format_name, condition_name) REFERENCES custom_format_conditions(custom_format_name, name) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE TABLE bx_condition_values (
+    custom_format_name VARCHAR(100) NOT NULL,
+    condition_name VARCHAR(100) NOT NULL,
+    value VARCHAR(200) NOT NULL,
+    PRIMARY KEY (custom_format_name, condition_name, value),
+    FOREIGN KEY (custom_format_name, condition_name) REFERENCES custom_format_conditions(custom_format_name, name) ON DELETE CASCADE ON UPDATE CASCADE
+);
 CREATE TABLE bx_autograb_rules (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name VARCHAR(100) UNIQUE NOT NULL,

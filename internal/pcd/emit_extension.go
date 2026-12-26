@@ -7,10 +7,12 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
+	"github.com/gpdl49/bonnyread/internal/profiles/pcdcodec"
 )
 
-// Delay settings the upstream schema cannot express are written to the
-// extension schema's bx_ tables, and only when the target declares it
+// Announce conditions and delay settings the upstream schema cannot express
+// are written to the extension schema's bx_ tables, and only when the target
+// declares it
 // (PRF-068, PRF-069, PRF-071). Statements are emitted only for values the
 // docs hold, so an op never names a table it has no use for.
 
@@ -23,6 +25,13 @@ func needsExtension(what string) error {
 func NeedsExtension(changes []EmitChange) bool {
 	return slices.ContainsFunc(changes, func(c EmitChange) bool {
 		switch c.Kind {
+		case merge.AggregateCustomFormat:
+			for key, v := range keyed(c.After, "conditions") {
+				if c.Before["conditions["+key+"]"] != v && pcdcodec.Announce(conditionType(v)) != pcdcodec.NotAnnounce {
+					return true
+				}
+			}
+			return false
 		case merge.AggregateQualityProfile:
 			return decodeValue(c.After["delay_profile"]) != nil
 		case merge.AggregateDelayProfile:
@@ -30,6 +39,66 @@ func NeedsExtension(changes []EmitChange) bool {
 		}
 		return false
 	})
+}
+
+func conditionType(v merge.Value) string {
+	c, _ := decodeValue(v).(map[string]any)
+	typ, _ := c["type"].(string)
+	return typ
+}
+
+var announceTables = map[pcdcodec.ConditionShape]string{
+	pcdcodec.AnnouncePattern: "bx_condition_patterns",
+	pcdcodec.AnnounceRange:   "bx_condition_ranges",
+	pcdcodec.AnnounceValues:  "bx_condition_values",
+}
+
+// announcePayload writes the bx_ rows of one announce condition. Its
+// custom_format_conditions row is already written.
+func (e *emitter) announcePayload(format, name, typ string, c map[string]any) ([]string, error) {
+	if !e.extension {
+		return nil, needsExtension("a " + typ + " condition")
+	}
+	shape := pcdcodec.Announce(typ)
+	insert := func(columns string, values ...string) string {
+		return fmt.Sprintf("INSERT INTO %s (custom_format_name, condition_name, %s) VALUES (%s, %s, %s);",
+			announceTables[shape], columns, lit(format), lit(name), strings.Join(values, ", "))
+	}
+	switch shape {
+	case pcdcodec.AnnouncePattern:
+		regex, err := e.ref(c["regex"], "condition "+name)
+		if err != nil {
+			return nil, err
+		}
+		return []string{insert("regular_expression_name", lit(regex))}, nil
+	case pcdcodec.AnnounceRange:
+		return []string{insert("min_value, max_value", lit(c["min"]), lit(c["max"]))}, nil
+	case pcdcodec.AnnounceValues:
+		values, _ := c["values"].([]any)
+		var out []string
+		for _, v := range values {
+			value, ok := v.(string)
+			if !ok {
+				return nil, fmt.Errorf("%w: condition %q has a value that is not text", ErrNotPublishable, name)
+			}
+			out = append(out, insert("value", lit(value)))
+		}
+		if len(out) == 0 {
+			return nil, fmt.Errorf("%w: condition %q has no value", ErrNotPublishable, name)
+		}
+		return out, nil
+	}
+	return nil, nil
+}
+
+// dropPayload deletes the bx_ rows of a removed or replaced condition,
+// whatever the delete action of the extension schema's foreign keys.
+func (e *emitter) dropPayload(format, name string, v merge.Value) []string {
+	table := announceTables[pcdcodec.Announce(conditionType(v))]
+	if !e.extension || table == "" {
+		return nil
+	}
+	return []string{fmt.Sprintf("DELETE FROM %s WHERE custom_format_name = %s AND condition_name = %s;", table, lit(format), lit(name))}
 }
 
 // delayLink writes a change of a quality profile's delay_profile.
@@ -128,6 +197,11 @@ func (e *emitter) dropExtension(kind merge.Aggregate, before map[string]merge.Va
 		out = append(out, fmt.Sprintf("DELETE FROM %s WHERE %s = %s;", table, column, lit(docText(before, nil, "name"))))
 	}
 	switch kind {
+	case merge.AggregateCustomFormat:
+		conditions := keyed(before, "conditions")
+		for _, key := range slices.Sorted(maps.Keys(conditions)) {
+			out = append(out, e.dropPayload(docText(before, nil, "name"), key, conditions[key])...)
+		}
 	case merge.AggregateQualityProfile:
 		if decodeValue(before["delay_profile"]) != nil {
 			drop("bx_quality_profile_delay_profiles", "quality_profile_name")

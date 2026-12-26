@@ -431,6 +431,10 @@ func (e *emitter) condition(format, name string, v merge.Value) ([]string, error
 		out = append(out, fmt.Sprintf("INSERT INTO condition_years (custom_format_name, condition_name, min_year, max_year) VALUES (%s, %s, %s, %s);",
 			lit(format), lit(name), lit(c["min"]), lit(c["max"])))
 	default:
+		if pcdcodec.Announce(typ) != pcdcodec.NotAnnounce {
+			stmts, err := e.announcePayload(format, name, typ, c)
+			return append(out, stmts...), err
+		}
 		table, ok := enumConditions[typ]
 		if !ok {
 			return nil, fmt.Errorf("%w: condition %q has type %q", ErrNotPublishable, name, typ)
@@ -602,6 +606,7 @@ func (e *emitter) update(kind merge.Aggregate, name string, before, after map[st
 				continue
 			}
 			if !b[key].IsAbsent() {
+				out = append(out, e.dropPayload(name, key, b[key])...)
 				out = append(out, fmt.Sprintf("DELETE FROM custom_format_conditions WHERE custom_format_name = %s AND name = %s;", lit(name), lit(key)))
 			}
 			if !a[key].IsAbsent() {

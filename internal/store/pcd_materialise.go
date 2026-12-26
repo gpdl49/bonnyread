@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -399,17 +400,48 @@ func (m *materialiser) conditions(e *pcdEffective) []pcdCondition {
 			c.payload.Values = []string{value}
 			c.payload.Except, _ = doc["except"].(bool)
 		case "size", "year":
-			if v, ok := doc["min"].(float64); ok {
-				c.payload.Min = &v
-			}
-			if v, ok := doc["max"].(float64); ok {
-				c.payload.Max = &v
-			}
+			c.payload.Min, c.payload.Max = bounds(doc)
 			if c.payload.Min == nil && c.payload.Max == nil {
 				usable = false
 			}
 		default:
-			usable = false
+			switch pcdcodec.Announce(c.typ) {
+			case pcdcodec.AnnouncePattern:
+				pattern, ok := m.pattern(doc["regex"])
+				if !ok {
+					usable = false
+					break
+				}
+				c.payload.Patterns = []string{pattern}
+			case pcdcodec.AnnounceRange:
+				lo, hi := bounds(doc)
+				if lo == nil && hi == nil || lo != nil && hi != nil && *lo > *hi {
+					usable = false
+					break
+				}
+				c.payload.Min, c.payload.Max = lo, hi
+			case pcdcodec.AnnounceValues:
+				payload, ok := announceValues(c.typ, doc["values"])
+				if !ok {
+					usable = false
+					break
+				}
+				// Evaluation knows an indexer by tag or local id, not by
+				// definition id (PRF-070). The values are alternatives, so
+				// dropping some would change what the condition means.
+				if c.typ == "indexer" && slices.ContainsFunc(payload.Values, func(v string) bool {
+					return !strings.HasPrefix(v, pcdcodec.IndexerTagPrefix)
+				}) {
+					e.problem("indexer_not_portable", path, "only indexer tags can be evaluated; the condition never matches")
+					c.negate, c.payload = false, neverPayload(c.typ)
+					out = append(out, c)
+					continue
+				}
+				c.payload = payload
+			case pcdcodec.AnnounceFlag:
+			default:
+				usable = false
+			}
 		}
 		if !usable {
 			// PRF-025: an unusable condition never matches, whatever its
@@ -432,15 +464,53 @@ func knownConditionType(typ string) bool {
 		"indexer_flag", "language", "size", "year":
 		return true
 	}
-	return false
+	// A scene condition has no parameter that could be made unmatchable.
+	shape := pcdcodec.Announce(typ)
+	return shape != pcdcodec.NotAnnounce && shape != pcdcodec.AnnounceFlag
+}
+
+func bounds(doc map[string]any) (lo, hi *float64) {
+	if v, ok := doc["min"].(float64); ok {
+		lo = &v
+	}
+	if v, ok := doc["max"].(float64); ok {
+		hi = &v
+	}
+	return lo, hi
+}
+
+// announceValues maps the values of an announce condition to what the engine
+// reads: enumerated values and indexer scopes as they are, category and
+// tracker tags, which the engine matches by pattern, as whole-value patterns.
+func announceValues(typ string, raw any) (model.ConditionPayload, bool) {
+	list, _ := raw.([]any)
+	var values []string
+	for _, item := range list {
+		value, ok := item.(string)
+		if !ok || !pcdcodec.AnnounceValueKnown(typ, value) {
+			return model.ConditionPayload{}, false
+		}
+		values = append(values, value)
+	}
+	if len(values) == 0 {
+		return model.ConditionPayload{}, false
+	}
+	if typ == "category" || typ == "tracker_tags" {
+		for i, value := range values {
+			values[i] = "^(?:" + regexp.QuoteMeta(value) + ")$"
+		}
+		return model.ConditionPayload{Patterns: values}, true
+	}
+	return model.ConditionPayload{Values: values}, true
 }
 
 func neverPayload(typ string) model.ConditionPayload {
 	switch typ {
-	case "size", "year":
+	case "size", "year", "freeleech_percent", "seeders", "leechers", "age":
 		lo, hi := neverBound, neverBound
 		return model.ConditionPayload{Min: &lo, Max: &hi}
-	case "source", "resolution", "quality_modifier", "release_type", "indexer_flag", "language":
+	case "source", "resolution", "quality_modifier", "release_type", "indexer_flag", "language",
+		"announce_type", "origin", "protocol", "indexer":
 		return model.ConditionPayload{Values: []string{neverValue}}
 	}
 	return model.ConditionPayload{Patterns: []string{neverPattern}}

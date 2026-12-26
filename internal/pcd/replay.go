@@ -338,6 +338,7 @@ var knownTables = map[string]bool{
 	"test_entities": true, "test_releases": true, "sqlite_sequence": true,
 	"bx_quality_profile_delay_profiles": true, "bx_delay_profile_tags": true,
 	"bx_delay_profile_slots": true, "bx_delay_profile_seconds": true,
+	"bx_condition_patterns": true, "bx_condition_ranges": true, "bx_condition_values": true,
 }
 
 func (s *Scratch) unknownTables(ctx context.Context) error {
