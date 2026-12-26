@@ -350,6 +350,9 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error) {
 		writeProblem(w, ctx, *problem, fields)
 		return
 	}
+	// The client sees only internal_error; the cause goes to the log.
+	id, _ := ctx.Value(requestIDKey).(string)
+	slog.ErrorContext(ctx, "HTTP API internal error", "request_id", id, "error", err)
 	writeProblem(w, ctx, Problem{Status: 500, Code: "internal_error", Detail: "The request could not be completed."}, nil)
 }
 

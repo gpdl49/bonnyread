@@ -114,7 +114,9 @@ jobs:
           case "$RUNNER_OS" in
             Linux) sudo journalctl -u bonnyread --no-pager | tail -100 || true ;;
             macOS) sudo ls -l /var/log/bonnyread.err.log /var/log/bonnyread.out.log || true
-                   sudo tail -100 /var/log/bonnyread.err.log /var/log/bonnyread.out.log || true ;;
+                   sudo tail -100 /var/log/bonnyread.err.log /var/log/bonnyread.out.log || true
+                   # Why launchd did not start the daemon, if it did not.
+                   sudo log show --last 10m --style compact --predicate 'process == "launchd" AND eventMessage CONTAINS[c] "bonnyread"' | tail -60 || true ;;
             Windows) tail -100 /c/ProgramData/bonnyread/logs/* 2>/dev/null || true ;;
           esac
 
