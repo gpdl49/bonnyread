@@ -21,7 +21,9 @@ func (PcdDatabase) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("name").NotEmpty().Unique(),
 		field.String("short_name").NotEmpty().Unique(),
-		field.Enum("kind").Values("git", "local", "bundled").Immutable(),
+		// A bundled database converts in place to git on its first successful
+		// fetch (PRF-015); no other change of kind is made.
+		field.Enum("kind").Values("git", "local", "bundled"),
 		field.Enum("conflict_strategy").Values("override", "align", "ask").Default("override"),
 		field.Bool("writable").Default(false),
 		field.String("pinned_commit").NotEmpty().Optional().Nillable(),

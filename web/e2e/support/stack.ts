@@ -220,6 +220,8 @@ export class Stack {
     this.env = {
       ...clean,
       BONNYREAD_STATE_DIR: this.dirs.state,
+      // The suite seeds its own profile databases (support/pcd.ts).
+      BONNYREAD_PROFILE_DEFAULTS: 'false',
       BONNYREAD_DOWNLOAD_DIR: this.dirs.downloads,
       BONNYREAD_LIBRARY_DIR: this.dirs.library,
       ...(tvMonitoring ? { BONNYREAD_TV_LIBRARY_DIR: this.dirs.tvLibrary } : {}),

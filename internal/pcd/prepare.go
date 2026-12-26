@@ -89,6 +89,34 @@ func PrepareSnapshot(ctx context.Context, snap Snapshot, token string, cache Dep
 	if err != nil {
 		return nil, err
 	}
+	return prepareTree(ctx, snap, manifest, dep, depFiles, previous)
+}
+
+// PrepareOffline decodes a tree whose schema dependency is supplied, without
+// any network access: the bundled snapshot on first boot (PRF-015). The
+// supplied schema tag must satisfy the manifest's dependency range.
+func PrepareOffline(ctx context.Context, snap Snapshot, schemaTag, schemaCommit string, schema map[string][]byte, previous []model.PcdAppliedOp) (*Prepared, error) {
+	raw, ok := snap.Files["pcd.json"]
+	if !ok {
+		return nil, &PrepareError{Stage: StageManifest, Blocked: true, Err: fmt.Errorf("%w: the tree has no pcd.json", ErrIncompatible)}
+	}
+	manifest, err := ParseManifest(raw)
+	if err != nil {
+		return nil, &PrepareError{Stage: StageManifest, Blocked: true, Err: err}
+	}
+	dep, err := manifest.Check()
+	if err != nil {
+		return nil, &PrepareError{Stage: StageManifest, Blocked: true, Err: err}
+	}
+	if _, _, err := ResolveTag(dep.Spec, map[string]string{"refs/tags/" + schemaTag: schemaCommit}); err != nil {
+		return nil, &PrepareError{Stage: StageManifest, Blocked: true,
+			Err: fmt.Errorf("%w: schema %s does not satisfy %q", ErrIncompatible, schemaTag, dep.Spec)}
+	}
+	dep.Tag, dep.Commit = schemaTag, schemaCommit
+	return prepareTree(ctx, snap, manifest, dep, schema, previous)
+}
+
+func prepareTree(ctx context.Context, snap Snapshot, manifest Manifest, dep Dependency, depFiles map[string][]byte, previous []model.PcdAppliedOp) (*Prepared, error) {
 	p := &Prepared{Commit: snap.Commit, Files: snap.Files, Manifest: manifest, Dependency: dep, DependencyFiles: depFiles}
 
 	var schemaOps, ownOps []OpFile

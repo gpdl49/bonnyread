@@ -50,6 +50,7 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 		{Name: auditPruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: loginThrottlePruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: pcdScheduleArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
+		{Name: pcdDefaultsArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
@@ -91,6 +92,11 @@ func (app *App) systemSchedules() []schedule.Def {
 		interval("system:login_throttle.prune", loginThrottlePruneArgs{}.Kind(), nil, time.Hour, false),
 		interval("system:pcd.schedule", pcdScheduleArgs{}.Kind(), nil, time.Minute, true),
 	}
+	// Seeding the default profile databases is idempotent; the daily run
+	// only matters when a first boot's seed failed (PRF-014).
+	seed := interval("system:pcd.defaults", pcdDefaultsArgs{}.Kind(), nil, 24*time.Hour, true)
+	seed.Disabled = !app.profileDefaults
+	defs = append(defs, seed)
 	if app.backups != nil {
 		// PostgreSQL physical backups are operator-managed.
 		def := backupScheduleDef(app.backups.interval)

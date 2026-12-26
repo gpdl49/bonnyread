@@ -64,6 +64,20 @@ func (_u *PcdDatabaseUpdate) SetNillableShortName(v *string) *PcdDatabaseUpdate 
 	return _u
 }
 
+// SetKind sets the "kind" field.
+func (_u *PcdDatabaseUpdate) SetKind(v pcddatabase.Kind) *PcdDatabaseUpdate {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *PcdDatabaseUpdate) SetNillableKind(v *pcddatabase.Kind) *PcdDatabaseUpdate {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
 // SetConflictStrategy sets the "conflict_strategy" field.
 func (_u *PcdDatabaseUpdate) SetConflictStrategy(v pcddatabase.ConflictStrategy) *PcdDatabaseUpdate {
 	_u.mutation.SetConflictStrategy(v)
@@ -414,6 +428,11 @@ func (_u *PcdDatabaseUpdate) check() error {
 			return &ValidationError{Name: "short_name", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.short_name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Kind(); ok {
+		if err := pcddatabase.KindValidator(v); err != nil {
+			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.kind": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ConflictStrategy(); ok {
 		if err := pcddatabase.ConflictStrategyValidator(v); err != nil {
 			return &ValidationError{Name: "conflict_strategy", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.conflict_strategy": %w`, err)}
@@ -467,6 +486,9 @@ func (_u *PcdDatabaseUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.ShortName(); ok {
 		_spec.SetField(pcddatabase.FieldShortName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(pcddatabase.FieldKind, field.TypeEnum, value)
 	}
 	if value, ok := _u.mutation.ConflictStrategy(); ok {
 		_spec.SetField(pcddatabase.FieldConflictStrategy, field.TypeEnum, value)
@@ -607,6 +629,20 @@ func (_u *PcdDatabaseUpdateOne) SetShortName(v string) *PcdDatabaseUpdateOne {
 func (_u *PcdDatabaseUpdateOne) SetNillableShortName(v *string) *PcdDatabaseUpdateOne {
 	if v != nil {
 		_u.SetShortName(*v)
+	}
+	return _u
+}
+
+// SetKind sets the "kind" field.
+func (_u *PcdDatabaseUpdateOne) SetKind(v pcddatabase.Kind) *PcdDatabaseUpdateOne {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *PcdDatabaseUpdateOne) SetNillableKind(v *pcddatabase.Kind) *PcdDatabaseUpdateOne {
+	if v != nil {
+		_u.SetKind(*v)
 	}
 	return _u
 }
@@ -974,6 +1010,11 @@ func (_u *PcdDatabaseUpdateOne) check() error {
 			return &ValidationError{Name: "short_name", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.short_name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Kind(); ok {
+		if err := pcddatabase.KindValidator(v); err != nil {
+			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.kind": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ConflictStrategy(); ok {
 		if err := pcddatabase.ConflictStrategyValidator(v); err != nil {
 			return &ValidationError{Name: "conflict_strategy", err: fmt.Errorf(`ent: validator failed for field "PcdDatabase.conflict_strategy": %w`, err)}
@@ -1044,6 +1085,9 @@ func (_u *PcdDatabaseUpdateOne) sqlSave(ctx context.Context) (_node *PcdDatabase
 	}
 	if value, ok := _u.mutation.ShortName(); ok {
 		_spec.SetField(pcddatabase.FieldShortName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(pcddatabase.FieldKind, field.TypeEnum, value)
 	}
 	if value, ok := _u.mutation.ConflictStrategy(); ok {
 		_spec.SetField(pcddatabase.FieldConflictStrategy, field.TypeEnum, value)

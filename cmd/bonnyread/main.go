@@ -169,6 +169,14 @@ func run(ctx context.Context, args []string) error {
 			return errors.New("READINESS_DRAIN must be a non-negative duration")
 		}
 	}
+	config.ProfileDatabaseDefaults = true
+	if value := os.Getenv("BONNYREAD_PROFILE_DEFAULTS"); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return errors.New("BONNYREAD_PROFILE_DEFAULTS must be true or false")
+		}
+		config.ProfileDatabaseDefaults = enabled
+	}
 	if value := os.Getenv("ALLOW_SCRIPTS"); value != "" {
 		allow, err := strconv.ParseBool(value)
 		if err != nil {
