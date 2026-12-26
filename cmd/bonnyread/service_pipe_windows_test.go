@@ -6,20 +6,10 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"testing"
 	"time"
 
 	"golang.org/x/sys/windows"
 )
-
-func currentUserSID(t *testing.T) string {
-	t.Helper()
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return user.User.Sid.String()
-}
 
 // localEndpointGet sends one HTTP/1.1 request over a named pipe.
 func localEndpointGet(pipe, path string) (int, string, error) {

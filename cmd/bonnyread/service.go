@@ -15,7 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/service"
 )
 
-const serviceUsage = `usage: bonnyread service install [--scope system|user] [--data DIR] [--user ACCOUNT] [--grant-pairing USER]... [--env KEY=VALUE]...
+const serviceUsage = `usage: bonnyread service install [--scope system|user] [--data DIR] [--user ACCOUNT] [--grant-pairing USER|current-user]... [--env KEY=VALUE]...
        bonnyread service uninstall|start|stop|status [--scope system|user]`
 
 type listFlag []string
@@ -66,7 +66,19 @@ func runServiceCommand(ctx context.Context, args []string, stdout io.Writer) err
 		options.Executable = executable
 		options.Scope = service.Scope(*scope)
 		for _, grant := range grants {
-			options.GrantPairing = append(options.GrantPairing, strings.Split(grant, ",")...)
+			for _, principal := range strings.Split(grant, ",") {
+				if principal == "current-user" {
+					// The installing user's SID (DEP-031, 11-api F1).
+					if principal, err = service.CurrentUserPrincipal(); err != nil {
+						return err
+					}
+					if principal == "" {
+						fmt.Fprintln(stdout, "Running as SYSTEM: no user to grant local pairing; set up the Owner with `bonnyread setup-url`")
+						continue
+					}
+				}
+				options.GrantPairing = append(options.GrantPairing, principal)
+			}
 		}
 		options.Env = env
 		plan, err := service.NewPlan(platform, options)
