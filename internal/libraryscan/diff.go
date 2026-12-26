@@ -21,6 +21,9 @@ type Known struct {
 	Key            string
 	Missing        bool
 	MissingSinceMs int64
+	// EpisodeIDs are the episode items a TV file is linked to. ItemID is
+	// then the file's TitleSlot.
+	EpisodeIDs []int64
 }
 
 // KnownExtra is a catalogued ExtraFile of a Known file.
@@ -59,9 +62,14 @@ type Input struct {
 	// ReservedVideoPaths belong to canonical files outside the legacy catalog.
 	ReservedVideoPaths map[string]bool
 	Movies             []Movie
-	Listing            Listing
-	NowMs              int64
-	Grace              time.Duration
+	// TV selects TV matching: new videos are matched to the episodes of
+	// the Series whose folder holds them (IMP-079 item 3) instead of to
+	// Movies.
+	TV      bool
+	Series  []Series
+	Listing Listing
+	NowMs   int64
+	Grace   time.Duration
 }
 
 // Update records a present file's current size, mtime and key. Quiet
@@ -85,13 +93,15 @@ type Move struct {
 	Key     string
 }
 
-// Link is a new file auto-accepted for a movie (IMP-079 item 3).
+// Link is a new file auto-accepted for a movie or for TV episodes
+// (IMP-079 item 3). For TV, ItemID is the series' TitleSlot.
 type Link struct {
-	ItemID  int64
-	Path    string
-	Size    int64
-	MtimeNs int64
-	Key     string
+	ItemID   int64
+	Path     string
+	Size     int64
+	MtimeNs  int64
+	Key      string
+	Episodes []TVLinkEpisode
 }
 
 type UnmappedReason string
@@ -270,7 +280,11 @@ func Reconcile(in Input) Result {
 
 	if in.Mode != ModeLight {
 		out.ReplaceUnmapped = true
-		reconcileNew(&in, &out, listed, byPath, claimed)
+		if in.TV {
+			reconcileNewTV(&in, &out, byPath, claimed)
+		} else {
+			reconcileNew(&in, &out, listed, byPath, claimed)
+		}
 		reconcileExtras(&in, &out, listed)
 	}
 	out.Counts.Moved = len(out.Moves)

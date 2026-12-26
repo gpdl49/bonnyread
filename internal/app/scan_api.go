@@ -29,18 +29,21 @@ var (
 	_ health.Check        = libraryScanCheck{}
 )
 
-// ScanRootFolder queues a rescan of a movie root (06-import.md §18). The
-// caller needs library:execute:import on the root's library groups.
+// ScanRootFolder queues a rescan of a movie or TV root (06-import.md §18).
+// The caller needs library:execute:import on the root's library groups.
 func (app *App) ScanRootFolder(ctx context.Context, rootID string, mode gen.LibraryScanRequestMode) (gen.LibraryScanAccepted, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
 	app.rootMu.RLock()
 	defer app.rootMu.RUnlock()
-	root, err := getMovieRoot(ctx, app.store.Catalog, rootID)
+	root, err := scanRoots(app.store.Catalog).Where(rootfolder.IDEQ(rootID)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return gen.LibraryScanAccepted{}, problem(404, "not_found", "Movie or TV root folder not found.")
+	}
 	if err != nil {
 		return gen.LibraryScanAccepted{}, err
 	}
-	target, err := rootTarget(ctx, app.store.Catalog, root.ID)
+	target, err := scanRootTarget(ctx, app.store.Catalog, root)
 	if err != nil {
 		return gen.LibraryScanAccepted{}, err
 	}
@@ -66,18 +69,35 @@ func (app *App) ScanRootFolder(ctx context.Context, rootID string, mode gen.Libr
 	return accepted, nil
 }
 
-// visibleRoots returns the movie roots whose rows are in the caller's
-// library:read scope (IAM-064), ordered by path.
+// scanRootTarget is the scope target of a scanned root: the movie or TV
+// kind and the root's library groups.
+func scanRootTarget(ctx context.Context, client *ent.Client, root *ent.RootFolder) (httpapi.Target, error) {
+	target, err := rootTarget(ctx, client, root.ID)
+	if root.MediaKind == rootfolder.MediaKindTv {
+		target.Kind = httpapi.KindTV
+	}
+	return target, err
+}
+
+// visibleRoots returns the movie and TV roots whose rows are in the
+// caller's library:read scope for their kind (IAM-064), ordered by path.
 func (app *App) visibleRoots(ctx context.Context) ([]*ent.RootFolder, error) {
-	all, roots, err := rootsInScope(ctx, app.store.Catalog, httpapi.ScopeFilter(requestPrincipal(ctx), "library:read"))
+	scope := httpapi.ScopeFilter(requestPrincipal(ctx), "library:read")
+	roots, err := scanRoots(app.store.Catalog).Order(ent.Asc(rootfolder.FieldPath), ent.Asc(rootfolder.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	query := movieRoots(app.store.Catalog).Order(ent.Asc(rootfolder.FieldPath))
-	if !all {
-		query = query.Where(rootfolder.IDIn(roots...))
+	visible := make([]*ent.RootFolder, 0, len(roots))
+	for _, root := range roots {
+		target, err := scanRootTarget(ctx, app.store.Catalog, root)
+		if err != nil {
+			return nil, err
+		}
+		if all, _ := scope.LibraryGroups(target.Kind); all || scope.Contains(target) {
+			visible = append(visible, root)
+		}
 	}
-	return query.All(ctx)
+	return visible, nil
 }
 
 func scanTime(ms *int64) *time.Time {
@@ -100,7 +120,8 @@ func (app *App) ListLibraryScans(ctx context.Context) (gen.LibraryScanList, erro
 		return result, err
 	}
 	for _, root := range roots {
-		body := gen.LibraryScanResource{RootId: root.ID, Path: root.Path, ReadOnly: root.ReadOnly, Status: gen.ScanIdle,
+		kind := gen.LibraryMediaKind(root.MediaKind)
+		body := gen.LibraryScanResource{RootId: root.ID, Path: root.Path, MediaKind: &kind, ReadOnly: root.ReadOnly, Status: gen.ScanIdle,
 			Watch: true, IntervalSeconds: 12 * 60 * 60}
 		row, err := app.store.Catalog.LibraryScan.Get(ctx, root.ID)
 		switch {
@@ -126,7 +147,7 @@ func (app *App) ListLibraryScans(ctx context.Context) (gen.LibraryScanList, erro
 			}
 		}
 		if body.MissingFiles, err = app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID),
-			catalogfile.StateEQ(catalogfile.StateMissing), store.IsMovieFile()).Count(ctx); err != nil {
+			catalogfile.StateEQ(catalogfile.StateMissing), catalogfile.HasLinks()).Count(ctx); err != nil {
 			return result, err
 		}
 		if body.UnmappedFiles, err = app.store.Catalog.UnmappedFile.Query().Where(unmappedfile.RootIDEQ(root.ID)).Count(ctx); err != nil {
@@ -191,15 +212,22 @@ func (app *App) ListMissingFiles(ctx context.Context, rootID string) (gen.Missin
 	for _, m := range movies {
 		byID[m.ID] = m
 	}
+	movie := gen.LibraryMediaKindMovie
 	for _, file := range files {
 		since := file.MissingSince.UTC()
 		item := gen.MissingFile{Id: strconv.FormatInt(file.ID, 10), RootId: file.RootFolderID, Path: file.Path, ItemId: strconv.FormatInt(file.ItemID, 10),
-			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace)}
+			SizeBytes: file.SizeBytes, MissingSince: since, DeleteAfter: since.Add(scanGrace), MediaKind: &movie}
 		if m := byID[file.ItemID]; m != nil {
 			item.Title, item.Year = m.Title, m.Year
 		}
 		result.Files = append(result.Files, item)
 	}
+	tvFiles, err := app.missingTVFiles(ctx, roots)
+	if err != nil {
+		return result, err
+	}
+	result.Files = append(result.Files, tvFiles...)
+	slices.SortStableFunc(result.Files, func(a, b gen.MissingFile) int { return a.MissingSince.Compare(b.MissingSince) })
 	return result, nil
 }
 
@@ -245,7 +273,9 @@ func (app *App) ListUnmappedFiles(ctx context.Context, rootID string) (gen.Unmap
 // scope covers the event's root (IAM-064).
 func (app *App) scanEventVisible(ctx context.Context, principal httpapi.Principal, event httpapi.Event) (bool, error) {
 	scope := httpapi.ScopeFilter(principal, "library:read")
-	if all, _ := scope.LibraryGroups(httpapi.KindMovie); all {
+	allMovies, _ := scope.LibraryGroups(httpapi.KindMovie)
+	allTV, _ := scope.LibraryGroups(httpapi.KindTV)
+	if allMovies && allTV {
 		return true, nil
 	}
 	var body struct {
@@ -254,8 +284,21 @@ func (app *App) scanEventVisible(ctx context.Context, principal httpapi.Principa
 	if err := json.Unmarshal(event.Data, &body); err != nil || body.RootID == "" {
 		return false, nil
 	}
-	target, err := rootTarget(ctx, app.store.Catalog, body.RootID)
-	return err == nil && scope.Contains(target), err
+	root, err := app.store.Catalog.RootFolder.Get(ctx, body.RootID)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	target, err := scanRootTarget(ctx, app.store.Catalog, root)
+	if err != nil {
+		return false, err
+	}
+	if all, _ := scope.LibraryGroups(target.Kind); all {
+		return true, nil
+	}
+	return scope.Contains(target), nil
 }
 
 // libraryScanCheck raises library.root_empty while a root's last scan saw

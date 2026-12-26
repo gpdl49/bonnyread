@@ -98,6 +98,7 @@
           <div class="record-top">
             <strong class="file-path">{root.path}</strong>
             <span class="pill" data-tone={statusTone(root.status)}>{statusLabels[root.status]}</span>
+            {#if root.mediaKind === 'tv'}<span class="pill">TV</span>{/if}
             {#if root.readOnly}<span class="pill">Read-only</span>{/if}
           </div>
           <dl class="facts">
@@ -117,7 +118,7 @@
                   {busy === root.rootId ? 'Queuing…' : active(root) ? 'Scanning…' : 'Rescan'}
                 </button>
               {/if}
-              {#if configurable}
+              {#if configurable && root.mediaKind !== 'tv'}
                 <RootScanSettings rootId={root.rootId} path={root.path} disabled={busy !== ''}
                   onreport={(message) => { notice = message.notice ?? ''; error = message.error ?? ''; }}
                   onsaved={async () => { await refresh(); watch(); }} />
@@ -128,7 +129,7 @@
       {/each}
     </ul>
   {:else if loaded}
-    <p class="empty">No movie root folders in your libraries.</p>
+    <p class="empty">No movie or TV root folders in your libraries.</p>
   {:else if !error}
     <p class="empty" role="status">Loading scan status…</p>
   {/if}
@@ -139,7 +140,7 @@
       {#each missing as file (file.id)}
         <li class="record">
           <strong class="file-path">{file.path}</strong>
-          <p class="detail">{file.title} ({file.year}) · missing since {time(file.missingSince)} · removed from the catalog after {time(file.deleteAfter)} unless it reappears</p>
+          <p class="detail">{file.title}{file.year ? ` (${file.year})` : ''}{file.episodes ? ` · ${file.episodes}` : ''} · missing since {time(file.missingSince)} · removed from the catalog after {time(file.deleteAfter)} unless it reappears</p>
         </li>
       {/each}
     </ul>

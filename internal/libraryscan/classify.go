@@ -1,4 +1,4 @@
-// Package libraryscan lists movie root folders and reconciles what is on disk
+// Package libraryscan lists movie and TV root folders and reconciles what is on disk
 // with the catalog (06-import.md §18): new, changed, moved and missing files,
 // extras (§15) and unmapped files. It never writes to, moves or deletes a
 // file in a root. The watcher (watch.go) only schedules scans; scans are the

@@ -91,7 +91,9 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 		probeErr = nil
 		f.must(f.app.runScan(ctx, light))
 		f.must(f.app.runScan(ctx, light))
-		if rows := catalog.Subtitle.Query().AllX(ctx); len(rows) != 1 || rows[0].ID != external.ID || probes != 4 {
+		// The changed file is also probed once to re-derive its quality
+		// (IMP-079 item 2), so three subtitle probes and one quality probe.
+		if rows := catalog.Subtitle.Query().AllX(ctx); len(rows) != 1 || rows[0].ID != external.ID || probes != 5 {
 			t.Fatalf("empty rescan after failure: %d probes, %+v", probes, rows)
 		}
 
