@@ -178,7 +178,7 @@ The first public release requires every gate below, regardless of phase.
 1. the fresh Cardigann engine and runtime-fetched definitions approach (D5b), including reproducing the v11 schema whose filter names and semantics were authored in Jackett (GPL-2.0-only);
 2. fetched definitions and PCD data stored in the user's database and therefore in the user's backups (open-issues A2);
 3. runtime fetching from the unlicensed Prowlarr/Indexers repository;
-4. community anime and scene datasets with unverified licences (Fribb, Anime-Lists and similar), fetched at runtime and never embedded;
+4. community anime and scene datasets with unverified licences (Fribb, Anime-Lists and similar), fetched at runtime and never embedded (MET-029). As of 2026-12-26 Fribb/anime-lists carries an ODbL-1.0 LICENSE file and Anime-Lists/anime-lists has none; the community scene-mapping repository does not exist yet;
 5. licensing of third-party WASM plug-ins loaded in-process (combined-work question) and what the plug-in index may host;
 6. AcoustID non-commercial application keys under AGPL-3.0 distribution;
 7. Hardcover's clause on commercial use of user-owned data.

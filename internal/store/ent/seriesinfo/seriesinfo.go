@@ -100,6 +100,7 @@ type SuggestedSeriesTypeOrigin string
 // SuggestedSeriesTypeOrigin values.
 const (
 	SuggestedSeriesTypeOriginDailyHeuristic SuggestedSeriesTypeOrigin = "daily_heuristic"
+	SuggestedSeriesTypeOriginDailyList      SuggestedSeriesTypeOrigin = "daily_list"
 )
 
 func (ssto SuggestedSeriesTypeOrigin) String() string {
@@ -109,7 +110,7 @@ func (ssto SuggestedSeriesTypeOrigin) String() string {
 // SuggestedSeriesTypeOriginValidator is a validator for the "suggested_series_type_origin" field enum values. It is called by the builders before save.
 func SuggestedSeriesTypeOriginValidator(ssto SuggestedSeriesTypeOrigin) error {
 	switch ssto {
-	case SuggestedSeriesTypeOriginDailyHeuristic:
+	case SuggestedSeriesTypeOriginDailyHeuristic, SuggestedSeriesTypeOriginDailyList:
 		return nil
 	default:
 		return fmt.Errorf("seriesinfo: invalid enum value for suggested_series_type_origin field: %q", ssto)

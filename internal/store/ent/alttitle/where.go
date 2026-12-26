@@ -95,6 +95,11 @@ func ItemID(v int64) predicate.AltTitle {
 	return predicate.AltTitle(sql.FieldEQ(FieldItemID, v))
 }
 
+// SceneMappingID applies equality check predicate on the "scene_mapping_id" field. It's identical to SceneMappingIDEQ.
+func SceneMappingID(v int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldEQ(FieldSceneMappingID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.AltTitle {
 	return predicate.AltTitle(sql.FieldEQ(FieldCreatedAt, v))
@@ -528,6 +533,56 @@ func ItemIDIsNil() predicate.AltTitle {
 // ItemIDNotNil applies the NotNil predicate on the "item_id" field.
 func ItemIDNotNil() predicate.AltTitle {
 	return predicate.AltTitle(sql.FieldNotNull(FieldItemID))
+}
+
+// SceneMappingIDEQ applies the EQ predicate on the "scene_mapping_id" field.
+func SceneMappingIDEQ(v int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldEQ(FieldSceneMappingID, v))
+}
+
+// SceneMappingIDNEQ applies the NEQ predicate on the "scene_mapping_id" field.
+func SceneMappingIDNEQ(v int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldNEQ(FieldSceneMappingID, v))
+}
+
+// SceneMappingIDIn applies the In predicate on the "scene_mapping_id" field.
+func SceneMappingIDIn(vs ...int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldIn(FieldSceneMappingID, vs...))
+}
+
+// SceneMappingIDNotIn applies the NotIn predicate on the "scene_mapping_id" field.
+func SceneMappingIDNotIn(vs ...int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldNotIn(FieldSceneMappingID, vs...))
+}
+
+// SceneMappingIDGT applies the GT predicate on the "scene_mapping_id" field.
+func SceneMappingIDGT(v int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldGT(FieldSceneMappingID, v))
+}
+
+// SceneMappingIDGTE applies the GTE predicate on the "scene_mapping_id" field.
+func SceneMappingIDGTE(v int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldGTE(FieldSceneMappingID, v))
+}
+
+// SceneMappingIDLT applies the LT predicate on the "scene_mapping_id" field.
+func SceneMappingIDLT(v int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldLT(FieldSceneMappingID, v))
+}
+
+// SceneMappingIDLTE applies the LTE predicate on the "scene_mapping_id" field.
+func SceneMappingIDLTE(v int64) predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldLTE(FieldSceneMappingID, v))
+}
+
+// SceneMappingIDIsNil applies the IsNil predicate on the "scene_mapping_id" field.
+func SceneMappingIDIsNil() predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldIsNull(FieldSceneMappingID))
+}
+
+// SceneMappingIDNotNil applies the NotNil predicate on the "scene_mapping_id" field.
+func SceneMappingIDNotNil() predicate.AltTitle {
+	return predicate.AltTitle(sql.FieldNotNull(FieldSceneMappingID))
 }
 
 // HasEntity applies the HasEdge predicate on the "entity" edge.

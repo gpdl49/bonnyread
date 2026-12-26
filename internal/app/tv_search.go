@@ -229,6 +229,10 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if _, criteria.Aliases, err = tvSceneTitles(ctx, catalog, series.Edges.Entity.ID, criteria.Season); err != nil {
+		return err
+	}
+	criteria.Aliases = criteria.Aliases[:min(len(criteria.Aliases), maxSearchAliases)]
 	indexers, err := catalog.Indexer.Query().Where(indexer.DriverEQ(indexer.DriverNewznab), indexer.EnableInteractiveSearchEQ(true)).
 		WithState().All(ctx)
 	if err != nil {
@@ -362,8 +366,12 @@ func loadTVSearchEvaluation(ctx context.Context, catalog *ent.Client, slot *ent.
 	if err != nil {
 		return nil, err
 	}
+	aliases, _, err := tvSceneTitles(ctx, catalog, valueOf(slot.Edges.TitleSlot.Edges.Title.EntityID), episode.Season)
+	if err != nil {
+		return nil, err
+	}
 	target := evaluate.Target{
-		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, Season: episode.Season, Episode: episode.Episode,
+		Episode: &evaluate.EpisodeTarget{SeriesTitle: episode.Title, Aliases: aliases, Season: episode.Season, Episode: episode.Episode,
 			Daily: episode.Daily, AirDate: episode.AirDate},
 		Monitored: slot.Monitored, RuntimeMinutes: valueOf(slot.Edges.Item.RuntimeMin),
 	}

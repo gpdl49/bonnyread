@@ -17,6 +17,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
@@ -74,6 +75,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/localosidentity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginchallenge"
 	"github.com/gpdl49/bonnyread/internal/store/ent/loginthrottle"
+	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
 	"github.com/gpdl49/bonnyread/internal/store/ent/mediaserver"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatadoc"
 	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
@@ -108,6 +110,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolderbootstrap"
+	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
 	"github.com/gpdl49/bonnyread/internal/store/ent/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
@@ -146,6 +149,8 @@ type Client struct {
 	APIKey *APIKeyClient
 	// AltTitle is the client for interacting with the AltTitle builders.
 	AltTitle *AltTitleClient
+	// AnimeIDMap is the client for interacting with the AnimeIDMap builders.
+	AnimeIDMap *AnimeIDMapClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
 	// BackupSettings is the client for interacting with the BackupSettings builders.
@@ -258,6 +263,8 @@ type Client struct {
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
 	LoginThrottle *LoginThrottleClient
+	// MappingDataset is the client for interacting with the MappingDataset builders.
+	MappingDataset *MappingDatasetClient
 	// MediaServer is the client for interacting with the MediaServer builders.
 	MediaServer *MediaServerClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
@@ -326,6 +333,8 @@ type Client struct {
 	RootFolder *RootFolderClient
 	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
 	RootFolderBootstrap *RootFolderBootstrapClient
+	// SceneMapping is the client for interacting with the SceneMapping builders.
+	SceneMapping *SceneMappingClient
 	// Schedule is the client for interacting with the Schedule builders.
 	Schedule *ScheduleClient
 	// Search is the client for interacting with the Search builders.
@@ -389,6 +398,7 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIKey = NewAPIKeyClient(c.config)
 	c.AltTitle = NewAltTitleClient(c.config)
+	c.AnimeIDMap = NewAnimeIDMapClient(c.config)
 	c.AuditEvent = NewAuditEventClient(c.config)
 	c.BackupSettings = NewBackupSettingsClient(c.config)
 	c.BlackholeState = NewBlackholeStateClient(c.config)
@@ -445,6 +455,7 @@ func (c *Client) init() {
 	c.LocalOSIdentity = NewLocalOSIdentityClient(c.config)
 	c.LoginChallenge = NewLoginChallengeClient(c.config)
 	c.LoginThrottle = NewLoginThrottleClient(c.config)
+	c.MappingDataset = NewMappingDatasetClient(c.config)
 	c.MediaServer = NewMediaServerClient(c.config)
 	c.MetadataDoc = NewMetadataDocClient(c.config)
 	c.MetadataRefresh = NewMetadataRefreshClient(c.config)
@@ -479,6 +490,7 @@ func (c *Client) init() {
 	c.RoleAssignment = NewRoleAssignmentClient(c.config)
 	c.RootFolder = NewRootFolderClient(c.config)
 	c.RootFolderBootstrap = NewRootFolderBootstrapClient(c.config)
+	c.SceneMapping = NewSceneMappingClient(c.config)
 	c.Schedule = NewScheduleClient(c.config)
 	c.Search = NewSearchClient(c.config)
 	c.SeriesInfo = NewSeriesInfoClient(c.config)
@@ -598,6 +610,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:                   cfg,
 		APIKey:                   NewAPIKeyClient(cfg),
 		AltTitle:                 NewAltTitleClient(cfg),
+		AnimeIDMap:               NewAnimeIDMapClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
 		BackupSettings:           NewBackupSettingsClient(cfg),
 		BlackholeState:           NewBlackholeStateClient(cfg),
@@ -654,6 +667,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
+		MappingDataset:           NewMappingDatasetClient(cfg),
 		MediaServer:              NewMediaServerClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
@@ -688,6 +702,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		RoleAssignment:           NewRoleAssignmentClient(cfg),
 		RootFolder:               NewRootFolderClient(cfg),
 		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
+		SceneMapping:             NewSceneMappingClient(cfg),
 		Schedule:                 NewScheduleClient(cfg),
 		Search:                   NewSearchClient(cfg),
 		SeriesInfo:               NewSeriesInfoClient(cfg),
@@ -734,6 +749,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:                   cfg,
 		APIKey:                   NewAPIKeyClient(cfg),
 		AltTitle:                 NewAltTitleClient(cfg),
+		AnimeIDMap:               NewAnimeIDMapClient(cfg),
 		AuditEvent:               NewAuditEventClient(cfg),
 		BackupSettings:           NewBackupSettingsClient(cfg),
 		BlackholeState:           NewBlackholeStateClient(cfg),
@@ -790,6 +806,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		LocalOSIdentity:          NewLocalOSIdentityClient(cfg),
 		LoginChallenge:           NewLoginChallengeClient(cfg),
 		LoginThrottle:            NewLoginThrottleClient(cfg),
+		MappingDataset:           NewMappingDatasetClient(cfg),
 		MediaServer:              NewMediaServerClient(cfg),
 		MetadataDoc:              NewMetadataDocClient(cfg),
 		MetadataRefresh:          NewMetadataRefreshClient(cfg),
@@ -824,6 +841,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		RoleAssignment:           NewRoleAssignmentClient(cfg),
 		RootFolder:               NewRootFolderClient(cfg),
 		RootFolderBootstrap:      NewRootFolderBootstrapClient(cfg),
+		SceneMapping:             NewSceneMappingClient(cfg),
 		Schedule:                 NewScheduleClient(cfg),
 		Search:                   NewSearchClient(cfg),
 		SeriesInfo:               NewSeriesInfoClient(cfg),
@@ -878,19 +896,20 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.BackupSettings, c.BlackholeState,
-		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra,
-		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
-		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.DownloadTarget,
-		c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
-		c.Event, c.Exclusion, c.ExternalID, c.Follow, c.ForwardAuthSettings,
-		c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity,
-		c.IdentitySettings, c.ImportList, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSearch, c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope,
-		c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaServer, c.MetadataDoc,
+		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BackupSettings,
+		c.BlackholeState, c.Blocklist, c.CatalogExtraFile, c.CatalogFile,
+		c.CatalogFileExtra, c.CatalogFileLink, c.Credential, c.CustomFormat,
+		c.CustomFormatCondition, c.Definition, c.DefinitionFeed, c.DefinitionSet,
+		c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
+		c.DownloadPathMapping, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID,
+		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
+		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
+		c.ImportList, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch,
+		c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope, c.IrcChannel,
+		c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MetadataDoc,
 		c.MetadataRefresh, c.NamingScheme, c.Node, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
@@ -898,11 +917,12 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
 		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
 		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -912,19 +932,20 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.AltTitle, c.AuditEvent, c.BackupSettings, c.BlackholeState,
-		c.Blocklist, c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra,
-		c.CatalogFileLink, c.Credential, c.CustomFormat, c.CustomFormatCondition,
-		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
-		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.DownloadTarget,
-		c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
-		c.Event, c.Exclusion, c.ExternalID, c.Follow, c.ForwardAuthSettings,
-		c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity,
-		c.IdentitySettings, c.ImportList, c.Indexer, c.IndexerDiscoveredRelease,
-		c.IndexerSearch, c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope,
-		c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
-		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
-		c.LoginChallenge, c.LoginThrottle, c.MediaServer, c.MetadataDoc,
+		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BackupSettings,
+		c.BlackholeState, c.Blocklist, c.CatalogExtraFile, c.CatalogFile,
+		c.CatalogFileExtra, c.CatalogFileLink, c.Credential, c.CustomFormat,
+		c.CustomFormatCondition, c.Definition, c.DefinitionFeed, c.DefinitionSet,
+		c.DelayProfile, c.DelaySlot, c.DeviceCredential, c.Download,
+		c.DownloadPathMapping, c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity,
+		c.EpisodeInfo, c.EvaluationSettings, c.Event, c.Exclusion, c.ExternalID,
+		c.Follow, c.ForwardAuthSettings, c.GrabDecision, c.GrabSlot,
+		c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
+		c.ImportList, c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch,
+		c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope, c.IrcChannel,
+		c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember, c.LibraryGroup,
+		c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity, c.LoginChallenge,
+		c.LoginThrottle, c.MappingDataset, c.MediaServer, c.MetadataDoc,
 		c.MetadataRefresh, c.NamingScheme, c.Node, c.NotificationDelivery,
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
@@ -932,11 +953,12 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
 		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
 		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
-		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
-		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
-		c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
-		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
-		c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SeriesInfo,
+		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
+		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
+		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
+		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
+		c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -949,6 +971,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.APIKey.mutate(ctx, m)
 	case *AltTitleMutation:
 		return c.AltTitle.mutate(ctx, m)
+	case *AnimeIDMapMutation:
+		return c.AnimeIDMap.mutate(ctx, m)
 	case *AuditEventMutation:
 		return c.AuditEvent.mutate(ctx, m)
 	case *BackupSettingsMutation:
@@ -1061,6 +1085,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LoginChallenge.mutate(ctx, m)
 	case *LoginThrottleMutation:
 		return c.LoginThrottle.mutate(ctx, m)
+	case *MappingDatasetMutation:
+		return c.MappingDataset.mutate(ctx, m)
 	case *MediaServerMutation:
 		return c.MediaServer.mutate(ctx, m)
 	case *MetadataDocMutation:
@@ -1129,6 +1155,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.RootFolder.mutate(ctx, m)
 	case *RootFolderBootstrapMutation:
 		return c.RootFolderBootstrap.mutate(ctx, m)
+	case *SceneMappingMutation:
+		return c.SceneMapping.mutate(ctx, m)
 	case *ScheduleMutation:
 		return c.Schedule.mutate(ctx, m)
 	case *SearchMutation:
@@ -1479,6 +1507,155 @@ func (c *AltTitleClient) mutate(ctx context.Context, m *AltTitleMutation) (Value
 		return (&AltTitleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AltTitle mutation op: %q", m.Op())
+	}
+}
+
+// AnimeIDMapClient is a client for the AnimeIDMap schema.
+type AnimeIDMapClient struct {
+	config
+}
+
+// NewAnimeIDMapClient returns a client for the AnimeIDMap from the given config.
+func NewAnimeIDMapClient(c config) *AnimeIDMapClient {
+	return &AnimeIDMapClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `animeidmap.Hooks(f(g(h())))`.
+func (c *AnimeIDMapClient) Use(hooks ...Hook) {
+	c.hooks.AnimeIDMap = append(c.hooks.AnimeIDMap, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `animeidmap.Intercept(f(g(h())))`.
+func (c *AnimeIDMapClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AnimeIDMap = append(c.inters.AnimeIDMap, interceptors...)
+}
+
+// Create returns a builder for creating a AnimeIDMap entity.
+func (c *AnimeIDMapClient) Create() *AnimeIDMapCreate {
+	mutation := newAnimeIDMapMutation(c.config, OpCreate)
+	return &AnimeIDMapCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AnimeIDMap entities.
+func (c *AnimeIDMapClient) CreateBulk(builders ...*AnimeIDMapCreate) *AnimeIDMapCreateBulk {
+	return &AnimeIDMapCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AnimeIDMapClient) MapCreateBulk(slice any, setFunc func(*AnimeIDMapCreate, int)) *AnimeIDMapCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AnimeIDMapCreateBulk{err: fmt.Errorf("calling to AnimeIDMapClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AnimeIDMapCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AnimeIDMapCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AnimeIDMap.
+func (c *AnimeIDMapClient) Update() *AnimeIDMapUpdate {
+	mutation := newAnimeIDMapMutation(c.config, OpUpdate)
+	return &AnimeIDMapUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AnimeIDMapClient) UpdateOne(_m *AnimeIDMap) *AnimeIDMapUpdateOne {
+	mutation := newAnimeIDMapMutation(c.config, OpUpdateOne, withAnimeIDMap(_m))
+	return &AnimeIDMapUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AnimeIDMapClient) UpdateOneID(id int64) *AnimeIDMapUpdateOne {
+	mutation := newAnimeIDMapMutation(c.config, OpUpdateOne, withAnimeIDMapID(id))
+	return &AnimeIDMapUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AnimeIDMap.
+func (c *AnimeIDMapClient) Delete() *AnimeIDMapDelete {
+	mutation := newAnimeIDMapMutation(c.config, OpDelete)
+	return &AnimeIDMapDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AnimeIDMapClient) DeleteOne(_m *AnimeIDMap) *AnimeIDMapDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AnimeIDMapClient) DeleteOneID(id int64) *AnimeIDMapDeleteOne {
+	builder := c.Delete().Where(animeidmap.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AnimeIDMapDeleteOne{builder}
+}
+
+// Query returns a query builder for AnimeIDMap.
+func (c *AnimeIDMapClient) Query() *AnimeIDMapQuery {
+	return &AnimeIDMapQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAnimeIDMap},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AnimeIDMap entity by its id.
+func (c *AnimeIDMapClient) Get(ctx context.Context, id int64) (*AnimeIDMap, error) {
+	return c.Query().Where(animeidmap.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AnimeIDMapClient) GetX(ctx context.Context, id int64) *AnimeIDMap {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDataset queries the dataset edge of a AnimeIDMap.
+func (c *AnimeIDMapClient) QueryDataset(_m *AnimeIDMap) *MappingDatasetQuery {
+	query := (&MappingDatasetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(animeidmap.Table, animeidmap.FieldID, id),
+			sqlgraph.To(mappingdataset.Table, mappingdataset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, animeidmap.DatasetTable, animeidmap.DatasetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AnimeIDMapClient) Hooks() []Hook {
+	return c.hooks.AnimeIDMap
+}
+
+// Interceptors returns the client interceptors.
+func (c *AnimeIDMapClient) Interceptors() []Interceptor {
+	return c.inters.AnimeIDMap
+}
+
+func (c *AnimeIDMapClient) mutate(ctx context.Context, m *AnimeIDMapMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AnimeIDMapCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AnimeIDMapUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AnimeIDMapUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AnimeIDMapDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AnimeIDMap mutation op: %q", m.Op())
 	}
 }
 
@@ -9954,6 +10131,139 @@ func (c *LoginThrottleClient) mutate(ctx context.Context, m *LoginThrottleMutati
 	}
 }
 
+// MappingDatasetClient is a client for the MappingDataset schema.
+type MappingDatasetClient struct {
+	config
+}
+
+// NewMappingDatasetClient returns a client for the MappingDataset from the given config.
+func NewMappingDatasetClient(c config) *MappingDatasetClient {
+	return &MappingDatasetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mappingdataset.Hooks(f(g(h())))`.
+func (c *MappingDatasetClient) Use(hooks ...Hook) {
+	c.hooks.MappingDataset = append(c.hooks.MappingDataset, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mappingdataset.Intercept(f(g(h())))`.
+func (c *MappingDatasetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MappingDataset = append(c.inters.MappingDataset, interceptors...)
+}
+
+// Create returns a builder for creating a MappingDataset entity.
+func (c *MappingDatasetClient) Create() *MappingDatasetCreate {
+	mutation := newMappingDatasetMutation(c.config, OpCreate)
+	return &MappingDatasetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MappingDataset entities.
+func (c *MappingDatasetClient) CreateBulk(builders ...*MappingDatasetCreate) *MappingDatasetCreateBulk {
+	return &MappingDatasetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MappingDatasetClient) MapCreateBulk(slice any, setFunc func(*MappingDatasetCreate, int)) *MappingDatasetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MappingDatasetCreateBulk{err: fmt.Errorf("calling to MappingDatasetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MappingDatasetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MappingDatasetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MappingDataset.
+func (c *MappingDatasetClient) Update() *MappingDatasetUpdate {
+	mutation := newMappingDatasetMutation(c.config, OpUpdate)
+	return &MappingDatasetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MappingDatasetClient) UpdateOne(_m *MappingDataset) *MappingDatasetUpdateOne {
+	mutation := newMappingDatasetMutation(c.config, OpUpdateOne, withMappingDataset(_m))
+	return &MappingDatasetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MappingDatasetClient) UpdateOneID(id string) *MappingDatasetUpdateOne {
+	mutation := newMappingDatasetMutation(c.config, OpUpdateOne, withMappingDatasetID(id))
+	return &MappingDatasetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MappingDataset.
+func (c *MappingDatasetClient) Delete() *MappingDatasetDelete {
+	mutation := newMappingDatasetMutation(c.config, OpDelete)
+	return &MappingDatasetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MappingDatasetClient) DeleteOne(_m *MappingDataset) *MappingDatasetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MappingDatasetClient) DeleteOneID(id string) *MappingDatasetDeleteOne {
+	builder := c.Delete().Where(mappingdataset.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MappingDatasetDeleteOne{builder}
+}
+
+// Query returns a query builder for MappingDataset.
+func (c *MappingDatasetClient) Query() *MappingDatasetQuery {
+	return &MappingDatasetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMappingDataset},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MappingDataset entity by its id.
+func (c *MappingDatasetClient) Get(ctx context.Context, id string) (*MappingDataset, error) {
+	return c.Query().Where(mappingdataset.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MappingDatasetClient) GetX(ctx context.Context, id string) *MappingDataset {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MappingDatasetClient) Hooks() []Hook {
+	return c.hooks.MappingDataset
+}
+
+// Interceptors returns the client interceptors.
+func (c *MappingDatasetClient) Interceptors() []Interceptor {
+	return c.inters.MappingDataset
+}
+
+func (c *MappingDatasetClient) mutate(ctx context.Context, m *MappingDatasetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MappingDatasetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MappingDatasetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MappingDatasetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MappingDatasetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MappingDataset mutation op: %q", m.Op())
+	}
+}
+
 // MediaServerClient is a client for the MediaServer schema.
 type MediaServerClient struct {
 	config
@@ -14860,6 +15170,155 @@ func (c *RootFolderBootstrapClient) mutate(ctx context.Context, m *RootFolderBoo
 	}
 }
 
+// SceneMappingClient is a client for the SceneMapping schema.
+type SceneMappingClient struct {
+	config
+}
+
+// NewSceneMappingClient returns a client for the SceneMapping from the given config.
+func NewSceneMappingClient(c config) *SceneMappingClient {
+	return &SceneMappingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `scenemapping.Hooks(f(g(h())))`.
+func (c *SceneMappingClient) Use(hooks ...Hook) {
+	c.hooks.SceneMapping = append(c.hooks.SceneMapping, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `scenemapping.Intercept(f(g(h())))`.
+func (c *SceneMappingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SceneMapping = append(c.inters.SceneMapping, interceptors...)
+}
+
+// Create returns a builder for creating a SceneMapping entity.
+func (c *SceneMappingClient) Create() *SceneMappingCreate {
+	mutation := newSceneMappingMutation(c.config, OpCreate)
+	return &SceneMappingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SceneMapping entities.
+func (c *SceneMappingClient) CreateBulk(builders ...*SceneMappingCreate) *SceneMappingCreateBulk {
+	return &SceneMappingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SceneMappingClient) MapCreateBulk(slice any, setFunc func(*SceneMappingCreate, int)) *SceneMappingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SceneMappingCreateBulk{err: fmt.Errorf("calling to SceneMappingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SceneMappingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SceneMappingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SceneMapping.
+func (c *SceneMappingClient) Update() *SceneMappingUpdate {
+	mutation := newSceneMappingMutation(c.config, OpUpdate)
+	return &SceneMappingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SceneMappingClient) UpdateOne(_m *SceneMapping) *SceneMappingUpdateOne {
+	mutation := newSceneMappingMutation(c.config, OpUpdateOne, withSceneMapping(_m))
+	return &SceneMappingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SceneMappingClient) UpdateOneID(id int64) *SceneMappingUpdateOne {
+	mutation := newSceneMappingMutation(c.config, OpUpdateOne, withSceneMappingID(id))
+	return &SceneMappingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SceneMapping.
+func (c *SceneMappingClient) Delete() *SceneMappingDelete {
+	mutation := newSceneMappingMutation(c.config, OpDelete)
+	return &SceneMappingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SceneMappingClient) DeleteOne(_m *SceneMapping) *SceneMappingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SceneMappingClient) DeleteOneID(id int64) *SceneMappingDeleteOne {
+	builder := c.Delete().Where(scenemapping.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SceneMappingDeleteOne{builder}
+}
+
+// Query returns a query builder for SceneMapping.
+func (c *SceneMappingClient) Query() *SceneMappingQuery {
+	return &SceneMappingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSceneMapping},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SceneMapping entity by its id.
+func (c *SceneMappingClient) Get(ctx context.Context, id int64) (*SceneMapping, error) {
+	return c.Query().Where(scenemapping.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SceneMappingClient) GetX(ctx context.Context, id int64) *SceneMapping {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDataset queries the dataset edge of a SceneMapping.
+func (c *SceneMappingClient) QueryDataset(_m *SceneMapping) *MappingDatasetQuery {
+	query := (&MappingDatasetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scenemapping.Table, scenemapping.FieldID, id),
+			sqlgraph.To(mappingdataset.Table, mappingdataset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, scenemapping.DatasetTable, scenemapping.DatasetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SceneMappingClient) Hooks() []Hook {
+	return c.hooks.SceneMapping
+}
+
+// Interceptors returns the client interceptors.
+func (c *SceneMappingClient) Interceptors() []Interceptor {
+	return c.inters.SceneMapping
+}
+
+func (c *SceneMappingClient) mutate(ctx context.Context, m *SceneMappingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SceneMappingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SceneMappingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SceneMappingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SceneMappingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SceneMapping mutation op: %q", m.Op())
+	}
+}
+
 // ScheduleClient is a client for the Schedule schema.
 type ScheduleClient struct {
 	config
@@ -18620,52 +19079,53 @@ func (c *WatcherNodeClient) mutate(ctx context.Context, m *WatcherNodeMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
-		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
-		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
-		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
-		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
-		Event, Exclusion, ExternalID, Follow, ForwardAuthSettings, GrabDecision,
-		GrabSlot, GroupMappingRule, HealthIssue, Identity, IdentitySettings,
-		ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch, IndexerSession,
-		IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork, Item, ItemSlot,
-		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
-		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
-		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
-		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		UserRequest, WatcherNode []ent.Hook
+		APIKey, AltTitle, AnimeIDMap, AuditEvent, BackupSettings, BlackholeState,
+		Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink,
+		Credential, CustomFormat, CustomFormatCondition, Definition, DefinitionFeed,
+		DefinitionSet, DelayProfile, DelaySlot, DeviceCredential, Download,
+		DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo,
+		EvaluationSettings, Event, Exclusion, ExternalID, Follow, ForwardAuthSettings,
+		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
+		IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch,
+		IndexerSession, IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork,
+		Item, ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember,
+		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MappingDataset,
+		MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
+		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
-		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
-		CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink, Credential,
-		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
-		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
-		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
-		Event, Exclusion, ExternalID, Follow, ForwardAuthSettings, GrabDecision,
-		GrabSlot, GroupMappingRule, HealthIssue, Identity, IdentitySettings,
-		ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch, IndexerSession,
-		IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork, Item, ItemSlot,
-		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
-		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
-		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
-		NotificationJobFailure, NotificationSubscription, NotificationTarget,
-		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
-		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
-		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
-		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
-		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		UserRequest, WatcherNode []ent.Interceptor
+		APIKey, AltTitle, AnimeIDMap, AuditEvent, BackupSettings, BlackholeState,
+		Blocklist, CatalogExtraFile, CatalogFile, CatalogFileExtra, CatalogFileLink,
+		Credential, CustomFormat, CustomFormatCondition, Definition, DefinitionFeed,
+		DefinitionSet, DelayProfile, DelaySlot, DeviceCredential, Download,
+		DownloadPathMapping, DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo,
+		EvaluationSettings, Event, Exclusion, ExternalID, Follow, ForwardAuthSettings,
+		GrabDecision, GrabSlot, GroupMappingRule, HealthIssue, Identity,
+		IdentitySettings, ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch,
+		IndexerSession, IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork,
+		Item, ItemSlot, Lease, LeaseMember, LibraryGroup, LibraryGroupMember,
+		LibraryScan, LocalOSIdentity, LoginChallenge, LoginThrottle, MappingDataset,
+		MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
+		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
+		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
+		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
+		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
+		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
+		RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping, Schedule,
+		Search, SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, UserRequest,
+		WatcherNode []ent.Interceptor
 	}
 )
 

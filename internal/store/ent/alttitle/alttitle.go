@@ -35,6 +35,8 @@ const (
 	FieldEntityID = "entity_id"
 	// FieldItemID holds the string denoting the item_id field in the database.
 	FieldItemID = "item_id"
+	// FieldSceneMappingID holds the string denoting the scene_mapping_id field in the database.
+	FieldSceneMappingID = "scene_mapping_id"
 	// EdgeEntity holds the string denoting the entity edge name in mutations.
 	EdgeEntity = "entity"
 	// EdgeItem holds the string denoting the item edge name in mutations.
@@ -70,6 +72,7 @@ var Columns = []string{
 	FieldSeasonScope,
 	FieldEntityID,
 	FieldItemID,
+	FieldSceneMappingID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -205,6 +208,11 @@ func ByEntityID(opts ...sql.OrderTermOption) OrderOption {
 // ByItemID orders the results by the item_id field.
 func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldItemID, opts...).ToFunc()
+}
+
+// BySceneMappingID orders the results by the scene_mapping_id field.
+func BySceneMappingID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSceneMappingID, opts...).ToFunc()
 }
 
 // ByEntityField orders the results by entity field.

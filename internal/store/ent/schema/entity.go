@@ -76,8 +76,9 @@ func (SeriesInfo) Fields() []ent.Field {
 		field.String("original_language").Optional(),
 		field.Enum("suggested_series_type").Values("standard", "daily", "anime").Default("standard"),
 		// suggested_series_type_origin marks a seeded, non-default suggestion
-		// (MET-031). It is null for the standard fallback.
-		field.Enum("suggested_series_type_origin").Values("daily_heuristic").Optional().Nillable(),
+		// (MET-031) or set from the scene-mapping daily list (daily_list,
+		// MET-030). It is null for the standard fallback.
+		field.Enum("suggested_series_type_origin").Values("daily_heuristic", "daily_list").Optional().Nillable(),
 	)
 }
 

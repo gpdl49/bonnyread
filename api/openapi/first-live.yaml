@@ -2547,6 +2547,151 @@ paths:
               schema: {$ref: '#/components/schemas/DefinitionFeed'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/mapping-datasets:
+    get:
+      operationId: listMappingDatasets
+      summary: List mapping datasets
+      description: >-
+        Runtime-downloaded scene-mapping and anime id datasets (MET-025 to MET-028), their pins, sha256 and staleness. The
+        datasets are never embedded in the binary.
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Configured mapping datasets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MappingDataset'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/mapping-datasets/{dataset}:
+    parameters:
+      - name: dataset
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 64}
+    patch:
+      operationId: updateMappingDataset
+      summary: Change a mapping dataset's repository, pin or refresh settings
+      description: >-
+        Saving queues an update when the dataset is enabled and has a repository. Turning follow off requires a pinned commit;
+        pinnedSha256 optionally fixes the file's sha256 at that commit.
+      x-permission: settings:manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MappingDatasetUpdate'}
+      responses:
+        '202':
+          description: Dataset saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MappingDataset'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/mapping-datasets/{dataset}/refresh:
+    parameters:
+      - name: dataset
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 64}
+    post:
+      operationId: refreshMappingDataset
+      summary: Queue a mapping dataset update now
+      x-permission: settings:manage
+      responses:
+        '202':
+          description: Update queued.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MappingDataset'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/scene-mappings:
+    get:
+      operationId: listSceneMappings
+      summary: List scene mappings of a series
+      description: Dataset and local mappings for one TVDB series. Local mappings are layered above the dataset (MET-032).
+      x-permission: settings:read
+      parameters:
+        - name: tvdbId
+          in: query
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        '200':
+          description: Mappings, local first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/SceneMapping'}
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createSceneMapping
+      summary: Add a local scene mapping
+      description: >-
+        The mapping is projected into the series' alternate titles at once and wins over a dataset mapping with the same parse
+        term and season. The response carries an upstream contribution link when the scene dataset has a repository.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SceneMappingCreate'}
+      responses:
+        '201':
+          description: Mapping created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SceneMapping'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/scene-mappings/{mappingId}:
+    parameters:
+      - name: mappingId
+        in: path
+        required: true
+        schema: {type: integer, format: int64, minimum: 1}
+    delete:
+      operationId: deleteSceneMapping
+      summary: Remove a local scene mapping
+      description: Dataset mappings cannot be removed here; disable the dataset instead.
+      x-permission: settings:manage
+      responses:
+        '204':
+          description: Mapping removed.
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/anime-ids:
+    get:
+      operationId: listAnimeIds
+      summary: List the anime id mappings of a TVDB series
+      description: AniDB, MyAnimeList, AniList and TMDb ids from the enabled anime id datasets (MET-027).
+      x-permission: settings:read
+      parameters:
+        - name: tvdbId
+          in: query
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        '200':
+          description: Mappings by dataset and TVDB season.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/AnimeIdMapping'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/proxies:
     get:
       operationId: listOutboundProxies
@@ -6160,11 +6305,12 @@ components:
           description: The series type the catalog metadata suggests.
         suggestionOrigin:
           type: string
-          enum: [daily_heuristic]
-          x-enum-varnames: [TVSeriesTypeStateSuggestionOriginDailyHeuristic]
+          enum: [daily_heuristic, daily_list]
+          x-enum-varnames: [TVSeriesTypeStateSuggestionOriginDailyHeuristic, TVSeriesTypeStateSuggestionOriginDailyList]
           description: >-
             Where a seeded suggestion came from. daily_heuristic means every regular TVDB season is numbered by year
-            and one has more than 100 episodes. Omitted for the standard fallback.
+            and one has more than 100 episodes; daily_list means the series is on the scene-mapping dataset's daily
+            list (MET-030). Omitted for the standard fallback.
     SetTVSeriesType:
       type: object
       additionalProperties: false
@@ -7100,6 +7246,114 @@ components:
           type: integer
           minimum: 0
           description: Files in the active set that passed validation.
+    MappingDataset:
+      type: object
+      additionalProperties: false
+      required: [id, format, repoUrl, path, ref, enabled, follow, pinnedCommit, pinnedSha256, refreshIntervalMinutes, commit, blob,
+        sha256, records, dailySeries, lastError, stale, version]
+      properties:
+        id: {type: string}
+        format:
+          type: string
+          enum: [scene_mappings, anime_lists_fribb, anime_list_xml]
+          x-enum-varnames: [MappingDatasetFormatSceneMappings, MappingDatasetFormatAnimeListsFribb, MappingDatasetFormatAnimeListXml]
+        repoUrl:
+          type: string
+          description: The GitHub repository; empty when none is configured (the community scene dataset has no default yet).
+        path: {type: string}
+        ref: {type: string}
+        enabled: {type: boolean}
+        follow: {type: boolean}
+        pinnedCommit: {type: string}
+        pinnedSha256: {type: string}
+        refreshIntervalMinutes: {type: integer, minimum: 1}
+        commit:
+          type: string
+          description: Commit of the stored records; empty before the first successful update.
+        blob: {type: string, description: Git blob ID of the stored file.}
+        sha256: {type: string, description: sha256 of the stored file.}
+        records: {type: integer, minimum: 0}
+        dailySeries: {type: integer, minimum: 0, description: TVDB ids on the scene dataset's daily list.}
+        fetchedAt: {type: string, format: date-time, description: Last time the stored records were confirmed current.}
+        checkedAt: {type: string, format: date-time}
+        lastError: {type: string}
+        stale: {type: boolean, description: An enabled dataset not confirmed for more than 7 days (MET-033).}
+        version: {type: integer, minimum: 1}
+        contributionUrl: {type: string, description: GitHub editor link for proposing mappings upstream.}
+    MappingDatasetUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        enabled: {type: boolean}
+        follow: {type: boolean}
+        repoUrl: {type: string, maxLength: 200, description: 'https://github.com/<owner>/<repo>, or empty to unset.'}
+        path: {type: string, minLength: 1, maxLength: 200}
+        ref: {type: string, minLength: 1, maxLength: 100}
+        pinnedCommit: {type: string, maxLength: 40}
+        pinnedSha256: {type: string, maxLength: 64}
+        refreshIntervalMinutes: {type: integer, minimum: 60, maximum: 10080}
+    SceneMappingSearchMode:
+      type: string
+      enum: [title, search_term, both]
+      x-enum-varnames: [SceneMappingSearchModeTitle, SceneMappingSearchModeSearchTerm, SceneMappingSearchModeBoth]
+    SceneMapping:
+      type: object
+      additionalProperties: false
+      required: [id, tvdbId, title, parseTerm, searchTerm, filterRegex, origin]
+      properties:
+        id: {type: integer, format: int64}
+        tvdbId: {type: integer, format: int64}
+        title: {type: string}
+        parseTerm: {type: string}
+        searchTerm: {type: string}
+        season: {type: integer, description: Absent for every season.}
+        sceneSeason: {type: integer}
+        filterRegex: {type: string}
+        searchMode: {$ref: '#/components/schemas/SceneMappingSearchMode'}
+        origin:
+          type: string
+          enum: [dataset, seed_xem, seed_tvdb_alias, seed_heuristic, user]
+          x-enum-varnames: [SceneMappingOriginDataset, SceneMappingOriginSeedXem, SceneMappingOriginSeedTvdbAlias,
+            SceneMappingOriginSeedHeuristic, SceneMappingOriginUser]
+        datasetId: {type: string}
+        contributionUrl:
+          type: string
+          description: For a local mapping, the GitHub editor link of the scene dataset file.
+        contributionRecord:
+          type: string
+          description: For a local mapping, the record as JSON in the dataset's format, to paste into the contribution.
+    SceneMappingCreate:
+      type: object
+      additionalProperties: false
+      required: [tvdbId, title]
+      properties:
+        tvdbId: {type: integer, format: int64, minimum: 1}
+        title: {type: string, minLength: 1, maxLength: 300}
+        parseTerm: {type: string, maxLength: 300}
+        searchTerm: {type: string, maxLength: 300}
+        season: {type: integer, minimum: 0, maximum: 10000}
+        sceneSeason: {type: integer, minimum: 0, maximum: 10000}
+        filterRegex: {type: string, maxLength: 500}
+        searchMode: {$ref: '#/components/schemas/SceneMappingSearchMode'}
+    AnimeIdMapping:
+      type: object
+      additionalProperties: false
+      required: [datasetId]
+      properties:
+        datasetId: {type: string}
+        tvdbId: {type: integer, format: int64}
+        tvdbSeason: {type: integer}
+        episodeOffset: {type: integer}
+        anidbId: {type: integer, format: int64}
+        malId: {type: integer, format: int64}
+        anilistId: {type: integer, format: int64}
+        tmdbId: {type: integer, format: int64}
+        tmdbKind:
+          type: string
+          enum: [show, movie]
+          x-enum-varnames: [AnimeIdMappingTmdbKindShow, AnimeIdMappingTmdbKindMovie]
+          description: Whether tmdbId names a TMDb show or a TMDb movie.
     OutboundSolver:
       type: object
       additionalProperties: false

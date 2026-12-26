@@ -110,3 +110,39 @@ func apiGet(ctx context.Context, client *httpx.Client, origin, repoURL string, q
 	}
 	return nil
 }
+
+// FileBlob returns the Git blob ID of the regular file at filePath below
+// rootTree. Mapping datasets use it to pin one file of a commit (MET-028).
+func FileBlob(ctx context.Context, client *httpx.Client, origin, repoURL, rootTree, filePath string) (string, error) {
+	if !feedPath.MatchString(filePath) || strings.Contains(filePath, "..") || !hexID.MatchString(rootTree) {
+		return "", ErrSource
+	}
+	dir, name := "", filePath
+	if i := strings.LastIndex(filePath, "/"); i >= 0 {
+		dir, name = filePath[:i], filePath[i+1:]
+	}
+	tree := rootTree
+	if dir != "" {
+		var err error
+		if tree, err = PathTree(ctx, client, origin, repoURL, rootTree, dir); err != nil {
+			return "", err
+		}
+	}
+	var listing struct {
+		Tree []struct {
+			Path string `json:"path"`
+			Type string `json:"type"`
+			Mode string `json:"mode"`
+			SHA  string `json:"sha"`
+		} `json:"tree"`
+	}
+	if err := apiGet(ctx, client, origin, repoURL, nil, &listing, "git", "trees", tree); err != nil {
+		return "", err
+	}
+	for _, entry := range listing.Tree {
+		if entry.Path == name && entry.Type == "blob" && (entry.Mode == "100644" || entry.Mode == "100755") && hexID.MatchString(entry.SHA) {
+			return entry.SHA, nil
+		}
+	}
+	return "", ErrNotFound
+}

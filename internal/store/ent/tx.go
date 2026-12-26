@@ -18,6 +18,8 @@ type Tx struct {
 	APIKey *APIKeyClient
 	// AltTitle is the client for interacting with the AltTitle builders.
 	AltTitle *AltTitleClient
+	// AnimeIDMap is the client for interacting with the AnimeIDMap builders.
+	AnimeIDMap *AnimeIDMapClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
 	// BackupSettings is the client for interacting with the BackupSettings builders.
@@ -130,6 +132,8 @@ type Tx struct {
 	LoginChallenge *LoginChallengeClient
 	// LoginThrottle is the client for interacting with the LoginThrottle builders.
 	LoginThrottle *LoginThrottleClient
+	// MappingDataset is the client for interacting with the MappingDataset builders.
+	MappingDataset *MappingDatasetClient
 	// MediaServer is the client for interacting with the MediaServer builders.
 	MediaServer *MediaServerClient
 	// MetadataDoc is the client for interacting with the MetadataDoc builders.
@@ -198,6 +202,8 @@ type Tx struct {
 	RootFolder *RootFolderClient
 	// RootFolderBootstrap is the client for interacting with the RootFolderBootstrap builders.
 	RootFolderBootstrap *RootFolderBootstrapClient
+	// SceneMapping is the client for interacting with the SceneMapping builders.
+	SceneMapping *SceneMappingClient
 	// Schedule is the client for interacting with the Schedule builders.
 	Schedule *ScheduleClient
 	// Search is the client for interacting with the Search builders.
@@ -381,6 +387,7 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.APIKey = NewAPIKeyClient(tx.config)
 	tx.AltTitle = NewAltTitleClient(tx.config)
+	tx.AnimeIDMap = NewAnimeIDMapClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.BackupSettings = NewBackupSettingsClient(tx.config)
 	tx.BlackholeState = NewBlackholeStateClient(tx.config)
@@ -437,6 +444,7 @@ func (tx *Tx) init() {
 	tx.LocalOSIdentity = NewLocalOSIdentityClient(tx.config)
 	tx.LoginChallenge = NewLoginChallengeClient(tx.config)
 	tx.LoginThrottle = NewLoginThrottleClient(tx.config)
+	tx.MappingDataset = NewMappingDatasetClient(tx.config)
 	tx.MediaServer = NewMediaServerClient(tx.config)
 	tx.MetadataDoc = NewMetadataDocClient(tx.config)
 	tx.MetadataRefresh = NewMetadataRefreshClient(tx.config)
@@ -471,6 +479,7 @@ func (tx *Tx) init() {
 	tx.RoleAssignment = NewRoleAssignmentClient(tx.config)
 	tx.RootFolder = NewRootFolderClient(tx.config)
 	tx.RootFolderBootstrap = NewRootFolderBootstrapClient(tx.config)
+	tx.SceneMapping = NewSceneMappingClient(tx.config)
 	tx.Schedule = NewScheduleClient(tx.config)
 	tx.Search = NewSearchClient(tx.config)
 	tx.SeriesInfo = NewSeriesInfoClient(tx.config)

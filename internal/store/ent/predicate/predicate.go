@@ -12,6 +12,9 @@ type APIKey func(*sql.Selector)
 // AltTitle is the predicate function for alttitle builders.
 type AltTitle func(*sql.Selector)
 
+// AnimeIDMap is the predicate function for animeidmap builders.
+type AnimeIDMap func(*sql.Selector)
+
 // AuditEvent is the predicate function for auditevent builders.
 type AuditEvent func(*sql.Selector)
 
@@ -180,6 +183,9 @@ type LoginChallenge func(*sql.Selector)
 // LoginThrottle is the predicate function for loginthrottle builders.
 type LoginThrottle func(*sql.Selector)
 
+// MappingDataset is the predicate function for mappingdataset builders.
+type MappingDataset func(*sql.Selector)
+
 // MediaServer is the predicate function for mediaserver builders.
 type MediaServer func(*sql.Selector)
 
@@ -281,6 +287,9 @@ type RootFolder func(*sql.Selector)
 
 // RootFolderBootstrap is the predicate function for rootfolderbootstrap builders.
 type RootFolderBootstrap func(*sql.Selector)
+
+// SceneMapping is the predicate function for scenemapping builders.
+type SceneMapping func(*sql.Selector)
 
 // Schedule is the predicate function for schedule builders.
 type Schedule func(*sql.Selector)

@@ -179,6 +179,33 @@ func (_u *AltTitleUpdate) ClearItemID() *AltTitleUpdate {
 	return _u
 }
 
+// SetSceneMappingID sets the "scene_mapping_id" field.
+func (_u *AltTitleUpdate) SetSceneMappingID(v int64) *AltTitleUpdate {
+	_u.mutation.ResetSceneMappingID()
+	_u.mutation.SetSceneMappingID(v)
+	return _u
+}
+
+// SetNillableSceneMappingID sets the "scene_mapping_id" field if the given value is not nil.
+func (_u *AltTitleUpdate) SetNillableSceneMappingID(v *int64) *AltTitleUpdate {
+	if v != nil {
+		_u.SetSceneMappingID(*v)
+	}
+	return _u
+}
+
+// AddSceneMappingID adds value to the "scene_mapping_id" field.
+func (_u *AltTitleUpdate) AddSceneMappingID(v int64) *AltTitleUpdate {
+	_u.mutation.AddSceneMappingID(v)
+	return _u
+}
+
+// ClearSceneMappingID clears the value of the "scene_mapping_id" field.
+func (_u *AltTitleUpdate) ClearSceneMappingID() *AltTitleUpdate {
+	_u.mutation.ClearSceneMappingID()
+	return _u
+}
+
 // SetEntity sets the "entity" edge to the Entity entity.
 func (_u *AltTitleUpdate) SetEntity(v *Entity) *AltTitleUpdate {
 	return _u.SetEntityID(v.ID)
@@ -318,6 +345,15 @@ func (_u *AltTitleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.SeasonScopeCleared() {
 		_spec.ClearField(alttitle.FieldSeasonScope, field.TypeInt)
+	}
+	if value, ok := _u.mutation.SceneMappingID(); ok {
+		_spec.SetField(alttitle.FieldSceneMappingID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSceneMappingID(); ok {
+		_spec.AddField(alttitle.FieldSceneMappingID, field.TypeInt64, value)
+	}
+	if _u.mutation.SceneMappingIDCleared() {
+		_spec.ClearField(alttitle.FieldSceneMappingID, field.TypeInt64)
 	}
 	if _u.mutation.EntityCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -546,6 +582,33 @@ func (_u *AltTitleUpdateOne) ClearItemID() *AltTitleUpdateOne {
 	return _u
 }
 
+// SetSceneMappingID sets the "scene_mapping_id" field.
+func (_u *AltTitleUpdateOne) SetSceneMappingID(v int64) *AltTitleUpdateOne {
+	_u.mutation.ResetSceneMappingID()
+	_u.mutation.SetSceneMappingID(v)
+	return _u
+}
+
+// SetNillableSceneMappingID sets the "scene_mapping_id" field if the given value is not nil.
+func (_u *AltTitleUpdateOne) SetNillableSceneMappingID(v *int64) *AltTitleUpdateOne {
+	if v != nil {
+		_u.SetSceneMappingID(*v)
+	}
+	return _u
+}
+
+// AddSceneMappingID adds value to the "scene_mapping_id" field.
+func (_u *AltTitleUpdateOne) AddSceneMappingID(v int64) *AltTitleUpdateOne {
+	_u.mutation.AddSceneMappingID(v)
+	return _u
+}
+
+// ClearSceneMappingID clears the value of the "scene_mapping_id" field.
+func (_u *AltTitleUpdateOne) ClearSceneMappingID() *AltTitleUpdateOne {
+	_u.mutation.ClearSceneMappingID()
+	return _u
+}
+
 // SetEntity sets the "entity" edge to the Entity entity.
 func (_u *AltTitleUpdateOne) SetEntity(v *Entity) *AltTitleUpdateOne {
 	return _u.SetEntityID(v.ID)
@@ -715,6 +778,15 @@ func (_u *AltTitleUpdateOne) sqlSave(ctx context.Context) (_node *AltTitle, err 
 	}
 	if _u.mutation.SeasonScopeCleared() {
 		_spec.ClearField(alttitle.FieldSeasonScope, field.TypeInt)
+	}
+	if value, ok := _u.mutation.SceneMappingID(); ok {
+		_spec.SetField(alttitle.FieldSceneMappingID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSceneMappingID(); ok {
+		_spec.AddField(alttitle.FieldSceneMappingID, field.TypeInt64, value)
+	}
+	if _u.mutation.SceneMappingIDCleared() {
+		_spec.ClearField(alttitle.FieldSceneMappingID, field.TypeInt64)
 	}
 	if _u.mutation.EntityCleared() {
 		edge := &sqlgraph.EdgeSpec{
