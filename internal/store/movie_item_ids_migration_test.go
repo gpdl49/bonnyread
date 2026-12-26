@@ -246,7 +246,11 @@ func TestMovieItemIDsUpgradeRewritesReferences(t *testing.T) {
 
 		downloads := map[string]int64{}
 		for _, row := range c.Download.Query().AllX(ctx) {
-			downloads[row.ID] = row.ItemID
+			items, err := DownloadItemIDs(ctx, c, row.ID)
+			if err != nil || len(items) != 1 {
+				t.Fatalf("download %s items = %v, %v", row.ID, items, err)
+			}
+			downloads[row.ID] = items[0]
 		}
 		if len(downloads) != 2 || downloads["d1"] != 100 || downloads["d2"] != i2 {
 			t.Errorf("downloads = %v, want d1=100 d2=%d and no orphan", downloads, i2)

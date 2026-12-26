@@ -239,9 +239,12 @@ func TestSearchRankingExplanationAndBlocklistGate(t *testing.T) {
 
 	// A failed grab of the winner blocklists it; the grab gate and the next
 	// evaluation both reject it (EVL-058).
-	row, err := core.store.Catalog.Download.Create().SetID("failed-download").SetItemID(movie.ID).SetReleaseID("bluray").
+	row, err := core.store.Catalog.Download.Create().SetID("failed-download").SetReleaseID("bluray").
 		SetReleaseTitle("Lantern.Harbor.2024.1080p.BluRay.x264-Group").SetNzbURL("http://fixture.invalid/get/bluray").SetPhase(download.PhaseFailed).Save(ctx)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return targetMovieID(ctx, tx, row.ID, movie.ID) }); err != nil {
 		t.Fatal(err)
 	}
 	if err := core.store.Transact(ctx, func(tx *store.Tx) error { return blocklistDownload(ctx, tx, row, "add_rejected") }); err != nil {

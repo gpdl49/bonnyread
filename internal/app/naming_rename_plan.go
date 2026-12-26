@@ -57,7 +57,7 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		for _, movie := range movies {
 			movieByID[movie.ID] = movie
 		}
-		downloads, err := importedNamingDownloads(tx.Catalog).All(ctx)
+		downloads, err := importedNamingDownloads(tx.Catalog).WithTargets().All(ctx)
 		if err != nil {
 			return err
 		}
@@ -67,9 +67,11 @@ func (app *App) GetRenamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		}
 		journal := make(map[fileKey]*ent.Download, len(downloads))
 		for _, row := range downloads {
-			key := fileKey{row.ItemID, row.LibraryPath}
-			if journal[key] == nil {
-				journal[key] = row
+			for _, target := range row.Edges.Targets {
+				key := fileKey{target.ItemID, row.LibraryPath}
+				if journal[key] == nil {
+					journal[key] = row
+				}
 			}
 		}
 		invalidScheme := hasNamingErrors(namingIssues(scheme.Templates, scheme.Options))

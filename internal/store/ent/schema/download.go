@@ -15,7 +15,6 @@ type Download struct{ ent.Schema }
 func (Download) Fields() []ent.Field {
 	return append(downloadTimestamps(),
 		field.String("id").NotEmpty().Immutable(),
-		field.Int64("item_id").Positive().Immutable(),
 		field.String("release_title").NotEmpty().Immutable(),
 		field.String("release_id").NotEmpty().Immutable(),
 		field.String("nzb_url").NotEmpty().Immutable(),
@@ -80,7 +79,7 @@ func (Download) Edges() []ent.Edge {
 }
 
 func (Download) Indexes() []ent.Index {
-	// A release may feed several slots of one item, so (item_id, release_id)
-	// is not unique; the grab checks reuse through the targets (EVL-091).
-	return []ent.Index{index.Fields("item_id", "release_id"), index.Fields("release_id"), index.Fields("retention"), index.Fields("root_folder_id")}
+	// A Download's items are its targets' items (DLD-047); the grab checks
+	// release reuse through the targets (EVL-091).
+	return []ent.Index{index.Fields("release_id"), index.Fields("retention"), index.Fields("root_folder_id")}
 }

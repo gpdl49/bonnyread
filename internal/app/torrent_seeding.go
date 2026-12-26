@@ -252,7 +252,11 @@ func (work attempt) torrentFailed(ctx context.Context, tx *store.Tx, failed *ent
 	if work.job.Args.Requester != "" {
 		return nil
 	}
-	return work.app.requestRedownload(ctx, tx, row.ItemID, now)
+	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	return work.app.requestRedownload(ctx, tx, movieID, now)
 }
 
 // requestRedownload starts the existing automatic search for the movie,
@@ -298,7 +302,11 @@ func (work attempt) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Down
 }
 
 func (app *App) enqueueSeed(ctx context.Context, tx *store.Tx, row *ent.Download, delay time.Duration) error {
-	_, err := app.enqueue(ctx, tx, workArgs{Action: "seed", ItemID: row.ItemID, Target: row.ID,
+	movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	_, err = app.enqueue(ctx, tx, workArgs{Action: "seed", ItemID: movieID, Target: row.ID,
 		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}, delay)
 	return err
 }

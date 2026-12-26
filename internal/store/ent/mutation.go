@@ -20841,8 +20841,6 @@ type DownloadMutation struct {
 	id                     *string
 	created_at             *time.Time
 	updated_at             *time.Time
-	item_id                *int64
-	additem_id             *int64
 	release_title          *string
 	release_id             *string
 	nzb_url                *string
@@ -21085,62 +21083,6 @@ func (m *DownloadMutation) UpdatedAtCleared() bool {
 func (m *DownloadMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 	delete(m.clearedFields, download.FieldUpdatedAt)
-}
-
-// SetItemID sets the "item_id" field.
-func (m *DownloadMutation) SetItemID(i int64) {
-	m.item_id = &i
-	m.additem_id = nil
-}
-
-// ItemID returns the value of the "item_id" field in the mutation.
-func (m *DownloadMutation) ItemID() (r int64, exists bool) {
-	v := m.item_id
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldItemID returns the old "item_id" field's value of the Download entity.
-// If the Download object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *DownloadMutation) OldItemID(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldItemID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
-	}
-	return oldValue.ItemID, nil
-}
-
-// AddItemID adds i to the "item_id" field.
-func (m *DownloadMutation) AddItemID(i int64) {
-	if m.additem_id != nil {
-		*m.additem_id += i
-	} else {
-		m.additem_id = &i
-	}
-}
-
-// AddedItemID returns the value that was added to the "item_id" field in this mutation.
-func (m *DownloadMutation) AddedItemID() (r int64, exists bool) {
-	v := m.additem_id
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetItemID resets all changes to the "item_id" field.
-func (m *DownloadMutation) ResetItemID() {
-	m.item_id = nil
-	m.additem_id = nil
 }
 
 // SetReleaseTitle sets the "release_title" field.
@@ -22562,15 +22504,12 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 31)
+	fields := make([]string, 0, 30)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, download.FieldUpdatedAt)
-	}
-	if m.item_id != nil {
-		fields = append(fields, download.FieldItemID)
 	}
 	if m.release_title != nil {
 		fields = append(fields, download.FieldReleaseTitle)
@@ -22668,8 +22607,6 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case download.FieldUpdatedAt:
 		return m.UpdatedAt()
-	case download.FieldItemID:
-		return m.ItemID()
 	case download.FieldReleaseTitle:
 		return m.ReleaseTitle()
 	case download.FieldReleaseID:
@@ -22739,8 +22676,6 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldCreatedAt(ctx)
 	case download.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
-	case download.FieldItemID:
-		return m.OldItemID(ctx)
 	case download.FieldReleaseTitle:
 		return m.OldReleaseTitle(ctx)
 	case download.FieldReleaseID:
@@ -22819,13 +22754,6 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdatedAt(v)
-		return nil
-	case download.FieldItemID:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetItemID(v)
 		return nil
 	case download.FieldReleaseTitle:
 		v, ok := value.(string)
@@ -23031,9 +22959,6 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *DownloadMutation) AddedFields() []string {
 	var fields []string
-	if m.additem_id != nil {
-		fields = append(fields, download.FieldItemID)
-	}
 	if m.addrelease_size_bytes != nil {
 		fields = append(fields, download.FieldReleaseSizeBytes)
 	}
@@ -23057,8 +22982,6 @@ func (m *DownloadMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case download.FieldItemID:
-		return m.AddedItemID()
 	case download.FieldReleaseSizeBytes:
 		return m.AddedReleaseSizeBytes()
 	case download.FieldSizeBytes:
@@ -23078,13 +23001,6 @@ func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case download.FieldItemID:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddItemID(v)
-		return nil
 	case download.FieldReleaseSizeBytes:
 		v, ok := value.(int64)
 		if !ok {
@@ -23269,9 +23185,6 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldUpdatedAt:
 		m.ResetUpdatedAt()
-		return nil
-	case download.FieldItemID:
-		m.ResetItemID()
 		return nil
 	case download.FieldReleaseTitle:
 		m.ResetReleaseTitle()

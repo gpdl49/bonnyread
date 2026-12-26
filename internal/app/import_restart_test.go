@@ -130,11 +130,14 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 			return err
 		}
 		err = tx.Catalog.Download.Create().SetID(marker).SetPhase(download.PhaseImporting).
-			SetItemID(movie.ID).SetReleaseTitle(fixture.AcceptedTitle).SetReleaseID(fixture.AcceptedGUID).
+			SetReleaseTitle(fixture.AcceptedTitle).SetReleaseID(fixture.AcceptedGUID).
 			SetClientID("NZB-test").SetAddIntent(true).SetNzbURL("http://127.0.0.1:1/example").
 			SetLibraryPath(effect.Destination).SetSourcePath(effect.Source).
 			SetSha256(effect.Fingerprint.SHA256).SetSizeBytes(effect.Fingerprint.Size).Exec(ctx)
 		if err != nil {
+			return err
+		}
+		if _, err = tx.AddDownloadTargets(ctx, marker, movie.ItemSlotID); err != nil {
 			return err
 		}
 		_, err = app.enqueue(ctx, tx, workArgs{Action: "import", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)

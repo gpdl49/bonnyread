@@ -3,11 +3,12 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 	"log/slog"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/plugins/registry"
 
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/httpapi"

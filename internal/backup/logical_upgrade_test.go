@@ -106,6 +106,15 @@ func exportAtOlderSchema(t *testing.T, db *sql.DB, meta backup.Meta, sanitised b
 					copied.Columns = append(copied.Columns, &renamed)
 				}
 			}
+			// The older binary still exported the Download's item column,
+			// which drop_download_item removed from the current schema.
+			if table.Name == "downloads" {
+				for _, name := range []string{"item_id", "movie_id"} {
+					if columns[name] {
+						copied.Columns = append(copied.Columns, &schema.Column{Name: name, Type: field.TypeInt64})
+					}
+				}
+			}
 			// Export orders a self-referencing table by its parent column.
 			for _, fk := range table.ForeignKeys {
 				if fk.RefTable == table && columns[fk.Columns[0].Name] {

@@ -681,66 +681,62 @@ func init() {
 	download.DefaultUpdatedAt = downloadDescUpdatedAt.Default.(func() time.Time)
 	// download.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	download.UpdateDefaultUpdatedAt = downloadDescUpdatedAt.UpdateDefault.(func() time.Time)
-	// downloadDescItemID is the schema descriptor for item_id field.
-	downloadDescItemID := downloadFields[3].Descriptor()
-	// download.ItemIDValidator is a validator for the "item_id" field. It is called by the builders before save.
-	download.ItemIDValidator = downloadDescItemID.Validators[0].(func(int64) error)
 	// downloadDescReleaseTitle is the schema descriptor for release_title field.
-	downloadDescReleaseTitle := downloadFields[4].Descriptor()
+	downloadDescReleaseTitle := downloadFields[3].Descriptor()
 	// download.ReleaseTitleValidator is a validator for the "release_title" field. It is called by the builders before save.
 	download.ReleaseTitleValidator = downloadDescReleaseTitle.Validators[0].(func(string) error)
 	// downloadDescReleaseID is the schema descriptor for release_id field.
-	downloadDescReleaseID := downloadFields[5].Descriptor()
+	downloadDescReleaseID := downloadFields[4].Descriptor()
 	// download.ReleaseIDValidator is a validator for the "release_id" field. It is called by the builders before save.
 	download.ReleaseIDValidator = downloadDescReleaseID.Validators[0].(func(string) error)
 	// downloadDescNzbURL is the schema descriptor for nzb_url field.
-	downloadDescNzbURL := downloadFields[6].Descriptor()
+	downloadDescNzbURL := downloadFields[5].Descriptor()
 	// download.NzbURLValidator is a validator for the "nzb_url" field. It is called by the builders before save.
 	download.NzbURLValidator = downloadDescNzbURL.Validators[0].(func(string) error)
 	// downloadDescIndexerID is the schema descriptor for indexer_id field.
-	downloadDescIndexerID := downloadFields[7].Descriptor()
+	downloadDescIndexerID := downloadFields[6].Descriptor()
 	// download.IndexerIDValidator is a validator for the "indexer_id" field. It is called by the builders before save.
 	download.IndexerIDValidator = downloadDescIndexerID.Validators[0].(func(string) error)
 	// downloadDescReleaseSizeBytes is the schema descriptor for release_size_bytes field.
-	downloadDescReleaseSizeBytes := downloadFields[8].Descriptor()
+	downloadDescReleaseSizeBytes := downloadFields[7].Descriptor()
 	// download.ReleaseSizeBytesValidator is a validator for the "release_size_bytes" field. It is called by the builders before save.
 	download.ReleaseSizeBytesValidator = downloadDescReleaseSizeBytes.Validators[0].(func(int64) error)
 	// downloadDescRootFolderID is the schema descriptor for root_folder_id field.
-	downloadDescRootFolderID := downloadFields[9].Descriptor()
+	downloadDescRootFolderID := downloadFields[8].Descriptor()
 	// download.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
 	download.RootFolderIDValidator = downloadDescRootFolderID.Validators[0].(func(string) error)
 	// downloadDescDetail is the schema descriptor for detail field.
-	downloadDescDetail := downloadFields[11].Descriptor()
+	downloadDescDetail := downloadFields[10].Descriptor()
 	// download.DefaultDetail holds the default value on creation for the detail field.
 	download.DefaultDetail = downloadDescDetail.Default.(string)
 	// downloadDescAddIntent is the schema descriptor for add_intent field.
-	downloadDescAddIntent := downloadFields[12].Descriptor()
+	downloadDescAddIntent := downloadFields[11].Descriptor()
 	// download.DefaultAddIntent holds the default value on creation for the add_intent field.
 	download.DefaultAddIntent = downloadDescAddIntent.Default.(bool)
 	// downloadDescSizeBytes is the schema descriptor for size_bytes field.
-	downloadDescSizeBytes := downloadFields[18].Descriptor()
+	downloadDescSizeBytes := downloadFields[17].Descriptor()
 	// download.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
 	download.SizeBytesValidator = downloadDescSizeBytes.Validators[0].(func(int64) error)
 	// downloadDescVersion is the schema descriptor for version field.
-	downloadDescVersion := downloadFields[19].Descriptor()
+	downloadDescVersion := downloadFields[18].Descriptor()
 	// download.DefaultVersion holds the default value on creation for the version field.
 	download.DefaultVersion = downloadDescVersion.Default.(int64)
 	// download.VersionValidator is a validator for the "version" field. It is called by the builders before save.
 	download.VersionValidator = downloadDescVersion.Validators[0].(func(int64) error)
 	// downloadDescNoProgressSeconds is the schema descriptor for no_progress_seconds field.
-	downloadDescNoProgressSeconds := downloadFields[26].Descriptor()
+	downloadDescNoProgressSeconds := downloadFields[25].Descriptor()
 	// download.DefaultNoProgressSeconds holds the default value on creation for the no_progress_seconds field.
 	download.DefaultNoProgressSeconds = downloadDescNoProgressSeconds.Default.(int64)
 	// download.NoProgressSecondsValidator is a validator for the "no_progress_seconds" field. It is called by the builders before save.
 	download.NoProgressSecondsValidator = downloadDescNoProgressSeconds.Validators[0].(func(int64) error)
 	// downloadDescProgressMarkBytes is the schema descriptor for progress_mark_bytes field.
-	downloadDescProgressMarkBytes := downloadFields[27].Descriptor()
+	downloadDescProgressMarkBytes := downloadFields[26].Descriptor()
 	// download.DefaultProgressMarkBytes holds the default value on creation for the progress_mark_bytes field.
 	download.DefaultProgressMarkBytes = downloadDescProgressMarkBytes.Default.(int64)
 	// download.ProgressMarkBytesValidator is a validator for the "progress_mark_bytes" field. It is called by the builders before save.
 	download.ProgressMarkBytesValidator = downloadDescProgressMarkBytes.Validators[0].(func(int64) error)
 	// downloadDescDataDeleted is the schema descriptor for data_deleted field.
-	downloadDescDataDeleted := downloadFields[29].Descriptor()
+	downloadDescDataDeleted := downloadFields[28].Descriptor()
 	// download.DefaultDataDeleted holds the default value on creation for the data_deleted field.
 	download.DefaultDataDeleted = downloadDescDataDeleted.Default.(bool)
 	// downloadDescID is the schema descriptor for id field.

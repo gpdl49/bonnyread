@@ -452,9 +452,12 @@ func TestImportSuppressesWatcherForItsWrites(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.Create().SetID(marker).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
+		if err := tx.Catalog.Download.Create().SetID(marker).SetPhase(download.PhaseDownloading).
 			SetReleaseTitle("Quiet.Harbor.2024.1080p.WEB-DL.H264-Alpha").SetReleaseID("fixture:download").
 			SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx); err != nil {
+			return err
+		}
+		if err := targetMovie(ctx, tx, marker, movie); err != nil {
 			return err
 		}
 		_, err = core.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)

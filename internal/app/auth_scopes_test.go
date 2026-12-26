@@ -212,10 +212,20 @@ func TestScopedListsAndCursors(t *testing.T) {
 	}
 
 	// Activity is scoped by kind only (IAM-062).
-	catalog := f.core.store.Catalog
 	movieID, _ := strconv.ParseInt(f.movies["Bravo One"], 10, 64)
-	if err := catalog.Download.Create().SetID(uuid.NewString()).SetItemID(movieID).SetReleaseID("r1").
-		SetReleaseTitle("Bravo.One.2002").SetNzbURL("http://127.0.0.1:1/nzb").Exec(t.Context()); err != nil {
+	if err := f.core.store.Transact(t.Context(), func(tx *store.Tx) error {
+		movie, err := store.MovieByID(t.Context(), tx.Catalog, movieID)
+		if err != nil {
+			return err
+		}
+		row, err := tx.Catalog.Download.Create().SetID(uuid.NewString()).SetReleaseID("r1").
+			SetReleaseTitle("Bravo.One.2002").SetNzbURL("http://127.0.0.1:1/nzb").Save(t.Context())
+		if err != nil {
+			return err
+		}
+		_, err = tx.AddDownloadTargets(t.Context(), row.ID, movie.ItemSlotID)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	downloads := func(cookie *http.Cookie) int {

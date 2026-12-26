@@ -103,10 +103,13 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 						return err
 					}
 				}
-				err = tx.Catalog.Download.Create().SetID(marker).SetItemID(movie.ID).SetPhase(download.PhaseDownloading).
+				err = tx.Catalog.Download.Create().SetID(marker).SetPhase(download.PhaseDownloading).
 					SetReleaseTitle("../Downloads/CON/Spoof (1900).mp4.exe").SetReleaseID("fixture:spoof").
 					SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx)
 				if err != nil {
+					return err
+				}
+				if err := targetMovie(ctx, tx, marker, movie); err != nil {
 					return err
 				}
 				_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)

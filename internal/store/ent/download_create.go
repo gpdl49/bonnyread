@@ -50,12 +50,6 @@ func (_c *DownloadCreate) SetNillableUpdatedAt(v *time.Time) *DownloadCreate {
 	return _c
 }
 
-// SetItemID sets the "item_id" field.
-func (_c *DownloadCreate) SetItemID(v int64) *DownloadCreate {
-	_c.mutation.SetItemID(v)
-	return _c
-}
-
 // SetReleaseTitle sets the "release_title" field.
 func (_c *DownloadCreate) SetReleaseTitle(v string) *DownloadCreate {
 	_c.mutation.SetReleaseTitle(v)
@@ -508,14 +502,6 @@ func (_c *DownloadCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *DownloadCreate) check() error {
-	if _, ok := _c.mutation.ItemID(); !ok {
-		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "Download.item_id"`)}
-	}
-	if v, ok := _c.mutation.ItemID(); ok {
-		if err := download.ItemIDValidator(v); err != nil {
-			return &ValidationError{Name: "item_id", err: fmt.Errorf(`ent: validator failed for field "Download.item_id": %w`, err)}
-		}
-	}
 	if _, ok := _c.mutation.ReleaseTitle(); !ok {
 		return &ValidationError{Name: "release_title", err: errors.New(`ent: missing required field "Download.release_title"`)}
 	}
@@ -661,10 +647,6 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(download.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = &value
-	}
-	if value, ok := _c.mutation.ItemID(); ok {
-		_spec.SetField(download.FieldItemID, field.TypeInt64, value)
-		_node.ItemID = value
 	}
 	if value, ok := _c.mutation.ReleaseTitle(); ok {
 		_spec.SetField(download.FieldReleaseTitle, field.TypeString, value)

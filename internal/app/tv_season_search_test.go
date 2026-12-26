@@ -228,7 +228,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 		SetPath(pilot + ".mkv").SetSizeBytes(1000000).SaveX(ctx)
 	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot(1)).SaveX(ctx)
 	activeSlot := db.ItemSlot.GetX(ctx, slot(2))
-	active := db.Download.Create().SetID("existing-second").SetItemID(activeSlot.ItemID).
+	active := db.Download.Create().SetID("existing-second").
 		SetReleaseID(candidate(initial, bestID, second).ReleaseID).SetIndexerID(bestID).
 		SetReleaseTitle("Quiet.Harbor.S01E02.1080p.BluRay.H264-Test").SetNzbURL(structured.URL + "/api?t=get&id=existing").
 		SaveX(ctx)

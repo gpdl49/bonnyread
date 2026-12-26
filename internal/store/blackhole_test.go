@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -19,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
 
@@ -129,7 +131,7 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 		s := open()
 		defer func() { s.Close() }()
 		id := uuid.New()
-		bhCheck(t, s.Catalog.Download.Create().SetID(id.String()).SetItemID(1).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
+		bhCheck(t, s.Catalog.Download.Create().SetID(id.String()).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
 		_, err := s.Queue.Insert(ctx, conformanceJob{}, nil)
 		bhCheck(t, err)
 		job := claimConformanceJob(t, ctx, s)
@@ -259,7 +261,7 @@ func TestBlackholeStoreRestartAndFences(t *testing.T) {
 		// Crash immediately after a second UUID's unique intent commits.
 		// Recovery cannot infer publication from completed-folder contents.
 		second := uuid.New()
-		bhCheck(t, s.Catalog.Download.Create().SetID(second.String()).SetItemID(1).SetReleaseTitle("second").SetReleaseID("other").SetNzbURL("fixture").Exec(ctx))
+		bhCheck(t, s.Catalog.Download.Create().SetID(second.String()).SetReleaseTitle("second").SetReleaseID("other").SetNzbURL("fixture").Exec(ctx))
 		b.id = second
 		b.fence, err = s.Claim(ctx, "download:"+second.String(), job.JobRow)
 		bhCheck(t, err)
@@ -297,7 +299,7 @@ func TestBlackholeBackupRoundTrip(t *testing.T) {
 		bhCheck(t, err)
 		defer source.Close()
 		id := uuid.NewString()
-		bhCheck(t, source.Catalog.Download.Create().SetID(id).SetItemID(1).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
+		bhCheck(t, source.Catalog.Download.Create().SetID(id).SetReleaseTitle("fixture").SetReleaseID("release").SetNzbURL("fixture").Exec(ctx))
 		now := time.Now().UTC().Truncate(time.Second)
 		roots := blackhole.RootIDs{Watch: blackhole.FileID{Device: 1, Inode: 2}, Completed: blackhole.FileID{Device: 1, Inode: 3}}
 		baseline := blackhole.Baseline{Tree: [32]byte{1}, Since: now.Add(-time.Minute), Last: now}
@@ -365,12 +367,25 @@ func TestBlackholeAcceptsOwningMovieFence(t *testing.T) {
 		river.AddWorker(workers, &conformanceWorker{})
 		bhCheck(t, s.ConfigureQueue(workers))
 		id := uuid.New()
-		bhCheck(t, s.Catalog.Download.Create().SetID(id.String()).SetItemID(7).SetReleaseTitle("fixture").SetReleaseID("release").
-			SetNzbURL("fixture").SetTorrentTarget("target").Exec(ctx))
+		bhCheck(t, s.Catalog.RootFolder.Create().SetID("movies").SetPath("/library/movies").SetMediaKind(rootfolder.MediaKindMovie).
+			SetMarker(uuid.New()).SetDefaultImport(true).Exec(ctx))
+		var movie *Movie
+		bhCheck(t, s.Transact(ctx, func(tx *Tx) (err error) {
+			if movie, err = CreateMovie(ctx, tx, MovieInput{Title: "Fenced", Year: 2024, Slot: "1080p"}); err != nil {
+				return err
+			}
+			if err := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseTitle("fixture").SetReleaseID("release").
+				SetNzbURL("fixture").SetTorrentTarget("target").Exec(ctx); err != nil {
+				return err
+			}
+			_, err = tx.AddDownloadTargets(ctx, id.String(), movie.ItemSlotID)
+			return err
+		}))
 		_, err = s.Queue.Insert(ctx, conformanceJob{}, nil)
 		bhCheck(t, err)
 		job := claimConformanceJob(t, ctx, s)
-		for subject, ok := range map[string]bool{"movie:7": true, "movie:8": false, "download:" + uuid.NewString(): false} {
+		owner, other := fmt.Sprintf("movie:%d", movie.ID), fmt.Sprintf("movie:%d", movie.ID+1)
+		for subject, ok := range map[string]bool{owner: true, other: false, "download:" + uuid.NewString(): false} {
 			f, err := s.Claim(ctx, subject, job.JobRow)
 			bhCheck(t, err)
 			b := localBlackholeStore{db: s, namespace: uuid.New(), id: id, fence: f, attempt: job.JobRow}

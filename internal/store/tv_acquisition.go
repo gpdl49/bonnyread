@@ -129,15 +129,11 @@ func (tx *Tx) ClaimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 	if packBusy {
 		return nil, false, ErrTVSlotBusy
 	}
-	slot, err := tx.Catalog.ItemSlot.Get(ctx, itemSlotID)
-	if err != nil {
-		return nil, false, err
-	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return nil, false, err
 	}
-	create := tx.Catalog.Download.Create().SetID(id.String()).SetItemID(slot.ItemID).
+	create := tx.Catalog.Download.Create().SetID(id.String()).
 		SetReleaseID(release.ID).SetIndexerID(indexerID).SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL)
 	if release.SizeBytes > 0 {
 		create.SetReleaseSizeBytes(release.SizeBytes)
