@@ -37,10 +37,26 @@ type CachePolicy struct {
 	HardMaxAge time.Duration
 }
 
+// Attribution is the credit a source's terms require (MET-093). LogoAsset
+// names a logo the web app ships, empty when the source has none; Placement
+// lists where the credit must appear.
 type Attribution struct {
-	Text string
-	URL  string
+	Name      string
+	URL       string
+	LogoAsset string
+	Notice    string
+	Placement []Placement
 }
+
+// Placement is a UI surface that must show a source's attribution.
+type Placement string
+
+const (
+	// PlacementAbout is the "About data sources" page (MET-094).
+	PlacementAbout Placement = "about"
+	// PlacementProvenance is the provenance footer of item pages (MET-095).
+	PlacementProvenance Placement = "provenance"
+)
 
 type Searcher interface {
 	Search(ctx context.Context, query Query) ([]Candidate, error)

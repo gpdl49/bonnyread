@@ -182,7 +182,7 @@ func TestRateLimiterHonorsContext(t *testing.T) {
 
 func TestSourceInfo(t *testing.T) {
 	info := (&Client{}).Info()
-	if info.Attribution.Text != "This product uses the TMDB API but is not endorsed or certified by TMDB." ||
+	if info.Attribution.Notice != "This product uses the TMDB API but is not endorsed or certified by TMDB." ||
 		info.Attribution.URL != "https://www.themoviedb.org" || info.Cache.HardMaxAge != 180*24*time.Hour {
 		t.Fatal("unexpected TMDb source information")
 	}

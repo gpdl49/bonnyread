@@ -12,6 +12,7 @@
   import TVRequestForm from '$lib/requests/TVRequestForm.svelte';
   import { RequestBook } from '$lib/requests/requests.svelte';
   import { discoverRequestSupport, mayRequest, requestAccess } from '$lib/requests/requests';
+  import Provenance from './Provenance.svelte';
 
   let { principal, unauthenticated, loadPrincipal }: {
     principal: Schema['Principal'] | undefined;
@@ -548,6 +549,7 @@
               {canGrab} {unauthenticated} onQueued={(id) => { queuedDownload = id; }} />
           {/key}
         {/if}
+        <Provenance sources={[{ label: 'Series and episode data', source: 'tvdb' }]} />
       {/if}
     </section>
     {#if details && showRequests}
