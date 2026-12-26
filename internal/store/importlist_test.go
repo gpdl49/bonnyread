@@ -324,7 +324,7 @@ func TestRemoveTitle(t *testing.T) {
 		if err := remove(RemoveTitleOptions{KeepFiles: true}); err == nil {
 			t.Fatal("request withdrawn without an actor")
 		}
-		_, err := f.store.State.DB.ExecContext(ctx, Bind(config.IsPostgres(), `INSERT INTO downloads (id,item_id,release_title,release_id,nzb_url,phase) VALUES ('d1',?,'One','r1','https://indexer.invalid/1','downloading')`), f.movie.ID)
+		_, err := f.store.State.DB.ExecContext(ctx, Bind(config.IsPostgres(), `INSERT INTO downloads (id,release_title,release_id,nzb_url,phase) VALUES ('d1','One','r1','https://indexer.invalid/1','downloading')`))
 		if err == nil {
 			c.DownloadTarget.Create().SetDownloadID("d1").SetItemID(f.movie.ID).SetSlotDefinitionID(f.movieSlot).SetItemSlotID(slot.ID).SaveX(ctx)
 		}
