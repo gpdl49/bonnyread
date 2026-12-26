@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/plugins"
 	"github.com/gpdl49/bonnyread/internal/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
@@ -48,6 +49,25 @@ type ConfigRef struct {
 	Settings json.RawMessage
 	// Concurrency sizes the pool; zero uses 4.
 	Concurrency int
+	// ProxyID selects the configuration's egress (PLT-121); nil uses the
+	// default egress. SolverID selects the challenge solver for http_do's
+	// solver path (PLT-123); nil leaves that path unavailable.
+	ProxyID, SolverID *string
+}
+
+// fingerprint changes when anything an instance was built from changes.
+func (c ConfigRef) fingerprint() [32]byte {
+	h := sha256.New()
+	h.Write(c.Settings)
+	for _, id := range []*string{c.ProxyID, c.SolverID} {
+		h.Write([]byte{0})
+		if id != nil {
+			h.Write([]byte(*id))
+		}
+	}
+	var sum [32]byte
+	h.Sum(sum[:0])
+	return sum
 }
 
 func (c ConfigRef) key() string { return c.OwnerType + "\x00" + c.OwnerID }
@@ -64,6 +84,9 @@ type Services struct {
 	Session func(cfg ConfigRef) plugins.SessionStore
 	// KV returns a configuration's store. Nil uses the registry's database.
 	KV func(cfg ConfigRef) plugins.KVStore
+	// Outbound resolves a configuration's egress and challenge solver
+	// (PLT-121, PLT-123). Nil uses no proxy and no solver.
+	Outbound func(ctx context.Context, cfg ConfigRef) (*httpx.Proxy, *httpx.Solver, error)
 }
 
 // Manager owns the running plug-ins of one node. It is safe for concurrent
@@ -190,7 +213,7 @@ func (m *Manager) acquire(ctx context.Context, pluginID string, cfg ConfigRef) (
 			return nil, nil, err
 		}
 	}
-	sum := sha256.Sum256(cfg.Settings)
+	sum := cfg.fingerprint()
 	p := v.pools[cfg.key()]
 	if p != nil && p.settings != sum {
 		// New settings: new instances, the old pool drains.
@@ -323,6 +346,13 @@ func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*p
 		env.HTTP = client
 	} else {
 		var opts plugins.HTTPOptions
+		var solver *httpx.Solver
+		if m.Services.Outbound != nil {
+			var err error
+			if opts.Proxy, solver, err = m.Services.Outbound(ctx, cfg); err != nil {
+				return nil, fmt.Errorf("plug-in %s egress: %w", v.pluginID, err)
+			}
+		}
 		if m.RateLimiter != nil {
 			// The rate key spaces requests; the node-local bucket is off.
 			opts.BeforeRequest = func(context.Context) error { return nil }
@@ -332,6 +362,7 @@ func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*p
 			return nil, err
 		}
 		env.HTTP = client
+		var replay func(context.Context) error
 		if m.RateLimiter != nil {
 			key, err := RateKey(RateKeyName(cfg), v.manifest, v.quotaSettings)
 			if err != nil {
@@ -340,7 +371,16 @@ func (m *Manager) loadPlugin(ctx context.Context, v *version, cfg ConfigRef) (*p
 			if err := m.RateLimiter.Register(ctx, key); err != nil {
 				return nil, err
 			}
-			env.HTTP = &limitedHTTP{inner: client, limiter: m.RateLimiter, key: key.Key, lanes: len(key.Lanes) > 0}
+			limited := &limitedHTTP{inner: client, limiter: m.RateLimiter, key: key.Key, lanes: len(key.Lanes) > 0}
+			env.HTTP = limited
+			replay = limited.acquire
+		}
+		if solver != nil && v.manifest.Capabilities != nil && v.manifest.Capabilities.Cloudflare {
+			var doer plugins.HTTPDoer = &solverHTTP{solver: solver, client: client, beforeReplay: replay}
+			if limited, ok := env.HTTP.(*limitedHTTP); ok {
+				doer = &limitedHTTP{inner: doer, limiter: limited.limiter, key: limited.key, lanes: limited.lanes}
+			}
+			env.Solver = doer
 		}
 	}
 	plugin, err := m.Host.Load(ctx, v.wasm, plugins.Config{MemoryLimitPages: m.memoryPages(v.manifest), Env: env})

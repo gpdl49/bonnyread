@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpx"
 	"github.com/gpdl49/bonnyread/internal/plugins"
 	"github.com/gpdl49/bonnyread/internal/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
@@ -125,13 +126,19 @@ type limitedHTTP struct {
 	lanes   bool
 }
 
-func (l *limitedHTTP) Do(req *http.Request) (*http.Response, error) {
-	ctx := req.Context()
+// acquire takes one slot in the calling lane.
+func (l *limitedHTTP) acquire(ctx context.Context) error {
 	lane := LaneBackground
 	if l.lanes {
 		lane = laneOf(ctx)
 	}
-	if _, err := l.limiter.Acquire(ctx, l.key, lane); err != nil {
+	_, err := l.limiter.Acquire(ctx, l.key, lane)
+	return err
+}
+
+func (l *limitedHTTP) Do(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+	if err := l.acquire(ctx); err != nil {
 		return nil, err
 	}
 	resp, err := l.inner.Do(req)
@@ -142,4 +149,18 @@ func (l *limitedHTTP) Do(req *http.Request) (*http.Response, error) {
 		_ = l.limiter.Cooldown(context.WithoutCancel(ctx), l.key, wait, fmt.Sprintf("upstream %d", resp.StatusCode))
 	}
 	return resp, nil
+}
+
+// solverHTTP sends a GET through the configuration's challenge solver: on a
+// challenge it claims the shared clearance, solves through the same egress,
+// and replays (PLT-123). The replay takes a rate slot of its own.
+type solverHTTP struct {
+	solver       *httpx.Solver
+	client       *httpx.Client
+	beforeReplay func(context.Context) error
+}
+
+func (s *solverHTTP) Do(req *http.Request) (*http.Response, error) {
+	resp, _, err := s.solver.Do(s.client, req, httpx.IsChallenge, s.beforeReplay)
+	return resp, err
 }
