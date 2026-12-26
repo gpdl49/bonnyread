@@ -241,3 +241,17 @@ func assertClosed(t *testing.T, i *Instance) {
 		t.Fatalf("expected discarded instance, got %v", err)
 	}
 }
+
+type passKey struct{}
+
+func (passKey) PluginCallKey() {}
+
+type hiddenKey struct{}
+
+func TestGuestContextPassesOnlyCallKeys(t *testing.T) {
+	ctx := context.WithValue(context.WithValue(t.Context(), passKey{}, "lane"), hiddenKey{}, "secret")
+	g := guestContext{ctx}
+	if g.Value(passKey{}) != "lane" || g.Value(hiddenKey{}) != nil {
+		t.Fatalf("pass %v hidden %v", g.Value(passKey{}), g.Value(hiddenKey{}))
+	}
+}
