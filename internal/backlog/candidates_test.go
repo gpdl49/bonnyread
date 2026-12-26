@@ -71,12 +71,12 @@ func TestCandidatesApplyDLD113(t *testing.T) {
 			c.DownloadTarget.Create().SetDownloadID(id).SetItemID(slot.ItemID).SetSlotDefinitionID(slot.SlotDefinitionID).
 				SetItemSlotID(slot.ID).ExecX(ctx)
 		}
-		c.Download.Create().SetID("tv-busy").SetItemID(busyTV.ItemID).SetReleaseID("managed:i:busy").
+		c.Download.Create().SetID("tv-busy").SetReleaseID("managed:i:busy").
 			SetReleaseTitle("Quiet.Harbor.S01E03").SetNzbURL("https://example.invalid/x").SetPhase(download.PhaseDownloading).ExecX(ctx)
 		target("tv-busy", busyTV)
 		for i, slot := range []*ent.ItemSlot{flaky, flaky, flaky, acked, acked, acked} {
 			id := uuid.NewString()
-			c.Download.Create().SetID(id).SetItemID(slot.ItemID).
+			c.Download.Create().SetID(id).
 				SetReleaseID("managed:i:" + uuid.NewString()).SetReleaseTitle("x").SetNzbURL("https://example.invalid/x").
 				SetPhase(download.PhaseFailed).SetFailedAt(now.Add(-time.Duration(10+i) * time.Hour)).ExecX(ctx)
 			target(id, slot)
@@ -96,8 +96,10 @@ func TestCandidatesApplyDLD113(t *testing.T) {
 		}
 		freeMovie := movie("free")
 		busyMovie := movie("busy")
-		c.Download.Create().SetID(uuid.NewString()).SetItemID(busyMovie.ItemID).SetReleaseTitle("Busy.2020").SetReleaseID("r").
+		busyID := uuid.NewString()
+		c.Download.Create().SetID(busyID).SetReleaseTitle("Busy.2020").SetReleaseID("r").
 			SetNzbURL("https://example.invalid/x").SetPhase(download.PhaseDownloading).ExecX(ctx)
+		target(busyID, busyMovie)
 
 		q := &wanted.Queries{Client: c, Now: func() time.Time { return now }}
 		rule := backlog.Rule{ID: 1, PostReleaseGrace: 6 * time.Hour, CycleStartedAt: now.Add(-24 * time.Hour)}
