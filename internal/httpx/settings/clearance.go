@@ -12,7 +12,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 
-type ClearanceStore struct{ DB *sql.DB }
+type ClearanceStore struct {
+	DB *sql.DB
+	// Node identifies this node in claims (PLT-062). Empty uses a per-process ID.
+	Node string
+}
 
 func (s ClearanceStore) Get(ctx context.Context, key httpx.ClearanceKey) (httpx.Clearance, error) {
 	var c httpx.Clearance
@@ -38,6 +42,7 @@ func (s ClearanceStore) Solve(ctx context.Context, key httpx.ClearanceKey, stale
 	solve func(context.Context) (httpx.Clearance, error)) (httpx.Clearance, error) {
 	row := claim.Row{
 		Table: "solver_clearances",
+		Node:  s.Node,
 		Key:   []claim.Column{{Name: "origin", Value: key.Origin}, {Name: "egress", Value: key.Egress}},
 		Set:   []claim.Column{{Name: "lock_solver_id", Value: solverID}},
 		// Capacity is checked in the same write as the claim so requests for
