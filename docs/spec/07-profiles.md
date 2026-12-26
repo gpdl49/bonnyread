@@ -85,7 +85,7 @@ A manual "pin to commit X" **MUST** be accepted under every policy. _Source: des
 
 ### 3.3 Storage of fetched content (A2)
 
-**PRF-018** (MUST) The file tree at each database's pinned commit (`pcd.json`, `ops/`, `tweaks/`, `README*`) and each cached schema dependency tree **MUST** be stored in the deployment database as content-addressed blobs (`sha256`), with a per-commit file manifest. Nodes **MUST** treat any on-disk git object store as a disposable cache that can be rebuilt from the remote or, for replay, from the stored blobs. No shared filesystem is required for profile data. _Source: open-issues.md A2; D20 (D14 amended)._
+**PRF-018** (MUST) The file tree at each database's pinned commit (`pcd.json`, `ops/`, `tweaks/`, `README*`) and each cached schema dependency tree **MUST** be stored in the deployment database as content-addressed blobs (`sha256`), with a per-commit file manifest. Nodes **MUST** treat any on-disk git object store as a disposable cache that can be rebuilt from the remote or, for replay, from the stored blobs. No shared filesystem is required for profile data. Manifests that no database pins (another commit, a removed database, a schema tag no database uses) and blobs that no manifest lists are deleted by the `profiles.pcd_objects` housekeeper. _Source: open-issues.md A2; D20 (D14 amended)._
 
 **PRF-019** (MUST) Base ops **MUST NOT** be copied into per-op rows with sequence offsets or orphan states (Profilarr's `pcd_ops`). Only the manifest of `{path, sha256}` per applied file (`applied_ops`) is retained per database, for rename detection (§3.5). _Source: design/profiles.md §2.3._
 
