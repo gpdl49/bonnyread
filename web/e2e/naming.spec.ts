@@ -134,7 +134,7 @@ for (const mode of backends) {
       await expect(schemeItem(page, plexInput.name)).toHaveCount(0);
     });
 
-    test('the rename plan is read-only and reflects the assigned scheme', async ({ page, stack }) => {
+    test('the rename plan reflects the assigned scheme and applies renames', async ({ page, stack }) => {
       const backend = await NamingBackend.start(mode, page, stack);
       if (mode === 'server') {
         const { activity } = await monitorSearchAndGrab(page, stack);
@@ -145,7 +145,7 @@ for (const mode of backends) {
       await backend.seed(page, plexInput);
       await openedNaming(page);
       const plan = region(page, 'Rename plan');
-      await expect(plan.getByRole('note')).toContainText('nothing is moved or renamed');
+      await expect(plan.getByRole('note')).toContainText('nothing is moved until you apply');
       const entries = plan.getByRole('region', { name: 'Rename plan entries' });
       const imported = entries.locator('tr').filter({ hasText: 'Lantern Harbor (2024)/Lantern Harbor (2024).mp4' }).first();
       await expect(imported.getByText('Unchanged', { exact: true })).toBeVisible();
@@ -167,6 +167,18 @@ for (const mode of backends) {
       await expectAccessible(page, 'rename plan with a custom scheme');
       // Viewing the plan never touches the library.
       if (mode === 'server') expect(await libraryFiles(stack)).toEqual(before);
+      if (backend.fake) {
+        const episode = entries.locator('tr').filter({ hasText: 'tvdb-101/Harbor.Signal.S01E02.mkv' });
+        await expect(episode.getByText('TV', { exact: true })).toBeVisible();
+        await expect(entries.locator('tr').filter({ hasText: 'Harbor.Signal.S01E03.mkv' }).getByText('File is missing on disk')).toBeVisible();
+        await plan.getByRole('button', { name: 'Apply renames' }).click();
+        await plan.getByRole('button', { name: 'Confirm apply' }).click();
+        await expect(plan.getByRole('status', { name: 'Apply result' })).toContainText('Renamed 2 files · skipped 0');
+        const lantern = entries.locator('tr').filter({ hasText: 'Lantern Harbor (2024)/' }).first();
+        await expect(lantern.getByText('Unchanged', { exact: true })).toBeVisible();
+        await expect(plan.getByRole('button', { name: 'Apply renames' })).toBeDisabled();
+        await expectAccessible(page, 'rename plan after apply');
+      }
     });
 
     test('create a scheme from Radarr with an explicit accept-defaults step and no secret exposed', async ({ page, stack, network }) => {

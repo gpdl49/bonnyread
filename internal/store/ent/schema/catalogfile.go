@@ -146,8 +146,9 @@ func (CatalogFileExtra) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
 		field.Int64("file_id").Immutable(),
-		// Relative to the file's root.
-		field.String("path").NotEmpty().Immutable(),
+		// Relative to the file's root. A rename moves it with its file
+		// (IMP-073).
+		field.String("path").NotEmpty(),
 		field.Enum("kind").Values("subtitle", "nfo", "image").Immutable(),
 		field.Bool("managed").Immutable(),
 		// Subtitle tags parsed from the file name; empty or false otherwise.

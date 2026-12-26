@@ -21,6 +21,7 @@ type NamingBackend interface {
 	GetNamingAssignment(ctx context.Context, kind string) (gen.NamingAssignment, error)
 	SetNamingAssignment(ctx context.Context, kind string, input gen.NamingAssignmentInput) (gen.NamingAssignment, error)
 	GetRenamePlan(context.Context) (gen.RenamePlan, error)
+	ApplyRenamePlan(context.Context, gen.RenamePlanApplyRequest) (gen.RenamePlanApplyResult, error)
 }
 
 func (s *server) namingBackend() (NamingBackend, error) {
@@ -134,4 +135,17 @@ func namingKindParam[T ~string](kind *T) string {
 		return ""
 	}
 	return string(*kind)
+}
+
+func (s *server) ApplyRenamePlan(ctx context.Context, req gen.ApplyRenamePlanRequestObject) (gen.ApplyRenamePlanResponseObject, error) {
+	backend, err := s.namingBackend()
+	if err != nil {
+		return nil, err
+	}
+	var input gen.RenamePlanApplyRequest
+	if req.Body != nil {
+		input = *req.Body
+	}
+	body, err := backend.ApplyRenamePlan(ctx, input)
+	return gen.ApplyRenamePlan200JSONResponse(body), err
 }

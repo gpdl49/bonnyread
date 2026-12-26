@@ -18,6 +18,7 @@ func TestNamingStubsAnswerNotImplemented(t *testing.T) {
 	for _, r := range []*http.Request{
 		request(http.MethodGet, "/api/v1/naming/schemes", ""),
 		request(http.MethodGet, "/api/v1/naming/rename-plan", ""),
+		request(http.MethodPost, "/api/v1/naming/rename-plan/apply", "{}"),
 		request(http.MethodGet, "/api/v1/naming/assignment", ""),
 	} {
 		checkProblem(t, serve(h, r), 501, "not_implemented")

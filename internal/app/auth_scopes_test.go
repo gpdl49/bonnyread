@@ -261,6 +261,8 @@ func TestScopedListsAndCursors(t *testing.T) {
 			t.Fatalf("rename plan movies %v, want %v", movies, want)
 		}
 	}
+	// Applying renames needs media_management:update, which a Manager lacks.
+	f.expect(f.call("POST", "/api/v1/naming/rename-plan/apply", "{}", manager), 403, "forbidden")
 }
 
 func TestCrossScopeOperationsAreHiddenOrDenied(t *testing.T) {

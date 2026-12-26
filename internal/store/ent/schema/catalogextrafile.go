@@ -15,7 +15,8 @@ func (CatalogExtraFile) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
 		field.Int64("subtitle_id").Immutable(),
-		field.String("path").NotEmpty().Immutable(),
+		// A rename moves it with its media file (IMP-073).
+		field.String("path").NotEmpty(),
 		field.Enum("kind").Values("subtitle").Immutable(),
 		field.Bool("managed").Immutable(),
 	}
