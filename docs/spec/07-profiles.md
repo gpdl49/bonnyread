@@ -235,6 +235,8 @@ _Source: design/profiles.md §3.4.2; D20._
 
 **PRF-068** (MUST) A database whose manifest declares the extension dependency is **not Profilarr-compatible** (Profilarr applies only the upstream schema's ops). bonnyread **MUST** show this on the database page. Adding the extension dependency to an existing git database **MUST** be an explicit `profiles:admin` action with a warning, and bonnyread **MUST NOT** emit extension-schema ops into a database whose manifest does not declare it. _Source: design/profiles.md §6.1 issue 1._
 
+> **Status (PRF-068):** implemented. `POST /api/v1/profile-databases/{db}/extension` (`profile:manage`) requires `acknowledge: true`, takes an optional version or caret range (default `^0.1.0`) and accepts only a writable git database with an access token that does not declare the extension yet. A `pcd_add_extension` job commits the rewritten `pcd.json` (keys re-sorted), after checking that the new tree resolves and replays, pushes it to the branch and pulls it. A push that does not land records a `publish_failed` event and alert and is not replayed (D28). The database page shows the warning before calling it.
+
 **PRF-069** (MUST) The extension schema **MUST** cover:
 
 | Area | Content |

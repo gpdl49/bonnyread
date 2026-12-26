@@ -124,6 +124,7 @@ type ProfilePublishBackend interface {
 	DiscardProfileDatabaseDrafts(ctx context.Context, id int64, input gen.ProfileDraftDiscardInput) (gen.ProfileDraftList, error)
 	PublishProfileDatabase(ctx context.Context, id int64, input gen.ProfilePublishInput) (gen.ProfileDatabase, error)
 	PublishProfileDatabaseRepository(ctx context.Context, id int64, input gen.ProfileRepositoryPublishInput) (gen.ProfileDatabase, error)
+	AddProfileDatabaseExtension(ctx context.Context, id int64, input gen.ProfileExtensionInput) (gen.ProfileDatabase, error)
 }
 
 func (s *server) profilePublishBackend() (ProfilePublishBackend, error) {
@@ -168,6 +169,15 @@ func (s *server) PublishProfileDatabaseRepository(ctx context.Context, req gen.P
 	}
 	body, err := backend.PublishProfileDatabaseRepository(ctx, req.DatabaseId, *req.Body)
 	return gen.PublishProfileDatabaseRepository200JSONResponse(body), err
+}
+
+func (s *server) AddProfileDatabaseExtension(ctx context.Context, req gen.AddProfileDatabaseExtensionRequestObject) (gen.AddProfileDatabaseExtensionResponseObject, error) {
+	backend, err := s.profilePublishBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.AddProfileDatabaseExtension(ctx, req.DatabaseId, *req.Body)
+	return gen.AddProfileDatabaseExtension202JSONResponse(body), err
 }
 
 // ProfileListingBackend lists PCD databases, the entities of one database

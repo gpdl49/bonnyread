@@ -18,6 +18,13 @@
   let clearToken = $state(false);
   let authorName = $state('');
   let authorEmail = $state('');
+  /** The database whose extension confirmation is open (PRF-068). */
+  let confirmingExtension = $state<number>();
+
+  async function addExtension() {
+    await pcd.addExtension(db.id);
+    confirmingExtension = undefined;
+  }
 
   function startEdit() {
     branch = db.branch;
@@ -156,6 +163,23 @@
   {/if}
 
   {#if pcd.canManage}
+    {#if db.kind === 'git' && db.writable && db.profilarrCompatible}
+      {#if confirmingExtension === db.id}
+        <section aria-labelledby="pcd-extension-title">
+          <h4 id="pcd-extension-title">Add the extension schema to {db.name}?</h4>
+          <p>Adding the extension schema makes this database not Profilarr-compatible: Profilarr users of this repository can no longer apply it. The change is pushed to the repository as a commit.</p>
+          {#if !db.hasAccessToken}<p class="subtle">An access token that can write to the repository is needed.</p>{/if}
+          <div class="profile-actions">
+            <button class="button" type="button" disabled={busy} onclick={addExtension}>Add and push</button>
+            <button class="button secondary" type="button" onclick={() => (confirmingExtension = undefined)}>Cancel</button>
+          </div>
+        </section>
+      {:else}
+        <div class="profile-actions">
+          <button class="button secondary" type="button" disabled={busy} onclick={() => (confirmingExtension = db.id)}>Add extension schema</button>
+        </div>
+      {/if}
+    {/if}
     <div class="profile-actions">
       <button class="button secondary" type="button" disabled={busy}
         onclick={() => confirm(`Unlink “${db.name}”? Its entities are deleted.`) && pcd.unlink(db.id)}>Unlink database</button>

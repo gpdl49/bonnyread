@@ -84,6 +84,7 @@ func (app *App) addProfileDatabaseWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &pcdScheduleWorker{app: app})
 	river.AddWorker(workers, &pcdDefaultsWorker{app: app})
 	river.AddWorker(workers, &pcdPublishWorker{app: app})
+	river.AddWorker(workers, &pcdExtensionWorker{app: app})
 }
 
 // defaultProfileDatabase is the database linked on first boot (PRF-014).

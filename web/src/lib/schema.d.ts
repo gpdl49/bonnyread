@@ -3463,6 +3463,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profile-databases/{databaseId}/extension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the extension schema dependency
+         * @description Declares bonnyread's extension schema in the repository's `pcd.json` (PRF-068). The database then stops being Profilarr-compatible: Profilarr users of the repository can no longer apply it. The change is pushed to the branch as a commit with the database's publishing identity, then pulled. `acknowledge` must be true, otherwise 422 `acknowledgement_required` carries the warning. Only a writable git database with an access token qualifies: the Local, a bundled or a read-only database returns 409 `profile_database_unsupported`, a missing token 422 `token_required`. A database that already declares the extension returns 409 `extension_already_declared`; a version outside the supported major 422 `invalid_extension_version`; an extension schema that cannot be resolved with the database's token 422 `extension_unavailable`. These are checked before the push is queued. The queued job checks the new tree by replay and pushes; a push that does not land, or a tree that does not replay, records a `publish_failed` event and alert.
+         */
+        post: operations["addProfileDatabaseExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile-databases/{databaseId}/publish-repository": {
         parameters: {
             query?: never;
@@ -6385,7 +6407,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "host_not_allowed" | "origin_not_allowed" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "invalid_filter" | "request_excluded" | "already_in_library" | "import_list_invalid" | "exclusion_invalid" | "exclusion_exists" | "intent_state_conflict" | "intent_excluded" | "file_deletion_unsupported" | "title_in_use" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "host_not_allowed" | "origin_not_allowed" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "profile_database_in_use" | "acknowledgement_required" | "extension_already_declared" | "extension_unavailable" | "invalid_extension_version" | "invalid_filter" | "request_excluded" | "already_in_library" | "import_list_invalid" | "exclusion_invalid" | "exclusion_exists" | "intent_state_conflict" | "intent_excluded" | "file_deletion_unsupported" | "title_in_use" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -8123,6 +8145,12 @@ export interface components {
         };
         ProfileDraftDiscardInput: {
             patchIds: number[];
+        };
+        ProfileExtensionInput: {
+            /** @description Version or caret range of the extension schema; defaults to ^0.1.0. */
+            version?: string;
+            /** @description Must be true: the database stops being Profilarr-compatible. */
+            acknowledge?: boolean;
         };
         ProfilePublishInput: {
             /** @description Commit message and op file title. */
@@ -15586,6 +15614,33 @@ export interface operations {
         };
         responses: {
             /** @description The publish is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addProfileDatabaseExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileExtensionInput"];
+            };
+        };
+        responses: {
+            /** @description The change is queued. */
             202: {
                 headers: {
                     [name: string]: unknown;
