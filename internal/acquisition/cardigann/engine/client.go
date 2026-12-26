@@ -47,10 +47,15 @@ type Client struct {
 	Config map[string]string // merged settings (Definition.Config)
 	HTTP   Doer
 	Now    func() time.Time
+	// Sleep waits between requests for the definition's requestDelay.
+	Sleep func(context.Context, time.Duration) error
 
 	mu       sync.Mutex
 	jar      *cookiejar.Jar
 	loggedAt time.Time
+
+	slotMu   sync.Mutex
+	nextSlot time.Time // earliest start of the next request
 }
 
 // NewClient prepares a session. Cookie-method definitions start with the
@@ -60,11 +65,43 @@ func NewClient(def *Definition, base *url.URL, user map[string]string, doer Doer
 		return nil, definitionError("base-url")
 	}
 	jar, _ := cookiejar.New(nil)
-	c := &Client{Def: def, Base: base, Config: def.Config(base, user), HTTP: doer, jar: jar, Now: time.Now}
+	c := &Client{Def: def, Base: base, Config: def.Config(base, user), HTTP: doer, jar: jar, Now: time.Now, Sleep: sleep}
 	return c, nil
 }
 
 func (c *Client) now() time.Time { return c.Now().UTC() }
+
+func sleep(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// waitSlot spaces the start of consecutive requests by the definition's
+// requestDelay, across every goroutine that uses this client.
+func (c *Client) waitSlot(ctx context.Context) error {
+	delay := c.Def.requestDelay
+	if delay <= 0 {
+		return nil
+	}
+	c.slotMu.Lock()
+	now := c.Now()
+	start := now
+	if c.nextSlot.After(start) {
+		start = c.nextSlot
+	}
+	c.nextSlot = start.Add(delay)
+	c.slotMu.Unlock()
+	if wait := start.Sub(now); wait > 0 {
+		return c.Sleep(ctx, wait)
+	}
+	return nil
+}
 
 type response struct {
 	URL    *url.URL
@@ -114,6 +151,9 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, form ur
 		}
 		for _, cookie := range c.jar.Cookies(target) {
 			req.AddCookie(cookie)
+		}
+		if err := c.waitSlot(ctx); err != nil {
+			return nil, err
 		}
 		resp, err := c.HTTP.Do(req)
 		if err != nil {
@@ -615,9 +655,70 @@ func (c *Client) loginPage(resp *response, requested *url.URL) bool {
 	return true
 }
 
+// errSessionExpired marks a download attempt that found the session ended.
+var errSessionExpired = errors.New("cardigann: session expired")
+
+// hasLoginForm reports whether a page shows the definition's login form: a
+// login.form match that holds a password field. The password field keeps a
+// generic selector such as "form" from matching a search box.
+func (c *Client) hasLoginForm(resp *response) bool {
+	selector := stringValue(field(c.Def.login, "form"))
+	if selector == "" && strings.EqualFold(stringValue(field(c.Def.login, "method")), "form") {
+		selector = "form"
+	}
+	form, ok := compileCSS(selector)
+	if !ok {
+		return false
+	}
+	doc, ok := parseHTMLBounded(string(c.Def.decode(resp.Body)))
+	if !ok {
+		return false
+	}
+	password, _ := compileCSS(`input[type="password"], input[type="Password"], input[type="PASSWORD"]`)
+	m := &cssMatcher{}
+	forms, _ := m.queryAll(doc, form, 64)
+	for _, f := range forms {
+		if n, err := m.queryFirst(f, password); err == nil && n != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// sessionExpired judges a page that did not yield what was asked for, which a
+// site may serve with status 200 when the session has ended. It uses only the
+// definition's own signals: the page shows the login form, or login.test now
+// fails. Pages that yield results are never tested.
+func (c *Client) sessionExpired(ctx context.Context, resp *response) (bool, error) {
+	if c.Def.login == nil {
+		return false, nil
+	}
+	if c.hasLoginForm(resp) {
+		return true, nil
+	}
+	ok, err := c.testLogin(ctx)
+	return err == nil && !ok, err
+}
+
+// renewSession logs in again after an expiry, once per operation. A second
+// expiry, or one that cannot be renewed, is returned as an error.
+func (c *Client) renewSession(ctx context.Context, attempt int) error {
+	if c.Def.login == nil {
+		return ErrAuthFailed
+	}
+	if attempt > 0 {
+		if strings.EqualFold(stringValue(field(c.Def.login, "method")), "cookie") {
+			return ErrNeedsUser // only the user can replace the cookie (ACQ-122)
+		}
+		return ErrAuthFailed
+	}
+	c.invalidate()
+	return c.EnsureLogin(ctx)
+}
+
 // Search runs every applicable search path for q and returns the
-// deduplicated releases. A response that lands on the login page triggers
-// one fresh login and a retry.
+// deduplicated releases. An expired session triggers one fresh login and a
+// retry.
 func (c *Client) Search(ctx context.Context, q Query) ([]acquisition.Release, error) {
 	if err := c.EnsureLogin(ctx); err != nil {
 		return nil, err
@@ -634,22 +735,30 @@ func (c *Client) Search(ctx context.Context, q Query) ([]acquisition.Release, er
 			if err != nil {
 				return out, err
 			}
-			if c.loginPage(resp, req.URL) || resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden {
-				if attempt > 0 || c.Def.login == nil {
-					return out, ErrAuthFailed
+			expired := c.loginPage(resp, req.URL) || resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden
+			var releases []acquisition.Release
+			if !expired {
+				if resp.Status != http.StatusOK {
+					return out, &acquisition.RequestError{Class: "transient"}
 				}
-				c.invalidate()
-				if err := c.EnsureLogin(ctx); err != nil {
+				releases, err = c.Def.Releases(req, resp.URL.String(), resp.Body, c.now())
+				if err != nil || len(releases) == 0 {
+					ended, testErr := c.sessionExpired(ctx, resp)
+					switch {
+					case ended:
+						expired = true
+					case err != nil:
+						return out, err
+					case testErr != nil:
+						return out, testErr
+					}
+				}
+			}
+			if expired {
+				if err := c.renewSession(ctx, attempt); err != nil {
 					return out, err
 				}
 				continue
-			}
-			if resp.Status != http.StatusOK {
-				return out, &acquisition.RequestError{Class: "transient"}
-			}
-			releases, err := c.Def.Releases(req, resp.URL.String(), resp.Body, c.now())
-			if err != nil {
-				return out, err
 			}
 			for _, r := range releases {
 				if !seen[r.Key] {
@@ -682,6 +791,35 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 	if link.Scheme == "magnet" {
 		return Payload{Magnet: link.String()}, nil
 	}
+	for attempt := 0; ; attempt++ {
+		payload, err := c.download(ctx, link)
+		if !errors.Is(err, errSessionExpired) {
+			return payload, err
+		}
+		if err := c.renewSession(ctx, attempt); err != nil {
+			return Payload{}, err
+		}
+	}
+}
+
+// expiredOr returns errSessionExpired when page shows the session ended, else
+// fallback.
+func (c *Client) expiredOr(ctx context.Context, page *response, requested *url.URL, fallback error) error {
+	if c.loginPage(page, requested) {
+		return errSessionExpired
+	}
+	ended, err := c.sessionExpired(ctx, page)
+	if ended {
+		return errSessionExpired
+	}
+	if err != nil {
+		return err
+	}
+	return fallback
+}
+
+// download is one attempt at a download with the current session.
+func (c *Client) download(ctx context.Context, link *url.URL) (Payload, error) {
 	download := c.Def.download
 	values := c.templateValues()
 	values.DownloadURI = link.String()
@@ -695,31 +833,28 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 	}
 	var before *response
 	if b := field(download, "before"); b != nil {
-		path, err := renderText(stringValue(field(b, "path")), values)
-		if err != nil {
-			return Payload{}, definitionError("download-before-" + templateError(err))
-		}
-		target, err := link.Parse(path)
-		if err != nil || !isHTTP(target) {
-			return Payload{}, definitionError("download-before-url")
-		}
-		inputs := map[string]string{}
-		if kind := renderInputs(inputs, field(b, "inputs"), values); kind != "" {
-			return Payload{}, definitionError("download-before-" + kind)
-		}
-		bm := strings.ToUpper(stringValue(field(b, "method")))
-		if bm == "POST" {
-			before, err = c.do(ctx, http.MethodPost, target, formValues(inputs), headers, true)
-		} else {
-			q := target.Query()
-			for k, v := range inputs {
-				q.Set(k, v)
-			}
-			target.RawQuery = q.Encode()
-			before, err = c.do(ctx, http.MethodGet, target, nil, headers, true)
-		}
+		target, err := c.beforeURL(ctx, link, b, headers, values)
 		if err != nil {
 			return Payload{}, err
+		}
+		if target != nil {
+			inputs := map[string]string{}
+			if kind := renderInputs(inputs, field(b, "inputs"), values); kind != "" {
+				return Payload{}, definitionError("download-before-" + kind)
+			}
+			if strings.EqualFold(stringValue(field(b, "method")), http.MethodPost) {
+				before, err = c.do(ctx, http.MethodPost, target, formValues(inputs), headers, true)
+			} else {
+				q := target.Query()
+				for k, v := range inputs {
+					q.Set(k, v)
+				}
+				target.RawQuery = q.Encode()
+				before, err = c.do(ctx, http.MethodGet, target, nil, headers, true)
+			}
+			if err != nil {
+				return Payload{}, err
+			}
 		}
 	}
 	if infohash := field(download, "infohash"); infohash != nil {
@@ -738,7 +873,7 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 			return Payload{}, err
 		}
 		if len(hash) != 40 && len(hash) != 32 {
-			return Payload{}, &acquisition.RequestError{Class: "definition"}
+			return Payload{}, c.expiredOr(ctx, page, link, &acquisition.RequestError{Class: "definition"})
 		}
 		magnet := "magnet:?xt=urn:btih:" + hash
 		if title != "" {
@@ -749,11 +884,13 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 	target := link
 	if selectors := field(download, "selectors"); selectors != nil && selectors.Kind == yaml.SequenceNode {
 		var found *url.URL
+		var last *response
 		for _, sel := range selectors.Content {
 			page, err := c.pageFor(ctx, link, before, field(sel, "usebeforeresponse"), headers)
 			if err != nil {
 				return Payload{}, err
 			}
+			last = page
 			doc, ok := parseHTMLBounded(string(c.Def.decode(page.Body)))
 			if !ok {
 				continue
@@ -771,7 +908,11 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 			}
 		}
 		if found == nil {
-			return Payload{}, &acquisition.RequestError{Class: "release_unavailable"}
+			unavailable := &acquisition.RequestError{Class: "release_unavailable"}
+			if last == nil {
+				return Payload{}, unavailable
+			}
+			return Payload{}, c.expiredOr(ctx, last, link, unavailable)
 		}
 		if found.Scheme == "magnet" {
 			return Payload{Magnet: found.String()}, nil
@@ -792,6 +933,10 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 	if loc := resp.Header.Get("Location"); resp.Status >= 300 && resp.Status < 400 && strings.HasPrefix(loc, "magnet:") {
 		return Payload{Magnet: loc}, nil
 	}
+	if c.Def.login != nil && (resp.Status == http.StatusUnauthorized || resp.Status == http.StatusForbidden ||
+		c.loginPage(resp, target)) {
+		return Payload{}, errSessionExpired
+	}
 	if resp.Status != http.StatusOK {
 		return Payload{}, &acquisition.RequestError{Class: "transient"}
 	}
@@ -800,13 +945,45 @@ func (c *Client) Download(ctx context.Context, raw string) (Payload, error) {
 		return Payload{Magnet: strings.TrimSpace(string(body))}, nil
 	}
 	if len(body) < 2 || body[0] != 'd' || body[len(body)-1] != 'e' {
-		if c.loginPage(resp, target) {
-			c.invalidate()
-			return Payload{}, ErrAuthFailed
-		}
-		return Payload{}, &acquisition.RequestError{Class: "definition"}
+		return Payload{}, c.expiredOr(ctx, resp, target, &acquisition.RequestError{Class: "definition"})
 	}
 	return Payload{Torrent: body}, nil
+}
+
+// beforeURL is the address of the download.before request: its templated
+// path, or the link pathselector finds on the details page. It is nil when the
+// pathselector matches nothing, so there is no request to make.
+func (c *Client) beforeURL(ctx context.Context, link *url.URL, before *yaml.Node, headers map[string]string,
+	values cardigann.SearchValues) (*url.URL, error) {
+	base, value := link, ""
+	if selector := field(before, "pathselector"); selector != nil {
+		page, err := c.do(ctx, http.MethodGet, link, nil, headers, true)
+		if err != nil {
+			return nil, err
+		}
+		if doc, ok := parseHTMLBounded(string(c.Def.decode(page.Body))); ok {
+			if value, err = selectValue(&cssMatcher{}, doc, selector, values, c.now()); err != nil {
+				return nil, err
+			}
+		}
+		if value == "" {
+			if err := c.expiredOr(ctx, page, link, nil); err != nil {
+				return nil, err
+			}
+			return nil, nil
+		}
+		base = page.URL
+	} else {
+		var err error
+		if value, err = renderText(stringValue(field(before, "path")), values); err != nil {
+			return nil, definitionError("download-before-" + templateError(err))
+		}
+	}
+	target, err := base.Parse(value)
+	if err != nil || !isHTTP(target) {
+		return nil, definitionError("download-before-url")
+	}
+	return target, nil
 }
 
 // pageFor returns the page a download selector reads: the before response

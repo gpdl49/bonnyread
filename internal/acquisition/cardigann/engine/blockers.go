@@ -18,12 +18,12 @@ const maxBlockerDetails = 32
 type blockerResult struct {
 	// Ready is true when no static blocker remains, so a recorded fixture
 	// could pass. It does not prove that one will.
-	Ready              bool
-	Paths, HTML, JSON  int
-	Count              int
-	Blockers           []blocker `json:",omitempty"`
-	blockingKinds      []string
-	blockingKindDetail []string
+	Ready                  bool
+	Paths, HTML, JSON, XML int
+	Count                  int
+	Blockers               []blocker `json:",omitempty"`
+	blockingKinds          []string
+	blockingKindDetail     []string
 }
 
 type blocker struct {
@@ -109,11 +109,8 @@ func definitionBlockers(root *yaml.Node, templateFailures []templateFailure) *bl
 	if fields == nil || fields.Kind != yaml.MappingNode {
 		b.add(search, "unsupported-fields", "")
 	} else {
-		if b.result.HTML > 0 {
-			b.fields(fields, true)
-		}
-		if b.result.JSON > 0 {
-			b.fields(fields, false)
+		for _, format := range b.formats() {
+			b.fields(fields, format)
 		}
 	}
 	return b.finish()
@@ -128,12 +125,10 @@ func (b *blockerScan) searchPaths(search, paths *yaml.Node) {
 			b.result.HTML++
 		case "json":
 			b.result.JSON++
+		case "xml":
+			b.result.XML++
 		default:
-			detail := "other"
-			if t := stringValue(field(field(path, "response"), "type")); t == "xml" {
-				detail = "xml"
-			}
-			b.add(field(path, "response"), "unsupported-response", detail)
+			b.add(field(path, "response"), "unsupported-response", "other")
 		}
 		if !isString(field(path, "path")) {
 			b.add(path, "search-path", "")
@@ -141,10 +136,8 @@ func (b *blockerScan) searchPaths(search, paths *yaml.Node) {
 		b.inputs(field(path, "inputs"))
 	}
 	rows := field(search, "rows")
-	for _, isHTML := range []bool{true, false} {
-		if (isHTML && b.result.HTML == 0) || (!isHTML && b.result.JSON == 0) {
-			continue
-		}
+	for _, format := range b.formats() {
+		isHTML := format != "json"
 		compiled, kind := compileRows(rows, isHTML)
 		if kind != "" {
 			b.add(rows, kind, rowsDetail(rows, kind))
@@ -153,13 +146,28 @@ func (b *blockerScan) searchPaths(search, paths *yaml.Node) {
 		// The rows selector is compiled with the response, so check it here.
 		selector := field(rows, "selector")
 		if isHTML {
-			if _, ok := compileCSS(compiled.selector); !ok {
+			if _, ok := compileSelectorCSS(compiled.selector, format == "xml"); !ok {
 				b.add(selector, "unsupported-selector", selectorLabel(compiled.selector))
 			}
 		} else if !rowsSelectorSupported(compiled.selector) {
 			b.add(selector, "unsupported-rows", jsonSelectorLabel(compiled.selector))
 		}
 	}
+}
+
+// formats lists the response formats the definition's search paths use.
+func (b *blockerScan) formats() []string {
+	var out []string
+	if b.result.HTML > 0 {
+		out = append(out, "html")
+	}
+	if b.result.JSON > 0 {
+		out = append(out, "json")
+	}
+	if b.result.XML > 0 {
+		out = append(out, "xml")
+	}
+	return out
 }
 
 // inputs applies the static checks of renderInputs to every input.
@@ -215,7 +223,7 @@ func rowsDetail(rows *yaml.Node, kind string) string {
 	return ""
 }
 
-func (b *blockerScan) fields(fields *yaml.Node, isHTML bool) {
+func (b *blockerScan) fields(fields *yaml.Node, format string) {
 	seen := map[string]bool{}
 	for i := 0; i < len(fields.Content); i += 2 {
 		key, value := fields.Content[i], fields.Content[i+1]
@@ -234,8 +242,8 @@ func (b *blockerScan) fields(fields *yaml.Node, isHTML bool) {
 			continue
 		}
 		// Template compile failures are reported once, as template-compile.
-		if _, _, kind := compileField(key.Value, value, isHTML, maxReleaseFilters); kind != "" && !strings.HasPrefix(kind, "field-") {
-			node, detail := fieldDetail(value, kind, isHTML)
+		if _, _, kind := compileField(key.Value, value, format, maxReleaseFilters); kind != "" && !strings.HasPrefix(kind, "field-") {
+			node, detail := fieldDetail(value, kind, format != "json")
 			b.add(node, kind, detail)
 		}
 	}

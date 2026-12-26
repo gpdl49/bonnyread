@@ -109,7 +109,7 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 		if err := tx.Catalog.IndexerState.Create().SetIndexerID(row.ID).Exec(ctx); err != nil {
 			return err
 		}
-		if err := syncIndexerSchedule(ctx, tx, row); err != nil {
+		if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
 			return err
 		}
 		return publishIndexerChange(ctx, tx, audit, row.ID, "created")
@@ -167,7 +167,7 @@ func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.Ind
 			SetFacets(map[string]acquisition.FacetState{}).Exec(ctx); err != nil {
 			return err
 		}
-		if err := syncIndexerSchedule(ctx, tx, row); err != nil {
+		if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
 			return err
 		}
 		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, indexerCapsArgs{ID: id, Version: row.Version + 1}, nil); err != nil {
@@ -191,6 +191,9 @@ func (app *App) DeleteIndexer(ctx context.Context, id, tag string) error {
 			return err
 		}
 		if err := tx.Catalog.Indexer.DeleteOneID(id).Exec(ctx); err != nil {
+			return err
+		}
+		if err := app.schedules().DeleteOwner(ctx, tx, "indexer", id); err != nil {
 			return err
 		}
 		return publishIndexerChange(ctx, tx, audit, id, "deleted")
@@ -378,14 +381,16 @@ func indexerOverrides(input *gen.IndexerSearchParameters) map[string][]string {
 	return out
 }
 
-func syncIndexerSchedule(ctx context.Context, tx *store.Tx, row *ent.Indexer) error {
+// syncIndexerSchedule keeps the indexer's RSS schedule in step with it, in
+// the same transaction (PLT-046). The legacy indexer_schedules row goes.
+func (app *App) syncIndexerSchedule(ctx context.Context, tx *store.Tx, row *ent.Indexer) error {
 	if _, err := tx.Catalog.IndexerSchedule.Delete().Where(indexerschedule.IndexerIDEQ(row.ID)).Exec(ctx); err != nil {
 		return err
 	}
 	if !row.EnableRss {
-		return nil
+		return app.schedules().Delete(ctx, tx, rssScheduleKey(row.ID))
 	}
-	return tx.Catalog.IndexerSchedule.Create().SetIndexerID(row.ID).SetNextAt(nextIndexerPoll(row, time.Now().UTC())).Exec(ctx)
+	return app.schedules().Put(ctx, tx, rssSchedule(row))
 }
 
 func publishIndexerChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, action string) error {
