@@ -543,6 +543,9 @@ func (_u *CatalogFileUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.TransferCleared() {
 		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
 	}
+	if _u.mutation.TransferSourceKeyCleared() {
+		_spec.ClearField(catalogfile.FieldTransferSourceKey, field.TypeString)
+	}
 	if value, ok := _u.mutation.DownloadID(); ok {
 		_spec.SetField(catalogfile.FieldDownloadID, field.TypeString, value)
 	}
@@ -1201,6 +1204,9 @@ func (_u *CatalogFileUpdateOne) sqlSave(ctx context.Context) (_node *CatalogFile
 	}
 	if _u.mutation.TransferCleared() {
 		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
+	}
+	if _u.mutation.TransferSourceKeyCleared() {
+		_spec.ClearField(catalogfile.FieldTransferSourceKey, field.TypeString)
 	}
 	if value, ok := _u.mutation.DownloadID(); ok {
 		_spec.SetField(catalogfile.FieldDownloadID, field.TypeString, value)

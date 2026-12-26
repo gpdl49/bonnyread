@@ -204,7 +204,8 @@ type mediaRoots interface {
 	DownloadDir(storage, category, marker string) (string, error)
 	DownloadFile(string) (string, error)
 	Inspect(context.Context, string) (placement.Fingerprint, error)
-	Commit(context.Context, placement.Effect) error
+	Commit(context.Context, placement.Effect) (placement.Transfer, error)
+	ReleaseSource(placement.Effect) error
 	WalkDownload(string, fs.WalkDirFunc) error
 	OpenPackLibrary(string, uuid.UUID) (*os.Root, error)
 	PreparePack(context.Context, *os.Root, uuid.UUID, placement.Effect) (*placement.PreparedPack, error)

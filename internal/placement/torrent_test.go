@@ -10,6 +10,7 @@ import (
 )
 
 func TestTorrentPlacementRetainsSource(t *testing.T) {
+	forceFallback(t, MethodReflink)
 	for _, crossDevice := range []bool{false, true} {
 		name := "hardlink"
 		if crossDevice {
@@ -58,10 +59,14 @@ func TestTorrentPlacementRetainsSource(t *testing.T) {
 			}
 			copies := 0
 			effect := Effect{AttemptID: uuid.New(), ID: marker, Source: source, Destination: "movie.mp4", Fingerprint: fingerprint,
-				PreferHardlink: true, BeforeCopy: func(*os.Root) error { copies++; return nil }}
+				BeforeCopy: func(*os.Root) error { copies++; return nil }}
 			for range 2 {
-				if err := roots.Commit(t.Context(), effect); err != nil {
+				transfer, err := roots.Commit(t.Context(), effect)
+				if err != nil {
 					t.Fatal(err)
+				}
+				if want := map[bool]Method{false: MethodHardlink, true: MethodCopy}[crossDevice]; transfer.Method != want {
+					t.Fatalf("method = %q, want %q", transfer.Method, want)
 				}
 			}
 			if crossDevice && copies != 1 || !crossDevice && copies != 0 {

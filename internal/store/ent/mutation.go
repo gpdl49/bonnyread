@@ -9454,45 +9454,46 @@ func (m *CatalogExtraFileMutation) ResetEdge(name string) error {
 // CatalogFileMutation represents an operation that mutates the CatalogFile nodes in the graph.
 type CatalogFileMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *int64
-	created_at         *time.Time
-	updated_at         *time.Time
-	_path              *string
-	size_bytes         *int64
-	addsize_bytes      *int64
-	sha256             *string
-	subtitle_probe_key *string
-	state              *catalogfile.State
-	missing_since      *time.Time
-	part               *int
-	addpart            *int
-	part_count         *int
-	addpart_count      *int
-	quality_family     *catalogfile.QualityFamily
-	file_key           *string
-	mtime_ns           *int64
-	addmtime_ns        *int64
-	quality            *string
-	source             *catalogfile.Source
-	candidate_id       *string
-	transfer           *catalogfile.Transfer
-	download_id        *string
-	clearedFields      map[string]struct{}
-	root_folder        *string
-	clearedroot_folder bool
-	title_slot         *int64
-	clearedtitle_slot  bool
-	links              map[int64]struct{}
-	removedlinks       map[int64]struct{}
-	clearedlinks       bool
-	extras             map[int64]struct{}
-	removedextras      map[int64]struct{}
-	clearedextras      bool
-	done               bool
-	oldValue           func(context.Context) (*CatalogFile, error)
-	predicates         []predicate.CatalogFile
+	op                  Op
+	typ                 string
+	id                  *int64
+	created_at          *time.Time
+	updated_at          *time.Time
+	_path               *string
+	size_bytes          *int64
+	addsize_bytes       *int64
+	sha256              *string
+	subtitle_probe_key  *string
+	state               *catalogfile.State
+	missing_since       *time.Time
+	part                *int
+	addpart             *int
+	part_count          *int
+	addpart_count       *int
+	quality_family      *catalogfile.QualityFamily
+	file_key            *string
+	mtime_ns            *int64
+	addmtime_ns         *int64
+	quality             *string
+	source              *catalogfile.Source
+	candidate_id        *string
+	transfer            *catalogfile.Transfer
+	transfer_source_key *string
+	download_id         *string
+	clearedFields       map[string]struct{}
+	root_folder         *string
+	clearedroot_folder  bool
+	title_slot          *int64
+	clearedtitle_slot   bool
+	links               map[int64]struct{}
+	removedlinks        map[int64]struct{}
+	clearedlinks        bool
+	extras              map[int64]struct{}
+	removedextras       map[int64]struct{}
+	clearedextras       bool
+	done                bool
+	oldValue            func(context.Context) (*CatalogFile, error)
+	predicates          []predicate.CatalogFile
 }
 
 var _ ent.Mutation = (*CatalogFileMutation)(nil)
@@ -10508,6 +10509,55 @@ func (m *CatalogFileMutation) ResetTransfer() {
 	delete(m.clearedFields, catalogfile.FieldTransfer)
 }
 
+// SetTransferSourceKey sets the "transfer_source_key" field.
+func (m *CatalogFileMutation) SetTransferSourceKey(s string) {
+	m.transfer_source_key = &s
+}
+
+// TransferSourceKey returns the value of the "transfer_source_key" field in the mutation.
+func (m *CatalogFileMutation) TransferSourceKey() (r string, exists bool) {
+	v := m.transfer_source_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTransferSourceKey returns the old "transfer_source_key" field's value of the CatalogFile entity.
+// If the CatalogFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CatalogFileMutation) OldTransferSourceKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTransferSourceKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTransferSourceKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTransferSourceKey: %w", err)
+	}
+	return oldValue.TransferSourceKey, nil
+}
+
+// ClearTransferSourceKey clears the value of the "transfer_source_key" field.
+func (m *CatalogFileMutation) ClearTransferSourceKey() {
+	m.transfer_source_key = nil
+	m.clearedFields[catalogfile.FieldTransferSourceKey] = struct{}{}
+}
+
+// TransferSourceKeyCleared returns if the "transfer_source_key" field was cleared in this mutation.
+func (m *CatalogFileMutation) TransferSourceKeyCleared() bool {
+	_, ok := m.clearedFields[catalogfile.FieldTransferSourceKey]
+	return ok
+}
+
+// ResetTransferSourceKey resets all changes to the "transfer_source_key" field.
+func (m *CatalogFileMutation) ResetTransferSourceKey() {
+	m.transfer_source_key = nil
+	delete(m.clearedFields, catalogfile.FieldTransferSourceKey)
+}
+
 // SetDownloadID sets the "download_id" field.
 func (m *CatalogFileMutation) SetDownloadID(s string) {
 	m.download_id = &s
@@ -10753,7 +10803,7 @@ func (m *CatalogFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CatalogFileMutation) Fields() []string {
-	fields := make([]string, 0, 20)
+	fields := make([]string, 0, 21)
 	if m.created_at != nil {
 		fields = append(fields, catalogfile.FieldCreatedAt)
 	}
@@ -10811,6 +10861,9 @@ func (m *CatalogFileMutation) Fields() []string {
 	if m.transfer != nil {
 		fields = append(fields, catalogfile.FieldTransfer)
 	}
+	if m.transfer_source_key != nil {
+		fields = append(fields, catalogfile.FieldTransferSourceKey)
+	}
 	if m.download_id != nil {
 		fields = append(fields, catalogfile.FieldDownloadID)
 	}
@@ -10860,6 +10913,8 @@ func (m *CatalogFileMutation) Field(name string) (ent.Value, bool) {
 		return m.CandidateID()
 	case catalogfile.FieldTransfer:
 		return m.Transfer()
+	case catalogfile.FieldTransferSourceKey:
+		return m.TransferSourceKey()
 	case catalogfile.FieldDownloadID:
 		return m.DownloadID()
 	}
@@ -10909,6 +10964,8 @@ func (m *CatalogFileMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldCandidateID(ctx)
 	case catalogfile.FieldTransfer:
 		return m.OldTransfer(ctx)
+	case catalogfile.FieldTransferSourceKey:
+		return m.OldTransferSourceKey(ctx)
 	case catalogfile.FieldDownloadID:
 		return m.OldDownloadID(ctx)
 	}
@@ -11053,6 +11110,13 @@ func (m *CatalogFileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTransfer(v)
 		return nil
+	case catalogfile.FieldTransferSourceKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTransferSourceKey(v)
+		return nil
 	case catalogfile.FieldDownloadID:
 		v, ok := value.(string)
 		if !ok {
@@ -11174,6 +11238,9 @@ func (m *CatalogFileMutation) ClearedFields() []string {
 	if m.FieldCleared(catalogfile.FieldTransfer) {
 		fields = append(fields, catalogfile.FieldTransfer)
 	}
+	if m.FieldCleared(catalogfile.FieldTransferSourceKey) {
+		fields = append(fields, catalogfile.FieldTransferSourceKey)
+	}
 	if m.FieldCleared(catalogfile.FieldDownloadID) {
 		fields = append(fields, catalogfile.FieldDownloadID)
 	}
@@ -11223,6 +11290,9 @@ func (m *CatalogFileMutation) ClearField(name string) error {
 		return nil
 	case catalogfile.FieldTransfer:
 		m.ClearTransfer()
+		return nil
+	case catalogfile.FieldTransferSourceKey:
+		m.ClearTransferSourceKey()
 		return nil
 	case catalogfile.FieldDownloadID:
 		m.ClearDownloadID()
@@ -11291,6 +11361,9 @@ func (m *CatalogFileMutation) ResetField(name string) error {
 		return nil
 	case catalogfile.FieldTransfer:
 		m.ResetTransfer()
+		return nil
+	case catalogfile.FieldTransferSourceKey:
+		m.ResetTransferSourceKey()
 		return nil
 	case catalogfile.FieldDownloadID:
 		m.ResetDownloadID()

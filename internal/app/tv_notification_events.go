@@ -90,7 +90,10 @@ func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.D
 			"id": strconv.FormatInt(file.ID, 10), "rootId": file.RootFolderID,
 			"path": scrub(file.Path), "sizeBytes": file.SizeBytes,
 		}
-		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(row.SourcePath), "copy"
+		data["source"], data["sourcePath"], data["transferMethod"] = "download", scrub(row.SourcePath), transferMethod(file)
+		if file.TransferSourceKey != nil {
+			data["inode"] = *file.TransferSourceKey
+		}
 	}
 	payload, err := json.Marshal(data)
 	if err != nil {

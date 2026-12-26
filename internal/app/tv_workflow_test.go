@@ -145,13 +145,14 @@ type stoppedPlacement struct {
 	published chan struct{}
 }
 
-func (roots stoppedPlacement) Commit(ctx context.Context, effect placement.Effect) error {
-	if err := roots.mediaRoots.Commit(ctx, effect); err != nil {
-		return err
+func (roots stoppedPlacement) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
+	transfer, err := roots.mediaRoots.Commit(ctx, effect)
+	if err != nil {
+		return transfer, err
 	}
 	close(roots.published)
 	<-ctx.Done()
-	return ctx.Err()
+	return transfer, ctx.Err()
 }
 
 // TestTVEpisodeWorkflow drives one episode through the public API, from

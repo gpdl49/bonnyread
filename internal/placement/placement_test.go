@@ -52,7 +52,7 @@ func TestReplayAfterInterruptedAndCompletedCopy(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer reopened.Close()
-		if err := reopened.Commit(ctx, effect); err != nil {
+		if _, err := reopened.Commit(ctx, effect); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -84,7 +84,7 @@ func TestReplayAfterInterruptedAndCompletedCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer roots.Close()
-	if err := roots.Commit(ctx, effect); !errors.Is(err, ErrConflict) {
+	if _, err := roots.Commit(ctx, effect); !errors.Is(err, ErrConflict) {
 		t.Fatalf("overlapping destination result = %v", err)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != "unrelated movie" {
@@ -185,7 +185,7 @@ func TestCommitRejectsLibraryAliases(t *testing.T) {
 				t.Fatal(err)
 			}
 			effect := Effect{AttemptID: uuid.New(), ID: marker, Source: "source.mkv", Destination: filepath.FromSlash(test.destination), Fingerprint: fingerprint}
-			if err := roots.Commit(ctx, effect); !errors.Is(err, ErrConflict) {
+			if _, err := roots.Commit(ctx, effect); !errors.Is(err, ErrConflict) {
 				t.Fatalf("commit with existing %q: %v", test.existing, err)
 			}
 			after, err := os.Lstat(existing)
@@ -214,8 +214,9 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 func TestAttemptStageOwnership(t *testing.T) {
-	for _, method := range []string{"copy", "hardlink"} {
-		t.Run(method, func(t *testing.T) {
+	for _, method := range []Method{MethodCopy, MethodHardlink, MethodReflink} {
+		t.Run(string(method), func(t *testing.T) {
+			forceMethod(t, method)
 			base := canonicalTempDir(t)
 			downloads, library := filepath.Join(base, "downloads"), filepath.Join(base, "library")
 			createDirectory(t, downloads)
@@ -231,8 +232,8 @@ func TestAttemptStageOwnership(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			effect := Effect{ID: marker, Source: "source.mp4", Destination: "movie.mp4", Fingerprint: want, PreferHardlink: method == "hardlink"}
-			if err := roots.Commit(ctx, effect); err == nil {
+			effect := Effect{ID: marker, Source: "source.mp4", Destination: "movie.mp4", Fingerprint: want}
+			if _, err := roots.Commit(ctx, effect); err == nil {
 				t.Fatal("accepted a missing attempt identity")
 			}
 			stage := func(id uuid.UUID) string {
@@ -241,12 +242,14 @@ func TestAttemptStageOwnership(t *testing.T) {
 			effect.AttemptID = uuid.New()
 			other := stage(effect.AttemptID)
 			writeFile(t, other, "other attempt")
-			if err := roots.Commit(ctx, effect); !errors.Is(err, os.ErrExist) {
+			if _, err := roots.Commit(ctx, effect); method == MethodReflink && err != nil && strings.Contains(err.Error(), "no transfer method") {
+				t.Skip("the test filesystem cannot reflink")
+			} else if !errors.Is(err, os.ErrExist) {
 				t.Fatalf("occupied stage: %v", err)
 			}
 			effect.AttemptID = uuid.New()
 			effect.Fingerprint.Size++
-			if err := roots.Commit(ctx, effect); err == nil {
+			if _, err := roots.Commit(ctx, effect); err == nil {
 				t.Fatal("accepted a fingerprint mismatch")
 			}
 			for _, path := range []string{stage(effect.AttemptID), filepath.Join(library, effect.Destination)} {
@@ -256,8 +259,12 @@ func TestAttemptStageOwnership(t *testing.T) {
 			}
 			effect.Fingerprint = want
 			effect.AttemptID = uuid.New()
-			if err := roots.Commit(ctx, effect); err != nil {
-				t.Fatal(err)
+			transfer, err := roots.Commit(ctx, effect)
+			if method == MethodReflink && err != nil && strings.Contains(err.Error(), "no transfer method") {
+				t.Skip("the test filesystem cannot reflink")
+			}
+			if err != nil || transfer.Method != method {
+				t.Fatalf("commit = %+v, %v", transfer, err)
 			}
 			if got, err := os.ReadFile(filepath.Join(library, effect.Destination)); err != nil || string(got) != "expected bytes" {
 				t.Fatalf("published content = %q (%v)", got, err)

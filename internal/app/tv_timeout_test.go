@@ -53,7 +53,7 @@ func (roots deadlineRoots) Inspect(ctx context.Context, path string) (placement.
 	return roots.mediaRoots.Inspect(ctx, path)
 }
 
-func (roots deadlineRoots) Commit(ctx context.Context, effect placement.Effect) error {
+func (roots deadlineRoots) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
 	roots.record(ctx, "copy")
 	return roots.mediaRoots.Commit(ctx, effect)
 }

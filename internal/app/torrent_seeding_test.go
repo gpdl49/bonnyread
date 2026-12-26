@@ -39,6 +39,7 @@ func boolPointer(v bool) *bool { return &v }
 func newSeedingHarness(t *testing.T, attributes map[string]string, private *bool, configure func(*ent.TorrentClientUpdateOne)) *seedingHarness {
 	t.Helper()
 	h := newAutograbHarness(t)
+	linkImports(h.app)
 	fake := qbtest.New(h.app.downloadDir, qbittorrent.Cookie)
 	t.Cleanup(fake.Close)
 	fake.SetPrivate(private)

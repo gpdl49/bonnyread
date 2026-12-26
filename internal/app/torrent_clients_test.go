@@ -134,6 +134,7 @@ func newClientHarness(t *testing.T, db store.DatabaseConfig, open func(string) c
 	config := indexerTestConfig(t)
 	config.Database = db
 	h := newAutograbHarnessFor(t, openTestApp(t, config))
+	linkImports(h.app)
 	fake := open(config.DownloadDir)
 	t.Cleanup(fake.close)
 	fake.own(otherHash, filepath.Join(config.DownloadDir, qbittorrent.Category, "other"))

@@ -29,7 +29,9 @@ func (RootFolder) Fields() []ent.Field {
 		field.Bool("default_import").Default(false).Immutable(),
 		// Configured adoption roots may be mounted read-only during upgrade.
 		field.Bool("legacy_unmarked").Default(false),
-		// The journal always uses a verified copy in the first movie slice.
+		// Unused: the payload decides the transfer order (06-import.md
+		// IMP-049) and each file records the method it used (IMP-055). The
+		// API still reports copy, the verified-copy fallback.
 		field.Enum("import_method").Values("copy").Default("copy").Immutable(),
 		field.Bool("verify_hash").Default(true).Immutable(),
 		field.Int("version").Positive().Default(1),

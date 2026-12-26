@@ -118,3 +118,24 @@ func verifyStagedHardlink(ctx context.Context, target *os.Root, stage string, re
 	}
 	return nil
 }
+
+// verifyStagedClone checks that a reflinked stage is a new file with the
+// journaled content. Hashing the clone also detects a source replaced or
+// changed since it was planned.
+func verifyStagedClone(ctx context.Context, target *os.Root, stage string, original os.FileInfo, want Fingerprint) error {
+	cloned, err := target.Lstat(stage)
+	if err != nil {
+		return err
+	}
+	if !cloned.Mode().IsRegular() || os.SameFile(original, cloned) {
+		return errors.New("reflink did not create a new file")
+	}
+	got, err := inspect(ctx, target, stage)
+	if err != nil {
+		return err
+	}
+	if got != want {
+		return errors.New("source changed after import was planned")
+	}
+	return nil
+}

@@ -84,7 +84,7 @@ func workSubject(args workArgs) string {
 		return "tv_search:" + args.Target
 	case tvSeasonSearchAction:
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
-	case tvSubmitAction, tvObserveAction, tvImportAction:
+	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction:
 		return tvDownloadSubject(args.Target)
 	default:
 		return "movie:" + strconv.FormatInt(args.ItemID, 10)
@@ -111,6 +111,10 @@ func (work attempt) run(ctx context.Context) error {
 		return work.seed(ctx)
 	case "reindex":
 		return work.reindex(ctx)
+	case releaseSourceAction:
+		return work.releaseMovieSource(ctx)
+	case tvReleaseSourceAction:
+		return work.releaseTVSource(ctx)
 	default:
 		return river.JobCancel(errors.New("unknown Bonnyread job"))
 	}
@@ -437,21 +441,21 @@ func (work attempt) importFile(ctx context.Context) error {
 	if row.SourcePath == "" || row.LibraryPath == "" || row.Sha256 == "" {
 		return errors.New("missing journaled import information")
 	}
-	effect := placement.Effect{
-		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
-		Fingerprint:    placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
-		PreferHardlink: work.job.Args.TorrentTarget != "",
-	}
 	root, err := defaultMovieRoot(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
+	}
+	effect := placement.Effect{
+		ID: row.ID, Source: row.SourcePath, Destination: row.LibraryPath,
+		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
+		Mode:        importMode(work.job.Args.TorrentTarget != ""),
 	}
 	reserve, err := minimumFreeBytes(ctx, work.app.store.Catalog)
 	if err != nil {
 		return err
 	}
 	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
-	err = work.placeImport(ctx, root, work.app.adoption, effect)
+	transfer, err := work.placeImport(ctx, root, work.app.adoption, effect)
 	if errors.Is(err, errMinimumFreeSpace) {
 		return work.importSpaceRetry(ctx, row)
 	}
@@ -462,8 +466,11 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		fileID, err := writeRootFile(ctx, tx, root.ID, row.ItemID, row.LibraryPath, row.SizeBytes, catalogfile.SourceImport)
+		fileID, err := writeImportedFile(ctx, tx, root.ID, row.ItemID, row.LibraryPath, row.SizeBytes, fileTransfer(transfer))
 		if err != nil {
+			return err
+		}
+		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, row.ItemID, row.ID, root.ID); err != nil {
 			return err
 		}
 		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {
@@ -490,22 +497,22 @@ func (work attempt) importFile(ctx context.Context) error {
 
 // placeImport publishes a journaled file. The caller must ensure that root does
 // not change meanwhile: hold rootMu for a movie root.
-func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect) error {
+func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adoption *libraryadoption.Library, effect placement.Effect) (placement.Transfer, error) {
 	if root.ReadOnly || placement.OverlappingRoots(root.Path, work.app.stateDir) {
-		return placement.ErrConflict
+		return placement.Transfer{}, placement.ErrConflict
 	}
 	if err := adoption.CheckWrite(ctx, filepath.Join(root.Path, effect.Destination)); err != nil {
-		return placement.ErrConflict
+		return placement.Transfer{}, placement.ErrConflict
 	}
 	paths, err := work.app.store.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(root.ID)).Select(catalogfile.FieldPath).Strings(ctx)
 	if err != nil {
-		return err
+		return placement.Transfer{}, err
 	}
 	key := placement.LibraryPathKey(effect.Destination)
 	for _, path := range paths {
 		other := placement.LibraryPathKey(path)
 		if other == key || strings.HasPrefix(other, key+"/") || strings.HasPrefix(key, other+"/") {
-			return placement.ErrConflict
+			return placement.Transfer{}, placement.ErrConflict
 		}
 	}
 	effect.RootPath, effect.RootMarker = root.Path, root.Marker
@@ -572,10 +579,22 @@ func writeFile(ctx context.Context, tx *store.Tx, movieID int64, path string, si
 // writeRootFile records a movie file in the catalog (RDM-005) and returns
 // its id.
 func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, source catalogfile.Source) (int64, error) {
+	return writeMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
+}
+
+// writeImportedFile records an imported movie file with its transfer method
+// and source (IMP-055) and returns its id.
+func writeImportedFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, transfer store.FileTransfer) (int64, error) {
+	return writeMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size,
+		Source: catalogfile.SourceImport, Transfer: transfer.Method, TransferSourceKey: transfer.SourceKey})
+}
+
+func writeMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input store.MovieFileInput) (int64, error) {
+	rootID, path, size := input.RootID, input.Path, input.SizeBytes
 	existing, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(path)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):
-		file, err := store.AddMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
+		file, err := store.AddMovieFile(ctx, tx, movieID, input)
 		if err != nil {
 			return 0, err
 		}

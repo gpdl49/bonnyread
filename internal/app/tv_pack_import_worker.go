@@ -434,5 +434,6 @@ func (work tvPackImportAttempt) record(ctx context.Context, tx *store.Tx, row *e
 	if err := attempt.prepared.Publish(ctx, root); err != nil {
 		return err
 	}
-	return tx.RecordTVPackPlacement(ctx, snapshot.root.ID, op)
+	// Pack sources are kept: a pack file is always a private reflink or copy.
+	return tx.RecordTVPackPlacement(ctx, snapshot.root.ID, op, store.FileTransfer{Method: catalogfile.Transfer(attempt.prepared.Method())})
 }

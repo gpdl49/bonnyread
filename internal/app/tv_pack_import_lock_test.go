@@ -43,6 +43,7 @@ func (roots *pausedPackIO) Inspect(ctx context.Context, path string) (placement.
 
 func (roots *pausedPackIO) PreparePack(ctx context.Context, target *os.Root, id uuid.UUID, effect placement.Effect) (*placement.PreparedPack, error) {
 	if roots.phase == "copy" {
+		effect.Methods = []placement.Method{placement.MethodCopy}
 		check := effect.BeforeCopy
 		effect.BeforeCopy = func(dir *os.Root) error {
 			if err := check(dir); err != nil {

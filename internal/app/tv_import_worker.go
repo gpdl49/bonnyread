@@ -79,10 +79,12 @@ func (work attempt) importTV(ctx context.Context) error {
 	work.app.rootMu.RLock()
 	adoption := work.app.adoption
 	work.app.rootMu.RUnlock()
-	err = work.placeImport(ctx, root, adoption, placement.Effect{
+	mode := importMode(false)
+	transfer, err := work.placeImport(ctx, root, adoption, placement.Effect{
 		ID: row.ID, Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(row.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
 		BeforeCopy:  importSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
+		Mode:        mode,
 	})
 	switch {
 	case errors.Is(err, errMinimumFreeSpace):
@@ -107,7 +109,7 @@ func (work attempt) importTV(ctx context.Context) error {
 		subtitles = work.app.observeImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version)
+		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version, fileTransfer(transfer))
 		if detail := tvImportRefusal(err); detail != "" {
 			return work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0)
 		}
@@ -120,6 +122,9 @@ func (work attempt) importTV(ctx context.Context) error {
 			}
 		}
 		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+			return err
+		}
+		if err := work.enqueueRelease(ctx, tx, mode, tvReleaseSourceAction, 0, row.ID, root.ID); err != nil {
 			return err
 		}
 		owner := work.job.Args.Requester

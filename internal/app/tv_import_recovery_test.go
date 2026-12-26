@@ -124,7 +124,9 @@ type failingCommit struct {
 	err error
 }
 
-func (roots failingCommit) Commit(context.Context, placement.Effect) error { return roots.err }
+func (roots failingCommit) Commit(context.Context, placement.Effect) (placement.Transfer, error) {
+	return placement.Transfer{}, roots.err
+}
 
 // recoverImports runs the recovery job once, as River does.
 func (f *tvWorkerFixture) recoverImports() error {

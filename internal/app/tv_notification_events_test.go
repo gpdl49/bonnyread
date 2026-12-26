@@ -22,6 +22,7 @@ type tvNotificationRoute struct {
 		Source         string
 		SourcePath     string
 		TransferMethod string
+		Inode          string
 		Targets        []struct{ ItemID, Slot string }
 		File           *struct {
 			ID, RootID, Path string

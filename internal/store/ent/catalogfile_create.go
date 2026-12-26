@@ -266,6 +266,20 @@ func (_c *CatalogFileCreate) SetNillableTransfer(v *catalogfile.Transfer) *Catal
 	return _c
 }
 
+// SetTransferSourceKey sets the "transfer_source_key" field.
+func (_c *CatalogFileCreate) SetTransferSourceKey(v string) *CatalogFileCreate {
+	_c.mutation.SetTransferSourceKey(v)
+	return _c
+}
+
+// SetNillableTransferSourceKey sets the "transfer_source_key" field if the given value is not nil.
+func (_c *CatalogFileCreate) SetNillableTransferSourceKey(v *string) *CatalogFileCreate {
+	if v != nil {
+		_c.SetTransferSourceKey(*v)
+	}
+	return _c
+}
+
 // SetDownloadID sets the "download_id" field.
 func (_c *CatalogFileCreate) SetDownloadID(v string) *CatalogFileCreate {
 	_c.mutation.SetDownloadID(v)
@@ -561,6 +575,10 @@ func (_c *CatalogFileCreate) createSpec() (*CatalogFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Transfer(); ok {
 		_spec.SetField(catalogfile.FieldTransfer, field.TypeEnum, value)
 		_node.Transfer = &value
+	}
+	if value, ok := _c.mutation.TransferSourceKey(); ok {
+		_spec.SetField(catalogfile.FieldTransferSourceKey, field.TypeString, value)
+		_node.TransferSourceKey = &value
 	}
 	if value, ok := _c.mutation.DownloadID(); ok {
 		_spec.SetField(catalogfile.FieldDownloadID, field.TypeString, value)

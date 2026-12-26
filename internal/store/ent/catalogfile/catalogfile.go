@@ -53,6 +53,8 @@ const (
 	FieldCandidateID = "candidate_id"
 	// FieldTransfer holds the string denoting the transfer field in the database.
 	FieldTransfer = "transfer"
+	// FieldTransferSourceKey holds the string denoting the transfer_source_key field in the database.
+	FieldTransferSourceKey = "transfer_source_key"
 	// FieldDownloadID holds the string denoting the download_id field in the database.
 	FieldDownloadID = "download_id"
 	// EdgeRootFolder holds the string denoting the root_folder edge name in mutations.
@@ -117,6 +119,7 @@ var Columns = []string{
 	FieldSource,
 	FieldCandidateID,
 	FieldTransfer,
+	FieldTransferSourceKey,
 	FieldDownloadID,
 }
 
@@ -236,7 +239,11 @@ type Transfer string
 
 // Transfer values.
 const (
-	TransferInPlace Transfer = "in_place"
+	TransferInPlace  Transfer = "in_place"
+	TransferRename   Transfer = "rename"
+	TransferReflink  Transfer = "reflink"
+	TransferHardlink Transfer = "hardlink"
+	TransferCopy     Transfer = "copy"
 )
 
 func (t Transfer) String() string {
@@ -246,7 +253,7 @@ func (t Transfer) String() string {
 // TransferValidator is a validator for the "transfer" field enum values. It is called by the builders before save.
 func TransferValidator(t Transfer) error {
 	switch t {
-	case TransferInPlace:
+	case TransferInPlace, TransferRename, TransferReflink, TransferHardlink, TransferCopy:
 		return nil
 	default:
 		return fmt.Errorf("catalogfile: invalid enum value for transfer field: %q", t)
@@ -354,6 +361,11 @@ func ByCandidateID(opts ...sql.OrderTermOption) OrderOption {
 // ByTransfer orders the results by the transfer field.
 func ByTransfer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTransfer, opts...).ToFunc()
+}
+
+// ByTransferSourceKey orders the results by the transfer_source_key field.
+func ByTransferSourceKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTransferSourceKey, opts...).ToFunc()
 }
 
 // ByDownloadID orders the results by the download_id field.
