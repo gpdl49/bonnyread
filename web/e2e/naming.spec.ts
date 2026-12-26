@@ -14,7 +14,7 @@ for (const mode of backends) {
 
       await schemeList(page).getByRole('button', { name: 'New scheme' }).click();
       const form = editor(page);
-      await expect(form.getByRole('heading', { name: 'New scheme' })).toBeVisible();
+      await expect(form.getByRole('heading', { name: 'New movie scheme' })).toBeVisible();
       await form.getByLabel('Name', { exact: true }).fill(plexInput.name);
       const preview = form.getByRole('region', { name: 'Preview' });
       await expect(preview.locator('.sample-path').first()).toBeVisible();
@@ -122,7 +122,7 @@ for (const mode of backends) {
 
       await item.getByRole('button', { name: `Delete ${plexInput.name}` }).click();
       await item.getByRole('button', { name: `Confirm delete ${plexInput.name}` }).click();
-      await expect(item.getByRole('alert')).toContainText('is assigned to the library root, so it cannot be deleted');
+      await expect(item.getByRole('alert')).toContainText('is assigned to the library root or a series, so it cannot be deleted');
       await expect(item).toBeVisible();
       await expectAccessible(page, 'delete refused while assigned');
 
