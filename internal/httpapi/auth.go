@@ -44,8 +44,12 @@ func (s *server) guard(next http.Handler, mux *http.ServeMux) http.Handler {
 			// Header credentials cannot be sent cross-origin without CORS, and
 			// they make the request ignore cookies (IAM-009).
 			if !headerCredential(r) && !s.sameOrigin(r) {
-				writeError(w, ctx, &Problem{Status: 403, Code: "csrf_rejected", Detail: "Unsafe requests must come from the configured origin."})
-				return
+				if !nativeCaller(r) {
+					writeError(w, ctx, &Problem{Status: 403, Code: "csrf_rejected", Detail: "Unsafe requests must come from the configured origin."})
+					return
+				}
+				ctx = context.WithValue(ctx, nativeCallerKey{}, true)
+				r = r.WithContext(ctx)
 			}
 		}
 		if fallback, pattern := mux.Handler(r); pattern == "" {
@@ -246,7 +250,7 @@ func (s *server) deny(ctx context.Context, operation, permission, detail string)
 // Login delegates throttling to the backend, which keeps the IAM-058
 // counters in the database and returns a Throttled error while refusing.
 func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginResponseObject, error) {
-	device, native, err := nativeDevice(req.Body.Client, req.Body.Device)
+	device, native, err := nativeDevice(ctx, req.Body.Client, req.Body.Device)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +300,7 @@ func (s *server) LoginTotp(ctx context.Context, req gen.LoginTotpRequestObject) 
 	if (code == "") == (recovery == "") {
 		return nil, &Problem{Status: 400, Code: "validation_failed", Detail: "Send either a code or a recovery code."}
 	}
-	device, native, err := nativeDevice(req.Body.Client, req.Body.Device)
+	device, native, err := nativeDevice(ctx, req.Body.Client, req.Body.Device)
 	if err != nil {
 		return nil, err
 	}

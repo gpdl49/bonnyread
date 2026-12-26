@@ -58,8 +58,34 @@ func nativeRedirect(value string) (string, bool) {
 	return u.String(), true
 }
 
-func nativeDevice(client *gen.SignInClient, device *gen.PairingDevice) (string, bool, error) {
+// nativeCallerKey marks a request that passed the same-origin check only
+// as a native caller (see nativeCaller).
+type nativeCallerKey struct{}
+
+// nativeCaller admits a non-browser client to the operations that answer
+// with a credential in the body and set no cookie: native sign-in and
+// pairing claims (API-099, API-102). Browsers send Origin or Sec-Fetch-Site
+// on unsafe requests and cannot suppress them, and a cross-site page cannot
+// read the response, so these requests carry no CSRF risk. Login and its
+// TOTP step accept such a request only with `client: native`, because the
+// web variants set a session cookie (IAM-009).
+func nativeCaller(r *http.Request) bool {
+	if r.Method != http.MethodPost || len(r.Header.Values("Origin")) > 0 ||
+		len(r.Header.Values("Sec-Fetch-Site")) > 0 || len(r.Header.Values("Cookie")) > 0 {
+		return false
+	}
+	switch r.URL.Path {
+	case "/api/v1/auth/login", "/api/v1/auth/login/totp", "/api/v1/auth/native/exchange", "/api/v1/pairing/claim":
+		return true
+	}
+	return false
+}
+
+func nativeDevice(ctx context.Context, client *gen.SignInClient, device *gen.PairingDevice) (string, bool, error) {
 	if client == nil || *client != gen.SignInClientNative {
+		if ctx.Value(nativeCallerKey{}) != nil {
+			return "", false, &Problem{Status: 403, Code: "csrf_rejected", Detail: "Unsafe requests must come from the configured origin."}
+		}
 		if device != nil {
 			return "", false, &Problem{Status: 422, Code: "validation_failed", Detail: "A device is sent only with client native."}
 		}
@@ -81,7 +107,7 @@ func (s *server) ExchangeNativeCode(ctx context.Context, req gen.ExchangeNativeC
 	if err != nil {
 		return nil, err
 	}
-	name, _, err := nativeDevice(new(gen.SignInClientNative), &req.Body.Device)
+	name, _, err := nativeDevice(ctx, new(gen.SignInClientNative), &req.Body.Device)
 	if err != nil {
 		return nil, err
 	}
