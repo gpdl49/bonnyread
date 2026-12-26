@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/pcd"
@@ -72,6 +73,7 @@ func (app *App) addProfileDatabaseWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &pcdSyncWorker{app: app})
 	river.AddWorker(workers, &pcdScheduleWorker{app: app})
 	river.AddWorker(workers, &pcdDefaultsWorker{app: app})
+	river.AddWorker(workers, &pcdPublishWorker{app: app})
 }
 
 // defaultProfileDatabase is the database linked on first boot (PRF-014).
@@ -451,6 +453,13 @@ func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.P
 		v := strings.TrimSpace(*input.GitAuthorEmail)
 		settings.AuthorEmail, diff["gitAuthorEmail"] = &v, v
 	}
+	if input.Writable != nil {
+		// Making a database take drafts is administration (OPN-205).
+		if !httpapi.RequestMetaFrom(ctx).Principal.Can("profile:manage") {
+			return gen.ProfileDatabase{}, problem(http.StatusForbidden, "forbidden", "Changing whether a database takes drafts needs the profile:manage permission.")
+		}
+		settings.Writable, diff["writable"] = input.Writable, *input.Writable
+	}
 	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
 		row, err := tx.Catalog.PcdDatabase.Get(ctx, id)
 		if err != nil {
@@ -466,7 +475,7 @@ func (app *App) UpdateProfileDatabase(ctx context.Context, id int64, input gen.P
 	case ent.IsConstraintError(err):
 		return gen.ProfileDatabase{}, problem(http.StatusConflict, "conflict", "The priority is already used by another profile database.")
 	case errors.Is(err, store.ErrPcdUnsupported):
-		return gen.ProfileDatabase{}, problem(http.StatusConflict, "profile_database_unsupported", "The Local database has no repository settings.")
+		return gen.ProfileDatabase{}, problem(http.StatusConflict, "profile_database_unsupported", "This setting does not apply to this database: the Local database has no repository settings, and only a git database can be writable.")
 	case err != nil:
 		return gen.ProfileDatabase{}, profileDatabaseProblem(err)
 	}

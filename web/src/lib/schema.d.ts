@@ -2527,7 +2527,99 @@ export interface paths {
          */
         get: operations["listProfileDatabaseEntities"];
         put?: never;
+        /**
+         * Create a local PCD profile entity
+         * @description Creates a local entity (PRF-035) from a full document. References must resolve inside the same database (PRF-052) and the name must be unique case-insensitively within the kind (PRF-053). `layer` local (default) keeps it on this server; draft queues it for publishing and needs `profile:execute:publish` and a writable database. The Local database always takes drafts (PRF-016). An invalid document returns 422 `invalid_profile_entity`.
+         */
+        post: operations["createProfileEntity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the drafts of a PCD profile database
+         * @description Lists every draft-layer patch (PRF-056) by entity then path, including entity-level `create` and `delete` drafts.
+         */
+        get: operations["listProfileDatabaseDrafts"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/drafts/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard drafts of a PCD profile database
+         * @description Deletes the given draft patches. Discarding the `create` draft of a local entity deletes the entity, which is refused with 409 `profile_entity_in_use` while something references it. Unknown ids are ignored. Returns the remaining drafts.
+         */
+        post: operations["discardProfileDatabaseDrafts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish drafts to the database's repository
+         * @description Queues a publish (§5.3, PRF-057) of the selected drafts, or of every draft when `patchIds` is omitted, with their dependency closure (PRF-056). The publish fetches the head and pulls first if it moved, emits one op file (PRF-058), checks it by round-trip replay (PRF-059), pushes directly to the branch (PRF-062) and pulls the new commit, after which the published drafts are satisfied (PRF-061). A push rejected because another publisher moved the branch restarts once (PRF-060). An ambiguous push outcome is recorded as a `publish_failed` event with outcome `unknown` and is never retried automatically (D28). The selection is checked when queued: a pending draft returns 409 `drafts_pending`, no drafts 409 `no_drafts`, a draft that references a local-only entity 409 `draft_references_local`. A database that is not a writable git database returns 409 `profile_database_unsupported`.
+         */
+        post: operations["publishProfileDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile-databases/{databaseId}/publish-repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the Local database to a new repository
+         * @description Publishes every draft of the Local database to an empty repository (PRF-063): writes `pcd.json` with the upstream schema dependency, `ops/0.initial.sql` and `README.md`, checks the tree by replay, pushes, converts the database to a git database under the given name keeping every entity id, and creates a new empty Local database. Runs in the request. A repository with commits returns 409 `repository_not_empty`; a refused push 422 `token_required`; an ambiguous outcome 502 `publish_unknown`. The access token is stored write-only (IAM-006).
+         */
+        post: operations["publishProfileDatabaseRepository"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2572,11 +2664,15 @@ export interface paths {
         get: operations["getProfileEntity"];
         /**
          * Edit a PCD profile entity in the local layer
-         * @description Stores the candidate document as local-layer patches (PRF-035, PRF-036) in one transaction that locks the entity's database (PRF-104). `If-Match` must carry the revision the candidate was prepared against; a mismatch returns 412 `precondition_failed`. An invalid candidate returns 422 `invalid_profile_entity` with one error per problem. Draft-layer writes are not served.
+         * @description Stores the candidate document as local-layer patches (PRF-035, PRF-036) in one transaction that locks the entity's database (PRF-104). `If-Match` must carry the revision the candidate was prepared against; a mismatch returns 412 `precondition_failed`. An invalid candidate returns 422 `invalid_profile_entity` with one error per problem. With `layer=draft` the patches go to the draft layer for publishing (PRF-056), which needs `profile:execute:publish`. A local entity's edit rewrites its `create` patch and may rename it.
          */
         put: operations["replaceProfileEntity"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete a PCD profile entity
+         * @description Deletes a local entity outright, or stores an entity-level `delete` patch on an upstream entity in the chosen layer: in the local layer it hides the entity, in the draft layer it is published as a DELETE (PRF-050). Refused with 409 `profile_entity_in_use` while a slot, a profile outside the databases or a local entity of the same database uses it. `If-Match` carries the entity revision.
+         */
+        delete: operations["deleteProfileEntity"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4299,7 +4395,7 @@ export interface components {
             detail: string;
             instance: string;
             /** @enum {string} */
-            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "internal_error";
+            code: "unauthenticated" | "invalid_credentials" | "csrf_rejected" | "forbidden" | "not_found" | "conflict" | "title_exists" | "root_folder_in_use" | "root_marker_exists" | "root_kind_mismatch" | "idempotency_in_progress" | "validation_failed" | "idempotency_key_reused" | "rate_limited" | "login_throttled" | "password_breached" | "schema_too_new" | "schema_unknown" | "provider_unavailable" | "cursor_mismatch" | "query_credential_rejected" | "release_rejected" | "protocol_unsupported" | "search_expired" | "upstream_auth_failed" | "metadata_selection_required" | "unsupported_version" | "source_unavailable" | "stale_candidate" | "invalid_naming_scheme" | "naming_fields_manual" | "naming_scheme_assigned" | "precondition_required" | "precondition_failed" | "method_not_allowed" | "not_implemented" | "credential_revoked" | "credential_expired" | "ambiguous_credentials" | "totp_enrolment_required" | "totp_required" | "last_owner" | "invalid_profile" | "invalid_custom_format" | "profile_in_use" | "release_blocklisted" | "invalid_quality_size" | "invalid_free_space" | "minimum_free_space" | "template_invalid" | "request_overlap" | "quota_exceeded" | "slot_not_requestable" | "invalid_profile_entity" | "profile_entity_unsupported" | "conflict_not_pending" | "captcha_required" | "captcha_rejected" | "session_needs_user" | "definition_error" | "invalid_profile_database" | "invalid_repository" | "token_required" | "repository_unavailable" | "profile_database_unsupported" | "no_server_access" | "not_provisioned" | "account_disabled" | "profile_entity_in_use" | "drafts_pending" | "no_drafts" | "draft_references_local" | "not_publishable" | "publish_mismatch" | "repository_not_empty" | "publish_unknown" | "publish_failed" | "internal_error";
             errors?: {
                 pointer: string;
                 code: string;
@@ -5116,10 +5212,15 @@ export interface components {
             /** Format: int64 */
             databaseId: number;
             kind: components["schemas"]["ProfileAggregate"];
-            /** @description Upstream name; a rename patch shows in `effective.name`. */
+            /** @description Upstream name, or the name of a local entity; a rename patch shows in `effective.name`. */
             name: string;
-            /** @enum {string} */
-            origin: "upstream";
+            /**
+             * @description local for an entity created here (its doc is the value of its `create` patch), detached once upstream removed an entity the user had changed.
+             * @enum {string}
+             */
+            origin: "upstream" | "local" | "detached";
+            /** @description Whether an entity-level `delete` patch hides it (PRF-050). */
+            deleted?: boolean;
             /** Format: int64 */
             revision: number;
             /** @enum {string} */
@@ -5225,6 +5326,8 @@ export interface components {
             gitAuthorName?: string;
             /** @description An empty string removes it. */
             gitAuthorEmail?: string;
+            /** @description Whether the database takes drafts for publishing (PRF-036). Only a git database can be writable; publishing needs push access, usually an access token. */
+            writable?: boolean;
         };
         ProfileDatabasePullInput: {
             /** @description A full commit hash to pin; omit for the branch head. */
@@ -5366,6 +5469,52 @@ export interface components {
                 /** @enum {string} */
                 resolution: "keep" | "take";
             }[];
+        };
+        ProfileEntityCreateInput: {
+            kind: components["schemas"]["ProfileAggregate"];
+            /**
+             * @description local (default) or draft.
+             * @enum {string}
+             */
+            layer?: "local" | "draft";
+            /** @description The full entity document, as `effective` returns it. */
+            doc: {
+                [key: string]: unknown;
+            };
+        };
+        ProfileDraft: {
+            /** Format: int64 */
+            patchId: number;
+            /** Format: int64 */
+            entityId: number;
+            entityKind: components["schemas"]["ProfileAggregate"];
+            entityName: string;
+            patch: components["schemas"]["ProfilePatch"];
+        };
+        ProfileDraftList: {
+            items: components["schemas"]["ProfileDraft"][];
+        };
+        ProfileDraftDiscardInput: {
+            patchIds: number[];
+        };
+        ProfilePublishInput: {
+            /** @description Commit message and op file title. */
+            message: string;
+            /** @description Draft patch ids to publish; omitted publishes every draft. Dependencies are added (PRF-056). */
+            patchIds?: number[];
+        };
+        ProfileRepositoryPublishInput: {
+            /** @description Name of the converted database and of the published pcd.json. */
+            name: string;
+            shortName: string;
+            /** @description An empty https repository. */
+            repoUrl: string;
+            /** @description Defaults to main. */
+            branch?: string;
+            /** @description A token that can push to the repository; stored write-only. */
+            accessToken?: string;
+            gitAuthorName?: string;
+            gitAuthorEmail?: string;
         };
         ProfileEntityWrite: {
             entity: components["schemas"]["ProfileEntity"];
@@ -10432,6 +10581,138 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    createProfileEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileEntityCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The created entity. */
+            201: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEntityWrite"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProfileDatabaseDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The drafts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDraftList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    discardProfileDatabaseDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileDraftDiscardInput"];
+            };
+        };
+        responses: {
+            /** @description The remaining drafts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDraftList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishProfileDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePublishInput"];
+            };
+        };
+        responses: {
+            /** @description The publish is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishProfileDatabaseRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                databaseId: components["parameters"]["ProfileDatabaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRepositoryPublishInput"];
+            };
+        };
+        responses: {
+            /** @description The converted database. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDatabase"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listProfileDatabaseConflicts: {
         parameters: {
             query?: {
@@ -10486,7 +10767,10 @@ export interface operations {
     };
     replaceProfileEntity: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description local (default) or draft. Draft writes need `profile:execute:publish` and a writable database. */
+                layer?: "local" | "draft";
+            };
             header: {
                 "If-Match": components["parameters"]["IfMatch"];
             };
@@ -10510,6 +10794,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProfileEntityWrite"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteProfileEntity: {
+        parameters: {
+            query?: {
+                /** @description local (default) or draft. Draft writes need `profile:execute:publish` and a writable database. */
+                layer?: "local" | "draft";
+            };
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                entityId: components["parameters"]["ProfileEntityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

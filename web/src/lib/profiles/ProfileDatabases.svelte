@@ -3,6 +3,7 @@
   import { aggregateLabel, aggregates, ProfileDatabases, shown, type PendingResolution, type PendingWrite, type Resolution } from './pcd.svelte';
   import ProfileEntityEditor from './ProfileEntityEditor.svelte';
   import ProfileDatabaseGit from './ProfileDatabaseGit.svelte';
+  import ProfileDatabaseDrafts from './ProfileDatabaseDrafts.svelte';
   import ProfileDatabaseLink from './ProfileDatabaseLink.svelte';
   import { shownRaw } from './entity-edit';
 
@@ -188,6 +189,7 @@
             {#if db.kind !== 'local'}
               <ProfileDatabaseGit {pcd} {db} />
             {/if}
+            <ProfileDatabaseDrafts {pcd} {db} />
             <section aria-labelledby="pcd-conflicts-title">
               <h3 id="pcd-conflicts-title">Pending conflicts in {db.name}</h3>
               {#if !pcd.canResolve && pcd.conflicts.length}

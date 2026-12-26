@@ -3758,6 +3758,116 @@ paths:
                 $ref: '#/components/schemas/ProfileEntitySummaryPage'
         default:
           $ref: '#/components/responses/Problem'
+    post:
+      operationId: createProfileEntity
+      summary: Create a local PCD profile entity
+      description: Creates a local entity (PRF-035) from a full document. References must resolve inside the same database (PRF-052) and the name must be unique case-insensitively within the kind (PRF-053). `layer` local (default) keeps it on this server; draft queues it for publishing and needs `profile:execute:publish` and a writable database. The Local database always takes drafts (PRF-016). An invalid document returns 422 `invalid_profile_entity`.
+      x-permission: profile:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileEntityCreateInput'
+      responses:
+        '201':
+          description: The created entity.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEntityWrite'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/drafts:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    get:
+      operationId: listProfileDatabaseDrafts
+      summary: List the drafts of a PCD profile database
+      description: Lists every draft-layer patch (PRF-056) by entity then path, including entity-level `create` and `delete` drafts.
+      x-permission: profile:execute:publish
+      responses:
+        '200':
+          description: The drafts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDraftList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/drafts/discard:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    post:
+      operationId: discardProfileDatabaseDrafts
+      summary: Discard drafts of a PCD profile database
+      description: Deletes the given draft patches. Discarding the `create` draft of a local entity deletes the entity, which is refused with 409 `profile_entity_in_use` while something references it. Unknown ids are ignored. Returns the remaining drafts.
+      x-permission: profile:execute:publish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileDraftDiscardInput'
+      responses:
+        '200':
+          description: The remaining drafts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDraftList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/publish:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    post:
+      operationId: publishProfileDatabase
+      summary: Publish drafts to the database's repository
+      description: 'Queues a publish (§5.3, PRF-057) of the selected drafts, or of every draft when `patchIds` is omitted, with their dependency closure (PRF-056). The publish fetches the head and pulls first if it moved, emits one op file (PRF-058), checks it by round-trip replay (PRF-059), pushes directly to the branch (PRF-062) and pulls the new commit, after which the published drafts are satisfied (PRF-061). A push rejected because another publisher moved the branch restarts once (PRF-060). An ambiguous push outcome is recorded as a `publish_failed` event with outcome `unknown` and is never retried automatically (D28). The selection is checked when queued: a pending draft returns 409 `drafts_pending`, no drafts 409 `no_drafts`, a draft that references a local-only entity 409 `draft_references_local`. A database that is not a writable git database returns 409 `profile_database_unsupported`.'
+      x-permission: profile:execute:publish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilePublishInput'
+      responses:
+        '202':
+          description: The publish is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabase'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profile-databases/{databaseId}/publish-repository:
+    parameters:
+      - $ref: '#/components/parameters/ProfileDatabaseId'
+    post:
+      operationId: publishProfileDatabaseRepository
+      summary: Publish the Local database to a new repository
+      description: 'Publishes every draft of the Local database to an empty repository (PRF-063): writes `pcd.json` with the upstream schema dependency, `ops/0.initial.sql` and `README.md`, checks the tree by replay, pushes, converts the database to a git database under the given name keeping every entity id, and creates a new empty Local database. Runs in the request. A repository with commits returns 409 `repository_not_empty`; a refused push 422 `token_required`; an ambiguous outcome 502 `publish_unknown`. The access token is stored write-only (IAM-006).'
+      x-permission: profile:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileRepositoryPublishInput'
+      responses:
+        '200':
+          description: The converted database.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileDatabase'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/profile-databases/{databaseId}/conflicts:
     parameters:
       - $ref: '#/components/parameters/ProfileDatabaseId'
@@ -3803,10 +3913,19 @@ paths:
     put:
       operationId: replaceProfileEntity
       summary: Edit a PCD profile entity in the local layer
-      description: Stores the candidate document as local-layer patches (PRF-035, PRF-036) in one transaction that locks the entity's database (PRF-104). `If-Match` must carry the revision the candidate was prepared against; a mismatch returns 412 `precondition_failed`. An invalid candidate returns 422 `invalid_profile_entity` with one error per problem. Draft-layer writes are not served.
+      description: Stores the candidate document as local-layer patches (PRF-035, PRF-036) in one transaction that locks the entity's database (PRF-104). `If-Match` must carry the revision the candidate was prepared against; a mismatch returns 412 `precondition_failed`. An invalid candidate returns 422 `invalid_profile_entity` with one error per problem. With `layer=draft` the patches go to the draft layer for publishing (PRF-056), which needs `profile:execute:publish`. A local entity's edit rewrites its `create` patch and may rename it.
       x-permission: profile:update
       parameters:
         - $ref: '#/components/parameters/IfMatch'
+        - name: layer
+          in: query
+          required: false
+          description: local (default) or draft. Draft writes need `profile:execute:publish` and a writable database.
+          schema:
+            type: string
+            enum:
+              - local
+              - draft
       requestBody:
         required: true
         content:
@@ -3824,6 +3943,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProfileEntityWrite'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteProfileEntity
+      summary: Delete a PCD profile entity
+      description: 'Deletes a local entity outright, or stores an entity-level `delete` patch on an upstream entity in the chosen layer: in the local layer it hides the entity, in the draft layer it is published as a DELETE (PRF-050). Refused with 409 `profile_entity_in_use` while a slot, a profile outside the databases or a local entity of the same database uses it. `If-Match` carries the entity revision.'
+      x-permission: profile:update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - name: layer
+          in: query
+          required: false
+          description: local (default) or draft. Draft writes need `profile:execute:publish` and a writable database.
+          schema:
+            type: string
+            enum:
+              - local
+              - draft
+      responses:
+        '204':
+          description: Deleted.
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/profile-entities/{entityId}/reset:
@@ -8624,6 +8764,15 @@ components:
             - no_server_access
             - not_provisioned
             - account_disabled
+            - profile_entity_in_use
+            - drafts_pending
+            - no_drafts
+            - draft_references_local
+            - not_publishable
+            - publish_mismatch
+            - repository_not_empty
+            - publish_unknown
+            - publish_failed
             - internal_error
         errors:
           type: array
@@ -10835,11 +10984,17 @@ components:
           $ref: '#/components/schemas/ProfileAggregate'
         name:
           type: string
-          description: Upstream name; a rename patch shows in `effective.name`.
+          description: Upstream name, or the name of a local entity; a rename patch shows in `effective.name`.
         origin:
           type: string
           enum:
             - upstream
+            - local
+            - detached
+          description: local for an entity created here (its doc is the value of its `create` patch), detached once upstream removed an entity the user had changed.
+        deleted:
+          type: boolean
+          description: Whether an entity-level `delete` patch hides it (PRF-050).
         revision:
           type: integer
           format: int64
@@ -11096,6 +11251,9 @@ components:
           type: string
           maxLength: 255
           description: An empty string removes it.
+        writable:
+          type: boolean
+          description: Whether the database takes drafts for publishing (PRF-036). Only a git database can be writable; publishing needs push access, usually an access token.
     ProfileDatabasePullInput:
       type: object
       additionalProperties: false
@@ -11503,6 +11661,129 @@ components:
                 enum:
                   - keep
                   - take
+    ProfileEntityCreateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - doc
+      properties:
+        kind:
+          $ref: '#/components/schemas/ProfileAggregate'
+        layer:
+          type: string
+          enum:
+            - local
+            - draft
+          description: local (default) or draft.
+        doc:
+          type: object
+          description: The full entity document, as `effective` returns it.
+          maxProperties: 4096
+          additionalProperties: true
+          x-go-type: map[string]json.RawMessage
+          x-go-type-import:
+            path: encoding/json
+    ProfileDraft:
+      type: object
+      required:
+        - patchId
+        - entityId
+        - entityKind
+        - entityName
+        - patch
+      properties:
+        patchId:
+          type: integer
+          format: int64
+        entityId:
+          type: integer
+          format: int64
+        entityKind:
+          $ref: '#/components/schemas/ProfileAggregate'
+        entityName:
+          type: string
+        patch:
+          $ref: '#/components/schemas/ProfilePatch'
+    ProfileDraftList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileDraft'
+    ProfileDraftDiscardInput:
+      type: object
+      additionalProperties: false
+      required:
+        - patchIds
+      properties:
+        patchIds:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: integer
+            format: int64
+    ProfilePublishInput:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Commit message and op file title.
+        patchIds:
+          type: array
+          description: Draft patch ids to publish; omitted publishes every draft. Dependencies are added (PRF-056).
+          maxItems: 1000
+          items:
+            type: integer
+            format: int64
+    ProfileRepositoryPublishInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - shortName
+        - repoUrl
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Name of the converted database and of the published pcd.json.
+        shortName:
+          type: string
+          minLength: 1
+          maxLength: 32
+        repoUrl:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: An empty https repository.
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Defaults to main.
+        accessToken:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 4096
+          description: A token that can push to the repository; stored write-only.
+        gitAuthorName:
+          type: string
+          maxLength: 200
+        gitAuthorEmail:
+          type: string
+          maxLength: 320
     ProfileEntityWrite:
       type: object
       required:

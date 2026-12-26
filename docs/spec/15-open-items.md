@@ -64,7 +64,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-054 | Hardcover OAuth client registration | Project registers one (device grant) |
 | OPN-055 | Plug-in ABI payload encoding | JSON in ABI v1 |
 | OPN-056 | Upstream deletion of an in-use profile | Detach to a local copy |
-| OPN-057 | PCD publishing workflow | Direct push; PR flow later |
+| OPN-057 | PCD publishing workflow | Direct push implemented 2026-12-26 (publish job, Local first publish); PR flow later |
 | OPN-058 | go-git push from shallow clone | Closed 2026-12-25: go-git v5.19.5 pushes from depth 1; no deepen needed; failed pushes reconciled against the remote tip before a stale restart (D28) |
 | OPN-059 | Ebook and audiobook score domains | Separate domains |
 | OPN-060 | PCD `minimum_version` handling | Map to a PCD compatibility level |
@@ -509,7 +509,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/profiles.md §3.4.4, §6.2 Q1.
 - Used by: 07-profiles.md.
 
-**OPN-057** (MUST) PCD publishing workflow. Publishing a database pushes directly to the configured branch. A "push to a new branch and open a pull request" flow (needing a GitHub/GitLab/Gitea API) is later.
+**OPN-057** (MUST) PCD publishing workflow. Publishing a database pushes directly to the configured branch. A "push to a new branch and open a pull request" flow (needing a GitHub/GitLab/Gitea API) is later. **Direct push implemented 2026-12-26:** `POST /api/v1/profile-databases/{id}/publish` queues a `pcd_publish` job (one per database) that pulls first if the head moved, emits one op file, checks it by replay, pushes with the D28 outcome classification (`internal/pcd/push.go`) and pulls the new commit. `publish-repository` publishes the Local database to an empty repository (PRF-063). Until OPN-205 is decided, drafts and publishing use its proposed `profile:execute:publish` facet and the first publish and the `writable` setting use `profile:manage`. The `profile.publish_failed` notification (PRF-109) is not wired yet: a failed or unknown publish records a `publish_failed` event and logs an error.
 - Question: direct push only, or also a PR flow?
 - Phase: P1 (direct push); PR flow later.
 - Source: design/profiles.md §3.5.3, §6.2 Q2.

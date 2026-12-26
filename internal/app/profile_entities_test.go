@@ -343,7 +343,9 @@ func TestProfileEntityDenialsOverHTTP(t *testing.T) {
 	if err := f.h.core.store.Catalog.PcdEntity.UpdateOneID(f.other).SetOrigin(pcdentity.OriginDetached).Exec(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	expectPcd(t, f.do(t, "GET", f.entityRoute(f.other, ""), "", "", manager), 409, "profile_entity_unsupported")
+	// Detached entities are served; editing them is not (the refresh path
+	// is separate).
+	expectPcd(t, f.do(t, "GET", f.entityRoute(f.other, ""), "", "", manager), 200, "")
 	expectPcd(t, f.do(t, "PUT", f.entityRoute(f.other, ""), `"1"`, `{"doc":{"name":"\"Detached\""}}`, manager), 409, "profile_entity_unsupported")
 }
 
