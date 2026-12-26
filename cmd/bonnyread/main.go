@@ -46,6 +46,8 @@ func run(ctx context.Context, args []string) error {
 			return runHealthcheck(ctx, args[1:])
 		case "setup-url":
 			return runSetupURL(ctx, args[1:], os.Stdout)
+		case "service":
+			return runServiceCommand(ctx, args[1:], os.Stdout)
 		}
 		return runBackupCommand(ctx, args, adoptionRoots)
 	}
