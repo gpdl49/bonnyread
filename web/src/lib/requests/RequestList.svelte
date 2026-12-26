@@ -7,6 +7,7 @@
     fulfilmentTones,
     statusLabels,
     statusTones,
+    unitsLabel,
     type UserRequest
   } from './requests';
 
@@ -36,10 +37,10 @@
           {/if}
         </div>
         <p class="detail">
-          Request {request.id} · {request.quotaUnits} season{request.quotaUnits === 1 ? '' : 's'}{request.ignoreQuota ? ' (not counted against quota)' : ''}
+          Request {request.id} · {unitsLabel(request)}{request.ignoreQuota ? ' (not counted against quota)' : ''}
           · requested <time datetime={request.createdAt}>{time(request.createdAt)}</time>
         </p>
-        {#if request.searchOnFulfil}<p class="detail">Searches aired regular episodes when fulfilled.</p>{/if}
+        {#if request.searchOnFulfil}<p class="detail">{request.mediaKind === 'movie' ? 'Searches for the movie when fulfilled.' : 'Searches aired regular episodes when fulfilled.'}</p>{/if}
         {#if request.fulfilment?.reason}<p class="detail">{fulfilmentReasons[request.fulfilment.reason]}</p>{/if}
         {#if request.fulfilledAt}<p class="detail">Fulfilled <time datetime={request.fulfilledAt}>{time(request.fulfilledAt)}</time></p>{/if}
         {#if request.status === 'declined' && request.declineReason}<p class="detail">Reason: {request.declineReason}</p>{/if}

@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
 func TestStagedRequestCreationAndFulfilment(t *testing.T) {
@@ -133,6 +134,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	stub, stubSeasons := ingest(520, 2)
 	c.Entity.UpdateOneID(stub).SetCatalogState("stub").SaveX(ctx)
 	// The movie needs a slot of its own kind, or it is reported as absent.
+	c.SlotDefinition.Update().Where(slotdefinition.MediaKindEQ(slotdefinition.MediaKindMovie)).SetDefaultForRequests(false).ExecX(ctx)
 	c.SlotDefinition.Create().SetID("films").SetName("Films").SetMediaKind("movie").SetQualityFamily("video").SetScoreDomain("movie").SetDiscriminator("films").SetDefaultForRequests(true).SaveX(ctx)
 	first := request(series, seasons[1])
 	for _, tc := range []struct {

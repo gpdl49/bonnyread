@@ -13,7 +13,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	wire "github.com/gpdl49/bonnyread/internal/httpapi/stagedcontract"
-	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -26,9 +25,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 )
 
-// CreateUserRequest stores a request for a complete standard TV series or some
-// of its seasons. Authorization precedes the replay lookup, and the overlap and
-// quota rules run in the inserting transaction.
+// CreateUserRequest stores a request for a movie, or for a complete standard TV
+// series or some of its seasons. A provider target is resolved to a catalog
+// node first (resolveExternalRequest). Authorization precedes the replay
+// lookup, and the exclusion, overlap and quota rules run in the inserting
+// transaction.
 //
 // If the slot auto-approves one of the requester's roles in the target's scope
 // (IAM-069), the same transaction also approves the request and fulfils it. If
@@ -36,17 +37,28 @@ import (
 // (DOM-068). If fulfilment is refused, nothing is stored: DOM-065 has no pending
 // state for this case.
 //
-// Movies, single episodes and stubs are refused.
+// Single episodes and stubs are refused.
 func (app *App) CreateUserRequest(ctx context.Context, params wire.CreateUserRequestParams, body wire.CreateUserRequest) (RequestResult, error) {
 	const op = "createUserRequest"
 	var result RequestResult
 	p := requestPrincipal(ctx)
-	scope, err := requestScope(body)
+	scope, external, err := requestScope(body)
 	if err != nil {
 		return result, err
 	}
+	var resolved *resolvedExternalTarget
+	if external != nil {
+		if resolved, err = app.resolveExternalRequest(ctx, p, *external); err != nil {
+			return result, app.recordRequestDenied(ctx, op, err)
+		}
+	}
 	bypass := body.BypassQuota != nil && *body.BypassQuota
 	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+		if resolved != nil {
+			if err := resolved.apply(ctx, tx, &scope); err != nil {
+				return err
+			}
+		}
 		write, err := requestCreateWrite(ctx, tx, &scope, bypass)
 		if err != nil {
 			return err
@@ -73,9 +85,18 @@ func (app *App) CreateUserRequest(ctx context.Context, params wire.CreateUserReq
 			if err != nil {
 				return err
 			}
-			preset := intent.Preset(*body.Preset)
+			var preset *intent.Preset
+			if body.Preset != nil {
+				value := intent.Preset(*body.Preset)
+				preset = &value
+			}
+			searchOnFulfil := body.SearchOnFulfil
+			if searchOnFulfil == nil {
+				// Only movies reach here without it.
+				searchOnFulfil = new(true)
+			}
 			created, err := tx.CreateUserRequest(ctx, store.UserRequestInput{Requester: p.UserID, Scope: scope, Quota: quota,
-				BypassQuota: bypass, Preset: &preset, SearchOnFulfil: body.SearchOnFulfil, Now: app.clock()})
+				BypassQuota: bypass, Preset: preset, SearchOnFulfil: searchOnFulfil, Now: app.clock()})
 			if err != nil {
 				return requestRefusal(ctx, tx, p, err)
 			}
@@ -133,41 +154,64 @@ func requestCreateWrite(ctx context.Context, tx *store.Tx, scope *request.Scope,
 }
 
 // requestScope reads the target strictly, since the generated union accepts
-// either shape for any object. The media kind comes from the catalog later.
-func requestScope(body wire.CreateUserRequest) (request.Scope, error) {
-	invalid := problem(422, "validation_failed", "Choose one catalog entity or item, and a slot.")
+// either shape for any object. The media kind comes from the catalog later. A
+// provider target is returned separately; its scope is filled in later.
+func requestScope(body wire.CreateUserRequest) (request.Scope, *externalRequestTarget, error) {
+	invalid := problem(422, "validation_failed", "Choose one catalog entity or item, or one provider id, and a slot.")
 	scope := request.Scope{SlotID: body.SlotId, IncludeSpecials: body.IncludeSpecials != nil && *body.IncludeSpecials}
 	raw, err := body.Target.MarshalJSON()
 	if err != nil {
-		return scope, err
+		return scope, nil, err
 	}
 	var target struct {
 		EntityID       *string  `json:"entityId"`
 		ItemID         *string  `json:"itemId"`
 		ChildEntityIDs []string `json:"childEntityIds"`
+		Provider       *string  `json:"provider"`
+		ID             *string  `json:"id"`
+		MediaKind      *string  `json:"mediaKind"`
+		SeasonNumbers  []int    `json:"seasonNumbers"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&target) != nil || (target.EntityID == nil) == (target.ItemID == nil) ||
-		(target.ItemID != nil && target.ChildEntityIDs != nil) || body.SlotId == "" {
-		return scope, invalid
+	if decoder.Decode(&target) != nil || body.SlotId == "" {
+		return scope, nil, invalid
 	}
 	parse := func(value string, id *int64) bool {
 		n, err := strconv.ParseInt(value, 10, 64)
 		*id = n
 		return err == nil && n > 0 && strconv.FormatInt(n, 10) == value
 	}
+	if target.Provider != nil || target.ID != nil || target.MediaKind != nil || target.SeasonNumbers != nil {
+		var id int64
+		if target.Provider == nil || target.ID == nil || target.MediaKind == nil || target.EntityID != nil || target.ItemID != nil ||
+			target.ChildEntityIDs != nil || !parse(*target.ID, &id) ||
+			(*target.Provider != "tmdb" && *target.Provider != "tvdb") || (*target.MediaKind != httpapi.KindMovie && *target.MediaKind != httpapi.KindTV) {
+			return scope, nil, invalid
+		}
+		seen := map[int]bool{}
+		for _, number := range target.SeasonNumbers {
+			if number < 0 || seen[number] {
+				return scope, nil, invalid
+			}
+			seen[number] = true
+		}
+		return scope, &externalRequestTarget{Provider: *target.Provider, ID: *target.ID, MediaKind: *target.MediaKind, SeasonNumbers: target.SeasonNumbers}, nil
+	}
+	if (target.EntityID == nil) == (target.ItemID == nil) || (target.ItemID != nil && target.ChildEntityIDs != nil) {
+		return scope, nil, invalid
+	}
 	if (target.EntityID != nil && !parse(*target.EntityID, &scope.EntityID)) || (target.ItemID != nil && !parse(*target.ItemID, &scope.ItemID)) {
-		return scope, invalid
+		return scope, nil, invalid
 	}
 	for _, value := range target.ChildEntityIDs {
 		var id int64
 		if !parse(value, &id) {
-			return scope, invalid
+			return scope, nil, invalid
 		}
 		scope.ChildEntityIDs = append(scope.ChildEntityIDs, id)
 	}
-	return scope, nil
+	return scope, nil, nil
 }
 
 // resolveRequestTarget fills in the media kind and returns the authorization
@@ -250,11 +294,21 @@ func requestSeriesRoot(ctx context.Context, tx *store.Tx, seriesID int64, slotID
 	return placement.RootFolderID, nil
 }
 
-// checkRequestSupport refuses anything that approval could not fulfil, so that
-// no units are charged for it.
+// checkRequestSupport refuses anything that approval could not fulfil, or
+// that an exclusion covers, so that no units are charged for it.
 func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, scope request.Scope, body wire.CreateUserRequest) error {
+	excluded, err := tx.RequestExcluded(ctx, scope.EntityID, scope.ItemID)
+	if err != nil {
+		return err
+	}
+	if excluded {
+		return requestExcludedProblem()
+	}
+	if scope.Kind == slotdefinition.MediaKindMovie && scope.ItemID != 0 {
+		return checkMovieRequestSupport(ctx, tx, scope, body)
+	}
 	if scope.Kind != slotdefinition.MediaKindTv || scope.EntityID == 0 {
-		return problem(422, "validation_failed", "Only TV series and seasons can be requested.")
+		return problem(422, "validation_failed", "Only movies, TV series and seasons can be requested.")
 	}
 	if body.Preset == nil || *body.Preset != wire.RequestPresetAll {
 		return problem(422, "validation_failed", "State the preset. Only all is supported.")
@@ -273,13 +327,25 @@ func checkRequestSupport(ctx context.Context, tx *store.Tx, requester string, sc
 	if len(plan.Seasons) == 0 {
 		return problem(409, "conflict", "The series has no known seasons to request.")
 	}
-	// DOM-097: an exclusion that applies to user requests refuses them.
-	excluded, err := tx.Excluded(ctx, scope.EntityID, scope.ItemID, nil, library.AppliesToUserRequests)
-	if err != nil {
-		return err
+	return nil
+}
+
+// checkMovieRequestSupport accepts a complete movie that is not yet monitored
+// in the slot.
+func checkMovieRequestSupport(ctx context.Context, tx *store.Tx, scope request.Scope, body wire.CreateUserRequest) error {
+	if body.Preset != nil || (body.IncludeSpecials != nil && *body.IncludeSpecials) {
+		return problem(422, "validation_failed", "A movie request takes no preset or includeSpecials.")
 	}
-	if excluded {
-		return problem(409, "request_excluded", "This title is excluded from requests.")
+	plan, err := store.PlanRequestedMovie(ctx, tx, scope.ItemID, scope.SlotID)
+	switch {
+	case errors.Is(err, store.ErrRequestedMovieNotComplete):
+		return problem(409, "conflict", "The movie is not complete in the catalog.")
+	case errors.Is(err, store.ErrMovieHasNoSlot):
+		return problem(409, "conflict", "Configure a default movie root folder and a movie quality profile before requesting movies.")
+	case err != nil:
+		return err
+	case plan.Monitored:
+		return problem(409, "already_in_library", "This movie is already monitored in this slot.")
 	}
 	return nil
 }

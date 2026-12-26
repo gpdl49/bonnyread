@@ -5,11 +5,12 @@
   import { canAccessTV } from '$lib/security/permissions';
   import ApprovalQueuePanel from './ApprovalQueuePanel.svelte';
   import { ApprovalQueue } from './approvals.svelte';
+  import MovieDiscoveryPanel from './MovieDiscoveryPanel.svelte';
   import RequestList from './RequestList.svelte';
   import RequestPolicyPanel from './RequestPolicyPanel.svelte';
   import { RequestPolicy } from './policy.svelte';
   import TVDiscoveryPanel from './TVDiscoveryPanel.svelte';
-  import { TVDiscovery } from './discovery.svelte';
+  import { MovieDiscovery, TVDiscovery } from './discovery.svelte';
   import { RequestBook } from './requests.svelte';
   import { discoverRequestSupport, mayRequest, quotaSummary, requestAccess, targetEntity, targetSeasons, type UserRequest } from './requests';
 
@@ -21,6 +22,7 @@
 
   const book = new RequestBook(base, () => principal?.user.id, () => unauthenticated());
   const discovery = new TVDiscovery(base, () => unauthenticated());
+  const movies = new MovieDiscovery(base, () => unauthenticated());
   // A decision can change the approver's own list and quota as well.
   const queue = new ApprovalQueue(base, () => unauthenticated(), () => void book.refreshAll());
   const policy = new RequestPolicy(base, () => unauthenticated());
@@ -53,6 +55,7 @@
       signal.abort();
       book.dispose();
       discovery.dispose();
+      movies.dispose();
       queue.dispose();
       policy.dispose();
     };
@@ -80,8 +83,12 @@
   }
 
   function describeTarget(request: UserRequest) {
+    if (request.mediaKind === 'movie') {
+      const item = 'itemId' in request.target ? request.target.itemId : '';
+      return book.names[item] || `Movie catalog item ${item}`;
+    }
     const id = targetEntity(request) ?? '';
-    const name = titles[id] || `TV catalog entry ${id}`;
+    const name = titles[id] || book.names[id] || `TV catalog entry ${id}`;
     const seasons = targetSeasons(request);
     if (seasons.length) return `${name} · ${seasons.length} season${seasons.length === 1 ? '' : 's'}`;
     return `${name}${request.includeSpecials ? ' · with specials' : ''}`;
@@ -92,7 +99,7 @@
   <p class="banner" role="status">Loading requests…</p>
 {:else if loadError}
   <p class="banner error" role="alert">{loadError}</p>
-{:else if !book.access.list && !book.access.quota && !book.access.discover && !queue.enabled && !policy.enabled}
+{:else if !book.access.list && !book.access.quota && !book.access.discover && !book.access.discoverMovies && !queue.enabled && !policy.enabled}
   <p class="banner" role="status">Requests are not available on this server.</p>
 {:else}
   <section class="panel" aria-labelledby="my-requests-title">
@@ -105,6 +112,9 @@
         <time datetime={book.quota.resetsAt}>{new Date(book.quota.resetsAt).toLocaleString()}</time>{/if}.</p>
     {:else if book.quotaLoaded}
       <p class="empty">You cannot request TV series.</p>
+    {/if}
+    {#if book.movieQuota && book.access.discoverMovies}
+      <p class="empty">Movie quota: {quotaSummary(book.movieQuota, 'movie')}.</p>
     {/if}
     <!-- An open request form shows the same feedback next to its controls. -->
     {#if discovery.target?.status !== 'requestable'}
@@ -135,6 +145,9 @@
   {/if}
   {#if book.access.discover}
     <TVDiscoveryPanel {discovery} {book} />
+  {/if}
+  {#if book.access.discoverMovies}
+    <MovieDiscoveryPanel discovery={movies} {book} />
   {/if}
   {#if policy.enabled}
     <RequestPolicyPanel {policy} />

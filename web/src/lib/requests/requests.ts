@@ -17,6 +17,9 @@ export type RequestQuotas = quotaComponents['schemas']['RequestQuotas'];
 export type DiscoverySchema = discoveryComponents['schemas'];
 export type TVDiscoveryResult = DiscoverySchema['TVDiscoveryResult'];
 export type TVRequestTarget = DiscoverySchema['TVRequestTarget'];
+export type MovieDiscoveryResult = DiscoverySchema['DiscoveryResult'];
+export type ExternalTarget = RequestSchema['RequestExternalTarget'];
+export type RequestKind = ExternalTarget['mediaKind'];
 
 /** The request operations this client uses, as the contracts define them. */
 const operations = {
@@ -30,6 +33,7 @@ const operations = {
   getMyRequestQuota: { path: '/api/v1/users/me/quota', method: 'get', status: '200' },
   searchRequestableTV: { path: '/api/v1/discover/tv/search', method: 'get', status: '200' },
   getTVRequestTarget: { path: '/api/v1/discover/tv/{tmdbId}/request-target', method: 'get', status: '200' },
+  listMovieDiscovery: { path: '/api/v1/discover/lists/movie/{list}', method: 'get', status: '200' },
   // Policy administration (p1-request-policy.yaml).
   getRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'get', status: '200' },
   putRequestQuotaDefault: { path: '/api/v1/request-quota-defaults/{subject}/{kind}', method: 'put', status: '200' },
@@ -84,6 +88,8 @@ export type RequestAccess = {
   quota: boolean;
   /** Find TV series in TMDb and resolve them to catalog request targets, without library:read. */
   discover: boolean;
+  /** Browse TMDb movie lists and request a movie from them. */
+  discoverMovies: boolean;
   /** Review other principals' TV requests: list them, and approve or decline pending ones with If-Match. */
   review: boolean;
   /** Queue the stopped fulfilment of an approved request again with If-Match. */
@@ -91,7 +97,7 @@ export type RequestAccess = {
 };
 
 export const noRequestAccess: RequestAccess = {
-  create: false, list: false, withdraw: false, refresh: false, quota: false, discover: false, review: false, retry: false
+  create: false, list: false, withdraw: false, refresh: false, quota: false, discover: false, discoverMovies: false, review: false, retry: false
 };
 
 /** Built-in roles that grant discover:read (internal/app/auth_roles.go). */
@@ -99,12 +105,12 @@ const discoverRoles: readonly Role[] = ['owner', 'admin', 'manager', 'member', '
 
 /**
  * Discovery is scoped by media kind alone (IAM-062): some assignment of a
- * discovering role must cover TV, whatever its library groups. The handoff
+ * discovering role must cover the kind, whatever its library groups. The handoff
  * also needs request:create; the server checks it per kind as well.
  */
-function canDiscoverTV(principal: Schema['Principal']) {
+function canDiscover(principal: Schema['Principal'], kind: RequestKind) {
   return can(principal, 'discover:read') && can(principal, 'request:create') &&
-    principal.assignments.some(({ role, kinds }) => discoverRoles.includes(role) && (kinds.length === 0 || kinds.includes('tv')));
+    principal.assignments.some(({ role, kinds }) => discoverRoles.includes(role) && (kinds.length === 0 || kinds.includes(kind)));
 }
 
 /** Built-in roles that grant request:approve (internal/app/auth_roles.go, IAM-071). */
@@ -132,7 +138,8 @@ export function requestAccess(support: RequestSupport | undefined, principal: Sc
     withdraw: has('withdrawUserRequest') && has('getUserRequest') && read && can(principal, 'request:update'),
     quota: has('getMyRequestQuota'),
     // A discovered series is only useful if it can be requested from here.
-    discover: has('searchRequestableTV') && has('getTVRequestTarget') && has('createUserRequest') && canDiscoverTV(principal),
+    discover: has('searchRequestableTV') && has('getTVRequestTarget') && has('createUserRequest') && canDiscover(principal, 'tv'),
+    discoverMovies: has('listMovieDiscovery') && has('createUserRequest') && canDiscover(principal, 'movie'),
     review: has('listUserRequests') && has('getUserRequest') && has('approveUserRequest') && has('declineUserRequest') && canApproveTV(principal),
     retry: has('listUserRequests') && has('getUserRequest') && has('retryUserRequest') && canApproveTV(principal)
   };
@@ -151,6 +158,9 @@ export function createRequestAPI(base: string) {
 
 /** The built-in TV slot that the first implementation marks as the default for requests (DOM-041). */
 export const tvRequestSlotId = 'tv-hd';
+
+/** The built-in movie slot, the default for movie requests (DOM-041). */
+export const movieRequestSlotId = 'movie-1080p';
 
 function newKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -240,9 +250,15 @@ export const fulfilmentReasons: Record<FulfilmentReason, string> = {
   job_missing: 'The fulfilment job no longer exists. An approver can retry it.'
 };
 
-export function quotaSummary(quota: KindQuota) {
-  if (quota.limit === null) return `${quota.used} season${quota.used === 1 ? '' : 's'} requested in the last ${quota.days} days · no limit`;
-  return `${quota.remaining ?? 0} of ${quota.limit} season${quota.limit === 1 ? '' : 's'} left in a ${quota.days}-day window`;
+/** What a request counts against its quota: seasons for TV, movies otherwise. */
+export function unitsLabel(request: UserRequest) {
+  const noun = request.mediaKind === 'movie' ? 'movie' : 'season';
+  return `${request.quotaUnits} ${noun}${request.quotaUnits === 1 ? '' : 's'}`;
+}
+
+export function quotaSummary(quota: KindQuota, noun: 'season' | 'movie' = 'season') {
+  if (quota.limit === null) return `${quota.used} ${noun}${quota.used === 1 ? '' : 's'} requested in the last ${quota.days} days · no limit`;
+  return `${quota.remaining ?? 0} of ${quota.limit} ${noun}${quota.limit === 1 ? '' : 's'} left in a ${quota.days}-day window`;
 }
 
 /** The longest decline reason the server stores (DeclineRequest.declineReason). */
@@ -254,25 +270,39 @@ export function needsReview(request: UserRequest) {
 }
 
 /** Turns a request contract problem into the requester's feedback. */
-export function requestProblem(cause: unknown, fallback: string): { message: string; overlap?: readonly string[] } {
+export function requestProblem(cause: unknown, fallback: string, kind: RequestKind = 'tv'): { message: string; overlap?: readonly string[] } {
   if (!(cause instanceof APIError)) return { message: cause instanceof Error ? cause.message : fallback };
   // Request problem codes and fields are not in the first-live Problem schema.
   type Extra = Partial<Pick<RequestSchema['QuotaExceeded'], 'limit' | 'used' | 'remaining' | 'resetsAt'>> &
-    Partial<Pick<RequestSchema['RequestOverlap'], 'requestIds'>>;
+    Partial<Pick<RequestSchema['RequestOverlap'], 'requestIds'>> &
+    { candidates?: readonly { title: string; year?: number }[] };
+  const movie = kind === 'movie';
   const problem = cause.problem as (Omit<Schema['Problem'], 'code'> & { code?: string } & Extra) | undefined;
   switch (problem?.code) {
     case 'quota_exceeded': {
       const resets = problem.resetsAt ? ` More become available ${new Date(problem.resetsAt).toLocaleString()}.` :
         ' Waiting will not make this request fit.';
-      return { message: `This request exceeds your TV quota: ${problem.used ?? 0} of ${problem.limit ?? 0} seasons used, ${problem.remaining ?? 0} left.${resets}` };
+      return { message: `This request exceeds your ${movie ? 'movie' : 'TV'} quota: ${problem.used ?? 0} of ${problem.limit ?? 0} ${movie ? 'movies' : 'seasons'} used, ${problem.remaining ?? 0} left.${resets}` };
     }
     case 'request_overlap':
       return {
-        message: 'You already have a pending or approved request for some of these seasons.',
+        message: movie ? 'You already have a pending or approved request for this movie.' :
+          'You already have a pending or approved request for some of these seasons.',
         overlap: problem.requestIds ?? []
       };
     case 'slot_not_requestable':
-      return { message: 'Your role cannot request TV series on this server.' };
+      return { message: movie ? 'Your role cannot request movies in this quality slot. Ask an administrator.' :
+        'Your role cannot request TV series on this server.' };
+    case 'request_excluded':
+      return { message: 'This title is excluded from requests. Ask an administrator.' };
+    case 'already_in_library':
+      return { message: 'This movie is already in the library and monitored.' };
+    case 'metadata_selection_required': {
+      const names = (problem.candidates ?? []).map(({ title, year }) => year ? `${title} (${year})` : title).join(', ');
+      return { message: `TMDb matches more than one TheTVDB series${names ? `: ${names}` : ''}. Ask an administrator to add the right one to the TV library, then check it again.` };
+    }
+    case 'provider_unavailable':
+      return { message: 'The metadata provider is unavailable. Try again later.' };
     case 'precondition_failed':
       return { message: 'This request changed since it was loaded. Review its current status and try again.' };
     case 'precondition_required':
@@ -281,6 +311,8 @@ export function requestProblem(cause: unknown, fallback: string): { message: str
       return { message: 'The previous attempt is still being processed. Try again in a moment.' };
   }
   if (cause.status === 403) return { message: 'You do not have permission to do that.' };
-  if (cause.status === 404) return { message: 'The request or series is no longer available to you.' };
+  if (cause.status === 404) {
+    return { message: movie ? 'This movie or the movie request slot is not available to you.' : 'The request or series is no longer available to you.' };
+  }
   return { message: cause.message || fallback };
 }

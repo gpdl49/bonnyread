@@ -71,7 +71,7 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 				return problem(409, "conflict", "Only an approved request that is not fulfilled can be retried.")
 			case view.fulfilment.State != wire.Stopped:
 				return live
-			case row.FulfilmentRootID == nil || row.EntityID == nil:
+			case row.FulfilmentRootID == nil || (row.EntityID == nil && !isMovieRequest(row)):
 				return problem(409, "conflict", "This request has no stored fulfilment plan. Withdraw it and request again.")
 			}
 			reason, err := checkRequestRetry(ctx, tx, row)
@@ -131,6 +131,25 @@ func (app *App) RetryUserRequest(ctx context.Context, id string, params wire.Ret
 func checkRequestRetry(ctx context.Context, tx *store.Tx, row *ent.Intent) (wire.RequestFulfilmentReason, error) {
 	reason := wire.Queued
 	var waiting *deferredFulfilment
+	if isMovieRequest(row) {
+		plan, err := store.PlanRequestedMovie(ctx, tx, *row.ItemID, row.SlotDefinitionID)
+		switch {
+		case err != nil:
+			return "", movieFulfilmentProblem(err)
+		case plan.RootFolderID != *row.FulfilmentRootID:
+			return "", blockFulfilment(wire.PlacementChanged, "The movie is no longer in the library root that this request was approved for.")
+		case plan.Paused:
+			return "", blockFulfilment(wire.PlacementPaused, "The movie placement is paused.")
+		}
+		folder, err := tx.Catalog.RootFolder.Get(ctx, plan.RootFolderID)
+		if err != nil {
+			return "", err
+		}
+		if issue, _ := inspectRoot(folder); issue != "" {
+			reason = wire.StorageUnavailable
+		}
+		return reason, nil
+	}
 	_, plan, err := storedTVRequestPlan(ctx, tx, row)
 	if errors.As(err, &waiting) {
 		// Its seasons are unknown until the metadata is complete.

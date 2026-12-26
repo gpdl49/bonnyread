@@ -90,6 +90,42 @@ func (e QuotaExceededStatus) Valid() bool {
 	}
 }
 
+// Defines values for RequestExternalTargetMediaKind.
+const (
+	RequestExternalTargetMediaKindMovie RequestExternalTargetMediaKind = "movie"
+	RequestExternalTargetMediaKindTv    RequestExternalTargetMediaKind = "tv"
+)
+
+// Valid indicates whether the value is a known member of the RequestExternalTargetMediaKind enum.
+func (e RequestExternalTargetMediaKind) Valid() bool {
+	switch e {
+	case RequestExternalTargetMediaKindMovie:
+		return true
+	case RequestExternalTargetMediaKindTv:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequestExternalTargetProvider.
+const (
+	Tmdb RequestExternalTargetProvider = "tmdb"
+	Tvdb RequestExternalTargetProvider = "tvdb"
+)
+
+// Valid indicates whether the value is a known member of the RequestExternalTargetProvider enum.
+func (e RequestExternalTargetProvider) Valid() bool {
+	switch e {
+	case Tmdb:
+		return true
+	case Tvdb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RequestFulfilmentReason.
 const (
 	CatalogRemoved     RequestFulfilmentReason = "catalog_removed"
@@ -610,7 +646,7 @@ type CreateUserRequest struct {
 	SearchOnFulfil *bool  `json:"searchOnFulfil,omitempty"`
 	SlotId         string `json:"slotId"`
 
-	// Target Local catalog target. Empty or absent childEntityIds means the whole entity.
+	// Target Local catalog target. Empty or absent childEntityIds means the whole entity. Creation also accepts a provider target (RequestExternalTarget); a stored request always names its catalog node.
 	Target RequestTarget `json:"target"`
 }
 
@@ -714,6 +750,20 @@ type RequestEntityTarget struct {
 	EntityId LocalID `json:"entityId"`
 }
 
+// RequestExternalTarget A discovery result by provider id: a TMDb movie, or a TMDb or TVDB series. Empty or absent seasonNumbers means the whole series.
+type RequestExternalTarget struct {
+	Id            string                         `json:"id"`
+	MediaKind     RequestExternalTargetMediaKind `json:"mediaKind"`
+	Provider      RequestExternalTargetProvider  `json:"provider"`
+	SeasonNumbers *[]int                         `json:"seasonNumbers,omitempty"`
+}
+
+// RequestExternalTargetMediaKind defines model for RequestExternalTarget.MediaKind.
+type RequestExternalTargetMediaKind string
+
+// RequestExternalTargetProvider defines model for RequestExternalTarget.Provider.
+type RequestExternalTargetProvider string
+
 // RequestFulfilment Progress of an approved request; absent in every other status. It never changes the status, and it is part of the ETag. fulfilled means that fulfilledAt is set. waiting ends without a decision, and blocked needs a change to the library or catalog, or a withdrawal; the job checks both again. stopped means that no job will fulfil the request unless retryUserRequest queues another.
 type RequestFulfilment struct {
 	// JobId The job to read with getJob, while its record is kept.
@@ -778,7 +828,7 @@ type RequestQuotaSetting struct {
 // RequestQuotas Only kinds for which the subject can create requests and the caller may read the entire aggregate are included.
 type RequestQuotas map[string]KindQuota
 
-// RequestTarget Local catalog target. Empty or absent childEntityIds means the whole entity.
+// RequestTarget Local catalog target. Empty or absent childEntityIds means the whole entity. Creation also accepts a provider target (RequestExternalTarget); a stored request always names its catalog node.
 type RequestTarget struct {
 	union json.RawMessage
 }
@@ -893,7 +943,7 @@ type UserRequest struct {
 	SlotId         string            `json:"slotId"`
 	Status         UserRequestStatus `json:"status"`
 
-	// Target Local catalog target. Empty or absent childEntityIds means the whole entity.
+	// Target Local catalog target. Empty or absent childEntityIds means the whole entity. Creation also accepts a provider target (RequestExternalTarget); a stored request always names its catalog node.
 	Target      RequestTarget `json:"target"`
 	WithdrawnAt *time.Time    `json:"withdrawnAt,omitempty"`
 	WithdrawnBy *string       `json:"withdrawnBy,omitempty"`
@@ -1163,6 +1213,32 @@ func (t *RequestTarget) FromRequestItemTarget(v RequestItemTarget) error {
 
 // MergeRequestItemTarget performs a merge with any union data inside the RequestTarget, using the provided RequestItemTarget
 func (t *RequestTarget) MergeRequestItemTarget(v RequestItemTarget) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRequestExternalTarget returns the union data inside the RequestTarget as a RequestExternalTarget
+func (t RequestTarget) AsRequestExternalTarget() (RequestExternalTarget, error) {
+	var body RequestExternalTarget
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRequestExternalTarget overwrites any union data inside the RequestTarget as the provided RequestExternalTarget
+func (t *RequestTarget) FromRequestExternalTarget(v RequestExternalTarget) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRequestExternalTarget performs a merge with any union data inside the RequestTarget, using the provided RequestExternalTarget
+func (t *RequestTarget) MergeRequestExternalTarget(v RequestExternalTarget) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err

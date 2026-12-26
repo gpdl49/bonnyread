@@ -234,7 +234,7 @@ func (app *App) fulfilListMovie(ctx context.Context, tx *store.Tx, in *ent.Inten
 	}
 	movie, err := store.CreateMovie(ctx, tx, store.MovieInput{Title: row.Title, Year: row.ReleaseAt.Year(), Slot: slot.Name,
 		ExternalIDs: external, IntentRecorded: true})
-	if errors.Is(err, store.ErrMonitoredMovieExists) || errors.Is(err, store.ErrMovieHasNoSlot) {
+	if errors.Is(err, store.ErrMovieExists) || errors.Is(err, store.ErrMovieHasNoSlot) {
 		return waitFulfilment("%v", err)
 	}
 	if err != nil {

@@ -193,12 +193,12 @@ func movieScopeFilter(ctx context.Context, client *ent.Client, scope httpapi.Sco
 		return nil, false, err
 	}
 	if root != nil && slices.Contains(roots, root.ID) {
-		monitored, err := store.MonitoredMovie(ctx, client)
-		if err != nil && !ent.IsNotFound(err) {
+		monitored, err := store.MonitoredMovies(ctx, client)
+		if err != nil {
 			return nil, false, err
 		}
-		if monitored != nil {
-			filters = append(filters, item.IDEQ(monitored.ID))
+		for _, movie := range monitored {
+			filters = append(filters, item.IDEQ(movie.ID))
 		}
 	}
 	return item.Or(filters...), false, nil

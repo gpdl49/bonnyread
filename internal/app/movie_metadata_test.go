@@ -62,5 +62,6 @@ func TestMonitorTMDbMovie(t *testing.T) {
 	if replay := decode[gen.Item](t, repeated); replay.Id != item.Id {
 		t.Fatalf("same metadata ID created a new item: %+v", replay)
 	}
-	h.expect(monitor("tmdb:43"), 409, "title_exists")
+	// Another movie is added beside it.
+	h.expect(monitor("tmdb:43"), 201, "")
 }

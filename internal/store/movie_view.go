@@ -42,7 +42,7 @@ type Movie struct {
 	TitleSlotID int64
 }
 
-// MonitoredMovie returns the monitored movie, or a NotFoundError.
+// MonitoredMovie returns the first monitored movie, or a NotFoundError.
 func MonitoredMovie(ctx context.Context, client *ent.Client) (*Movie, error) {
 	movies, err := MoviesWhere(ctx, client, itemslot.MonitoredEQ(true))
 	if err != nil {
@@ -165,16 +165,9 @@ func movieView(it *ent.Item, externals []*ent.ExternalID, slot *ent.ItemSlot) *M
 	return m
 }
 
-// MonitoredMovies returns the monitored movie as a list of zero or one.
+// MonitoredMovies returns the monitored movies, ordered by id.
 func MonitoredMovies(ctx context.Context, client *ent.Client) ([]*Movie, error) {
-	m, err := MonitoredMovie(ctx, client)
-	if ent.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return []*Movie{m}, nil
+	return MoviesWhere(ctx, client, itemslot.MonitoredEQ(true))
 }
 
 // MovieByID returns the movie with the item id, or a NotFoundError.

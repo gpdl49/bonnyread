@@ -52,6 +52,12 @@ func (app *App) setupRootFolders(ctx context.Context, config Config) error {
 	if err := app.setupTVMonitoringRoot(ctx, config.TVLibraryDir); err != nil {
 		return fmt.Errorf("configure TV library: %w", err)
 	}
+	if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+		_, err := store.EnsureMovieRequestSlot(ctx, tx, Slot)
+		return err
+	}); err != nil {
+		return err
+	}
 	if err := app.ensureTVRequestSlot(ctx); err != nil {
 		return fmt.Errorf("choose the default TV request slot: %w", err)
 	}

@@ -1027,7 +1027,7 @@ paths:
     post:
       operationId: monitorMovie
       summary: Monitor a movie
-      description: Accepts a TMDb movie ID as `tmdb:<id>` or an ID from the fixture catalog.
+      description: Accepts a TMDb movie ID as `tmdb:<id>` or an ID from the fixture catalog. Monitoring the same movie again returns it; a movie that is already in the library under another of its ids returns 409 title_exists. Several movies can be monitored.
       x-permission: library:create
       x-scope:
         kind: movie
@@ -5669,7 +5669,7 @@ paths:
     post:
       operationId: createUserRequest
       summary: Request a catalog target in one slot
-      description: The authenticated principal is the requester. Resolve the catalog target, child membership and slot. In order, check request:create in scope, the slot's requestableBy roles, a matching earlier submission, the target's support, overlap, then quota. A slot denial returns 403 slot_not_requestable. Overlap means that the requester already has a pending or approved request for one of the same seasons in the same slot. It returns 409 request_overlap, and a quota bypass does not lift it. The first implementation accepts complete, standard-numbered TV series and seasons only, with preset and searchOnFulfil stated explicitly. It returns 422 validation_failed for other targets (movies, single episodes) or a missing preset or searchOnFulfil, and 409 conflict for a catalog target that is not complete. If the principal holds one of the slot's autoApproveFor roles in the target's scope, the request is approved and fulfilled in the same transaction, with the requester as decidedBy; otherwise it is pending. If the library root is unavailable, an auto-approved request is stored as approved without fulfilledAt, and a durable job fulfils it later. If fulfilment is refused for another reason, 409 conflict is returned and nothing is stored, so the same Idempotency-Key can be sent again. The server computes quota units per DOM-070 and resolves limits per IAM-080–083. Usage sums the requester's pending and approved units for the kind in the rolling window, excluding bypassed requests. Over quota returns 403 quota_exceeded. A quota bypass requires request:approve in scope and an audit entry. Missing Idempotency-Key returns 400 validation_failed.
+      description: 'The authenticated principal is the requester. Resolve the catalog target, child membership and slot. A target may instead name a discovery result by provider id (RequestExternalTarget): a TMDb or TVDB series is resolved to TVDB and its catalog is ingested (MET-103, DOM-072), and a TMDb movie gets a catalog item, before the checks below; a TMDb series that maps to several TVDB series returns 409 metadata_selection_required with candidates, and the requester sends the chosen tvdb id. Provider lookups need request:create for the kind, and a provider outage returns 503 provider_unavailable. In order, check request:create in scope, the slot''s requestableBy roles, a matching earlier submission, the target''s support, exclusions, overlap, then quota. A slot denial returns 403 slot_not_requestable. An Exclusion with appliesTo user_requests or both on the target, its series or one of their external ids returns 409 request_excluded (DOM-097). Overlap means that the requester already has a pending or approved request for the same movie, or for one of the same seasons, in the same slot. It returns 409 request_overlap, and a quota bypass does not lift it. A movie that is already monitored in the slot returns 409 already_in_library. Movies, complete standard-numbered TV series and seasons can be requested. TV requests state preset and searchOnFulfil explicitly; a movie request takes no preset, and searchOnFulfil defaults to true. Other targets (single episodes) or a missing TV preset or searchOnFulfil return 422 validation_failed, and a catalog target that is not complete returns 409 conflict. If the principal holds one of the slot''s autoApproveFor roles in the target''s scope, the request is approved and fulfilled in the same transaction, with the requester as decidedBy; otherwise it is pending. If the library root is unavailable, an auto-approved request is stored as approved without fulfilledAt, and a durable job fulfils it later. If fulfilment is refused for another reason, 409 conflict is returned and nothing is stored, so the same Idempotency-Key can be sent again. The server computes quota units per DOM-070 and resolves limits per IAM-080–083. Usage sums the requester''s pending and approved units for the kind in the rolling window, excluding bypassed requests. Over quota returns 403 quota_exceeded. A quota bypass requires request:approve in scope and an audit entry. Missing Idempotency-Key returns 400 validation_failed.'
       x-permission: request:create
       x-scope:
         kind: target.mediaKind
@@ -10065,6 +10065,8 @@ components:
             - publish_failed
             - profile_database_in_use
             - invalid_filter
+            - request_excluded
+            - already_in_library
             - internal_error
         errors:
           type: array
@@ -16003,10 +16005,40 @@ components:
     LocalID:
       $ref: '#/components/schemas/TVCatalogID'
     RequestTarget:
-      description: Local catalog target. Empty or absent childEntityIds means the whole entity.
+      description: Local catalog target. Empty or absent childEntityIds means the whole entity. Creation also accepts a provider target (RequestExternalTarget); a stored request always names its catalog node.
       oneOf:
         - $ref: '#/components/schemas/RequestEntityTarget'
         - $ref: '#/components/schemas/RequestItemTarget'
+        - $ref: '#/components/schemas/RequestExternalTarget'
+    RequestExternalTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - id
+        - mediaKind
+      description: 'A discovery result by provider id: a TMDb movie, or a TMDb or TVDB series. Empty or absent seasonNumbers means the whole series.'
+      properties:
+        provider:
+          type: string
+          enum:
+            - tmdb
+            - tvdb
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        mediaKind:
+          type: string
+          enum:
+            - movie
+            - tv
+        seasonNumbers:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 0
+            maximum: 100000
     RequestEntityTarget:
       type: object
       additionalProperties: false

@@ -3,8 +3,10 @@ import {
   IdempotencyKeys,
   createRequestAPI,
   noRequestAccess,
+  movieRequestSlotId,
   requestProblem,
   tvRequestSlotId,
+  type ExternalTarget,
   type KindQuota,
   type RequestAccess,
   type RequestSchema,
@@ -20,6 +22,11 @@ async function settle<T>(pending: Promise<Result<T>>) {
   return { data, etag: response.headers.get('ETag') ?? undefined };
 }
 
+function createdMessage(request: UserRequest) {
+  if (request.status === 'pending') return 'Request submitted for approval.';
+  return request.fulfilledAt ? 'Request approved and fulfilled.' : 'Request approved; it will be fulfilled when the library is ready.';
+}
+
 export type TVRequestDraft = {
   seriesId: string;
   /** Empty means the whole series. */
@@ -29,8 +36,11 @@ export type TVRequestDraft = {
   searchOnFulfil: boolean;
 };
 
+/** The choices for a request that names a discovery result; the preset and specials are TV only. */
+export type ExternalRequestOptions = { includeSpecials?: boolean; searchOnFulfil: boolean };
+
 /**
- * The principal's own requests, their ETags and TV quota. Every call is gated
+ * The principal's own requests, their ETags and quotas. Every call is gated
  * by `access`, which only allows operations the server advertises.
  */
 export class RequestBook {
@@ -38,6 +48,9 @@ export class RequestBook {
   nextCursor = $state<string | null>(null);
   loaded = $state(false);
   quota = $state<KindQuota>();
+  movieQuota = $state<KindQuota>();
+  /** Titles of targets requested here, keyed by catalog ID, so the list can name them. */
+  names = $state<Record<string, string>>({});
   quotaLoaded = $state(false);
   busy = $state('');
   error = $state('');
@@ -90,6 +103,7 @@ export class RequestBook {
     try {
       const { data } = await settle(this.api.GET('/api/v1/users/me/quota', { signal: this.requests.signal }));
       this.quota = data.tv;
+      this.movieQuota = data.movie;
       this.quotaLoaded = true;
     } catch (cause) {
       this.fail(cause, 'Could not load your request quota.');
@@ -209,13 +223,50 @@ export class RequestBook {
         params: { header: { 'Idempotency-Key': key } }, body, signal: this.requests.signal
       })));
       if (data.requestedBy === this.userId()) this.remember(data, etag);
-      this.notice = data.status === 'pending' ? 'Request submitted for approval.' :
-        data.fulfilledAt ? 'Request approved and fulfilled.' : 'Request approved; it will be fulfilled when the library is ready.';
+      this.notice = createdMessage(data);
       void this.loadQuota();
       return data;
     } catch (cause) {
       this.fail(cause, 'Could not submit the request.');
       return undefined;
+    } finally {
+      this.busy = '';
+    }
+  }
+
+  /**
+   * Requests a discovery result by provider id. The outcome goes back to the
+   * caller, which shows it beside its own control rather than in `error`.
+   */
+  async createExternal(target: ExternalTarget, title: string, options: ExternalRequestOptions) {
+    if (!this.access.create || this.busy) return undefined;
+    const action = `create:${target.provider}:${target.mediaKind}:${target.id}`;
+    this.busy = action;
+    this.error = '';
+    this.notice = '';
+    this.overlap = [];
+    const body: RequestSchema['CreateUserRequest'] = target.mediaKind === 'movie'
+      ? { target, slotId: movieRequestSlotId, searchOnFulfil: options.searchOnFulfil }
+      : {
+          target, slotId: tvRequestSlotId, preset: 'all',
+          includeSpecials: options.includeSpecials ?? false, searchOnFulfil: options.searchOnFulfil
+        };
+    try {
+      const { data, etag } = await this.keys.run(action, body, (key) => settle(this.api.POST('/api/v1/requests', {
+        params: { header: { 'Idempotency-Key': key } }, body, signal: this.requests.signal
+      })));
+      const id = 'itemId' in data.target ? data.target.itemId : 'entityId' in data.target ? data.target.entityId : undefined;
+      if (id) this.names[id] = title;
+      if (data.requestedBy === this.userId()) this.remember(data, etag);
+      void this.loadQuota();
+      return { ok: true, message: createdMessage(data) };
+    } catch (cause) {
+      if (this.requests.signal.aborted) return undefined;
+      if (cause instanceof APIError && cause.status === 401) {
+        this.unauthenticated();
+        return undefined;
+      }
+      return { ok: false, message: requestProblem(cause, 'Could not submit the request.', target.mediaKind).message };
     } finally {
       this.busy = '';
     }

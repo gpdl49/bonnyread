@@ -8,6 +8,7 @@
     needsReview,
     statusLabels,
     statusTones,
+    unitsLabel,
     type UserRequest
   } from './requests';
 
@@ -57,7 +58,7 @@
             </div>
             <p class="detail">
               Request {request.id} · requested by user {request.requestedBy}
-              · {request.quotaUnits} season{request.quotaUnits === 1 ? '' : 's'}{request.ignoreQuota ? ' (not counted against quota)' : ''}
+              · {unitsLabel(request)}{request.ignoreQuota ? ' (not counted against quota)' : ''}
               · <time datetime={request.createdAt}>{time(request.createdAt)}</time>
             </p>
             {#if request.fulfilment?.reason}<p class="detail">{fulfilmentReasons[request.fulfilment.reason]}</p>{/if}
