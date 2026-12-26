@@ -171,8 +171,11 @@ func (store *Store) listenDoorbells(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if message.Payload == schema {
+		switch {
+		case message.Payload == schema:
 			store.ring(message.Channel)
+		case message.Channel == EventsChannel:
+			store.receiveEphemeral(schema, message.Payload)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/health"
@@ -22,7 +23,7 @@ func changeAudience(_ string, kind string, payload json.RawMessage) *store.Audie
 	if isScanEvent(kind) {
 		return &store.Audience{Permission: "library:read", Kind: httpapi.KindMovie}
 	}
-	if kind != "resource.changed" {
+	if kind != "resource.changed" && kind != downloadProgressKind {
 		return nil
 	}
 	var change struct {
@@ -86,6 +87,49 @@ func (app *App) EventsAfterCursor(ctx context.Context, after string, limit int) 
 }
 
 // EventsChanged is closed when this node's tailer reads new changes.
+// downloadProgressKind is the ephemeral download activity change
+// (PLT-071). Its payload names the resource like resource.changed.
+const downloadProgressKind = "download.progress"
+
+// SubscribeEphemeral streams this node's ephemeral changes to an SSE stream
+// (PLT-071). A resync notice carries only its topic.
+func (app *App) SubscribeEphemeral() (<-chan httpapi.Event, func()) {
+	changes, stop := app.store.SubscribeEphemeral(64)
+	out := make(chan httpapi.Event, 64)
+	done := make(chan struct{})
+	go func() {
+		defer close(out)
+		for {
+			select {
+			case <-done:
+				return
+			case change := <-changes:
+				event := httpapi.Event{Type: change.Kind, Topic: change.Topic, Data: change.Payload}
+				if change.Resync {
+					event.Type = "resync"
+					event.Data, _ = json.Marshal(map[string]string{"type": "resync", "topic": change.Topic})
+					if change.Topic == "activity" {
+						event.Permission = "activity:read"
+					}
+				} else if change.Audience != nil {
+					event.Permission = change.Audience.Permission
+				}
+				select {
+				case out <- event:
+				default:
+				}
+			}
+		}
+	}()
+	var once sync.Once
+	return out, func() {
+		once.Do(func() {
+			stop()
+			close(done)
+		})
+	}
+}
+
 func (app *App) EventsChanged() <-chan struct{} {
 	if app.tailer == nil {
 		return nil

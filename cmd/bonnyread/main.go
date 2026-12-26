@@ -139,6 +139,14 @@ func run(ctx context.Context, args []string) error {
 		}
 		config.OIDCSeed = seeds
 	}
+	// READINESS_DRAIN: how long /readyz fails before shutdown proceeds
+	// (PLT-026 step 1); 0s on a single node.
+	var drain time.Duration
+	if value := os.Getenv("READINESS_DRAIN"); value != "" {
+		if drain, err = time.ParseDuration(value); err != nil || drain < 0 {
+			return errors.New("READINESS_DRAIN must be a non-negative duration")
+		}
+	}
 	if value := os.Getenv("ALLOW_SCRIPTS"); value != "" {
 		allow, err := strconv.ParseBool(value)
 		if err != nil {
@@ -228,6 +236,11 @@ func run(ctx context.Context, args []string) error {
 		defer cancel()
 		return errors.Join(err, server.Close(), core.Stop(shutdown))
 	case <-ctx.Done():
+		core.Drain()
+		if drain > 0 {
+			slog.Info("Draining before shutdown", "readiness_drain", drain)
+			time.Sleep(drain)
+		}
 		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		// Closing client connections also releases live SSE handlers.
