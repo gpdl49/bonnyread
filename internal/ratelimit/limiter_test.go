@@ -582,3 +582,74 @@ func TestRateLimitSelectedAndCountOnlyQuotas(t *testing.T) {
 		}
 	})
 }
+
+// TestRateLimitAvailableAndUnlanedQuota covers Available (ACQ-068), a
+// quota that lane reserves do not shape, a capped lane and DeleteKey.
+func TestRateLimitAvailableAndUnlanedQuota(t *testing.T) {
+	catalogs(t, func(t *testing.T, postgres bool, open func() *Limiter) {
+		ctx := t.Context()
+		limiter := open()
+		register(t, KeyConfig{Key: "budget", Scope: Global, Quotas: []Quota{
+			{Name: "query", Limit: 8, Window: time.Hour},
+			{Name: "grab", Limit: 4, Window: time.Hour, IgnoreLanes: true},
+		}, Lanes: []Lane{{Name: "grab"}, {Name: LaneInteractive, Reserve: 0.25}, {Name: "auto"}, {Name: "backlog", Cap: 0.5}}}, limiter)
+		available := func(lane string, quotas ...string) (int, time.Time) {
+			t.Helper()
+			n, reset, err := limiter.Available(ctx, "budget", lane, quotas...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n, reset
+		}
+		// Two of eight queries stay reserved for interactive use; backlog
+		// may take half of the other six.
+		for lane, want := range map[string]int{LaneInteractive: 8, "auto": 6, "backlog": 3} {
+			if n, reset := available(lane, "query"); n != want || !reset.IsZero() {
+				t.Errorf("%s: available %d (reset %v), want %d", lane, n, reset, want)
+			}
+		}
+		for range 3 {
+			if _, err := limiter.AcquireQuotas(ctx, "budget", "backlog", "query"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n, reset := available("backlog", "query"); n != 0 || reset.IsZero() {
+			t.Errorf("backlog after its share: %d, %v", n, reset)
+		}
+		if n, _ := available("auto", "query"); n != 3 {
+			t.Errorf("auto after backlog: %d, want 3", n)
+		}
+		// The grab budget ignores the interactive reserve.
+		for range 4 {
+			if _, err := limiter.AcquireQuotas(ctx, "budget", "grab", "grab"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n, _ := available("grab", "grab"); n != 0 {
+			t.Errorf("grabs left %d, want 0", n)
+		}
+		if err := limiter.Cooldown(ctx, "budget", time.Hour, "test"); err != nil {
+			t.Fatal(err)
+		}
+		if n, reset := available(LaneInteractive, "query"); n != 0 || reset.Before(time.Now().Add(50*time.Minute)) {
+			t.Errorf("cooling key: %d, %v", n, reset)
+		}
+
+		if err := limiter.DeleteKey(ctx, "budget"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := limiter.Available(ctx, "budget", "auto"); !errors.Is(err, ErrUnknownKey) {
+			t.Errorf("deleted key: %v", err)
+		}
+		db := limiter.db
+		for _, table := range []string{"rate_limit_key", "rate_limit_usage"} {
+			var n int
+			if err := db.QueryRowContext(ctx, store.Bind(postgres, "SELECT count(*) FROM "+table+" WHERE key = ?"), "budget").Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n != 0 {
+				t.Errorf("%s keeps %d rows of a deleted key", table, n)
+			}
+		}
+	})
+}

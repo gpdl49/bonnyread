@@ -1383,7 +1383,6 @@ var (
 		{Name: "caps", Type: field.TypeJSON, Nullable: true},
 		{Name: "caps_fetched_at", Type: field.TypeTime, Nullable: true},
 		{Name: "facets", Type: field.TypeJSON, Nullable: true},
-		{Name: "next_slot_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "cooldown_ms", Type: field.TypeInt64, Default: 0},
 		{Name: "rss_guid", Type: field.TypeString, Default: ""},
 		{Name: "rss_published_at", Type: field.TypeTime, Nullable: true},
@@ -1398,7 +1397,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "indexer_states_indexers_state",
-				Columns:    []*schema.Column{IndexerStatesColumns[9]},
+				Columns:    []*schema.Column{IndexerStatesColumns[8]},
 				RefColumns: []*schema.Column{IndexersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},

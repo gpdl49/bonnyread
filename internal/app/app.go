@@ -157,6 +157,7 @@ type App struct {
 	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
 	scans              *scanService     // library scan and watch (scan.go)
 	limits             appLimiter       // indexer_rate.go
+	queryMemo          indexerQueryMemo // indexer_memo.go
 	// Metadata sources (metadata_sources.go).
 	tvdb               *tvdb.Client
 	tmdb               *tmdb.Client
@@ -199,11 +200,11 @@ type mediaRoots interface {
 
 func Open(ctx context.Context, config Config) (*App, error) {
 	if config.Database.IsPostgres() && config.NodeID == "" {
-		host, err := os.Hostname()
+		id, err := defaultNodeID(config.StateDir)
 		if err != nil {
 			return nil, err
 		}
-		config.NodeID = fmt.Sprintf("%s-%d", host, os.Getpid())
+		config.NodeID = id
 	}
 	downloads, err := defaultDownloadDir(config)
 	if err != nil {

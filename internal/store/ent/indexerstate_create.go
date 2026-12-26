@@ -62,20 +62,6 @@ func (_c *IndexerStateCreate) SetFacets(v map[string]acquisition.FacetState) *In
 	return _c
 }
 
-// SetNextSlotMs sets the "next_slot_ms" field.
-func (_c *IndexerStateCreate) SetNextSlotMs(v int64) *IndexerStateCreate {
-	_c.mutation.SetNextSlotMs(v)
-	return _c
-}
-
-// SetNillableNextSlotMs sets the "next_slot_ms" field if the given value is not nil.
-func (_c *IndexerStateCreate) SetNillableNextSlotMs(v *int64) *IndexerStateCreate {
-	if v != nil {
-		_c.SetNextSlotMs(*v)
-	}
-	return _c
-}
-
 // SetCooldownMs sets the "cooldown_ms" field.
 func (_c *IndexerStateCreate) SetCooldownMs(v int64) *IndexerStateCreate {
 	_c.mutation.SetCooldownMs(v)
@@ -172,10 +158,6 @@ func (_c *IndexerStateCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *IndexerStateCreate) defaults() {
-	if _, ok := _c.mutation.NextSlotMs(); !ok {
-		v := indexerstate.DefaultNextSlotMs
-		_c.mutation.SetNextSlotMs(v)
-	}
 	if _, ok := _c.mutation.CooldownMs(); !ok {
 		v := indexerstate.DefaultCooldownMs
 		_c.mutation.SetCooldownMs(v)
@@ -194,9 +176,6 @@ func (_c *IndexerStateCreate) defaults() {
 func (_c *IndexerStateCreate) check() error {
 	if _, ok := _c.mutation.IndexerID(); !ok {
 		return &ValidationError{Name: "indexer_id", err: errors.New(`ent: missing required field "IndexerState.indexer_id"`)}
-	}
-	if _, ok := _c.mutation.NextSlotMs(); !ok {
-		return &ValidationError{Name: "next_slot_ms", err: errors.New(`ent: missing required field "IndexerState.next_slot_ms"`)}
 	}
 	if _, ok := _c.mutation.CooldownMs(); !ok {
 		return &ValidationError{Name: "cooldown_ms", err: errors.New(`ent: missing required field "IndexerState.cooldown_ms"`)}
@@ -247,10 +226,6 @@ func (_c *IndexerStateCreate) createSpec() (*IndexerState, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Facets(); ok {
 		_spec.SetField(indexerstate.FieldFacets, field.TypeJSON, value)
 		_node.Facets = value
-	}
-	if value, ok := _c.mutation.NextSlotMs(); ok {
-		_spec.SetField(indexerstate.FieldNextSlotMs, field.TypeInt64, value)
-		_node.NextSlotMs = value
 	}
 	if value, ok := _c.mutation.CooldownMs(); ok {
 		_spec.SetField(indexerstate.FieldCooldownMs, field.TypeInt64, value)

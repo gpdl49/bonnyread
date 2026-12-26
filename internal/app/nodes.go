@@ -2,9 +2,16 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/node"
@@ -74,4 +81,44 @@ func (app *App) stopNode() {
 		<-app.nodeDone
 		app.nodeStop, app.nodeDone = nil, nil
 	}
+}
+
+// nodeSuffixFile keeps the random part of the default node ID.
+const nodeSuffixFile = "node-id-suffix"
+
+// defaultNodeID is the NODE_ID default: the hostname plus a random suffix
+// kept in the state directory, so that a restarted process keeps its
+// identity (12-platform.md §2). A replica that shares its state directory
+// with another must set BONNYREAD_NODE_ID.
+func defaultNodeID(stateDir string) (string, error) {
+	host, err := os.Hostname()
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(stateDir, nodeSuffixFile)
+	data, err := os.ReadFile(path)
+	suffix := strings.TrimSpace(string(data))
+	switch {
+	case err == nil && validNodeSuffix(suffix):
+	case err == nil || errors.Is(err, fs.ErrNotExist):
+		random := make([]byte, 4)
+		if _, err := rand.Read(random); err != nil {
+			return "", err
+		}
+		suffix = hex.EncodeToString(random)
+		if err := os.MkdirAll(stateDir, 0o700); err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(path, []byte(suffix+"\n"), 0o600); err != nil {
+			return "", fmt.Errorf("persist the node ID suffix: %w", err)
+		}
+	default:
+		return "", err
+	}
+	return host + "-" + suffix, nil
+}
+
+func validNodeSuffix(suffix string) bool {
+	_, err := hex.DecodeString(suffix)
+	return err == nil && len(suffix) == 8
 }

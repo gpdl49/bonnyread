@@ -131,7 +131,11 @@ func (config KeyConfig) check(lane string, at time.Time, usage map[bucket]int) *
 				used[key.lane] += count
 			}
 		}
-		if admits(quota.Limit, config.Lanes, lane, used) {
+		lanes := config.Lanes
+		if quota.IgnoreLanes {
+			lanes = nil
+		}
+		if admits(quota.Limit, lanes, lane, used) {
 			continue
 		}
 		// Drop buckets in expiry order until the lane fits. A lane whose
@@ -141,7 +145,7 @@ func (config KeyConfig) check(lane string, at time.Time, usage map[bucket]int) *
 		for i := 0; i < len(window); i++ {
 			used[window[i].lane] -= window[i].used
 			if (i+1 == len(window) || !window[i+1].expiry.Equal(window[i].expiry)) &&
-				admits(quota.Limit, config.Lanes, lane, used) {
+				admits(quota.Limit, lanes, lane, used) {
 				retry = window[i].expiry
 				break
 			}
@@ -167,4 +171,43 @@ func (config KeyConfig) oldest(at time.Time) int64 {
 		longest = max(longest, quota.span())
 	}
 	return at.Add(-longest).Unix()
+}
+
+// available counts the requests lane may still make against every limited
+// quota at at, and when the scarcest quota next frees capacity: the earliest
+// expiry of a bucket in its window, or the zero time when it holds none. n is
+// -1 when no quota limits the lane.
+func (config KeyConfig) available(lane string, at time.Time, usage map[bucket]int) (n int, resetAt time.Time) {
+	n = -1
+	for _, quota := range config.Quotas {
+		if quota.CountOnly {
+			continue
+		}
+		lanes := config.Lanes
+		if quota.IgnoreLanes {
+			lanes = nil
+		}
+		used := map[string]int{}
+		var next time.Time
+		for key, count := range usage {
+			if key.quota != quota.Name {
+				continue
+			}
+			if expiry, ok := quota.expiry(key.start, at); ok {
+				used[key.lane] += count
+				if next.IsZero() || expiry.Before(next) {
+					next = expiry
+				}
+			}
+		}
+		count := 0
+		for count < quota.Limit && admits(quota.Limit, lanes, lane, used) {
+			used[lane]++
+			count++
+		}
+		if n < 0 || count < n || count == n && next.Before(resetAt) {
+			n, resetAt = count, next
+		}
+	}
+	return n, resetAt
 }

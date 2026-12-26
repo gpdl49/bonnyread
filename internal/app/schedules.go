@@ -25,10 +25,18 @@ const (
 
 func rssScheduleKey(indexerID string) string { return "rss:indexer:" + indexerID }
 
-func rssSchedule(row *ent.Indexer) schedule.Def {
+// ircRSSMultiplier stretches an indexer's RSS interval while its IRC facet is
+// ok, because announces already deliver new releases (ACQ-095, OPN-004).
+const ircRSSMultiplier = 4
+
+func rssSchedule(row *ent.Indexer, ircOK bool) schedule.Def {
+	minutes := row.RssIntervalMinutes
+	if ircOK {
+		minutes *= ircRSSMultiplier
+	}
 	return schedule.Def{
 		Key: rssScheduleKey(row.ID), Kind: indexerRSSArgs{}.Kind(), Args: indexerRSSArgs{ID: row.ID},
-		SpecKind: schedule.Interval, Spec: fmt.Sprintf("%dm", row.RssIntervalMinutes), JitterPct: rssJitterPct,
+		SpecKind: schedule.Interval, Spec: fmt.Sprintf("%dm", minutes), JitterPct: rssJitterPct,
 		Overlap: schedule.Skip, OwnerType: "indexer", OwnerID: row.ID,
 	}
 }

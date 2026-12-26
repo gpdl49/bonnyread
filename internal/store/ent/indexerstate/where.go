@@ -65,11 +65,6 @@ func CapsFetchedAt(v time.Time) predicate.IndexerState {
 	return predicate.IndexerState(sql.FieldEQ(FieldCapsFetchedAt, v))
 }
 
-// NextSlotMs applies equality check predicate on the "next_slot_ms" field. It's identical to NextSlotMsEQ.
-func NextSlotMs(v int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldEQ(FieldNextSlotMs, v))
-}
-
 // CooldownMs applies equality check predicate on the "cooldown_ms" field. It's identical to CooldownMsEQ.
 func CooldownMs(v int64) predicate.IndexerState {
 	return predicate.IndexerState(sql.FieldEQ(FieldCooldownMs, v))
@@ -223,46 +218,6 @@ func FacetsIsNil() predicate.IndexerState {
 // FacetsNotNil applies the NotNil predicate on the "facets" field.
 func FacetsNotNil() predicate.IndexerState {
 	return predicate.IndexerState(sql.FieldNotNull(FieldFacets))
-}
-
-// NextSlotMsEQ applies the EQ predicate on the "next_slot_ms" field.
-func NextSlotMsEQ(v int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldEQ(FieldNextSlotMs, v))
-}
-
-// NextSlotMsNEQ applies the NEQ predicate on the "next_slot_ms" field.
-func NextSlotMsNEQ(v int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldNEQ(FieldNextSlotMs, v))
-}
-
-// NextSlotMsIn applies the In predicate on the "next_slot_ms" field.
-func NextSlotMsIn(vs ...int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldIn(FieldNextSlotMs, vs...))
-}
-
-// NextSlotMsNotIn applies the NotIn predicate on the "next_slot_ms" field.
-func NextSlotMsNotIn(vs ...int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldNotIn(FieldNextSlotMs, vs...))
-}
-
-// NextSlotMsGT applies the GT predicate on the "next_slot_ms" field.
-func NextSlotMsGT(v int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldGT(FieldNextSlotMs, v))
-}
-
-// NextSlotMsGTE applies the GTE predicate on the "next_slot_ms" field.
-func NextSlotMsGTE(v int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldGTE(FieldNextSlotMs, v))
-}
-
-// NextSlotMsLT applies the LT predicate on the "next_slot_ms" field.
-func NextSlotMsLT(v int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldLT(FieldNextSlotMs, v))
-}
-
-// NextSlotMsLTE applies the LTE predicate on the "next_slot_ms" field.
-func NextSlotMsLTE(v int64) predicate.IndexerState {
-	return predicate.IndexerState(sql.FieldLTE(FieldNextSlotMs, v))
 }
 
 // CooldownMsEQ applies the EQ predicate on the "cooldown_ms" field.

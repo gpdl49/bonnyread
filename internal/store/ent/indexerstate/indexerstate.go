@@ -20,8 +20,6 @@ const (
 	FieldCapsFetchedAt = "caps_fetched_at"
 	// FieldFacets holds the string denoting the facets field in the database.
 	FieldFacets = "facets"
-	// FieldNextSlotMs holds the string denoting the next_slot_ms field in the database.
-	FieldNextSlotMs = "next_slot_ms"
 	// FieldCooldownMs holds the string denoting the cooldown_ms field in the database.
 	FieldCooldownMs = "cooldown_ms"
 	// FieldRssGUID holds the string denoting the rss_guid field in the database.
@@ -50,7 +48,6 @@ var Columns = []string{
 	FieldCaps,
 	FieldCapsFetchedAt,
 	FieldFacets,
-	FieldNextSlotMs,
 	FieldCooldownMs,
 	FieldRssGUID,
 	FieldRssPublishedAt,
@@ -68,8 +65,6 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// DefaultNextSlotMs holds the default value on creation for the "next_slot_ms" field.
-	DefaultNextSlotMs int64
 	// DefaultCooldownMs holds the default value on creation for the "cooldown_ms" field.
 	DefaultCooldownMs int64
 	// DefaultRssGUID holds the default value on creation for the "rss_guid" field.
@@ -94,11 +89,6 @@ func ByIndexerID(opts ...sql.OrderTermOption) OrderOption {
 // ByCapsFetchedAt orders the results by the caps_fetched_at field.
 func ByCapsFetchedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCapsFetchedAt, opts...).ToFunc()
-}
-
-// ByNextSlotMs orders the results by the next_slot_ms field.
-func ByNextSlotMs(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldNextSlotMs, opts...).ToFunc()
 }
 
 // ByCooldownMs orders the results by the cooldown_ms field.

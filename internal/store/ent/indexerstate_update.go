@@ -81,27 +81,6 @@ func (_u *IndexerStateUpdate) ClearFacets() *IndexerStateUpdate {
 	return _u
 }
 
-// SetNextSlotMs sets the "next_slot_ms" field.
-func (_u *IndexerStateUpdate) SetNextSlotMs(v int64) *IndexerStateUpdate {
-	_u.mutation.ResetNextSlotMs()
-	_u.mutation.SetNextSlotMs(v)
-	return _u
-}
-
-// SetNillableNextSlotMs sets the "next_slot_ms" field if the given value is not nil.
-func (_u *IndexerStateUpdate) SetNillableNextSlotMs(v *int64) *IndexerStateUpdate {
-	if v != nil {
-		_u.SetNextSlotMs(*v)
-	}
-	return _u
-}
-
-// AddNextSlotMs adds value to the "next_slot_ms" field.
-func (_u *IndexerStateUpdate) AddNextSlotMs(v int64) *IndexerStateUpdate {
-	_u.mutation.AddNextSlotMs(v)
-	return _u
-}
-
 // SetCooldownMs sets the "cooldown_ms" field.
 func (_u *IndexerStateUpdate) SetCooldownMs(v int64) *IndexerStateUpdate {
 	_u.mutation.ResetCooldownMs()
@@ -241,12 +220,6 @@ func (_u *IndexerStateUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.FacetsCleared() {
 		_spec.ClearField(indexerstate.FieldFacets, field.TypeJSON)
 	}
-	if value, ok := _u.mutation.NextSlotMs(); ok {
-		_spec.SetField(indexerstate.FieldNextSlotMs, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedNextSlotMs(); ok {
-		_spec.AddField(indexerstate.FieldNextSlotMs, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.CooldownMs(); ok {
 		_spec.SetField(indexerstate.FieldCooldownMs, field.TypeInt64, value)
 	}
@@ -334,27 +307,6 @@ func (_u *IndexerStateUpdateOne) SetFacets(v map[string]acquisition.FacetState) 
 // ClearFacets clears the value of the "facets" field.
 func (_u *IndexerStateUpdateOne) ClearFacets() *IndexerStateUpdateOne {
 	_u.mutation.ClearFacets()
-	return _u
-}
-
-// SetNextSlotMs sets the "next_slot_ms" field.
-func (_u *IndexerStateUpdateOne) SetNextSlotMs(v int64) *IndexerStateUpdateOne {
-	_u.mutation.ResetNextSlotMs()
-	_u.mutation.SetNextSlotMs(v)
-	return _u
-}
-
-// SetNillableNextSlotMs sets the "next_slot_ms" field if the given value is not nil.
-func (_u *IndexerStateUpdateOne) SetNillableNextSlotMs(v *int64) *IndexerStateUpdateOne {
-	if v != nil {
-		_u.SetNextSlotMs(*v)
-	}
-	return _u
-}
-
-// AddNextSlotMs adds value to the "next_slot_ms" field.
-func (_u *IndexerStateUpdateOne) AddNextSlotMs(v int64) *IndexerStateUpdateOne {
-	_u.mutation.AddNextSlotMs(v)
 	return _u
 }
 
@@ -526,12 +478,6 @@ func (_u *IndexerStateUpdateOne) sqlSave(ctx context.Context) (_node *IndexerSta
 	}
 	if _u.mutation.FacetsCleared() {
 		_spec.ClearField(indexerstate.FieldFacets, field.TypeJSON)
-	}
-	if value, ok := _u.mutation.NextSlotMs(); ok {
-		_spec.SetField(indexerstate.FieldNextSlotMs, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedNextSlotMs(); ok {
-		_spec.AddField(indexerstate.FieldNextSlotMs, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.CooldownMs(); ok {
 		_spec.SetField(indexerstate.FieldCooldownMs, field.TypeInt64, value)

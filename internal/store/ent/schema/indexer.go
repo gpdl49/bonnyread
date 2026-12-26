@@ -60,7 +60,6 @@ func (IndexerState) Fields() []ent.Field {
 		field.JSON("caps", acquisition.Caps{}).Optional(),
 		field.Time("caps_fetched_at").Optional().Nillable(),
 		field.JSON("facets", map[string]acquisition.FacetState{}).Optional(),
-		field.Int64("next_slot_ms").Default(0),
 		field.Int64("cooldown_ms").Default(0),
 		field.String("rss_guid").Default(""),
 		field.Time("rss_published_at").Optional().Nillable(),

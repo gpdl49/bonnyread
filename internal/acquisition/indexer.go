@@ -34,7 +34,19 @@ type Limits struct {
 	QueryWindow        string `json:"queryWindow"`
 	GrabWindow         string `json:"grabWindow"`
 	MinIntervalSeconds int    `json:"minIntervalSeconds"`
+	// BacklogSharePercent caps the backlog class at this share of the query
+	// budget left after the RSS and interactive reserves (ACQ-066). Zero
+	// means DefaultBacklogSharePercent.
+	BacklogSharePercent int `json:"backlogSharePercent,omitempty"`
 }
+
+// Indexer budget defaults (OPN-004). The interactive reserve is not sized
+// for indexers by the spec; it takes the 25 % that MET-082 reserves for
+// interactive use of strict metadata budgets, pending OPN-004 validation.
+const (
+	DefaultBacklogSharePercent       = 50
+	DefaultInteractiveReservePercent = 25
+)
 
 type FacetState struct {
 	State        string    `json:"state"`

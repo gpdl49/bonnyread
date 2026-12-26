@@ -350,6 +350,12 @@ func PruneNodeSchedules(ctx context.Context, tx *store.Tx, age time.Duration) (i
 // It returns the River job ID, or zero when the overlap policy kept an
 // existing job.
 func (s *Scheduler) RunNow(ctx context.Context, key string) (int64, error) {
+	return s.RunNowPriority(ctx, key, PriorityInteractive)
+}
+
+// RunNowPriority is RunNow at another River priority, such as a catch-up run
+// at PriorityHigh.
+func (s *Scheduler) RunNowPriority(ctx context.Context, key string, priority int) (int64, error) {
 	var id int64
 	err := s.Store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := tx.Catalog.Schedule.Get(ctx, key)
@@ -364,7 +370,7 @@ func (s *Scheduler) RunNow(ctx context.Context, key string) (int64, error) {
 		if err != nil {
 			return err
 		}
-		if id, err = s.enqueue(ctx, tx, row, kind, PriorityInteractive, now); err != nil {
+		if id, err = s.enqueue(ctx, tx, row, kind, priority, now); err != nil {
 			return err
 		}
 		if kind.RescheduleOnManualRun {

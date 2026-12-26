@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -423,6 +424,86 @@ func (limiter *Limiter) cooling(ctx context.Context, state *keyState, config Key
 	default:
 		return &ErrCooldown{Key: config.Key, Until: until, Reason: reason.String}
 	}
+}
+
+// Available reports how many more requests lane may make against the named
+// quotas of key (all of them when none are named) and when the scarcest
+// quota next frees capacity (ACQ-068). n is -1 when no quota limits the
+// lane, and 0 while the key cools down, with resetAt the cooldown's end. It
+// consumes nothing.
+func (limiter *Limiter) Available(ctx context.Context, key, lane string, quotas ...string) (n int, resetAt time.Time, err error) {
+	state, config, err := limiter.key(key)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	if len(quotas) > 0 {
+		// config shares its slices with the registered key: copy, never
+		// filter in place.
+		var selected []Quota
+		for _, quota := range config.Quotas {
+			if slices.Contains(quotas, quota.Name) {
+				selected = append(selected, quota)
+			}
+		}
+		config.Quotas = selected
+	}
+	if !config.hasLane(lane) {
+		return 0, time.Time{}, fmt.Errorf("rate key %q has no lane %q", key, lane)
+	}
+	var cooling *ErrCooldown
+	if err := limiter.cooling(ctx, state, config); errors.As(err, &cooling) {
+		return 0, cooling.Until, nil
+	} else if err != nil {
+		return 0, time.Time{}, err
+	}
+	now := limiter.now()
+	if limiter.postgres {
+		if err := limiter.db.QueryRowContext(ctx, "SELECT now()").Scan(&now); err != nil {
+			return 0, time.Time{}, err
+		}
+	}
+	usage := map[bucket]int{}
+	if limiter.postgres && config.Scope == PerNode {
+		state.mu.Lock()
+		maps.Copy(usage, state.usage)
+		state.mu.Unlock()
+	} else if len(config.Quotas) > 0 {
+		rows, err := limiter.db.QueryContext(ctx, store.Bind(limiter.postgres,
+			"SELECT quota, bucket_start, lane, used FROM rate_limit_usage WHERE key = ? AND bucket_start >= ?"),
+			config.Key, config.oldest(now))
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key bucket
+			var used int
+			if err := rows.Scan(&key.quota, &key.start, &key.lane, &used); err != nil {
+				return 0, time.Time{}, err
+			}
+			usage[key] = used
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return 0, time.Time{}, err
+		}
+	}
+	n, resetAt = config.available(lane, now, usage)
+	return n, resetAt, nil
+}
+
+// DeleteKey removes a key with its usage and forgets it on this node, for an
+// owner that is deleted. Other nodes drop their in-memory state when they
+// next register the key or restart.
+func (limiter *Limiter) DeleteKey(ctx context.Context, key string) error {
+	for _, statement := range []string{"DELETE FROM rate_limit_usage WHERE key = ?", "DELETE FROM rate_limit_key WHERE key = ?"} {
+		if _, err := limiter.db.ExecContext(ctx, store.Bind(limiter.postgres, statement), key); err != nil {
+			return fmt.Errorf("delete rate key %q: %w", key, err)
+		}
+	}
+	limiter.mu.Lock()
+	delete(limiter.keys, key)
+	limiter.mu.Unlock()
+	return nil
 }
 
 // Prune deletes persisted usage buckets whose longest window ended before the

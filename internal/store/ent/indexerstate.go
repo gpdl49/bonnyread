@@ -28,8 +28,6 @@ type IndexerState struct {
 	CapsFetchedAt *time.Time `json:"caps_fetched_at,omitempty"`
 	// Facets holds the value of the "facets" field.
 	Facets map[string]acquisition.FacetState `json:"facets,omitempty"`
-	// NextSlotMs holds the value of the "next_slot_ms" field.
-	NextSlotMs int64 `json:"next_slot_ms,omitempty"`
 	// CooldownMs holds the value of the "cooldown_ms" field.
 	CooldownMs int64 `json:"cooldown_ms,omitempty"`
 	// RssGUID holds the value of the "rss_guid" field.
@@ -73,7 +71,7 @@ func (*IndexerState) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case indexerstate.FieldRssGap:
 			values[i] = new(sql.NullBool)
-		case indexerstate.FieldID, indexerstate.FieldNextSlotMs, indexerstate.FieldCooldownMs:
+		case indexerstate.FieldID, indexerstate.FieldCooldownMs:
 			values[i] = new(sql.NullInt64)
 		case indexerstate.FieldIndexerID, indexerstate.FieldRssGUID:
 			values[i] = new(sql.NullString)
@@ -128,12 +126,6 @@ func (_m *IndexerState) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.Facets); err != nil {
 					return fmt.Errorf("unmarshal field facets: %w", err)
 				}
-			}
-		case indexerstate.FieldNextSlotMs:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field next_slot_ms", values[i])
-			} else if value.Valid {
-				_m.NextSlotMs = value.Int64
 			}
 		case indexerstate.FieldCooldownMs:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -214,9 +206,6 @@ func (_m *IndexerState) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("facets=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Facets))
-	builder.WriteString(", ")
-	builder.WriteString("next_slot_ms=")
-	builder.WriteString(fmt.Sprintf("%v", _m.NextSlotMs))
 	builder.WriteString(", ")
 	builder.WriteString("cooldown_ms=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CooldownMs))
