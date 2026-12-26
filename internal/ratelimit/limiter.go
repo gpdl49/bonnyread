@@ -289,7 +289,9 @@ func (limiter *Limiter) reserveLocal(ctx context.Context, state *keyState, confi
 	case limiter.postgres:
 		state.mu.Lock()
 		defer state.mu.Unlock()
-		oldest := config.oldest(slot)
+		// config may hold only the selected quotas; keep what any quota of
+		// the key still counts.
+		oldest := state.config.oldest(slot)
 		for key := range state.usage {
 			if key.start < oldest {
 				delete(state.usage, key)

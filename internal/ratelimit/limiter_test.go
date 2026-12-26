@@ -414,13 +414,111 @@ func TestRateLimitRegisterValidates(t *testing.T) {
 		"no interactive": {Key: "k", Scope: Global, Lanes: []Lane{{Name: "background", Reserve: 0.5}}},
 		"reserves": {Key: "k", Scope: Global,
 			Lanes: []Lane{{Name: LaneInteractive, Reserve: 0.6}, {Name: "rss", Reserve: 0.6}}},
-		"window": {Key: "k", Scope: Global, Quotas: quota(1, time.Second), Lanes: lanes},
-		"limit":  {Key: "k", Scope: Global, Quotas: quota(0, time.Hour), Lanes: lanes},
+		"window":    {Key: "k", Scope: Global, Quotas: quota(1, time.Second), Lanes: lanes},
+		"two weeks": {Key: "k", Scope: Global, Quotas: quota(1, 2*Week), Lanes: lanes},
+		"limit":     {Key: "k", Scope: Global, Quotas: quota(0, time.Hour), Lanes: lanes},
 	} {
 		if config.validate() == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+}
+
+// longWindows are the windows counted in day buckets.
+var longWindows = map[string]time.Duration{"week": Week, "month": Month}
+
+func TestRateLimitLongWindowBuckets(t *testing.T) {
+	catalogs(t, func(t *testing.T, _ bool, open func() *Limiter) {
+		limiter := open()
+		for name, window := range longWindows {
+			register(t, KeyConfig{Key: name, Scope: Global, Quotas: quota(4, window), Lanes: lanes}, limiter)
+			// Day buckets relative to today, so that the database clock can
+			// evaluate them too: one past the window, the oldest that still
+			// counts, and yesterday's.
+			today := time.Now().Truncate(Day)
+			oldest := today.Add(-window)
+			for _, seed := range []struct {
+				start time.Time
+				used  int
+			}{{oldest.Add(-Day), 50}, {oldest, 1}, {today.Add(-Day), 2}} {
+				if _, err := limiter.db.Exec(store.Bind(limiter.postgres,
+					"INSERT INTO rate_limit_usage (key, quota, bucket_start, lane, used) VALUES (?, 'window', ?, 'background', ?)"),
+					name, seed.start.Unix(), seed.used); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if budget := denied(t, limiter, name, "background"); !budget.RetryAt.Equal(today.Add(Day)) {
+				t.Fatalf("%s RetryAt = %s, want %s", name, budget.RetryAt, today.Add(Day))
+			}
+			deleted, err := limiter.Prune(t.Context(), time.Time{})
+			if err != nil || deleted != 1 {
+				t.Fatalf("%s Prune = %d, %v", name, deleted, err)
+			}
+			acquire(t, limiter, name, LaneInteractive)
+			denied(t, limiter, name, LaneInteractive)
+		}
+	})
+}
+
+func TestRateLimitLongWindowRelease(t *testing.T) {
+	for name, window := range longWindows {
+		t.Run(name, func(t *testing.T) {
+			db, err := store.Open(t.Context(), t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			limiter := New(db.State.DB)
+			start := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
+			now := start
+			limiter.Now = func() time.Time { return now }
+			register(t, KeyConfig{Key: name, Scope: Global, Quotas: quota(2, window), Lanes: lanes}, limiter)
+			acquire(t, limiter, name, LaneInteractive)
+			now = start.Add(2 * Day)
+			acquire(t, limiter, name, LaneInteractive)
+			// The first request's day bucket leaves the window last.
+			release := start.Truncate(Day).Add(window + Day)
+			for _, now = range []time.Time{now, start.Add(window), release.Add(-time.Second)} {
+				if budget := denied(t, limiter, name, LaneInteractive); !budget.RetryAt.Equal(release) {
+					t.Fatalf("at %s: RetryAt = %s, want %s", now, budget.RetryAt, release)
+				}
+			}
+			// Prune keeps a bucket that starts exactly one span ago.
+			now = release
+			if deleted, err := limiter.Prune(t.Context(), time.Time{}); err != nil || deleted != 0 {
+				t.Fatalf("Prune = %d, %v", deleted, err)
+			}
+			acquire(t, limiter, name, LaneInteractive)
+			denied(t, limiter, name, LaneInteractive)
+		})
+	}
+}
+
+// A per_node key on PostgreSQL keeps its usage in memory. Acquiring a short
+// quota must not drop the buckets of a longer one.
+func TestRateLimitSelectedQuotaKeepsLongUsage(t *testing.T) {
+	catalogs(t, func(t *testing.T, _ bool, open func() *Limiter) {
+		limiter := open()
+		now := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
+		limiter.Now = func() time.Time { return now }
+		register(t, KeyConfig{Key: "mixed", Scope: PerNode, Lanes: []Lane{{Name: LaneInteractive, Reserve: 0.5}},
+			Quotas: []Quota{{Name: "short", Limit: 5, Window: time.Minute}, {Name: "long", Limit: 1, Window: Month}}}, limiter)
+		take := func(quota string) error {
+			_, err := limiter.AcquireQuotas(t.Context(), "mixed", LaneInteractive, quota)
+			return err
+		}
+		if err := take("long"); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(Week)
+		if err := take("short"); err != nil {
+			t.Fatal(err)
+		}
+		var budget *ErrBudget
+		if err := take("long"); !errors.As(err, &budget) || budget.Quota != "long" {
+			t.Fatalf("second long = %v", err)
+		}
+	})
 }
 
 func TestRateLimitResponseCooldown(t *testing.T) {

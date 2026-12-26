@@ -21,27 +21,25 @@ func TestRateKeyFromManifest(t *testing.T) {
 	m, err := bundle.ParseManifest(plugintest.Manifest("example.rate", "1.0.0", map[string]string{
 		"rate": `{"rps":4,"burst":8}`,
 		"quotas": `[{"name":"per_second","per":"second","limit":2},{"name":"searches","per":"day","limit_from_setting":"search_cap"},` +
-			`{"name":"downloads","per":"day","limit":10,"reset":{"at":"03:30","tz":"Europe/Berlin"}},{"name":"monthly","per":"month","limit":100}]`,
+			`{"name":"downloads","per":"day","limit":10,"reset":{"at":"03:30","tz":"Europe/Berlin"}},{"name":"weekly","per":"week","limit":70},{"name":"monthly","per":"month","limit":100}]`,
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := RateKey("k", m, nil); err == nil {
+	if _, err := RateKey("k", m, nil); err == nil {
 		t.Fatal("a limit_from_setting quota without an approved value was accepted")
 	}
-	key, skipped, err := RateKey("k", m, approval.QuotaSettings{"search_cap": 50})
+	key, err := RateKey("k", m, approval.QuotaSettings{"search_cap": 50})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if key.Scope != ratelimit.Global || key.Interval != 500*time.Millisecond {
 		t.Fatalf("scope %s interval %s", key.Scope, key.Interval)
 	}
-	if len(key.Quotas) != 2 || key.Quotas[0].Limit != 50 || key.Quotas[0].Window != ratelimit.Day ||
-		key.Quotas[1].Reset == nil || key.Quotas[1].Reset.At != 3*time.Hour+30*time.Minute {
+	if len(key.Quotas) != 4 || key.Quotas[0].Limit != 50 || key.Quotas[0].Window != ratelimit.Day ||
+		key.Quotas[1].Reset == nil || key.Quotas[1].Reset.At != 3*time.Hour+30*time.Minute ||
+		key.Quotas[2].Window != ratelimit.Week || key.Quotas[3].Window != ratelimit.Month {
 		t.Fatalf("quotas %+v", key.Quotas)
-	}
-	if len(skipped) != 1 || skipped[0] != "monthly" {
-		t.Fatalf("skipped %v", skipped)
 	}
 	if len(key.Lanes) != 2 || key.Lanes[0].Name != LaneInteractive || key.Lanes[0].Reserve == 0 {
 		t.Fatalf("lanes %+v", key.Lanes)

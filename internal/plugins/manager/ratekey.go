@@ -53,9 +53,9 @@ func RateKeyName(cfg ConfigRef) string { return "plugin:" + cfg.OwnerType + ":" 
 
 // RateKey maps the approved manifest's rate and quotas to a rate key. The
 // limiter has no burst: rate.rps becomes the spacing. A per-second quota
-// tightens the spacing. Quota windows the limiter cannot count (week,
-// month) are returned as skipped and enforced by nobody.
-func RateKey(name string, m bundle.Manifest, settings approval.QuotaSettings) (ratelimit.KeyConfig, []string, error) {
+// tightens the spacing. Week and month quotas are rolling windows of 7 and
+// 30 days.
+func RateKey(name string, m bundle.Manifest, settings approval.QuotaSettings) (ratelimit.KeyConfig, error) {
 	config := ratelimit.KeyConfig{Key: name, Scope: ratelimit.Global}
 	spacing := func(perSecond float64) {
 		if perSecond <= 0 {
@@ -66,7 +66,6 @@ func RateKey(name string, m bundle.Manifest, settings approval.QuotaSettings) (r
 	if m.Rate != nil {
 		spacing(m.Rate.RPS)
 	}
-	var skipped []string
 	for _, q := range m.Quotas {
 		var limit uint64
 		switch {
@@ -76,7 +75,7 @@ func RateKey(name string, m bundle.Manifest, settings approval.QuotaSettings) (r
 			limit = settings[q.LimitFromSetting]
 		}
 		if limit == 0 {
-			return ratelimit.KeyConfig{}, nil, fmt.Errorf("quota %q has no approved limit", q.Name)
+			return ratelimit.KeyConfig{}, fmt.Errorf("quota %q has no approved limit", q.Name)
 		}
 		quota := ratelimit.Quota{Name: q.Name, Limit: int(min(limit, math.MaxInt32))}
 		switch q.Per {
@@ -92,25 +91,28 @@ func RateKey(name string, m bundle.Manifest, settings approval.QuotaSettings) (r
 			if q.Reset != nil {
 				at, err := time.Parse("15:04", q.Reset.At)
 				if err != nil {
-					return ratelimit.KeyConfig{}, nil, err
+					return ratelimit.KeyConfig{}, err
 				}
 				location, err := time.LoadLocation(q.Reset.TZ)
 				if err != nil {
-					return ratelimit.KeyConfig{}, nil, err
+					return ratelimit.KeyConfig{}, err
 				}
 				quota.Window = 0
 				quota.Reset = &ratelimit.DailyReset{At: time.Duration(at.Hour())*time.Hour + time.Duration(at.Minute())*time.Minute, Location: location}
 			}
+		case "week":
+			quota.Window = ratelimit.Week
+		case "month":
+			quota.Window = ratelimit.Month
 		default:
-			skipped = append(skipped, q.Name)
-			continue
+			return ratelimit.KeyConfig{}, fmt.Errorf("quota %q has unsupported period %q", q.Name, q.Per)
 		}
 		config.Quotas = append(config.Quotas, quota)
 	}
 	if len(config.Quotas) > 0 {
 		config.Lanes = []ratelimit.Lane{{Name: LaneInteractive, Reserve: 0.25}, {Name: LaneBackground}}
 	}
-	return config, skipped, nil
+	return config, nil
 }
 
 // limitedHTTP takes a slot on the configuration's rate key before every
