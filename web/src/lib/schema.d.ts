@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with a username and password
-         * @description Returns 204 with the session cookie when no second step is needed. When the user has TOTP enrolled, returns 200 `{step: totp, challenge}` without a cookie; the client completes the sign-in at `POST /api/v1/auth/login/totp`. When TOTP is mandatory for the user (IAM-024) and not enrolled, returns 200 `{step: enrol-totp}` with a session cookie that only reaches operations marked `x-allowed-before-totp` until enrolment is confirmed.
+         * @description Returns 204 with the session cookie when no second step is needed. When the user has TOTP enrolled, returns 200 `{step: totp, challenge}` without a cookie; the client completes the sign-in at `POST /api/v1/auth/login/totp`. When TOTP is mandatory for the user (IAM-024) and not enrolled, returns 200 `{step: enrol-totp}` with a session cookie that only reaches operations marked `x-allowed-before-totp` until enrolment is confirmed. With `client: native` and a `device` (API-102), a completed sign-in returns 200 `{step: device, deviceCredential}` instead of a cookie; the TOTP step stays the same, and a user who must first enrol TOTP gets 403 `totp_enrolment_required` (enrol in the browser, then sign in again).
          */
         post: operations["login"];
         delete?: never;
@@ -126,7 +126,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a sign-in with a TOTP code or a recovery code
-         * @description Send exactly one of `code` and `recoveryCode`. A code is accepted for the current 30-second step and one step either side, and never twice. A recovery code is single-use. A challenge expires after five minutes or five failed attempts. Failures return 401 `invalid_credentials`.
+         * @description Send exactly one of `code` and `recoveryCode`. A code is accepted for the current 30-second step and one step either side, and never twice. A recovery code is single-use. A challenge expires after five minutes or five failed attempts. Failures return 401 `invalid_credentials`. With `client: native` and a `device` (API-102) it returns 200 with a device credential instead of a cookie.
          */
         post: operations["loginTotp"];
         delete?: never;
@@ -352,6 +352,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/native/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a native sign-in code for a device credential
+         * @description Completes a native OIDC sign-in (API-102). The code from the `bonnyread://auth` (or loopback) redirect is single-use and valid 60 seconds; `codeVerifier` must match the S256 `codeChallenge` sent to `start`. A wrong, used or expired code returns 401 `invalid_credentials` and counts against the sign-in limiter (IAM-058).
+         */
+        post: operations["exchangeNativeCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/oidc/{slug}/start": {
         parameters: {
             query?: never;
@@ -361,7 +381,7 @@ export interface paths {
         };
         /**
          * Start an OIDC sign-in
-         * @description Redirects to the provider's authorisation endpoint with PKCE (S256), `state` and `nonce` (IAM-031). The verifier, state and nonce travel in a 10-minute signed HttpOnly cookie. An unknown provider returns 404; a provider whose discovery fails returns 503 `provider_unavailable` (IAM-032).
+         * @description Redirects to the provider's authorisation endpoint with PKCE (S256), `state` and `nonce` (IAM-031). The verifier, state and nonce travel in a 10-minute signed HttpOnly cookie. An unknown provider returns 404; a provider whose discovery fails returns 503 `provider_unavailable` (IAM-032). Native apps (API-102, RFC 8252) add `client=native`, a `redirect` of `bonnyread://auth` or a loopback `http://127.0.0.1:<port>/…` URI, and an S256 `codeChallenge`. The callback then redirects to `redirect` with a one-time `code` (60 seconds) for `POST /api/v1/auth/native/exchange`, or with `error`.
          */
         get: operations["startOidcSignIn"];
         put?: never;
@@ -2991,17 +3011,33 @@ export interface components {
         Login: {
             username: string;
             password: string;
+            client?: components["schemas"]["SignInClient"];
+            device?: components["schemas"]["PairingDevice"];
+        };
+        /**
+         * @description `native` (with `device`) returns a device credential instead of a session cookie (API-102).
+         * @enum {string}
+         */
+        SignInClient: "web" | "native";
+        NativeExchange: {
+            code: string;
+            codeVerifier: string;
+            device: components["schemas"]["PairingDevice"];
         };
         LoginStep: {
             /** @enum {string} */
-            step: "totp" | "enrol-totp";
+            step: "totp" | "enrol-totp" | "device";
             /** @description Present with `totp`. Single-use, valid five minutes; it grants nothing else. */
             challenge?: string;
+            /** @description Present with `device` (native clients). The device bearer `brd_<id>_<secret>`, returned only here. */
+            deviceCredential?: string;
         };
         LoginTotp: {
             challenge: string;
             code?: string;
             recoveryCode?: string;
+            client?: components["schemas"]["SignInClient"];
+            device?: components["schemas"]["PairingDevice"];
         };
         TotpCode: {
             code: string;
@@ -5603,6 +5639,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Signed in as a native client; the device credential is returned only here. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingClaimed"];
+                };
+            };
             /** @description Signed in. Sets the HttpOnly session cookie. */
             204: {
                 headers: {
@@ -5872,9 +5917,38 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    startOidcSignIn: {
+    exchangeNativeCode: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeExchange"];
+            };
+        };
+        responses: {
+            /** @description The device credential, returned only here. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingClaimed"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    startOidcSignIn: {
+        parameters: {
+            query?: {
+                client?: "web" | "native";
+                redirect?: string;
+                codeChallenge?: string;
+            };
             header?: never;
             path: {
                 slug: components["parameters"]["OidcSlug"];
