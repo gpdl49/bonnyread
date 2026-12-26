@@ -185,7 +185,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		refused(member, "three", three[2], "slot_not_requestable")
 		status(as(grant("manager")), "three", three[2], wire.Approved)
 
-		if c.TVSearch.Query().CountX(ctx) != 0 || c.TVDownload.Query().CountX(ctx) != 0 {
+		if c.TVSearch.Query().CountX(ctx) != 0 || c.Download.Query().CountX(ctx) != 0 {
 			t.Fatal("auto-approval started acquisition")
 		}
 	})

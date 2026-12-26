@@ -315,9 +315,6 @@ type Subject func(*sql.Selector)
 // Subtitle is the predicate function for subtitle builders.
 type Subtitle func(*sql.Selector)
 
-// TVDownload is the predicate function for tvdownload builders.
-type TVDownload func(*sql.Selector)
-
 // TVPackGrab is the predicate function for tvpackgrab builders.
 type TVPackGrab func(*sql.Selector)
 

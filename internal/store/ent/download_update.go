@@ -30,6 +30,18 @@ func (_u *DownloadUpdate) Where(ps ...predicate.Download) *DownloadUpdate {
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *DownloadUpdate) SetUpdatedAt(v time.Time) *DownloadUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (_u *DownloadUpdate) ClearUpdatedAt() *DownloadUpdate {
+	_u.mutation.ClearUpdatedAt()
+	return _u
+}
+
 // SetItemSlotID sets the "item_slot_id" field.
 func (_u *DownloadUpdate) SetItemSlotID(v int64) *DownloadUpdate {
 	_u.mutation.ResetItemSlotID()
@@ -54,6 +66,26 @@ func (_u *DownloadUpdate) AddItemSlotID(v int64) *DownloadUpdate {
 // ClearItemSlotID clears the value of the "item_slot_id" field.
 func (_u *DownloadUpdate) ClearItemSlotID() *DownloadUpdate {
 	_u.mutation.ClearItemSlotID()
+	return _u
+}
+
+// SetRootFolderID sets the "root_folder_id" field.
+func (_u *DownloadUpdate) SetRootFolderID(v string) *DownloadUpdate {
+	_u.mutation.SetRootFolderID(v)
+	return _u
+}
+
+// SetNillableRootFolderID sets the "root_folder_id" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableRootFolderID(v *string) *DownloadUpdate {
+	if v != nil {
+		_u.SetRootFolderID(*v)
+	}
+	return _u
+}
+
+// ClearRootFolderID clears the value of the "root_folder_id" field.
+func (_u *DownloadUpdate) ClearRootFolderID() *DownloadUpdate {
+	_u.mutation.ClearRootFolderID()
 	return _u
 }
 
@@ -504,6 +536,7 @@ func (_u *DownloadUpdate) RemoveTargets(v ...*DownloadTarget) *DownloadUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *DownloadUpdate) Save(ctx context.Context) (int, error) {
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -529,8 +562,21 @@ func (_u *DownloadUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_u *DownloadUpdate) defaults() {
+	if _, ok := _u.mutation.UpdatedAt(); !ok && !_u.mutation.UpdatedAtCleared() {
+		v := download.UpdateDefaultUpdatedAt()
+		_u.mutation.SetUpdatedAt(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_u *DownloadUpdate) check() error {
+	if v, ok := _u.mutation.RootFolderID(); ok {
+		if err := download.RootFolderIDValidator(v); err != nil {
+			return &ValidationError{Name: "root_folder_id", err: fmt.Errorf(`ent: validator failed for field "Download.root_folder_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Phase(); ok {
 		if err := download.PhaseValidator(v); err != nil {
 			return &ValidationError{Name: "phase", err: fmt.Errorf(`ent: validator failed for field "Download.phase": %w`, err)}
@@ -581,6 +627,15 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if _u.mutation.CreatedAtCleared() {
+		_spec.ClearField(download.FieldCreatedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(download.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UpdatedAtCleared() {
+		_spec.ClearField(download.FieldUpdatedAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.ItemSlotID(); ok {
 		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)
 	}
@@ -589,6 +644,18 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.ItemSlotIDCleared() {
 		_spec.ClearField(download.FieldItemSlotID, field.TypeInt64)
+	}
+	if _u.mutation.IndexerIDCleared() {
+		_spec.ClearField(download.FieldIndexerID, field.TypeString)
+	}
+	if _u.mutation.ReleaseSizeBytesCleared() {
+		_spec.ClearField(download.FieldReleaseSizeBytes, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.RootFolderID(); ok {
+		_spec.SetField(download.FieldRootFolderID, field.TypeString, value)
+	}
+	if _u.mutation.RootFolderIDCleared() {
+		_spec.ClearField(download.FieldRootFolderID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Phase(); ok {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)
@@ -775,6 +842,18 @@ type DownloadUpdateOne struct {
 	mutation *DownloadMutation
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *DownloadUpdateOne) SetUpdatedAt(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (_u *DownloadUpdateOne) ClearUpdatedAt() *DownloadUpdateOne {
+	_u.mutation.ClearUpdatedAt()
+	return _u
+}
+
 // SetItemSlotID sets the "item_slot_id" field.
 func (_u *DownloadUpdateOne) SetItemSlotID(v int64) *DownloadUpdateOne {
 	_u.mutation.ResetItemSlotID()
@@ -799,6 +878,26 @@ func (_u *DownloadUpdateOne) AddItemSlotID(v int64) *DownloadUpdateOne {
 // ClearItemSlotID clears the value of the "item_slot_id" field.
 func (_u *DownloadUpdateOne) ClearItemSlotID() *DownloadUpdateOne {
 	_u.mutation.ClearItemSlotID()
+	return _u
+}
+
+// SetRootFolderID sets the "root_folder_id" field.
+func (_u *DownloadUpdateOne) SetRootFolderID(v string) *DownloadUpdateOne {
+	_u.mutation.SetRootFolderID(v)
+	return _u
+}
+
+// SetNillableRootFolderID sets the "root_folder_id" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableRootFolderID(v *string) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetRootFolderID(*v)
+	}
+	return _u
+}
+
+// ClearRootFolderID clears the value of the "root_folder_id" field.
+func (_u *DownloadUpdateOne) ClearRootFolderID() *DownloadUpdateOne {
+	_u.mutation.ClearRootFolderID()
 	return _u
 }
 
@@ -1262,6 +1361,7 @@ func (_u *DownloadUpdateOne) Select(field string, fields ...string) *DownloadUpd
 
 // Save executes the query and returns the updated Download entity.
 func (_u *DownloadUpdateOne) Save(ctx context.Context) (*Download, error) {
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1287,8 +1387,21 @@ func (_u *DownloadUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_u *DownloadUpdateOne) defaults() {
+	if _, ok := _u.mutation.UpdatedAt(); !ok && !_u.mutation.UpdatedAtCleared() {
+		v := download.UpdateDefaultUpdatedAt()
+		_u.mutation.SetUpdatedAt(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_u *DownloadUpdateOne) check() error {
+	if v, ok := _u.mutation.RootFolderID(); ok {
+		if err := download.RootFolderIDValidator(v); err != nil {
+			return &ValidationError{Name: "root_folder_id", err: fmt.Errorf(`ent: validator failed for field "Download.root_folder_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Phase(); ok {
 		if err := download.PhaseValidator(v); err != nil {
 			return &ValidationError{Name: "phase", err: fmt.Errorf(`ent: validator failed for field "Download.phase": %w`, err)}
@@ -1356,6 +1469,15 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 			}
 		}
 	}
+	if _u.mutation.CreatedAtCleared() {
+		_spec.ClearField(download.FieldCreatedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(download.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UpdatedAtCleared() {
+		_spec.ClearField(download.FieldUpdatedAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.ItemSlotID(); ok {
 		_spec.SetField(download.FieldItemSlotID, field.TypeInt64, value)
 	}
@@ -1364,6 +1486,18 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.ItemSlotIDCleared() {
 		_spec.ClearField(download.FieldItemSlotID, field.TypeInt64)
+	}
+	if _u.mutation.IndexerIDCleared() {
+		_spec.ClearField(download.FieldIndexerID, field.TypeString)
+	}
+	if _u.mutation.ReleaseSizeBytesCleared() {
+		_spec.ClearField(download.FieldReleaseSizeBytes, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.RootFolderID(); ok {
+		_spec.SetField(download.FieldRootFolderID, field.TypeString, value)
+	}
+	if _u.mutation.RootFolderIDCleared() {
+		_spec.ClearField(download.FieldRootFolderID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Phase(); ok {
 		_spec.SetField(download.FieldPhase, field.TypeEnum, value)

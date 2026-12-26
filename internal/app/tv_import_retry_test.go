@@ -23,11 +23,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 const foreignTVFile = "synthetic existing file"
@@ -54,13 +54,13 @@ func (f *tvWorkerFixture) wantRetryAudits(want int) []*ent.AuditEvent {
 }
 
 // blockedTVFixture returns a download that a file at its library path blocks.
-func blockedTVFixture(t *testing.T, database store.DatabaseConfig) (*tvWorkerFixture, *importRoots, *ent.TVDownload) {
+func blockedTVFixture(t *testing.T, database store.DatabaseConfig) (*tvWorkerFixture, *importRoots, *ent.Download) {
 	t.Helper()
 	f, roots, row := journaledTVFixture(t, database)
 	f.must(os.MkdirAll(filepath.Dir(f.destination(row)), 0700))
 	f.must(os.WriteFile(f.destination(row), []byte(foreignTVFile), 0600))
 	f.run(tvImportAction)
-	return f, roots, f.want(tvdownload.PhaseImportBlocked, "library_path_conflict")
+	return f, roots, f.want(download.PhaseImportBlocked, "library_path_conflict")
 }
 
 // importJobs returns every import job of the download, newest first.
@@ -78,10 +78,10 @@ func (f *tvWorkerFixture) startTVQueue() {
 	f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1}))
 }
 
-func (f *tvWorkerFixture) waitFor(phase tvdownload.Phase) {
+func (f *tvWorkerFixture) waitFor(phase download.Phase) {
 	f.Helper()
 	waitUntil(f.T, f.Context(), func() bool {
-		return f.app.store.Catalog.TVDownload.GetX(f.Context(), f.row.ID).Phase == phase
+		return f.app.store.Catalog.Download.GetX(f.Context(), f.row.ID).Phase == phase
 	})
 }
 
@@ -110,13 +110,13 @@ func TestTVImportRetryOverHTTP(t *testing.T) {
 			t.Errorf("audit = %+v", audited)
 		}
 		// The exact diff keeps the NZB URL, release title and paths out.
-		wantDiff := map[string]any{"itemSlotId": strconv.FormatInt(blocked.ItemSlotID, 10), "rootId": *blocked.RootFolderID,
+		wantDiff := map[string]any{"itemSlotId": strconv.FormatInt(tvDownloadSlotID(t, f.app.store.Catalog, blocked.ID), 10), "rootId": *blocked.RootFolderID,
 			"version": float64(blocked.Version + 1), "jobId": job.Id}
 		if !reflect.DeepEqual(audited.Diff, wantDiff) {
 			t.Errorf("audit diff = %v, want %v", audited.Diff, wantDiff)
 		}
-		f.waitFor(tvdownload.PhaseImportBlocked)
-		again := f.want(tvdownload.PhaseImportBlocked, "library_path_conflict")
+		f.waitFor(download.PhaseImportBlocked)
+		again := f.want(download.PhaseImportBlocked, "library_path_conflict")
 		wantFrozen(t, blocked, again)
 		if content, err := os.ReadFile(f.destination(blocked)); err != nil || string(content) != foreignTVFile {
 			t.Fatalf("the retry changed the existing file: %q, %v", content, err)
@@ -124,9 +124,9 @@ func TestTVImportRetryOverHTTP(t *testing.T) {
 
 		f.must(os.Rename(f.destination(blocked), filepath.Join(filepath.Dir(f.library), "moved.mkv")))
 		web.expect(f.retry(web, again.Version, web.owner), http.StatusAccepted, "")
-		f.waitFor(tvdownload.PhaseImported)
-		imported := f.app.store.Catalog.TVDownload.GetX(t.Context(), f.row.ID)
-		if *imported.LibraryPath != *blocked.LibraryPath || *imported.Sha256 != *blocked.Sha256 || imported.ClientID != blocked.ClientID {
+		f.waitFor(download.PhaseImported)
+		imported := f.app.store.Catalog.Download.GetX(t.Context(), f.row.ID)
+		if imported.LibraryPath != blocked.LibraryPath || imported.Sha256 != blocked.Sha256 || imported.ClientID != blocked.ClientID {
 			t.Errorf("the retry changed the journal: %+v", imported)
 		}
 		if content, err := os.ReadFile(f.destination(blocked)); err != nil || string(content) != tvImportContent {
@@ -168,7 +168,7 @@ func TestTVImportRetryVersionAndReplay(t *testing.T) {
 		web.expect(f.retry(web, blocked.Version-1, web.owner, "Idempotency-Key", key), http.StatusPreconditionFailed, "precondition_failed")
 		first := f.retry(web, blocked.Version, web.owner, "Idempotency-Key", key)
 		web.expect(first, http.StatusAccepted, "")
-		retried := f.want(tvdownload.PhaseImporting, "operator_retry")
+		retried := f.want(download.PhaseImporting, "operator_retry")
 		wantFrozen(t, blocked, retried)
 		if retried.Version != blocked.Version+1 {
 			t.Errorf("version %d after %d", retried.Version, blocked.Version)
@@ -222,7 +222,7 @@ func TestTVImportRetryConcurrently(t *testing.T) {
 			t.Errorf("responses = %v, want one 202 and the rest 412", got)
 		}
 		f.wantRetryAudits(1)
-		if row := f.want(tvdownload.PhaseImporting, "operator_retry"); row.Version != blocked.Version+1 {
+		if row := f.want(download.PhaseImporting, "operator_retry"); row.Version != blocked.Version+1 {
 			t.Errorf("version %d after %d", row.Version, blocked.Version)
 		}
 		if jobs := f.importJobs(); len(jobs) != before+1 {
@@ -252,7 +252,7 @@ func TestTVImportRetryNeedsNoLiveJob(t *testing.T) {
 		for _, state := range []rivertype.JobState{rivertype.JobStateDiscarded, rivertype.JobStateCancelled} {
 			f.setJob(job.ID, state)
 			web.expect(f.retry(web, row.Version, web.owner), http.StatusAccepted, "")
-			next := f.want(tvdownload.PhaseImporting, "operator_retry")
+			next := f.want(download.PhaseImporting, "operator_retry")
 			wantFrozen(t, row, next)
 			if next.Version != row.Version+1 {
 				t.Errorf("%s: version %d after %d", state, next.Version, row.Version)
@@ -278,7 +278,7 @@ func TestTVImportRetryRefusals(t *testing.T) {
 		jobs, requests, commits := len(f.importJobs()), len(f.requests), roots.commits
 		refuse := func(what string) {
 			t.Helper()
-			row := catalog.TVDownload.GetX(ctx, f.row.ID)
+			row := catalog.Download.GetX(ctx, f.row.ID)
 			web.expect(f.retry(web, row.Version, web.owner), http.StatusConflict, "conflict")
 			f.wantUnchanged(row)
 			if len(f.importJobs()) != jobs || len(f.requests) != requests || roots.commits != commits {
@@ -291,21 +291,21 @@ func TestTVImportRetryRefusals(t *testing.T) {
 			f.must(err)
 		}
 
-		exec("UPDATE tv_downloads SET nzb_url = ''")
+		exec("UPDATE downloads SET nzb_url = ''")
 		refuse("restored")
-		exec("UPDATE tv_downloads SET nzb_url = ?", blocked.NzbURL)
+		exec("UPDATE downloads SET nzb_url = ?", blocked.NzbURL)
 		catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).ExecX(ctx)
 		refuse("covered")
 		catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageNone).ExecX(ctx)
 		catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).ExecX(ctx)
 		refuse("tombstoned")
 		catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateComplete).ExecX(ctx)
-		exec("UPDATE tv_downloads SET root_folder_id = NULL, source_path = NULL, library_path = NULL, sha256 = NULL, size_bytes = NULL")
+		exec("UPDATE downloads SET root_folder_id = NULL, source_path = NULL, library_path = NULL, sha256 = NULL, size_bytes = NULL")
 		for _, phase := range []string{"import_blocked", "submitting", "submission_unknown", "downloading", "duplicate_held"} {
-			exec("UPDATE tv_downloads SET phase = ?", phase)
+			exec("UPDATE downloads SET phase = ?", phase)
 			refuse(phase + " without a journal")
 		}
-		exec("UPDATE tv_downloads SET phase = 'failed', active_item_slot_id = NULL")
+		exec("UPDATE downloads SET phase = 'failed'")
 		refuse("failed")
 		f.wantRetryAudits(0)
 		wantTVNotifications(t, f.app, blocked.NzbURL, contract.ManualInteraction)
@@ -359,7 +359,7 @@ func TestTVImportRetryScope(t *testing.T) {
 		// The import still writes to the journaled root.
 		f.must(os.Remove(f.destination(blocked)))
 		f.startTVQueue()
-		f.waitFor(tvdownload.PhaseImported)
+		f.waitFor(download.PhaseImported)
 		if _, err := os.Stat(f.destination(blocked)); err != nil {
 			t.Error(err)
 		}

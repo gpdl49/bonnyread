@@ -19,6 +19,10 @@ type Download struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 	// ItemID holds the value of the "item_id" field.
 	ItemID int64 `json:"item_id,omitempty"`
 	// ItemSlotID holds the value of the "item_slot_id" field.
@@ -29,6 +33,12 @@ type Download struct {
 	ReleaseID string `json:"release_id,omitempty"`
 	// NzbURL holds the value of the "nzb_url" field.
 	NzbURL string `json:"nzb_url,omitempty"`
+	// IndexerID holds the value of the "indexer_id" field.
+	IndexerID *string `json:"indexer_id,omitempty"`
+	// ReleaseSizeBytes holds the value of the "release_size_bytes" field.
+	ReleaseSizeBytes *int64 `json:"release_size_bytes,omitempty"`
+	// RootFolderID holds the value of the "root_folder_id" field.
+	RootFolderID *string `json:"root_folder_id,omitempty"`
 	// Phase holds the value of the "phase" field.
 	Phase download.Phase `json:"phase,omitempty"`
 	// Detail holds the value of the "detail" field.
@@ -106,11 +116,11 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted:
 			values[i] = new(sql.NullBool)
-		case download.FieldItemID, download.FieldItemSlotID, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes:
+		case download.FieldItemID, download.FieldItemSlotID, download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes:
 			values[i] = new(sql.NullInt64)
-		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
+		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
 			values[i] = new(sql.NullString)
-		case download.FieldObservedAt, download.FieldFailedAt:
+		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -132,6 +142,20 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case download.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = new(time.Time)
+				*_m.CreatedAt = value.Time
+			}
+		case download.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = new(time.Time)
+				*_m.UpdatedAt = value.Time
 			}
 		case download.FieldItemID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -163,6 +187,27 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field nzb_url", values[i])
 			} else if value.Valid {
 				_m.NzbURL = value.String
+			}
+		case download.FieldIndexerID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field indexer_id", values[i])
+			} else if value.Valid {
+				_m.IndexerID = new(string)
+				*_m.IndexerID = value.String
+			}
+		case download.FieldReleaseSizeBytes:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field release_size_bytes", values[i])
+			} else if value.Valid {
+				_m.ReleaseSizeBytes = new(int64)
+				*_m.ReleaseSizeBytes = value.Int64
+			}
+		case download.FieldRootFolderID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field root_folder_id", values[i])
+			} else if value.Valid {
+				_m.RootFolderID = new(string)
+				*_m.RootFolderID = value.String
 			}
 		case download.FieldPhase:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -345,6 +390,16 @@ func (_m *Download) String() string {
 	var builder strings.Builder
 	builder.WriteString("Download(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	if v := _m.CreatedAt; v != nil {
+		builder.WriteString("created_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.UpdatedAt; v != nil {
+		builder.WriteString("updated_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
 	builder.WriteString("item_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ItemID))
 	builder.WriteString(", ")
@@ -361,6 +416,21 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("nzb_url=")
 	builder.WriteString(_m.NzbURL)
+	builder.WriteString(", ")
+	if v := _m.IndexerID; v != nil {
+		builder.WriteString("indexer_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.ReleaseSizeBytes; v != nil {
+		builder.WriteString("release_size_bytes=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.RootFolderID; v != nil {
+		builder.WriteString("root_folder_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("phase=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Phase))

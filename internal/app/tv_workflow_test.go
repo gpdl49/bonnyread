@@ -24,9 +24,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 const (
@@ -256,8 +256,8 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	id := decode[gen.Job](t, grab).Target.Id
 	await(services.added, "the submission")
 	stop()
-	row := h.core.store.Catalog.TVDownload.GetX(ctx, id)
-	if !row.AddIntent || row.Phase != tvdownload.PhaseSubmitting || row.ClientID != "" {
+	row := h.core.store.Catalog.Download.GetX(ctx, id)
+	if !row.AddIntent || row.Phase != download.PhaseSubmitting || row.ClientID != "" {
 		t.Fatalf("interrupted submission = %s/%s, client %q", row.Phase, row.Detail, row.ClientID)
 	}
 
@@ -278,14 +278,14 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	}
 	await(published, "placement")
 	stop()
-	row = h.core.store.Catalog.TVDownload.GetX(ctx, id)
-	if row.Phase != tvdownload.PhaseImporting || row.LibraryPath == nil {
+	row = h.core.store.Catalog.Download.GetX(ctx, id)
+	if row.Phase != download.PhaseImporting || row.LibraryPath == "" {
 		t.Fatalf("interrupted import = %s/%s", row.Phase, row.Detail)
 	}
 	if count := h.core.store.Catalog.CatalogFile.Query().CountX(ctx); count != 0 {
 		t.Fatalf("%d files were recorded before the import completed", count)
 	}
-	destination := filepath.Join(library, filepath.FromSlash(*row.LibraryPath))
+	destination := filepath.Join(library, filepath.FromSlash(row.LibraryPath))
 	before, err := os.Stat(destination)
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +294,7 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 	h.reopen()
 	start()
 	catalog := h.core.store.Catalog
-	waitUntil(t, ctx, func() bool { return catalog.TVDownload.GetX(ctx, id).Phase == tvdownload.PhaseImported })
+	waitUntil(t, ctx, func() bool { return catalog.Download.GetX(ctx, id).Phase == download.PhaseImported })
 
 	services.mu.Lock()
 	if len(services.submitted) != 1 || string(services.submitted[0]) != tvFlowNZB || services.fetches != 1 || services.marker != id {
@@ -312,17 +312,17 @@ func checkTVEpisodeWorkflow(t *testing.T, database store.DatabaseConfig) {
 		t.Errorf("staging files remain: %v, %v", stages, err)
 	}
 	link := catalog.CatalogFileLink.Query().WithFile().WithItemSlot().OnlyX(ctx)
-	if file := link.Edges.File; file.Path != *row.LibraryPath || file.RootFolderID != tvMonitoringRootID || file.SizeBytes != int64(len(services.payload)) ||
-		link.ItemSlotID != row.ItemSlotID || link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete || catalog.CatalogFile.Query().CountX(ctx) != 1 {
+	if file := link.Edges.File; file.Path != row.LibraryPath || file.RootFolderID != tvMonitoringRootID || file.SizeBytes != int64(len(services.payload)) ||
+		link.ItemSlotID != tvDownloadSlotID(t, catalog, row.ID) || link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete || catalog.CatalogFile.Query().CountX(ctx) != 1 {
 		t.Errorf("unexpected file link %+v to %+v", link, file)
 	}
-	if movies, files := catalog.Download.Query().CountX(ctx), len(testMovieFiles(t, f.core.store, 0)); movies != 0 || files != 0 {
+	if movies, files := catalog.Download.Query().Where(store.NotTVDownload()).CountX(ctx), len(testMovieFiles(t, f.core.store, 0)); movies != 0 || files != 0 {
 		t.Errorf("the TV workflow wrote %d movie downloads and %d movie files", movies, files)
 	}
 
 	// The API reports the finished import.
 	downloads := decode[gen.TVDownloads](t, f.call(http.MethodGet, "/api/v1/tv/downloads", "", f.owner))
-	if len(downloads.Items) != 1 || downloads.Items[0].Id.String() != id || downloads.Items[0].Phase != gen.TVDownloadPhase(tvdownload.PhaseImported) {
+	if len(downloads.Items) != 1 || downloads.Items[0].Id.String() != id || downloads.Items[0].Phase != gen.TVDownloadPhase(download.PhaseImported) {
 		t.Errorf("unexpected TV downloads %+v", downloads.Items)
 	}
 	if wanted() != 0 || coverage() != "complete" {
@@ -378,7 +378,7 @@ func checkTVFlowVisibility(t *testing.T, f *scopeFixture, id string) {
 	}
 
 	events := f.core.store.Catalog.Event.Query().Where(event.TopicEQ("activity")).Order(event.ByID()).AllX(ctx)
-	version := f.core.store.Catalog.TVDownload.GetX(ctx, id).Version
+	version := f.core.store.Catalog.Download.GetX(ctx, id).Version
 	if int64(len(events)) != version || !strings.Contains(string(events[0].Data), `"created"`) {
 		t.Errorf("%d events describe %d versions of the download", len(events), version)
 	}

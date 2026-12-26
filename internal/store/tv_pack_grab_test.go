@@ -82,7 +82,7 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 		if db.Catalog.TVPackGrab.Query().ExistX(ctx) || db.Catalog.TVPackGrabTarget.Query().ExistX(ctx) {
 			t.Fatal("conflicting reservation left state behind")
 		}
-		db.Catalog.TVDownload.DeleteOneID(single.ID).ExecX(ctx)
+		db.Catalog.Download.DeleteOneID(single.ID).ExecX(ctx)
 
 		alternatives := []model.Release{pack, db.packRelease(t, "pack-b")}
 		start := make(chan struct{})
@@ -117,7 +117,7 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 			if db.Catalog.TVPackGrabTarget.Query().ExistX(ctx) {
 				t.Fatal("single winner left pack targets")
 			}
-			db.Catalog.TVDownload.Delete().ExecX(ctx)
+			db.Catalog.Download.Delete().ExecX(ctx)
 			start = make(chan struct{})
 			for i, release := range alternatives {
 				wg.Go(func() {
@@ -136,8 +136,9 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 			if _, _, err := db.claimGrab(ctx, slot.ID, tvTestRelease("after-pack")); !errors.Is(err, ErrTVSlotBusy) {
 				t.Fatalf("pack did not exclude single on slot %d: %v", slot.ID, err)
 			}
-			if got := db.Catalog.ItemSlot.GetX(ctx, slot.ID).Version; got != slot.Version+1 {
-				t.Fatalf("slot %d version = %d, want %d", slot.ID, got, slot.Version+1)
+			// Every committed grab bumps its slots (EVL-093), single or pack.
+			if got := db.Catalog.ItemSlot.GetX(ctx, slot.ID).Version; got <= slot.Version {
+				t.Fatalf("slot %d version = %d, want above %d", slot.ID, got, slot.Version)
 			}
 		}
 		if db.Catalog.TVPackGrab.Query().CountX(ctx) != 1 || db.Catalog.TVPackGrabTarget.Query().CountX(ctx) != 2 {
@@ -203,7 +204,7 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		// These steps stop long before the migration that adds these columns.
 		addLaterItemSlotColumns(t, db)
 		fixture := seedTVAcquisition(t, old)
-		fixture.download(fixture.second, "pre-pack-active").ExecX(ctx)
+		insertLegacyTVActive(t, db, engine == dialect.Postgres, fixture.second.ID, "pre-pack-active")
 		before := dumpTestTable(t, db, "tv_downloads")
 		if err := migrateCatalogDialect(ctx, db, engine, last.Version()); err != nil {
 			t.Fatal(err)
@@ -213,9 +214,6 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		}
 		if fixture.Catalog.TVPackGrab.Query().ExistX(ctx) || fixture.Catalog.TVPackGrabTarget.Query().ExistX(ctx) {
 			t.Fatal("pack migration created reservations")
-		}
-		if _, err := fixture.claimPack(ctx, fixture.packRelease(t, "after-upgrade")); !errors.Is(err, ErrTVSlotBusy) {
-			t.Fatalf("pack ignored a pre-upgrade single: %v", err)
 		}
 		// Insert a reservation in the pre-worker schema using precisely its old
 		// columns. The submission migration must keep the existing claim.

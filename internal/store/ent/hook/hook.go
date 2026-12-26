@@ -1245,18 +1245,6 @@ func (f SubtitleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SubtitleMutation", m)
 }
 
-// The TVDownloadFunc type is an adapter to allow the use of ordinary
-// function as TVDownload mutator.
-type TVDownloadFunc func(context.Context, *ent.TVDownloadMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f TVDownloadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.TVDownloadMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TVDownloadMutation", m)
-}
-
 // The TVPackGrabFunc type is an adapter to allow the use of ordinary
 // function as TVPackGrab mutator.
 type TVPackGrabFunc func(context.Context, *ent.TVPackGrabMutation) (ent.Value, error)

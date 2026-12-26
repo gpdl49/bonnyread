@@ -96,7 +96,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	}
 	f.expect(f.call("DELETE", "/api/v1/users/"+memberID+"/role-assignments/"+manager.ID, "", f.owner), http.StatusNoContent, "")
 	refuse(managerCtx, ref, nil) // A stale caller principal cannot override revocation.
-	if db.TVDownload.Query().ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
+	if db.Download.Query().ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
 		t.Fatal("reservation created a download or file")
 	}
 	var submits int

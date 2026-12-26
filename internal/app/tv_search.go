@@ -14,12 +14,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -370,14 +371,14 @@ func loadTVSearchEvaluation(ctx context.Context, catalog *ent.Client, slot *ent.
 	if err != nil {
 		return nil, err
 	}
-	downloads, err := catalog.TVDownload.Query().Where(tvdownload.ItemSlotIDEQ(slot.ID)).All(ctx)
+	downloads, err := catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(slot.ID))).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	imported := map[string]bool{}
-	for _, download := range downloads {
-		if download.Phase == tvdownload.PhaseImported {
-			imported[download.ReleaseID] = true
+	for _, row := range downloads {
+		if row.Phase == download.PhaseImported {
+			imported[row.ReleaseID] = true
 		}
 	}
 	target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }

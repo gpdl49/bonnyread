@@ -16,7 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
 func TestWorkerTimeoutByAction(t *testing.T) {
@@ -92,7 +92,7 @@ func TestTVFileWorkGetsLongDeadline(t *testing.T) {
 				}
 			}
 			waitUntil(t, ctx, func() bool {
-				return f.app.store.Catalog.TVDownload.GetX(ctx, f.row.ID).Phase == tvdownload.PhaseImported
+				return f.app.store.Catalog.Download.GetX(ctx, f.row.ID).Phase == download.PhaseImported
 			})
 			if got := f.count("addfile"); got != adds {
 				t.Errorf("%d adds, want %d", got, adds)
@@ -124,7 +124,7 @@ func TestTVSubmitReschedulesDistantIndexerSlot(t *testing.T) {
 		<-done
 		t.Fatal("the submission waited for the indexer slot")
 	}
-	if row := f.want(tvdownload.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent || f.count("nzb") != 0 {
+	if row := f.want(download.PhaseSubmitting, "nzb_fetch_unavailable"); row.AddIntent || f.count("nzb") != 0 {
 		t.Errorf("intent %t and requests %v before the slot", row.AddIntent, f.requests)
 	}
 	if next := f.wantNext(tvSubmitAction); next.ScheduledAt.Before(slot.Add(-5 * time.Second)) {

@@ -34,7 +34,7 @@ const populatedBaseVersion = "20261222045000"
 // comparison of an empty table cannot pass for evidence.
 var populatedDomainTables = []string{
 	"entities", "series_infos", "items", "episode_infos", "external_ids", "alt_titles",
-	"titles", "title_slots", "item_slots", "tv_searches", "tv_downloads",
+	"titles", "title_slots", "item_slots", "tv_searches", "downloads", "download_targets",
 	"catalog_files", "catalog_file_links", "subtitles",
 	"users", "user_requests", "request_children",
 }

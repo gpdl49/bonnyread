@@ -13,9 +13,9 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -49,7 +49,7 @@ func tvTestRelease(key string) model.Release {
 		Title: "The.Paper.Lighthouse.S01E01.1080p.WEB-DL", NZBURL: "http://127.0.0.1/api?t=get&id=" + key, SizeBytes: 1234, Accepted: true}
 }
 
-func (db tvAcquisitionFixture) claimGrab(ctx context.Context, slot int64, release model.Release) (row *ent.TVDownload, created bool, err error) {
+func (db tvAcquisitionFixture) claimGrab(ctx context.Context, slot int64, release model.Release) (row *ent.Download, created bool, err error) {
 	err = db.Transact(ctx, func(tx *Tx) error {
 		row, created, err = tx.ClaimTVGrab(ctx, slot, release)
 		return err
@@ -57,7 +57,7 @@ func (db tvAcquisitionFixture) claimGrab(ctx context.Context, slot int64, releas
 	return row, created, err
 }
 
-func (db tvAcquisitionFixture) claimIntent(ctx context.Context, id string, version int64) (row *ent.TVDownload, err error) {
+func (db tvAcquisitionFixture) claimIntent(ctx context.Context, id string, version int64) (row *ent.Download, err error) {
 	err = db.Transact(ctx, func(tx *Tx) error {
 		row, err = tx.ClaimTVAddIntent(ctx, id, version)
 		return err
@@ -65,7 +65,7 @@ func (db tvAcquisitionFixture) claimIntent(ctx context.Context, id string, versi
 	return row, err
 }
 
-func (db tvAcquisitionFixture) observe(ctx context.Context, id string, version int64, next TVObservation) (row *ent.TVDownload, changed bool, err error) {
+func (db tvAcquisitionFixture) observe(ctx context.Context, id string, version int64, next TVObservation) (row *ent.Download, changed bool, err error) {
 	err = db.Transact(ctx, func(tx *Tx) error {
 		row, changed, err = tx.RecordTVObservation(ctx, id, version, next)
 		return err
@@ -74,7 +74,7 @@ func (db tvAcquisitionFixture) observe(ctx context.Context, id string, version i
 }
 
 // mustObserve records a change and returns the new row.
-func (db tvAcquisitionFixture) mustObserve(t *testing.T, row *ent.TVDownload, next TVObservation) *ent.TVDownload {
+func (db tvAcquisitionFixture) mustObserve(t *testing.T, row *ent.Download, next TVObservation) *ent.Download {
 	t.Helper()
 	updated, changed, err := db.observe(t.Context(), row.ID, row.Version, next)
 	if err != nil || !changed || updated.Version != row.Version+1 || updated.Phase != next.Phase {
@@ -83,7 +83,7 @@ func (db tvAcquisitionFixture) mustObserve(t *testing.T, row *ent.TVDownload, ne
 	return updated
 }
 
-func (db tvAcquisitionFixture) mustDownload(t *testing.T, key string) *ent.TVDownload {
+func (db tvAcquisitionFixture) mustDownload(t *testing.T, key string) *ent.Download {
 	t.Helper()
 	row, created, err := db.claimGrab(t.Context(), db.first.ID, tvTestRelease(key))
 	if err != nil || !created {
@@ -201,7 +201,7 @@ func TestTVAcquisitionEligibility(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if searches, downloads := db.Catalog.TVSearch.Query().CountX(ctx), db.Catalog.TVDownload.Query().CountX(ctx); searches != 0 || downloads != 0 {
+		if searches, downloads := db.Catalog.TVSearch.Query().CountX(ctx), db.Catalog.Download.Query().CountX(ctx); searches != 0 || downloads != 0 {
 			t.Fatalf("ineligible slots left %d searches and %d downloads", searches, downloads)
 		}
 		err := db.Transact(ctx, func(tx *Tx) error {
@@ -243,7 +243,7 @@ func TestClaimTVGrab(t *testing.T) {
 
 		// Concurrent repeats of one selection create one download.
 		const writers = 6
-		rows, created, errs := make([]*ent.TVDownload, writers), make([]bool, writers), make([]error, writers)
+		rows, created, errs := make([]*ent.Download, writers), make([]bool, writers), make([]error, writers)
 		var group sync.WaitGroup
 		for i := range writers {
 			group.Go(func() { rows[i], created[i], errs[i] = db.claimGrab(ctx, db.first.ID, tvTestRelease("chosen")) })
@@ -265,8 +265,8 @@ func TestClaimTVGrab(t *testing.T) {
 			t.Fatalf("%d claims created a download, want 1", wins)
 		}
 		row := rows[0]
-		if row.Phase != tvdownload.PhaseSubmitting || row.AddIntent || row.Version != 1 || row.IndexerID != tvAcquisitionIndexer ||
-			row.ReleaseSizeBytes == nil || *row.ReleaseSizeBytes != 1234 || row.ActiveItemSlotID == nil || *row.ActiveItemSlotID != db.first.ID {
+		if row.Phase != download.PhaseSubmitting || row.AddIntent || row.Version != 1 || row.IndexerID == nil || *row.IndexerID != tvAcquisitionIndexer ||
+			row.ReleaseSizeBytes == nil || *row.ReleaseSizeBytes != 1234 || DownloadTerminal(row.Phase) {
 			t.Fatalf("claimed download: %+v", row)
 		}
 		if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("other")); !errors.Is(err, ErrTVSlotBusy) {
@@ -282,9 +282,9 @@ func TestClaimTVGrab(t *testing.T) {
 		db.Catalog.ItemSlot.UpdateOneID(db.first.ID).SetMonitored(true).ExecX(ctx)
 
 		// Failure releases the slot for another release, not for the same one.
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseFailed, Detail: "nzb_fetch_unavailable"})
-		if row.ActiveItemSlotID != nil {
-			t.Fatalf("failed download holds slot %d", *row.ActiveItemSlotID)
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseFailed, Detail: "nzb_fetch_unavailable"})
+		if !DownloadTerminal(row.Phase) {
+			t.Fatalf("failed download holds its slot")
 		}
 		if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("chosen")); !errors.Is(err, ErrTVReleaseUsed) {
 			t.Errorf("failed release selected again: %v", err)
@@ -304,11 +304,11 @@ func TestClaimTVAddIntentOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: tvdownload.PhaseDownloading}); !errors.Is(err, ErrTVAddIntentRequired) {
+		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: download.PhaseDownloading}); !errors.Is(err, ErrTVAddIntentRequired) {
 			t.Errorf("downloading without an intent: %v", err)
 		}
 		// A retried preflight advances the version, which fences older readers.
-		current := db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseSubmitting, Detail: "nzb_fetch_unavailable"})
+		current := db.mustObserve(t, row, TVObservation{Phase: download.PhaseSubmitting, Detail: "nzb_fetch_unavailable"})
 		if _, err := db.claimIntent(ctx, row.ID, row.Version); !errors.Is(err, ErrTVDownloadStale) {
 			t.Errorf("stale intent: %v", err)
 		}
@@ -339,7 +339,7 @@ func TestClaimTVAddIntentOnce(t *testing.T) {
 		if won != 1 {
 			t.Fatalf("%d add intents were claimed, want 1", won)
 		}
-		claimed := db.Catalog.TVDownload.GetX(ctx, row.ID)
+		claimed := db.Catalog.Download.GetX(ctx, row.ID)
 		if !claimed.AddIntent || claimed.Version != current.Version+1 {
 			t.Fatalf("claimed intent: %+v", claimed)
 		}
@@ -347,7 +347,7 @@ func TestClaimTVAddIntentOnce(t *testing.T) {
 			t.Errorf("claim with the current version: %v", err)
 		}
 		// An unknown outcome does not allow another add.
-		unknown := db.mustObserve(t, claimed, TVObservation{Phase: tvdownload.PhaseSubmissionUnknown, Detail: "add_response_unknown"})
+		unknown := db.mustObserve(t, claimed, TVObservation{Phase: download.PhaseSubmissionUnknown, Detail: "add_response_unknown"})
 		if _, err := db.claimIntent(ctx, row.ID, unknown.Version); !errors.Is(err, ErrTVAddIntentUsed) {
 			t.Errorf("claim after an unknown outcome: %v", err)
 		}
@@ -361,7 +361,7 @@ func TestRecordTVObservation(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
 		db, ctx := openTVAcquisition(t, config), t.Context()
 		row := db.mustDownload(t, "chosen")
-		held := TVObservation{Phase: tvdownload.PhaseDuplicateHeld, Detail: "duplicate_acknowledged", HeldClientID: "HELD"}
+		held := TVObservation{Phase: download.PhaseDuplicateHeld, Detail: "duplicate_acknowledged", HeldClientID: "HELD"}
 		stale := row.Version
 		row = db.mustObserve(t, row, held)
 		if _, _, err := db.observe(ctx, row.ID, stale, held); !errors.Is(err, ErrTVDownloadStale) {
@@ -372,12 +372,12 @@ func TestRecordTVObservation(t *testing.T) {
 		if same, changed, err := db.observe(ctx, row.ID, row.Version, held); err != nil || changed || same.Version != row.Version || same.ClientID != "" {
 			t.Errorf("repeated observation: %+v, changed %t, %v", same, changed, err)
 		}
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseDownloading, Detail: "queue_observed", ClientID: "NZB-1"})
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseSubmissionUnknown, Detail: "marker_absent"})
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseDownloading, Detail: "queue_observed", ClientID: "NZB-1"})
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseSubmissionUnknown, Detail: "marker_absent"})
 		if row.ClientID != "NZB-1" || row.HeldClientID != "HELD" {
 			t.Errorf("client IDs were lost: %+v", row)
 		}
-		for _, phase := range []tvdownload.Phase{tvdownload.PhaseSubmitting, tvdownload.PhaseImported} {
+		for _, phase := range []download.Phase{download.PhaseSubmitting, download.PhaseImported} {
 			if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: phase}); !errors.Is(err, ErrTVTransitionForbidden) {
 				t.Errorf("%s to %s: %v", row.Phase, phase, err)
 			}
@@ -385,11 +385,11 @@ func TestRecordTVObservation(t *testing.T) {
 		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: "unknown"}); err == nil {
 			t.Error("an unknown phase was recorded")
 		}
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseFailed, Detail: "history_failed"})
-		if row.ActiveItemSlotID != nil {
-			t.Errorf("failed download holds slot %d", *row.ActiveItemSlotID)
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseFailed, Detail: "history_failed"})
+		if !DownloadTerminal(row.Phase) {
+			t.Errorf("failed download holds its slot")
 		}
-		for _, phase := range []tvdownload.Phase{tvdownload.PhaseFailed, tvdownload.PhaseDownloading, tvdownload.PhaseImporting} {
+		for _, phase := range []download.Phase{download.PhaseFailed, download.PhaseDownloading, download.PhaseImporting} {
 			if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: phase}); !errors.Is(err, ErrTVTransitionForbidden) {
 				t.Errorf("failed to %s: %v", phase, err)
 			}
@@ -404,7 +404,7 @@ func TestTVImportJournalIsWrittenOnce(t *testing.T) {
 		journal := TVImportJournal{RootFolderID: tvAcquisitionRoot, SourcePath: "bonnyread-tv/x/a.mkv",
 			LibraryPath: "tvdb-900/Season 1/a.mkv", SHA256: strings.Repeat("a", 64)}
 		importing := func(journal *TVImportJournal) TVObservation {
-			return TVObservation{Phase: tvdownload.PhaseImporting, Detail: "history_completed", ClientID: "NZB-1", Journal: journal}
+			return TVObservation{Phase: download.PhaseImporting, Detail: "history_completed", ClientID: "NZB-1", Journal: journal}
 		}
 		if _, _, err := db.observe(ctx, row.ID, row.Version, importing(nil)); !errors.Is(err, ErrTVJournalRequired) {
 			t.Errorf("import without a journal: %v", err)
@@ -424,7 +424,7 @@ func TestTVImportJournalIsWrittenOnce(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 			}
 		}
-		early := TVObservation{Phase: tvdownload.PhaseDownloading, Journal: &journal}
+		early := TVObservation{Phase: download.PhaseDownloading, Journal: &journal}
 		if _, _, err := db.observe(ctx, row.ID, row.Version, early); !errors.Is(err, ErrTVJournalInvalid) {
 			t.Errorf("journal before import: %v", err)
 		}
@@ -438,21 +438,21 @@ func TestTVImportJournalIsWrittenOnce(t *testing.T) {
 		if _, _, err := db.observe(ctx, row.ID, row.Version, importing(&other)); !errors.Is(err, ErrTVJournalImmutable) {
 			t.Errorf("another journal: %v", err)
 		}
-		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: tvdownload.PhaseDownloading}); !errors.Is(err, ErrTVTransitionForbidden) {
+		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: download.PhaseDownloading}); !errors.Is(err, ErrTVTransitionForbidden) {
 			t.Errorf("client observation during import: %v", err)
 		}
 
 		// A blocked import resumes with its journal, then releases the slot.
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseImportBlocked, Detail: "library_path_conflict"})
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseImportBlocked, Detail: "library_path_conflict"})
 		if _, _, err := db.observe(ctx, row.ID, row.Version, importing(&other)); !errors.Is(err, ErrTVJournalImmutable) {
 			t.Errorf("another journal after a block: %v", err)
 		}
 		row = db.mustObserve(t, row, importing(nil))
-		if row.ActiveItemSlotID == nil {
+		if DownloadTerminal(row.Phase) {
 			t.Error("import released the slot early")
 		}
 		// Only CompleteTVImport finishes an import.
-		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: tvdownload.PhaseImported, Detail: "library_file_recorded"}); !errors.Is(err, ErrTVTransitionForbidden) {
+		if _, _, err := db.observe(ctx, row.ID, row.Version, TVObservation{Phase: download.PhaseImported, Detail: "library_file_recorded"}); !errors.Is(err, ErrTVTransitionForbidden) {
 			t.Errorf("imported without a library file: %v", err)
 		}
 		db.wantNothingRecorded(t, "observed as imported", row)
@@ -460,8 +460,8 @@ func TestTVImportJournalIsWrittenOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if row.ActiveItemSlotID != nil || row.RootFolderID == nil || *row.RootFolderID != journal.RootFolderID || *row.SourcePath != journal.SourcePath ||
-			*row.LibraryPath != journal.LibraryPath || *row.Sha256 != journal.SHA256 || *row.SizeBytes != 0 || row.ClientID != "NZB-1" {
+		if !DownloadTerminal(row.Phase) || row.RootFolderID == nil || *row.RootFolderID != journal.RootFolderID || row.SourcePath != journal.SourcePath ||
+			row.LibraryPath != journal.LibraryPath || row.Sha256 != journal.SHA256 || row.SizeBytes != 0 || row.ClientID != "NZB-1" {
 			t.Fatalf("imported download: %+v", row)
 		}
 		if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("chosen")); !errors.Is(err, ErrTVReleaseUsed) {
@@ -482,7 +482,7 @@ func TestRestoredTVDownloadIsFrozen(t *testing.T) {
 		}
 		setURL := func(url string) {
 			t.Helper()
-			if _, err := db.State.DB.ExecContext(ctx, Bind(db.IsPostgres(), "UPDATE tv_downloads SET nzb_url = ? WHERE id = ?"), url, row.ID); err != nil {
+			if _, err := db.State.DB.ExecContext(ctx, Bind(db.IsPostgres(), "UPDATE downloads SET nzb_url = ? WHERE id = ?"), url, row.ID); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -491,17 +491,17 @@ func TestRestoredTVDownloadIsFrozen(t *testing.T) {
 			t.Helper()
 			url := row.NzbURL
 			setURL("")
-			before := db.Catalog.TVDownload.GetX(ctx, row.ID)
+			before := db.Catalog.Download.GetX(ctx, row.ID)
 			if err := CheckTVDownloadResumable(before); !errors.Is(err, ErrTVDownloadRestored) {
 				t.Errorf("%s is resumable: %v", row.Phase, err)
 			}
 			if _, err := db.claimIntent(ctx, row.ID, row.Version); !errors.Is(err, ErrTVDownloadRestored) {
 				t.Errorf("%s add intent: %v", row.Phase, err)
 			}
-			for _, phase := range []tvdownload.Phase{tvdownload.PhaseSubmitting, tvdownload.PhaseSubmissionUnknown, tvdownload.PhaseDownloading,
-				tvdownload.PhaseDuplicateHeld, tvdownload.PhaseImportBlocked, tvdownload.PhaseImporting, tvdownload.PhaseImported, tvdownload.PhaseFailed} {
+			for _, phase := range []download.Phase{download.PhaseSubmitting, download.PhaseSubmissionUnknown, download.PhaseDownloading,
+				download.PhaseDuplicateHeld, download.PhaseImportBlocked, download.PhaseImporting, download.PhaseImported, download.PhaseFailed} {
 				next := TVObservation{Phase: phase, Detail: "changed", ClientID: "NZB-2"}
-				if phase == tvdownload.PhaseImporting {
+				if phase == download.PhaseImporting {
 					next.Journal = journal
 				}
 				if _, _, err := db.observe(ctx, row.ID, row.Version, next); !errors.Is(err, ErrTVDownloadRestored) {
@@ -514,7 +514,7 @@ func TestRestoredTVDownloadIsFrozen(t *testing.T) {
 			if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("other")); !errors.Is(err, ErrTVSlotBusy) {
 				t.Errorf("%s released its slot: %v", row.Phase, err)
 			}
-			if after := db.Catalog.TVDownload.GetX(ctx, row.ID); after.String() != before.String() {
+			if after := db.Catalog.Download.GetX(ctx, row.ID); after.String() != before.String() {
 				t.Errorf("restored row changed:\n%s\nwant\n%s", after, before)
 			}
 			setURL(url)
@@ -524,7 +524,7 @@ func TestRestoredTVDownloadIsFrozen(t *testing.T) {
 			t.Fatal(err)
 		}
 		frozen()
-		row = db.mustObserve(t, row, TVObservation{Phase: tvdownload.PhaseImporting, Journal: journal})
+		row = db.mustObserve(t, row, TVObservation{Phase: download.PhaseImporting, Journal: journal})
 		frozen()
 	})
 }
@@ -535,7 +535,7 @@ func TestTVObservationSharesFenceAndQueue(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), conformanceDeadline)
 		defer cancel()
 		var db tvAcquisitionFixture
-		var row *ent.TVDownload
+		var row *ent.Download
 		rollback := errors.New("reject transaction")
 		done := make(chan error, 1)
 		// River completes a job only from inside its worker.
@@ -551,7 +551,7 @@ func TestTVObservationSharesFenceAndQueue(t *testing.T) {
 			}
 			record := func(fence Fence, fail error) error {
 				return Complete(ctx, db.Store, fence, job, func(tx *Tx) error {
-					if _, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, TVObservation{Phase: tvdownload.PhaseDownloading,
+					if _, _, err := tx.RecordTVObservation(ctx, row.ID, row.Version, TVObservation{Phase: download.PhaseDownloading,
 						Detail: "add_acknowledged", ClientID: "NZB-1"}); err != nil {
 						return err
 					}
@@ -565,7 +565,7 @@ func TestTVObservationSharesFenceAndQueue(t *testing.T) {
 			if err := record(current, rollback); !errors.Is(err, rollback) {
 				return fmt.Errorf("rejected transaction: %v", err)
 			}
-			after, err := db.Catalog.TVDownload.Get(ctx, row.ID)
+			after, err := db.Catalog.Download.Get(ctx, row.ID)
 			if err != nil {
 				return err
 			}
@@ -596,9 +596,9 @@ func TestTVObservationSharesFenceAndQueue(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())
 		}
-		after, jobs := db.Catalog.TVDownload.GetX(ctx, row.ID), db.jobs(t)
+		after, jobs := db.Catalog.Download.GetX(ctx, row.ID), db.jobs(t)
 		followed := slices.ContainsFunc(jobs, func(args string) bool { return strings.Contains(args, `"observe"`) })
-		if after.Phase != tvdownload.PhaseDownloading || after.ClientID != "NZB-1" || !followed {
+		if after.Phase != download.PhaseDownloading || after.ClientID != "NZB-1" || !followed {
 			t.Fatalf("recorded %+v with jobs %v", after, jobs)
 		}
 	})

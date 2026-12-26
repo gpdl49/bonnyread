@@ -274,6 +274,26 @@ func (_u *CatalogFileUpdate) SetNillableQuality(v *string) *CatalogFileUpdate {
 	return _u
 }
 
+// SetDownloadID sets the "download_id" field.
+func (_u *CatalogFileUpdate) SetDownloadID(v string) *CatalogFileUpdate {
+	_u.mutation.SetDownloadID(v)
+	return _u
+}
+
+// SetNillableDownloadID sets the "download_id" field if the given value is not nil.
+func (_u *CatalogFileUpdate) SetNillableDownloadID(v *string) *CatalogFileUpdate {
+	if v != nil {
+		_u.SetDownloadID(*v)
+	}
+	return _u
+}
+
+// ClearDownloadID clears the value of the "download_id" field.
+func (_u *CatalogFileUpdate) ClearDownloadID() *CatalogFileUpdate {
+	_u.mutation.ClearDownloadID()
+	return _u
+}
+
 // AddLinkIDs adds the "links" edge to the CatalogFileLink entity by IDs.
 func (_u *CatalogFileUpdate) AddLinkIDs(ids ...int64) *CatalogFileUpdate {
 	_u.mutation.AddLinkIDs(ids...)
@@ -522,6 +542,9 @@ func (_u *CatalogFileUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if _u.mutation.TransferCleared() {
 		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.DownloadID(); ok {
+		_spec.SetField(catalogfile.FieldDownloadID, field.TypeString, value)
 	}
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(catalogfile.FieldDownloadID, field.TypeString)
@@ -880,6 +903,26 @@ func (_u *CatalogFileUpdateOne) SetNillableQuality(v *string) *CatalogFileUpdate
 	return _u
 }
 
+// SetDownloadID sets the "download_id" field.
+func (_u *CatalogFileUpdateOne) SetDownloadID(v string) *CatalogFileUpdateOne {
+	_u.mutation.SetDownloadID(v)
+	return _u
+}
+
+// SetNillableDownloadID sets the "download_id" field if the given value is not nil.
+func (_u *CatalogFileUpdateOne) SetNillableDownloadID(v *string) *CatalogFileUpdateOne {
+	if v != nil {
+		_u.SetDownloadID(*v)
+	}
+	return _u
+}
+
+// ClearDownloadID clears the value of the "download_id" field.
+func (_u *CatalogFileUpdateOne) ClearDownloadID() *CatalogFileUpdateOne {
+	_u.mutation.ClearDownloadID()
+	return _u
+}
+
 // AddLinkIDs adds the "links" edge to the CatalogFileLink entity by IDs.
 func (_u *CatalogFileUpdateOne) AddLinkIDs(ids ...int64) *CatalogFileUpdateOne {
 	_u.mutation.AddLinkIDs(ids...)
@@ -1158,6 +1201,9 @@ func (_u *CatalogFileUpdateOne) sqlSave(ctx context.Context) (_node *CatalogFile
 	}
 	if _u.mutation.TransferCleared() {
 		_spec.ClearField(catalogfile.FieldTransfer, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.DownloadID(); ok {
+		_spec.SetField(catalogfile.FieldDownloadID, field.TypeString, value)
 	}
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(catalogfile.FieldDownloadID, field.TypeString)

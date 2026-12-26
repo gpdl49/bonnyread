@@ -121,7 +121,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/track"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
@@ -293,7 +292,6 @@ func checkColumn(t, c string) error {
 			solverclearance.Table:          solverclearance.ValidColumn,
 			subject.Table:                  subject.ValidColumn,
 			subtitle.Table:                 subtitle.ValidColumn,
-			tvdownload.Table:               tvdownload.ValidColumn,
 			tvpackgrab.Table:               tvpackgrab.ValidColumn,
 			tvpackgrabtarget.Table:         tvpackgrabtarget.ValidColumn,
 			tvpackplacement.Table:          tvpackplacement.ValidColumn,

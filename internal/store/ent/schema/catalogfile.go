@@ -54,8 +54,9 @@ func (CatalogFile) Fields() []ent.Field {
 		field.String("candidate_id").Optional().Nillable().Immutable(),
 		field.Enum("transfer").Values("in_place").Optional().Nillable().Immutable(),
 		// The Download an import placed this file from (MediaFile.download_id).
-		// Not a foreign key: a file outlives the history of its download.
-		field.String("download_id").Optional().Nillable().Immutable(),
+		// Not a foreign key: a file outlives the history of its download. An
+		// import that replaces the file at the same path records its own.
+		field.String("download_id").Optional().Nillable(),
 	)
 }
 

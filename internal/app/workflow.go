@@ -459,7 +459,11 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
-		if err := writeRootFile(ctx, tx, root.ID, row.ItemID, row.LibraryPath, row.SizeBytes, catalogfile.SourceImport); err != nil {
+		fileID, err := writeRootFile(ctx, tx, root.ID, row.ItemID, row.LibraryPath, row.SizeBytes, catalogfile.SourceImport)
+		if err != nil {
+			return err
+		}
+		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {
 			return err
 		}
 		if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
@@ -545,7 +549,7 @@ func (work attempt) reindex(ctx context.Context) error {
 	sort.Strings(paths)
 	return work.complete(ctx, func(tx *store.Tx) error {
 		for _, path := range paths {
-			if err := writeRootFile(ctx, tx, root.ID, movie.ID, path, files[path], catalogfile.SourceReindex); err != nil {
+			if _, err := writeRootFile(ctx, tx, root.ID, movie.ID, path, files[path], catalogfile.SourceReindex); err != nil {
 				return err
 			}
 		}
@@ -558,30 +562,54 @@ func writeFile(ctx context.Context, tx *store.Tx, movieID int64, path string, si
 	if err != nil {
 		return err
 	}
-	return writeRootFile(ctx, tx, root.ID, movieID, path, size, source)
+	_, err = writeRootFile(ctx, tx, root.ID, movieID, path, size, source)
+	return err
 }
 
-// writeRootFile records a movie file in the catalog (RDM-005).
-func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, source catalogfile.Source) error {
+// writeRootFile records a movie file in the catalog (RDM-005) and returns
+// its id.
+func writeRootFile(ctx context.Context, tx *store.Tx, rootID string, movieID int64, path string, size int64, source catalogfile.Source) (int64, error) {
 	existing, err := tx.Catalog.CatalogFile.Query().Where(catalogfile.RootFolderIDEQ(rootID), catalogfile.PathEQ(path)).Only(ctx)
 	switch {
 	case ent.IsNotFound(err):
-		_, err := store.AddMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
-		return err
+		file, err := store.AddMovieFile(ctx, tx, movieID, store.MovieFileInput{RootID: rootID, Path: path, SizeBytes: size, Source: source})
+		if err != nil {
+			return 0, err
+		}
+		return file.ID, nil
 	case err != nil:
-		return err
+		return 0, err
 	}
 	owner, err := store.MovieFileByID(ctx, tx.Catalog, existing.ID)
 	if ent.IsNotFound(err) || err == nil && owner.ItemID != movieID {
-		return errors.New("catalog path belongs to another movie")
+		return 0, errors.New("catalog path belongs to another movie")
 	}
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if existing.SizeBytes != size {
 		// A new file at a known path: drop the quality a rescan derived for
 		// the old one, so evaluation parses the new name again.
-		return existing.Update().SetSizeBytes(size).SetQuality("").Exec(ctx)
+		return existing.ID, existing.Update().SetSizeBytes(size).SetQuality("").Exec(ctx)
+	}
+	return existing.ID, nil
+}
+
+// importMovieTargets marks every pending target of a movie Download imported
+// into the one library file (DLD-047). A Download from before targets has
+// none and is left as it is.
+func importMovieTargets(ctx context.Context, tx *store.Tx, downloadID string, fileID int64) error {
+	slots, err := store.DownloadItemSlotIDs(ctx, tx.Catalog, downloadID)
+	if errors.Is(err, store.ErrDownloadTargetsMissing) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, slot := range slots {
+		if err := tx.ImportDownloadTarget(ctx, downloadID, slot, fileID); err != nil {
+			return err
+		}
 	}
 	return nil
 }

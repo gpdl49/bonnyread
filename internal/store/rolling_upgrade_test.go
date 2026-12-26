@@ -185,7 +185,7 @@ func TestPostgresRollingUpgradeKeepsPopulatedTVSubtitleRequestRows(t *testing.T)
 			"episode_infos":       len(c.EpisodeInfo.Query().AllX(ctx)),
 			"series_infos":        len(c.SeriesInfo.Query().AllX(ctx)),
 			"tv_searches":         len(c.TVSearch.Query().AllX(ctx)),
-			"tv_downloads":        len(c.TVDownload.Query().AllX(ctx)),
+			"downloads":           len(c.Download.Query().AllX(ctx)),
 			"catalog_files":       len(c.CatalogFile.Query().AllX(ctx)),
 			"catalog_extra_files": len(c.CatalogExtraFile.Query().AllX(ctx)),
 			"subtitles":           len(c.Subtitle.Query().WithMediaFile().AllX(ctx)),

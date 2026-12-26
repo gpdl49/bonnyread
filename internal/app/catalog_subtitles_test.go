@@ -12,8 +12,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 type catalogSubtitleProber func(context.Context, string) (libraryscan.MediaInfo, error)
@@ -40,7 +40,7 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 			return probed, probeErr
 		})
 		f.run(tvImportAction)
-		f.want(tvdownload.PhaseImported, "library_file_recorded")
+		f.want(download.PhaseImported, "library_file_recorded")
 		file := catalog.CatalogFile.Query().OnlyX(ctx)
 		if file.SubtitleProbeKey != nil || catalog.Subtitle.Query().ExistX(ctx) {
 			t.Fatal("a failed import probe recorded partial data")
@@ -108,7 +108,7 @@ func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
 		f, _, _ := journaledTVFixture(t, database)
 		f.app.scans.prober = nil
 		f.run(tvImportAction)
-		f.want(tvdownload.PhaseImported, "library_file_recorded")
+		f.want(download.PhaseImported, "library_file_recorded")
 		movies := filepath.Join(filepath.Dir(f.library), "another-movie-root")
 		f.must(os.Mkdir(movies, 0700))
 

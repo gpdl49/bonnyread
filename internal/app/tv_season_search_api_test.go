@@ -303,7 +303,7 @@ func checkTVSeasonSearchHTTP(t *testing.T, database store.DatabaseConfig, fullSe
 	if revokedState != "cancelled" || queries.Load() != 1 {
 		t.Fatalf("revoked job state=%s, total season queries=%d", revokedState, queries.Load())
 	}
-	if db.TVSearch.Query().CountX(ctx) != 0 || db.IndexerSearch.Query().CountX(ctx) != 1 || db.TVDownload.Query().CountX(ctx) != 0 ||
+	if db.TVSearch.Query().CountX(ctx) != 0 || db.IndexerSearch.Query().CountX(ctx) != 1 || db.Download.Query().CountX(ctx) != 0 ||
 		db.PendingGrab.Query().CountX(ctx) != 0 || db.ItemSlot.Query().Where(itemslot.MonitoredEQ(true)).CountX(ctx) != 2 {
 		t.Fatal("season search did not keep exactly one private source, or changed acquisition state")
 	}

@@ -22,11 +22,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/migrate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -138,7 +139,7 @@ func seedSyntheticCatalog(t *testing.T, db *sql.DB) {
 	}
 }
 
-func seedTVDownloads(t *testing.T, catalog *store.Store) []*ent.TVDownload {
+func seedTVDownloads(t *testing.T, catalog *store.Store) []*ent.Download {
 	t.Helper()
 	ctx := t.Context()
 	series, _, err := catalog.IngestTVSeries(ctx, store.TVCatalogSeries{
@@ -174,17 +175,23 @@ func seedTVDownloads(t *testing.T, catalog *store.Store) []*ent.TVDownload {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	download := func(id string) *ent.TVDownloadCreate {
-		return catalog.Catalog.TVDownload.Create().SetID(id).SetItemSlotID(slot.ID).
+	target := func(id string) {
+		catalog.Catalog.DownloadTarget.Create().SetDownloadID(id).SetItemID(slot.ItemID).
+			SetSlotDefinitionID(slot.SlotDefinitionID).SetItemSlotID(slot.ID).ExecX(ctx)
+	}
+	create := func(id string) *ent.DownloadCreate {
+		return catalog.Catalog.Download.Create().SetID(id).SetItemID(slot.ItemID).
 			SetIndexerID("idx").SetReleaseID("managed:idx:" + id).SetReleaseTitle("Synthetic.Series.S01E01").
 			SetNzbURL("https://synthetic.invalid/nzb?apikey=" + syntheticSecret + "-" + id + "-url").
 			SetDetail("upstream error echoed " + syntheticSecret + "-" + id + "-detail")
 	}
-	download("tv-submitting").SetActiveItemSlotID(slot.ID).ExecX(ctx)
-	download("tv-imported").SetPhase(tvdownload.PhaseImported).SetAddIntent(true).SetVersion(4).
+	create("tv-submitting").ExecX(ctx)
+	create("tv-imported").SetPhase(download.PhaseImported).SetAddIntent(true).SetVersion(4).
 		SetRootFolderID(rootID).SetSourcePath("completed/episode.mkv").SetLibraryPath("tvdb-900/Season 1/episode.mkv").
 		SetSha256("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").SetSizeBytes(42).ExecX(ctx)
-	return catalog.Catalog.TVDownload.Query().Order(ent.Asc(tvdownload.FieldID)).AllX(ctx)
+	target("tv-submitting")
+	target("tv-imported")
+	return catalog.Catalog.Download.Query().Where(store.TargetsItemKind(item.KindEpisode)).Order(ent.Asc(download.FieldID)).AllX(ctx)
 }
 
 func TestLogicalExportImportRoundTrip(t *testing.T) {
@@ -242,8 +249,8 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 			if sanitised {
 				wantOperations = 0
 			}
-			if _, hasJobs := counts["river_job"]; hasJobs || counts["operations"] != wantOperations || counts["tv_downloads"] != 2 {
-				t.Fatalf("export counted %d TV downloads, %d operations, River jobs present: %t", counts["tv_downloads"], counts["operations"], hasJobs)
+			if _, hasJobs := counts["river_job"]; hasJobs || counts["operations"] != wantOperations || counts["download_targets"] != 2 {
+				t.Fatalf("export counted %d TV downloads, %d operations, River jobs present: %t", counts["download_targets"], counts["operations"], hasJobs)
 			}
 			file, err := os.Open(path)
 			if err != nil {
@@ -297,7 +304,7 @@ func TestLogicalExportImportRoundTrip(t *testing.T) {
 				if sanitised {
 					want.NzbURL, want.Detail = "", "credentials_removed"
 				}
-				got := target.Catalog.TVDownload.GetX(ctx, want.ID)
+				got := target.Catalog.Download.GetX(ctx, want.ID)
 				wantJSON, err := json.Marshal(&want)
 				if err != nil {
 					t.Fatal(err)

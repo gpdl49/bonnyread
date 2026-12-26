@@ -19,10 +19,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -227,10 +227,13 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 	file := db.CatalogFile.Create().SetTitleSlotID(placement.ID).SetRootFolderID(placement.RootFolderID).
 		SetPath(pilot + ".mkv").SetSizeBytes(1000000).SaveX(ctx)
 	db.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(slot(1)).SaveX(ctx)
-	active := db.TVDownload.Create().SetID("existing-second").SetItemSlotID(slot(2)).SetActiveItemSlotID(slot(2)).
+	activeSlot := db.ItemSlot.GetX(ctx, slot(2))
+	active := db.Download.Create().SetID("existing-second").SetItemID(activeSlot.ItemID).
 		SetReleaseID(candidate(initial, bestID, second).ReleaseID).SetIndexerID(bestID).
 		SetReleaseTitle("Quiet.Harbor.S01E02.1080p.BluRay.H264-Test").SetNzbURL(structured.URL + "/api?t=get&id=existing").
 		SaveX(ctx)
+	db.DownloadTarget.Create().SetDownloadID(active.ID).SetItemID(activeSlot.ItemID).
+		SetSlotDefinitionID(activeSlot.SlotDefinitionID).SetItemSlotID(activeSlot.ID).ExecX(ctx)
 	blocked := search()
 	if len(blocked.Selection) != 0 {
 		t.Fatalf("All policy should leave no selectable candidate: %+v", blocked.Selection)
@@ -253,7 +256,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 
 	// Imported history is reported by exact managed release identity
 	// independently of the file association.
-	db.TVDownload.UpdateOneID(active.ID).SetPhase(tvdownload.PhaseImported).ClearActiveItemSlotID().
+	db.Download.UpdateOneID(active.ID).SetPhase(download.PhaseImported).
 		SetAddIntent(true).SetRootFolderID(placement.RootFolderID).SetSourcePath("staged/second.mkv").
 		SetLibraryPath("second.mkv").SetSha256(strings.Repeat("a", 64)).SetSizeBytes(1000000).SaveX(ctx)
 	afterImport := search()
@@ -271,7 +274,7 @@ func checkTVSeasonSearchRecommendations(t *testing.T, database store.DatabaseCon
 
 	if db.TVSearch.Query().CountX(ctx) != 0 || db.IndexerSearch.Query().CountX(ctx) != 0 ||
 		db.GrabDecision.Query().CountX(ctx) != 0 || db.PendingGrab.Query().CountX(ctx) != 0 ||
-		db.TVDownload.Query().CountX(ctx) != 1 || db.CatalogFileLink.Query().CountX(ctx) != 1 {
+		db.Download.Query().CountX(ctx) != 1 || db.CatalogFileLink.Query().CountX(ctx) != 1 {
 		t.Fatal("season recommendations must leave search, grab, download and file records untouched")
 	}
 

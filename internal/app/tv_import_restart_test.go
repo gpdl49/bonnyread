@@ -33,9 +33,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 )
 
 const (
@@ -53,10 +53,10 @@ func TestHardRestartAfterTVImportPublication(t *testing.T) {
 	row, published := h.checkPublished()
 
 	h.launch(false)
-	h.waitPhase(tvdownload.PhaseImported)
+	h.waitPhase(download.PhaseImported)
 	h.checkGrabReplay()
 	h.shutdown()
-	h.checkImported(row.LibraryPath)
+	h.checkImported(&row.LibraryPath)
 	h.checkJobs(map[string]int{tvSubmitAction: 1, tvImportAction: 2})
 	replayed, err := os.Stat(h.destination(row))
 	if err != nil || !os.SameFile(published, replayed) || !published.ModTime().Equal(replayed.ModTime()) {
@@ -79,17 +79,17 @@ func TestHardRestartKeepsForeignTVFile(t *testing.T) {
 	h.must(err)
 
 	h.launch(false)
-	h.waitPhase(tvdownload.PhaseImportBlocked)
+	h.waitPhase(download.PhaseImportBlocked)
 	h.shutdown()
 	after, err := os.Stat(destination)
 	content, readErr := os.ReadFile(destination)
 	if err != nil || readErr != nil || !os.SameFile(before, after) || !bytes.Equal(content, foreign) {
 		t.Errorf("recovery overwrote a foreign file: %q, %v, %v", content, err, readErr)
 	}
-	h.checkLibrary(*row.LibraryPath)
+	h.checkLibrary(row.LibraryPath)
 	h.checkJobs(map[string]int{tvSubmitAction: 1, tvImportAction: 2})
 	h.inspect(func(catalog *ent.Client) {
-		if row := catalog.TVDownload.Query().OnlyX(h.ctx); row.Detail != "library_path_conflict" {
+		if row := catalog.Download.Query().OnlyX(h.ctx); row.Detail != "library_path_conflict" {
 			t.Errorf("blocked import detail = %q", row.Detail)
 		}
 		h.wantUnrecorded(catalog)
@@ -110,10 +110,10 @@ func TestHardRestartOnLastTVImportAttempt(t *testing.T) {
 	})
 
 	h.launch(false)
-	h.waitPhase(tvdownload.PhaseImportBlocked)
+	h.waitPhase(download.PhaseImportBlocked)
 	h.shutdown()
 	h.inspect(func(catalog *ent.Client) {
-		blocked := catalog.TVDownload.Query().OnlyX(h.ctx)
+		blocked := catalog.Download.Query().OnlyX(h.ctx)
 		if blocked.Detail != tvRetriesExhausted {
 			t.Errorf("blocked import detail = %q", blocked.Detail)
 		}
@@ -126,7 +126,7 @@ func TestHardRestartOnLastTVImportAttempt(t *testing.T) {
 	if after, err := os.Stat(h.destination(row)); err != nil || !os.SameFile(published, after) {
 		t.Errorf("recovery changed the published file: %v", err)
 	}
-	h.checkLibrary(*row.LibraryPath)
+	h.checkLibrary(row.LibraryPath)
 }
 
 // TestHardRestartAfterTVSubmission kills the process after NZBFast accepted
@@ -142,8 +142,8 @@ func TestHardRestartAfterTVSubmission(t *testing.T) {
 	h.must(h.process.Process.Signal(syscall.SIGKILL))
 	h.waitKilled()
 	h.inspectStore(func(s *store.Store) {
-		row := s.Catalog.TVDownload.Query().OnlyX(h.ctx)
-		if !row.AddIntent || row.Phase != tvdownload.PhaseSubmitting || row.ClientID != "" {
+		row := s.Catalog.Download.Query().OnlyX(h.ctx)
+		if !row.AddIntent || row.Phase != download.PhaseSubmitting || row.ClientID != "" {
 			t.Errorf("interrupted submission = %s/%s, client %q", row.Phase, row.Detail, row.ClientID)
 		}
 		h.wantUnrecorded(s.Catalog)
@@ -152,7 +152,7 @@ func TestHardRestartAfterTVSubmission(t *testing.T) {
 	h.checkLibrary()
 
 	h.launch(false)
-	h.waitPhase(tvdownload.PhaseImported)
+	h.waitPhase(download.PhaseImported)
 	h.checkGrabReplay()
 	h.shutdown()
 	h.checkImported(nil)
@@ -397,7 +397,7 @@ func (h *tvRestart) checkGrabReplay() {
 	}
 }
 
-func (h *tvRestart) waitPhase(phase tvdownload.Phase) {
+func (h *tvRestart) waitPhase(phase download.Phase) {
 	h.Helper()
 	started := time.Now()
 	var last string
@@ -430,8 +430,8 @@ func (h *tvRestart) inspectStore(check func(*store.Store)) {
 	check(app.store)
 }
 
-func (h *tvRestart) destination(row *ent.TVDownload) string {
-	return filepath.Join(h.config.TVLibraryDir, filepath.FromSlash(*row.LibraryPath))
+func (h *tvRestart) destination(row *ent.Download) string {
+	return filepath.Join(h.config.TVLibraryDir, filepath.FromSlash(row.LibraryPath))
 }
 
 func (h *tvRestart) wantUnrecorded(catalog *ent.Client) {
@@ -446,12 +446,12 @@ func (h *tvRestart) wantUnrecorded(catalog *ent.Client) {
 // checkPublished proves that the process died inside the window: the file is
 // in the library, its journal is open, its job is running and the catalog does
 // not know it.
-func (h *tvRestart) checkPublished() (*ent.TVDownload, fs.FileInfo) {
+func (h *tvRestart) checkPublished() (*ent.Download, fs.FileInfo) {
 	h.Helper()
-	var row *ent.TVDownload
+	var row *ent.Download
 	h.inspectStore(func(s *store.Store) {
-		row = s.Catalog.TVDownload.Query().OnlyX(h.ctx)
-		if row.Phase != tvdownload.PhaseImporting || row.LibraryPath == nil {
+		row = s.Catalog.Download.Query().OnlyX(h.ctx)
+		if row.Phase != download.PhaseImporting || row.LibraryPath == "" {
 			h.Fatalf("interrupted import = %s/%s", row.Phase, row.Detail)
 		}
 		h.wantUnrecorded(s.Catalog)
@@ -460,11 +460,11 @@ func (h *tvRestart) checkPublished() (*ent.TVDownload, fs.FileInfo) {
 	published, err := os.Stat(h.destination(row))
 	h.must(err)
 	h.checkPayload(row)
-	h.checkLibrary(*row.LibraryPath)
+	h.checkLibrary(row.LibraryPath)
 	return row, published
 }
 
-func (h *tvRestart) checkPayload(row *ent.TVDownload) {
+func (h *tvRestart) checkPayload(row *ent.Download) {
 	h.Helper()
 	if content, err := os.ReadFile(h.destination(row)); err != nil || !bytes.Equal(content, h.services.payload) {
 		h.Errorf("the library file differs from the payload: %d bytes, %v", len(content), err)
@@ -493,14 +493,14 @@ func (h *tvRestart) checkLibrary(want ...string) {
 func (h *tvRestart) checkImported(journaled *string) {
 	h.Helper()
 	h.inspect(func(catalog *ent.Client) {
-		row := catalog.TVDownload.Query().OnlyX(h.ctx)
-		if row.ID != h.id || row.Phase != tvdownload.PhaseImported || row.ActiveItemSlotID != nil || row.LibraryPath == nil ||
-			journaled != nil && *row.LibraryPath != *journaled {
+		row := catalog.Download.Query().OnlyX(h.ctx)
+		if row.ID != h.id || row.Phase != download.PhaseImported || !store.DownloadTerminal(row.Phase) || row.LibraryPath == "" ||
+			journaled != nil && row.LibraryPath != *journaled {
 			h.Fatalf("unexpected recovered download %+v", row)
 		}
 		link := catalog.CatalogFileLink.Query().WithFile().WithItemSlot().OnlyX(h.ctx)
-		if file := link.Edges.File; file.Path != *row.LibraryPath || file.RootFolderID != tvMonitoringRootID ||
-			file.SizeBytes != int64(len(h.services.payload)) || link.ItemSlotID != row.ItemSlotID ||
+		if file := link.Edges.File; file.Path != row.LibraryPath || file.RootFolderID != tvMonitoringRootID ||
+			file.SizeBytes != int64(len(h.services.payload)) || link.ItemSlotID != tvDownloadSlotID(h.T, catalog, row.ID) ||
 			link.Edges.ItemSlot.Coverage != itemslot.CoverageComplete {
 			h.Errorf("unexpected file link %+v to %+v", link, file)
 		}
@@ -512,7 +512,7 @@ func (h *tvRestart) checkImported(journaled *string) {
 			h.Errorf("%d catalog files and %d movie files, want one and none", files, movies)
 		}
 		h.checkPayload(row)
-		h.checkLibrary(*row.LibraryPath)
+		h.checkLibrary(row.LibraryPath)
 	})
 }
 

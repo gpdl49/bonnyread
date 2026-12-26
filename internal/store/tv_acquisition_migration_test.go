@@ -19,11 +19,11 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
@@ -196,10 +196,11 @@ func testTVAcquisitionUpgrade(t *testing.T, config DatabaseConfig) {
 	if job["itemId"] != float64(fixture.ID) || job["movieId"] != nil || job["target"] != "0190d3c0-0000-7000-8000-000000000011" {
 		t.Errorf("queued job args = %v, movie item %d", job, fixture.ID)
 	}
-	for _, table := range []string{"tv_searches", "tv_downloads"} {
-		if rows := dumpTestTable(t, upgraded.State.DB, table); len(rows) != 1 {
-			t.Errorf("%s has rows after the upgrade: %v", table, rows)
-		}
+	if rows := dumpTestTable(t, upgraded.State.DB, "tv_searches"); len(rows) != 1 {
+		t.Errorf("tv_searches has rows after the upgrade: %v", rows)
+	}
+	if tableExists(t, upgraded.State.DB, config.IsPostgres(), "tv_downloads") {
+		t.Error("tv_downloads exists after the upgrade")
 	}
 }
 
@@ -337,10 +338,17 @@ func seedTVAcquisition(t *testing.T, db *Store) tvAcquisitionFixture {
 	return tvAcquisitionFixture{Store: db, first: slot(930), second: slot(931)}
 }
 
-func (db tvAcquisitionFixture) download(slot *ent.ItemSlot, key string) *ent.TVDownloadCreate {
-	return db.Catalog.TVDownload.Create().SetID(uuid.NewString()).SetItemSlotID(slot.ID).SetActiveItemSlotID(slot.ID).
+// download creates a TV download row with its one target, bypassing the
+// store's grab rules.
+func (db tvAcquisitionFixture) download(t *testing.T, slot *ent.ItemSlot, key string) *ent.Download {
+	t.Helper()
+	ctx := t.Context()
+	row := db.Catalog.Download.Create().SetID(uuid.NewString()).SetItemID(slot.ItemID).
 		SetReleaseID("managed:" + tvAcquisitionIndexer + ":" + key).SetIndexerID(tvAcquisitionIndexer).
-		SetReleaseTitle("The.Paper.Lighthouse.S01E01.1080p.WEB-DL").SetNzbURL("http://127.0.0.1/api?t=get&id=" + key)
+		SetReleaseTitle("The.Paper.Lighthouse.S01E01.1080p.WEB-DL").SetNzbURL("http://127.0.0.1/api?t=get&id=" + key).SaveX(ctx)
+	db.Catalog.DownloadTarget.Create().SetDownloadID(row.ID).SetItemID(slot.ItemID).
+		SetSlotDefinitionID(slot.SlotDefinitionID).SetItemSlotID(slot.ID).ExecX(ctx)
+	return row
 }
 
 func wantConstraint(t *testing.T, name string, err error) {
@@ -359,97 +367,35 @@ func wantRestricted(t *testing.T, name string, err error, exists bool) {
 	}
 }
 
-func TestTVDownloadActiveSlot(t *testing.T) {
+// One active TV download per slot, release provenance and the journal's
+// completeness are store rules now (TestClaimTVGrab, TestRecordTVObservation);
+// the shared downloads table keeps the references.
+func TestTVDownloadReferences(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
 		db, ctx := openTVAcquisition(t, config), t.Context()
-		// These inserts bypass Transact, whose writer lock would hide a
-		// missing constraint.
-		const writers = 6
-		errs := make([]error, writers)
-		start := make(chan struct{})
-		var group sync.WaitGroup
-		for i := range writers {
-			group.Go(func() {
-				<-start
-				errs[i] = db.download(db.first, fmt.Sprintf("race-%d", i)).Exec(ctx)
-			})
-		}
-		close(start)
-		group.Wait()
-		won := 0
-		for _, err := range errs {
-			if err == nil {
-				won++
-			} else {
-				wantConstraint(t, "concurrent download", err)
-			}
-		}
-		if won != 1 {
-			t.Fatalf("%d concurrent downloads became active, want 1", won)
-		}
-		if err := db.download(db.second, "race-0").Exec(ctx); err != nil {
-			t.Fatalf("another slot was blocked: %v", err)
-		}
-
-		active := db.Catalog.TVDownload.Query().Where(tvdownload.ActiveItemSlotIDEQ(db.first.ID)).OnlyX(ctx)
-		wantConstraint(t, "released while active", active.Update().ClearActiveItemSlotID().Exec(ctx))
-		wantConstraint(t, "terminal but still active", active.Update().SetPhase(tvdownload.PhaseFailed).Exec(ctx))
-		wantConstraint(t, "active for another slot", active.Update().SetActiveItemSlotID(db.second.ID+100).Exec(ctx))
-		if err := active.Update().SetPhase(tvdownload.PhaseFailed).ClearActiveItemSlotID().Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-		_, key, _ := strings.Cut(active.ReleaseID, tvAcquisitionIndexer+":")
-		wantConstraint(t, "failed release selected again", db.download(db.first, key).Exec(ctx))
-		if err := db.download(db.first, "replacement").Exec(ctx); err != nil {
-			t.Fatalf("a failed download still holds its slot: %v", err)
-		}
-	})
-}
-
-func TestTVDownloadProvenanceAndJournal(t *testing.T) {
-	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
-		db, ctx := openTVAcquisition(t, config), t.Context()
-		wantConstraint(t, "fixture release ID", db.download(db.first, "x").SetReleaseID("fixture-guid").Exec(ctx))
-		wantConstraint(t, "another indexer", db.download(db.first, "x").SetIndexerID("other").Exec(ctx))
-		wantConstraint(t, "missing release key", db.download(db.first, "").Exec(ctx))
-		wantConstraint(t, "unknown slot", db.download(&ent.ItemSlot{ID: 1 << 40}, "x").Exec(ctx))
-
 		// The indexer need not exist: history outlives a deleted indexer.
-		row, err := db.download(db.first, "chosen").SetReleaseSizeBytes(1234).Save(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantConstraint(t, "downloading without intent", row.Update().SetPhase(tvdownload.PhaseDownloading).Exec(ctx))
-		row = row.Update().SetPhase(tvdownload.PhaseDownloading).SetAddIntent(true).SetClientID("NZB-1").SaveX(ctx)
-		wantConstraint(t, "importing without a journal", row.Update().SetPhase(tvdownload.PhaseImporting).Exec(ctx))
-		journal := func(root string) *ent.TVDownloadUpdateOne {
-			return row.Update().SetPhase(tvdownload.PhaseImporting).SetRootFolderID(root).SetSourcePath("bonnyread-tv/x/a.mkv").
-				SetLibraryPath("tvdb-900/Season 1/a.mkv").SetSha256(strings.Repeat("a", 64)).SetSizeBytes(0)
-		}
-		wantConstraint(t, "journal without its root", journal(tvAcquisitionRoot).ClearRootFolderID().Exec(ctx))
-		wantConstraint(t, "unknown root", journal("unknown").Exec(ctx))
-		if err := journal(tvAcquisitionRoot).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-
-		// Moving the series elsewhere leaves the journaled destination alone,
-		// and the journaled root cannot be deleted.
+		row := db.download(t, db.first, "chosen")
+		row = row.Update().SetPhase(download.PhaseImporting).SetAddIntent(true).SetRootFolderID(tvAcquisitionRoot).
+			SetSourcePath("bonnyread-tv/x/a.mkv").SetLibraryPath("tvdb-900/Season 1/a.mkv").SetSha256(strings.Repeat("a", 64)).SaveX(ctx)
+		// Moving the series elsewhere leaves the journaled destination alone.
+		// root_folder_id is not a foreign key; root removal refuses a root
+		// with journaled downloads (TestRootReferencedByJournaledDownload).
 		db.Catalog.RootFolder.Create().SetID("tv-next-root").SetPath("/fixtures/next-tv").
 			SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).ExecX(ctx)
 		db.Catalog.TitleSlot.UpdateOneID(db.first.TitleSlotID).SetRootFolderID("tv-next-root").ExecX(ctx)
-		err = db.Catalog.RootFolder.DeleteOneID(tvAcquisitionRoot).Exec(ctx)
-		wantRestricted(t, "delete the journaled root", err, db.Catalog.RootFolder.Query().Where(rootfolder.IDEQ(tvAcquisitionRoot)).ExistX(ctx))
-		row = db.Catalog.TVDownload.GetX(ctx, row.ID)
-		if row.RootFolderID == nil || *row.RootFolderID != tvAcquisitionRoot || row.ItemSlotID != db.first.ID ||
-			row.IndexerID != tvAcquisitionIndexer || row.ReleaseSizeBytes == nil || *row.ReleaseSizeBytes != 1234 {
+		row = db.Catalog.Download.GetX(ctx, row.ID)
+		if row.RootFolderID == nil || *row.RootFolderID != tvAcquisitionRoot || row.IndexerID == nil || *row.IndexerID != tvAcquisitionIndexer {
 			t.Fatalf("journal or provenance changed: %+v", row)
+		}
+		if slots, err := DownloadItemSlotIDs(ctx, db.Catalog, row.ID); err != nil || len(slots) != 1 || slots[0] != db.first.ID {
+			t.Fatalf("download slots = %v, %v", slots, err)
 		}
 
 		search := db.Catalog.TVSearch.Create().SetID(uuid.NewString()).SetItemSlotID(db.first.ID).SaveX(ctx)
 		if search.State != tvsearch.StateQueued || time.Since(search.CreatedAt) > time.Minute {
 			t.Fatalf("search defaults: %+v", search)
 		}
-		err = db.Catalog.ItemSlot.DeleteOneID(db.first.ID).Exec(ctx)
+		err := db.Catalog.ItemSlot.DeleteOneID(db.first.ID).Exec(ctx)
 		wantRestricted(t, "delete a slot with downloads", err, db.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(db.first.ID)).ExistX(ctx))
 		// Searches are transient and go with their slot.
 		db.Catalog.TVSearch.Create().SetID(uuid.NewString()).SetItemSlotID(db.second.ID).ExecX(ctx)
