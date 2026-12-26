@@ -23,8 +23,8 @@ use crate::{credentials::CredentialStore, profiles::ServerProfile, Error};
 /// The API version this app's bundled UI was built against (API-084).
 pub const APP_API_VERSION: &str = "0.1.0";
 
-const URL_TIMEOUT: Duration = Duration::from_secs(2);
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const URL_TIMEOUT: Duration = Duration::from_secs(2);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_META: usize = 64 * 1024;
 const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 
@@ -38,6 +38,17 @@ pub struct Meta {
     pub min_client_api_version: String,
     #[serde(default)]
     pub setup_complete: bool,
+    #[serde(default)]
+    pub sign_in_methods: Vec<String>,
+    #[serde(default)]
+    pub oidc_providers: Vec<OidcProvider>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OidcProvider {
+    pub slug: String,
+    pub display_name: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -257,7 +268,7 @@ pub fn normalise_url(url: &str) -> Result<String, Error> {
     base_url(url).map(String::from)
 }
 
-fn base_url(url: &str) -> Result<Url, Error> {
+pub(crate) fn base_url(url: &str) -> Result<Url, Error> {
     let mut base = Url::parse(url).map_err(|_| Error::InvalidUrl)?;
     if !matches!(base.scheme(), "http" | "https")
         || base.host().is_none()
@@ -275,7 +286,7 @@ fn base_url(url: &str) -> Result<Url, Error> {
     Ok(base)
 }
 
-async fn fetch_meta(http: &reqwest::Client, base: &Url) -> Result<Meta, Error> {
+pub(crate) async fn fetch_meta(http: &reqwest::Client, base: &Url) -> Result<Meta, Error> {
     let url = base.join("api/v1/meta").map_err(|_| Error::InvalidUrl)?;
     let mut response = http.get(url).send().await.map_err(classify)?;
     if response.status() != reqwest::StatusCode::OK {
@@ -342,7 +353,7 @@ fn semver(value: &str) -> Option<(u64, u64, u64)> {
     ))
 }
 
-fn http_client(cert_fingerprint: Option<&str>) -> Result<reqwest::Client, Error> {
+pub(crate) fn http_client(cert_fingerprint: Option<&str>) -> Result<reqwest::Client, Error> {
     let builder = reqwest::Client::builder()
         .redirect(Policy::none())
         .connect_timeout(URL_TIMEOUT)
@@ -465,6 +476,8 @@ mod tests {
             api_version: api.into(),
             min_client_api_version: min.into(),
             setup_complete: true,
+            sign_in_methods: vec![],
+            oidc_providers: vec![],
         }
     }
 

@@ -243,6 +243,7 @@ dependencies = [
 name = "bonnyread-desktop-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "bonnyread-local-pairing",
  "keyring",
  "rcgen",

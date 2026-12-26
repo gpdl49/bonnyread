@@ -14,6 +14,7 @@ path = "src/bin/firstrun.rs"
 
 [dependencies]
 bonnyread-local-pairing = { path = "../../local-pairing" }
+base64 = "0.22"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "http2"] }
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -22,7 +23,7 @@ webpki-roots = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "time", "fs"] }
+tokio = { version = "1", features = ["macros", "io-util", "net", "process", "rt-multi-thread", "time", "fs"] }
 url = "2"
 uuid = { version = "1", features = ["serde", "v4"] }
 zeroize = "1"

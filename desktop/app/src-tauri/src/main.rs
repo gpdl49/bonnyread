@@ -9,6 +9,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod shell;
+mod signin;
 
 use std::{
     collections::HashMap,
@@ -52,6 +53,8 @@ pub(crate) struct App {
     /// A `bonnyread://pair` link waiting for the user's confirmation. The
     /// secret stays in Rust.
     pending_link: std::sync::Mutex<Option<shell::PairLink>>,
+    /// A native sign-in in progress (API-102).
+    signin: Mutex<Option<signin::Session>>,
 }
 
 impl App {
@@ -85,6 +88,8 @@ impl From<Error> for CommandError {
                 "service-unavailable"
             }
             Error::Service(_) => "service",
+            Error::Refused { .. } => "refused",
+            Error::SignInTimedOut => "signin-timeout",
             _ => "error",
         };
         Self {
@@ -473,6 +478,7 @@ fn main() {
                 next_stream: AtomicU32::new(1),
                 notifier: Default::default(),
                 pending_link: Default::default(),
+                signin: Mutex::new(None),
             });
             WebviewWindowBuilder::new(
                 tauri_app,
@@ -509,6 +515,11 @@ fn main() {
             events_close,
             pending_link,
             confirm_pending_link,
+            signin::signin_probe,
+            signin::signin_password,
+            signin::signin_totp,
+            signin::signin_oidc,
+            signin::signin_cancel,
             shell::stop_service
         ])
         .run(tauri::generate_context!())

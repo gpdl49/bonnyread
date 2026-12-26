@@ -262,12 +262,57 @@ async fn flow(
             step!("second local pairing returned a device credential for the linked Owner");
             check_owner(&again, credentials, &args.username).await?;
             check_events(&again, credentials).await?;
+            check_native_password(args, &again, profiles, credentials).await?;
         }
         Step::Paired(_) => return Err("second pairing returned another server".into()),
         Step::CreateOwner(_) => return Err("the Owner form was offered twice (IAM-002)".into()),
         Step::SignIn(_) => return Err("the linked OS account was asked to sign in".into()),
     }
     Ok(())
+}
+
+/// Native password sign-in over the server's HTTP address (API-102), as
+/// the app's "add server by URL" screen does for an unlinked OS account.
+async fn check_native_password(
+    args: &Args,
+    profile: &bonnyread_desktop_core::ServerProfile,
+    profiles: &ProfileStore,
+    credentials: &dyn CredentialStore,
+) -> Result<(), String> {
+    use bonnyread_desktop_core::{signin, Error, PasswordStep, SignInTarget};
+    let target = SignInTarget::find(
+        &profile.urls,
+        Some(profile.server_id),
+        profile.cert_fingerprint.as_deref(),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    match signin::password(
+        &target,
+        &args.username,
+        "not the password at all",
+        &args.device,
+    )
+    .await
+    {
+        Err(Error::Refused { code, .. }) if code == "invalid_credentials" => {
+            step!("native sign-in with a wrong password is refused")
+        }
+        Err(other) => return Err(format!("wrong password: unexpected error {other:?}")),
+        Ok(_) => return Err("a wrong password signed in".into()),
+    }
+    let credential = match signin::password(&target, &args.username, &args.password, &args.device)
+        .await
+        .map_err(|e| e.to_string())?
+    {
+        PasswordStep::Device(credential) => credential,
+        PasswordStep::Totp { .. } => return Err("the Owner was asked for TOTP".into()),
+    };
+    let saved = target
+        .save(profiles, credentials, &credential)
+        .map_err(|e| e.to_string())?;
+    step!("native password sign-in returned a device credential");
+    check_owner(&saved, credentials, &args.username).await
 }
 
 /// Opens the event stream with the device bearer (API-067) and waits for
