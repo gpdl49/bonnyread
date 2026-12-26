@@ -44,6 +44,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/evaluationsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/exclusion"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/follow"
 	"github.com/gpdl49/bonnyread/internal/store/ent/forwardauthsettings"
@@ -53,11 +54,14 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
+	"github.com/gpdl49/bonnyread/internal/store/ent/importlist"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/intentscope"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircchannel"
 	"github.com/gpdl49/bonnyread/internal/store/ent/ircnetwork"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
@@ -195,6 +199,8 @@ type Client struct {
 	EvaluationSettings *EvaluationSettingsClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
+	// Exclusion is the client for interacting with the Exclusion builders.
+	Exclusion *ExclusionClient
 	// ExternalID is the client for interacting with the ExternalID builders.
 	ExternalID *ExternalIDClient
 	// Follow is the client for interacting with the Follow builders.
@@ -213,6 +219,8 @@ type Client struct {
 	Identity *IdentityClient
 	// IdentitySettings is the client for interacting with the IdentitySettings builders.
 	IdentitySettings *IdentitySettingsClient
+	// ImportList is the client for interacting with the ImportList builders.
+	ImportList *ImportListClient
 	// Indexer is the client for interacting with the Indexer builders.
 	Indexer *IndexerClient
 	// IndexerDiscoveredRelease is the client for interacting with the IndexerDiscoveredRelease builders.
@@ -223,6 +231,10 @@ type Client struct {
 	IndexerSession *IndexerSessionClient
 	// IndexerState is the client for interacting with the IndexerState builders.
 	IndexerState *IndexerStateClient
+	// Intent is the client for interacting with the Intent builders.
+	Intent *IntentClient
+	// IntentScope is the client for interacting with the IntentScope builders.
+	IntentScope *IntentScopeClient
 	// IrcChannel is the client for interacting with the IrcChannel builders.
 	IrcChannel *IrcChannelClient
 	// IrcNetwork is the client for interacting with the IrcNetwork builders.
@@ -406,6 +418,7 @@ func (c *Client) init() {
 	c.EpisodeInfo = NewEpisodeInfoClient(c.config)
 	c.EvaluationSettings = NewEvaluationSettingsClient(c.config)
 	c.Event = NewEventClient(c.config)
+	c.Exclusion = NewExclusionClient(c.config)
 	c.ExternalID = NewExternalIDClient(c.config)
 	c.Follow = NewFollowClient(c.config)
 	c.ForwardAuthSettings = NewForwardAuthSettingsClient(c.config)
@@ -415,11 +428,14 @@ func (c *Client) init() {
 	c.HealthIssue = NewHealthIssueClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.IdentitySettings = NewIdentitySettingsClient(c.config)
+	c.ImportList = NewImportListClient(c.config)
 	c.Indexer = NewIndexerClient(c.config)
 	c.IndexerDiscoveredRelease = NewIndexerDiscoveredReleaseClient(c.config)
 	c.IndexerSearch = NewIndexerSearchClient(c.config)
 	c.IndexerSession = NewIndexerSessionClient(c.config)
 	c.IndexerState = NewIndexerStateClient(c.config)
+	c.Intent = NewIntentClient(c.config)
+	c.IntentScope = NewIntentScopeClient(c.config)
 	c.IrcChannel = NewIrcChannelClient(c.config)
 	c.IrcNetwork = NewIrcNetworkClient(c.config)
 	c.Item = NewItemClient(c.config)
@@ -612,6 +628,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
 		EvaluationSettings:       NewEvaluationSettingsClient(cfg),
 		Event:                    NewEventClient(cfg),
+		Exclusion:                NewExclusionClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
 		Follow:                   NewFollowClient(cfg),
 		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
@@ -621,11 +638,14 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		HealthIssue:              NewHealthIssueClient(cfg),
 		Identity:                 NewIdentityClient(cfg),
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
+		ImportList:               NewImportListClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
 		IndexerSearch:            NewIndexerSearchClient(cfg),
 		IndexerSession:           NewIndexerSessionClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
+		Intent:                   NewIntentClient(cfg),
+		IntentScope:              NewIntentScopeClient(cfg),
 		IrcChannel:               NewIrcChannelClient(cfg),
 		IrcNetwork:               NewIrcNetworkClient(cfg),
 		Item:                     NewItemClient(cfg),
@@ -745,6 +765,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		EpisodeInfo:              NewEpisodeInfoClient(cfg),
 		EvaluationSettings:       NewEvaluationSettingsClient(cfg),
 		Event:                    NewEventClient(cfg),
+		Exclusion:                NewExclusionClient(cfg),
 		ExternalID:               NewExternalIDClient(cfg),
 		Follow:                   NewFollowClient(cfg),
 		ForwardAuthSettings:      NewForwardAuthSettingsClient(cfg),
@@ -754,11 +775,14 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		HealthIssue:              NewHealthIssueClient(cfg),
 		Identity:                 NewIdentityClient(cfg),
 		IdentitySettings:         NewIdentitySettingsClient(cfg),
+		ImportList:               NewImportListClient(cfg),
 		Indexer:                  NewIndexerClient(cfg),
 		IndexerDiscoveredRelease: NewIndexerDiscoveredReleaseClient(cfg),
 		IndexerSearch:            NewIndexerSearchClient(cfg),
 		IndexerSession:           NewIndexerSessionClient(cfg),
 		IndexerState:             NewIndexerStateClient(cfg),
+		Intent:                   NewIntentClient(cfg),
+		IntentScope:              NewIntentScopeClient(cfg),
 		IrcChannel:               NewIrcChannelClient(cfg),
 		IrcNetwork:               NewIrcNetworkClient(cfg),
 		Item:                     NewItemClient(cfg),
@@ -866,25 +890,25 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.DownloadTarget,
 		c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
-		c.Event, c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
-		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession,
-		c.IndexerState, c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease,
-		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
-		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MediaServer,
-		c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.Event, c.Exclusion, c.ExternalID, c.Follow, c.ForwardAuthSettings,
+		c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity,
+		c.IdentitySettings, c.ImportList, c.Indexer, c.IndexerDiscoveredRelease,
+		c.IndexerSearch, c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope,
+		c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaServer, c.MetadataDoc,
+		c.MetadataRefresh, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
+		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
+		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -900,25 +924,25 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.DownloadPathMapping, c.DownloadTarget,
 		c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo, c.EvaluationSettings,
-		c.Event, c.ExternalID, c.Follow, c.ForwardAuthSettings, c.GrabDecision,
-		c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity, c.IdentitySettings,
-		c.Indexer, c.IndexerDiscoveredRelease, c.IndexerSearch, c.IndexerSession,
-		c.IndexerState, c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease,
-		c.LeaseMember, c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan,
-		c.LocalOSIdentity, c.LoginChallenge, c.LoginThrottle, c.MediaServer,
-		c.MetadataDoc, c.MetadataRefresh, c.NamingScheme, c.Node,
-		c.NotificationDelivery, c.NotificationJobFailure, c.NotificationSubscription,
-		c.NotificationTarget, c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob,
-		c.PcdDatabase, c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile,
-		c.PendingGrab, c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.RateLimitKey, c.RateLimitUsage,
-		c.ReleaseDecision, c.RequestChild, c.RequestQuota, c.RoleAssignment,
-		c.RootFolder, c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo,
-		c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVDownload, c.TVPackGrab,
-		c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot,
-		c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile,
-		c.User, c.UserRequest, c.WatcherNode,
+		c.Event, c.Exclusion, c.ExternalID, c.Follow, c.ForwardAuthSettings,
+		c.GrabDecision, c.GrabSlot, c.GroupMappingRule, c.HealthIssue, c.Identity,
+		c.IdentitySettings, c.ImportList, c.Indexer, c.IndexerDiscoveredRelease,
+		c.IndexerSearch, c.IndexerSession, c.IndexerState, c.Intent, c.IntentScope,
+		c.IrcChannel, c.IrcNetwork, c.Item, c.ItemSlot, c.Lease, c.LeaseMember,
+		c.LibraryGroup, c.LibraryGroupMember, c.LibraryScan, c.LocalOSIdentity,
+		c.LoginChallenge, c.LoginThrottle, c.MediaServer, c.MetadataDoc,
+		c.MetadataRefresh, c.NamingScheme, c.Node, c.NotificationDelivery,
+		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
+		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
+		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProfileScore, c.QualityProfile,
+		c.QualitySize, c.RateLimitKey, c.RateLimitUsage, c.ReleaseDecision,
+		c.RequestChild, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.Schedule, c.Search, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVDownload, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement,
+		c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode,
+		c.TotpSecret, c.Track, c.UnmappedFile, c.User, c.UserRequest, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -983,6 +1007,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.EvaluationSettings.mutate(ctx, m)
 	case *EventMutation:
 		return c.Event.mutate(ctx, m)
+	case *ExclusionMutation:
+		return c.Exclusion.mutate(ctx, m)
 	case *ExternalIDMutation:
 		return c.ExternalID.mutate(ctx, m)
 	case *FollowMutation:
@@ -1001,6 +1027,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Identity.mutate(ctx, m)
 	case *IdentitySettingsMutation:
 		return c.IdentitySettings.mutate(ctx, m)
+	case *ImportListMutation:
+		return c.ImportList.mutate(ctx, m)
 	case *IndexerMutation:
 		return c.Indexer.mutate(ctx, m)
 	case *IndexerDiscoveredReleaseMutation:
@@ -1011,6 +1039,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IndexerSession.mutate(ctx, m)
 	case *IndexerStateMutation:
 		return c.IndexerState.mutate(ctx, m)
+	case *IntentMutation:
+		return c.Intent.mutate(ctx, m)
+	case *IntentScopeMutation:
+		return c.IntentScope.mutate(ctx, m)
 	case *IrcChannelMutation:
 		return c.IrcChannel.mutate(ctx, m)
 	case *IrcNetworkMutation:
@@ -5332,6 +5364,187 @@ func (c *EventClient) mutate(ctx context.Context, m *EventMutation) (Value, erro
 	}
 }
 
+// ExclusionClient is a client for the Exclusion schema.
+type ExclusionClient struct {
+	config
+}
+
+// NewExclusionClient returns a client for the Exclusion from the given config.
+func NewExclusionClient(c config) *ExclusionClient {
+	return &ExclusionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `exclusion.Hooks(f(g(h())))`.
+func (c *ExclusionClient) Use(hooks ...Hook) {
+	c.hooks.Exclusion = append(c.hooks.Exclusion, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `exclusion.Intercept(f(g(h())))`.
+func (c *ExclusionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Exclusion = append(c.inters.Exclusion, interceptors...)
+}
+
+// Create returns a builder for creating a Exclusion entity.
+func (c *ExclusionClient) Create() *ExclusionCreate {
+	mutation := newExclusionMutation(c.config, OpCreate)
+	return &ExclusionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Exclusion entities.
+func (c *ExclusionClient) CreateBulk(builders ...*ExclusionCreate) *ExclusionCreateBulk {
+	return &ExclusionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ExclusionClient) MapCreateBulk(slice any, setFunc func(*ExclusionCreate, int)) *ExclusionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ExclusionCreateBulk{err: fmt.Errorf("calling to ExclusionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ExclusionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ExclusionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Exclusion.
+func (c *ExclusionClient) Update() *ExclusionUpdate {
+	mutation := newExclusionMutation(c.config, OpUpdate)
+	return &ExclusionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ExclusionClient) UpdateOne(_m *Exclusion) *ExclusionUpdateOne {
+	mutation := newExclusionMutation(c.config, OpUpdateOne, withExclusion(_m))
+	return &ExclusionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ExclusionClient) UpdateOneID(id int64) *ExclusionUpdateOne {
+	mutation := newExclusionMutation(c.config, OpUpdateOne, withExclusionID(id))
+	return &ExclusionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Exclusion.
+func (c *ExclusionClient) Delete() *ExclusionDelete {
+	mutation := newExclusionMutation(c.config, OpDelete)
+	return &ExclusionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ExclusionClient) DeleteOne(_m *Exclusion) *ExclusionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ExclusionClient) DeleteOneID(id int64) *ExclusionDeleteOne {
+	builder := c.Delete().Where(exclusion.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ExclusionDeleteOne{builder}
+}
+
+// Query returns a query builder for Exclusion.
+func (c *ExclusionClient) Query() *ExclusionQuery {
+	return &ExclusionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeExclusion},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Exclusion entity by its id.
+func (c *ExclusionClient) Get(ctx context.Context, id int64) (*Exclusion, error) {
+	return c.Query().Where(exclusion.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ExclusionClient) GetX(ctx context.Context, id int64) *Exclusion {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a Exclusion.
+func (c *ExclusionClient) QueryEntity(_m *Exclusion) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(exclusion.Table, exclusion.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, exclusion.EntityTable, exclusion.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a Exclusion.
+func (c *ExclusionClient) QueryItem(_m *Exclusion) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(exclusion.Table, exclusion.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, exclusion.ItemTable, exclusion.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCreator queries the creator edge of a Exclusion.
+func (c *ExclusionClient) QueryCreator(_m *Exclusion) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(exclusion.Table, exclusion.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, exclusion.CreatorTable, exclusion.CreatorColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ExclusionClient) Hooks() []Hook {
+	return c.hooks.Exclusion
+}
+
+// Interceptors returns the client interceptors.
+func (c *ExclusionClient) Interceptors() []Interceptor {
+	return c.inters.Exclusion
+}
+
+func (c *ExclusionClient) mutate(ctx context.Context, m *ExclusionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ExclusionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ExclusionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ExclusionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ExclusionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Exclusion mutation op: %q", m.Op())
+	}
+}
+
 // ExternalIDClient is a client for the ExternalID schema.
 type ExternalIDClient struct {
 	config
@@ -6625,6 +6838,155 @@ func (c *IdentitySettingsClient) mutate(ctx context.Context, m *IdentitySettings
 	}
 }
 
+// ImportListClient is a client for the ImportList schema.
+type ImportListClient struct {
+	config
+}
+
+// NewImportListClient returns a client for the ImportList from the given config.
+func NewImportListClient(c config) *ImportListClient {
+	return &ImportListClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `importlist.Hooks(f(g(h())))`.
+func (c *ImportListClient) Use(hooks ...Hook) {
+	c.hooks.ImportList = append(c.hooks.ImportList, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `importlist.Intercept(f(g(h())))`.
+func (c *ImportListClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ImportList = append(c.inters.ImportList, interceptors...)
+}
+
+// Create returns a builder for creating a ImportList entity.
+func (c *ImportListClient) Create() *ImportListCreate {
+	mutation := newImportListMutation(c.config, OpCreate)
+	return &ImportListCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ImportList entities.
+func (c *ImportListClient) CreateBulk(builders ...*ImportListCreate) *ImportListCreateBulk {
+	return &ImportListCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ImportListClient) MapCreateBulk(slice any, setFunc func(*ImportListCreate, int)) *ImportListCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ImportListCreateBulk{err: fmt.Errorf("calling to ImportListClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ImportListCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ImportListCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ImportList.
+func (c *ImportListClient) Update() *ImportListUpdate {
+	mutation := newImportListMutation(c.config, OpUpdate)
+	return &ImportListUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ImportListClient) UpdateOne(_m *ImportList) *ImportListUpdateOne {
+	mutation := newImportListMutation(c.config, OpUpdateOne, withImportList(_m))
+	return &ImportListUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ImportListClient) UpdateOneID(id int64) *ImportListUpdateOne {
+	mutation := newImportListMutation(c.config, OpUpdateOne, withImportListID(id))
+	return &ImportListUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ImportList.
+func (c *ImportListClient) Delete() *ImportListDelete {
+	mutation := newImportListMutation(c.config, OpDelete)
+	return &ImportListDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ImportListClient) DeleteOne(_m *ImportList) *ImportListDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ImportListClient) DeleteOneID(id int64) *ImportListDeleteOne {
+	builder := c.Delete().Where(importlist.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ImportListDeleteOne{builder}
+}
+
+// Query returns a query builder for ImportList.
+func (c *ImportListClient) Query() *ImportListQuery {
+	return &ImportListQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeImportList},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ImportList entity by its id.
+func (c *ImportListClient) Get(ctx context.Context, id int64) (*ImportList, error) {
+	return c.Query().Where(importlist.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ImportListClient) GetX(ctx context.Context, id int64) *ImportList {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryOwner queries the owner edge of a ImportList.
+func (c *ImportListClient) QueryOwner(_m *ImportList) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(importlist.Table, importlist.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, importlist.OwnerTable, importlist.OwnerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ImportListClient) Hooks() []Hook {
+	return c.hooks.ImportList
+}
+
+// Interceptors returns the client interceptors.
+func (c *ImportListClient) Interceptors() []Interceptor {
+	return c.inters.ImportList
+}
+
+func (c *ImportListClient) mutate(ctx context.Context, m *ImportListMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ImportListCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ImportListUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ImportListUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ImportListDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ImportList mutation op: %q", m.Op())
+	}
+}
+
 // IndexerClient is a client for the Indexer schema.
 type IndexerClient struct {
 	config
@@ -7399,6 +7761,448 @@ func (c *IndexerStateClient) mutate(ctx context.Context, m *IndexerStateMutation
 		return (&IndexerStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown IndexerState mutation op: %q", m.Op())
+	}
+}
+
+// IntentClient is a client for the Intent schema.
+type IntentClient struct {
+	config
+}
+
+// NewIntentClient returns a client for the Intent from the given config.
+func NewIntentClient(c config) *IntentClient {
+	return &IntentClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `intent.Hooks(f(g(h())))`.
+func (c *IntentClient) Use(hooks ...Hook) {
+	c.hooks.Intent = append(c.hooks.Intent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `intent.Intercept(f(g(h())))`.
+func (c *IntentClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Intent = append(c.inters.Intent, interceptors...)
+}
+
+// Create returns a builder for creating a Intent entity.
+func (c *IntentClient) Create() *IntentCreate {
+	mutation := newIntentMutation(c.config, OpCreate)
+	return &IntentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Intent entities.
+func (c *IntentClient) CreateBulk(builders ...*IntentCreate) *IntentCreateBulk {
+	return &IntentCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IntentClient) MapCreateBulk(slice any, setFunc func(*IntentCreate, int)) *IntentCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IntentCreateBulk{err: fmt.Errorf("calling to IntentClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IntentCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IntentCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Intent.
+func (c *IntentClient) Update() *IntentUpdate {
+	mutation := newIntentMutation(c.config, OpUpdate)
+	return &IntentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IntentClient) UpdateOne(_m *Intent) *IntentUpdateOne {
+	mutation := newIntentMutation(c.config, OpUpdateOne, withIntent(_m))
+	return &IntentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IntentClient) UpdateOneID(id int64) *IntentUpdateOne {
+	mutation := newIntentMutation(c.config, OpUpdateOne, withIntentID(id))
+	return &IntentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Intent.
+func (c *IntentClient) Delete() *IntentDelete {
+	mutation := newIntentMutation(c.config, OpDelete)
+	return &IntentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IntentClient) DeleteOne(_m *Intent) *IntentDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IntentClient) DeleteOneID(id int64) *IntentDeleteOne {
+	builder := c.Delete().Where(intent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IntentDeleteOne{builder}
+}
+
+// Query returns a query builder for Intent.
+func (c *IntentClient) Query() *IntentQuery {
+	return &IntentQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIntent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Intent entity by its id.
+func (c *IntentClient) Get(ctx context.Context, id int64) (*Intent, error) {
+	return c.Query().Where(intent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IntentClient) GetX(ctx context.Context, id int64) *Intent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTargetEntity queries the target_entity edge of a Intent.
+func (c *IntentClient) QueryTargetEntity(_m *Intent) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.TargetEntityTable, intent.TargetEntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTargetItem queries the target_item edge of a Intent.
+func (c *IntentClient) QueryTargetItem(_m *Intent) *ItemQuery {
+	query := (&ItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(item.Table, item.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.TargetItemTable, intent.TargetItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySlotDefinition queries the slot_definition edge of a Intent.
+func (c *IntentClient) QuerySlotDefinition(_m *Intent) *SlotDefinitionQuery {
+	query := (&SlotDefinitionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(slotdefinition.Table, slotdefinition.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.SlotDefinitionTable, intent.SlotDefinitionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTitle queries the title edge of a Intent.
+func (c *IntentClient) QueryTitle(_m *Intent) *TitleQuery {
+	query := (&TitleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(title.Table, title.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.TitleTable, intent.TitleColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRequester queries the requester edge of a Intent.
+func (c *IntentClient) QueryRequester(_m *Intent) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.RequesterTable, intent.RequesterColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDecider queries the decider edge of a Intent.
+func (c *IntentClient) QueryDecider(_m *Intent) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.DeciderTable, intent.DeciderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryImportList queries the import_list edge of a Intent.
+func (c *IntentClient) QueryImportList(_m *Intent) *ImportListQuery {
+	query := (&ImportListClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(importlist.Table, importlist.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.ImportListTable, intent.ImportListColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFollow queries the follow edge of a Intent.
+func (c *IntentClient) QueryFollow(_m *Intent) *FollowQuery {
+	query := (&FollowClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(follow.Table, follow.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intent.FollowTable, intent.FollowColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryScope queries the scope edge of a Intent.
+func (c *IntentClient) QueryScope(_m *Intent) *IntentScopeQuery {
+	query := (&IntentScopeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intent.Table, intent.FieldID, id),
+			sqlgraph.To(intentscope.Table, intentscope.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, true, intent.ScopeTable, intent.ScopeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IntentClient) Hooks() []Hook {
+	return c.hooks.Intent
+}
+
+// Interceptors returns the client interceptors.
+func (c *IntentClient) Interceptors() []Interceptor {
+	return c.inters.Intent
+}
+
+func (c *IntentClient) mutate(ctx context.Context, m *IntentMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IntentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IntentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IntentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IntentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Intent mutation op: %q", m.Op())
+	}
+}
+
+// IntentScopeClient is a client for the IntentScope schema.
+type IntentScopeClient struct {
+	config
+}
+
+// NewIntentScopeClient returns a client for the IntentScope from the given config.
+func NewIntentScopeClient(c config) *IntentScopeClient {
+	return &IntentScopeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `intentscope.Hooks(f(g(h())))`.
+func (c *IntentScopeClient) Use(hooks ...Hook) {
+	c.hooks.IntentScope = append(c.hooks.IntentScope, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `intentscope.Intercept(f(g(h())))`.
+func (c *IntentScopeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IntentScope = append(c.inters.IntentScope, interceptors...)
+}
+
+// Create returns a builder for creating a IntentScope entity.
+func (c *IntentScopeClient) Create() *IntentScopeCreate {
+	mutation := newIntentScopeMutation(c.config, OpCreate)
+	return &IntentScopeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IntentScope entities.
+func (c *IntentScopeClient) CreateBulk(builders ...*IntentScopeCreate) *IntentScopeCreateBulk {
+	return &IntentScopeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IntentScopeClient) MapCreateBulk(slice any, setFunc func(*IntentScopeCreate, int)) *IntentScopeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IntentScopeCreateBulk{err: fmt.Errorf("calling to IntentScopeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IntentScopeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IntentScopeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IntentScope.
+func (c *IntentScopeClient) Update() *IntentScopeUpdate {
+	mutation := newIntentScopeMutation(c.config, OpUpdate)
+	return &IntentScopeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IntentScopeClient) UpdateOne(_m *IntentScope) *IntentScopeUpdateOne {
+	mutation := newIntentScopeMutation(c.config, OpUpdateOne, withIntentScope(_m))
+	return &IntentScopeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IntentScopeClient) UpdateOneID(id int64) *IntentScopeUpdateOne {
+	mutation := newIntentScopeMutation(c.config, OpUpdateOne, withIntentScopeID(id))
+	return &IntentScopeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IntentScope.
+func (c *IntentScopeClient) Delete() *IntentScopeDelete {
+	mutation := newIntentScopeMutation(c.config, OpDelete)
+	return &IntentScopeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IntentScopeClient) DeleteOne(_m *IntentScope) *IntentScopeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IntentScopeClient) DeleteOneID(id int64) *IntentScopeDeleteOne {
+	builder := c.Delete().Where(intentscope.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IntentScopeDeleteOne{builder}
+}
+
+// Query returns a query builder for IntentScope.
+func (c *IntentScopeClient) Query() *IntentScopeQuery {
+	return &IntentScopeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIntentScope},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IntentScope entity by its id.
+func (c *IntentScopeClient) Get(ctx context.Context, id int64) (*IntentScope, error) {
+	return c.Query().Where(intentscope.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IntentScopeClient) GetX(ctx context.Context, id int64) *IntentScope {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryIntent queries the intent edge of a IntentScope.
+func (c *IntentScopeClient) QueryIntent(_m *IntentScope) *IntentQuery {
+	query := (&IntentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intentscope.Table, intentscope.FieldID, id),
+			sqlgraph.To(intent.Table, intent.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intentscope.IntentTable, intentscope.IntentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEntity queries the entity edge of a IntentScope.
+func (c *IntentScopeClient) QueryEntity(_m *IntentScope) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(intentscope.Table, intentscope.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, intentscope.EntityTable, intentscope.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *IntentScopeClient) Hooks() []Hook {
+	return c.hooks.IntentScope
+}
+
+// Interceptors returns the client interceptors.
+func (c *IntentScopeClient) Interceptors() []Interceptor {
+	return c.inters.IntentScope
+}
+
+func (c *IntentScopeClient) mutate(ctx context.Context, m *IntentScopeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IntentScopeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IntentScopeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IntentScopeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IntentScopeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IntentScope mutation op: %q", m.Op())
 	}
 }
 
@@ -17994,22 +18798,23 @@ type (
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
 		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
-		Event, ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
-		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState,
-		IrcChannel, IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
-		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
-		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
-		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
-		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
-		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Hook
+		Event, Exclusion, ExternalID, Follow, ForwardAuthSettings, GrabDecision,
+		GrabSlot, GroupMappingRule, HealthIssue, Identity, IdentitySettings,
+		ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch, IndexerSession,
+		IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork, Item, ItemSlot,
+		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
+		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
+		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
+		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AuditEvent, BackupSettings, BlackholeState, Blocklist,
@@ -18017,22 +18822,23 @@ type (
 		CustomFormat, CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet,
 		DelayProfile, DelaySlot, DeviceCredential, Download, DownloadPathMapping,
 		DownloadTarget, Edition, EgressProxy, Entity, EpisodeInfo, EvaluationSettings,
-		Event, ExternalID, Follow, ForwardAuthSettings, GrabDecision, GrabSlot,
-		GroupMappingRule, HealthIssue, Identity, IdentitySettings, Indexer,
-		IndexerDiscoveredRelease, IndexerSearch, IndexerSession, IndexerState,
-		IrcChannel, IrcNetwork, Item, ItemSlot, Lease, LeaseMember, LibraryGroup,
-		LibraryGroupMember, LibraryScan, LocalOSIdentity, LoginChallenge,
-		LoginThrottle, MediaServer, MetadataDoc, MetadataRefresh, NamingScheme, Node,
-		NotificationDelivery, NotificationJobFailure, NotificationSubscription,
-		NotificationTarget, OIDCProvider, Operation, PairingSecret, PcdBlob,
-		PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab,
-		Plugin, PluginKV, PluginTrustKey, ProfileScore, QualityProfile, QualitySize,
-		RateLimitKey, RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota,
-		RoleAssignment, RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo,
-		Server, Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch,
-		Title, TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track,
-		UnmappedFile, User, UserRequest, WatcherNode []ent.Interceptor
+		Event, Exclusion, ExternalID, Follow, ForwardAuthSettings, GrabDecision,
+		GrabSlot, GroupMappingRule, HealthIssue, Identity, IdentitySettings,
+		ImportList, Indexer, IndexerDiscoveredRelease, IndexerSearch, IndexerSession,
+		IndexerState, Intent, IntentScope, IrcChannel, IrcNetwork, Item, ItemSlot,
+		Lease, LeaseMember, LibraryGroup, LibraryGroupMember, LibraryScan,
+		LocalOSIdentity, LoginChallenge, LoginThrottle, MediaServer, MetadataDoc,
+		MetadataRefresh, NamingScheme, Node, NotificationDelivery,
+		NotificationJobFailure, NotificationSubscription, NotificationTarget,
+		OIDCProvider, Operation, PairingSecret, PcdBlob, PcdDatabase, PcdEntity,
+		PcdEvent, PcdPatch, PcdPull, PcdTreeFile, PendingGrab, Plugin, PluginKV,
+		PluginTrustKey, ProfileScore, QualityProfile, QualitySize, RateLimitKey,
+		RateLimitUsage, ReleaseDecision, RequestChild, RequestQuota, RoleAssignment,
+		RootFolder, RootFolderBootstrap, Schedule, Search, SeriesInfo, Server, Session,
+		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
+		TVDownload, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, UserRequest, WatcherNode []ent.Interceptor
 	}
 )
 

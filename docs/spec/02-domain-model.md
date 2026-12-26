@@ -258,6 +258,8 @@ _Source: design/library.md §3.7; O15._
 
 **DOM-072** (MUST) TV requests arriving with a TMDb TV id **MUST** be resolved to a TVDB-keyed series before fulfilment (`08-metadata.md` resolution). An unresolved mapping **MUST** keep the intent `pending` and block auto-approval. _Source: A17; design/metadata-and-subtitles.md §A15._
 
+_Status (2026-12-26):_ the `intents` table (`internal/store/ent/schema/intent.go`, with `intent_scope_entities`) and the domain rules in `internal/library` are implemented; migration `20261228110000` backfills an approved Intent for every existing Title and TitleSlot (`disk_import` for adopted movies, otherwise `manual`), and `Store.TitlesWithoutActiveIntent` is the DOM-052 filter. Deviation pending a fold: `user_request` Intents stay in `user_requests` (the request API, quotas and fulfilment are built on it), and a CHECK keeps that origin out of `intents`; DOM-052 and the "no active intent" filter count both tables, matching a request to a Title by its target, season or episode. Intent tags are labels in `overrides.tags` until a Tag table exists (DOM-101).
+
 ### 2.10 Follows
 
 **DOM-073** (MUST) A `Follow` **MUST** be unique per `(entity, slot_definition)` and **MUST** hold: `add` (`none`, `all`, `released`, `profile` + metadata profile), `monitor` (`none`, `all`, `from_date` + `from_date`), `after_date`, `gate_action` (`skip`, `add_unmonitored`) + `gate_tag`, `item_kinds`, `search_on_add`, defaults for Titles it creates (quality profile, root folder, naming scheme), and tags. _Source: D10; design/library.md §3.2._

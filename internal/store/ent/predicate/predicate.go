@@ -90,6 +90,9 @@ type EvaluationSettings func(*sql.Selector)
 // Event is the predicate function for event builders.
 type Event func(*sql.Selector)
 
+// Exclusion is the predicate function for exclusion builders.
+type Exclusion func(*sql.Selector)
+
 // ExternalID is the predicate function for externalid builders.
 type ExternalID func(*sql.Selector)
 
@@ -117,6 +120,9 @@ type Identity func(*sql.Selector)
 // IdentitySettings is the predicate function for identitysettings builders.
 type IdentitySettings func(*sql.Selector)
 
+// ImportList is the predicate function for importlist builders.
+type ImportList func(*sql.Selector)
+
 // Indexer is the predicate function for indexer builders.
 type Indexer func(*sql.Selector)
 
@@ -131,6 +137,12 @@ type IndexerSession func(*sql.Selector)
 
 // IndexerState is the predicate function for indexerstate builders.
 type IndexerState func(*sql.Selector)
+
+// Intent is the predicate function for intent builders.
+type Intent func(*sql.Selector)
+
+// IntentScope is the predicate function for intentscope builders.
+type IntentScope func(*sql.Selector)
 
 // IrcChannel is the predicate function for ircchannel builders.
 type IrcChannel func(*sql.Selector)

@@ -1028,6 +1028,73 @@ var (
 			},
 		},
 	}
+	// ExclusionsColumns holds the columns for the "exclusions" table.
+	ExclusionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "provider", Type: field.TypeString, Nullable: true},
+		{Name: "namespace", Type: field.TypeString, Nullable: true},
+		{Name: "value", Type: field.TypeString, Nullable: true},
+		{Name: "applies_to", Type: field.TypeEnum, Enums: []string{"auto_adds", "user_requests", "both"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"manual", "removed_with_exclusion", "keyword_rule"}},
+		{Name: "note", Type: field.TypeString, Nullable: true, Size: 1024},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "created_by", Type: field.TypeString, Nullable: true},
+	}
+	// ExclusionsTable holds the schema information for the "exclusions" table.
+	ExclusionsTable = &schema.Table{
+		Name:       "exclusions",
+		Columns:    ExclusionsColumns,
+		PrimaryKey: []*schema.Column{ExclusionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "exclusions_entities_entity",
+				Columns:    []*schema.Column{ExclusionsColumns[9]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "exclusions_items_item",
+				Columns:    []*schema.Column{ExclusionsColumns[10]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "exclusions_users_creator",
+				Columns:    []*schema.Column{ExclusionsColumns[11]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "exclusion_provider_namespace_value",
+				Unique:  true,
+				Columns: []*schema.Column{ExclusionsColumns[3], ExclusionsColumns[4], ExclusionsColumns[5]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "value IS NOT NULL",
+				},
+			},
+			{
+				Name:    "exclusion_entity_id",
+				Unique:  true,
+				Columns: []*schema.Column{ExclusionsColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "entity_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "exclusion_item_id",
+				Unique:  true,
+				Columns: []*schema.Column{ExclusionsColumns[10]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "item_id IS NOT NULL",
+				},
+			},
+		},
+	}
 	// ExternalIdsColumns holds the columns for the "external_ids" table.
 	ExternalIdsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -1337,6 +1404,44 @@ var (
 		Columns:    IdentitySettingsColumns,
 		PrimaryKey: []*schema.Column{IdentitySettingsColumns[0]},
 	}
+	// ImportListsColumns holds the columns for the "import_lists" table.
+	ImportListsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "name", Type: field.TypeString, Unique: true, Size: 128},
+		{Name: "provider", Type: field.TypeString},
+		{Name: "media_kind", Type: field.TypeEnum, Enums: []string{"tv", "movie", "music", "book", "adult", "comic"}},
+		{Name: "settings", Type: field.TypeJSON, Nullable: true},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "sync_interval_s", Type: field.TypeInt, Default: 86400},
+		{Name: "slot_templates", Type: field.TypeJSON},
+		{Name: "preset", Type: field.TypeEnum, Enums: []string{"all", "future", "missing", "existing", "first_group", "last_group", "pilot", "recent", "none", "skip"}, Default: "all"},
+		{Name: "search_on_fulfil", Type: field.TypeBool, Default: false},
+		{Name: "follow_policy", Type: field.TypeJSON, Nullable: true},
+		{Name: "approval", Type: field.TypeEnum, Enums: []string{"auto", "manual"}, Default: "auto"},
+		{Name: "retraction", Type: field.TypeEnum, Enums: []string{"none", "log", "unmonitor", "remove_keep_files", "remove_delete_files"}, Default: "none"},
+		{Name: "tags", Type: field.TypeJSON, Nullable: true},
+		{Name: "last_fetch_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_fetch_ok", Type: field.TypeBool, Default: false},
+		{Name: "last_fetch_error", Type: field.TypeString, Nullable: true},
+		{Name: "last_fetch_entries", Type: field.TypeInt, Default: 0},
+		{Name: "owner_id", Type: field.TypeString, Nullable: true},
+	}
+	// ImportListsTable holds the schema information for the "import_lists" table.
+	ImportListsTable = &schema.Table{
+		Name:       "import_lists",
+		Columns:    ImportListsColumns,
+		PrimaryKey: []*schema.Column{ImportListsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "import_lists_users_owner",
+				Columns:    []*schema.Column{ImportListsColumns[20]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// IndexersColumns holds the columns for the "indexers" table.
 	IndexersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1492,6 +1597,149 @@ var (
 				Columns:    []*schema.Column{IndexerStatesColumns[10]},
 				RefColumns: []*schema.Column{IndexersColumns[0]},
 				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// IntentsColumns holds the columns for the "intents" table.
+	IntentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "origin", Type: field.TypeEnum, Enums: []string{"manual", "user_request", "import_list", "watchlist", "follow", "disk_import"}},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "approved", "declined", "withdrawn"}},
+		{Name: "target_key", Type: field.TypeString},
+		{Name: "preset", Type: field.TypeEnum, Nullable: true, Enums: []string{"all", "future", "missing", "existing", "first_group", "last_group", "pilot", "recent", "none", "skip"}},
+		{Name: "include_specials", Type: field.TypeBool, Default: false},
+		{Name: "overrides", Type: field.TypeJSON, Nullable: true},
+		{Name: "search_on_fulfil", Type: field.TypeBool, Default: false},
+		{Name: "ignore_quota", Type: field.TypeBool, Default: false},
+		{Name: "is_auto", Type: field.TypeBool, Default: false},
+		{Name: "quota_units", Type: field.TypeInt, Default: 0},
+		{Name: "list_entry_ref", Type: field.TypeString, Nullable: true},
+		{Name: "decline_reason", Type: field.TypeString, Nullable: true},
+		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
+		{Name: "withdrawn_at", Type: field.TypeTime, Nullable: true},
+		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "entity_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "slot_definition_id", Type: field.TypeString},
+		{Name: "title_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "requested_by", Type: field.TypeString, Nullable: true},
+		{Name: "decided_by", Type: field.TypeString, Nullable: true},
+		{Name: "import_list_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "follow_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// IntentsTable holds the schema information for the "intents" table.
+	IntentsTable = &schema.Table{
+		Name:       "intents",
+		Columns:    IntentsColumns,
+		PrimaryKey: []*schema.Column{IntentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "intents_entities_target_entity",
+				Columns:    []*schema.Column{IntentsColumns[18]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "intents_items_target_item",
+				Columns:    []*schema.Column{IntentsColumns[19]},
+				RefColumns: []*schema.Column{ItemsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "intents_slot_definitions_slot_definition",
+				Columns:    []*schema.Column{IntentsColumns[20]},
+				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "intents_titles_title",
+				Columns:    []*schema.Column{IntentsColumns[21]},
+				RefColumns: []*schema.Column{TitlesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "intents_users_requester",
+				Columns:    []*schema.Column{IntentsColumns[22]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "intents_users_decider",
+				Columns:    []*schema.Column{IntentsColumns[23]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "intents_import_lists_import_list",
+				Columns:    []*schema.Column{IntentsColumns[24]},
+				RefColumns: []*schema.Column{ImportListsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "intents_follows_follow",
+				Columns:    []*schema.Column{IntentsColumns[25]},
+				RefColumns: []*schema.Column{FollowsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "intent_target_key_slot_definition_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{IntentsColumns[5], IntentsColumns[20], IntentsColumns[4]},
+			},
+			{
+				Name:    "intent_title_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{IntentsColumns[21], IntentsColumns[4]},
+			},
+			{
+				Name:    "intent_requested_by_origin_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{IntentsColumns[22], IntentsColumns[3], IntentsColumns[1]},
+			},
+			{
+				Name:    "intent_import_list_id_target_key_slot_definition_id",
+				Unique:  true,
+				Columns: []*schema.Column{IntentsColumns[24], IntentsColumns[5], IntentsColumns[20]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "import_list_id IS NOT NULL",
+				},
+			},
+		},
+	}
+	// IntentScopeEntitiesColumns holds the columns for the "intent_scope_entities" table.
+	IntentScopeEntitiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "intent_id", Type: field.TypeInt64},
+		{Name: "entity_id", Type: field.TypeInt64},
+	}
+	// IntentScopeEntitiesTable holds the schema information for the "intent_scope_entities" table.
+	IntentScopeEntitiesTable = &schema.Table{
+		Name:       "intent_scope_entities",
+		Columns:    IntentScopeEntitiesColumns,
+		PrimaryKey: []*schema.Column{IntentScopeEntitiesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "intent_scope_entities_intents_intent",
+				Columns:    []*schema.Column{IntentScopeEntitiesColumns[1]},
+				RefColumns: []*schema.Column{IntentsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "intent_scope_entities_entities_entity",
+				Columns:    []*schema.Column{IntentScopeEntitiesColumns[2]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "intentscope_intent_id_entity_id",
+				Unique:  true,
+				Columns: []*schema.Column{IntentScopeEntitiesColumns[1], IntentScopeEntitiesColumns[2]},
 			},
 		},
 	}
@@ -3837,6 +4085,7 @@ var (
 		EpisodeInfosTable,
 		EvaluationSettingsTable,
 		EventsTable,
+		ExclusionsTable,
 		ExternalIdsTable,
 		FollowsTable,
 		ForwardAuthSettingsTable,
@@ -3846,11 +4095,14 @@ var (
 		HealthIssuesTable,
 		IdentitiesTable,
 		IdentitySettingsTable,
+		ImportListsTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
 		IndexerSearchesTable,
 		IndexerSessionsTable,
 		IndexerStatesTable,
+		IntentsTable,
+		IntentScopeEntitiesTable,
 		IrcChannelsTable,
 		IrcNetworksTable,
 		ItemsTable,
@@ -3975,6 +4227,13 @@ func init() {
 		"episode_default_numbers":    "season_number >= 0 AND episode_number >= 0",
 		"episode_specials_placement": "season_number = 0 OR (aired_before_season IS NULL AND aired_before_episode IS NULL AND aired_after_season IS NULL)",
 	}
+	ExclusionsTable.ForeignKeys[0].RefTable = EntitiesTable
+	ExclusionsTable.ForeignKeys[1].RefTable = ItemsTable
+	ExclusionsTable.ForeignKeys[2].RefTable = UsersTable
+	ExclusionsTable.Annotation = &entsql.Annotation{}
+	ExclusionsTable.Annotation.Checks = map[string]string{
+		"exclusion_key": "((provider IS NOT NULL AND namespace IS NOT NULL AND value IS NOT NULL AND entity_id IS NULL AND item_id IS NULL) OR (provider IS NULL AND namespace IS NULL AND value IS NULL AND ((entity_id IS NOT NULL) <> (item_id IS NOT NULL))))",
+	}
 	ExternalIdsTable.ForeignKeys[0].RefTable = EntitiesTable
 	ExternalIdsTable.ForeignKeys[1].RefTable = ItemsTable
 	ExternalIdsTable.Annotation = &entsql.Annotation{}
@@ -3991,9 +4250,37 @@ func init() {
 	}
 	GrabDecisionsTable.ForeignKeys[0].RefTable = ItemsTable
 	GrabSlotsTable.ForeignKeys[0].RefTable = ItemsTable
+	ImportListsTable.ForeignKeys[0].RefTable = UsersTable
+	ImportListsTable.Annotation = &entsql.Annotation{}
+	ImportListsTable.Annotation.Checks = map[string]string{
+		"import_list_interval": "sync_interval_s > 0",
+	}
 	IndexerDiscoveredReleasesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerSearchesTable.ForeignKeys[0].RefTable = IndexersTable
 	IndexerStatesTable.ForeignKeys[0].RefTable = IndexersTable
+	IntentsTable.ForeignKeys[0].RefTable = EntitiesTable
+	IntentsTable.ForeignKeys[1].RefTable = ItemsTable
+	IntentsTable.ForeignKeys[2].RefTable = SlotDefinitionsTable
+	IntentsTable.ForeignKeys[3].RefTable = TitlesTable
+	IntentsTable.ForeignKeys[4].RefTable = UsersTable
+	IntentsTable.ForeignKeys[5].RefTable = UsersTable
+	IntentsTable.ForeignKeys[6].RefTable = ImportListsTable
+	IntentsTable.ForeignKeys[7].RefTable = FollowsTable
+	IntentsTable.Annotation = &entsql.Annotation{}
+	IntentsTable.Annotation.Checks = map[string]string{
+		"intent_decline":      "(decline_reason IS NULL OR status = 'declined')",
+		"intent_fulfilled":    "(fulfilled_at IS NULL OR status IN ('approved','withdrawn'))",
+		"intent_list_entry":   "(origin NOT IN ('import_list','watchlist') OR list_entry_ref IS NOT NULL)",
+		"intent_origin":       "origin <> 'user_request'",
+		"intent_quota_units":  "quota_units >= 0",
+		"intent_target":       "((entity_id IS NOT NULL) <> (item_id IS NOT NULL))",
+		"intent_withdrawn_at": "((status = 'withdrawn') = (withdrawn_at IS NOT NULL))",
+	}
+	IntentScopeEntitiesTable.ForeignKeys[0].RefTable = IntentsTable
+	IntentScopeEntitiesTable.ForeignKeys[1].RefTable = EntitiesTable
+	IntentScopeEntitiesTable.Annotation = &entsql.Annotation{
+		Table: "intent_scope_entities",
+	}
 	IrcChannelsTable.ForeignKeys[0].RefTable = IndexersTable
 	IrcChannelsTable.ForeignKeys[1].RefTable = IrcNetworksTable
 	ItemsTable.ForeignKeys[0].RefTable = EntitiesTable
