@@ -663,7 +663,9 @@ func TestRateLimitMetrics(t *testing.T) {
 		if postgres {
 			key = "metrics-postgres"
 		}
-		register(t, KeyConfig{Key: key, Scope: Global, Interval: 50 * time.Millisecond, Quotas: quota(2, time.Hour), Lanes: lanes}, limiter)
+		// The slot is taken before the SQLite write, so the interval must
+		// outlast a slow transaction for the second acquire to wait.
+		register(t, KeyConfig{Key: key, Scope: Global, Interval: 2 * time.Second, Quotas: quota(2, time.Hour), Lanes: lanes}, limiter)
 		acquire(t, limiter, key, LaneInteractive)
 		acquire(t, limiter, key, LaneInteractive) // waits for the second slot
 		denied(t, limiter, key, LaneInteractive)
