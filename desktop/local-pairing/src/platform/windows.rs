@@ -79,6 +79,11 @@ impl Drop for Handle {
 /// A SID allocated by the system with LocalAlloc.
 struct LocalSid(PSID);
 
+// SAFETY: the wrapper exclusively owns the allocation, which no thread-local
+// state ties to the allocating thread, so it may move with the future that
+// holds it across an await (Tauri commands run on a multi-threaded runtime).
+unsafe impl Send for LocalSid {}
+
 impl Drop for LocalSid {
     fn drop(&mut self) {
         if !self.0.is_null() {
