@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; }
+main { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+section { margin: 1.5rem 0; }
+label { display: block; margin: 0.5rem 0; }
+input { display: block; width: 100%; box-sizing: border-box; padding: 0.4rem; margin-top: 0.2rem; }
+button { padding: 0.4rem 0.9rem; margin: 0.25rem 0.25rem 0.25rem 0; }
+#error { color: #b00020; }
+#server-list li { margin: 0.5rem 0; }
+#codes-list { font-family: ui-monospace, monospace; }

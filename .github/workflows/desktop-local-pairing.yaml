@@ -1,16 +1,22 @@
-name: Desktop local pairing
+name: Desktop pairing and first run
 on:
   push:
     branches: [main]
     paths:
       - .github/workflows/desktop-local-pairing.yaml
-      - desktop/local-pairing/**
+      - desktop/**
       - internal/localpeer/**
+      - internal/service/**
+      - cmd/bonnyread/**
+      - web/**
   pull_request:
     paths:
       - .github/workflows/desktop-local-pairing.yaml
-      - desktop/local-pairing/**
+      - desktop/**
       - internal/localpeer/**
+      - internal/service/**
+      - cmd/bonnyread/**
+      - web/**
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -60,3 +66,94 @@ jobs:
           TMPDIR=$tmp BONNYREAD_PAIRING_FIXTURE="$fixture/pairing-server$ext" \
             cargo test --locked --manifest-path desktop/local-pairing/Cargo.toml \
             --lib go_interop::first_run_against_go_server -- --ignored --exact
+
+  # E1.8 (14-roadmap.md): the desktop first run against the real service
+  # manager. bonnyread-desktop-firstrun detects the missing service,
+  # installs and starts it with `bonnyread service`, pairs over the local
+  # socket or named pipe, creates the Owner, stores the device credential
+  # (keychain on macOS and Windows, memory on Linux, which has no Secret
+  # Service daemon here) and calls GET /api/v1/auth/me through the native
+  # transport. The window itself is not driven; see desktop-shell.
+  first-run:
+    name: E1.8 first run (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Build the core and the first-run driver
+        env:
+          RUSTUP_TOOLCHAIN: '1.100.1'
+        shell: bash
+        run: |
+          set -eu
+          ext=
+          if [ "$RUNNER_OS" = Windows ]; then ext=.exe; fi
+          go build -o "$RUNNER_TEMP/bonnyread$ext" ./cmd/bonnyread
+          cargo test --locked --manifest-path desktop/app/core/Cargo.toml
+          cargo build --locked --manifest-path desktop/app/core/Cargo.toml --bin bonnyread-desktop-firstrun
+          cp "desktop/app/core/target/debug/bonnyread-desktop-firstrun$ext" "$RUNNER_TEMP/"
+          echo "EXT=$ext" >> "$GITHUB_ENV"
+      - name: First run
+        shell: bash
+        run: desktop/app/scripts/ci-first-run.sh "$RUNNER_TEMP/bonnyread$EXT" "$RUNNER_TEMP/bonnyread-desktop-firstrun$EXT"
+      - name: Service log
+        if: failure()
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo journalctl -u bonnyread --no-pager | tail -100 || true ;;
+            macOS) sudo tail -100 /var/log/bonnyread.err.log /var/log/bonnyread.out.log 2>/dev/null || true ;;
+            Windows) tail -100 /c/ProgramData/bonnyread/logs/* 2>/dev/null || true ;;
+          esac
+
+  # Builds the Tauri shell with the bundled web UI on each OS. Bundling and
+  # code signing are out of scope until signing accounts exist.
+  desktop-shell:
+    name: Tauri shell build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+      - name: Build the web UI for the app
+        shell: bash
+        env:
+          BONNYREAD_WEB_BUILD_BASE: ''
+        run: |
+          set -eu
+          npm --prefix web ci
+          (cd web && node node_modules/vite/bin/vite.js build)
+          node desktop/app/scripts/assemble.mjs
+      - name: Build the shell
+        env:
+          RUSTUP_TOOLCHAIN: '1.100.1'
+        run: cargo build --locked --manifest-path desktop/app/src-tauri/Cargo.toml

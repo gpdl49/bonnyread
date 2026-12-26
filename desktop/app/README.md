@@ -1,0 +1,97 @@
+# Bonnyread desktop app
+
+The Tauri 2 desktop app (11-api-and-clients.md API-080..API-085, roadmap
+E1.8). It has two crates:
+
+- `core/` (`bonnyread-desktop-core`) holds all native logic with no UI
+  toolkit, so it builds and tests headlessly on every desktop OS:
+  - `service`: detects, installs and starts the local core through
+    `bonnyread service status|install|start` (DEP-030..DEP-037), with an OS
+    elevation prompt (`pkexec`, the macOS administrator prompt or UAC), or
+    `sudo -n` for headless runs. `LocalTarget` gives the endpoint and the
+    service account: `<data>/state/run/bonnyread.sock` with `bonnyread`
+    (Linux) or `_bonnyread` (macOS LaunchDaemon), and
+    `\\.\pipe\bonnyread` with `NT SERVICE\bonnyread` (Windows).
+  - `firstrun`: E1.8. Ensure the service, pair over the local endpoint with
+    `desktop/local-pairing`, create the Owner (API-096), save the
+    credential and then the profile. A linked OS account pairs again
+    without a password (API-097).
+  - `profiles`: server profiles `{serverId, name, urls, certFingerprint?,
+    credentialRef, lastSeen}` in `profiles.json` in the app config directory.
+    The file holds no secret. Writes are atomic, and the file is mode 0600
+    on Unix.
+  - `credentials`: device credentials in the OS keychain (API-081): service
+    `dev.bonnyread.desktop`, account the server ID. Headless runs can use a
+    memory store instead.
+  - `transport`: the native transport. It tries a profile's URLs in order
+    with 2 s timeouts and checks `/meta.serverId` before reading the
+    credential (API-090). It also checks API versions (API-084), pins the
+    SHA-256 of the server's SPKI when the profile has a fingerprint
+    (API-082), never follows redirects, forwards only `/api/v1/` paths and
+    drops caller-supplied credentials. Remote profiles are added by URL and
+    pairing code (`POST /api/v1/pairing/claim`, API-099, flow F3).
+  - `bin/firstrun.rs`: `bonnyread-desktop-firstrun`, the headless E1.8
+    driver used by CI.
+- `src-tauri/` (`bonnyread-desktop`) is the Tauri shell. The window opens
+  the bundled first-run and server screens (`ui/`): service install and
+  start (API-104), the Owner form, one-time recovery codes, the server list
+  with switch, forget and "Open in browser", and adding a server by code.
+  Once connected it loads the bundled SvelteKit build. `ui/native-fetch.js`
+  routes the UI's same-origin `/api/` requests to the `api_request`
+  command, which adds the bearer in Rust, so the webview never sees the
+  credential (API-080). Navigation is limited to the bundled app, and no
+  remote UI code is ever loaded (API-084).
+
+## Build
+
+```sh
+npm --prefix web ci
+(cd web && BONNYREAD_WEB_BUILD_BASE= node node_modules/vite/bin/vite.js build)
+node desktop/app/scripts/assemble.mjs
+cargo build --manifest-path desktop/app/src-tauri/Cargo.toml
+```
+
+Linux needs the WebKitGTK 4.1 development packages. The app looks for the
+core binary beside its own executable (`bonnyread` or `bonnyread.exe`).
+Installers ship both together (API-085). Without a core binary the app
+manages remote profiles only.
+
+## E1.8 in CI
+
+The `Desktop pairing and first run` workflow runs
+`scripts/ci-first-run.sh` on Linux, macOS and Windows runners. The script
+stages what the packages would provide: the core in a system location, the
+service account, and on Unix the `bonnyread` group with the desktop user in
+it. It then runs `bonnyread-desktop-firstrun` as that user. The driver:
+
+1. finds the service not installed, then installs and starts it through
+   `bonnyread service`;
+2. waits for the endpoint and checks that a client expecting another
+   service account is refused (API-095);
+3. pairs, creates the Owner and saves the credential (Credential Manager on
+   Windows, the login keychain on macOS, memory on Linux, whose runners have
+   no Secret Service daemon) and the profile;
+4. calls `GET /api/v1/auth/me` through the native transport with the stored
+   credential and expects the Owner's device principal;
+5. pairs again as the linked OS account (API-097) and repeats the check;
+6. uninstalls the service.
+
+The same job builds the Tauri shell on all three OSes. The window itself is
+not driven in CI.
+
+## Not done yet
+
+- Code signing and notarisation (Windows Authenticode, Apple Developer ID)
+  need developer accounts. Bundling is off (`bundle.active: false`). This is
+  blocked.
+- Server-sent events through the native transport. The shim hides
+  `EventSource`, so the web UI uses its non-streaming fallback.
+- Tray icon, native notifications and `bonnyread://` deep links (API-083),
+  LAN discovery (API-089), the cached offline snapshot (API-103) and native
+  OIDC sign-in (API-102).
+- A native password sign-in for the `sign-in` step. The server has no
+  `client: native` password login yet, so unlinked users pair with a code.
+- The macOS default LaunchAgent has no local endpoint (OPN-023), so the app
+  installs the system LaunchDaemon. DEP-031's start and stop rights for the
+  installing user are not granted yet, so start and stop prompt for
+  elevation.
