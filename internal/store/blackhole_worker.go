@@ -135,13 +135,13 @@ func (w *blackholeWorker) invalidate(ctx context.Context, now time.Time, cause e
 	return errors.Join(cause, w.store.save(ctx, r, rev))
 }
 
-func (w *blackholeWorker) submit(ctx context.Context, data []byte, settle time.Duration) error {
+func (w *blackholeWorker) submit(ctx context.Context, data []byte, kind blackhole.Kind, settle time.Duration) error {
 	roots, err := w.config.open()
 	if err != nil {
 		return w.invalidate(ctx, w.now(), err)
 	}
 	defer closeBlackholeRoots(roots)
-	r, err := blackhole.Submit(ctx, w.store, roots, w.store.id, data, settle)
+	r, err := blackhole.SubmitAs(ctx, w.store, roots, w.store.id, data, kind, settle)
 	if r.ID == uuid.Nil {
 		// Only the winner of the committed intent can write the submit result.
 		return err
@@ -293,7 +293,13 @@ func (w *BlackholeWorker) Started(ctx context.Context) (bool, error) {
 
 // Submit commits the intent and publishes the torrent into the watch folder.
 func (w *BlackholeWorker) Submit(ctx context.Context, torrent []byte, settle time.Duration) error {
-	return w.w.submit(ctx, torrent, settle)
+	return w.w.submit(ctx, torrent, blackhole.Torrent, settle)
+}
+
+// SubmitMagnet commits the intent and publishes a <UUID>.magnet file that
+// holds the magnet URI.
+func (w *BlackholeWorker) SubmitMagnet(ctx context.Context, uri string, settle time.Duration) error {
+	return w.w.submit(ctx, []byte(uri), blackhole.Magnet, settle)
 }
 
 // Poll reconciles or samples the completed folder. It returns the settled

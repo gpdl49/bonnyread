@@ -113,9 +113,10 @@ type Config struct {
 	Roles []string
 	// Tools replaces native tool detection (tests).
 	Tools map[string]string
-	// BlackholeOwner is this node's provisioned torrent blackhole identity
-	// (BONNYREAD_BLACKHOLE_NODE_ID, BONNYREAD_BLACKHOLE_NAMESPACE_ID). Only a
-	// node with an identity can save or run a blackhole client.
+	// BlackholeOwner overrides this node's torrent blackhole identity
+	// (BONNYREAD_BLACKHOLE_NODE_ID, BONNYREAD_BLACKHOLE_NAMESPACE_ID). When it
+	// is unset, the identity derives from the node registry ID and a
+	// namespace kept in the state directory (registryBlackholeOwner).
 	BlackholeOwner store.BlackholeOwner
 	// ProfileDatabaseDefaults creates the Local profile database and links
 	// Dictionarry on first boot (07-profiles PRF-014 to PRF-016). The
@@ -268,6 +269,11 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	app.files = files
 	app.blackholeOwner = config.BlackholeOwner
+	if !app.blackholeOwner.Valid() {
+		if app.blackholeOwner, err = registryBlackholeOwner(config.StateDir, app.nodeID); err != nil {
+			return err
+		}
+	}
 	app.downloadDir, err = filepath.EvalSymlinks(config.DownloadDir)
 	if err != nil {
 		return err

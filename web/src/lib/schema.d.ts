@@ -5603,7 +5603,7 @@ export interface components {
             /** @description Required in `blackhole` mode and rejected otherwise. */
             blackhole?: components["schemas"]["TorrentBlackholeSettings"];
         };
-        /** @description Torrent blackhole folders (05-downloads DLD-030). Both are canonical absolute directories on the node that saves the client, which needs a provisioned blackhole identity. The completed folder must be inside the download root, and the two folders must not overlap. */
+        /** @description Torrent blackhole folders (05-downloads DLD-030). Both are canonical absolute directories on the node that saves the client; only that node runs the blackhole. The completed folder must be inside the download root, and the two folders must not overlap. */
         TorrentBlackholeSettings: {
             /** @description Bonnyread writes `<Download UUID>.torrent` here. */
             watchDir: string;
@@ -5615,6 +5615,23 @@ export interface components {
              * @default 60
              */
             settleSeconds: number;
+            /**
+             * Format: int64
+             * @description The `max_age` policy (05-downloads DLD-054, DLD-059). Once this long has passed since the grab without a settled entry, `maxAgeAction` applies. Zero turns the policy off.
+             * @default 604800
+             */
+            maxAgeSeconds: number;
+            /**
+             * @description `notify` sends one "manual interaction required" notification and keeps waiting; `fail` fails the download, blocklists the release and searches again for automatic grabs. Nothing is removed from either folder.
+             * @default notify
+             * @enum {string}
+             */
+            maxAgeAction: "notify" | "fail";
+            /**
+             * @description Write a magnet release as `<Download UUID>.magnet`, a file holding the magnet URI, instead of rejecting it. The client must be set up to load magnet files from the watch folder.
+             * @default false
+             */
+            saveMagnetFiles: boolean;
         };
         /** @description Seeding and failure settings for the torrent client (05-downloads DLD-058, DLD-059, DLD-098 to DLD-100, DLD-105). */
         TorrentSeedingSettings: {

@@ -121,6 +121,11 @@ func notifyDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Dow
 
 func notifyObservation(ctx context.Context, tx *store.Tx, row *ent.Download, owner, phase, detail string) error {
 	if string(row.Phase) == phase {
+		// A blackhole download past max_age keeps its phase; the first
+		// observation of the condition notifies once (DLD-057 notify).
+		if detail == "max_age" && row.Detail != detail {
+			return notifyDownload(ctx, tx, contract.ManualInteraction, row, owner, detail, nil)
+		}
 		return nil
 	}
 	switch phase {

@@ -86,6 +86,12 @@ type IntentStore interface {
 // nonzero record by compare-and-swap against Intent. After interruption or
 // an uncertain commit, recover the stored record exclusively via Reconcile.
 func Submit(ctx context.Context, store IntentStore, roots Roots, id uuid.UUID, torrent []byte, settle time.Duration) (Record, error) {
+	return SubmitAs(ctx, store, roots, id, torrent, Torrent, settle)
+}
+
+// SubmitAs is Submit for a file of the given kind. The receipt covers the
+// bytes, so reconciliation needs no kind.
+func SubmitAs(ctx context.Context, store IntentStore, roots Roots, id uuid.UUID, torrent []byte, kind Kind, settle time.Duration) (Record, error) {
 	if !platformSupported {
 		return Record{}, ErrUnsupportedPlatform
 	}
@@ -108,7 +114,7 @@ func Submit(ctx context.Context, store IntentStore, roots Roots, id uuid.UUID, t
 		if err := r.checkRoots(roots); err != nil {
 			return errors.Join(ErrIndeterminate, err)
 		}
-		_, err := publishBytes(roots.Watch, id, torrent)
+		_, err := publishBytes(roots.Watch, id, torrent, kind)
 		return err
 	}
 	if fenced, ok := store.(interface {

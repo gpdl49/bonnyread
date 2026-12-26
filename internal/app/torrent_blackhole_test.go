@@ -17,8 +17,10 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -141,11 +143,10 @@ func TestBlackholeSettings(t *testing.T) {
 		app := openTestApp(t, config)
 		watch := canonicalDir(t, filepath.Join(t.TempDir(), "watch"))
 		completed := canonicalDir(t, filepath.Join(app.downloadDir, "completed"))
-		if _, err := app.ReplaceTorrentClient(t.Context(), blackholeInput(watch, completed, 60)); err == nil {
-			t.Fatal("a node without a blackhole identity saved one")
+		// Without an override the node registry provides the identity.
+		if !app.blackholeOwner.Valid() {
+			t.Fatal("no registry-derived blackhole identity")
 		}
-
-		app.blackholeOwner = store.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
 		outside := canonicalDir(t, filepath.Join(t.TempDir(), "outside"))
 		for name, input := range map[string]gen.TorrentClientInput{
 			"completed outside downloads": blackholeInput(watch, outside, 60),
@@ -154,6 +155,21 @@ func TestBlackholeSettings(t *testing.T) {
 			"relative":                    blackholeInput("watch", completed, 60),
 			"missing":                     blackholeInput(filepath.Join(watch, "missing"), completed, 60),
 			"settle":                      blackholeInput(watch, completed, 0),
+			"negative max age": func() gen.TorrentClientInput {
+				i := blackholeInput(watch, completed, 60)
+				i.Blackhole.MaxAgeSeconds = ptr(int64(-1))
+				return i
+			}(),
+			"max age over a year": func() gen.TorrentClientInput {
+				i := blackholeInput(watch, completed, 60)
+				i.Blackhole.MaxAgeSeconds = ptr(int64(maxBlackholeMaxAge + 1))
+				return i
+			}(),
+			"unknown max age action": func() gen.TorrentClientInput {
+				i := blackholeInput(watch, completed, 60)
+				i.Blackhole.MaxAgeAction = ptr(gen.TorrentBlackholeSettingsMaxAgeAction("stop"))
+				return i
+			}(),
 			"with url": func() gen.TorrentClientInput {
 				i := blackholeInput(watch, completed, 60)
 				i.Url = ptr("http://x.invalid")
@@ -173,6 +189,20 @@ func TestBlackholeSettings(t *testing.T) {
 		if err != nil || !got.Configured || got.Blackhole == nil || got.Blackhole.WatchDir != watch || got.Blackhole.CompletedDir != completed ||
 			*got.Blackhole.SettleSeconds != 30 || saved.Blackhole.WatchDir != watch || *saved.Blackhole.SettleSeconds != 30 {
 			t.Fatalf("saved blackhole = %+v, %v", got, err)
+		}
+		// The max_age policy defaults to notify after 7 days; magnets stay off.
+		if *got.Blackhole.MaxAgeSeconds != defaultBlackholeMaxAge || *got.Blackhole.MaxAgeAction != "notify" || *got.Blackhole.SaveMagnetFiles {
+			t.Fatalf("blackhole defaults = %+v", got.Blackhole)
+		}
+		custom := blackholeInput(watch, completed, 30)
+		custom.Blackhole.MaxAgeSeconds, custom.Blackhole.MaxAgeAction = ptr(int64(0)), ptr(gen.TorrentBlackholeSettingsMaxAgeActionFail)
+		custom.Blackhole.SaveMagnetFiles = ptr(true)
+		if _, err := app.ReplaceTorrentClient(t.Context(), custom); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := app.GetTorrentClient(t.Context()); err != nil || *got.Blackhole.MaxAgeSeconds != 0 ||
+			*got.Blackhole.MaxAgeAction != "fail" || !*got.Blackhole.SaveMagnetFiles {
+			t.Fatalf("custom blackhole = %+v, %v", got.Blackhole, err)
 		}
 		if result, err := app.TestTorrentClient(t.Context()); err != nil || result.WebApiVersion != "blackhole" {
 			t.Fatalf("connection test = %+v, %v", result, err)
@@ -196,4 +226,130 @@ func TestBlackholeSettings(t *testing.T) {
 			t.Fatal("foreign node passed the connection test")
 		}
 	})
+}
+
+func TestRegistryBlackholeOwner(t *testing.T) {
+	state := t.TempDir()
+	first, err := registryBlackholeOwner(state, "node-a")
+	if err != nil || !first.Valid() {
+		t.Fatalf("owner = %+v, %v", first, err)
+	}
+	if again, err := registryBlackholeOwner(state, "node-a"); err != nil || again != first {
+		t.Fatalf("not stable across restarts: %+v, %v", again, err)
+	}
+	if other, err := registryBlackholeOwner(state, "node-b"); err != nil || other.Node == first.Node || other.Namespace != first.Namespace {
+		t.Fatalf("another node ID = %+v, %v", other, err)
+	}
+	if fresh, err := registryBlackholeOwner(t.TempDir(), "node-a"); err != nil || fresh.Node != first.Node || fresh.Namespace == first.Namespace {
+		t.Fatalf("a new state directory = %+v, %v", fresh, err)
+	}
+	broken := t.TempDir()
+	if err := os.WriteFile(filepath.Join(broken, blackholeNamespaceFile), []byte("not a uuid\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registryBlackholeOwner(broken, "node-a"); err == nil {
+		t.Fatal("accepted a corrupt namespace file")
+	}
+	// The variables still override the registry.
+	config := indexerTestConfig(t)
+	override := store.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}
+	config.BlackholeOwner = override
+	if app := openTestApp(t, config); app.blackholeOwner != override {
+		t.Fatalf("override ignored: %+v", app.blackholeOwner)
+	}
+}
+
+// blackholeHarness grabs one release into a saved blackhole.
+func blackholeHarness(t *testing.T, db store.DatabaseConfig, download string, configure func(*gen.TorrentBlackholeSettings)) (*App, string, string, string) {
+	t.Helper()
+	config := indexerTestConfig(t)
+	config.Database = db
+	h := newAutograbHarnessFor(t, openTestApp(t, config))
+	watch := canonicalDir(t, filepath.Join(t.TempDir(), "watch"))
+	completed := canonicalDir(t, filepath.Join(h.app.downloadDir, "completed"))
+	input := blackholeInput(watch, completed, 1)
+	configure(input.Blackhole)
+	if _, err := h.app.ReplaceTorrentClient(t.Context(), input); err != nil {
+		t.Fatal(err)
+	}
+	release := h.candidate(webAlpha, h.now)
+	release.release.Protocol = model.ProtocolTorrent
+	release.release.Download = download
+	result := h.run(grabdecision.SourceRss, h.now, release)
+	if result.Grabbed == nil {
+		t.Fatal("torrent release was not grabbed")
+	}
+	return h.app, result.Grabbed.ID, watch, completed
+}
+
+func TestBlackholeMagnetFileAndMaxAgeNotify(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, db store.DatabaseConfig) {
+		magnet := "magnet:?xt=urn:btih:" + managedHash + "&tr=https%3A%2F%2Ftracker.invalid%2Fannounce"
+		app, id, watch, completed := blackholeHarness(t, db, magnet, func(s *gen.TorrentBlackholeSettings) {
+			s.SaveMagnetFiles, s.MaxAgeSeconds = ptr(true), ptr(int64(1))
+		})
+		ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+		defer cancel()
+		if err := app.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { stopTestApp(t, app) })
+		waitUntil(t, ctx, func() bool {
+			row, err := app.store.Catalog.Download.Get(ctx, id)
+			return err == nil && row.Phase == download.PhaseDownloading && row.Detail == "max_age"
+		})
+		if data, err := os.ReadFile(filepath.Join(watch, id+".magnet")); err != nil || string(data) != magnet {
+			t.Fatalf("magnet file = %q, %v", data, err)
+		}
+		assertFile(t, filepath.Join(watch, id+".torrent"), false)
+		// Later observations keep the condition without notifying again.
+		time.Sleep(2 * observationDelay)
+		notified := app.store.Catalog.Event.Query().Where(event.TopicEQ("notifications"), event.TypeEQ(contract.ManualInteraction)).CountX(ctx)
+		if notified != 1 {
+			t.Fatalf("max_age notifications = %d, want 1", notified)
+		}
+		// The download still completes.
+		payload := filepath.Join(completed, id+".mp4")
+		if err := os.WriteFile(payload, []byte("movie payload"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil(t, ctx, func() bool {
+			row, err := app.store.Catalog.Download.Get(ctx, id)
+			return err == nil && row.Phase == download.PhaseImported
+		})
+	})
+}
+
+func TestBlackholeRejectsMagnetsAndFailsAtMaxAge(t *testing.T) {
+	magnet := "magnet:?xt=urn:btih:" + managedHash
+	for name, tc := range map[string]struct {
+		configure func(*gen.TorrentBlackholeSettings)
+		detail    string
+	}{
+		"magnet files off": {func(*gen.TorrentBlackholeSettings) {}, "add_rejected"},
+		"max age fail": {func(s *gen.TorrentBlackholeSettings) {
+			s.SaveMagnetFiles, s.MaxAgeSeconds = ptr(true), ptr(int64(1))
+			s.MaxAgeAction = ptr(gen.TorrentBlackholeSettingsMaxAgeActionFail)
+		}, "max_age"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app, id, watch, _ := blackholeHarness(t, store.DatabaseConfig{}, magnet, tc.configure)
+			ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+			defer cancel()
+			if err := app.Start(ctx); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { stopTestApp(t, app) })
+			waitUntil(t, ctx, func() bool {
+				row, err := app.store.Catalog.Download.Get(ctx, id)
+				return err == nil && row.Phase == download.PhaseFailed && row.Detail == tc.detail
+			})
+			if tc.detail == "add_rejected" {
+				assertFile(t, filepath.Join(watch, id+".magnet"), false)
+			} else {
+				// A failure removes nothing from the watch folder.
+				assertFile(t, filepath.Join(watch, id+".magnet"), true)
+			}
+		})
+	}
 }
