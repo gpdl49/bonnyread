@@ -31,6 +31,8 @@ input[aria-invalid="true"] { border-color: #b4532a; }
 .sample-paths .record-top { margin: 0; }
 .plan-note { margin: 0 18px 12px; }
 .plan-summary { padding: 0 18px 12px; font-size: .82rem; color: var(--muted); }
+.plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.plan-skips { margin: 0 18px 12px; padding-left: 18px; font-size: .82rem; color: var(--muted); }
 .preview-table td.path { font-family: ui-monospace, monospace; overflow-wrap: anywhere; min-width: 12rem; }
 
 @media (max-width: 1020px) {

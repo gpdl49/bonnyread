@@ -27,6 +27,20 @@ func (_u *CatalogFileExtraUpdate) Where(ps ...predicate.CatalogFileExtra) *Catal
 	return _u
 }
 
+// SetPath sets the "path" field.
+func (_u *CatalogFileExtraUpdate) SetPath(v string) *CatalogFileExtraUpdate {
+	_u.mutation.SetPath(v)
+	return _u
+}
+
+// SetNillablePath sets the "path" field if the given value is not nil.
+func (_u *CatalogFileExtraUpdate) SetNillablePath(v *string) *CatalogFileExtraUpdate {
+	if v != nil {
+		_u.SetPath(*v)
+	}
+	return _u
+}
+
 // SetContentHash sets the "content_hash" field.
 func (_u *CatalogFileExtraUpdate) SetContentHash(v string) *CatalogFileExtraUpdate {
 	_u.mutation.SetContentHash(v)
@@ -81,6 +95,11 @@ func (_u *CatalogFileExtraUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CatalogFileExtraUpdate) check() error {
+	if v, ok := _u.mutation.Path(); ok {
+		if err := catalogfileextra.PathValidator(v); err != nil {
+			return &ValidationError{Name: "path", err: fmt.Errorf(`ent: validator failed for field "CatalogFileExtra.path": %w`, err)}
+		}
+	}
 	if _u.mutation.FileCleared() && len(_u.mutation.FileIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CatalogFileExtra.file"`)
 	}
@@ -98,6 +117,9 @@ func (_u *CatalogFileExtraUpdate) sqlSave(ctx context.Context) (_node int, err e
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Path(); ok {
+		_spec.SetField(catalogfileextra.FieldPath, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ContentHash(); ok {
 		_spec.SetField(catalogfileextra.FieldContentHash, field.TypeString, value)
@@ -123,6 +145,20 @@ type CatalogFileExtraUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *CatalogFileExtraMutation
+}
+
+// SetPath sets the "path" field.
+func (_u *CatalogFileExtraUpdateOne) SetPath(v string) *CatalogFileExtraUpdateOne {
+	_u.mutation.SetPath(v)
+	return _u
+}
+
+// SetNillablePath sets the "path" field if the given value is not nil.
+func (_u *CatalogFileExtraUpdateOne) SetNillablePath(v *string) *CatalogFileExtraUpdateOne {
+	if v != nil {
+		_u.SetPath(*v)
+	}
+	return _u
 }
 
 // SetContentHash sets the "content_hash" field.
@@ -192,6 +228,11 @@ func (_u *CatalogFileExtraUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CatalogFileExtraUpdateOne) check() error {
+	if v, ok := _u.mutation.Path(); ok {
+		if err := catalogfileextra.PathValidator(v); err != nil {
+			return &ValidationError{Name: "path", err: fmt.Errorf(`ent: validator failed for field "CatalogFileExtra.path": %w`, err)}
+		}
+	}
 	if _u.mutation.FileCleared() && len(_u.mutation.FileIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CatalogFileExtra.file"`)
 	}
@@ -226,6 +267,9 @@ func (_u *CatalogFileExtraUpdateOne) sqlSave(ctx context.Context) (_node *Catalo
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Path(); ok {
+		_spec.SetField(catalogfileextra.FieldPath, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ContentHash(); ok {
 		_spec.SetField(catalogfileextra.FieldContentHash, field.TypeString, value)

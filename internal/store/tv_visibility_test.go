@@ -105,6 +105,8 @@ var tvEnumValueLocations = map[string]bool{
 	"#/components/schemas/NamingScheme/properties/kind/enum":         true,
 	"#/components/schemas/NamingSchemeInput/properties/kind/enum":    true,
 	"#/components/schemas/NamingPreviewRequest/properties/kind/enum": true,
+	// Rename plans list TV episode files beside movie files (IMP-068).
+	"#/components/schemas/RenamePlanEntry/properties/kind/enum": true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {

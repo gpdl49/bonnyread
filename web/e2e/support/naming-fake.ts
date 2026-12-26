@@ -41,6 +41,8 @@ export class FakeNamingAPI {
   private schemes = new Map<string, Scheme>();
   private assigned: string | null = null;
   private next = 1;
+  /** Media file ids renamed by apply, mapped to their new path. */
+  private renamed = new Map<number, string>();
 
   constructor(private readonly radarrOrigin: string) {}
 
@@ -66,6 +68,24 @@ export class FakeNamingAPI {
 
   private effective() {
     return (this.assigned && this.schemes.get(this.assigned)) || builtin;
+  }
+
+  private plan(): Schema['RenamePlan'] {
+    const scheme = this.effective();
+    const entry = (base: Schema['RenamePlanEntry']): Schema['RenamePlanEntry'] => {
+      if (base.status === 'blocked') return base;
+      const currentPath = this.renamed.get(base.mediaFileId) ?? base.currentPath;
+      return { ...base, currentPath, status: currentPath === base.proposedPath ? 'unchanged' : 'rename' };
+    };
+    return {
+      schemeId: scheme.id,
+      entries: [
+        { mediaFileId: 1, movieId: 1, kind: 'movie', rootId: 'library', currentPath: 'Harbor Light (2019)/Harbor Light.mkv', proposedPath: 'Harbor Light (2019)/Harbor Light (2019).mkv', status: 'blocked', reason: 'adopted_read_only' },
+        entry({ mediaFileId: 2, movieId: 2, kind: 'movie', rootId: 'library', schemeId: scheme.id, currentPath: 'Lantern Harbor (2024)/Lantern Harbor (2024).mp4', proposedPath: this.render(scheme, samples[0]!, '.mp4').path, status: 'rename' }),
+        entry({ mediaFileId: 3, movieId: 0, kind: 'tv', rootId: 'tv', seriesId: 7, episodeIds: [71], schemeId: 'builtin:tv', currentPath: 'tvdb-101/Harbor.Signal.S01E02.mkv', proposedPath: 'tvdb-101/Season 1/Harbor Signal - S01E02 - Low Tide.mkv', status: 'rename' }),
+        { mediaFileId: 4, movieId: 0, kind: 'tv', rootId: 'tv', seriesId: 7, episodeIds: [72], currentPath: 'tvdb-101/Harbor.Signal.S01E03.mkv', proposedPath: '', status: 'blocked', reason: 'missing' }
+      ]
+    };
   }
 
   private validate(input: Schema['NamingPreviewRequest']): Issue[] {
@@ -206,17 +226,15 @@ export class FakeNamingAPI {
       }
       return json(200, { scope: 'root_folder', schemeId: this.assigned, effectiveSchemeId: this.effective().id });
     }
-    if (path === '/rename-plan' && method === 'GET') {
-      const scheme = this.effective();
-      const current = 'Lantern Harbor (2024)/Lantern Harbor (2024).mp4';
-      const proposed = this.render(scheme, samples[0]!, '.mp4').path;
-      return json(200, {
-        schemeId: scheme.id,
-        entries: [
-          { mediaFileId: 1, movieId: 1, currentPath: 'Harbor Light (2019)/Harbor Light.mkv', proposedPath: 'Harbor Light (2019)/Harbor Light (2019).mkv', status: 'blocked', reason: 'adopted_read_only' },
-          { mediaFileId: 2, movieId: 2, currentPath: current, proposedPath: proposed, status: proposed === current ? 'unchanged' : 'rename' }
-        ]
-      });
+    if (path === '/rename-plan' && method === 'GET') return json(200, this.plan());
+    if (path === '/rename-plan/apply' && method === 'POST') {
+      const result: Schema['RenamePlanApplyResult'] = { renamed: [], skipped: [] };
+      for (const entry of this.plan().entries) {
+        if (entry.status !== 'rename') continue;
+        this.renamed.set(entry.mediaFileId, entry.proposedPath);
+        result.renamed.push({ mediaFileId: entry.mediaFileId, rootId: entry.rootId, from: entry.currentPath, to: entry.proposedPath, extras: 1 });
+      }
+      return json(200, result);
     }
     return problem(404, 'not_found', `Fake naming API has no ${method} ${path}.`);
   }

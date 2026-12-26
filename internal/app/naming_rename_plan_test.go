@@ -20,7 +20,7 @@ import (
 
 func TestNamingRenamePlan(t *testing.T) {
 	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
-	ctx := t.Context()
+	ctx := ownerContext(t)
 	const title = "Café Harbor"
 	item := newTestMovie(t, core.store, store.MovieInput{Title: title, Year: 2024})
 	core.store.Catalog.RootFolder.Create().SetID("read-only-root").SetPath(t.TempDir()).SetMediaKind(rootfolder.MediaKindMovie).
@@ -33,8 +33,8 @@ func TestNamingRenamePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	type expected struct {
-		status gen.RenamePlanEntriesStatus
-		reason gen.RenamePlanEntriesReason
+		status gen.RenamePlanEntryStatus
+		reason gen.RenamePlanEntryReason
 		path   string
 	}
 	want := map[string]expected{
@@ -112,7 +112,7 @@ func TestNamingRenamePlan(t *testing.T) {
 	}
 	var paths []string
 	for _, entry := range plan.Entries {
-		var reason gen.RenamePlanEntriesReason
+		var reason gen.RenamePlanEntryReason
 		if entry.Reason != nil {
 			reason = *entry.Reason
 		}

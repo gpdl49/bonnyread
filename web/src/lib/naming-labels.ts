@@ -52,7 +52,21 @@ export const planReasonLabels: Record<NonNullable<PlanEntry['reason']>, string> 
   adopted_read_only: 'Adopted in place; read-only',
   collision: 'Collides with another path',
   empty_path: 'Template produced no usable path',
-  invalid_scheme: 'Scheme is invalid'
+  invalid_scheme: 'Scheme is invalid',
+  missing: 'File is missing on disk'
+};
+
+export const planKindLabels: Record<PlanEntry['kind'], string> = {
+  movie: 'Movie',
+  tv: 'TV'
+};
+
+export const skipReasonLabels: Record<Schema['RenameSkip']['reason'], string> = {
+  not_planned: 'No longer planned for rename',
+  changed: 'Changed since the plan was computed',
+  occupied: 'Destination already exists',
+  root_unavailable: 'Library root unavailable or read-only',
+  failed: 'Rename failed'
 };
 
 export const importStatusLabels: Record<ImportField['status'], string> = {

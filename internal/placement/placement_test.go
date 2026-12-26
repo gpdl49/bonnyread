@@ -3,6 +3,7 @@ package placement
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -288,4 +289,50 @@ func canonicalTempDir(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+func TestRenameNoReplace(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	for _, name := range []string{"a/file.mkv", "a/taken.mkv"} {
+		if err := root.MkdirAll("a", 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := root.WriteFile(name, []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := RenameNoReplace(root, "a/file.mkv", "a/taken.mkv"); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("rename over an existing file: %v", err)
+	}
+	if data, _ := root.ReadFile("a/taken.mkv"); string(data) != "a/taken.mkv" {
+		t.Fatal("the destination was replaced")
+	}
+	if err := RenameNoReplace(root, "a/file.mkv", "b/c/moved.mkv"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.Stat("a/file.mkv"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("source still present: %v", err)
+	}
+	if data, _ := root.ReadFile("b/c/moved.mkv"); string(data) != "a/file.mkv" {
+		t.Fatal("the file did not move")
+	}
+	if err := RenameNoReplace(root, "b/c/moved.mkv", "../escape.mkv"); err == nil {
+		t.Fatal("a rename left the root")
+	}
+	RemoveEmptyParents(root, "a/taken.mkv", ".")
+	if _, err := root.Stat("a"); err != nil {
+		t.Fatal("a non-empty folder was removed")
+	}
+	if err := root.Remove("a/taken.mkv"); err != nil {
+		t.Fatal(err)
+	}
+	RemoveEmptyParents(root, "a/taken.mkv", ".")
+	if _, err := root.Stat("a"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal("an empty folder was kept")
+	}
 }

@@ -2925,12 +2925,32 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Compute a read-only rename plan for imported library files
-         * @description Renders the effective scheme for every imported library file and diffs it against the current path (IMP-068). Nothing is moved. Adopted files are always reported as blocked.
+         * Compute a rename plan for movie and TV library files
+         * @description Renders the effective scheme for every movie and TV episode file and diffs it against the current path (IMP-068). Nothing is moved. Adopted files are always reported as blocked. TV files use their TitleSlot's scheme, else the TV root's, else the built-in TV scheme (DOM-044).
          */
         get: operations["getRenamePlan"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/naming/rename-plan/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the rename plan
+         * @description Plans again in the write path and renames only the entries that are still `rename` (IMP-068), optionally limited to `mediaFileIds`. Each file is renamed inside its own root, never over an existing path, and its extras move with it (IMP-073). The catalog path changes in the same transaction and `file.moved` is published. Entries outside the caller's library:read scope are skipped. The apply is synchronous and runs one file at a time; a file whose plan changed is skipped.
+         */
+        post: operations["applyRenamePlan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6507,17 +6527,53 @@ export interface components {
         };
         RenamePlan: {
             schemeId: string;
-            entries: {
-                mediaFileId: number;
-                movieId: number;
-                currentPath: string;
-                /** @description Empty when status is blocked by empty_path or invalid_scheme. */
-                proposedPath: string;
-                /** @enum {string} */
-                status: "unchanged" | "rename" | "blocked";
-                /** @enum {string} */
-                reason?: "adopted_read_only" | "collision" | "empty_path" | "invalid_scheme";
-            }[];
+            entries: components["schemas"]["RenamePlanEntry"][];
+        };
+        RenamePlanEntry: {
+            mediaFileId: number;
+            /** @description The movie item; 0 for TV entries. */
+            movieId: number;
+            /** @enum {string} */
+            kind: "movie" | "tv";
+            /** @description Root folder of the file; paths are relative to it. */
+            rootId: string;
+            /** @description TV only. The catalog series. */
+            seriesId?: number;
+            /** @description TV only. The linked episode items. */
+            episodeIds?: number[];
+            /** @description The scheme that rendered this entry. */
+            schemeId?: string;
+            currentPath: string;
+            /** @description Empty when status is blocked by empty_path, invalid_scheme or missing. */
+            proposedPath: string;
+            /** @enum {string} */
+            status: "unchanged" | "rename" | "blocked";
+            /** @enum {string} */
+            reason?: "adopted_read_only" | "collision" | "empty_path" | "invalid_scheme" | "missing";
+        };
+        RenamePlanApplyRequest: {
+            /** @description Limit the apply to these files; absent applies every rename entry. */
+            mediaFileIds?: number[];
+        };
+        RenamePlanApplyResult: {
+            renamed: components["schemas"]["RenamedFile"][];
+            skipped: components["schemas"]["RenameSkip"][];
+        };
+        RenamedFile: {
+            mediaFileId: number;
+            rootId: string;
+            from: string;
+            to: string;
+            /** @description Extras moved with the file. */
+            extras: number;
+        };
+        RenameSkip: {
+            mediaFileId: number;
+            /**
+             * @description `not_planned` (no longer a rename entry), `changed` (the file or its catalog row changed), `occupied` (the destination exists), `root_unavailable` or `failed`.
+             * @enum {string}
+             */
+            reason: "not_planned" | "changed" | "occupied" | "root_unavailable" | "failed";
         };
         Quality: {
             /** @description Canonical quality id, for example WEBDL-1080p. */
@@ -12739,6 +12795,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RenamePlan"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    applyRenamePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RenamePlanApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description What was renamed and what was skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenamePlanApplyResult"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -4351,8 +4351,8 @@ paths:
   /api/v1/naming/rename-plan:
     get:
       operationId: getRenamePlan
-      summary: Compute a read-only rename plan for imported library files
-      description: Renders the effective scheme for every imported library file and diffs it against the current path (IMP-068). Nothing is moved. Adopted files are always reported as blocked.
+      summary: Compute a rename plan for movie and TV library files
+      description: Renders the effective scheme for every movie and TV episode file and diffs it against the current path (IMP-068). Nothing is moved. Adopted files are always reported as blocked. TV files use their TitleSlot's scheme, else the TV root's, else the built-in TV scheme (DOM-044).
       x-permission: media_management:read
       responses:
         '200':
@@ -4361,6 +4361,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RenamePlan'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/naming/rename-plan/apply:
+    post:
+      operationId: applyRenamePlan
+      summary: Apply the rename plan
+      description: Plans again in the write path and renames only the entries that are still `rename` (IMP-068), optionally limited to `mediaFileIds`. Each file is renamed inside its own root, never over an existing path, and its extras move with it (IMP-073). The catalog path changes in the same transaction and `file.moved` is published. Entries outside the caller's library:read scope are skipped. The apply is synchronous and runs one file at a time; a file whose plan changed is skipped.
+      x-permission: media_management:update
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenamePlanApplyRequest'
+      responses:
+        '200':
+          description: What was renamed and what was skipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenamePlanApplyResult'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/qualities:
@@ -14021,36 +14042,132 @@ components:
         entries:
           type: array
           items:
-            type: object
-            required:
-              - mediaFileId
-              - movieId
-              - currentPath
-              - proposedPath
-              - status
-            properties:
-              mediaFileId:
-                type: integer
-              movieId:
-                type: integer
-              currentPath:
-                type: string
-              proposedPath:
-                type: string
-                description: Empty when status is blocked by empty_path or invalid_scheme.
-              status:
-                type: string
-                enum:
-                  - unchanged
-                  - rename
-                  - blocked
-              reason:
-                type: string
-                enum:
-                  - adopted_read_only
-                  - collision
-                  - empty_path
-                  - invalid_scheme
+            $ref: '#/components/schemas/RenamePlanEntry'
+    RenamePlanEntry:
+      type: object
+      required:
+        - mediaFileId
+        - movieId
+        - kind
+        - rootId
+        - currentPath
+        - proposedPath
+        - status
+      properties:
+        mediaFileId:
+          type: integer
+        movieId:
+          type: integer
+          description: The movie item; 0 for TV entries.
+        kind:
+          type: string
+          enum:
+            - movie
+            - tv
+          x-enum-varnames:
+            - RenamePlanEntryMovie
+            - RenamePlanEntryTV
+        rootId:
+          type: string
+          description: Root folder of the file; paths are relative to it.
+        seriesId:
+          type: integer
+          description: TV only. The catalog series.
+        episodeIds:
+          type: array
+          description: TV only. The linked episode items.
+          items:
+            type: integer
+        schemeId:
+          type: string
+          description: The scheme that rendered this entry.
+        currentPath:
+          type: string
+        proposedPath:
+          type: string
+          description: Empty when status is blocked by empty_path, invalid_scheme or missing.
+        status:
+          type: string
+          enum:
+            - unchanged
+            - rename
+            - blocked
+        reason:
+          type: string
+          enum:
+            - adopted_read_only
+            - collision
+            - empty_path
+            - invalid_scheme
+            - missing
+    RenamePlanApplyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        mediaFileIds:
+          type: array
+          maxItems: 10000
+          description: Limit the apply to these files; absent applies every rename entry.
+          items:
+            type: integer
+    RenamePlanApplyResult:
+      type: object
+      required:
+        - renamed
+        - skipped
+      properties:
+        renamed:
+          type: array
+          items:
+            $ref: '#/components/schemas/RenamedFile'
+        skipped:
+          type: array
+          items:
+            $ref: '#/components/schemas/RenameSkip'
+    RenamedFile:
+      type: object
+      required:
+        - mediaFileId
+        - rootId
+        - from
+        - to
+        - extras
+      properties:
+        mediaFileId:
+          type: integer
+        rootId:
+          type: string
+        from:
+          type: string
+        to:
+          type: string
+        extras:
+          type: integer
+          minimum: 0
+          description: Extras moved with the file.
+    RenameSkip:
+      type: object
+      required:
+        - mediaFileId
+        - reason
+      properties:
+        mediaFileId:
+          type: integer
+        reason:
+          type: string
+          description: '`not_planned` (no longer a rename entry), `changed` (the file or its catalog row changed), `occupied` (the destination exists), `root_unavailable` or `failed`.'
+          enum:
+            - not_planned
+            - changed
+            - occupied
+            - root_unavailable
+            - failed
+          x-enum-varnames:
+            - RenameSkipNotPlanned
+            - RenameSkipChanged
+            - RenameSkipOccupied
+            - RenameSkipRootUnavailable
+            - RenameSkipFailed
     Quality:
       type: object
       required:

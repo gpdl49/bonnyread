@@ -134,6 +134,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-210 | Transmission transport | Closed 2026-12-22. Keep the native transport for Transmission 4.0.x (RPC v17) only. |
 | OPN-211 | Deluge and rTorrent transports | Closed 2026-12-26 (D29). Keep the native transports for the Deluge 2 Web UI and rTorrent 0.9.8 HTTP XML-RPC. |
 | OPN-212 | Deluge daemon identity behind the Web UI | Closed 2026-12-26: accept the gap for P1. A Deluge target is identified by URL and mode, the per-torrent checks stay, the limit is documented, and there is no deployment contract |
+| OPN-213 | Rename plans triggered by metadata changes | Open implementation gap: rename plans are computed and applied on request only; IMP-068's metadata trigger is not built |
 
 ## Concepts
 
@@ -941,6 +942,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 | Cross-file consistency review, needing a decision | OPN-201–209 |
 | Transport decisions, closed | OPN-210, OPN-211 |
 | Download client identity, closed | OPN-212 |
+| Implementation gaps against the specification | OPN-213 |
 
 ## Review findings needing a decision
 
@@ -951,6 +953,13 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DLD-027, DLD-034; `internal/downloads/deluge/daemon-identity.md`.
 - Used by: 05-downloads.md.
+
+**OPN-213** (MUST) Rename plans triggered by metadata changes. IMP-068's second sentence is not implemented. Its first sentence is: `GET /api/v1/naming/rename-plan` renders every movie and TV file in scope, diffs the result against the current paths, and `POST /api/v1/naming/rename-plan/apply` renames only the changed entries (IMP-073 extras move with their file). The second sentence is not: a metadata change that alters a rendered name (an episode title replacing "TBA", or an upstream renumbering under IMP-096) does not yet trigger a rename plan. The user sees the change only after reopening or refreshing the plan, and applies it by hand. Apply runs synchronously in the request under the library root lock, not as a `lib:title` job (IMP-093).
+- Question: when metadata refresh changes a rendered name and rename is on, should Bonnyread apply the rename automatically, or only raise the plan for the user to apply?
+- Proposed default: queue a per-title rename plan after metadata refresh and apply it automatically when rename is on, matching Sonarr.
+- Phase: P1.
+- Source: IMP-068, IMP-096; `internal/app/naming_rename_plan.go`, `internal/app/naming_rename_apply.go`.
+- Used by: 06-import.md.
 
 These entries were found by the cross-file consistency review of 2026-09-28. Each records a gap or conflict that the review could not resolve mechanically without a product decision. Each gives both positions and a proposed default; the specification currently cites the entry where the gap shows. Mechanical fixes made by the same review are not listed here.
 

@@ -99,14 +99,30 @@ Permissions follow `10-identity-and-access.md`: `media_management:read`,
 | `POST /naming/preview` | Render templates and options against sample movies and up to 20 catalog movies; returns paths, warnings and validation issues; never persists |
 | `GET /naming/assignment` / `PUT /naming/assignment` | Read or set the library root's scheme (`null` resets to built-in) |
 | `POST /naming/schemes/from-settings-preview` | Create a scheme from a fresh Radarr preview read through the configured origin; maps `colonReplacementFormat` to `ColonMode`; fields that cannot map are `manual` and block creation (422) unless `acceptDefaults` is set, then they are reported as `defaulted` |
-| `GET /naming/rename-plan` | Read-only IMP-068 diff for imported files |
+| `GET /naming/rename-plan` | IMP-068 diff for imported movie and TV files |
+| `POST /naming/rename-plan/apply` | Re-plan and apply the `rename` entries (optionally limited to `mediaFileIds`) |
 
-Rename-plan entries: `{media_file_id, movie_id, current_path, proposed_path,
-status, reason?}` with `status` in `unchanged | rename | blocked`, and
-`reason` in `adopted_read_only | collision | empty_path | invalid_scheme`.
-Collisions are checked between proposed paths and against existing catalog
-and on-disk entries with the #5 case and Unicode key. Adopted files always
-report `blocked/adopted_read_only` and are never moved.
+Rename-plan entries: `{media_file_id, movie_id, kind, root_id, series_id?,
+episode_ids?, scheme_id?, current_path, proposed_path, status, reason?}` with
+`status` in `unchanged | rename | blocked`, and `reason` in
+`adopted_read_only | collision | empty_path | invalid_scheme | missing`.
+Movie entries use the movie root's scheme; TV entries resolve their scheme
+per series (TitleSlot override, then the TV root default, then built-in) and
+render below the series folder. Collisions are checked per root between
+proposed paths and against existing catalog and on-disk entries with the #5
+case and Unicode key. Adopted files always report `blocked/adopted_read_only`
+and are never moved.
+
+Apply (IMP-068, IMP-073) re-plans under the library root lock and, per file
+in one transaction, renames the media file without ever replacing an existing
+path (hard link then unlink, or a checked rename), moves its extras into the
+new folder with the new stem, updates `CatalogFile.path` and the extra paths,
+suppresses the watcher for both paths and publishes `file.moved`. Entries that
+are no longer `rename`, whose root is unavailable or read-only, or whose
+destination appeared since planning are skipped with a reason, and a failure
+puts back the files already moved. Apply runs synchronously in the request
+rather than as a `lib:title` job (IMP-093). Rename plans triggered by metadata
+changes (IMP-068's second sentence) are not built yet (OPN-213).
 
 Events: `naming` topic, `scheme.created|updated|deleted` and
 `assignment.updated`, published through the existing outbox in the write

@@ -100,7 +100,7 @@ function requestTemplates(templates: Schema['NamingTemplates'], kind: NamingKind
 
 /**
  * Client state for the naming page: schemes, the library root's selection,
- * the live preview while editing, Radarr import and the read-only rename plan.
+ * the live preview while editing, Radarr import and the rename plan with apply.
  * Nothing loads until the page is opened, and a 501 from any naming operation
  * marks the feature unavailable instead of failing the dashboard.
  */
@@ -139,6 +139,9 @@ export class Naming {
   plan = $state<Schema['RenamePlan']>();
   planError = $state('');
   planLoading = $state(false);
+  applying = $state(false);
+  confirmingApply = $state(false);
+  applyResult = $state<Schema['RenamePlanApplyResult']>();
 
   private readonly api;
   private previewTimer?: ReturnType<typeof setTimeout>;
@@ -457,6 +460,23 @@ export class Naming {
     }
   }
 
+  /** Apply every `rename` entry; the server re-plans and skips anything that changed since. */
+  async applyPlan() {
+    if (this.applying) return;
+    this.applying = true;
+    this.confirmingApply = false;
+    this.planError = '';
+    try {
+      const { data } = await this.call(this.api.POST('/api/v1/naming/rename-plan/apply', { body: {} }));
+      this.applyResult = data;
+    } catch (error) {
+      this.handle(error, (message) => { this.planError = message; });
+    } finally {
+      this.applying = false;
+    }
+    await this.loadPlan();
+  }
+
   async importFromRadarr(acceptDefaults = false) {
     const name = this.radarrName.trim();
     this.radarrError = '';
@@ -520,6 +540,8 @@ export class Naming {
     this.radarrError = '';
     this.plan = undefined;
     this.planError = '';
+    this.applyResult = undefined;
+    this.confirmingApply = false;
   }
 
   private draftFrom(scheme: Scheme, response: Response): Draft {
