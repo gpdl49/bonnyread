@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 )
 
 // DownloadQuery is the builder for querying Download entities.
@@ -27,6 +28,7 @@ type DownloadQuery struct {
 	inters      []Interceptor
 	predicates  []predicate.Download
 	withTargets *DownloadTargetQuery
+	withTvPack  *TVPackDownloadQuery
 	withEvents  *DownloadEventQuery
 	withFiles   *DownloadFileQuery
 	// intermediate query (i.e. traversal path).
@@ -80,6 +82,28 @@ func (_q *DownloadQuery) QueryTargets() *DownloadTargetQuery {
 			sqlgraph.From(download.Table, download.FieldID, selector),
 			sqlgraph.To(downloadtarget.Table, downloadtarget.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, download.TargetsTable, download.TargetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryTvPack chains the current query on the "tv_pack" edge.
+func (_q *DownloadQuery) QueryTvPack() *TVPackDownloadQuery {
+	query := (&TVPackDownloadClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(download.Table, download.FieldID, selector),
+			sqlgraph.To(tvpackdownload.Table, tvpackdownload.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, download.TvPackTable, download.TvPackColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -324,6 +348,7 @@ func (_q *DownloadQuery) Clone() *DownloadQuery {
 		inters:      append([]Interceptor{}, _q.inters...),
 		predicates:  append([]predicate.Download{}, _q.predicates...),
 		withTargets: _q.withTargets.Clone(),
+		withTvPack:  _q.withTvPack.Clone(),
 		withEvents:  _q.withEvents.Clone(),
 		withFiles:   _q.withFiles.Clone(),
 		// clone intermediate query.
@@ -340,6 +365,17 @@ func (_q *DownloadQuery) WithTargets(opts ...func(*DownloadTargetQuery)) *Downlo
 		opt(query)
 	}
 	_q.withTargets = query
+	return _q
+}
+
+// WithTvPack tells the query-builder to eager-load the nodes that are connected to
+// the "tv_pack" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DownloadQuery) WithTvPack(opts ...func(*TVPackDownloadQuery)) *DownloadQuery {
+	query := (&TVPackDownloadClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTvPack = query
 	return _q
 }
 
@@ -443,8 +479,9 @@ func (_q *DownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Dow
 	var (
 		nodes       = []*Download{}
 		_spec       = _q.querySpec()
-		loadedTypes = [3]bool{
+		loadedTypes = [4]bool{
 			_q.withTargets != nil,
+			_q.withTvPack != nil,
 			_q.withEvents != nil,
 			_q.withFiles != nil,
 		}
@@ -471,6 +508,12 @@ func (_q *DownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Dow
 		if err := _q.loadTargets(ctx, query, nodes,
 			func(n *Download) { n.Edges.Targets = []*DownloadTarget{} },
 			func(n *Download, e *DownloadTarget) { n.Edges.Targets = append(n.Edges.Targets, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTvPack; query != nil {
+		if err := _q.loadTvPack(ctx, query, nodes, nil,
+			func(n *Download, e *TVPackDownload) { n.Edges.TvPack = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -506,6 +549,33 @@ func (_q *DownloadQuery) loadTargets(ctx context.Context, query *DownloadTargetQ
 	}
 	query.Where(predicate.DownloadTarget(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(download.TargetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.DownloadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "download_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *DownloadQuery) loadTvPack(ctx context.Context, query *TVPackDownloadQuery, nodes []*Download, init func(*Download), assign func(*Download, *TVPackDownload)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Download)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(tvpackdownload.FieldDownloadID)
+	}
+	query.Where(predicate.TVPackDownload(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(download.TvPackColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

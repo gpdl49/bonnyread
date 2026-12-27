@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 )
@@ -69,7 +72,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	db.User.UpdateOneID(memberID).SetDisabled(true).ExecX(ctx)
 	refuse(managerCtx, ref, errTVPackUnavailable)
 	db.User.UpdateOneID(memberID).SetDisabled(false).ExecX(ctx)
-	if db.TVPackGrab.Query().CountX(ctx) != 0 || db.TVPackGrabTarget.Query().CountX(ctx) != 0 {
+	if db.TVPackDownload.Query().CountX(ctx) != 0 || db.Download.Query().CountX(ctx) != 0 || db.DownloadTarget.Query().CountX(ctx) != 0 {
 		t.Fatal("a refusal reserved slots")
 	}
 
@@ -78,16 +81,27 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	if err != nil || !created {
 		t.Fatalf("prepare selected pack: created=%t err=%v", created, err)
 	}
-	if row.ReleaseID != original.ID || row.ReleaseTitle != original.Title || row.ReleaseSizeBytes != original.SizeBytes ||
-		row.IndexerID != indexerID || row.NzbURL != original.NZBURL || row.FullSeason != original.TVPack.FullSeason ||
-		row.TitleSlotID != placement.ID || row.RootFolderID != placement.RootFolderID || row.PlacementPath != placement.Path || len(row.Edges.Targets) != 2 {
+	pack := row.Edges.TvPack
+	if row.ReleaseID != original.ID || row.ReleaseTitle != original.Title || valueOf(row.ReleaseSizeBytes) != original.SizeBytes ||
+		valueOf(row.IndexerID) != indexerID || row.NzbURL != original.NZBURL || pack.FullSeason != original.TVPack.FullSeason ||
+		pack.TitleSlotID != placement.ID || pack.RootFolderID != placement.RootFolderID || pack.PlacementPath != placement.Path ||
+		row.Phase != download.PhaseSubmitting || row.RootFolderID != nil {
 		t.Fatal("reservation differs from selected release or placement")
 	}
-	for i, target := range row.Edges.Targets {
-		want := original.TVPack.Targets[i]
-		if target.Episode != want.Episode || target.ItemSlotID != want.ItemSlotID || target.Gain != want.Gain {
-			t.Fatalf("reservation target differs at episode %d", want.Episode)
+	// The Download's targets are exactly the offer's gain episodes (D30).
+	var gains []int64
+	for _, want := range original.TVPack.Targets {
+		if want.Gain {
+			gains = append(gains, want.ItemSlotID)
 		}
+	}
+	var targets []int64
+	for _, target := range row.Edges.Targets {
+		targets = append(targets, target.ItemSlotID)
+	}
+	slices.Sort(gains)
+	if !slices.Equal(gains, targets) {
+		t.Fatalf("reservation targets %v, want gain slots %v", targets, gains)
 	}
 	db.IndexerSearch.DeleteOneID(source.ID).ExecX(ctx)
 	replay, created, err := app.prepareTVPackGrab(managerCtx, ref)
@@ -96,8 +110,8 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	}
 	f.expect(f.call("DELETE", "/api/v1/users/"+memberID+"/role-assignments/"+manager.ID, "", f.owner), http.StatusNoContent, "")
 	refuse(managerCtx, ref, nil) // A stale caller principal cannot override revocation.
-	if db.Download.Query().ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
-		t.Fatal("reservation created a download or file")
+	if db.Download.Query().Where(store.NotTVPack()).ExistX(ctx) || db.CatalogFile.Query().ExistX(ctx) {
+		t.Fatal("reservation created an episode download or file")
 	}
 	var submits int
 	if err := app.store.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE args ->> 'action' = '"+tvSubmitAction+"'").Scan(&submits); err != nil || submits != 0 {

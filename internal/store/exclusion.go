@@ -203,10 +203,9 @@ type RemoveTitleOptions struct {
 // titleInUse names, as SQL over Title id ?, the references that keep a
 // Title's slots: download history and grabs are RESTRICT foreign keys.
 const titleInUse = `SELECT 1 FROM title_slots ts WHERE ts.title_id = ? AND (
-	EXISTS (SELECT 1 FROM tv_pack_grabs g WHERE g.title_slot_id = ts.id)
-	OR EXISTS (SELECT 1 FROM item_slots s WHERE s.title_slot_id = ts.id AND (
-		EXISTS (SELECT 1 FROM download_targets d WHERE d.item_slot_id = s.id)
-		OR EXISTS (SELECT 1 FROM tv_pack_grab_targets d WHERE d.item_slot_id = s.id))))`
+	EXISTS (SELECT 1 FROM tv_pack_downloads g WHERE g.title_slot_id = ts.id)
+	OR EXISTS (SELECT 1 FROM item_slots s WHERE s.title_slot_id = ts.id AND
+		EXISTS (SELECT 1 FROM download_targets d WHERE d.item_slot_id = s.id)))`
 
 // RemoveTitle removes a Title (DOM-055): it deletes its TitleSlots,
 // ItemSlots, Follows and non-request Intents, withdraws its user requests,

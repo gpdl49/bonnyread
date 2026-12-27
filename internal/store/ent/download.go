@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -132,13 +133,15 @@ type Download struct {
 type DownloadEdges struct {
 	// Targets holds the value of the targets edge.
 	Targets []*DownloadTarget `json:"targets,omitempty"`
+	// TvPack holds the value of the tv_pack edge.
+	TvPack *TVPackDownload `json:"tv_pack,omitempty"`
 	// Events holds the value of the events edge.
 	Events []*DownloadEvent `json:"events,omitempty"`
 	// Files holds the value of the files edge.
 	Files []*DownloadFile `json:"files,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // TargetsOrErr returns the Targets value or an error if the edge
@@ -150,10 +153,21 @@ func (e DownloadEdges) TargetsOrErr() ([]*DownloadTarget, error) {
 	return nil, &NotLoadedError{edge: "targets"}
 }
 
+// TvPackOrErr returns the TvPack value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e DownloadEdges) TvPackOrErr() (*TVPackDownload, error) {
+	if e.TvPack != nil {
+		return e.TvPack, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: tvpackdownload.Label}
+	}
+	return nil, &NotLoadedError{edge: "tv_pack"}
+}
+
 // EventsOrErr returns the Events value or an error if the edge
 // was not loaded in eager-loading.
 func (e DownloadEdges) EventsOrErr() ([]*DownloadEvent, error) {
-	if e.loadedTypes[1] {
+	if e.loadedTypes[2] {
 		return e.Events, nil
 	}
 	return nil, &NotLoadedError{edge: "events"}
@@ -162,7 +176,7 @@ func (e DownloadEdges) EventsOrErr() ([]*DownloadEvent, error) {
 // FilesOrErr returns the Files value or an error if the edge
 // was not loaded in eager-loading.
 func (e DownloadEdges) FilesOrErr() ([]*DownloadFile, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[3] {
 		return e.Files, nil
 	}
 	return nil, &NotLoadedError{edge: "files"}
@@ -552,6 +566,11 @@ func (_m *Download) Value(name string) (ent.Value, error) {
 // QueryTargets queries the "targets" edge of the Download entity.
 func (_m *Download) QueryTargets() *DownloadTargetQuery {
 	return NewDownloadClient(_m.config).QueryTargets(_m)
+}
+
+// QueryTvPack queries the "tv_pack" edge of the Download entity.
+func (_m *Download) QueryTvPack() *TVPackDownloadQuery {
+	return NewDownloadClient(_m.config).QueryTvPack(_m)
 }
 
 // QueryEvents queries the "events" edge of the Download entity.

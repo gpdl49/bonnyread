@@ -13,7 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
 type pausedPackIO struct {
@@ -118,13 +118,13 @@ func TestTVPackImportLeavesCatalogWritable(t *testing.T) {
 					dst := filepath.Join(f.library, filepath.FromSlash(op.LibraryPath))
 					entries, err := os.ReadDir(filepath.Dir(dst))
 					f.must(err)
-					if len(entries) != 0 || op.FileID != nil || s.Catalog.TVPackGrabTarget.Query().CountX(ctx) != 2 {
+					if len(entries) != 0 || op.FileID != nil || pendingPackClaims(ctx, s.Catalog) != 1 {
 						t.Fatalf("stale import changed the placement or its claims: %v, %v", entries, op)
 					}
 					return
 				}
 				f.must(err)
-				if got := s.Catalog.TVPackGrab.GetX(ctx, f.pack.ID).Phase; got != tvpackgrab.PhaseImported {
+				if got := s.Catalog.Download.GetX(ctx, f.pack.ID).Phase; got != download.PhaseImported {
 					t.Fatalf("pack phase = %s, want imported", got)
 				}
 			})

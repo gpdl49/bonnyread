@@ -23,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -235,8 +234,12 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 	for id := range slotEpisodes {
 		slotIDs = append(slotIDs, id)
 	}
-	targets, err := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...)).
-		WithDownload().Order(downloadtarget.ByDownloadID(), downloadtarget.ByItemSlotID()).All(ctx)
+	query := catalog.DownloadTarget.Query().Where(downloadtarget.ItemSlotIDIn(slotIDs...))
+	if ownGrabID != "" {
+		// A pack revalidating itself is not its own InFlight incumbent (D30).
+		query.Where(downloadtarget.DownloadIDNEQ(ownGrabID))
+	}
+	targets, err := query.WithDownload().Order(downloadtarget.ByDownloadID(), downloadtarget.ByItemSlotID()).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -262,21 +265,6 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 		}
 	}
 	snapshot.target.Imported = func(release evaluate.Release) bool { return imported[release.ID] }
-
-	query := catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDIn(slotIDs...))
-	if ownGrabID != "" {
-		query.Where(tvpackgrabtarget.GrabIDNEQ(ownGrabID))
-	}
-	claims, err := query.WithGrab().Order(tvpackgrabtarget.ByID()).All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, claim := range claims {
-		grab := claim.Edges.Grab
-		episode := &episodes[slotEpisodes[claim.ItemSlotID]]
-		episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(evaluate.InFlight, grab.ID,
-			grab.ReleaseTitle, grab.CreatedAt, facts.Item{}))
-	}
 
 	links, err := catalog.CatalogFileLink.Query().Where(catalogfilelink.ItemSlotIDIn(slotIDs...),
 		catalogfilelink.HasFileWith(catalogfile.TitleSlotIDEQ(placement.ID), catalogfile.RootFolderIDEQ(placement.RootFolderID),

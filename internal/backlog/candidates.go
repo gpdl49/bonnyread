@@ -21,8 +21,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/wanted"
 )
 
@@ -190,7 +188,7 @@ var terminalDownload = store.DownloadTerminalPhases
 
 // inFlight collects the item slots a non-terminal download targets:
 // the pending DownloadTargets of Downloads (D20; every Download has
-// targets, DLD-047) and TV pack grabs.
+// targets, DLD-047), season packs included (D30).
 func inFlight(ctx context.Context, client *ent.Client) (busySet, error) {
 	b := busySet{slots: map[int64]bool{}, items: map[int64]bool{}}
 	downloads, err := client.Download.Query().Where(download.PhaseNotIn(terminalDownload...)).
@@ -204,14 +202,6 @@ func inFlight(ctx context.Context, client *ent.Client) (busySet, error) {
 				b.slots[t.ItemSlotID] = true
 			}
 		}
-	}
-	packs, err := client.TVPackGrabTarget.Query().Where(tvpackgrabtarget.HasGrabWith(
-		tvpackgrab.PhaseNotIn(tvpackgrab.PhaseImported, tvpackgrab.PhaseFailed))).All(ctx)
-	if err != nil {
-		return b, err
-	}
-	for _, t := range packs {
-		b.slots[t.ItemSlotID] = true
 	}
 	return b, nil
 }

@@ -56,7 +56,9 @@ func (app *App) listTVDownloads(ctx context.Context, call httpapi.Call) (httpapi
 		limit = 50
 	}
 	const scope = "tv-downloads\x00"
-	query := app.store.Catalog.Download.Query().Where(store.TargetsItemKind(item.KindEpisode)).Order(download.ByID()).Limit(limit + 1)
+	// One row per episode download: season packs are listed by
+	// listTVPackReservations (D30).
+	query := app.store.Catalog.Download.Query().Where(store.TargetsItemKind(item.KindEpisode), store.NotTVPack()).Order(download.ByID()).Limit(limit + 1)
 	if call.Cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(call.Cursor)
 		after, found := strings.CutPrefix(string(raw), scope)

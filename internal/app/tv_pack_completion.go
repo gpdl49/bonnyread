@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -10,10 +11,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 )
 
 var errTVPackOwnership = errors.New("TV pack catalog ownership is incomplete")
@@ -32,16 +33,17 @@ func (work tvPackImportAttempt) complete(ctx context.Context) error {
 // still link those files to exactly the authorized gains before claims go away.
 func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error {
 	catalog := tx.Catalog
-	row, err := readTVPackReservation(ctx, catalog, work.job.Args.GrabID)
+	row, err := store.ReadTVPack(ctx, catalog, work.job.Args.GrabID)
 	if err != nil {
 		return err
 	}
 	if row.Version != work.version {
 		return store.ErrStaleClaim
 	}
-	if row.Phase == tvpackgrab.PhaseImported {
+	if row.Phase == download.PhaseImported {
 		return nil
 	}
+	pack := row.Edges.TvPack
 	if err := checkTVPackPayload(row); err != nil {
 		return err
 	}
@@ -49,26 +51,25 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 		return errTVPackOwnership
 	}
 
+	// Every target is a gain episode (D30); all must have been recorded.
 	remaining := make(map[int64]bool)
 	claimed := make([]int64, 0, len(row.Edges.Targets))
 	for _, target := range row.Edges.Targets {
 		claimed = append(claimed, target.ItemSlotID)
-		if target.Gain {
-			remaining[target.ItemSlotID] = true
-		}
+		remaining[target.ItemSlotID] = true
 	}
 	if len(remaining) == 0 {
 		return errTVPackOwnership
 	}
-	bound, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(row.TitleSlotID),
-		titleslot.RootFolderIDEQ(row.RootFolderID), titleslot.PathEQ(row.PlacementPath)).Exist(ctx)
+	bound, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID),
+		titleslot.RootFolderIDEQ(pack.RootFolderID), titleslot.PathEQ(pack.PlacementPath)).Exist(ctx)
 	if err != nil {
 		return err
 	}
 	if !bound {
 		return errTVPackOwnership
 	}
-	root, err := catalog.RootFolder.Get(ctx, row.RootFolderID)
+	root, err := catalog.RootFolder.Get(ctx, pack.RootFolderID)
 	if err != nil {
 		return err
 	}
@@ -76,9 +77,10 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 	if err != nil {
 		return err
 	}
+	fileOf := make(map[int64]int64, len(claimed))
 	for _, op := range journal {
 		if !op.Cleaned || op.FileID == nil || len(op.ItemSlotIds) == 0 || op.RootMarker == uuid.Nil ||
-			op.RootMarker != root.Marker || !strings.HasPrefix(op.LibraryPath, row.PlacementPath+"/") {
+			op.RootMarker != root.Marker || !strings.HasPrefix(op.LibraryPath, pack.PlacementPath+"/") {
 			return errTVPackOwnership
 		}
 		file, err := catalog.CatalogFile.Query().Where(catalogfile.IDEQ(*op.FileID)).
@@ -89,7 +91,7 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 		if err != nil {
 			return err
 		}
-		if file.RootFolderID != row.RootFolderID || valueOf(file.TitleSlotID) != row.TitleSlotID ||
+		if file.RootFolderID != pack.RootFolderID || valueOf(file.TitleSlotID) != pack.TitleSlotID ||
 			file.Path != op.LibraryPath || file.State != catalogfile.StatePresent ||
 			valueOf(file.Sha256) != op.Sha256 || file.SizeBytes != op.SizeBytes ||
 			len(file.Edges.Links) != len(op.ItemSlotIds) {
@@ -98,7 +100,7 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 		linked := make(map[int64]bool, len(file.Edges.Links))
 		for _, link := range file.Edges.Links {
 			slot := link.Edges.ItemSlot
-			if slot == nil || slot.TitleSlotID != row.TitleSlotID || slot.Coverage != itemslot.CoverageComplete {
+			if slot == nil || slot.TitleSlotID != pack.TitleSlotID || slot.Coverage != itemslot.CoverageComplete {
 				return errTVPackOwnership
 			}
 			linked[link.ItemSlotID] = true
@@ -108,13 +110,14 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 				return errTVPackOwnership
 			}
 			delete(remaining, id)
+			fileOf[id] = file.ID
 		}
 	}
 	if len(remaining) != 0 {
 		return errTVPackOwnership
 	}
 
-	updated, err := catalog.ItemSlot.Update().Where(itemslot.IDIn(claimed...), itemslot.TitleSlotIDEQ(row.TitleSlotID)).
+	updated, err := catalog.ItemSlot.Update().Where(itemslot.IDIn(claimed...), itemslot.TitleSlotIDEQ(pack.TitleSlotID)).
 		AddVersion(1).Save(ctx)
 	if err != nil {
 		return err
@@ -122,16 +125,36 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 	if updated != len(claimed) {
 		return errTVPackOwnership
 	}
-	if err := catalog.TVPackGrab.UpdateOneID(row.ID).Where(tvpackgrab.VersionEQ(work.version), tvpackgrab.PhaseEQ(tvpackgrab.PhasePayloadReady)).
-		SetPhase(tvpackgrab.PhaseImported).SetDetail("library_files_recorded").AddVersion(1).Exec(ctx); err != nil {
+	// Each target is imported with the file recorded for its episode
+	// (DLD-047), and the Download reaches imported through its
+	// compare-and-swap (DLD-043).
+	for _, target := range row.Edges.Targets {
+		if err := catalog.DownloadTarget.UpdateOneID(target.ID).Where(downloadtarget.OutcomeEQ(downloadtarget.OutcomePending)).
+			SetOutcome(downloadtarget.OutcomeImported).SetMediaFileID(fileOf[target.ItemSlotID]).Exec(ctx); err != nil {
+			if ent.IsNotFound(err) {
+				return errTVPackOwnership
+			}
+			return err
+		}
+	}
+	files := make([]int64, 0, len(fileOf))
+	for _, id := range fileOf {
+		files = append(files, id)
+	}
+	slices.Sort(files)
+	if err := catalog.CatalogFile.Update().Where(catalogfile.IDIn(slices.Compact(files)...), catalogfile.DownloadIDIsNil()).
+		SetDownloadID(row.ID).Exec(ctx); err != nil {
 		return err
 	}
-	deleted, err := catalog.TVPackGrabTarget.Delete().Where(tvpackgrabtarget.GrabIDEQ(row.ID)).Exec(ctx)
+	imported, err := tx.ChangeDownload(ctx, row.ID, work.version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
+		update.SetDetail("library_files_recorded")
+	})
 	if err != nil {
 		return err
 	}
-	if deleted != len(claimed) {
-		return errTVPackOwnership
+	if err := publishTVDownload(ctx, tx, imported, "updated"); err != nil {
+		return err
 	}
-	return nil
+	// The import changes what the episodes' holds would gain (EVL-079).
+	return work.app.resolveDownloadHolds(ctx, tx, row.ID)
 }

@@ -272,10 +272,8 @@ type Tx struct {
 	Subject *SubjectClient
 	// Subtitle is the client for interacting with the Subtitle builders.
 	Subtitle *SubtitleClient
-	// TVPackGrab is the client for interacting with the TVPackGrab builders.
-	TVPackGrab *TVPackGrabClient
-	// TVPackGrabTarget is the client for interacting with the TVPackGrabTarget builders.
-	TVPackGrabTarget *TVPackGrabTargetClient
+	// TVPackDownload is the client for interacting with the TVPackDownload builders.
+	TVPackDownload *TVPackDownloadClient
 	// TVPackPlacement is the client for interacting with the TVPackPlacement builders.
 	TVPackPlacement *TVPackPlacementClient
 	// TVSearch is the client for interacting with the TVSearch builders.
@@ -558,8 +556,7 @@ func (tx *Tx) init() {
 	tx.SolverClearance = NewSolverClearanceClient(tx.config)
 	tx.Subject = NewSubjectClient(tx.config)
 	tx.Subtitle = NewSubtitleClient(tx.config)
-	tx.TVPackGrab = NewTVPackGrabClient(tx.config)
-	tx.TVPackGrabTarget = NewTVPackGrabTargetClient(tx.config)
+	tx.TVPackDownload = NewTVPackDownloadClient(tx.config)
 	tx.TVPackPlacement = NewTVPackPlacementClient(tx.config)
 	tx.TVSearch = NewTVSearchClient(tx.config)
 	tx.Title = NewTitleClient(tx.config)

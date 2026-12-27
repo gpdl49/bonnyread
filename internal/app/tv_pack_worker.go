@@ -15,8 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -42,18 +41,19 @@ func (tvPackArgs) InsertOpts() river.InsertOpts {
 // The same handoff can resume a full logical restore, which has no River jobs.
 func (app *App) enqueueTVPackSubmission(ctx context.Context, id string) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		row, err := tx.Catalog.TVPackGrab.Get(ctx, id)
+		row, err := store.ReadTVPack(ctx, tx.Catalog, id)
 		if ent.IsNotFound(err) {
 			return errTVPackUnavailable
 		}
 		if err != nil {
 			return err
 		}
+		pack := row.Edges.TvPack
 		principal := requestPrincipal(ctx)
-		if row.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
+		if pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
 			return errTVPackUnavailable
 		}
-		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, row.TitleSlotID, row.RootFolderID); err != nil {
+		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID); err != nil {
 			return err
 		}
 		if row.NzbURL == "" {
@@ -62,7 +62,7 @@ func (app *App) enqueueTVPackSubmission(ctx context.Context, id string) error {
 		if packSubmissionDone(row.Phase) {
 			return nil
 		}
-		if row.OfferSnapshot == nil && !row.AddIntent {
+		if pack.OfferSnapshot == nil && !row.AddIntent {
 			return errTVPackStale
 		}
 		_, err = app.store.Queue.InsertTx(ctx, tx.SQL, tvPackArgs{GrabID: id}, nil)
@@ -88,7 +88,7 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 		return err
 	}
 	work := tvPackAttempt{app: app, job: job, fence: fence}
-	row, err := readTVPackReservation(ctx, app.store.Catalog, job.Args.GrabID)
+	row, err := store.ReadTVPack(ctx, app.store.Catalog, job.Args.GrabID)
 	if ent.IsNotFound(err) {
 		return river.JobCancel(errTVPackUnavailable)
 	}
@@ -127,7 +127,7 @@ func (worker *tvPackWorker) Work(ctx context.Context, job *river.Job[tvPackArgs]
 	return work.submit(ctx, row, client)
 }
 
-func (work tvPackAttempt) submit(ctx context.Context, row *ent.TVPackGrab, client tvDownloader) error {
+func (work tvPackAttempt) submit(ctx context.Context, row *ent.Download, client tvDownloader) error {
 	if err := client.VerifyForCategory(ctx, nzbfast.TVCategory, work.app.downloadDir); err != nil {
 		return work.retrySubmit(ctx, row, "downloader_settings_unverified", observationDelay)
 	}
@@ -146,7 +146,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.TVPackGrab, clien
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
 		}
-		source, err = readIndexer(ctx, tx.Catalog, row.IndexerID)
+		source, err = readIndexer(ctx, tx.Catalog, valueOf(row.IndexerID))
 		if err != nil {
 			return err
 		}
@@ -159,7 +159,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.TVPackGrab, clien
 	payload, err := work.app.fetchIndexerPayload(fetchCtx, source, row.NzbURL, false)
 	cancel()
 	if permanentTVFetchFailure(err) != "" {
-		return work.record(ctx, row, tvpackgrab.PhaseFailed, nzbfast.Observation{Detail: "nzb_fetch_unavailable"}, false, 0)
+		return work.record(ctx, row, download.PhaseFailed, nzbfast.Observation{Detail: "nzb_fetch_unavailable"}, false, 0)
 	}
 	if err != nil {
 		delay := observationDelay
@@ -177,7 +177,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.TVPackGrab, clien
 		return work.retrySubmit(ctx, row, "downloader_settings_unverified", observationDelay)
 	}
 	space := work.app.downloadSpace(ctx)
-	var claimed *ent.TVPackGrab
+	var claimed *ent.Download
 	err = work.app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
@@ -185,7 +185,7 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.TVPackGrab, clien
 		if err := currentIndexer(ctx, tx.Catalog, source); err != nil {
 			return err
 		}
-		current, err := readTVPackReservation(ctx, tx.Catalog, row.ID)
+		current, err := store.ReadTVPack(ctx, tx.Catalog, row.ID)
 		if err != nil {
 			return err
 		}
@@ -199,13 +199,17 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.TVPackGrab, clien
 		if err != nil {
 			return err
 		}
-		if short, _ := evaluate.SpaceShortfall(space, row.ReleaseSizeBytes, reserve); short {
+		if short, _ := evaluate.SpaceShortfall(space, valueOf(row.ReleaseSizeBytes), reserve); short {
 			return errMinimumFreeSpace
 		}
-		claimed, err = tx.Catalog.TVPackGrab.UpdateOneID(row.ID).
-			Where(tvpackgrab.VersionEQ(row.Version), tvpackgrab.AddIntentEQ(false)).
-			SetAddIntent(true).SetPhase(tvpackgrab.PhaseSubmissionUnknown).SetDetail("add_intent_persisted").AddVersion(1).Save(ctx)
-		return err
+		// The intent is claimed in submitting, as for an episode, so that
+		// every client answer is an allowed transition (DLD-042).
+		claimed, err = tx.ClaimTVAddIntent(ctx, row.ID, row.Version)
+		if err != nil {
+			return err
+		}
+		claimed.Edges = current.Edges
+		return publishTVDownload(ctx, tx, claimed, "updated")
 	})
 	if err != nil {
 		return work.validationFailure(ctx, row, err)
@@ -228,30 +232,26 @@ func (work tvPackAttempt) submit(ctx context.Context, row *ent.TVPackGrab, clien
 	}
 }
 
-func readTVPackReservation(ctx context.Context, catalog *ent.Client, id string) (*ent.TVPackGrab, error) {
-	return catalog.TVPackGrab.Query().Where(tvpackgrab.IDEQ(id)).
-		WithTargets(func(q *ent.TVPackGrabTargetQuery) { q.Order(tvpackgrabtarget.ByEpisode()) }).Only(ctx)
-}
-
-func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.TVPackGrab, source *ent.Indexer) error {
+func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.Download, source *ent.Indexer) error {
 	if !matchesPackReservation(row) {
 		return errTVPackStale
 	}
-	groups, err := rootLibraryGroups(ctx, tx.Catalog, []string{row.RootFolderID})
+	pack := row.Edges.TvPack
+	groups, err := rootLibraryGroups(ctx, tx.Catalog, []string{pack.RootFolderID})
 	if err != nil {
 		return err
 	}
-	ctx, err = currentTVPackPrincipal(ctx, tx.Catalog, row.RequesterID, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	ctx, err = currentTVPackPrincipal(ctx, tx.Catalog, pack.RequesterID, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return err
 	}
-	return work.app.revalidateTVPackOffer(ctx, tx, row.TitleSlotID, row.SeasonID, source, model.Release{
-		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: row.ReleaseSizeBytes, Protocol: model.ProtocolUsenet,
-		NZBURL: row.NzbURL, TVPack: row.OfferSnapshot,
+	return work.app.revalidateTVPackOffer(ctx, tx, pack.TitleSlotID, pack.SeasonID, source, model.Release{
+		ID: row.ReleaseID, Title: row.ReleaseTitle, SizeBytes: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet,
+		NZBURL: row.NzbURL, TVPack: pack.OfferSnapshot,
 	}, row.ID)
 }
 
-func (work tvPackAttempt) validationFailure(ctx context.Context, row *ent.TVPackGrab, err error) error {
+func (work tvPackAttempt) validationFailure(ctx context.Context, row *ent.Download, err error) error {
 	var refusal *httpapi.Problem
 	switch {
 	case errors.Is(err, errIndexerChanged):
@@ -263,39 +263,44 @@ func (work tvPackAttempt) validationFailure(ctx context.Context, row *ent.TVPack
 		errors.Is(err, store.ErrTVRootKindMismatch), errors.Is(err, store.ErrTVRootSlotMismatch),
 		errors.Is(err, store.ErrTVMonitoringProfileUnavailable), errors.Is(err, store.ErrTVMonitoringSlotUnavailable),
 		errors.As(err, &refusal) && refusal.Status >= http.StatusBadRequest && refusal.Status < http.StatusInternalServerError:
-		return work.record(ctx, row, tvpackgrab.PhaseFailed, nzbfast.Observation{Detail: "submission_revalidation_refused"}, false, 0)
+		return work.record(ctx, row, download.PhaseFailed, nzbfast.Observation{Detail: "submission_revalidation_refused"}, false, 0)
 	default:
 		return err
 	}
 }
 
-func (work tvPackAttempt) retrySubmit(ctx context.Context, row *ent.TVPackGrab, detail string, delay time.Duration) error {
-	return work.record(ctx, row, tvpackgrab.PhaseSubmitting, nzbfast.Observation{Detail: detail}, false, delay)
+func (work tvPackAttempt) retrySubmit(ctx context.Context, row *ent.Download, detail string, delay time.Duration) error {
+	return work.record(ctx, row, download.PhaseSubmitting, nzbfast.Observation{Detail: detail}, false, delay)
 }
 
-func packSubmissionDone(phase tvpackgrab.Phase) bool {
-	return phase == tvpackgrab.PhasePayloadReady || phase == tvpackgrab.PhaseImported || phase == tvpackgrab.PhaseFailed
+// packSubmissionDone reports whether the submission worker has nothing
+// left to do: the payload is settled for import, or the Download ended.
+func packSubmissionDone(phase download.Phase) bool {
+	return phase == download.PhaseImporting || store.DownloadTerminal(phase)
 }
 
-func (work tvPackAttempt) recordClient(ctx context.Context, row *ent.TVPackGrab, found nzbfast.Observation) error {
-	var phase tvpackgrab.Phase
+func (work tvPackAttempt) recordClient(ctx context.Context, row *ent.Download, found nzbfast.Observation) error {
+	var phase download.Phase
 	switch found.Phase {
-	case "importing":
-		phase = tvpackgrab.PhasePayloadReady
-	case "import_blocked":
-		phase = tvpackgrab.PhasePayloadBlocked
-	case "failed", "downloading", "duplicate_held", "submission_unknown":
-		phase = tvpackgrab.Phase(found.Phase)
+	case "importing", "import_blocked", "failed", "downloading", "duplicate_held", "submission_unknown":
+		phase = download.Phase(found.Phase)
 	default:
 		found = nzbfast.Observation{Detail: "unexpected_client_observation"}
-		phase = tvpackgrab.PhaseSubmissionUnknown
+		phase = download.PhaseSubmissionUnknown
 	}
 	// Only identity and workflow state are retained. A settled payload is
-	// reconsidered by a future import workflow using the same marker.
+	// reconsidered by the pack import workflow using the same marker.
 	return work.record(ctx, row, phase, found, true, observationDelay)
 }
 
-func (work tvPackAttempt) record(ctx context.Context, row *ent.TVPackGrab, phase tvpackgrab.Phase, found nzbfast.Observation, consumeIntent bool, delay time.Duration) error {
+// record writes an observation through the Download's compare-and-swap
+// (DLD-043). A client answer that DLD-042 does not allow from the current
+// phase, such as a duplicate hold reported while the submission is still
+// unconfirmed, keeps the phase and records only the detail and identity.
+func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase download.Phase, found nzbfast.Observation, consumeIntent bool, delay time.Duration) error {
+	if phase != row.Phase && !store.DownloadPhaseAllowed(row.Phase, phase) {
+		phase = row.Phase
+	}
 	update := func(tx *store.Tx) error {
 		intent := row.AddIntent || consumeIntent
 		clientID, heldID := row.ClientID, row.HeldClientID
@@ -309,9 +314,13 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.TVPackGrab, phase
 			clientID == row.ClientID && heldID == row.HeldClientID {
 			return nil
 		}
-		return tx.Catalog.TVPackGrab.UpdateOneID(row.ID).Where(tvpackgrab.VersionEQ(row.Version)).
-			SetPhase(phase).SetDetail(found.Detail).SetAddIntent(intent).
-			SetClientID(clientID).SetHeldClientID(heldID).AddVersion(1).Exec(ctx)
+		updated, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, phase, func(update *ent.DownloadUpdateOne) {
+			update.SetDetail(found.Detail).SetAddIntent(intent).SetClientID(clientID).SetHeldClientID(heldID)
+		})
+		if err != nil {
+			return err
+		}
+		return publishTVDownload(ctx, tx, updated, "updated")
 	}
 	if delay == 0 || packSubmissionDone(phase) {
 		return store.Complete(ctx, work.app.store, work.fence, work.job, update)

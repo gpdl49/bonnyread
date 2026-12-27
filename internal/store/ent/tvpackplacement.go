@@ -10,7 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 )
 
@@ -19,8 +19,8 @@ type TVPackPlacement struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID uuid.UUID `json:"id,omitempty"`
-	// GrabID holds the value of the "grab_id" field.
-	GrabID string `json:"grab_id,omitempty"`
+	// DownloadID holds the value of the "download_id" field.
+	DownloadID string `json:"download_id,omitempty"`
 	// Ordinal holds the value of the "ordinal" field.
 	Ordinal int `json:"ordinal,omitempty"`
 	// RootMarker holds the value of the "root_marker" field.
@@ -47,22 +47,22 @@ type TVPackPlacement struct {
 
 // TVPackPlacementEdges holds the relations/edges for other nodes in the graph.
 type TVPackPlacementEdges struct {
-	// Grab holds the value of the grab edge.
-	Grab *TVPackGrab `json:"grab,omitempty"`
+	// Download holds the value of the download edge.
+	Download *Download `json:"download,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [1]bool
 }
 
-// GrabOrErr returns the Grab value or an error if the edge
+// DownloadOrErr returns the Download value or an error if the edge
 // was not loaded in eager-loading, or loaded but was not found.
-func (e TVPackPlacementEdges) GrabOrErr() (*TVPackGrab, error) {
-	if e.Grab != nil {
-		return e.Grab, nil
+func (e TVPackPlacementEdges) DownloadOrErr() (*Download, error) {
+	if e.Download != nil {
+		return e.Download, nil
 	} else if e.loadedTypes[0] {
-		return nil, &NotFoundError{label: tvpackgrab.Label}
+		return nil, &NotFoundError{label: download.Label}
 	}
-	return nil, &NotLoadedError{edge: "grab"}
+	return nil, &NotLoadedError{edge: "download"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -76,7 +76,7 @@ func (*TVPackPlacement) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case tvpackplacement.FieldOrdinal, tvpackplacement.FieldSizeBytes, tvpackplacement.FieldFileID:
 			values[i] = new(sql.NullInt64)
-		case tvpackplacement.FieldGrabID, tvpackplacement.FieldSourcePath, tvpackplacement.FieldLibraryPath, tvpackplacement.FieldSha256:
+		case tvpackplacement.FieldDownloadID, tvpackplacement.FieldSourcePath, tvpackplacement.FieldLibraryPath, tvpackplacement.FieldSha256:
 			values[i] = new(sql.NullString)
 		case tvpackplacement.FieldID, tvpackplacement.FieldRootMarker:
 			values[i] = new(uuid.UUID)
@@ -101,11 +101,11 @@ func (_m *TVPackPlacement) assignValues(columns []string, values []any) error {
 			} else if value != nil {
 				_m.ID = *value
 			}
-		case tvpackplacement.FieldGrabID:
+		case tvpackplacement.FieldDownloadID:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field grab_id", values[i])
+				return fmt.Errorf("unexpected type %T for field download_id", values[i])
 			} else if value.Valid {
-				_m.GrabID = value.String
+				_m.DownloadID = value.String
 			}
 		case tvpackplacement.FieldOrdinal:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -177,9 +177,9 @@ func (_m *TVPackPlacement) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
-// QueryGrab queries the "grab" edge of the TVPackPlacement entity.
-func (_m *TVPackPlacement) QueryGrab() *TVPackGrabQuery {
-	return NewTVPackPlacementClient(_m.config).QueryGrab(_m)
+// QueryDownload queries the "download" edge of the TVPackPlacement entity.
+func (_m *TVPackPlacement) QueryDownload() *DownloadQuery {
+	return NewTVPackPlacementClient(_m.config).QueryDownload(_m)
 }
 
 // Update returns a builder for updating this TVPackPlacement.
@@ -205,8 +205,8 @@ func (_m *TVPackPlacement) String() string {
 	var builder strings.Builder
 	builder.WriteString("TVPackPlacement(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("grab_id=")
-	builder.WriteString(_m.GrabID)
+	builder.WriteString("download_id=")
+	builder.WriteString(_m.DownloadID)
 	builder.WriteString(", ")
 	builder.WriteString("ordinal=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Ordinal))

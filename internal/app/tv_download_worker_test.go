@@ -37,7 +37,7 @@ type tvWorkerFixture struct {
 	tvImportFixture
 	indexerID  string
 	row        *ent.Download
-	pack       *ent.TVPackGrab
+	pack       *ent.Download
 	indexerURL string
 	workCtx    context.Context // River's context for a running worker
 
@@ -174,7 +174,7 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 		}
 		// The intent must be committed before the client sees the add.
 		if f.pack != nil {
-			if row, err := f.app.store.Catalog.TVPackGrab.Get(context.Background(), f.pack.ID); err != nil || !row.AddIntent {
+			if row, err := f.app.store.Catalog.Download.Get(context.Background(), f.pack.ID); err != nil || !row.AddIntent {
 				f.Errorf("pack add arrived without a committed intent: %v", err)
 			}
 		} else if row, err := f.app.store.Catalog.Download.Get(context.Background(), f.row.ID); err != nil || !row.AddIntent {

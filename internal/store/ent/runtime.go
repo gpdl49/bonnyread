@@ -138,8 +138,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/totprecoverycode"
 	"github.com/gpdl49/bonnyread/internal/store/ent/totpsecret"
 	"github.com/gpdl49/bonnyread/internal/store/ent/track"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/ent/unmappedfile"
@@ -4027,90 +4026,38 @@ func init() {
 	subtitleDescIsDefault := subtitleFields[6].Descriptor()
 	// subtitle.DefaultIsDefault holds the default value on creation for the is_default field.
 	subtitle.DefaultIsDefault = subtitleDescIsDefault.Default.(bool)
-	tvpackgrabFields := schema.TVPackGrab{}.Fields()
-	_ = tvpackgrabFields
-	// tvpackgrabDescCreatedAt is the schema descriptor for created_at field.
-	tvpackgrabDescCreatedAt := tvpackgrabFields[1].Descriptor()
-	// tvpackgrab.DefaultCreatedAt holds the default value on creation for the created_at field.
-	tvpackgrab.DefaultCreatedAt = tvpackgrabDescCreatedAt.Default.(func() time.Time)
-	// tvpackgrabDescSearchJobID is the schema descriptor for search_job_id field.
-	tvpackgrabDescSearchJobID := tvpackgrabFields[2].Descriptor()
-	// tvpackgrab.SearchJobIDValidator is a validator for the "search_job_id" field. It is called by the builders before save.
-	tvpackgrab.SearchJobIDValidator = tvpackgrabDescSearchJobID.Validators[0].(func(int64) error)
-	// tvpackgrabDescRequesterID is the schema descriptor for requester_id field.
-	tvpackgrabDescRequesterID := tvpackgrabFields[4].Descriptor()
-	// tvpackgrab.RequesterIDValidator is a validator for the "requester_id" field. It is called by the builders before save.
-	tvpackgrab.RequesterIDValidator = tvpackgrabDescRequesterID.Validators[0].(func(string) error)
-	// tvpackgrabDescRootFolderID is the schema descriptor for root_folder_id field.
-	tvpackgrabDescRootFolderID := tvpackgrabFields[7].Descriptor()
-	// tvpackgrab.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
-	tvpackgrab.RootFolderIDValidator = tvpackgrabDescRootFolderID.Validators[0].(func(string) error)
-	// tvpackgrabDescPlacementPath is the schema descriptor for placement_path field.
-	tvpackgrabDescPlacementPath := tvpackgrabFields[8].Descriptor()
-	// tvpackgrab.PlacementPathValidator is a validator for the "placement_path" field. It is called by the builders before save.
-	tvpackgrab.PlacementPathValidator = tvpackgrabDescPlacementPath.Validators[0].(func(string) error)
-	// tvpackgrabDescReleaseID is the schema descriptor for release_id field.
-	tvpackgrabDescReleaseID := tvpackgrabFields[9].Descriptor()
-	// tvpackgrab.ReleaseIDValidator is a validator for the "release_id" field. It is called by the builders before save.
-	tvpackgrab.ReleaseIDValidator = tvpackgrabDescReleaseID.Validators[0].(func(string) error)
-	// tvpackgrabDescIndexerID is the schema descriptor for indexer_id field.
-	tvpackgrabDescIndexerID := tvpackgrabFields[10].Descriptor()
-	// tvpackgrab.IndexerIDValidator is a validator for the "indexer_id" field. It is called by the builders before save.
-	tvpackgrab.IndexerIDValidator = tvpackgrabDescIndexerID.Validators[0].(func(string) error)
-	// tvpackgrabDescReleaseTitle is the schema descriptor for release_title field.
-	tvpackgrabDescReleaseTitle := tvpackgrabFields[11].Descriptor()
-	// tvpackgrab.ReleaseTitleValidator is a validator for the "release_title" field. It is called by the builders before save.
-	tvpackgrab.ReleaseTitleValidator = tvpackgrabDescReleaseTitle.Validators[0].(func(string) error)
-	// tvpackgrabDescReleaseSizeBytes is the schema descriptor for release_size_bytes field.
-	tvpackgrabDescReleaseSizeBytes := tvpackgrabFields[12].Descriptor()
-	// tvpackgrab.ReleaseSizeBytesValidator is a validator for the "release_size_bytes" field. It is called by the builders before save.
-	tvpackgrab.ReleaseSizeBytesValidator = tvpackgrabDescReleaseSizeBytes.Validators[0].(func(int64) error)
-	// tvpackgrabDescNzbURL is the schema descriptor for nzb_url field.
-	tvpackgrabDescNzbURL := tvpackgrabFields[13].Descriptor()
-	// tvpackgrab.NzbURLValidator is a validator for the "nzb_url" field. It is called by the builders before save.
-	tvpackgrab.NzbURLValidator = tvpackgrabDescNzbURL.Validators[0].(func(string) error)
-	// tvpackgrabDescAddIntent is the schema descriptor for add_intent field.
-	tvpackgrabDescAddIntent := tvpackgrabFields[17].Descriptor()
-	// tvpackgrab.DefaultAddIntent holds the default value on creation for the add_intent field.
-	tvpackgrab.DefaultAddIntent = tvpackgrabDescAddIntent.Default.(bool)
-	// tvpackgrabDescVersion is the schema descriptor for version field.
-	tvpackgrabDescVersion := tvpackgrabFields[18].Descriptor()
-	// tvpackgrab.DefaultVersion holds the default value on creation for the version field.
-	tvpackgrab.DefaultVersion = tvpackgrabDescVersion.Default.(int64)
-	// tvpackgrab.VersionValidator is a validator for the "version" field. It is called by the builders before save.
-	tvpackgrab.VersionValidator = tvpackgrabDescVersion.Validators[0].(func(int64) error)
-	// tvpackgrabDescClientID is the schema descriptor for client_id field.
-	tvpackgrabDescClientID := tvpackgrabFields[19].Descriptor()
-	// tvpackgrab.DefaultClientID holds the default value on creation for the client_id field.
-	tvpackgrab.DefaultClientID = tvpackgrabDescClientID.Default.(string)
-	// tvpackgrabDescHeldClientID is the schema descriptor for held_client_id field.
-	tvpackgrabDescHeldClientID := tvpackgrabFields[20].Descriptor()
-	// tvpackgrab.DefaultHeldClientID holds the default value on creation for the held_client_id field.
-	tvpackgrab.DefaultHeldClientID = tvpackgrabDescHeldClientID.Default.(string)
-	// tvpackgrabDescDetail is the schema descriptor for detail field.
-	tvpackgrabDescDetail := tvpackgrabFields[21].Descriptor()
-	// tvpackgrab.DefaultDetail holds the default value on creation for the detail field.
-	tvpackgrab.DefaultDetail = tvpackgrabDescDetail.Default.(string)
-	// tvpackgrabDescID is the schema descriptor for id field.
-	tvpackgrabDescID := tvpackgrabFields[0].Descriptor()
-	// tvpackgrab.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	tvpackgrab.IDValidator = tvpackgrabDescID.Validators[0].(func(string) error)
-	tvpackgrabtargetFields := schema.TVPackGrabTarget{}.Fields()
-	_ = tvpackgrabtargetFields
-	// tvpackgrabtargetDescGrabID is the schema descriptor for grab_id field.
-	tvpackgrabtargetDescGrabID := tvpackgrabtargetFields[0].Descriptor()
-	// tvpackgrabtarget.GrabIDValidator is a validator for the "grab_id" field. It is called by the builders before save.
-	tvpackgrabtarget.GrabIDValidator = tvpackgrabtargetDescGrabID.Validators[0].(func(string) error)
-	// tvpackgrabtargetDescEpisode is the schema descriptor for episode field.
-	tvpackgrabtargetDescEpisode := tvpackgrabtargetFields[2].Descriptor()
-	// tvpackgrabtarget.EpisodeValidator is a validator for the "episode" field. It is called by the builders before save.
-	tvpackgrabtarget.EpisodeValidator = tvpackgrabtargetDescEpisode.Validators[0].(func(int) error)
+	tvpackdownloadFields := schema.TVPackDownload{}.Fields()
+	_ = tvpackdownloadFields
+	// tvpackdownloadDescDownloadID is the schema descriptor for download_id field.
+	tvpackdownloadDescDownloadID := tvpackdownloadFields[0].Descriptor()
+	// tvpackdownload.DownloadIDValidator is a validator for the "download_id" field. It is called by the builders before save.
+	tvpackdownload.DownloadIDValidator = tvpackdownloadDescDownloadID.Validators[0].(func(string) error)
+	// tvpackdownloadDescSearchJobID is the schema descriptor for search_job_id field.
+	tvpackdownloadDescSearchJobID := tvpackdownloadFields[1].Descriptor()
+	// tvpackdownload.SearchJobIDValidator is a validator for the "search_job_id" field. It is called by the builders before save.
+	tvpackdownload.SearchJobIDValidator = tvpackdownloadDescSearchJobID.Validators[0].(func(int64) error)
+	// tvpackdownloadDescRequesterID is the schema descriptor for requester_id field.
+	tvpackdownloadDescRequesterID := tvpackdownloadFields[3].Descriptor()
+	// tvpackdownload.RequesterIDValidator is a validator for the "requester_id" field. It is called by the builders before save.
+	tvpackdownload.RequesterIDValidator = tvpackdownloadDescRequesterID.Validators[0].(func(string) error)
+	// tvpackdownloadDescRootFolderID is the schema descriptor for root_folder_id field.
+	tvpackdownloadDescRootFolderID := tvpackdownloadFields[6].Descriptor()
+	// tvpackdownload.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	tvpackdownload.RootFolderIDValidator = tvpackdownloadDescRootFolderID.Validators[0].(func(string) error)
+	// tvpackdownloadDescPlacementPath is the schema descriptor for placement_path field.
+	tvpackdownloadDescPlacementPath := tvpackdownloadFields[7].Descriptor()
+	// tvpackdownload.PlacementPathValidator is a validator for the "placement_path" field. It is called by the builders before save.
+	tvpackdownload.PlacementPathValidator = tvpackdownloadDescPlacementPath.Validators[0].(func(string) error)
+	// tvpackdownloadDescReleaseID is the schema descriptor for release_id field.
+	tvpackdownloadDescReleaseID := tvpackdownloadFields[8].Descriptor()
+	// tvpackdownload.ReleaseIDValidator is a validator for the "release_id" field. It is called by the builders before save.
+	tvpackdownload.ReleaseIDValidator = tvpackdownloadDescReleaseID.Validators[0].(func(string) error)
 	tvpackplacementFields := schema.TVPackPlacement{}.Fields()
 	_ = tvpackplacementFields
-	// tvpackplacementDescGrabID is the schema descriptor for grab_id field.
-	tvpackplacementDescGrabID := tvpackplacementFields[1].Descriptor()
-	// tvpackplacement.GrabIDValidator is a validator for the "grab_id" field. It is called by the builders before save.
-	tvpackplacement.GrabIDValidator = tvpackplacementDescGrabID.Validators[0].(func(string) error)
+	// tvpackplacementDescDownloadID is the schema descriptor for download_id field.
+	tvpackplacementDescDownloadID := tvpackplacementFields[1].Descriptor()
+	// tvpackplacement.DownloadIDValidator is a validator for the "download_id" field. It is called by the builders before save.
+	tvpackplacement.DownloadIDValidator = tvpackplacementDescDownloadID.Validators[0].(func(string) error)
 	// tvpackplacementDescOrdinal is the schema descriptor for ordinal field.
 	tvpackplacementDescOrdinal := tvpackplacementFields[2].Descriptor()
 	// tvpackplacement.OrdinalValidator is a validator for the "ordinal" field. It is called by the builders before save.

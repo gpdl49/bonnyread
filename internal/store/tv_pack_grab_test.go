@@ -20,8 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -42,11 +41,22 @@ func (db tvAcquisitionFixture) packRelease(t *testing.T, key string) model.Relea
 	return release
 }
 
-func (db tvAcquisitionFixture) claimPack(ctx context.Context, release model.Release) (*ent.TVPackGrab, error) {
-	var row *ent.TVPackGrab
+func (db tvAcquisitionFixture) claimPack(ctx context.Context, release model.Release) (*ent.Download, error) {
+	var row *ent.Download
 	err := db.Transact(ctx, func(tx *Tx) error {
 		var err error
 		row, err = tx.ClaimTVPackGrab(ctx, 42, time.Now().UTC(), "synthetic", release)
+		return err
+	})
+	return row, err
+}
+
+// A pack's claims are its gain targets (D30): the pack and an episode grab
+// of a gain slot exclude each other, while a covered slot that gains nothing
+// is not claimed.
+func (db tvAcquisitionFixture) attachGrab(ctx context.Context, slot int64, releaseID string) (row *ent.Download, err error) {
+	err = db.Transact(ctx, func(tx *Tx) error {
+		row, err = tx.AttachTVGrab(ctx, slot, releaseID)
 		return err
 	})
 	return row, err
@@ -62,24 +72,25 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if len(row.Edges.Targets) != 2 || row.Edges.Targets[1].Gain {
-				t.Error("non-gaining payload slot missing from reservation")
+			if len(row.Edges.Targets) != 1 || row.Edges.Targets[0].ItemSlotID != db.first.ID || row.Edges.TvPack == nil ||
+				row.Phase != download.PhaseSubmitting || row.Detail != "" {
+				t.Errorf("pack Download = %+v, targets %+v", row, row.Edges.Targets)
 			}
 			return sentinel
 		})
-		if !errors.Is(abort, sentinel) || db.Catalog.TVPackGrab.Query().ExistX(ctx) || db.Catalog.TVPackGrabTarget.Query().ExistX(ctx) ||
+		if !errors.Is(abort, sentinel) || db.Catalog.Download.Query().ExistX(ctx) || db.Catalog.TVPackDownload.Query().ExistX(ctx) ||
 			db.Catalog.ItemSlot.GetX(ctx, db.first.ID).Version != db.first.Version || db.Catalog.ItemSlot.GetX(ctx, db.second.ID).Version != db.second.Version {
 			t.Fatalf("aborted reservation left state behind: %v", abort)
 		}
 
-		single, _, err := db.claimGrab(ctx, db.second.ID, tvTestRelease("single-first"))
+		single, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("single-first"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.claimPack(ctx, pack); !errors.Is(err, ErrTVSlotBusy) {
-			t.Fatalf("single on non-gain slot did not exclude pack: %v", err)
+			t.Fatalf("single on gain slot did not exclude pack: %v", err)
 		}
-		if db.Catalog.TVPackGrab.Query().ExistX(ctx) || db.Catalog.TVPackGrabTarget.Query().ExistX(ctx) {
+		if db.Catalog.TVPackDownload.Query().ExistX(ctx) || db.Catalog.Download.Query().CountX(ctx) != 1 {
 			t.Fatal("conflicting reservation left state behind")
 		}
 		db.Catalog.Download.DeleteOneID(single.ID).ExecX(ctx)
@@ -96,7 +107,7 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 		}
 		wg.Go(func() {
 			<-start
-			_, _, outcomes[2] = db.claimGrab(ctx, db.second.ID, tvTestRelease("single-racer"))
+			_, _, outcomes[2] = db.claimGrab(ctx, db.first.ID, tvTestRelease("single-racer"))
 		})
 		close(start)
 		wg.Wait()
@@ -114,8 +125,8 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 			t.Fatalf("concurrent claims have %d winners", wins)
 		}
 		if outcomes[2] == nil {
-			if db.Catalog.TVPackGrabTarget.Query().ExistX(ctx) {
-				t.Fatal("single winner left pack targets")
+			if db.Catalog.TVPackDownload.Query().ExistX(ctx) {
+				t.Fatal("single winner left a pack")
 			}
 			db.Catalog.Download.Delete().ExecX(ctx)
 			start = make(chan struct{})
@@ -132,17 +143,36 @@ func TestTVPackGrabExclusionAndRollback(t *testing.T) {
 				t.Fatalf("overlapping pack claims: %v and %v", outcomes[0], outcomes[1])
 			}
 		}
+		if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("after-pack")); !errors.Is(err, ErrTVSlotBusy) {
+			t.Fatalf("pack did not exclude single on its gain slot: %v", err)
+		}
+		// Every committed grab bumps its slots (EVL-093), single or pack.
 		for _, slot := range []*ent.ItemSlot{db.first, db.second} {
-			if _, _, err := db.claimGrab(ctx, slot.ID, tvTestRelease("after-pack")); !errors.Is(err, ErrTVSlotBusy) {
-				t.Fatalf("pack did not exclude single on slot %d: %v", slot.ID, err)
-			}
-			// Every committed grab bumps its slots (EVL-093), single or pack.
 			if got := db.Catalog.ItemSlot.GetX(ctx, slot.ID).Version; got <= slot.Version {
 				t.Fatalf("slot %d version = %d, want above %d", slot.ID, got, slot.Version)
 			}
 		}
-		if db.Catalog.TVPackGrab.Query().CountX(ctx) != 1 || db.Catalog.TVPackGrabTarget.Query().CountX(ctx) != 2 {
-			t.Fatal("winner did not persist exactly one complete reservation")
+		if db.Catalog.TVPackDownload.Query().CountX(ctx) != 1 || db.Catalog.DownloadTarget.Query().CountX(ctx) != 1 {
+			t.Fatal("winner did not persist exactly one pack with its gain target")
+		}
+		// An episode grab of the pack's own release does not join the pack.
+		won := db.Catalog.TVPackDownload.Query().OnlyX(ctx)
+		if attached, err := db.attachGrab(ctx, db.second.ID, won.ReleaseID); err != nil || attached != nil {
+			t.Fatalf("episode grab attached to a pack: %v, %v", attached, err)
+		}
+		// The covered slot that gains nothing is not claimed (D30).
+		if _, _, err := db.claimGrab(ctx, db.second.ID, tvTestRelease("non-gain")); err != nil {
+			t.Fatalf("pack claimed its non-gain slot: %v", err)
+		}
+		// A failed pack no longer holds its claims (EVL-061).
+		row := db.Catalog.Download.GetX(ctx, won.DownloadID)
+		if err := db.Transact(ctx, func(tx *Tx) error {
+			return tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseFailed, "user_failed")
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := db.claimGrab(ctx, db.first.ID, tvTestRelease("after-failed-pack")); err != nil {
+			t.Fatalf("failed pack still claims its slot: %v", err)
 		}
 	})
 }
@@ -212,7 +242,8 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		if after := dumpTestTable(t, db, "tv_downloads"); len(before) != 2 || !slices.Equal(before, after) {
 			t.Fatal("pack migration changed active single downloads")
 		}
-		if fixture.Catalog.TVPackGrab.Query().ExistX(ctx) || fixture.Catalog.TVPackGrabTarget.Query().ExistX(ctx) {
+		// Select one column: a cached SELECT * would outlive later ALTERs.
+		if len(dumpTestSelect(t, db, "SELECT id FROM tv_pack_grabs")) > 1 || len(dumpTestSelect(t, db, "SELECT id FROM tv_pack_grab_targets")) > 1 {
 			t.Fatal("pack migration created reservations")
 		}
 		// Insert a reservation in the pre-worker schema using precisely its old
@@ -229,15 +260,23 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fixture.Catalog.TVPackGrabTarget.Create().SetGrabID("legacy-pack").SetItemSlotID(fixture.first.ID).
-			SetEpisode(1).SetGain(true).ExecX(ctx)
+		if _, err := db.ExecContext(ctx, Bind(config.IsPostgres(), `INSERT INTO tv_pack_grab_targets (grab_id, item_slot_id, episode, gain)
+			VALUES ('legacy-pack', ?, 1, ?)`), fixture.first.ID, true); err != nil {
+			t.Fatal(err)
+		}
 		claims := dumpTestTable(t, db, "tv_pack_grab_targets")
 		if err := migrateCatalogDialect(ctx, db, engine, files[packIndex+1].Version()); err != nil {
 			t.Fatal(err)
 		}
-		legacy := fixture.Catalog.TVPackGrab.GetX(ctx, "legacy-pack")
-		if legacy.Phase != tvpackgrab.PhasePrepared || legacy.AddIntent || legacy.Version != 1 || legacy.OfferSnapshot != nil ||
-			legacy.NzbURL != pack.NZBURL || !slices.Equal(claims, dumpTestTable(t, db, "tv_pack_grab_targets")) {
+		var phase, nzbURL string
+		var intent, snapshot bool
+		var version int64
+		if err := db.QueryRowContext(ctx, `SELECT phase, add_intent, version, offer_snapshot IS NOT NULL, nzb_url FROM tv_pack_grabs WHERE id = 'legacy-pack'`).
+			Scan(&phase, &intent, &version, &snapshot, &nzbURL); err != nil {
+			t.Fatal(err)
+		}
+		if phase != "prepared" || intent || version != 1 || snapshot ||
+			nzbURL != pack.NZBURL || !slices.Equal(claims, dumpTestTable(t, db, "tv_pack_grab_targets")) {
 			t.Fatal("submission migration lost or enabled an existing claim")
 		}
 
@@ -248,7 +287,9 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 			t.Fatal("missing pack journal migration")
 		}
 		// Upgrade a populated #127 reservation and its active claims.
-		legacy.Update().SetPhase(tvpackgrab.PhasePayloadReady).SetAddIntent(true).SetClientID("fixture-client").ExecX(ctx)
+		if _, err := db.ExecContext(ctx, Bind(config.IsPostgres(), `UPDATE tv_pack_grabs SET phase = 'payload_ready', add_intent = ?, client_id = 'fixture-client', version = version + 1 WHERE id = 'legacy-pack'`), true); err != nil {
+			t.Fatal(err)
+		}
 		grabs := dumpTestTable(t, db, "tv_pack_grabs")
 		journal := files[journalIndex]
 		if err := LintCatalogMigration(journal.Name(), journal.Bytes(), false); err != nil {
@@ -259,7 +300,7 @@ func TestTVPackGrabMigrationUpgrade(t *testing.T) {
 		}
 		if !slices.Equal(grabs, dumpTestTable(t, db, "tv_pack_grabs")) ||
 			!slices.Equal(claims, dumpTestTable(t, db, "tv_pack_grab_targets")) ||
-			fixture.Catalog.TVPackPlacement.Query().ExistX(ctx) {
+			len(dumpTestSelect(t, db, "SELECT id FROM tv_pack_placements")) > 1 {
 			t.Fatal("journal migration changed existing reservations or claims")
 		}
 
@@ -276,9 +317,16 @@ func TestTVPackGrabLogicalBackup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		row = db.Catalog.TVPackGrab.UpdateOneID(row.ID).SetAddIntent(true).AddVersion(1).
-			SetPhase(tvpackgrab.PhaseDuplicateHeld).SetDetail("synthetic-private-detail").
-			SetClientID("synthetic-client-id").SetHeldClientID("synthetic-held-id").SaveX(ctx)
+		err = db.Transact(ctx, func(tx *Tx) error {
+			row, err = tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseDuplicateHeld, func(update *ent.DownloadUpdateOne) {
+				update.SetAddIntent(true).SetDetail("synthetic-private-detail").
+					SetClientID("synthetic-client-id").SetHeldClientID("synthetic-held-id")
+			})
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 		engine := backup.DialectSQLite
 		if config.IsPostgres() {
 			engine = backup.DialectPostgres
@@ -312,25 +360,27 @@ func TestTVPackGrabLogicalBackup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := target.Catalog.TVPackGrab.Query().WithTargets(func(q *ent.TVPackGrabTargetQuery) {
-				q.Order(tvpackgrabtarget.ByEpisode())
-			}).OnlyX(ctx)
+			got, err := ReadTVPack(ctx, target.Catalog, row.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pack := got.Edges.TvPack
 			if sanitised {
-				if got.NzbURL != "" || got.OfferSnapshot != nil || got.Detail != "credentials_removed" ||
-					got.ClientID != "" || got.HeldClientID != "" {
+				// A sanitised restore is never resumed (CheckTVDownloadResumable).
+				if got.NzbURL != "" || pack.OfferSnapshot != nil || got.Detail != "credentials_removed" {
 					t.Fatal("sanitised backup retained pack submission data")
 				}
-			} else if got.NzbURL != row.NzbURL || got.OfferSnapshot == nil || got.OfferSnapshot.Seeders != release.TVPack.Seeders ||
+			} else if got.NzbURL != row.NzbURL || pack.OfferSnapshot == nil || pack.OfferSnapshot.Seeders != release.TVPack.Seeders ||
 				got.Detail != row.Detail || got.ClientID != row.ClientID || got.HeldClientID != row.HeldClientID {
 				t.Fatal("full backup lost reconciliation data")
 			}
-			if got.ID != row.ID || got.ReleaseID != row.ReleaseID || got.RootFolderID != row.RootFolderID ||
-				!got.AddIntent || got.Phase != row.Phase || got.Version != row.Version || len(got.Edges.Targets) != 2 || !got.Edges.Targets[0].Gain || got.Edges.Targets[1].Gain ||
-				got.Edges.Targets[1].ItemSlotID != db.second.ID {
+			if got.ID != row.ID || got.ReleaseID != row.ReleaseID || pack.RootFolderID != release.TVPack.RootID ||
+				!got.AddIntent || got.Phase != row.Phase || got.Version != row.Version || len(got.Edges.Targets) != 1 ||
+				got.Edges.Targets[0].ItemSlotID != db.first.ID {
 				t.Fatal("logical round trip changed the pack reservation")
 			}
 			restored := tvAcquisitionFixture{Store: target}
-			if _, _, err := restored.claimGrab(ctx, db.second.ID, tvTestRelease("after-restore")); !errors.Is(err, ErrTVSlotBusy) {
+			if _, _, err := restored.claimGrab(ctx, db.first.ID, tvTestRelease("after-restore")); !errors.Is(err, ErrTVSlotBusy) {
 				t.Fatalf("restored reservation failed to exclude singles: %v", err)
 			}
 		}

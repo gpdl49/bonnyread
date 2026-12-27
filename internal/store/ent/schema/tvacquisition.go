@@ -38,14 +38,18 @@ func (TVSearch) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("item_slot_id")}
 }
 
-// TVPackGrab holds a reservation and its lifecycle state. The offer snapshot
-// retains the footprint after a verified import releases its active claims.
-type TVPackGrab struct{ ent.Schema }
+// TVPackDownload is the provenance of a season pack Download (D30): the
+// season search and requester it came from, the placement it was grabbed
+// for and the offer snapshot it was authorized under. Its lifecycle is the
+// Download's, and its claims are the Download's targets: exactly the
+// episodes that gain from it, one per slot (EVL-090). The offer snapshot
+// still lists every covered episode, so already-satisfied ones can be shown
+// as covered by the pack.
+type TVPackDownload struct{ ent.Schema }
 
-func (TVPackGrab) Fields() []ent.Field {
+func (TVPackDownload) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id").NotEmpty().Immutable(),
-		field.Time("created_at").Default(domainNow).Immutable(),
+		field.String("download_id").NotEmpty().Immutable(),
 		field.Int64("search_job_id").Positive().Immutable(),
 		field.Time("search_created_at").Immutable(),
 		field.String("requester_id").NotEmpty().Immutable(),
@@ -53,62 +57,28 @@ func (TVPackGrab) Fields() []ent.Field {
 		field.Int64("season_id").Immutable(),
 		field.String("root_folder_id").NotEmpty().Immutable(),
 		field.String("placement_path").NotEmpty().Immutable(),
+		// release_id repeats the Download's, for the uniqueness indexes.
 		field.String("release_id").NotEmpty().Immutable(),
-		field.String("indexer_id").NotEmpty().Immutable(),
-		field.String("release_title").NotEmpty().Immutable(),
-		field.Int64("release_size_bytes").NonNegative().Immutable(),
-		field.String("nzb_url").NotEmpty().Immutable().Sensitive(),
 		field.Bool("full_season").Immutable(),
 		field.JSON("offer_snapshot", &model.TVPackOffer{}).Optional().Immutable().Sensitive(),
-		field.Enum("phase").Values("prepared", "submitting", "submission_unknown", "downloading", "duplicate_held", "payload_blocked", "payload_ready", "imported", "failed").Default("prepared"),
-		field.Bool("add_intent").Default(false),
-		field.Int64("version").Positive().Default(1),
-		field.String("client_id").Default(""),
-		field.String("held_client_id").Default(""),
-		field.String("detail").Default(""),
 	}
 }
 
-func (TVPackGrab) Edges() []ent.Edge {
+func (TVPackDownload) Edges() []ent.Edge {
 	restrict := entsql.OnDelete(entsql.Restrict)
 	return []ent.Edge{
+		edge.From("download", Download.Type).Ref("tv_pack").Field("download_id").Unique().Required().Immutable(),
 		edge.To("title_slot", TitleSlot.Type).Field("title_slot_id").Unique().Required().Immutable().Annotations(restrict),
 		edge.To("season", Entity.Type).Field("season_id").Unique().Required().Immutable().Annotations(restrict),
 		edge.To("root_folder", RootFolder.Type).Field("root_folder_id").Unique().Required().Immutable().Annotations(restrict),
-		edge.To("targets", TVPackGrabTarget.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 
-func (TVPackGrab) Indexes() []ent.Index {
+func (TVPackDownload) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("search_job_id", "search_created_at", "release_id").Unique(),
 		index.Fields("title_slot_id", "release_id").Unique(),
 	}
-}
-
-// TVPackGrabTarget reserves every covered slot, including payload episodes
-// that yield no gain. The unique slot index excludes overlapping packs.
-type TVPackGrabTarget struct{ ent.Schema }
-
-func (TVPackGrabTarget) Fields() []ent.Field {
-	return []ent.Field{
-		field.String("grab_id").NotEmpty().Immutable(),
-		field.Int64("item_slot_id").Immutable(),
-		field.Int("episode").Positive().Immutable(),
-		field.Bool("gain").Immutable(),
-	}
-}
-
-func (TVPackGrabTarget) Edges() []ent.Edge {
-	return []ent.Edge{
-		edge.From("grab", TVPackGrab.Type).Ref("targets").Field("grab_id").Unique().Required().Immutable(),
-		edge.To("item_slot", ItemSlot.Type).Field("item_slot_id").Unique().Required().Immutable().
-			Annotations(entsql.OnDelete(entsql.Restrict)),
-	}
-}
-
-func (TVPackGrabTarget) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("item_slot_id").Unique(), index.Fields("grab_id", "episode").Unique()}
 }
 
 // TVPackPlacement journals one additive file and all its episode links. The
@@ -118,7 +88,7 @@ type TVPackPlacement struct{ ent.Schema }
 func (TVPackPlacement) Fields() []ent.Field {
 	return []ent.Field{
 		field.UUID("id", uuid.UUID{}).Immutable(),
-		field.String("grab_id").NotEmpty().Immutable(),
+		field.String("download_id").NotEmpty().Immutable(),
 		field.Int("ordinal").NonNegative().Immutable(),
 		field.UUID("root_marker", uuid.UUID{}).Immutable(),
 		field.String("source_path").NotEmpty().Immutable(),
@@ -133,14 +103,14 @@ func (TVPackPlacement) Fields() []ent.Field {
 
 func (TVPackPlacement) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.To("grab", TVPackGrab.Type).Field("grab_id").Unique().Required().Immutable().
-			Annotations(entsql.OnDelete(entsql.Restrict)),
+		edge.To("download", Download.Type).Field("download_id").Unique().Required().Immutable().
+			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 
 func (TVPackPlacement) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("grab_id", "ordinal").Unique(),
-		index.Fields("grab_id", "library_path").Unique(),
+		index.Fields("download_id", "ordinal").Unique(),
+		index.Fields("download_id", "library_path").Unique(),
 	}
 }

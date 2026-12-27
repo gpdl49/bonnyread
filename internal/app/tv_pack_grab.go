@@ -19,8 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -83,9 +82,9 @@ type tvPackRecommendationRef struct {
 }
 
 // prepareTVPackGrab is the internal entry point for a selected season result.
-// It records one immutable reservation and its full footprint. The work
-// transaction does not publish a grab event, create a download or enqueue work.
-func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationRef) (*ent.TVPackGrab, bool, error) {
+// It records one Download with its pack provenance and its gain targets
+// (D30). The work transaction does not publish a grab event or enqueue work.
+func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationRef) (*ent.Download, bool, error) {
 	jobID, releaseID := ref.JobID, ref.ReleaseID
 	indexerID := managedResultIndexer(releaseID)
 	principal := requestPrincipal(ctx)
@@ -93,12 +92,11 @@ func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationR
 	if jobID <= 0 || ref.SearchCreatedAt.IsZero() || indexerID == "" || requester == "" || principal.TOTPEnrolmentRequired {
 		return nil, false, errTVPackUnavailable
 	}
-	var reservation *ent.TVPackGrab
+	var reservation *ent.Download
 	var created bool
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		prior, err := tx.Catalog.TVPackGrab.Query().Where(tvpackgrab.SearchJobIDEQ(jobID),
-			tvpackgrab.SearchCreatedAtEQ(ref.SearchCreatedAt), tvpackgrab.ReleaseIDEQ(releaseID)).
-			WithTargets(func(q *ent.TVPackGrabTargetQuery) { q.Order(tvpackgrabtarget.ByEpisode()) }).Only(ctx)
+		prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.SearchJobIDEQ(jobID),
+			tvpackdownload.SearchCreatedAtEQ(ref.SearchCreatedAt), tvpackdownload.ReleaseIDEQ(releaseID)).Only(ctx)
 		if err == nil {
 			if prior.RequesterID != requester {
 				return errTVPackUnavailable
@@ -106,10 +104,14 @@ func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationR
 			if _, err := authorizeTVPackGrab(ctx, tx.Catalog, prior.TitleSlotID, prior.RootFolderID); err != nil {
 				return err
 			}
-			if prior.NzbURL == "" {
+			row, err := store.ReadTVPack(ctx, tx.Catalog, prior.DownloadID)
+			if err != nil {
+				return err
+			}
+			if row.NzbURL == "" {
 				return errTVPackRestored
 			}
-			reservation = prior
+			reservation = row
 			return nil
 		}
 		if !ent.IsNotFound(err) {

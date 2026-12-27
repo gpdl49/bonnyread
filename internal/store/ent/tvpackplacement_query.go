@@ -12,19 +12,19 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 )
 
 // TVPackPlacementQuery is the builder for querying TVPackPlacement entities.
 type TVPackPlacementQuery struct {
 	config
-	ctx        *QueryContext
-	order      []tvpackplacement.OrderOption
-	inters     []Interceptor
-	predicates []predicate.TVPackPlacement
-	withGrab   *TVPackGrabQuery
+	ctx          *QueryContext
+	order        []tvpackplacement.OrderOption
+	inters       []Interceptor
+	predicates   []predicate.TVPackPlacement
+	withDownload *DownloadQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -61,9 +61,9 @@ func (_q *TVPackPlacementQuery) Order(o ...tvpackplacement.OrderOption) *TVPackP
 	return _q
 }
 
-// QueryGrab chains the current query on the "grab" edge.
-func (_q *TVPackPlacementQuery) QueryGrab() *TVPackGrabQuery {
-	query := (&TVPackGrabClient{config: _q.config}).Query()
+// QueryDownload chains the current query on the "download" edge.
+func (_q *TVPackPlacementQuery) QueryDownload() *DownloadQuery {
+	query := (&DownloadClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -74,8 +74,8 @@ func (_q *TVPackPlacementQuery) QueryGrab() *TVPackGrabQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(tvpackplacement.Table, tvpackplacement.FieldID, selector),
-			sqlgraph.To(tvpackgrab.Table, tvpackgrab.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, tvpackplacement.GrabTable, tvpackplacement.GrabColumn),
+			sqlgraph.To(download.Table, download.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackplacement.DownloadTable, tvpackplacement.DownloadColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -270,26 +270,26 @@ func (_q *TVPackPlacementQuery) Clone() *TVPackPlacementQuery {
 		return nil
 	}
 	return &TVPackPlacementQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]tvpackplacement.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.TVPackPlacement{}, _q.predicates...),
-		withGrab:   _q.withGrab.Clone(),
+		config:       _q.config,
+		ctx:          _q.ctx.Clone(),
+		order:        append([]tvpackplacement.OrderOption{}, _q.order...),
+		inters:       append([]Interceptor{}, _q.inters...),
+		predicates:   append([]predicate.TVPackPlacement{}, _q.predicates...),
+		withDownload: _q.withDownload.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
 	}
 }
 
-// WithGrab tells the query-builder to eager-load the nodes that are connected to
-// the "grab" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TVPackPlacementQuery) WithGrab(opts ...func(*TVPackGrabQuery)) *TVPackPlacementQuery {
-	query := (&TVPackGrabClient{config: _q.config}).Query()
+// WithDownload tells the query-builder to eager-load the nodes that are connected to
+// the "download" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TVPackPlacementQuery) WithDownload(opts ...func(*DownloadQuery)) *TVPackPlacementQuery {
+	query := (&DownloadClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withGrab = query
+	_q.withDownload = query
 	return _q
 }
 
@@ -299,12 +299,12 @@ func (_q *TVPackPlacementQuery) WithGrab(opts ...func(*TVPackGrabQuery)) *TVPack
 // Example:
 //
 //	var v []struct {
-//		GrabID string `json:"grab_id,omitempty"`
+//		DownloadID string `json:"download_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.TVPackPlacement.Query().
-//		GroupBy(tvpackplacement.FieldGrabID).
+//		GroupBy(tvpackplacement.FieldDownloadID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TVPackPlacementQuery) GroupBy(field string, fields ...string) *TVPackPlacementGroupBy {
@@ -322,11 +322,11 @@ func (_q *TVPackPlacementQuery) GroupBy(field string, fields ...string) *TVPackP
 // Example:
 //
 //	var v []struct {
-//		GrabID string `json:"grab_id,omitempty"`
+//		DownloadID string `json:"download_id,omitempty"`
 //	}
 //
 //	client.TVPackPlacement.Query().
-//		Select(tvpackplacement.FieldGrabID).
+//		Select(tvpackplacement.FieldDownloadID).
 //		Scan(ctx, &v)
 func (_q *TVPackPlacementQuery) Select(fields ...string) *TVPackPlacementSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -372,7 +372,7 @@ func (_q *TVPackPlacementQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 		nodes       = []*TVPackPlacement{}
 		_spec       = _q.querySpec()
 		loadedTypes = [1]bool{
-			_q.withGrab != nil,
+			_q.withDownload != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -393,20 +393,20 @@ func (_q *TVPackPlacementQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
-	if query := _q.withGrab; query != nil {
-		if err := _q.loadGrab(ctx, query, nodes, nil,
-			func(n *TVPackPlacement, e *TVPackGrab) { n.Edges.Grab = e }); err != nil {
+	if query := _q.withDownload; query != nil {
+		if err := _q.loadDownload(ctx, query, nodes, nil,
+			func(n *TVPackPlacement, e *Download) { n.Edges.Download = e }); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
 }
 
-func (_q *TVPackPlacementQuery) loadGrab(ctx context.Context, query *TVPackGrabQuery, nodes []*TVPackPlacement, init func(*TVPackPlacement), assign func(*TVPackPlacement, *TVPackGrab)) error {
+func (_q *TVPackPlacementQuery) loadDownload(ctx context.Context, query *DownloadQuery, nodes []*TVPackPlacement, init func(*TVPackPlacement), assign func(*TVPackPlacement, *Download)) error {
 	ids := make([]string, 0, len(nodes))
 	nodeids := make(map[string][]*TVPackPlacement)
 	for i := range nodes {
-		fk := nodes[i].GrabID
+		fk := nodes[i].DownloadID
 		if _, ok := nodeids[fk]; !ok {
 			ids = append(ids, fk)
 		}
@@ -415,7 +415,7 @@ func (_q *TVPackPlacementQuery) loadGrab(ctx context.Context, query *TVPackGrabQ
 	if len(ids) == 0 {
 		return nil
 	}
-	query.Where(tvpackgrab.IDIn(ids...))
+	query.Where(download.IDIn(ids...))
 	neighbors, err := query.All(ctx)
 	if err != nil {
 		return err
@@ -423,7 +423,7 @@ func (_q *TVPackPlacementQuery) loadGrab(ctx context.Context, query *TVPackGrabQ
 	for _, n := range neighbors {
 		nodes, ok := nodeids[n.ID]
 		if !ok {
-			return fmt.Errorf(`unexpected foreign-key "grab_id" returned %v`, n.ID)
+			return fmt.Errorf(`unexpected foreign-key "download_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -457,8 +457,8 @@ func (_q *TVPackPlacementQuery) querySpec() *sqlgraph.QuerySpec {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
-		if _q.withGrab != nil {
-			_spec.Node.AddColumnOnce(tvpackplacement.FieldGrabID)
+		if _q.withDownload != nil {
+			_spec.Node.AddColumnOnce(tvpackplacement.FieldDownloadID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

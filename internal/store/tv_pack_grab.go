@@ -10,25 +10,32 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
-// ClaimTVPackGrab reserves slots in the same writer transaction as validation.
-// Single and pack claims both check the other table under Store.Transact's
-// writer lock. This method requires the caller's freshly revalidated offer.
-func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release) (*ent.TVPackGrab, error) {
+// ClaimTVPackGrab records a season pack grab as a Download in the same
+// writer transaction as validation (D30). The Download's targets are the
+// offer's gain episodes, one per slot (EVL-090); covered episodes that gain
+// nothing are neither targets nor claims and stay only in the offer
+// snapshot. Single and pack grabs both check the slots' InFlight targets
+// under Store.Transact's writer lock. This method requires the caller's
+// freshly revalidated offer. The returned Download has its TVPack and
+// targets loaded.
+func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release) (*ent.Download, error) {
 	indexerID, ok := tvReleaseIndexer(release)
 	offer := release.TVPack
 	if !ok || release.Protocol != model.ProtocolUsenet || offer == nil || len(offer.Targets) == 0 ||
 		(!offer.FullSeason && len(offer.Targets) < 2) {
 		return nil, ErrTVReleaseInvalid
 	}
-	prior, err := tx.Catalog.TVPackGrab.Query().Where(tvpackgrab.TitleSlotIDEQ(offer.TitleSlotID),
-		tvpackgrab.ReleaseIDEQ(release.ID)).Exist(ctx)
+	prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.TitleSlotIDEQ(offer.TitleSlotID),
+		tvpackdownload.ReleaseIDEQ(release.ID)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -40,18 +47,12 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	if err != nil {
 		return nil, err
 	}
-	// The slot locks serialize grabs of these slots before the busy checks.
+	gains := TVPackGainSlots(offer)
+	// The slot locks serialize grabs of these slots before the busy check.
 	if err := tx.LockItemSlots(ctx, slotIDs...); err != nil {
 		return nil, err
 	}
-	busy, err := tx.Catalog.DownloadTarget.Query().Where(InFlightTargets(slotIDs...)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if busy {
-		return nil, ErrTVSlotBusy
-	}
-	busy, err = tx.Catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDIn(slotIDs...)).Exist(ctx)
+	busy, err := tx.Catalog.DownloadTarget.Query().Where(InFlightTargets(gains...)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -63,24 +64,48 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	if err != nil {
 		return nil, err
 	}
-	row, err := tx.Catalog.TVPackGrab.Create().SetID(id.String()).SetSearchJobID(searchJobID).SetSearchCreatedAt(searchCreatedAt).SetRequesterID(requester).
-		SetTitleSlotID(offer.TitleSlotID).SetSeasonID(offer.SeasonID).SetRootFolderID(offer.RootID).SetPlacementPath(offer.Path).
-		SetReleaseID(release.ID).SetIndexerID(indexerID).SetReleaseTitle(release.Title).SetReleaseSizeBytes(max(release.SizeBytes, 0)).
-		SetNzbURL(release.NZBURL).SetFullSeason(offer.FullSeason).SetOfferSnapshot(offer).Save(ctx)
+	create := tx.Catalog.Download.Create().SetID(id.String()).SetReleaseID(release.ID).SetIndexerID(indexerID).
+		SetReleaseTitle(release.Title).SetNzbURL(release.NZBURL).SetDetail("")
+	if release.SizeBytes > 0 {
+		create.SetReleaseSizeBytes(release.SizeBytes)
+	}
+	row, err := create.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	creates := make([]*ent.TVPackGrabTargetCreate, 0, len(offer.Targets))
-	for _, target := range offer.Targets {
-		creates = append(creates, tx.Catalog.TVPackGrabTarget.Create().SetGrabID(row.ID).
-			SetItemSlotID(target.ItemSlotID).SetEpisode(target.Episode).SetGain(target.Gain))
-	}
-	row.Edges.Targets, err = tx.Catalog.TVPackGrabTarget.CreateBulk(creates...).Save(ctx)
-	if err != nil {
+	if err := tx.Catalog.TVPackDownload.Create().SetDownloadID(row.ID).SetSearchJobID(searchJobID).SetSearchCreatedAt(searchCreatedAt).
+		SetRequesterID(requester).SetTitleSlotID(offer.TitleSlotID).SetSeasonID(offer.SeasonID).SetRootFolderID(offer.RootID).
+		SetPlacementPath(offer.Path).SetReleaseID(release.ID).SetFullSeason(offer.FullSeason).SetOfferSnapshot(offer).Exec(ctx); err != nil {
 		return nil, err
 	}
-	return row, nil
+	if _, err := tx.AddDownloadTargets(ctx, row.ID, gains...); err != nil {
+		return nil, err
+	}
+	return ReadTVPack(ctx, tx.Catalog, row.ID)
 }
+
+// TVPackGainSlots returns the ItemSlots of an offer's gain episodes in
+// offer order: a pack Download's targets (D30).
+func TVPackGainSlots(offer *model.TVPackOffer) []int64 {
+	var ids []int64
+	for _, target := range offer.Targets {
+		if target.Gain {
+			ids = append(ids, target.ItemSlotID)
+		}
+	}
+	return ids
+}
+
+// ReadTVPack reads a season pack Download with its provenance and its
+// targets in ItemSlot order. A Download that is not a pack is not found.
+func ReadTVPack(ctx context.Context, client *ent.Client, id string) (*ent.Download, error) {
+	return client.Download.Query().Where(download.IDEQ(id), download.HasTvPack()).WithTvPack().
+		WithTargets(func(q *ent.DownloadTargetQuery) { q.Order(downloadtarget.ByItemSlotID()) }).Only(ctx)
+}
+
+// NotTVPack excludes season pack Downloads, which have their own submission
+// and import workers.
+func NotTVPack() predicate.Download { return download.Not(download.HasTvPack()) }
 
 // The store also guards the shape of the footprint supplied by the evaluator.
 // A malformed target cannot reserve a slot in another placement or season.
@@ -127,9 +152,10 @@ var (
 )
 
 // RetryTVPackJob runs under Transact's writer lock. Both lanes must be idle.
-// Bumping the reservation version also fences a superseded worker without
-// changing its phase, intent, client identity, claims or placement journal.
-func (store *Store) RetryTVPackJob(ctx context.Context, tx *Tx, row *ent.TVPackGrab, args river.JobArgs, kinds ...string) (*rivertype.JobRow, error) {
+// Bumping the Download's version through the compare-and-swap write also
+// fences a superseded worker without changing its phase, intent, client
+// identity, targets or placement journal (DLD-043).
+func (store *Store) RetryTVPackJob(ctx context.Context, tx *Tx, row *ent.Download, args river.JobArgs, kinds ...string) (*rivertype.JobRow, error) {
 	jobs, err := store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds(kinds...).First(1).
 		Where(`args ->> 'grabId' = @id AND finalized_at IS NULL`, river.NamedArgs{"id": row.ID}))
 	if err != nil {
@@ -138,8 +164,8 @@ func (store *Store) RetryTVPackJob(ctx context.Context, tx *Tx, row *ent.TVPackG
 	if len(jobs.Jobs) != 0 {
 		return nil, ErrTVPackJobActive
 	}
-	err = tx.Catalog.TVPackGrab.UpdateOneID(row.ID).Where(tvpackgrab.VersionEQ(row.Version)).AddVersion(1).Exec(ctx)
-	if ent.IsNotFound(err) {
+	_, err = tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, nil)
+	if errors.Is(err, ErrDownloadMoved) {
 		return nil, ErrTVPackVersionStale
 	}
 	if err != nil {

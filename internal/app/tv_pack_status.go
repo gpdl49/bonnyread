@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,10 +14,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 )
 
@@ -61,27 +64,26 @@ func (app *App) listTVPackReservations(ctx context.Context, call httpapi.Call) (
 	if limit < 1 || limit > 500 {
 		limit = 50
 	}
-	query := catalog.TVPackGrab.Query().Order(tvpackgrab.ByID()).Limit(limit + 1)
+	// The reservation is a read view of the pack's Download (D30): its
+	// phase, version and held claims (the pending targets) come from it.
+	query := catalog.Download.Query().Where(download.HasTvPack()).Order(download.ByID()).Limit(limit + 1)
 	if !all {
 		roots, err := groupRootFolders(ctx, catalog, groups)
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
-		query.Where(tvpackgrab.RootFolderIDIn(roots...))
+		query.Where(download.HasTvPackWith(tvpackdownload.RootFolderIDIn(roots...)))
 	}
 	if after != "" {
-		query.Where(tvpackgrab.IDGT(after))
+		query.Where(download.IDGT(after))
 	}
 	rows, err := query.Select(
-		tvpackgrab.FieldID, tvpackgrab.FieldCreatedAt, tvpackgrab.FieldTitleSlotID, tvpackgrab.FieldSeasonID,
-		tvpackgrab.FieldRootFolderID, tvpackgrab.FieldFullSeason, tvpackgrab.FieldPhase, tvpackgrab.FieldVersion,
-		tvpackgrab.FieldNzbURL, tvpackgrab.FieldPlacementPath, tvpackgrab.FieldOfferSnapshot,
-		tvpackgrab.FieldAddIntent, tvpackgrab.FieldClientID, tvpackgrab.FieldHeldClientID, tvpackgrab.FieldDetail,
-	).WithTargets(func(q *ent.TVPackGrabTargetQuery) {
-		q.Select(tvpackgrabtarget.FieldEpisode, tvpackgrabtarget.FieldItemSlotID, tvpackgrabtarget.FieldGain).
-			Order(tvpackgrabtarget.ByEpisode())
-	}).WithTitleSlot(func(q *ent.TitleSlotQuery) {
-		q.Select(titleslot.FieldRootFolderID, titleslot.FieldPath)
+		download.FieldID, download.FieldCreatedAt, download.FieldPhase, download.FieldVersion, download.FieldNzbURL,
+		download.FieldAddIntent, download.FieldClientID, download.FieldHeldClientID, download.FieldDetail,
+	).WithTvPack(func(q *ent.TVPackDownloadQuery) {
+		q.WithTitleSlot(func(q *ent.TitleSlotQuery) { q.Select(titleslot.FieldRootFolderID, titleslot.FieldPath) })
+	}).WithTargets(func(q *ent.DownloadTargetQuery) {
+		q.Select(downloadtarget.FieldDownloadID, downloadtarget.FieldItemSlotID, downloadtarget.FieldOutcome).Order(downloadtarget.ByItemSlotID())
 	}).All(ctx)
 	if err != nil {
 		return httpapi.Reply{}, err
@@ -100,16 +102,12 @@ func (app *App) listTVPackReservations(ctx context.Context, call httpapi.Call) (
 		if err != nil {
 			return httpapi.Reply{}, err
 		}
+		pack := row.Edges.TvPack
 		status := gen.TVPackReservation{
-			Id: id, CreatedAt: row.CreatedAt, TitleSlotId: strconv.FormatInt(row.TitleSlotID, 10),
-			SeasonId: strconv.FormatInt(row.SeasonID, 10), RootFolderId: row.RootFolderID,
-			FullSeason: row.FullSeason, Phase: gen.TVPackReservationPhase(row.Phase), Version: row.Version,
-			HeldClaims: make([]gen.TVPackHeldClaim, 0, len(row.Edges.Targets)),
-		}
-		for _, claim := range row.Edges.Targets {
-			status.HeldClaims = append(status.HeldClaims, gen.TVPackHeldClaim{
-				ItemSlotId: strconv.FormatInt(claim.ItemSlotID, 10), Episode: claim.Episode, Gain: claim.Gain,
-			})
+			Id: id, CreatedAt: valueOf(row.CreatedAt), TitleSlotId: strconv.FormatInt(pack.TitleSlotID, 10),
+			SeasonId: strconv.FormatInt(pack.SeasonID, 10), RootFolderId: pack.RootFolderID,
+			FullSeason: pack.FullSeason, Phase: tvPackReservationPhase(row), Version: row.Version,
+			HeldClaims: tvPackHeldClaims(row),
 		}
 		if reason := tvPackRecoveryReason(row, journal[row.ID]); reason != "" {
 			status.RecoveryReason = &reason
@@ -123,24 +121,84 @@ type tvPackImportProgress struct {
 	planned, recorded, cleaned int
 }
 
-func tvPackJournalProgress(ctx context.Context, catalog *ent.Client, rows []*ent.TVPackGrab) (map[string]tvPackImportProgress, error) {
+// tvPackReservationPhase maps a pack Download's phase onto the published
+// reservation phases (D30). A submitting Download whose add intent is
+// committed is unconfirmed until the client answers; abandoned (ignored by
+// the user) reads as failed.
+func tvPackReservationPhase(row *ent.Download) gen.TVPackReservationPhase {
+	switch row.Phase {
+	case download.PhaseSubmitting:
+		switch {
+		case row.AddIntent:
+			return gen.TVPackReservationPhaseSubmissionUnknown
+		case row.Detail == "" || row.Detail == "queued":
+			return gen.TVPackReservationPhasePrepared
+		default:
+			return gen.TVPackReservationPhaseSubmitting
+		}
+	case download.PhaseExtracting, download.PhaseProcessing:
+		return gen.TVPackReservationPhaseDownloading
+	case download.PhaseImporting:
+		return gen.TVPackReservationPhasePayloadReady
+	case download.PhaseImportBlocked:
+		return gen.TVPackReservationPhasePayloadBlocked
+	case download.PhaseAbandoned:
+		return gen.TVPackReservationPhaseFailed
+	default:
+		return gen.TVPackReservationPhase(row.Phase)
+	}
+}
+
+// tvPackHeldClaims lists the pack's pending targets while the Download can
+// still feed them (EVL-061), ordered by episode. Every target is a gain
+// episode (D30).
+func tvPackHeldClaims(row *ent.Download) []gen.TVPackHeldClaim {
+	claims := []gen.TVPackHeldClaim{}
+	if store.DownloadTerminal(row.Phase) {
+		return claims
+	}
+	episodes := tvPackEpisodes(row.Edges.TvPack)
+	for _, target := range row.Edges.Targets {
+		if target.Outcome != downloadtarget.OutcomePending {
+			continue
+		}
+		claims = append(claims, gen.TVPackHeldClaim{
+			ItemSlotId: strconv.FormatInt(target.ItemSlotID, 10), Episode: episodes[target.ItemSlotID], Gain: true,
+		})
+	}
+	slices.SortFunc(claims, func(a, b gen.TVPackHeldClaim) int { return a.Episode - b.Episode })
+	return claims
+}
+
+// tvPackEpisodes maps each ItemSlot of the pack's offer to its episode.
+func tvPackEpisodes(pack *ent.TVPackDownload) map[int64]int {
+	episodes := map[int64]int{}
+	if pack != nil && pack.OfferSnapshot != nil {
+		for _, target := range pack.OfferSnapshot.Targets {
+			episodes[target.ItemSlotID] = target.Episode
+		}
+	}
+	return episodes
+}
+
+func tvPackJournalProgress(ctx context.Context, catalog *ent.Client, rows []*ent.Download) (map[string]tvPackImportProgress, error) {
 	var ready []string
 	for _, row := range rows {
-		if row.Phase == tvpackgrab.PhasePayloadReady {
+		if row.Phase == download.PhaseImporting {
 			ready = append(ready, row.ID)
 		}
 	}
 	if len(ready) == 0 {
 		return nil, nil
 	}
-	ops, err := catalog.TVPackPlacement.Query().Where(tvpackplacement.GrabIDIn(ready...)).
-		Select(tvpackplacement.FieldGrabID, tvpackplacement.FieldFileID, tvpackplacement.FieldCleaned).All(ctx)
+	ops, err := catalog.TVPackPlacement.Query().Where(tvpackplacement.DownloadIDIn(ready...)).
+		Select(tvpackplacement.FieldDownloadID, tvpackplacement.FieldFileID, tvpackplacement.FieldCleaned).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	progress := make(map[string]tvPackImportProgress, len(ready))
 	for _, op := range ops {
-		p := progress[op.GrabID]
+		p := progress[op.DownloadID]
 		p.planned++
 		if op.FileID != nil {
 			p.recorded++
@@ -148,20 +206,21 @@ func tvPackJournalProgress(ctx context.Context, catalog *ent.Client, rows []*ent
 				p.cleaned++
 			}
 		}
-		progress[op.GrabID] = p
+		progress[op.DownloadID] = p
 	}
 	return progress, nil
 }
 
-func tvPackRecoveryReason(row *ent.TVPackGrab, progress tvPackImportProgress) gen.TVPackRecoveryReason {
+func tvPackRecoveryReason(row *ent.Download, progress tvPackImportProgress) gen.TVPackRecoveryReason {
+	pack := row.Edges.TvPack
 	switch {
-	case row.Phase == tvpackgrab.PhaseImported:
+	case row.Phase == download.PhaseImported:
 		return ""
 	case row.NzbURL == "":
 		return "release_url_unavailable"
-	case row.Edges.TitleSlot == nil || row.Edges.TitleSlot.RootFolderID != row.RootFolderID || row.Edges.TitleSlot.Path != row.PlacementPath:
+	case pack.Edges.TitleSlot == nil || pack.Edges.TitleSlot.RootFolderID != pack.RootFolderID || pack.Edges.TitleSlot.Path != pack.PlacementPath:
 		return "placement_changed"
-	case row.OfferSnapshot == nil && (!row.AddIntent || row.Phase == tvpackgrab.PhasePayloadReady):
+	case pack.OfferSnapshot == nil && (!row.AddIntent || row.Phase == download.PhaseImporting):
 		return "offer_snapshot_unavailable"
 	}
 
@@ -177,17 +236,20 @@ func tvPackRecoveryReason(row *ent.TVPackGrab, progress tvPackImportProgress) ge
 		return gen.TVPackRecoveryReason(row.Detail)
 	}
 	switch row.Phase {
-	case tvpackgrab.PhasePrepared:
+	case download.PhaseSubmitting:
+		if row.AddIntent {
+			return "submission_unconfirmed"
+		}
 		return "awaiting_submission"
-	case tvpackgrab.PhaseSubmissionUnknown:
+	case download.PhaseSubmissionUnknown:
 		return "submission_unconfirmed"
-	case tvpackgrab.PhaseDuplicateHeld:
+	case download.PhaseDuplicateHeld:
 		return "duplicate_unresolved"
-	case tvpackgrab.PhasePayloadBlocked:
+	case download.PhaseImportBlocked:
 		return "payload_requires_review"
-	case tvpackgrab.PhaseFailed:
+	case download.PhaseFailed, download.PhaseAbandoned:
 		return "submission_failed"
-	case tvpackgrab.PhasePayloadReady:
+	case download.PhaseImporting:
 		switch {
 		case !row.AddIntent || row.ClientID == "" || row.ClientID == row.HeldClientID:
 			return "payload_identity_unavailable"

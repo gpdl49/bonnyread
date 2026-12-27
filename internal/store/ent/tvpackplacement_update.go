@@ -102,8 +102,8 @@ func (_u *TVPackPlacementUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *TVPackPlacementUpdate) check() error {
-	if _u.mutation.GrabCleared() && len(_u.mutation.GrabIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "TVPackPlacement.grab"`)
+	if _u.mutation.DownloadCleared() && len(_u.mutation.DownloadIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "TVPackPlacement.download"`)
 	}
 	return nil
 }
@@ -240,8 +240,8 @@ func (_u *TVPackPlacementUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *TVPackPlacementUpdateOne) check() error {
-	if _u.mutation.GrabCleared() && len(_u.mutation.GrabIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "TVPackPlacement.grab"`)
+	if _u.mutation.DownloadCleared() && len(_u.mutation.DownloadIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "TVPackPlacement.download"`)
 	}
 	return nil
 }

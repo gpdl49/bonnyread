@@ -16,7 +16,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
@@ -117,7 +116,8 @@ func (tx *Tx) claimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 	if !ok {
 		return nil, false, ErrTVReleaseInvalid
 	}
-	prior, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(release.ID),
+	// A season pack of the same release is not this grab's Download (D30).
+	prior, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(release.ID), NotTVPack(),
 		download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(itemSlotID))).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, false, err
@@ -173,13 +173,6 @@ func (tx *Tx) reserveTVSlot(ctx context.Context, itemSlotID int64) error {
 	if busy {
 		return ErrTVSlotBusy
 	}
-	packBusy, err := tx.Catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDEQ(itemSlotID)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if packBusy {
-		return ErrTVSlotBusy
-	}
 	return nil
 }
 
@@ -196,7 +189,9 @@ func (tx *Tx) AttachTVGrab(ctx context.Context, itemSlotID int64, releaseID stri
 	if err != nil || targeted {
 		return nil, err
 	}
-	open, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...)).Exist(ctx)
+	// An episode grab never joins a season pack, whose targets are fixed
+	// by its offer (D30).
+	open, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), NotTVPack(), download.PhaseIn(DownloadAttachPhases...)).Exist(ctx)
 	if err != nil || !open {
 		return nil, err
 	}
