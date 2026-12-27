@@ -131,26 +131,8 @@ func (tx *Tx) claimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 		}
 		return prior, false, nil
 	}
-	if err := tx.checkTVSlotAcquirable(ctx, itemSlotID); err != nil {
+	if err := tx.reserveTVSlot(ctx, itemSlotID); err != nil {
 		return nil, false, err
-	}
-	// The slot lock serializes grabs of the slot before the busy check.
-	if err := tx.LockItemSlots(ctx, itemSlotID); err != nil {
-		return nil, false, err
-	}
-	busy, err := tx.Catalog.DownloadTarget.Query().Where(InFlightTargets(itemSlotID)).Exist(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	if busy {
-		return nil, false, ErrTVSlotBusy
-	}
-	packBusy, err := tx.Catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDEQ(itemSlotID)).Exist(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	if packBusy {
-		return nil, false, ErrTVSlotBusy
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -173,6 +155,59 @@ func (tx *Tx) claimTVGrab(ctx context.Context, itemSlotID int64, release model.R
 		return nil, false, err
 	}
 	return row, true, nil
+}
+
+// reserveTVSlot checks that a slot may take a new grab and locks it: the
+// slot lock serializes grabs of the slot before the busy check.
+func (tx *Tx) reserveTVSlot(ctx context.Context, itemSlotID int64) error {
+	if err := tx.checkTVSlotAcquirable(ctx, itemSlotID); err != nil {
+		return err
+	}
+	if err := tx.LockItemSlots(ctx, itemSlotID); err != nil {
+		return err
+	}
+	busy, err := tx.Catalog.DownloadTarget.Query().Where(InFlightTargets(itemSlotID)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if busy {
+		return ErrTVSlotBusy
+	}
+	packBusy, err := tx.Catalog.TVPackGrabTarget.Query().Where(tvpackgrabtarget.ItemSlotIDEQ(itemSlotID)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if packBusy {
+		return ErrTVSlotBusy
+	}
+	return nil
+}
+
+// AttachTVGrab applies the existing-Download attach rule (EVL-091) to a TV
+// grab of releaseID for the ItemSlot. When a Download of the same release
+// for the same Title is still submitting, downloading or extracting and does
+// not target the slot yet, the slot becomes a pending target of that
+// Download, which is returned. It returns nil when there is nothing to
+// attach to; the caller then claims a new grab with ClaimTVGrab. The slot
+// must be acquirable and free, as for a new grab.
+func (tx *Tx) AttachTVGrab(ctx context.Context, itemSlotID int64, releaseID string) (*ent.Download, error) {
+	targeted, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID),
+		download.HasTargetsWith(downloadtarget.ItemSlotIDEQ(itemSlotID))).Exist(ctx)
+	if err != nil || targeted {
+		return nil, err
+	}
+	open, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...)).Exist(ctx)
+	if err != nil || !open {
+		return nil, err
+	}
+	if err := tx.reserveTVSlot(ctx, itemSlotID); err != nil {
+		return nil, err
+	}
+	row, added, err := tx.AttachDownloadTargets(ctx, releaseID, itemSlotID)
+	if err != nil || len(added) == 0 {
+		return nil, err
+	}
+	return row, nil
 }
 
 // tvReleaseIndexer returns the indexer ID in "managed:<indexer>:<key>".

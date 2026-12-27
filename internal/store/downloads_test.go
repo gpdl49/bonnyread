@@ -69,3 +69,64 @@ func TestAttachDownloadTargets(t *testing.T) {
 		}
 	})
 }
+
+// A TV grab of a release that a fetching Download of the series already
+// fetches attaches the slot to it, but only when the slot is free; the
+// Download's first target stays the slot it was grabbed for (EVL-091).
+func TestAttachTVGrab(t *testing.T) {
+	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
+		db, ctx := openTVAcquisition(t, config), t.Context()
+		shared, other := tvTestRelease("shared"), tvTestRelease("other")
+		attach := func(slot int64, releaseID string) (got *ent.Download, err error) {
+			err = db.Transact(ctx, func(tx *Tx) error {
+				got, err = tx.AttachTVGrab(ctx, slot, releaseID)
+				return err
+			})
+			return got, err
+		}
+		if got, err := attach(db.second.ID, shared.ID); err != nil || got != nil {
+			t.Fatalf("attach without a download = %+v, %v", got, err)
+		}
+		row, created, err := db.claimGrab(ctx, db.first.ID, shared)
+		if err != nil || !created {
+			t.Fatalf("claim shared = %v, %t", err, created)
+		}
+		busy, created, err := db.claimGrab(ctx, db.second.ID, other)
+		if err != nil || !created {
+			t.Fatalf("claim other = %v, %t", err, created)
+		}
+		if _, err := attach(db.second.ID, shared.ID); !errors.Is(err, ErrTVSlotBusy) {
+			t.Fatalf("attach to a busy slot: %v", err)
+		}
+		db.Catalog.Download.UpdateOneID(busy.ID).SetPhase(download.PhaseFailed).ExecX(ctx)
+		got, err := attach(db.second.ID, shared.ID)
+		if err != nil || got == nil || got.ID != row.ID {
+			t.Fatalf("attach = %+v, %v", got, err)
+		}
+		if slot, err := DownloadItemSlot(ctx, db.Catalog, row.ID); err != nil || slot != db.first.ID {
+			t.Errorf("grabbed slot = %d, %v; want %d", slot, err, db.first.ID)
+		}
+		if got, err := attach(db.second.ID, shared.ID); err != nil || got != nil {
+			t.Errorf("repeat attach = %+v, %v", got, err)
+		}
+		// The repeated grab is the active selection, not a second Download.
+		if again, created, err := db.claimGrab(ctx, db.second.ID, shared); err != nil || created || again.ID != row.ID {
+			t.Errorf("claim after attach = %+v, %t, %v", again, created, err)
+		}
+		if n := db.Catalog.Download.Query().Where(download.ReleaseIDEQ(shared.ID)).CountX(ctx); n != 1 {
+			t.Errorf("downloads of the shared release = %d, want 1", n)
+		}
+		// Extracting still attaches (OPN-116); importing does not.
+		db.Catalog.DownloadTarget.Delete().Where(downloadtarget.DownloadIDEQ(row.ID), downloadtarget.ItemSlotIDEQ(db.second.ID)).ExecX(ctx)
+		db.Catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseDownloading).ExecX(ctx)
+		db.Catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseExtracting).ExecX(ctx)
+		if got, err := attach(db.second.ID, shared.ID); err != nil || got == nil {
+			t.Errorf("attach while extracting = %+v, %v", got, err)
+		}
+		db.Catalog.DownloadTarget.Delete().Where(downloadtarget.DownloadIDEQ(row.ID), downloadtarget.ItemSlotIDEQ(db.second.ID)).ExecX(ctx)
+		db.Catalog.Download.UpdateOneID(row.ID).SetPhase(download.PhaseImporting).ExecX(ctx)
+		if got, err := attach(db.second.ID, shared.ID); err != nil || got != nil {
+			t.Errorf("attach while importing = %+v, %v", got, err)
+		}
+	})
+}
