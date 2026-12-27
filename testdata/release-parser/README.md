@@ -39,6 +39,20 @@ Optional reuse of existing clones that already contain the pins:
 ./scripts/fetch-parser-corpora --sonarr-source /path/to/Sonarr --radarr-source /path/to/Radarr
 ```
 
+### Pending corpora (EVL-015)
+
+The manifest also pins the parser tests of Lidarr (`v3.1.6.5079`), Bookshelf
+(develop `3ac41f7e`, which has no release tag), Whisparr v2
+(`v2.3.0-release.455`), Whisparr v3 (Whisparr-Eros `v3.6.5-release.1886`) and
+Kapowarr (`V1.3.2`, `tests/Tbackend/base/*.py`). These entries are marked
+`"extract": false`: no extractor projects them into assertions yet, and no
+domain parser consumes them. To fetch them at their pins and verify every hash
+(the command fails closed and writes nothing to the repository), run:
+
+```sh
+./scripts/fetch-parser-corpora --pending
+```
+
 Minimum floors are in [floors.json](floors.json). See [evaluation.md](evaluation.md#local-radarr-floor).
 
 The same job reproduces the OPN-019 per-axis comparison of stock rls and the
