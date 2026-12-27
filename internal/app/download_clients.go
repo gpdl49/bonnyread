@@ -283,6 +283,9 @@ func (app *App) ReplaceTorrentClient(ctx context.Context, input gen.TorrentClien
 				return err
 			}
 		}
+		if err := syncBlackholeAgePolicy(ctx, tx, hole); err != nil {
+			return err
+		}
 		update := tx.Catalog.TorrentClient.UpdateOneID(movieTorrentClientID)
 		if hole != nil {
 			update.SetBlackhole(hole)

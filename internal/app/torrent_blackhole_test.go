@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/downloads/policy"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -203,6 +205,19 @@ func TestBlackholeSettings(t *testing.T) {
 		if got, err := app.GetTorrentClient(t.Context()); err != nil || *got.Blackhole.MaxAgeSeconds != 0 ||
 			*got.Blackhole.MaxAgeAction != "fail" || !*got.Blackhole.SaveMagnetFiles {
 			t.Fatalf("custom blackhole = %+v, %v", got.Blackhole, err)
+		}
+		// The setting is the default max_age download policy (DLD-059).
+		if p, err := app.store.Catalog.DownloadPolicy.Get(t.Context(), policy.DefaultBlackholeAgeID); err != nil || p.Enabled ||
+			p.Action != downloadpolicy.ActionFail {
+			t.Fatalf("blackhole max_age policy = %+v, %v", p, err)
+		}
+		custom.Blackhole.MaxAgeSeconds = ptr(int64(3600))
+		if _, err := app.ReplaceTorrentClient(t.Context(), custom); err != nil {
+			t.Fatal(err)
+		}
+		if p, err := app.store.Catalog.DownloadPolicy.Get(t.Context(), policy.DefaultBlackholeAgeID); err != nil || !p.Enabled ||
+			p.AfterSeconds != 3600 || p.Action != downloadpolicy.ActionFail {
+			t.Fatalf("blackhole max_age policy = %+v, %v", p, err)
 		}
 		if result, err := app.TestTorrentClient(t.Context()); err != nil || result.WebApiVersion != "blackhole" {
 			t.Fatalf("connection test = %+v, %v", result, err)
