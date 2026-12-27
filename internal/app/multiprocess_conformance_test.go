@@ -3,14 +3,20 @@ package app
 import (
 	"bufio"
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/lease"
+	"github.com/gpdl49/bonnyread/internal/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )
@@ -19,6 +25,11 @@ const (
 	clusterChildNode = "BONNYREAD_CLUSTER_TEST_NODE"
 	clusterChildDSN  = "BONNYREAD_CLUSTER_TEST_DSN"
 	clusterSchedule  = "system:login_throttle.prune"
+	clusterLease     = "conformance:cluster"
+	clusterRateKey   = "conformance:cluster"
+	// The cluster rate key: 5 requests an hour, at least 300 ms apart.
+	clusterRateLimit    = 5
+	clusterRateInterval = 300 * time.Millisecond
 )
 
 // TestPostgresMultiProcessCluster runs two worker nodes as separate OS
@@ -26,6 +37,10 @@ const (
 // itself, becomes ready only after its LISTEN session subscribes, receives
 // an ephemeral change another process publishes, and the pair enqueues a
 // due schedule exactly once per run (PLT-025, PLT-047, PLT-071, ARC-031).
+// The processes also compete for one lease, which only one holds at a time
+// with a fencing token that grows on handover (PLT-055–058), and share one
+// global rate key, whose spacing, quota and cooldown hold across them
+// (PLT-126–131).
 func TestPostgresMultiProcessCluster(t *testing.T) {
 	if node := os.Getenv(clusterChildNode); node != "" {
 		runClusterChild(t, node, os.Getenv(clusterChildDSN))
@@ -80,6 +95,25 @@ func TestPostgresMultiProcessCluster(t *testing.T) {
 			}
 		}
 	}()
+	send := func(i int, command string) {
+		t.Helper()
+		if _, err := io.WriteString(stdins[i], command+"\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next := func(prefix string) string {
+		t.Helper()
+		for {
+			select {
+			case line := <-lines:
+				if strings.HasPrefix(line, prefix) {
+					return line
+				}
+			case <-ctx.Done():
+				t.Fatalf("still waiting for %q", prefix)
+			}
+		}
+	}
 	expect := func(want ...string) {
 		t.Helper()
 		pending := map[string]bool{}
@@ -146,6 +180,78 @@ func TestPostgresMultiProcessCluster(t *testing.T) {
 			return err == nil && state == "completed"
 		})
 	}
+
+	// Both processes try to take the same lease at once: one holds it.
+	send(0, "lease")
+	send(1, "lease")
+	results := map[string][]string{}
+	for range nodes {
+		fields := strings.Fields(next("lease "))
+		results[fields[2]] = append(results[fields[2]], fields[1])
+	}
+	if len(results["held"]) != 1 || len(results["busy"]) != 1 {
+		t.Fatalf("lease outcomes = %v", results)
+	}
+	holder := slices.Index(nodes, results["held"][0])
+	other := 1 - holder
+	holderName, otherName := nodes[holder], nodes[other]
+	firstToken := leaseToken(t, db, ctx)
+	// The holder releases; the other process takes over with a newer token,
+	// and the former holder can no longer renew.
+	send(holder, "release")
+	expect("released " + holderName)
+	send(other, "lease")
+	if line := next("lease " + otherName); !strings.HasSuffix(line, " held") {
+		t.Fatalf("takeover = %q", line)
+	}
+	if token := leaseToken(t, db, ctx); token <= firstToken {
+		t.Fatalf("takeover token %d is not above %d", token, firstToken)
+	}
+	send(holder, "renew")
+	expect("renew " + holderName + " false")
+	send(other, "renew")
+	expect("renew " + otherName + " true")
+
+	// Both processes draw four requests each from a key that allows five:
+	// five are granted in total, at least the interval apart.
+	send(0, "rate 4")
+	send(1, "rate 4")
+	var slots []int64
+	granted := 0
+	for range nodes {
+		fields := strings.Fields(next("rate "))
+		n, _ := strconv.Atoi(fields[2])
+		granted += n
+		for _, slot := range fields[3:] {
+			ms, _ := strconv.ParseInt(slot, 10, 64)
+			slots = append(slots, ms)
+		}
+	}
+	if granted != clusterRateLimit || len(slots) != clusterRateLimit {
+		t.Fatalf("granted %d requests with slots %v, want %d", granted, slots, clusterRateLimit)
+	}
+	slices.Sort(slots)
+	for i := 1; i < len(slots); i++ {
+		if gap := time.Duration(slots[i]-slots[i-1]) * time.Millisecond; gap < clusterRateInterval {
+			t.Fatalf("slots %v are %v apart, want at least %v", slots, gap, clusterRateInterval)
+		}
+	}
+	// A cooldown set by one process is honoured by the other.
+	send(0, "cool")
+	expect("cool " + nodes[0])
+	send(1, "rate 1")
+	if line := next("rate " + nodes[1]); line != "rate "+nodes[1]+" cooldown" {
+		t.Fatalf("after cooldown = %q", line)
+	}
+}
+
+func leaseToken(t *testing.T, db *sql.DB, ctx context.Context) int64 {
+	t.Helper()
+	var token int64
+	if err := db.QueryRowContext(ctx, `SELECT token FROM leases WHERE id = $1`, clusterLease).Scan(&token); err != nil {
+		t.Fatal(err)
+	}
+	return token
 }
 
 // runClusterChild is one node of TestPostgresMultiProcessCluster. It reports
@@ -169,17 +275,87 @@ func runClusterChild(t *testing.T, node, dsn string) {
 	}()
 	waitUntil(t, ctx, func() bool { return child.Ready(ctx) == nil })
 	fmt.Println("CLUSTER ready " + node)
-	done := make(chan struct{})
+	commands := make(chan string)
 	go func() {
-		_, _ = io.Copy(io.Discard, os.Stdin)
-		close(done)
+		scanner := bufio.NewScanner(os.Stdin)
+		for scanner.Scan() {
+			commands <- scanner.Text()
+		}
+		close(commands)
 	}()
+	leases := &lease.Manager{DB: child.store.State.DB, Node: node, TTL: time.Minute}
+	var held lease.Lease
+	limiter := child.rateLimiter()
+	if err := limiter.Register(ctx, ratelimit.KeyConfig{Key: clusterRateKey, Scope: ratelimit.Global, Interval: clusterRateInterval,
+		Quotas: []ratelimit.Quota{{Name: "hour", Limit: clusterRateLimit, Window: time.Hour}},
+		Lanes:  []ratelimit.Lane{{Name: ratelimit.LaneInteractive, Reserve: 0.25}, {Name: "background"}}}); err != nil {
+		t.Fatal(err)
+	}
 	for {
 		select {
 		case event := <-events:
 			fmt.Println("CLUSTER ephemeral " + node + " " + event.Type)
-		case <-done:
-			return
+		case command, ok := <-commands:
+			if !ok {
+				return
+			}
+			fmt.Println("CLUSTER " + clusterCommand(t, ctx, node, command, leases, &held, limiter))
 		}
 	}
+}
+
+// clusterCommand runs one parent command in a child and returns its report.
+func clusterCommand(t *testing.T, ctx context.Context, node, command string, leases *lease.Manager, held *lease.Lease,
+	limiter *ratelimit.Limiter) string {
+	fields := strings.Fields(command)
+	switch fields[0] {
+	case "lease":
+		got, ok, err := leases.Acquire(ctx, clusterLease)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			return "lease " + node + " busy"
+		}
+		*held = got
+		return "lease " + node + " held"
+	case "release":
+		if err := leases.Release(ctx, *held); err != nil {
+			t.Fatal(err)
+		}
+		return "released " + node
+	case "renew":
+		ok, err := leases.Renew(ctx, *held)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "renew " + node + " " + strconv.FormatBool(ok)
+	case "rate":
+		n, _ := strconv.Atoi(fields[1])
+		var slots []string
+		for range n {
+			wait, cancel := context.WithTimeout(ctx, 30*time.Second)
+			reservation, err := limiter.Acquire(wait, clusterRateKey, ratelimit.LaneInteractive)
+			cancel()
+			var budget *ratelimit.ErrBudget
+			var cooling *ratelimit.ErrCooldown
+			switch {
+			case errors.As(err, &cooling):
+				return "rate " + node + " cooldown"
+			case errors.As(err, &budget):
+				continue
+			case err != nil:
+				t.Fatal(err)
+			}
+			slots = append(slots, strconv.FormatInt(reservation.Slot.UnixMilli(), 10))
+		}
+		return strings.TrimSpace(fmt.Sprintf("rate %s %d %s", node, len(slots), strings.Join(slots, " ")))
+	case "cool":
+		if err := limiter.Cooldown(ctx, clusterRateKey, time.Hour, "conformance"); err != nil {
+			t.Fatal(err)
+		}
+		return "cool " + node
+	}
+	t.Fatalf("unknown command %q", command)
+	return ""
 }
