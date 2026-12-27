@@ -67,6 +67,10 @@ func (Download) Fields() []ent.Field {
 		// lacked the item since absent_since, the first miss (DLD-039).
 		field.Int64("absent_polls").NonNegative().Default(0),
 		field.Time("absent_since").Optional().Nillable(),
+		// The reannounce loop of a new private torrent its tracker reports
+		// unregistered (DLD-102): attempts made and the last attempt.
+		field.Int64("reannounce_attempts").NonNegative().Default(0),
+		field.Time("reannounced_at").Optional().Nillable(),
 	), downloadPolicyFields()...)
 }
 

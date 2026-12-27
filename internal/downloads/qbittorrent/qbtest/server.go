@@ -39,13 +39,17 @@ type Server struct {
 	private          *bool
 	failList         bool
 	// Optional capability state (DLD-017).
-	tracker  *Tracker
-	stops    int
-	starts   int
-	legacy   bool
-	tags     []string
-	files    []qbittorrent.File
-	priority map[int]int
+	tracker *Tracker
+	stops   int
+	starts  int
+	// reannounces counts torrents/reannounce calls; registerAfter, when
+	// positive, turns the tracker OK after that many (DLD-102).
+	reannounces   int
+	registerAfter int
+	legacy        bool
+	tags          []string
+	files         []qbittorrent.File
+	priority      map[int]int
 }
 
 // Tracker is the one tracker the fake reports for the torrent.
@@ -122,6 +126,20 @@ func (s *Server) SetRates(down, up, eta int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.torrent.DownRate, s.torrent.UpRate, s.torrent.ETA = down, up, eta
+}
+
+// Reannounces is how many times the torrent was reannounced.
+func (s *Server) Reannounces() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reannounces
+}
+
+// RegisterAfter makes the tracker report OK after n reannounces; 0 never.
+func (s *Server) RegisterAfter(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.registerAfter = n
 }
 
 // SetTracker sets the torrent's tracker; nil reports no trackers.
@@ -291,6 +309,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.starts++
 			s.torrent.State = "downloading"
+		}
+	case "/api/v2/torrents/reannounce":
+		if r.Method != http.MethodPost || s.torrent == nil || r.PostFormValue("hashes") != s.torrent.Hash {
+			http.NotFound(w, r)
+			return
+		}
+		s.reannounces++
+		if s.registerAfter > 0 && s.reannounces >= s.registerAfter && s.tracker != nil {
+			s.tracker = &Tracker{Status: 2}
 		}
 	case "/api/v2/torrents/addTags", "/api/v2/torrents/removeTags":
 		if r.Method != http.MethodPost || s.torrent == nil || r.PostFormValue("hashes") != s.torrent.Hash {

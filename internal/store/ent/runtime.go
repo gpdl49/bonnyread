@@ -783,38 +783,44 @@ func init() {
 	download.DefaultAbsentPolls = downloadDescAbsentPolls.Default.(int64)
 	// download.AbsentPollsValidator is a validator for the "absent_polls" field. It is called by the builders before save.
 	download.AbsentPollsValidator = downloadDescAbsentPolls.Validators[0].(func(int64) error)
+	// downloadDescReannounceAttempts is the schema descriptor for reannounce_attempts field.
+	downloadDescReannounceAttempts := downloadFields[33].Descriptor()
+	// download.DefaultReannounceAttempts holds the default value on creation for the reannounce_attempts field.
+	download.DefaultReannounceAttempts = downloadDescReannounceAttempts.Default.(int64)
+	// download.ReannounceAttemptsValidator is a validator for the "reannounce_attempts" field. It is called by the builders before save.
+	download.ReannounceAttemptsValidator = downloadDescReannounceAttempts.Validators[0].(func(int64) error)
 	// downloadDescMetadataSeconds is the schema descriptor for metadata_seconds field.
-	downloadDescMetadataSeconds := downloadFields[33].Descriptor()
+	downloadDescMetadataSeconds := downloadFields[35].Descriptor()
 	// download.DefaultMetadataSeconds holds the default value on creation for the metadata_seconds field.
 	download.DefaultMetadataSeconds = downloadDescMetadataSeconds.Default.(int64)
 	// download.MetadataSecondsValidator is a validator for the "metadata_seconds" field. It is called by the builders before save.
 	download.MetadataSecondsValidator = downloadDescMetadataSeconds.Validators[0].(func(int64) error)
 	// downloadDescSlowSeconds is the schema descriptor for slow_seconds field.
-	downloadDescSlowSeconds := downloadFields[34].Descriptor()
+	downloadDescSlowSeconds := downloadFields[36].Descriptor()
 	// download.DefaultSlowSeconds holds the default value on creation for the slow_seconds field.
 	download.DefaultSlowSeconds = downloadDescSlowSeconds.Default.(int64)
 	// download.SlowSecondsValidator is a validator for the "slow_seconds" field. It is called by the builders before save.
 	download.SlowSecondsValidator = downloadDescSlowSeconds.Validators[0].(func(int64) error)
 	// downloadDescSlowEtaSeconds is the schema descriptor for slow_eta_seconds field.
-	downloadDescSlowEtaSeconds := downloadFields[35].Descriptor()
+	downloadDescSlowEtaSeconds := downloadFields[37].Descriptor()
 	// download.DefaultSlowEtaSeconds holds the default value on creation for the slow_eta_seconds field.
 	download.DefaultSlowEtaSeconds = downloadDescSlowEtaSeconds.Default.(int64)
 	// download.SlowEtaSecondsValidator is a validator for the "slow_eta_seconds" field. It is called by the builders before save.
 	download.SlowEtaSecondsValidator = downloadDescSlowEtaSeconds.Validators[0].(func(int64) error)
 	// downloadDescUnregisteredSeconds is the schema descriptor for unregistered_seconds field.
-	downloadDescUnregisteredSeconds := downloadFields[36].Descriptor()
+	downloadDescUnregisteredSeconds := downloadFields[38].Descriptor()
 	// download.DefaultUnregisteredSeconds holds the default value on creation for the unregistered_seconds field.
 	download.DefaultUnregisteredSeconds = downloadDescUnregisteredSeconds.Default.(int64)
 	// download.UnregisteredSecondsValidator is a validator for the "unregistered_seconds" field. It is called by the builders before save.
 	download.UnregisteredSecondsValidator = downloadDescUnregisteredSeconds.Validators[0].(func(int64) error)
 	// downloadDescNoSeedersSeconds is the schema descriptor for no_seeders_seconds field.
-	downloadDescNoSeedersSeconds := downloadFields[37].Descriptor()
+	downloadDescNoSeedersSeconds := downloadFields[39].Descriptor()
 	// download.DefaultNoSeedersSeconds holds the default value on creation for the no_seeders_seconds field.
 	download.DefaultNoSeedersSeconds = downloadDescNoSeedersSeconds.Default.(int64)
 	// download.NoSeedersSecondsValidator is a validator for the "no_seeders_seconds" field. It is called by the builders before save.
 	download.NoSeedersSecondsValidator = downloadDescNoSeedersSeconds.Validators[0].(func(int64) error)
 	// downloadDescStoppedByPolicy is the schema descriptor for stopped_by_policy field.
-	downloadDescStoppedByPolicy := downloadFields[40].Descriptor()
+	downloadDescStoppedByPolicy := downloadFields[42].Descriptor()
 	// download.DefaultStoppedByPolicy holds the default value on creation for the stopped_by_policy field.
 	download.DefaultStoppedByPolicy = downloadDescStoppedByPolicy.Default.(bool)
 	// downloadDescID is the schema descriptor for id field.

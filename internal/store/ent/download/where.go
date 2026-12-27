@@ -200,6 +200,16 @@ func AbsentSince(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldAbsentSince, v))
 }
 
+// ReannounceAttempts applies equality check predicate on the "reannounce_attempts" field. It's identical to ReannounceAttemptsEQ.
+func ReannounceAttempts(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldReannounceAttempts, v))
+}
+
+// ReannouncedAt applies equality check predicate on the "reannounced_at" field. It's identical to ReannouncedAtEQ.
+func ReannouncedAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldReannouncedAt, v))
+}
+
 // MetadataSeconds applies equality check predicate on the "metadata_seconds" field. It's identical to MetadataSecondsEQ.
 func MetadataSeconds(v int64) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldMetadataSeconds, v))
@@ -1808,6 +1818,96 @@ func AbsentSinceIsNil() predicate.Download {
 // AbsentSinceNotNil applies the NotNil predicate on the "absent_since" field.
 func AbsentSinceNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldAbsentSince))
+}
+
+// ReannounceAttemptsEQ applies the EQ predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldReannounceAttempts, v))
+}
+
+// ReannounceAttemptsNEQ applies the NEQ predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldReannounceAttempts, v))
+}
+
+// ReannounceAttemptsIn applies the In predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldReannounceAttempts, vs...))
+}
+
+// ReannounceAttemptsNotIn applies the NotIn predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldReannounceAttempts, vs...))
+}
+
+// ReannounceAttemptsGT applies the GT predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldReannounceAttempts, v))
+}
+
+// ReannounceAttemptsGTE applies the GTE predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldReannounceAttempts, v))
+}
+
+// ReannounceAttemptsLT applies the LT predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldReannounceAttempts, v))
+}
+
+// ReannounceAttemptsLTE applies the LTE predicate on the "reannounce_attempts" field.
+func ReannounceAttemptsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldReannounceAttempts, v))
+}
+
+// ReannouncedAtEQ applies the EQ predicate on the "reannounced_at" field.
+func ReannouncedAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldReannouncedAt, v))
+}
+
+// ReannouncedAtNEQ applies the NEQ predicate on the "reannounced_at" field.
+func ReannouncedAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldReannouncedAt, v))
+}
+
+// ReannouncedAtIn applies the In predicate on the "reannounced_at" field.
+func ReannouncedAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldReannouncedAt, vs...))
+}
+
+// ReannouncedAtNotIn applies the NotIn predicate on the "reannounced_at" field.
+func ReannouncedAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldReannouncedAt, vs...))
+}
+
+// ReannouncedAtGT applies the GT predicate on the "reannounced_at" field.
+func ReannouncedAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldReannouncedAt, v))
+}
+
+// ReannouncedAtGTE applies the GTE predicate on the "reannounced_at" field.
+func ReannouncedAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldReannouncedAt, v))
+}
+
+// ReannouncedAtLT applies the LT predicate on the "reannounced_at" field.
+func ReannouncedAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldReannouncedAt, v))
+}
+
+// ReannouncedAtLTE applies the LTE predicate on the "reannounced_at" field.
+func ReannouncedAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldReannouncedAt, v))
+}
+
+// ReannouncedAtIsNil applies the IsNil predicate on the "reannounced_at" field.
+func ReannouncedAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldReannouncedAt))
+}
+
+// ReannouncedAtNotNil applies the NotNil predicate on the "reannounced_at" field.
+func ReannouncedAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldReannouncedAt))
 }
 
 // MetadataSecondsEQ applies the EQ predicate on the "metadata_seconds" field.

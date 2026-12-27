@@ -41,6 +41,11 @@ type (
 		AddTags(ctx context.Context, hash string, tags []string) error
 		RemoveTags(ctx context.Context, hash string, tags []string) error
 	}
+	// TorrentReannouncer asks the client to announce one torrent to its
+	// trackers now (DLD-102).
+	TorrentReannouncer interface {
+		Reannounce(ctx context.Context, hash string) error
+	}
 	// TorrentFileSelector lists one torrent's files and skips file indexes.
 	// Files of a magnet still fetching metadata is an empty list.
 	TorrentFileSelector interface {
@@ -80,6 +85,7 @@ var (
 	_ Stopper       = TorrentAdapter{}
 	_ Labeler       = TorrentAdapter{}
 	_ FileSelector  = TorrentAdapter{}
+	_ Reannouncer   = TorrentAdapter{}
 )
 
 // SavePath is the local save path of a Download's payload.
@@ -110,7 +116,17 @@ func (a TorrentAdapter) Caps() Caps {
 	}
 	_, caps.Stop = a.Transport.(TorrentStopper)
 	_, caps.FileSelection = a.Transport.(TorrentFileSelector)
+	_, caps.Reannounce = a.Transport.(TorrentReannouncer)
 	return caps
+}
+
+// Reannounce announces one torrent to its trackers again (DLD-102).
+func (a TorrentAdapter) Reannounce(ctx context.Context, ref ClientRef) error {
+	reannouncer, ok := a.Transport.(TorrentReannouncer)
+	if !ok || a.Kind == Blackhole {
+		return ErrUnsupported
+	}
+	return reannouncer.Reannounce(ctx, string(ref))
 }
 
 // Stop stops one torrent (DLD-057 stop action).

@@ -21757,6 +21757,9 @@ type DownloadMutation struct {
 	absent_polls            *int64
 	addabsent_polls         *int64
 	absent_since            *time.Time
+	reannounce_attempts     *int64
+	addreannounce_attempts  *int64
+	reannounced_at          *time.Time
 	metadata_seconds        *int64
 	addmetadata_seconds     *int64
 	slow_seconds            *int64
@@ -23426,6 +23429,111 @@ func (m *DownloadMutation) ResetAbsentSince() {
 	delete(m.clearedFields, download.FieldAbsentSince)
 }
 
+// SetReannounceAttempts sets the "reannounce_attempts" field.
+func (m *DownloadMutation) SetReannounceAttempts(i int64) {
+	m.reannounce_attempts = &i
+	m.addreannounce_attempts = nil
+}
+
+// ReannounceAttempts returns the value of the "reannounce_attempts" field in the mutation.
+func (m *DownloadMutation) ReannounceAttempts() (r int64, exists bool) {
+	v := m.reannounce_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReannounceAttempts returns the old "reannounce_attempts" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldReannounceAttempts(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReannounceAttempts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReannounceAttempts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReannounceAttempts: %w", err)
+	}
+	return oldValue.ReannounceAttempts, nil
+}
+
+// AddReannounceAttempts adds i to the "reannounce_attempts" field.
+func (m *DownloadMutation) AddReannounceAttempts(i int64) {
+	if m.addreannounce_attempts != nil {
+		*m.addreannounce_attempts += i
+	} else {
+		m.addreannounce_attempts = &i
+	}
+}
+
+// AddedReannounceAttempts returns the value that was added to the "reannounce_attempts" field in this mutation.
+func (m *DownloadMutation) AddedReannounceAttempts() (r int64, exists bool) {
+	v := m.addreannounce_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetReannounceAttempts resets all changes to the "reannounce_attempts" field.
+func (m *DownloadMutation) ResetReannounceAttempts() {
+	m.reannounce_attempts = nil
+	m.addreannounce_attempts = nil
+}
+
+// SetReannouncedAt sets the "reannounced_at" field.
+func (m *DownloadMutation) SetReannouncedAt(t time.Time) {
+	m.reannounced_at = &t
+}
+
+// ReannouncedAt returns the value of the "reannounced_at" field in the mutation.
+func (m *DownloadMutation) ReannouncedAt() (r time.Time, exists bool) {
+	v := m.reannounced_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReannouncedAt returns the old "reannounced_at" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldReannouncedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReannouncedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReannouncedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReannouncedAt: %w", err)
+	}
+	return oldValue.ReannouncedAt, nil
+}
+
+// ClearReannouncedAt clears the value of the "reannounced_at" field.
+func (m *DownloadMutation) ClearReannouncedAt() {
+	m.reannounced_at = nil
+	m.clearedFields[download.FieldReannouncedAt] = struct{}{}
+}
+
+// ReannouncedAtCleared returns if the "reannounced_at" field was cleared in this mutation.
+func (m *DownloadMutation) ReannouncedAtCleared() bool {
+	_, ok := m.clearedFields[download.FieldReannouncedAt]
+	return ok
+}
+
+// ResetReannouncedAt resets all changes to the "reannounced_at" field.
+func (m *DownloadMutation) ResetReannouncedAt() {
+	m.reannounced_at = nil
+	delete(m.clearedFields, download.FieldReannouncedAt)
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (m *DownloadMutation) SetMetadataSeconds(i int64) {
 	m.metadata_seconds = &i
@@ -24117,7 +24225,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 41)
+	fields := make([]string, 0, 43)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
@@ -24213,6 +24321,12 @@ func (m *DownloadMutation) Fields() []string {
 	}
 	if m.absent_since != nil {
 		fields = append(fields, download.FieldAbsentSince)
+	}
+	if m.reannounce_attempts != nil {
+		fields = append(fields, download.FieldReannounceAttempts)
+	}
+	if m.reannounced_at != nil {
+		fields = append(fields, download.FieldReannouncedAt)
 	}
 	if m.metadata_seconds != nil {
 		fields = append(fields, download.FieldMetadataSeconds)
@@ -24313,6 +24427,10 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.AbsentPolls()
 	case download.FieldAbsentSince:
 		return m.AbsentSince()
+	case download.FieldReannounceAttempts:
+		return m.ReannounceAttempts()
+	case download.FieldReannouncedAt:
+		return m.ReannouncedAt()
 	case download.FieldMetadataSeconds:
 		return m.MetadataSeconds()
 	case download.FieldSlowSeconds:
@@ -24404,6 +24522,10 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldAbsentPolls(ctx)
 	case download.FieldAbsentSince:
 		return m.OldAbsentSince(ctx)
+	case download.FieldReannounceAttempts:
+		return m.OldReannounceAttempts(ctx)
+	case download.FieldReannouncedAt:
+		return m.OldReannouncedAt(ctx)
 	case download.FieldMetadataSeconds:
 		return m.OldMetadataSeconds(ctx)
 	case download.FieldSlowSeconds:
@@ -24655,6 +24777,20 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetAbsentSince(v)
 		return nil
+	case download.FieldReannounceAttempts:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReannounceAttempts(v)
+		return nil
+	case download.FieldReannouncedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReannouncedAt(v)
+		return nil
 	case download.FieldMetadataSeconds:
 		v, ok := value.(int64)
 		if !ok {
@@ -24744,6 +24880,9 @@ func (m *DownloadMutation) AddedFields() []string {
 	if m.addabsent_polls != nil {
 		fields = append(fields, download.FieldAbsentPolls)
 	}
+	if m.addreannounce_attempts != nil {
+		fields = append(fields, download.FieldReannounceAttempts)
+	}
 	if m.addmetadata_seconds != nil {
 		fields = append(fields, download.FieldMetadataSeconds)
 	}
@@ -24779,6 +24918,8 @@ func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedProgressMarkBytes()
 	case download.FieldAbsentPolls:
 		return m.AddedAbsentPolls()
+	case download.FieldReannounceAttempts:
+		return m.AddedReannounceAttempts()
 	case download.FieldMetadataSeconds:
 		return m.AddedMetadataSeconds()
 	case download.FieldSlowSeconds:
@@ -24839,6 +24980,13 @@ func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddAbsentPolls(v)
+		return nil
+	case download.FieldReannounceAttempts:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddReannounceAttempts(v)
 		return nil
 	case download.FieldMetadataSeconds:
 		v, ok := value.(int64)
@@ -24943,6 +25091,9 @@ func (m *DownloadMutation) ClearedFields() []string {
 	if m.FieldCleared(download.FieldAbsentSince) {
 		fields = append(fields, download.FieldAbsentSince)
 	}
+	if m.FieldCleared(download.FieldReannouncedAt) {
+		fields = append(fields, download.FieldReannouncedAt)
+	}
 	if m.FieldCleared(download.FieldSpeedWindow) {
 		fields = append(fields, download.FieldSpeedWindow)
 	}
@@ -25025,6 +25176,9 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldAbsentSince:
 		m.ClearAbsentSince()
+		return nil
+	case download.FieldReannouncedAt:
+		m.ClearReannouncedAt()
 		return nil
 	case download.FieldSpeedWindow:
 		m.ClearSpeedWindow()
@@ -25138,6 +25292,12 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldAbsentSince:
 		m.ResetAbsentSince()
+		return nil
+	case download.FieldReannounceAttempts:
+		m.ResetReannounceAttempts()
+		return nil
+	case download.FieldReannouncedAt:
+		m.ResetReannouncedAt()
 		return nil
 	case download.FieldMetadataSeconds:
 		m.ResetMetadataSeconds()

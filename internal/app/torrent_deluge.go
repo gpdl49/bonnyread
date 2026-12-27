@@ -134,6 +134,11 @@ func (c *delugeDownloader) Stop(ctx context.Context, hash string) error {
 	return c.with(ctx, func(s *deluge.Session) error { return s.Pause(ctx, hash) })
 }
 
+// Reannounce announces one torrent again (DLD-102).
+func (c *delugeDownloader) Reannounce(ctx context.Context, hash string) error {
+	return c.with(ctx, func(s *deluge.Session) error { return s.Reannounce(ctx, hash) })
+}
+
 // Start resumes one torrent.
 func (c *delugeDownloader) Start(ctx context.Context, hash string) error {
 	return c.with(ctx, func(s *deluge.Session) error { return s.Resume(ctx, hash) })
