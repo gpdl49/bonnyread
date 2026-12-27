@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -76,8 +77,54 @@ func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration
 	}
 	started := time.Now()
 	snapshot, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
-	app.recordClientSnapshot(id, snapshot, err, time.Since(started))
+	if app.recordClientSnapshot(id, snapshot, err, time.Since(started)) {
+		if err := app.recordClientAbsences(ctx, connection.target, snapshot, app.clock()); err != nil {
+			slog.Warn("Download absence check failed", "client", id, "error", err)
+		}
+	}
 	return dlclient.PollInterval(bands, load)
+}
+
+// recordClientAbsences applies one complete, non-collapsed listing taken at
+// at to the Downloads the client should hold (DLD-039): a Download the
+// listing lacks records an absence, and one it shows again ends its absence
+// run. The store vanishes a Download after VanishPolls absences spanning
+// VanishSpan.
+// Downloads still submitting have their own marker reconcile, and one with
+// a pending removal belongs to the seeding manager. Each Download commits
+// on its own, so one moved row (ErrDownloadMoved) skips only itself.
+func (app *App) recordClientAbsences(ctx context.Context, target string, snapshot dlclient.Snapshot, at time.Time) error {
+	rows, err := app.store.Catalog.Download.Query().Where(download.TorrentTargetEQ(target), download.RemovalIsNil(),
+		download.RetentionNotIn(download.RetentionVanished, download.RetentionRemoved),
+		download.Or(download.PhaseEQ(download.PhaseDownloading),
+			download.And(download.PhaseIn(download.PhaseImported, download.PhaseFailed), download.RetentionEQ(download.RetentionSeeding)))).
+		All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		// Presence is by marker: an item re-added under a new hash is not
+		// absent; reconciling its identity is the observer's work.
+		if match, ambiguous := snapshot.Match("", row.ID); match != nil || ambiguous {
+			if row.AbsentPolls > 0 {
+				if err := app.store.Transact(ctx, func(tx *store.Tx) error { return tx.ClearDownloadAbsence(ctx, row.ID) }); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		err := app.store.Transact(ctx, func(tx *store.Tx) error {
+			vanished, err := tx.RecordDownloadAbsence(ctx, row.ID, row.Version, at)
+			if err != nil || !vanished {
+				return err
+			}
+			return publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1)
+		})
+		if err != nil && !errors.Is(err, store.ErrDownloadMoved) {
+			return err
+		}
+	}
+	return nil
 }
 
 // torrentPollLoad counts what the client holds for bonnyread.
