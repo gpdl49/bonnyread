@@ -29,6 +29,10 @@ const (
 	FieldReason = "reason"
 	// FieldMediaFileID holds the string denoting the media_file_id field in the database.
 	FieldMediaFileID = "media_file_id"
+	// FieldRootFolderID holds the string denoting the root_folder_id field in the database.
+	FieldRootFolderID = "root_folder_id"
+	// FieldLibraryPath holds the string denoting the library_path field in the database.
+	FieldLibraryPath = "library_path"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeDownload holds the string denoting the download edge name in mutations.
@@ -90,6 +94,8 @@ var Columns = []string{
 	FieldOutcome,
 	FieldReason,
 	FieldMediaFileID,
+	FieldRootFolderID,
+	FieldLibraryPath,
 	FieldCreatedAt,
 }
 
@@ -110,6 +116,10 @@ var (
 	SlotDefinitionIDValidator func(string) error
 	// ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
 	ReasonValidator func(string) error
+	// RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	RootFolderIDValidator func(string) error
+	// LibraryPathValidator is a validator for the "library_path" field. It is called by the builders before save.
+	LibraryPathValidator func(string) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -185,6 +195,16 @@ func ByReason(opts ...sql.OrderTermOption) OrderOption {
 // ByMediaFileID orders the results by the media_file_id field.
 func ByMediaFileID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMediaFileID, opts...).ToFunc()
+}
+
+// ByRootFolderID orders the results by the root_folder_id field.
+func ByRootFolderID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRootFolderID, opts...).ToFunc()
+}
+
+// ByLibraryPath orders the results by the library_path field.
+func ByLibraryPath(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryPath, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

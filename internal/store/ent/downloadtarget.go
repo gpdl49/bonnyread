@@ -36,6 +36,10 @@ type DownloadTarget struct {
 	Reason *string `json:"reason,omitempty"`
 	// MediaFileID holds the value of the "media_file_id" field.
 	MediaFileID *int64 `json:"media_file_id,omitempty"`
+	// RootFolderID holds the value of the "root_folder_id" field.
+	RootFolderID *string `json:"root_folder_id,omitempty"`
+	// LibraryPath holds the value of the "library_path" field.
+	LibraryPath *string `json:"library_path,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -123,7 +127,7 @@ func (*DownloadTarget) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case downloadtarget.FieldID, downloadtarget.FieldItemID, downloadtarget.FieldItemSlotID, downloadtarget.FieldMediaFileID:
 			values[i] = new(sql.NullInt64)
-		case downloadtarget.FieldDownloadID, downloadtarget.FieldSlotDefinitionID, downloadtarget.FieldOutcome, downloadtarget.FieldReason:
+		case downloadtarget.FieldDownloadID, downloadtarget.FieldSlotDefinitionID, downloadtarget.FieldOutcome, downloadtarget.FieldReason, downloadtarget.FieldRootFolderID, downloadtarget.FieldLibraryPath:
 			values[i] = new(sql.NullString)
 		case downloadtarget.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -191,6 +195,20 @@ func (_m *DownloadTarget) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.MediaFileID = new(int64)
 				*_m.MediaFileID = value.Int64
+			}
+		case downloadtarget.FieldRootFolderID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field root_folder_id", values[i])
+			} else if value.Valid {
+				_m.RootFolderID = new(string)
+				*_m.RootFolderID = value.String
+			}
+		case downloadtarget.FieldLibraryPath:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field library_path", values[i])
+			} else if value.Valid {
+				_m.LibraryPath = new(string)
+				*_m.LibraryPath = value.String
 			}
 		case downloadtarget.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -282,6 +300,16 @@ func (_m *DownloadTarget) String() string {
 	if v := _m.MediaFileID; v != nil {
 		builder.WriteString("media_file_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.RootFolderID; v != nil {
+		builder.WriteString("root_folder_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.LibraryPath; v != nil {
+		builder.WriteString("library_path=")
+		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")

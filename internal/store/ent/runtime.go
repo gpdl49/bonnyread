@@ -1052,8 +1052,16 @@ func init() {
 	downloadtargetDescReason := downloadtargetFields[6].Descriptor()
 	// downloadtarget.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
 	downloadtarget.ReasonValidator = downloadtargetDescReason.Validators[0].(func(string) error)
+	// downloadtargetDescRootFolderID is the schema descriptor for root_folder_id field.
+	downloadtargetDescRootFolderID := downloadtargetFields[8].Descriptor()
+	// downloadtarget.RootFolderIDValidator is a validator for the "root_folder_id" field. It is called by the builders before save.
+	downloadtarget.RootFolderIDValidator = downloadtargetDescRootFolderID.Validators[0].(func(string) error)
+	// downloadtargetDescLibraryPath is the schema descriptor for library_path field.
+	downloadtargetDescLibraryPath := downloadtargetFields[9].Descriptor()
+	// downloadtarget.LibraryPathValidator is a validator for the "library_path" field. It is called by the builders before save.
+	downloadtarget.LibraryPathValidator = downloadtargetDescLibraryPath.Validators[0].(func(string) error)
 	// downloadtargetDescCreatedAt is the schema descriptor for created_at field.
-	downloadtargetDescCreatedAt := downloadtargetFields[8].Descriptor()
+	downloadtargetDescCreatedAt := downloadtargetFields[10].Descriptor()
 	// downloadtarget.DefaultCreatedAt holds the default value on creation for the created_at field.
 	downloadtarget.DefaultCreatedAt = downloadtargetDescCreatedAt.Default.(func() time.Time)
 	editionFields := schema.Edition{}.Fields()

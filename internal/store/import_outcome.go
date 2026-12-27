@@ -48,3 +48,48 @@ func (tx *Tx) FinishImportNotWanted(ctx context.Context, id string, version int6
 		update.SetDetail(ImportNotAnUpgrade)
 	})
 }
+
+// ExtraImportTargets returns a Download's pending targets other than its
+// first, in id order (EVL-090). The first target's journal is the
+// Download's own; each other target gets its own library file.
+func ExtraImportTargets(ctx context.Context, client *ent.Client, downloadID string) ([]*ent.DownloadTarget, error) {
+	first, err := DownloadItemSlot(ctx, client, downloadID)
+	if err != nil {
+		return nil, err
+	}
+	return client.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID),
+		downloadtarget.OutcomeEQ(downloadtarget.OutcomePending), downloadtarget.ItemSlotIDNEQ(first)).
+		Order(downloadtarget.ByID()).All(ctx)
+}
+
+// JournalDownloadTarget records the planned destination of a pending extra
+// target before anything is placed (IMP-042, EVL-090). A journal is written
+// once: a target that already has one keeps it, so a retry places the same
+// file even if naming or the slot's root changed meanwhile. It returns the
+// target as stored.
+func (tx *Tx) JournalDownloadTarget(ctx context.Context, targetID int64, rootID, libraryPath string) (*ent.DownloadTarget, error) {
+	if err := tx.Catalog.DownloadTarget.Update().Where(downloadtarget.IDEQ(targetID),
+		downloadtarget.OutcomeEQ(downloadtarget.OutcomePending), downloadtarget.LibraryPathIsNil()).
+		SetRootFolderID(rootID).SetLibraryPath(libraryPath).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return tx.Catalog.DownloadTarget.Get(ctx, targetID)
+}
+
+// RecordTVTargetImport records the library file of a journaled extra TV
+// target and imports the target, in the Tx of CompleteTVImport (EVL-090).
+// The file shares the Download's source and content. Refusals
+// (ErrTVImportTargetInvalid, ErrTVImportSlotCovered, ErrTVImportPathTaken)
+// happen before any write.
+func (tx *Tx) RecordTVTargetImport(ctx context.Context, row *ent.Download, target *ent.DownloadTarget, transfer FileTransfer) (*ent.CatalogFile, error) {
+	if target.RootFolderID == nil || target.LibraryPath == nil {
+		return nil, ErrTVJournalRequired
+	}
+	journal := TVImportJournal{RootFolderID: *target.RootFolderID, SourcePath: row.SourcePath, LibraryPath: *target.LibraryPath,
+		SHA256: row.Sha256, SizeBytes: row.SizeBytes}
+	file, err := tx.recordTVFile(ctx, journal, transfer, target.ItemSlotID)
+	if err != nil {
+		return nil, err
+	}
+	return file, tx.ImportDownloadTarget(ctx, row.ID, target.ItemSlotID, file.ID)
+}

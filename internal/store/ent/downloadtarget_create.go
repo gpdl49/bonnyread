@@ -91,6 +91,34 @@ func (_c *DownloadTargetCreate) SetNillableMediaFileID(v *int64) *DownloadTarget
 	return _c
 }
 
+// SetRootFolderID sets the "root_folder_id" field.
+func (_c *DownloadTargetCreate) SetRootFolderID(v string) *DownloadTargetCreate {
+	_c.mutation.SetRootFolderID(v)
+	return _c
+}
+
+// SetNillableRootFolderID sets the "root_folder_id" field if the given value is not nil.
+func (_c *DownloadTargetCreate) SetNillableRootFolderID(v *string) *DownloadTargetCreate {
+	if v != nil {
+		_c.SetRootFolderID(*v)
+	}
+	return _c
+}
+
+// SetLibraryPath sets the "library_path" field.
+func (_c *DownloadTargetCreate) SetLibraryPath(v string) *DownloadTargetCreate {
+	_c.mutation.SetLibraryPath(v)
+	return _c
+}
+
+// SetNillableLibraryPath sets the "library_path" field if the given value is not nil.
+func (_c *DownloadTargetCreate) SetNillableLibraryPath(v *string) *DownloadTargetCreate {
+	if v != nil {
+		_c.SetLibraryPath(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *DownloadTargetCreate) SetCreatedAt(v time.Time) *DownloadTargetCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -218,6 +246,16 @@ func (_c *DownloadTargetCreate) check() error {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.reason": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.RootFolderID(); ok {
+		if err := downloadtarget.RootFolderIDValidator(v); err != nil {
+			return &ValidationError{Name: "root_folder_id", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.root_folder_id": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.LibraryPath(); ok {
+		if err := downloadtarget.LibraryPathValidator(v); err != nil {
+			return &ValidationError{Name: "library_path", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.library_path": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "DownloadTarget.created_at"`)}
 	}
@@ -272,6 +310,14 @@ func (_c *DownloadTargetCreate) createSpec() (*DownloadTarget, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Reason(); ok {
 		_spec.SetField(downloadtarget.FieldReason, field.TypeString, value)
 		_node.Reason = &value
+	}
+	if value, ok := _c.mutation.RootFolderID(); ok {
+		_spec.SetField(downloadtarget.FieldRootFolderID, field.TypeString, value)
+		_node.RootFolderID = &value
+	}
+	if value, ok := _c.mutation.LibraryPath(); ok {
+		_spec.SetField(downloadtarget.FieldLibraryPath, field.TypeString, value)
+		_node.LibraryPath = &value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(downloadtarget.FieldCreatedAt, field.TypeTime, value)

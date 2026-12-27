@@ -85,6 +85,16 @@ func MediaFileID(v int64) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldEQ(FieldMediaFileID, v))
 }
 
+// RootFolderID applies equality check predicate on the "root_folder_id" field. It's identical to RootFolderIDEQ.
+func RootFolderID(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldRootFolderID, v))
+}
+
+// LibraryPath applies equality check predicate on the "library_path" field. It's identical to LibraryPathEQ.
+func LibraryPath(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldLibraryPath, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldEQ(FieldCreatedAt, v))
@@ -383,6 +393,156 @@ func MediaFileIDIsNil() predicate.DownloadTarget {
 // MediaFileIDNotNil applies the NotNil predicate on the "media_file_id" field.
 func MediaFileIDNotNil() predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldNotNull(FieldMediaFileID))
+}
+
+// RootFolderIDEQ applies the EQ predicate on the "root_folder_id" field.
+func RootFolderIDEQ(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldRootFolderID, v))
+}
+
+// RootFolderIDNEQ applies the NEQ predicate on the "root_folder_id" field.
+func RootFolderIDNEQ(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNEQ(FieldRootFolderID, v))
+}
+
+// RootFolderIDIn applies the In predicate on the "root_folder_id" field.
+func RootFolderIDIn(vs ...string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIn(FieldRootFolderID, vs...))
+}
+
+// RootFolderIDNotIn applies the NotIn predicate on the "root_folder_id" field.
+func RootFolderIDNotIn(vs ...string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotIn(FieldRootFolderID, vs...))
+}
+
+// RootFolderIDGT applies the GT predicate on the "root_folder_id" field.
+func RootFolderIDGT(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldGT(FieldRootFolderID, v))
+}
+
+// RootFolderIDGTE applies the GTE predicate on the "root_folder_id" field.
+func RootFolderIDGTE(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldGTE(FieldRootFolderID, v))
+}
+
+// RootFolderIDLT applies the LT predicate on the "root_folder_id" field.
+func RootFolderIDLT(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldLT(FieldRootFolderID, v))
+}
+
+// RootFolderIDLTE applies the LTE predicate on the "root_folder_id" field.
+func RootFolderIDLTE(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldLTE(FieldRootFolderID, v))
+}
+
+// RootFolderIDContains applies the Contains predicate on the "root_folder_id" field.
+func RootFolderIDContains(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldContains(FieldRootFolderID, v))
+}
+
+// RootFolderIDHasPrefix applies the HasPrefix predicate on the "root_folder_id" field.
+func RootFolderIDHasPrefix(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldHasPrefix(FieldRootFolderID, v))
+}
+
+// RootFolderIDHasSuffix applies the HasSuffix predicate on the "root_folder_id" field.
+func RootFolderIDHasSuffix(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldHasSuffix(FieldRootFolderID, v))
+}
+
+// RootFolderIDIsNil applies the IsNil predicate on the "root_folder_id" field.
+func RootFolderIDIsNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIsNull(FieldRootFolderID))
+}
+
+// RootFolderIDNotNil applies the NotNil predicate on the "root_folder_id" field.
+func RootFolderIDNotNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotNull(FieldRootFolderID))
+}
+
+// RootFolderIDEqualFold applies the EqualFold predicate on the "root_folder_id" field.
+func RootFolderIDEqualFold(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEqualFold(FieldRootFolderID, v))
+}
+
+// RootFolderIDContainsFold applies the ContainsFold predicate on the "root_folder_id" field.
+func RootFolderIDContainsFold(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldContainsFold(FieldRootFolderID, v))
+}
+
+// LibraryPathEQ applies the EQ predicate on the "library_path" field.
+func LibraryPathEQ(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEQ(FieldLibraryPath, v))
+}
+
+// LibraryPathNEQ applies the NEQ predicate on the "library_path" field.
+func LibraryPathNEQ(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNEQ(FieldLibraryPath, v))
+}
+
+// LibraryPathIn applies the In predicate on the "library_path" field.
+func LibraryPathIn(vs ...string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIn(FieldLibraryPath, vs...))
+}
+
+// LibraryPathNotIn applies the NotIn predicate on the "library_path" field.
+func LibraryPathNotIn(vs ...string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotIn(FieldLibraryPath, vs...))
+}
+
+// LibraryPathGT applies the GT predicate on the "library_path" field.
+func LibraryPathGT(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldGT(FieldLibraryPath, v))
+}
+
+// LibraryPathGTE applies the GTE predicate on the "library_path" field.
+func LibraryPathGTE(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldGTE(FieldLibraryPath, v))
+}
+
+// LibraryPathLT applies the LT predicate on the "library_path" field.
+func LibraryPathLT(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldLT(FieldLibraryPath, v))
+}
+
+// LibraryPathLTE applies the LTE predicate on the "library_path" field.
+func LibraryPathLTE(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldLTE(FieldLibraryPath, v))
+}
+
+// LibraryPathContains applies the Contains predicate on the "library_path" field.
+func LibraryPathContains(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldContains(FieldLibraryPath, v))
+}
+
+// LibraryPathHasPrefix applies the HasPrefix predicate on the "library_path" field.
+func LibraryPathHasPrefix(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldHasPrefix(FieldLibraryPath, v))
+}
+
+// LibraryPathHasSuffix applies the HasSuffix predicate on the "library_path" field.
+func LibraryPathHasSuffix(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldHasSuffix(FieldLibraryPath, v))
+}
+
+// LibraryPathIsNil applies the IsNil predicate on the "library_path" field.
+func LibraryPathIsNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIsNull(FieldLibraryPath))
+}
+
+// LibraryPathNotNil applies the NotNil predicate on the "library_path" field.
+func LibraryPathNotNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotNull(FieldLibraryPath))
+}
+
+// LibraryPathEqualFold applies the EqualFold predicate on the "library_path" field.
+func LibraryPathEqualFold(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldEqualFold(FieldLibraryPath, v))
+}
+
+// LibraryPathContainsFold applies the ContainsFold predicate on the "library_path" field.
+func LibraryPathContainsFold(v string) predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldContainsFold(FieldLibraryPath, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
