@@ -39,6 +39,8 @@ const (
 	FieldUpdatedAt = "updated_at"
 	// FieldFinishedAt holds the string denoting the finished_at field in the database.
 	FieldFinishedAt = "finished_at"
+	// FieldRefresh holds the string denoting the refresh field in the database.
+	FieldRefresh = "refresh"
 	// EdgeTarget holds the string denoting the target edge name in mutations.
 	EdgeTarget = "target"
 	// Table holds the table name of the notificationdelivery in the database.
@@ -67,6 +69,7 @@ var Columns = []string{
 	FieldOutput,
 	FieldUpdatedAt,
 	FieldFinishedAt,
+	FieldRefresh,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).

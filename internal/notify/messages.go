@@ -27,6 +27,7 @@ var MessageDrivers = []notificationtarget.Impl{
 	notificationtarget.ImplDiscord, notificationtarget.ImplSlack, notificationtarget.ImplTelegram,
 	notificationtarget.ImplNtfy, notificationtarget.ImplGotify, notificationtarget.ImplPushover,
 	notificationtarget.ImplApprise, notificationtarget.ImplKavita,
+	notificationtarget.ImplPlex, notificationtarget.ImplJellyfin, notificationtarget.ImplEmby, notificationtarget.ImplKodi,
 }
 
 // IsMessageDriver reports whether impl is one of MessageDrivers.
@@ -35,7 +36,7 @@ func IsMessageDriver(impl notificationtarget.Impl) bool { return slices.Contains
 // Templated reports whether a driver renders message templates, so that it
 // accepts per-event overrides.
 func Templated(impl notificationtarget.Impl) bool {
-	return impl == notificationtarget.ImplEmail || (IsMessageDriver(impl) && impl != notificationtarget.ImplKavita)
+	return impl == notificationtarget.ImplEmail || (IsMessageDriver(impl) && impl != notificationtarget.ImplKavita && !IsRefreshDriver(impl))
 }
 
 // DefaultMessageURL is the public API used when a target has no URL. Only
@@ -69,6 +70,12 @@ var messageRules = map[notificationtarget.Impl]messageRule{
 	notificationtarget.ImplPushover: {url: "optional", token: "required", recipient: "required", minimum: -2, maximum: 1},
 	notificationtarget.ImplApprise:  {url: "required", tags: true},
 	notificationtarget.ImplKavita:   {url: "required", token: "required"},
+	// Media-server refresh (IMP-078): Plex token, Jellyfin or Emby API key,
+	// or an optional Kodi "user:password".
+	notificationtarget.ImplPlex:     {url: "required", token: "required"},
+	notificationtarget.ImplJellyfin: {url: "required", token: "required"},
+	notificationtarget.ImplEmby:     {url: "required", token: "required"},
+	notificationtarget.ImplKodi:     {url: "required", token: "optional"},
 }
 
 var (
@@ -135,7 +142,7 @@ func ValidateMessage(impl notificationtarget.Impl, urls []string, token, recipie
 			return errors.New("Use tags of letters, digits and . _ : + - only.")
 		}
 	}
-	return nil
+	return ValidatePathMappings(impl, message.PathMappings)
 }
 
 // truncate shortens text to at most limit runes, marking the cut.

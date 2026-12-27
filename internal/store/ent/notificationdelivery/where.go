@@ -710,6 +710,16 @@ func FinishedAtNotNil() predicate.NotificationDelivery {
 	return predicate.NotificationDelivery(sql.FieldNotNull(FieldFinishedAt))
 }
 
+// RefreshIsNil applies the IsNil predicate on the "refresh" field.
+func RefreshIsNil() predicate.NotificationDelivery {
+	return predicate.NotificationDelivery(sql.FieldIsNull(FieldRefresh))
+}
+
+// RefreshNotNil applies the NotNil predicate on the "refresh" field.
+func RefreshNotNil() predicate.NotificationDelivery {
+	return predicate.NotificationDelivery(sql.FieldNotNull(FieldRefresh))
+}
+
 // HasTarget applies the HasEdge predicate on the "target" edge.
 func HasTarget() predicate.NotificationDelivery {
 	return predicate.NotificationDelivery(func(s *sql.Selector) {

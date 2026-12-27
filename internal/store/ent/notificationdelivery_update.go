@@ -10,7 +10,9 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 )
@@ -152,6 +154,24 @@ func (_u *NotificationDeliveryUpdate) ClearFinishedAt() *NotificationDeliveryUpd
 	return _u
 }
 
+// SetRefresh sets the "refresh" field.
+func (_u *NotificationDeliveryUpdate) SetRefresh(v []contract.RefreshPath) *NotificationDeliveryUpdate {
+	_u.mutation.SetRefresh(v)
+	return _u
+}
+
+// AppendRefresh appends value to the "refresh" field.
+func (_u *NotificationDeliveryUpdate) AppendRefresh(v []contract.RefreshPath) *NotificationDeliveryUpdate {
+	_u.mutation.AppendRefresh(v)
+	return _u
+}
+
+// ClearRefresh clears the value of the "refresh" field.
+func (_u *NotificationDeliveryUpdate) ClearRefresh() *NotificationDeliveryUpdate {
+	_u.mutation.ClearRefresh()
+	return _u
+}
+
 // Mutation returns the NotificationDeliveryMutation object of the builder.
 func (_u *NotificationDeliveryUpdate) Mutation() *NotificationDeliveryMutation {
 	return _u.mutation
@@ -241,6 +261,17 @@ func (_u *NotificationDeliveryUpdate) sqlSave(ctx context.Context) (_node int, e
 	}
 	if _u.mutation.FinishedAtCleared() {
 		_spec.ClearField(notificationdelivery.FieldFinishedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Refresh(); ok {
+		_spec.SetField(notificationdelivery.FieldRefresh, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRefresh(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, notificationdelivery.FieldRefresh, value)
+		})
+	}
+	if _u.mutation.RefreshCleared() {
+		_spec.ClearField(notificationdelivery.FieldRefresh, field.TypeJSON)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -386,6 +417,24 @@ func (_u *NotificationDeliveryUpdateOne) ClearFinishedAt() *NotificationDelivery
 	return _u
 }
 
+// SetRefresh sets the "refresh" field.
+func (_u *NotificationDeliveryUpdateOne) SetRefresh(v []contract.RefreshPath) *NotificationDeliveryUpdateOne {
+	_u.mutation.SetRefresh(v)
+	return _u
+}
+
+// AppendRefresh appends value to the "refresh" field.
+func (_u *NotificationDeliveryUpdateOne) AppendRefresh(v []contract.RefreshPath) *NotificationDeliveryUpdateOne {
+	_u.mutation.AppendRefresh(v)
+	return _u
+}
+
+// ClearRefresh clears the value of the "refresh" field.
+func (_u *NotificationDeliveryUpdateOne) ClearRefresh() *NotificationDeliveryUpdateOne {
+	_u.mutation.ClearRefresh()
+	return _u
+}
+
 // Mutation returns the NotificationDeliveryMutation object of the builder.
 func (_u *NotificationDeliveryUpdateOne) Mutation() *NotificationDeliveryMutation {
 	return _u.mutation
@@ -505,6 +554,17 @@ func (_u *NotificationDeliveryUpdateOne) sqlSave(ctx context.Context) (_node *No
 	}
 	if _u.mutation.FinishedAtCleared() {
 		_spec.ClearField(notificationdelivery.FieldFinishedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Refresh(); ok {
+		_spec.SetField(notificationdelivery.FieldRefresh, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRefresh(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, notificationdelivery.FieldRefresh, value)
+		})
+	}
+	if _u.mutation.RefreshCleared() {
+		_spec.ClearField(notificationdelivery.FieldRefresh, field.TypeJSON)
 	}
 	_node = &NotificationDelivery{config: _u.config}
 	_spec.Assign = _node.assignValues

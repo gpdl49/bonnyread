@@ -110,21 +110,33 @@ func (s *Service) enqueue(ctx context.Context, tx *store.Tx, target *ent.Notific
 	if err != nil || exists {
 		return err
 	}
+	var refresh []contract.RefreshPath
+	opts := &river.InsertOpts{Queue: Queue, UniqueOpts: river.UniqueOpts{ByArgs: true}}
+	if IsRefreshDriver(target.Impl) {
+		// A refresh goes out only for changes on disk, after the debounce
+		// (IMP-078).
+		if refresh, err = RefreshPaths(ctx, tx.Catalog, args.Event); err != nil || len(refresh) == 0 {
+			return err
+		}
+		opts.ScheduledAt = s.now().Add(s.refreshDebounce())
+	}
 	id, err := newDeliveryID()
 	if err != nil {
 		return err
 	}
-	row, err := createDelivery(ctx, tx.Catalog, target.ID, id, args.Event, false, s.now().UTC())
+	create := tx.Catalog.NotificationDelivery.Create().SetTargetID(target.ID).SetEventID(args.Event.ID).
+		SetEventType(args.Event.Type).SetDeliveryID(id).SetUpdatedAt(s.now().UTC())
+	if refresh != nil {
+		create.SetRefresh(refresh)
+	}
+	row, err := create.Save(ctx)
 	if err != nil {
 		return err
 	}
-	queue := Queue
 	if target.Impl == notificationtarget.ImplScript {
-		queue = ScriptQueue
+		opts.Queue = ScriptQueue
 	}
-	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, deliverArgs{ID: row.ID, Route: args}, &river.InsertOpts{
-		Queue: queue, UniqueOpts: river.UniqueOpts{ByArgs: true},
-	})
+	_, err = s.db.Queue.InsertTx(ctx, tx.SQL, deliverArgs{ID: row.ID, Route: args}, opts)
 	return err
 }
 
@@ -178,6 +190,7 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[deliverArgs]) e
 	}
 	var result outcome
 	var issue string
+	var batch []int
 	switch {
 	case !allowed:
 		result = outcome{status: notificationdelivery.StatusSkipped, failure: "target_unavailable"}
@@ -186,6 +199,11 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[deliverArgs]) e
 		issue = "platform.target_backoff"
 	case target.DisabledUntil != nil && now.Before(*target.DisabledUntil):
 		return river.JobSnooze(min(target.DisabledUntil.Sub(now), deadline.Sub(now)))
+	case IsRefreshDriver(target.Impl):
+		result, batch, err = s.deliverRefresh(ctx, target, row)
+		if err != nil {
+			return err
+		}
 	default:
 		result, err = s.send(ctx, target, row.DeliveryID, job.Args.Route.Event, false)
 		if result.failure == "scripts_disabled" {
@@ -213,8 +231,47 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[deliverArgs]) e
 		return river.JobSnooze(snooze)
 	}
 	return complete(ctx, s, job, func(tx *store.Tx) error {
-		return s.record(ctx, tx, target, row, result, issue, now, nil)
+		if err := s.record(ctx, tx, target, row, result, issue, now, nil); err != nil {
+			return err
+		}
+		// The batch went out with this delivery: close the others it
+		// carried, whose own jobs then find them finished.
+		if len(batch) == 0 {
+			return nil
+		}
+		update := tx.Catalog.NotificationDelivery.Update().Where(notificationdelivery.IDIn(batch...), notificationdelivery.FinishedAtIsNil()).
+			SetStatus(result.status).SetError(result.failure).SetUpdatedAt(now).SetFinishedAt(now)
+		if result.httpStatus != 0 {
+			update.SetHTTPStatus(result.httpStatus)
+		}
+		return update.Exec(ctx)
 	})
+}
+
+// deliverRefresh runs when the first pending delivery's debounce ends and
+// sends the refresh of every pending delivery of the target, this one
+// included, so changes made during the debounce go out together. It returns
+// the other deliveries it covered; a failed batch leaves them to their own
+// jobs.
+func (s *Service) deliverRefresh(ctx context.Context, target *ent.NotificationTarget, row *ent.NotificationDelivery) (outcome, []int, error) {
+	pending, err := s.db.Catalog.NotificationDelivery.Query().Where(notificationdelivery.TargetID(target.ID),
+		notificationdelivery.FinishedAtIsNil(), notificationdelivery.Test(false), notificationdelivery.IDNEQ(row.ID)).Order(ent.Asc(notificationdelivery.FieldID)).Limit(500).All(ctx)
+	if err != nil {
+		return outcome{}, nil, err
+	}
+	changes := slices.Clone(row.Refresh)
+	var batch []int
+	for _, other := range pending {
+		if len(other.Refresh) > 0 {
+			changes = append(changes, other.Refresh...)
+			batch = append(batch, other.ID)
+		}
+	}
+	result, err := s.sendRefresh(ctx, target, changes, false)
+	if err != nil || (result.status != notificationdelivery.StatusSent && result.status != notificationdelivery.StatusSkipped) {
+		return result, nil, err
+	}
+	return result, batch, nil
 }
 
 func getTarget(ctx context.Context, catalog *ent.Client, id string) (*ent.NotificationTarget, error) {

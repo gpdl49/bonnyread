@@ -42,6 +42,8 @@ type Service struct {
 	now    func() time.Time
 	// smtpRoots overrides the system roots for SMTP TLS in tests.
 	smtpRoots *x509.CertPool
+	// debounce overrides RefreshDebounce in tests.
+	debounce time.Duration
 	// Each River queue has one worker in the SQLite runtime. The test endpoint
 	// can run concurrently, but the same target must be sent serially.
 	locks [64]chan struct{}

@@ -13,13 +13,19 @@
   const labels: Record<Schema['NotificationDriver'], string> = {
     webhook: 'Webhook', email: 'Email', discord: 'Discord', slack: 'Slack', telegram: 'Telegram', ntfy: 'ntfy',
     gotify: 'Gotify', pushover: 'Pushover', apprise: 'Apprise API', kavita: 'Kavita library scan',
+    plex: 'Plex library refresh', jellyfin: 'Jellyfin library refresh', emby: 'Emby library refresh', kodi: 'Kodi library refresh',
     script: 'Custom script', alertmanager: 'Alertmanager'
   };
-  type MessageDriver = 'discord' | 'slack' | 'telegram' | 'ntfy' | 'gotify' | 'pushover' | 'apprise' | 'kavita';
+  type MessageDriver = 'discord' | 'slack' | 'telegram' | 'ntfy' | 'gotify' | 'pushover' | 'apprise' | 'kavita' |
+    'plex' | 'jellyfin' | 'emby' | 'kodi';
+  // Media-server refresh drivers (IMP-078): no message, path mappings instead.
+  const refreshDrivers = ['plex', 'jellyfin', 'emby', 'kodi'];
+  const refreshNote = 'Subscribe to file events. Ten seconds after a change, the server rescans the changed paths; in-place imports send nothing.';
   type MessageField = { label: string; placeholder: string; required: boolean };
   // Per-driver message settings (PLT-079). The token and recipient are write-only.
   const messageForms: Record<MessageDriver, {
     url: MessageField; token?: MessageField; recipient?: MessageField; priority?: [number, number]; tags?: string; note?: string;
+    paths?: boolean;
   }> = {
     discord: { url: { label: 'Discord webhook URL', placeholder: 'https://discord.com/api/webhooks/…', required: true } },
     slack: { url: { label: 'Slack incoming webhook URL', placeholder: 'https://hooks.slack.com/services/…', required: true } },
@@ -51,11 +57,28 @@
       url: { label: 'Kavita server URL', placeholder: 'https://kavita.example', required: true },
       token: { label: 'Kavita API key', placeholder: 'From the Kavita user settings', required: true },
       note: 'Each subscribed event asks Kavita to scan all libraries.'
+    },
+    plex: {
+      url: { label: 'Plex server URL', placeholder: 'http://plex:32400', required: true },
+      token: { label: 'Plex token', placeholder: 'X-Plex-Token', required: true }, note: refreshNote, paths: true
+    },
+    jellyfin: {
+      url: { label: 'Jellyfin server URL', placeholder: 'http://jellyfin:8096', required: true },
+      token: { label: 'Jellyfin API key', placeholder: 'From the dashboard API keys', required: true }, note: refreshNote, paths: true
+    },
+    emby: {
+      url: { label: 'Emby server URL', placeholder: 'http://emby:8096', required: true },
+      token: { label: 'Emby API key', placeholder: 'From the dashboard API keys', required: true }, note: refreshNote, paths: true
+    },
+    kodi: {
+      url: { label: 'Kodi web server URL', placeholder: 'http://kodi:8080', required: true },
+      token: { label: 'Kodi user:password', placeholder: 'Optional', required: false }, note: refreshNote, paths: true
     }
   };
   const messageForm = (value: Schema['NotificationDriver']) =>
     value in messageForms ? messageForms[value as MessageDriver] : undefined;
-  const templated = (value: Schema['NotificationDriver']) => value === 'email' || (value in messageForms && value !== 'kavita');
+  const templated = (value: Schema['NotificationDriver']) =>
+    value === 'email' || (value in messageForms && value !== 'kavita' && !refreshDrivers.includes(value));
   const securityLabels = { starttls: 'STARTTLS', implicit_tls: 'Implicit TLS', none: 'Plaintext (localhost only)' };
   const defaultPorts = { starttls: 587, implicit_tls: 465, none: 25 };
   const severities = ['info', 'warning', 'error'] as const;
@@ -135,6 +158,8 @@
   let clearAccessToken = $state(false);
   let priority = $state('');
   let tags = $state('');
+  // Path mappings, one "from => to" per line.
+  let pathMappings = $state('');
   const showEditor = $derived(editing && (driver !== 'script' || scriptOwner));
 
   onMount(() => {
@@ -202,6 +227,7 @@
     clearAccessToken = false;
     priority = target?.message?.priority === undefined ? '' : String(target.message.priority);
     tags = target?.message?.tags.join(', ') ?? '';
+    pathMappings = target?.message?.pathMappings?.map((m) => `${m.from} => ${m.to}`).join('\n') ?? '';
     editing = true;
   }
 
@@ -285,6 +311,13 @@
       if (recipient.trim()) message.recipient = recipient.trim();
       if (messageForm(driver)?.priority) message.priority = priority === '' ? null : Number(priority);
       if (messageForm(driver)?.tags) message.tags = split(tags);
+      if (messageForm(driver)?.paths) {
+        message.pathMappings = pathMappings.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+          const [from, to] = line.split('=>').map((part) => part.trim());
+          if (!from || !to) throw new Error('Enter each path mapping as "from => to".');
+          return { from, to };
+        });
+      }
       body.message = message;
       if (templated(driver)) body.templates = templates.map(templateBody);
     } else if (driver === 'script') {
@@ -533,6 +566,11 @@
         {/if}
         {#if form.tags}
           <label>Tags <input bind:value={tags} placeholder={form.tags} /></label>
+        {/if}
+        {#if form.paths}
+          <label>Path mappings (one "from => to" per line)
+            <textarea bind:value={pathMappings} rows="3" placeholder="/library => /data"></textarea>
+          </label>
         {/if}
         {#if templated(driver)}{@render templateEditor()}{/if}
       {:else if driver === 'alertmanager'}
