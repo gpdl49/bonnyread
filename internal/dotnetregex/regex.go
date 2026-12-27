@@ -168,3 +168,39 @@ func (r *Regex) run(text *Text, source timeoutSource) (Span, bool, error) {
 	}
 	return Span{Index: match.Index, Length: match.Length}, true, nil
 }
+
+// Group is one capture group of a match, in runes of the input. Group 0 is
+// the whole match; Matched is false for a group that took no part.
+type Group struct {
+	Name    string
+	Index   int
+	Length  int
+	Value   string
+	Matched bool
+}
+
+// MatchGroups is Match that also returns the capture groups, for the regex
+// test API (PRF-091). It uses the same prefilter and timeout.
+func (r *Regex) MatchGroups(text *Text) ([]Group, bool, error) {
+	text.prepare()
+	if r.literal != "" && !strings.Contains(text.folded, r.literal) {
+		return nil, false, nil
+	}
+	match, err := r.re.FindRunesMatch(text.runes)
+	if err != nil {
+		noteMatchTimeout(r, sourceRegex)
+		return nil, false, fmt.Errorf("%w after %v", ErrTimeout, MatchTimeout)
+	}
+	if match == nil {
+		return nil, false, nil
+	}
+	groups := make([]Group, 0, match.GroupCount())
+	for _, g := range match.Groups() {
+		group := Group{Name: g.Name, Matched: len(g.Captures) > 0}
+		if group.Matched {
+			group.Index, group.Length, group.Value = g.Index, g.Length, g.String()
+		}
+		groups = append(groups, group)
+	}
+	return groups, true, nil
+}

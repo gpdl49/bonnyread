@@ -3162,6 +3162,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profiles/test/regex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a custom-format regex against sample titles
+         * @description Compiles the pattern through the production path (07-profiles.md §3.19: .NET named-block normalisation, regexp2 in .NET mode with IgnoreCase and the 100 ms match timeout, the shared compile cache) and matches each sample (PRF-091). A pattern that does not compile returns 200 with compileError and no results. A sample that times out has timedOut true and counts as no match, as in evaluation. Never writes.
+         */
+        post: operations["testProfileRegex"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/custom-formats": {
         parameters: {
             query?: never;
@@ -5210,6 +5230,33 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        ProfileRegexTestRequest: {
+            /** @description The regex as stored on a Regex entity (.NET syntax). */
+            pattern: string;
+            samples: string[];
+        };
+        ProfileRegexTest: {
+            /** @description The pattern after .NET named-block normalisation; absent when it did not compile. */
+            normalizedPattern?: string;
+            /** @description Why the pattern does not compile. Evaluation treats such a condition as never matching. */
+            compileError?: string;
+            results: components["schemas"]["ProfileRegexSampleResult"][];
+        };
+        ProfileRegexSampleResult: {
+            sample: string;
+            matched: boolean;
+            timedOut: boolean;
+            /** @description Capture groups of the first match; group "0" is the whole match. Positions are in characters (runes). */
+            groups: components["schemas"]["ProfileRegexGroup"][];
+        };
+        ProfileRegexGroup: {
+            name: string;
+            /** @description False for a group that took no part in the match. */
+            matched: boolean;
+            index?: number;
+            length?: number;
+            value?: string;
+        };
         BackupArchive: {
             name: string;
             /** @enum {string} */
@@ -15172,6 +15219,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testProfileRegex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRegexTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-sample matches and groups, or the compile error. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRegexTest"];
+                };
             };
             default: components["responses"]["Problem"];
         };

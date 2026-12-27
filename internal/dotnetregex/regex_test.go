@@ -257,3 +257,25 @@ func FuzzPrefilter(f *testing.F) {
 		}
 	})
 }
+
+func TestMatchGroups(t *testing.T) {
+	re, err := Compile(`(?<res>\d{3,4}p)[ .](?<src>bluray|web-?dl)?(x26[45])?`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, ok, err := re.MatchGroups(NewText("Film.2024.1080p.WEB-DL.H264"))
+	if err != nil || !ok {
+		t.Fatalf("match = %v, %v", ok, err)
+	}
+	byName := map[string]Group{}
+	for _, g := range groups {
+		byName[g.Name] = g
+	}
+	if byName["0"].Value != "1080p.WEB-DL" || byName["res"].Value != "1080p" || byName["src"].Value != "WEB-DL" ||
+		byName["1"].Matched || byName["res"].Index != 10 {
+		t.Fatalf("groups = %+v", groups)
+	}
+	if _, ok, err := re.MatchGroups(NewText("no resolution here")); ok || err != nil {
+		t.Fatalf("non-match = %v, %v", ok, err)
+	}
+}
