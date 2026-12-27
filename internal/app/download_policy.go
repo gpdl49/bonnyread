@@ -114,9 +114,10 @@ func episodeList(episodes policy.Episodes) []string {
 }
 
 // importReasonClass maps an import_blocked detail to its DLD-084 reason
-// class through the rejection code the detail stands for.
-func importReasonClass(detail string) string {
-	return string(importpipeline.Policy{}.DetailClass(detail))
+// class under the reason policy, through the rejection code the detail
+// stands for.
+func importReasonClass(reasons importpipeline.Policy, detail string) string {
+	return string(reasons.DetailClass(detail))
 }
 
 func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Observation) (policy.Download, float64) {
@@ -208,6 +209,10 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 	if err != nil {
 		return nil, nil, err
 	}
+	reasons, err := loadImportReasonPolicy(ctx, work.app.store.Catalog)
+	if err != nil {
+		return nil, nil, err
+	}
 	d, completion := policyDownload(row, subject, obs)
 	sel := policy.Select(policies, d, subject.caps, completion)
 	clocks := clocksOf(row)
@@ -236,7 +241,7 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 		blocked = &now
 	}
 	timing := policy.Timing{Now: now, Downloading: downloading, BlockedSince: blocked,
-		ReasonClass: importReasonClass(row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
+		ReasonClass: importReasonClass(reasons, row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
 	if row.CreatedAt != nil {
 		timing.GrabbedAt = *row.CreatedAt
 	}
@@ -587,14 +592,14 @@ func (app *App) requestTargetRedownloads(ctx context.Context, tx *store.Tx, id s
 
 // runningPolicyClocks lists a download's running clocks with the threshold
 // that would fire, for the queue API (DLD-061).
-func runningPolicyClocks(row *ent.Download, policies []policy.Policy, simulate bool, subject policySubject) []map[string]any {
+func runningPolicyClocks(row *ent.Download, policies []policy.Policy, reasons importpipeline.Policy, simulate bool, subject policySubject) []map[string]any {
 	d, completion := policyDownload(row, subject, nil)
 	if row.TorrentObservation != nil {
 		completion = row.TorrentObservation.Progress * 100
 	}
 	sel := policy.Select(policies, d, subject.caps, completion)
 	timing := policy.Timing{Now: time.Now().UTC(), Downloading: row.Phase == download.PhaseDownloading, BlockedSince: row.BlockedSince,
-		ReasonClass: importReasonClass(row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
+		ReasonClass: importReasonClass(reasons, row.Detail), ExtractReason: strings.HasPrefix(row.Detail, "extract")}
 	if row.CreatedAt != nil {
 		timing.GrabbedAt = *row.CreatedAt
 	}

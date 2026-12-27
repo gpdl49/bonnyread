@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
@@ -19,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/subtitle"
@@ -252,22 +254,56 @@ func TestTVImportWaitsForItsRoot(t *testing.T) {
 }
 
 func TestTVImportChecksTargetBeforePlacement(t *testing.T) {
-	for detail, prepare := range map[string]func(*tvWorkerFixture){
-		"episode_unavailable": func(f *tvWorkerFixture) {
-			f.must(f.app.store.Catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(f.Context()))
+	notWanted := gen.ImportReasonAction("not_wanted")
+	for name, c := range map[string]struct {
+		prepare func(*tvWorkerFixture)
+		rows    []gen.ImportReasonPolicy
+		phase   download.Phase
+		detail  string
+		outcome downloadtarget.Outcome
+		reason  string
+	}{
+		"episode_unavailable": {
+			prepare: func(f *tvWorkerFixture) {
+				f.must(f.app.store.Catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(f.Context()))
+			},
+			phase: download.PhaseImportBlocked, detail: "episode_unavailable", outcome: downloadtarget.OutcomePending,
 		},
-		"episode_already_imported": func(f *tvWorkerFixture) {
-			f.must(f.app.store.Catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).Exec(f.Context()))
+		// A covered slot makes the target not wanted, and the download
+		// imported without a file (DLD-086 step 4).
+		"episode_already_imported": {
+			prepare: func(f *tvWorkerFixture) {
+				f.must(f.app.store.Catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).Exec(f.Context()))
+			},
+			phase: download.PhaseImported, detail: store.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
+		},
+		// A reason policy row overrides the default block. (A policy
+		// failure is covered by TestMovieImportNamingAndConflicts; this
+		// fixture runs no search dispatcher.)
+		"policy drops UnknownItem": {
+			prepare: func(f *tvWorkerFixture) {
+				f.must(f.app.store.Catalog.Item.UpdateOneID(f.slot.ItemID).SetCatalogState(item.CatalogStateTombstoned).Exec(f.Context()))
+			},
+			rows:  []gen.ImportReasonPolicy{{Code: "UnknownItem", Action: &notWanted}},
+			phase: download.PhaseImported, detail: store.ImportNotAnUpgrade, outcome: downloadtarget.OutcomeNotWanted,
 		},
 	} {
-		t.Run(detail, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			f, roots, _ := journaledTVFixture(t, store.DatabaseConfig{})
-			prepare(f)
+			c.prepare(f)
+			if c.rows != nil {
+				_, err := f.app.ReplaceImportReasonPolicies(f.Context(), gen.ImportReasonPoliciesInput{Items: c.rows})
+				f.must(err)
+			}
 			f.run(tvImportAction)
-			f.want(download.PhaseImportBlocked, detail)
+			row := f.want(c.phase, c.detail)
 			f.wantLibraryUntouched()
 			if roots.commits != 0 {
 				t.Error("a refused import reached placement")
+			}
+			target := f.app.store.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(row.ID)).OnlyX(f.Context())
+			if target.Outcome != c.outcome || (c.reason == "") != (target.Reason == nil) || c.reason != "" && *target.Reason != c.reason {
+				t.Errorf("target = %s %v, want %s %q", target.Outcome, target.Reason, c.outcome, c.reason)
 			}
 		})
 	}

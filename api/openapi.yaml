@@ -3095,6 +3095,41 @@ paths:
                 $ref: '#/components/schemas/SeedingRules'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/import-reason-policies:
+    get:
+      operationId: getImportReasonPolicies
+      summary: Get the import reason policy
+      description: The user's ImportReasonPolicy rows (05-downloads DLD-084), one per overridden import rejection code, and the default class and action of every code (DLD-084, DLD-085). A code without a row keeps its default.
+      x-permission: settings:read
+      responses:
+        '200':
+          description: The rows and the defaults.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReasonPolicies'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceImportReasonPolicies
+      summary: Replace the import reason policy
+      description: Replaces every ImportReasonPolicy row. Each row overrides the class, the action or both of one code; an unknown code, a repeated code or a row that overrides nothing is rejected with 422. The change is audited as `import_reason_policies.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportReasonPoliciesInput'
+      responses:
+        '200':
+          description: The saved rows and the defaults.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportReasonPolicies'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/file-content-policies:
     get:
       operationId: getFileContentPolicies
@@ -17602,6 +17637,84 @@ components:
               - imported
               - failed
               - racing
+    ImportReasonClass:
+      type: string
+      description: Download lifecycle reason class of an import rejection code (05-downloads DLD-084).
+      enum:
+        - content_blocked
+        - permanent
+        - overridable
+        - transient
+        - needs_user
+        - not_wanted
+    ImportReasonAction:
+      type: string
+      description: 'What the download lifecycle does with a rejection (DLD-085): `fail` fails, blocklists and searches again; `accept` re-runs the import once with the code overridden; `retry` keeps importing with backoff; `block` moves to import_blocked and notifies once; `not_wanted` marks the target not wanted.'
+      enum:
+        - fail
+        - accept
+        - retry
+        - block
+        - not_wanted
+    ImportReasonPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Import rejection code (06-import IMP-030), or a lifecycle code such as `extract_corrupt`.
+        class:
+          $ref: '#/components/schemas/ImportReasonClass'
+        action:
+          $ref: '#/components/schemas/ImportReasonAction'
+    ImportReasonDefault:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - class
+        - action
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+        class:
+          $ref: '#/components/schemas/ImportReasonClass'
+        action:
+          $ref: '#/components/schemas/ImportReasonAction'
+    ImportReasonPoliciesInput:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ImportReasonPolicy'
+    ImportReasonPolicies:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - defaults
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ImportReasonPolicy'
+        defaults:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ImportReasonDefault'
     DownloadPolicies:
       type: object
       additionalProperties: false

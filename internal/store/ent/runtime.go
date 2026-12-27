@@ -52,6 +52,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/importlist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersession"
@@ -1619,6 +1620,18 @@ func init() {
 	importlist.DefaultLastFetchEntries = importlistDescLastFetchEntries.Default.(int)
 	// importlist.LastFetchEntriesValidator is a validator for the "last_fetch_entries" field. It is called by the builders before save.
 	importlist.LastFetchEntriesValidator = importlistDescLastFetchEntries.Validators[0].(func(int) error)
+	importreasonpolicyFields := schema.ImportReasonPolicy{}.Fields()
+	_ = importreasonpolicyFields
+	// importreasonpolicyDescUpdatedAt is the schema descriptor for updated_at field.
+	importreasonpolicyDescUpdatedAt := importreasonpolicyFields[3].Descriptor()
+	// importreasonpolicy.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	importreasonpolicy.DefaultUpdatedAt = importreasonpolicyDescUpdatedAt.Default.(func() time.Time)
+	// importreasonpolicy.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	importreasonpolicy.UpdateDefaultUpdatedAt = importreasonpolicyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// importreasonpolicyDescID is the schema descriptor for id field.
+	importreasonpolicyDescID := importreasonpolicyFields[0].Descriptor()
+	// importreasonpolicy.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	importreasonpolicy.IDValidator = importreasonpolicyDescID.Validators[0].(func(string) error)
 	indexerFields := schema.Indexer{}.Fields()
 	_ = indexerFields
 	// indexerDescName is the schema descriptor for name field.

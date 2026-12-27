@@ -689,7 +689,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DLD-084 (design/downloads.md §3.9.2; design/import.md §3.2 stage 6).
 - Used by: 05-downloads.md.
-- Status (2026-12-27): the proposed default is implemented: `importpipeline.DefaultClass(Unparseable)` is `needs_user`. The `ImportReasonPolicy` row type overrides the class or action of a single code; rows are not stored or editable yet.
+- Status (2026-12-27): the proposed default is implemented: `importpipeline.DefaultClass(Unparseable)` is `needs_user`. An `ImportReasonPolicy` row (`import_reason_policies`, `PUT /api/v1/settings/import-reason-policies`) overrides the class or action of a single code.
 
 **OPN-110** (MUST) Blocklist matching scope. A blocklist row matches globally by release identity (info hash for torrents; `(indexer, guid)` for Usenet and DDL; `(title, size)` as fallback), not per Title; the row's recorded scope (container and targets) is for display only.
 - Question: global by identity, or scoped to the container or Title the entry was created for?

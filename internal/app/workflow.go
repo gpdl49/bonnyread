@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
@@ -417,6 +418,13 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			}
 			// A failed grab promotes the slot's best fallback hold now (EVL-079).
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed {
+				// An import refusal that failed the download rejects its
+				// pending targets with the refusal's code (DLD-086 step 3).
+				if row.Phase == download.PhaseImporting {
+					if err := failedImportTargets(ctx, tx, row, observation.Detail); err != nil {
+						return err
+					}
+				}
 				movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
 				if err != nil {
 					return err
@@ -521,10 +529,10 @@ func (work attempt) importFile(ctx context.Context) error {
 	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
 	transfer, err := work.placeImport(ctx, root, work.app.adoption, effect)
 	if errors.Is(err, errMinimumFreeSpace) {
-		return work.importSpaceRetry(ctx, row)
+		return work.refuseMovieImport(ctx, row, errMinimumFreeSpace.Error(), true)
 	}
 	if errors.Is(err, placement.ErrConflict) {
-		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: "library_path_conflict"}, nil, "", 0)
+		return work.refuseMovieImport(ctx, row, "library_path_conflict", false)
 	}
 	if err != nil {
 		return err
@@ -561,6 +569,32 @@ func (work attempt) importFile(ctx context.Context) error {
 		}
 		return publishFiles(ctx, tx, movieID)
 	})
+}
+
+// refuseMovieImport applies the reason policy to a movie import refusal
+// (DLD-086). retry says the refusal may clear by waiting; then a transient
+// class snoozes the job with the DLD-085 backoff.
+func (work attempt) refuseMovieImport(ctx context.Context, row *ent.Download, detail string, retry bool) error {
+	l, err := decideRefusal(ctx, work.app.store.Catalog, row, detail)
+	if err != nil {
+		return err
+	}
+	switch {
+	case retry && l.Next == importpipeline.NextRetry:
+		return work.importRetry(ctx, row, detail)
+	case l.Next == importpipeline.NextFail:
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: detail}, nil, "", 0)
+	case l.Next == importpipeline.NextImported:
+		return work.complete(ctx, func(tx *store.Tx) error {
+			updated, err := work.finishNotWanted(ctx, tx, row, l)
+			if err != nil {
+				return err
+			}
+			return publishChange(ctx, tx, "activity", "download", row.ID, "updated", updated.Version)
+		})
+	default:
+		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "import_blocked", Detail: detail}, nil, "", 0)
+	}
 }
 
 // placeImport publishes a journaled file. The caller must ensure that root does
