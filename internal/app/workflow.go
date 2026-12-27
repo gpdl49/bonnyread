@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,6 +47,8 @@ func (*worker) Timeout(job *river.Job[workArgs]) time.Duration {
 	switch job.Args.Action {
 	case tvSubmitAction, tvObserveAction, tvImportAction:
 		return tvFileTimeout
+	case extractAction, processingResumeAction, processingTimeoutAction:
+		return extractTimeout
 	default:
 		return 0
 	}
@@ -88,6 +91,11 @@ func workSubject(args workArgs) string {
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
 	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvDownloadSubject(args.Target)
+	case extractAction, processingResumeAction, processingTimeoutAction:
+		if args.ItemID == 0 {
+			return tvDownloadSubject(args.Target)
+		}
+		return "movie:" + strconv.FormatInt(args.ItemID, 10)
 	default:
 		return "movie:" + strconv.FormatInt(args.ItemID, 10)
 	}
@@ -119,6 +127,10 @@ func (work attempt) run(ctx context.Context) error {
 		return work.releaseTVSource(ctx)
 	case writeMetadataAction, tvWriteMetadataAction:
 		return work.writeMetadata(ctx)
+	case extractAction:
+		return work.extractPayload(ctx)
+	case processingResumeAction, processingTimeoutAction:
+		return work.processingStep(ctx)
 	default:
 		return river.JobCancel(errors.New("unknown Bonnyread job"))
 	}
@@ -187,7 +199,8 @@ func (work attempt) download(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if store.DownloadTerminal(row.Phase) || row.Phase == download.PhaseImporting {
+	if store.DownloadTerminal(row.Phase) || row.Phase == download.PhaseImporting ||
+		row.Phase == download.PhaseExtracting || row.Phase == download.PhaseProcessing {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	if work.job.Args.TorrentTarget != "" {
@@ -311,6 +324,10 @@ func (work attempt) recordObservation(ctx context.Context, row *ent.Download, ob
 	case "failed":
 		return work.recordAndFollow(ctx, row, observation, nil, "", 0)
 	case "importing":
+		// Extraction and the processing hold come first (DLD-068, DLD-076).
+		if handled, err := work.settleCompletion(ctx, row, observation.Storage); handled {
+			return err
+		}
 		if row.LibraryPath != "" {
 			return work.recordAndFollow(ctx, row, observation, nil, "import", 0)
 		}
@@ -374,7 +391,8 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			// torrent client or an indexer credential or definition failure is
 			// a configuration gap, not a bad release.
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed &&
-				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" && observation.Detail != "torrent_fetch_unavailable" {
+				observation.Detail != "protocol_unsupported" && observation.Detail != "nzb_fetch_unavailable" && observation.Detail != "torrent_fetch_unavailable" &&
+				!slices.Contains(releaseNeutralFailures, observation.Detail) {
 				var failed error
 				if work.job.Args.TorrentTarget != "" {
 					failed = work.torrentFailed(ctx, tx, row, observation.Detail)

@@ -116,6 +116,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/proberesult"
+	"github.com/gpdl49/bonnyread/internal/store/ent/processingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -266,6 +267,7 @@ const (
 	TypePluginKV                 = "PluginKV"
 	TypePluginTrustKey           = "PluginTrustKey"
 	TypeProbeResult              = "ProbeResult"
+	TypeProcessingRule           = "ProcessingRule"
 	TypeProfileScore             = "ProfileScore"
 	TypeQualityProfile           = "QualityProfile"
 	TypeQualitySize              = "QualitySize"
@@ -21776,6 +21778,15 @@ type DownloadMutation struct {
 	appendpolicy_episodes   []string
 	stopped_by_policy       *bool
 	blocked_since           *time.Time
+	output_path             *string
+	staging_path            *string
+	extract_attempts        *int64
+	addextract_attempts     *int64
+	processing_rule_id      *string
+	processing_at           *time.Time
+	processing_deadline     *time.Time
+	processing_files        *[]model.ProcessingFile
+	appendprocessing_files  []model.ProcessingFile
 	clearedFields           map[string]struct{}
 	targets                 map[int64]struct{}
 	removedtargets          map[int64]struct{}
@@ -24029,6 +24040,372 @@ func (m *DownloadMutation) ResetBlockedSince() {
 	delete(m.clearedFields, download.FieldBlockedSince)
 }
 
+// SetOutputPath sets the "output_path" field.
+func (m *DownloadMutation) SetOutputPath(s string) {
+	m.output_path = &s
+}
+
+// OutputPath returns the value of the "output_path" field in the mutation.
+func (m *DownloadMutation) OutputPath() (r string, exists bool) {
+	v := m.output_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutputPath returns the old "output_path" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldOutputPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutputPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutputPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutputPath: %w", err)
+	}
+	return oldValue.OutputPath, nil
+}
+
+// ClearOutputPath clears the value of the "output_path" field.
+func (m *DownloadMutation) ClearOutputPath() {
+	m.output_path = nil
+	m.clearedFields[download.FieldOutputPath] = struct{}{}
+}
+
+// OutputPathCleared returns if the "output_path" field was cleared in this mutation.
+func (m *DownloadMutation) OutputPathCleared() bool {
+	_, ok := m.clearedFields[download.FieldOutputPath]
+	return ok
+}
+
+// ResetOutputPath resets all changes to the "output_path" field.
+func (m *DownloadMutation) ResetOutputPath() {
+	m.output_path = nil
+	delete(m.clearedFields, download.FieldOutputPath)
+}
+
+// SetStagingPath sets the "staging_path" field.
+func (m *DownloadMutation) SetStagingPath(s string) {
+	m.staging_path = &s
+}
+
+// StagingPath returns the value of the "staging_path" field in the mutation.
+func (m *DownloadMutation) StagingPath() (r string, exists bool) {
+	v := m.staging_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStagingPath returns the old "staging_path" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldStagingPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStagingPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStagingPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStagingPath: %w", err)
+	}
+	return oldValue.StagingPath, nil
+}
+
+// ClearStagingPath clears the value of the "staging_path" field.
+func (m *DownloadMutation) ClearStagingPath() {
+	m.staging_path = nil
+	m.clearedFields[download.FieldStagingPath] = struct{}{}
+}
+
+// StagingPathCleared returns if the "staging_path" field was cleared in this mutation.
+func (m *DownloadMutation) StagingPathCleared() bool {
+	_, ok := m.clearedFields[download.FieldStagingPath]
+	return ok
+}
+
+// ResetStagingPath resets all changes to the "staging_path" field.
+func (m *DownloadMutation) ResetStagingPath() {
+	m.staging_path = nil
+	delete(m.clearedFields, download.FieldStagingPath)
+}
+
+// SetExtractAttempts sets the "extract_attempts" field.
+func (m *DownloadMutation) SetExtractAttempts(i int64) {
+	m.extract_attempts = &i
+	m.addextract_attempts = nil
+}
+
+// ExtractAttempts returns the value of the "extract_attempts" field in the mutation.
+func (m *DownloadMutation) ExtractAttempts() (r int64, exists bool) {
+	v := m.extract_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExtractAttempts returns the old "extract_attempts" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldExtractAttempts(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExtractAttempts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExtractAttempts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExtractAttempts: %w", err)
+	}
+	return oldValue.ExtractAttempts, nil
+}
+
+// AddExtractAttempts adds i to the "extract_attempts" field.
+func (m *DownloadMutation) AddExtractAttempts(i int64) {
+	if m.addextract_attempts != nil {
+		*m.addextract_attempts += i
+	} else {
+		m.addextract_attempts = &i
+	}
+}
+
+// AddedExtractAttempts returns the value that was added to the "extract_attempts" field in this mutation.
+func (m *DownloadMutation) AddedExtractAttempts() (r int64, exists bool) {
+	v := m.addextract_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExtractAttempts resets all changes to the "extract_attempts" field.
+func (m *DownloadMutation) ResetExtractAttempts() {
+	m.extract_attempts = nil
+	m.addextract_attempts = nil
+}
+
+// SetProcessingRuleID sets the "processing_rule_id" field.
+func (m *DownloadMutation) SetProcessingRuleID(s string) {
+	m.processing_rule_id = &s
+}
+
+// ProcessingRuleID returns the value of the "processing_rule_id" field in the mutation.
+func (m *DownloadMutation) ProcessingRuleID() (r string, exists bool) {
+	v := m.processing_rule_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProcessingRuleID returns the old "processing_rule_id" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldProcessingRuleID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProcessingRuleID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProcessingRuleID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProcessingRuleID: %w", err)
+	}
+	return oldValue.ProcessingRuleID, nil
+}
+
+// ClearProcessingRuleID clears the value of the "processing_rule_id" field.
+func (m *DownloadMutation) ClearProcessingRuleID() {
+	m.processing_rule_id = nil
+	m.clearedFields[download.FieldProcessingRuleID] = struct{}{}
+}
+
+// ProcessingRuleIDCleared returns if the "processing_rule_id" field was cleared in this mutation.
+func (m *DownloadMutation) ProcessingRuleIDCleared() bool {
+	_, ok := m.clearedFields[download.FieldProcessingRuleID]
+	return ok
+}
+
+// ResetProcessingRuleID resets all changes to the "processing_rule_id" field.
+func (m *DownloadMutation) ResetProcessingRuleID() {
+	m.processing_rule_id = nil
+	delete(m.clearedFields, download.FieldProcessingRuleID)
+}
+
+// SetProcessingAt sets the "processing_at" field.
+func (m *DownloadMutation) SetProcessingAt(t time.Time) {
+	m.processing_at = &t
+}
+
+// ProcessingAt returns the value of the "processing_at" field in the mutation.
+func (m *DownloadMutation) ProcessingAt() (r time.Time, exists bool) {
+	v := m.processing_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProcessingAt returns the old "processing_at" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldProcessingAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProcessingAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProcessingAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProcessingAt: %w", err)
+	}
+	return oldValue.ProcessingAt, nil
+}
+
+// ClearProcessingAt clears the value of the "processing_at" field.
+func (m *DownloadMutation) ClearProcessingAt() {
+	m.processing_at = nil
+	m.clearedFields[download.FieldProcessingAt] = struct{}{}
+}
+
+// ProcessingAtCleared returns if the "processing_at" field was cleared in this mutation.
+func (m *DownloadMutation) ProcessingAtCleared() bool {
+	_, ok := m.clearedFields[download.FieldProcessingAt]
+	return ok
+}
+
+// ResetProcessingAt resets all changes to the "processing_at" field.
+func (m *DownloadMutation) ResetProcessingAt() {
+	m.processing_at = nil
+	delete(m.clearedFields, download.FieldProcessingAt)
+}
+
+// SetProcessingDeadline sets the "processing_deadline" field.
+func (m *DownloadMutation) SetProcessingDeadline(t time.Time) {
+	m.processing_deadline = &t
+}
+
+// ProcessingDeadline returns the value of the "processing_deadline" field in the mutation.
+func (m *DownloadMutation) ProcessingDeadline() (r time.Time, exists bool) {
+	v := m.processing_deadline
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProcessingDeadline returns the old "processing_deadline" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldProcessingDeadline(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProcessingDeadline is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProcessingDeadline requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProcessingDeadline: %w", err)
+	}
+	return oldValue.ProcessingDeadline, nil
+}
+
+// ClearProcessingDeadline clears the value of the "processing_deadline" field.
+func (m *DownloadMutation) ClearProcessingDeadline() {
+	m.processing_deadline = nil
+	m.clearedFields[download.FieldProcessingDeadline] = struct{}{}
+}
+
+// ProcessingDeadlineCleared returns if the "processing_deadline" field was cleared in this mutation.
+func (m *DownloadMutation) ProcessingDeadlineCleared() bool {
+	_, ok := m.clearedFields[download.FieldProcessingDeadline]
+	return ok
+}
+
+// ResetProcessingDeadline resets all changes to the "processing_deadline" field.
+func (m *DownloadMutation) ResetProcessingDeadline() {
+	m.processing_deadline = nil
+	delete(m.clearedFields, download.FieldProcessingDeadline)
+}
+
+// SetProcessingFiles sets the "processing_files" field.
+func (m *DownloadMutation) SetProcessingFiles(mf []model.ProcessingFile) {
+	m.processing_files = &mf
+	m.appendprocessing_files = nil
+}
+
+// ProcessingFiles returns the value of the "processing_files" field in the mutation.
+func (m *DownloadMutation) ProcessingFiles() (r []model.ProcessingFile, exists bool) {
+	v := m.processing_files
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProcessingFiles returns the old "processing_files" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldProcessingFiles(ctx context.Context) (v []model.ProcessingFile, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProcessingFiles is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProcessingFiles requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProcessingFiles: %w", err)
+	}
+	return oldValue.ProcessingFiles, nil
+}
+
+// AppendProcessingFiles adds mf to the "processing_files" field.
+func (m *DownloadMutation) AppendProcessingFiles(mf []model.ProcessingFile) {
+	m.appendprocessing_files = append(m.appendprocessing_files, mf...)
+}
+
+// AppendedProcessingFiles returns the list of values that were appended to the "processing_files" field in this mutation.
+func (m *DownloadMutation) AppendedProcessingFiles() ([]model.ProcessingFile, bool) {
+	if len(m.appendprocessing_files) == 0 {
+		return nil, false
+	}
+	return m.appendprocessing_files, true
+}
+
+// ClearProcessingFiles clears the value of the "processing_files" field.
+func (m *DownloadMutation) ClearProcessingFiles() {
+	m.processing_files = nil
+	m.appendprocessing_files = nil
+	m.clearedFields[download.FieldProcessingFiles] = struct{}{}
+}
+
+// ProcessingFilesCleared returns if the "processing_files" field was cleared in this mutation.
+func (m *DownloadMutation) ProcessingFilesCleared() bool {
+	_, ok := m.clearedFields[download.FieldProcessingFiles]
+	return ok
+}
+
+// ResetProcessingFiles resets all changes to the "processing_files" field.
+func (m *DownloadMutation) ResetProcessingFiles() {
+	m.processing_files = nil
+	m.appendprocessing_files = nil
+	delete(m.clearedFields, download.FieldProcessingFiles)
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by ids.
 func (m *DownloadMutation) AddTargetIDs(ids ...int64) {
 	if m.targets == nil {
@@ -24225,7 +24602,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 43)
+	fields := make([]string, 0, 50)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
@@ -24355,6 +24732,27 @@ func (m *DownloadMutation) Fields() []string {
 	if m.blocked_since != nil {
 		fields = append(fields, download.FieldBlockedSince)
 	}
+	if m.output_path != nil {
+		fields = append(fields, download.FieldOutputPath)
+	}
+	if m.staging_path != nil {
+		fields = append(fields, download.FieldStagingPath)
+	}
+	if m.extract_attempts != nil {
+		fields = append(fields, download.FieldExtractAttempts)
+	}
+	if m.processing_rule_id != nil {
+		fields = append(fields, download.FieldProcessingRuleID)
+	}
+	if m.processing_at != nil {
+		fields = append(fields, download.FieldProcessingAt)
+	}
+	if m.processing_deadline != nil {
+		fields = append(fields, download.FieldProcessingDeadline)
+	}
+	if m.processing_files != nil {
+		fields = append(fields, download.FieldProcessingFiles)
+	}
 	return fields
 }
 
@@ -24449,6 +24847,20 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.StoppedByPolicy()
 	case download.FieldBlockedSince:
 		return m.BlockedSince()
+	case download.FieldOutputPath:
+		return m.OutputPath()
+	case download.FieldStagingPath:
+		return m.StagingPath()
+	case download.FieldExtractAttempts:
+		return m.ExtractAttempts()
+	case download.FieldProcessingRuleID:
+		return m.ProcessingRuleID()
+	case download.FieldProcessingAt:
+		return m.ProcessingAt()
+	case download.FieldProcessingDeadline:
+		return m.ProcessingDeadline()
+	case download.FieldProcessingFiles:
+		return m.ProcessingFiles()
 	}
 	return nil, false
 }
@@ -24544,6 +24956,20 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldStoppedByPolicy(ctx)
 	case download.FieldBlockedSince:
 		return m.OldBlockedSince(ctx)
+	case download.FieldOutputPath:
+		return m.OldOutputPath(ctx)
+	case download.FieldStagingPath:
+		return m.OldStagingPath(ctx)
+	case download.FieldExtractAttempts:
+		return m.OldExtractAttempts(ctx)
+	case download.FieldProcessingRuleID:
+		return m.OldProcessingRuleID(ctx)
+	case download.FieldProcessingAt:
+		return m.OldProcessingAt(ctx)
+	case download.FieldProcessingDeadline:
+		return m.OldProcessingDeadline(ctx)
+	case download.FieldProcessingFiles:
+		return m.OldProcessingFiles(ctx)
 	}
 	return nil, fmt.Errorf("unknown Download field %s", name)
 }
@@ -24854,6 +25280,55 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBlockedSince(v)
 		return nil
+	case download.FieldOutputPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutputPath(v)
+		return nil
+	case download.FieldStagingPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStagingPath(v)
+		return nil
+	case download.FieldExtractAttempts:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExtractAttempts(v)
+		return nil
+	case download.FieldProcessingRuleID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProcessingRuleID(v)
+		return nil
+	case download.FieldProcessingAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProcessingAt(v)
+		return nil
+	case download.FieldProcessingDeadline:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProcessingDeadline(v)
+		return nil
+	case download.FieldProcessingFiles:
+		v, ok := value.([]model.ProcessingFile)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProcessingFiles(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Download field %s", name)
 }
@@ -24898,6 +25373,9 @@ func (m *DownloadMutation) AddedFields() []string {
 	if m.addno_seeders_seconds != nil {
 		fields = append(fields, download.FieldNoSeedersSeconds)
 	}
+	if m.addextract_attempts != nil {
+		fields = append(fields, download.FieldExtractAttempts)
+	}
 	return fields
 }
 
@@ -24930,6 +25408,8 @@ func (m *DownloadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedUnregisteredSeconds()
 	case download.FieldNoSeedersSeconds:
 		return m.AddedNoSeedersSeconds()
+	case download.FieldExtractAttempts:
+		return m.AddedExtractAttempts()
 	}
 	return nil, false
 }
@@ -25023,6 +25503,13 @@ func (m *DownloadMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddNoSeedersSeconds(v)
 		return nil
+	case download.FieldExtractAttempts:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExtractAttempts(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Download numeric field %s", name)
 }
@@ -25102,6 +25589,24 @@ func (m *DownloadMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(download.FieldBlockedSince) {
 		fields = append(fields, download.FieldBlockedSince)
+	}
+	if m.FieldCleared(download.FieldOutputPath) {
+		fields = append(fields, download.FieldOutputPath)
+	}
+	if m.FieldCleared(download.FieldStagingPath) {
+		fields = append(fields, download.FieldStagingPath)
+	}
+	if m.FieldCleared(download.FieldProcessingRuleID) {
+		fields = append(fields, download.FieldProcessingRuleID)
+	}
+	if m.FieldCleared(download.FieldProcessingAt) {
+		fields = append(fields, download.FieldProcessingAt)
+	}
+	if m.FieldCleared(download.FieldProcessingDeadline) {
+		fields = append(fields, download.FieldProcessingDeadline)
+	}
+	if m.FieldCleared(download.FieldProcessingFiles) {
+		fields = append(fields, download.FieldProcessingFiles)
 	}
 	return fields
 }
@@ -25188,6 +25693,24 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldBlockedSince:
 		m.ClearBlockedSince()
+		return nil
+	case download.FieldOutputPath:
+		m.ClearOutputPath()
+		return nil
+	case download.FieldStagingPath:
+		m.ClearStagingPath()
+		return nil
+	case download.FieldProcessingRuleID:
+		m.ClearProcessingRuleID()
+		return nil
+	case download.FieldProcessingAt:
+		m.ClearProcessingAt()
+		return nil
+	case download.FieldProcessingDeadline:
+		m.ClearProcessingDeadline()
+		return nil
+	case download.FieldProcessingFiles:
+		m.ClearProcessingFiles()
 		return nil
 	}
 	return fmt.Errorf("unknown Download nullable field %s", name)
@@ -25325,6 +25848,27 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldBlockedSince:
 		m.ResetBlockedSince()
+		return nil
+	case download.FieldOutputPath:
+		m.ResetOutputPath()
+		return nil
+	case download.FieldStagingPath:
+		m.ResetStagingPath()
+		return nil
+	case download.FieldExtractAttempts:
+		m.ResetExtractAttempts()
+		return nil
+	case download.FieldProcessingRuleID:
+		m.ResetProcessingRuleID()
+		return nil
+	case download.FieldProcessingAt:
+		m.ResetProcessingAt()
+		return nil
+	case download.FieldProcessingDeadline:
+		m.ResetProcessingDeadline()
+		return nil
+	case download.FieldProcessingFiles:
+		m.ResetProcessingFiles()
 		return nil
 	}
 	return fmt.Errorf("unknown Download field %s", name)
@@ -96630,6 +97174,965 @@ func (m *ProbeResultMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *ProbeResultMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown ProbeResult edge %s", name)
+}
+
+// ProcessingRuleMutation represents an operation that mutates the ProcessingRule nodes in the graph.
+type ProcessingRuleMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	name               *string
+	enabled            *bool
+	priority           *int
+	addpriority        *int
+	scope              *jsontext.Value
+	appendscope        jsontext.Value
+	timeout_seconds    *int64
+	addtimeout_seconds *int64
+	on_timeout         *processingrule.OnTimeout
+	on_failed          *processingrule.OnFailed
+	position           *int
+	addposition        *int
+	created_at         *time.Time
+	updated_at         *time.Time
+	clearedFields      map[string]struct{}
+	done               bool
+	oldValue           func(context.Context) (*ProcessingRule, error)
+	predicates         []predicate.ProcessingRule
+}
+
+var _ ent.Mutation = (*ProcessingRuleMutation)(nil)
+
+// processingruleOption allows management of the mutation configuration using functional options.
+type processingruleOption func(*ProcessingRuleMutation)
+
+// newProcessingRuleMutation creates new mutation for the ProcessingRule entity.
+func newProcessingRuleMutation(c config, op Op, opts ...processingruleOption) *ProcessingRuleMutation {
+	m := &ProcessingRuleMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeProcessingRule,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withProcessingRuleID sets the ID field of the mutation.
+func withProcessingRuleID(id string) processingruleOption {
+	return func(m *ProcessingRuleMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ProcessingRule
+		)
+		m.oldValue = func(ctx context.Context) (*ProcessingRule, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ProcessingRule.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withProcessingRule sets the old ProcessingRule of the mutation.
+func withProcessingRule(node *ProcessingRule) processingruleOption {
+	return func(m *ProcessingRuleMutation) {
+		m.oldValue = func(context.Context) (*ProcessingRule, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ProcessingRuleMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ProcessingRuleMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ProcessingRule entities.
+func (m *ProcessingRuleMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ProcessingRuleMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ProcessingRuleMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ProcessingRule.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *ProcessingRuleMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *ProcessingRuleMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *ProcessingRuleMutation) ResetName() {
+	m.name = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *ProcessingRuleMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *ProcessingRuleMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *ProcessingRuleMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetPriority sets the "priority" field.
+func (m *ProcessingRuleMutation) SetPriority(i int) {
+	m.priority = &i
+	m.addpriority = nil
+}
+
+// Priority returns the value of the "priority" field in the mutation.
+func (m *ProcessingRuleMutation) Priority() (r int, exists bool) {
+	v := m.priority
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPriority returns the old "priority" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldPriority(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPriority is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPriority requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPriority: %w", err)
+	}
+	return oldValue.Priority, nil
+}
+
+// AddPriority adds i to the "priority" field.
+func (m *ProcessingRuleMutation) AddPriority(i int) {
+	if m.addpriority != nil {
+		*m.addpriority += i
+	} else {
+		m.addpriority = &i
+	}
+}
+
+// AddedPriority returns the value that was added to the "priority" field in this mutation.
+func (m *ProcessingRuleMutation) AddedPriority() (r int, exists bool) {
+	v := m.addpriority
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPriority resets all changes to the "priority" field.
+func (m *ProcessingRuleMutation) ResetPriority() {
+	m.priority = nil
+	m.addpriority = nil
+}
+
+// SetScope sets the "scope" field.
+func (m *ProcessingRuleMutation) SetScope(j jsontext.Value) {
+	m.scope = &j
+	m.appendscope = nil
+}
+
+// Scope returns the value of the "scope" field in the mutation.
+func (m *ProcessingRuleMutation) Scope() (r jsontext.Value, exists bool) {
+	v := m.scope
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScope returns the old "scope" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldScope(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScope is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScope requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScope: %w", err)
+	}
+	return oldValue.Scope, nil
+}
+
+// AppendScope adds j to the "scope" field.
+func (m *ProcessingRuleMutation) AppendScope(j jsontext.Value) {
+	m.appendscope = append(m.appendscope, j...)
+}
+
+// AppendedScope returns the list of values that were appended to the "scope" field in this mutation.
+func (m *ProcessingRuleMutation) AppendedScope() (jsontext.Value, bool) {
+	if len(m.appendscope) == 0 {
+		return nil, false
+	}
+	return m.appendscope, true
+}
+
+// ClearScope clears the value of the "scope" field.
+func (m *ProcessingRuleMutation) ClearScope() {
+	m.scope = nil
+	m.appendscope = nil
+	m.clearedFields[processingrule.FieldScope] = struct{}{}
+}
+
+// ScopeCleared returns if the "scope" field was cleared in this mutation.
+func (m *ProcessingRuleMutation) ScopeCleared() bool {
+	_, ok := m.clearedFields[processingrule.FieldScope]
+	return ok
+}
+
+// ResetScope resets all changes to the "scope" field.
+func (m *ProcessingRuleMutation) ResetScope() {
+	m.scope = nil
+	m.appendscope = nil
+	delete(m.clearedFields, processingrule.FieldScope)
+}
+
+// SetTimeoutSeconds sets the "timeout_seconds" field.
+func (m *ProcessingRuleMutation) SetTimeoutSeconds(i int64) {
+	m.timeout_seconds = &i
+	m.addtimeout_seconds = nil
+}
+
+// TimeoutSeconds returns the value of the "timeout_seconds" field in the mutation.
+func (m *ProcessingRuleMutation) TimeoutSeconds() (r int64, exists bool) {
+	v := m.timeout_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTimeoutSeconds returns the old "timeout_seconds" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldTimeoutSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTimeoutSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTimeoutSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTimeoutSeconds: %w", err)
+	}
+	return oldValue.TimeoutSeconds, nil
+}
+
+// AddTimeoutSeconds adds i to the "timeout_seconds" field.
+func (m *ProcessingRuleMutation) AddTimeoutSeconds(i int64) {
+	if m.addtimeout_seconds != nil {
+		*m.addtimeout_seconds += i
+	} else {
+		m.addtimeout_seconds = &i
+	}
+}
+
+// AddedTimeoutSeconds returns the value that was added to the "timeout_seconds" field in this mutation.
+func (m *ProcessingRuleMutation) AddedTimeoutSeconds() (r int64, exists bool) {
+	v := m.addtimeout_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTimeoutSeconds resets all changes to the "timeout_seconds" field.
+func (m *ProcessingRuleMutation) ResetTimeoutSeconds() {
+	m.timeout_seconds = nil
+	m.addtimeout_seconds = nil
+}
+
+// SetOnTimeout sets the "on_timeout" field.
+func (m *ProcessingRuleMutation) SetOnTimeout(pt processingrule.OnTimeout) {
+	m.on_timeout = &pt
+}
+
+// OnTimeout returns the value of the "on_timeout" field in the mutation.
+func (m *ProcessingRuleMutation) OnTimeout() (r processingrule.OnTimeout, exists bool) {
+	v := m.on_timeout
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOnTimeout returns the old "on_timeout" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldOnTimeout(ctx context.Context) (v processingrule.OnTimeout, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOnTimeout is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOnTimeout requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOnTimeout: %w", err)
+	}
+	return oldValue.OnTimeout, nil
+}
+
+// ResetOnTimeout resets all changes to the "on_timeout" field.
+func (m *ProcessingRuleMutation) ResetOnTimeout() {
+	m.on_timeout = nil
+}
+
+// SetOnFailed sets the "on_failed" field.
+func (m *ProcessingRuleMutation) SetOnFailed(pf processingrule.OnFailed) {
+	m.on_failed = &pf
+}
+
+// OnFailed returns the value of the "on_failed" field in the mutation.
+func (m *ProcessingRuleMutation) OnFailed() (r processingrule.OnFailed, exists bool) {
+	v := m.on_failed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOnFailed returns the old "on_failed" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldOnFailed(ctx context.Context) (v processingrule.OnFailed, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOnFailed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOnFailed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOnFailed: %w", err)
+	}
+	return oldValue.OnFailed, nil
+}
+
+// ResetOnFailed resets all changes to the "on_failed" field.
+func (m *ProcessingRuleMutation) ResetOnFailed() {
+	m.on_failed = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *ProcessingRuleMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *ProcessingRuleMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *ProcessingRuleMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *ProcessingRuleMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *ProcessingRuleMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ProcessingRuleMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ProcessingRuleMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ProcessingRuleMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ProcessingRuleMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ProcessingRuleMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the ProcessingRule entity.
+// If the ProcessingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProcessingRuleMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ProcessingRuleMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the ProcessingRuleMutation builder.
+func (m *ProcessingRuleMutation) Where(ps ...predicate.ProcessingRule) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ProcessingRuleMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ProcessingRuleMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ProcessingRule, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ProcessingRuleMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ProcessingRuleMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ProcessingRule).
+func (m *ProcessingRuleMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ProcessingRuleMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.name != nil {
+		fields = append(fields, processingrule.FieldName)
+	}
+	if m.enabled != nil {
+		fields = append(fields, processingrule.FieldEnabled)
+	}
+	if m.priority != nil {
+		fields = append(fields, processingrule.FieldPriority)
+	}
+	if m.scope != nil {
+		fields = append(fields, processingrule.FieldScope)
+	}
+	if m.timeout_seconds != nil {
+		fields = append(fields, processingrule.FieldTimeoutSeconds)
+	}
+	if m.on_timeout != nil {
+		fields = append(fields, processingrule.FieldOnTimeout)
+	}
+	if m.on_failed != nil {
+		fields = append(fields, processingrule.FieldOnFailed)
+	}
+	if m.position != nil {
+		fields = append(fields, processingrule.FieldPosition)
+	}
+	if m.created_at != nil {
+		fields = append(fields, processingrule.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, processingrule.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ProcessingRuleMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case processingrule.FieldName:
+		return m.Name()
+	case processingrule.FieldEnabled:
+		return m.Enabled()
+	case processingrule.FieldPriority:
+		return m.Priority()
+	case processingrule.FieldScope:
+		return m.Scope()
+	case processingrule.FieldTimeoutSeconds:
+		return m.TimeoutSeconds()
+	case processingrule.FieldOnTimeout:
+		return m.OnTimeout()
+	case processingrule.FieldOnFailed:
+		return m.OnFailed()
+	case processingrule.FieldPosition:
+		return m.Position()
+	case processingrule.FieldCreatedAt:
+		return m.CreatedAt()
+	case processingrule.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ProcessingRuleMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case processingrule.FieldName:
+		return m.OldName(ctx)
+	case processingrule.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case processingrule.FieldPriority:
+		return m.OldPriority(ctx)
+	case processingrule.FieldScope:
+		return m.OldScope(ctx)
+	case processingrule.FieldTimeoutSeconds:
+		return m.OldTimeoutSeconds(ctx)
+	case processingrule.FieldOnTimeout:
+		return m.OldOnTimeout(ctx)
+	case processingrule.FieldOnFailed:
+		return m.OldOnFailed(ctx)
+	case processingrule.FieldPosition:
+		return m.OldPosition(ctx)
+	case processingrule.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case processingrule.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ProcessingRule field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProcessingRuleMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case processingrule.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case processingrule.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case processingrule.FieldPriority:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPriority(v)
+		return nil
+	case processingrule.FieldScope:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScope(v)
+		return nil
+	case processingrule.FieldTimeoutSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTimeoutSeconds(v)
+		return nil
+	case processingrule.FieldOnTimeout:
+		v, ok := value.(processingrule.OnTimeout)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOnTimeout(v)
+		return nil
+	case processingrule.FieldOnFailed:
+		v, ok := value.(processingrule.OnFailed)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOnFailed(v)
+		return nil
+	case processingrule.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case processingrule.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case processingrule.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProcessingRule field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ProcessingRuleMutation) AddedFields() []string {
+	var fields []string
+	if m.addpriority != nil {
+		fields = append(fields, processingrule.FieldPriority)
+	}
+	if m.addtimeout_seconds != nil {
+		fields = append(fields, processingrule.FieldTimeoutSeconds)
+	}
+	if m.addposition != nil {
+		fields = append(fields, processingrule.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ProcessingRuleMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case processingrule.FieldPriority:
+		return m.AddedPriority()
+	case processingrule.FieldTimeoutSeconds:
+		return m.AddedTimeoutSeconds()
+	case processingrule.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProcessingRuleMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case processingrule.FieldPriority:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPriority(v)
+		return nil
+	case processingrule.FieldTimeoutSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTimeoutSeconds(v)
+		return nil
+	case processingrule.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProcessingRule numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ProcessingRuleMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(processingrule.FieldScope) {
+		fields = append(fields, processingrule.FieldScope)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ProcessingRuleMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ProcessingRuleMutation) ClearField(name string) error {
+	switch name {
+	case processingrule.FieldScope:
+		m.ClearScope()
+		return nil
+	}
+	return fmt.Errorf("unknown ProcessingRule nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ProcessingRuleMutation) ResetField(name string) error {
+	switch name {
+	case processingrule.FieldName:
+		m.ResetName()
+		return nil
+	case processingrule.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case processingrule.FieldPriority:
+		m.ResetPriority()
+		return nil
+	case processingrule.FieldScope:
+		m.ResetScope()
+		return nil
+	case processingrule.FieldTimeoutSeconds:
+		m.ResetTimeoutSeconds()
+		return nil
+	case processingrule.FieldOnTimeout:
+		m.ResetOnTimeout()
+		return nil
+	case processingrule.FieldOnFailed:
+		m.ResetOnFailed()
+		return nil
+	case processingrule.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case processingrule.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case processingrule.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ProcessingRule field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ProcessingRuleMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ProcessingRuleMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ProcessingRuleMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ProcessingRuleMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ProcessingRuleMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ProcessingRuleMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ProcessingRuleMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ProcessingRule unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ProcessingRuleMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ProcessingRule edge %s", name)
 }
 
 // ProfileScoreMutation represents an operation that mutates the ProfileScore nodes in the graph.

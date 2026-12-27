@@ -114,6 +114,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/proberesult"
+	"github.com/gpdl49/bonnyread/internal/store/ent/processingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -359,6 +360,8 @@ type Client struct {
 	PluginTrustKey *PluginTrustKeyClient
 	// ProbeResult is the client for interacting with the ProbeResult builders.
 	ProbeResult *ProbeResultClient
+	// ProcessingRule is the client for interacting with the ProcessingRule builders.
+	ProcessingRule *ProcessingRuleClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -548,6 +551,7 @@ func (c *Client) init() {
 	c.PluginKV = NewPluginKVClient(c.config)
 	c.PluginTrustKey = NewPluginTrustKeyClient(c.config)
 	c.ProbeResult = NewProbeResultClient(c.config)
+	c.ProcessingRule = NewProcessingRuleClient(c.config)
 	c.ProfileScore = NewProfileScoreClient(c.config)
 	c.QualityProfile = NewQualityProfileClient(c.config)
 	c.QualitySize = NewQualitySizeClient(c.config)
@@ -778,6 +782,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PluginKV:                 NewPluginKVClient(cfg),
 		PluginTrustKey:           NewPluginTrustKeyClient(cfg),
 		ProbeResult:              NewProbeResultClient(cfg),
+		ProcessingRule:           NewProcessingRuleClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -935,6 +940,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PluginKV:                 NewPluginKVClient(cfg),
 		PluginTrustKey:           NewPluginTrustKeyClient(cfg),
 		ProbeResult:              NewProbeResultClient(cfg),
+		ProcessingRule:           NewProcessingRuleClient(cfg),
 		ProfileScore:             NewProfileScoreClient(cfg),
 		QualityProfile:           NewQualityProfileClient(cfg),
 		QualitySize:              NewQualitySizeClient(cfg),
@@ -1026,16 +1032,16 @@ func (c *Client) Use(hooks ...Hook) {
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
 		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.QualitySizePreset, c.RateLimitKey,
-		c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.SceneMapping, c.Schedule, c.Search, c.SearchIntent, c.SearchLedger,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.WatcherNode,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult, c.ProcessingRule,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.QualitySizePreset,
+		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
+		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
+		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
+		c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -1067,16 +1073,16 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.NotificationJobFailure, c.NotificationSubscription, c.NotificationTarget,
 		c.OIDCProvider, c.Operation, c.PairingSecret, c.PcdBlob, c.PcdDatabase,
 		c.PcdEntity, c.PcdEvent, c.PcdPatch, c.PcdPull, c.PcdTreeFile, c.PendingGrab,
-		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult, c.ProfileScore,
-		c.QualityProfile, c.QualitySize, c.QualitySizePreset, c.RateLimitKey,
-		c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry, c.ReleaseDecision,
-		c.RequestQuota, c.RoleAssignment, c.RootFolder, c.RootFolderBootstrap,
-		c.SceneMapping, c.Schedule, c.Search, c.SearchIntent, c.SearchLedger,
-		c.SeriesInfo, c.Server, c.Session, c.SlotDefinition, c.SlotProfile, c.Solver,
-		c.SolverClearance, c.Subject, c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget,
-		c.TVPackPlacement, c.TVSearch, c.Title, c.TitleSlot, c.TorrentClient,
-		c.TotpRecoveryCode, c.TotpSecret, c.Track, c.UnmappedFile, c.User,
-		c.WatcherNode,
+		c.Plugin, c.PluginKV, c.PluginTrustKey, c.ProbeResult, c.ProcessingRule,
+		c.ProfileScore, c.QualityProfile, c.QualitySize, c.QualitySizePreset,
+		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
+		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
+		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
+		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
+		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
+		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
+		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
+		c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1281,6 +1287,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PluginTrustKey.mutate(ctx, m)
 	case *ProbeResultMutation:
 		return c.ProbeResult.mutate(ctx, m)
+	case *ProcessingRuleMutation:
+		return c.ProcessingRule.mutate(ctx, m)
 	case *ProfileScoreMutation:
 		return c.ProfileScore.mutate(ctx, m)
 	case *QualityProfileMutation:
@@ -15968,6 +15976,139 @@ func (c *ProbeResultClient) mutate(ctx context.Context, m *ProbeResultMutation) 
 	}
 }
 
+// ProcessingRuleClient is a client for the ProcessingRule schema.
+type ProcessingRuleClient struct {
+	config
+}
+
+// NewProcessingRuleClient returns a client for the ProcessingRule from the given config.
+func NewProcessingRuleClient(c config) *ProcessingRuleClient {
+	return &ProcessingRuleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `processingrule.Hooks(f(g(h())))`.
+func (c *ProcessingRuleClient) Use(hooks ...Hook) {
+	c.hooks.ProcessingRule = append(c.hooks.ProcessingRule, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `processingrule.Intercept(f(g(h())))`.
+func (c *ProcessingRuleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProcessingRule = append(c.inters.ProcessingRule, interceptors...)
+}
+
+// Create returns a builder for creating a ProcessingRule entity.
+func (c *ProcessingRuleClient) Create() *ProcessingRuleCreate {
+	mutation := newProcessingRuleMutation(c.config, OpCreate)
+	return &ProcessingRuleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProcessingRule entities.
+func (c *ProcessingRuleClient) CreateBulk(builders ...*ProcessingRuleCreate) *ProcessingRuleCreateBulk {
+	return &ProcessingRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProcessingRuleClient) MapCreateBulk(slice any, setFunc func(*ProcessingRuleCreate, int)) *ProcessingRuleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProcessingRuleCreateBulk{err: fmt.Errorf("calling to ProcessingRuleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProcessingRuleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProcessingRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProcessingRule.
+func (c *ProcessingRuleClient) Update() *ProcessingRuleUpdate {
+	mutation := newProcessingRuleMutation(c.config, OpUpdate)
+	return &ProcessingRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProcessingRuleClient) UpdateOne(_m *ProcessingRule) *ProcessingRuleUpdateOne {
+	mutation := newProcessingRuleMutation(c.config, OpUpdateOne, withProcessingRule(_m))
+	return &ProcessingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProcessingRuleClient) UpdateOneID(id string) *ProcessingRuleUpdateOne {
+	mutation := newProcessingRuleMutation(c.config, OpUpdateOne, withProcessingRuleID(id))
+	return &ProcessingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProcessingRule.
+func (c *ProcessingRuleClient) Delete() *ProcessingRuleDelete {
+	mutation := newProcessingRuleMutation(c.config, OpDelete)
+	return &ProcessingRuleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProcessingRuleClient) DeleteOne(_m *ProcessingRule) *ProcessingRuleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProcessingRuleClient) DeleteOneID(id string) *ProcessingRuleDeleteOne {
+	builder := c.Delete().Where(processingrule.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProcessingRuleDeleteOne{builder}
+}
+
+// Query returns a query builder for ProcessingRule.
+func (c *ProcessingRuleClient) Query() *ProcessingRuleQuery {
+	return &ProcessingRuleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProcessingRule},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProcessingRule entity by its id.
+func (c *ProcessingRuleClient) Get(ctx context.Context, id string) (*ProcessingRule, error) {
+	return c.Query().Where(processingrule.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProcessingRuleClient) GetX(ctx context.Context, id string) *ProcessingRule {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProcessingRuleClient) Hooks() []Hook {
+	return c.hooks.ProcessingRule
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProcessingRuleClient) Interceptors() []Interceptor {
+	return c.inters.ProcessingRule
+}
+
+func (c *ProcessingRuleClient) mutate(ctx context.Context, m *ProcessingRuleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProcessingRuleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProcessingRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProcessingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProcessingRuleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProcessingRule mutation op: %q", m.Op())
+	}
+}
+
 // ProfileScoreClient is a client for the ProfileScore schema.
 type ProfileScoreClient struct {
 	config
@@ -21854,14 +21995,14 @@ type (
 		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
 		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
 		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProbeResult,
-		ProfileScore, QualityProfile, QualitySize, QualitySizePreset, RateLimitKey,
-		RateLimitUsage, RecycleBinSettings, RecycleEntry, ReleaseDecision,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping,
-		Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		WatcherNode []ent.Hook
+		ProcessingRule, ProfileScore, QualityProfile, QualitySize, QualitySizePreset,
+		RateLimitKey, RateLimitUsage, RecycleBinSettings, RecycleEntry,
+		ReleaseDecision, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
@@ -21883,14 +22024,14 @@ type (
 		NotificationSubscription, NotificationTarget, OIDCProvider, Operation,
 		PairingSecret, PcdBlob, PcdDatabase, PcdEntity, PcdEvent, PcdPatch, PcdPull,
 		PcdTreeFile, PendingGrab, Plugin, PluginKV, PluginTrustKey, ProbeResult,
-		ProfileScore, QualityProfile, QualitySize, QualitySizePreset, RateLimitKey,
-		RateLimitUsage, RecycleBinSettings, RecycleEntry, ReleaseDecision,
-		RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap, SceneMapping,
-		Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server, Session,
-		SlotDefinition, SlotProfile, Solver, SolverClearance, Subject, Subtitle,
-		TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title, TitleSlot,
-		TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile, User,
-		WatcherNode []ent.Interceptor
+		ProcessingRule, ProfileScore, QualityProfile, QualitySize, QualitySizePreset,
+		RateLimitKey, RateLimitUsage, RecycleBinSettings, RecycleEntry,
+		ReleaseDecision, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
+		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
+		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
+		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
+		User, WatcherNode []ent.Interceptor
 	}
 )
 

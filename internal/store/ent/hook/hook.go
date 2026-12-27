@@ -1185,6 +1185,18 @@ func (f ProbeResultFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProbeResultMutation", m)
 }
 
+// The ProcessingRuleFunc type is an adapter to allow the use of ordinary
+// function as ProcessingRule mutator.
+type ProcessingRuleFunc func(context.Context, *ent.ProcessingRuleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProcessingRuleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProcessingRuleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProcessingRuleMutation", m)
+}
+
 // The ProfileScoreFunc type is an adapter to allow the use of ordinary
 // function as ProfileScore mutator.
 type ProfileScoreFunc func(context.Context, *ent.ProfileScoreMutation) (ent.Value, error)

@@ -71,7 +71,7 @@ func (Download) Fields() []ent.Field {
 		// unregistered (DLD-102): attempts made and the last attempt.
 		field.Int64("reannounce_attempts").NonNegative().Default(0),
 		field.Time("reannounced_at").Optional().Nillable(),
-	), downloadPolicyFields()...)
+	), append(downloadPolicyFields(), downloadStagingFields()...)...)
 }
 
 // downloadTimestamps are null on movie downloads recorded before the columns

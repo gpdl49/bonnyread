@@ -245,6 +245,36 @@ func BlockedSince(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldBlockedSince, v))
 }
 
+// OutputPath applies equality check predicate on the "output_path" field. It's identical to OutputPathEQ.
+func OutputPath(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldOutputPath, v))
+}
+
+// StagingPath applies equality check predicate on the "staging_path" field. It's identical to StagingPathEQ.
+func StagingPath(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldStagingPath, v))
+}
+
+// ExtractAttempts applies equality check predicate on the "extract_attempts" field. It's identical to ExtractAttemptsEQ.
+func ExtractAttempts(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldExtractAttempts, v))
+}
+
+// ProcessingRuleID applies equality check predicate on the "processing_rule_id" field. It's identical to ProcessingRuleIDEQ.
+func ProcessingRuleID(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProcessingRuleID, v))
+}
+
+// ProcessingAt applies equality check predicate on the "processing_at" field. It's identical to ProcessingAtEQ.
+func ProcessingAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProcessingAt, v))
+}
+
+// ProcessingDeadline applies equality check predicate on the "processing_deadline" field. It's identical to ProcessingDeadlineEQ.
+func ProcessingDeadline(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProcessingDeadline, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldCreatedAt, v))
@@ -2188,6 +2218,381 @@ func BlockedSinceIsNil() predicate.Download {
 // BlockedSinceNotNil applies the NotNil predicate on the "blocked_since" field.
 func BlockedSinceNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldBlockedSince))
+}
+
+// OutputPathEQ applies the EQ predicate on the "output_path" field.
+func OutputPathEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldOutputPath, v))
+}
+
+// OutputPathNEQ applies the NEQ predicate on the "output_path" field.
+func OutputPathNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldOutputPath, v))
+}
+
+// OutputPathIn applies the In predicate on the "output_path" field.
+func OutputPathIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldOutputPath, vs...))
+}
+
+// OutputPathNotIn applies the NotIn predicate on the "output_path" field.
+func OutputPathNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldOutputPath, vs...))
+}
+
+// OutputPathGT applies the GT predicate on the "output_path" field.
+func OutputPathGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldOutputPath, v))
+}
+
+// OutputPathGTE applies the GTE predicate on the "output_path" field.
+func OutputPathGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldOutputPath, v))
+}
+
+// OutputPathLT applies the LT predicate on the "output_path" field.
+func OutputPathLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldOutputPath, v))
+}
+
+// OutputPathLTE applies the LTE predicate on the "output_path" field.
+func OutputPathLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldOutputPath, v))
+}
+
+// OutputPathContains applies the Contains predicate on the "output_path" field.
+func OutputPathContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldOutputPath, v))
+}
+
+// OutputPathHasPrefix applies the HasPrefix predicate on the "output_path" field.
+func OutputPathHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldOutputPath, v))
+}
+
+// OutputPathHasSuffix applies the HasSuffix predicate on the "output_path" field.
+func OutputPathHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldOutputPath, v))
+}
+
+// OutputPathIsNil applies the IsNil predicate on the "output_path" field.
+func OutputPathIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldOutputPath))
+}
+
+// OutputPathNotNil applies the NotNil predicate on the "output_path" field.
+func OutputPathNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldOutputPath))
+}
+
+// OutputPathEqualFold applies the EqualFold predicate on the "output_path" field.
+func OutputPathEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldOutputPath, v))
+}
+
+// OutputPathContainsFold applies the ContainsFold predicate on the "output_path" field.
+func OutputPathContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldOutputPath, v))
+}
+
+// StagingPathEQ applies the EQ predicate on the "staging_path" field.
+func StagingPathEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldStagingPath, v))
+}
+
+// StagingPathNEQ applies the NEQ predicate on the "staging_path" field.
+func StagingPathNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldStagingPath, v))
+}
+
+// StagingPathIn applies the In predicate on the "staging_path" field.
+func StagingPathIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldStagingPath, vs...))
+}
+
+// StagingPathNotIn applies the NotIn predicate on the "staging_path" field.
+func StagingPathNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldStagingPath, vs...))
+}
+
+// StagingPathGT applies the GT predicate on the "staging_path" field.
+func StagingPathGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldStagingPath, v))
+}
+
+// StagingPathGTE applies the GTE predicate on the "staging_path" field.
+func StagingPathGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldStagingPath, v))
+}
+
+// StagingPathLT applies the LT predicate on the "staging_path" field.
+func StagingPathLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldStagingPath, v))
+}
+
+// StagingPathLTE applies the LTE predicate on the "staging_path" field.
+func StagingPathLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldStagingPath, v))
+}
+
+// StagingPathContains applies the Contains predicate on the "staging_path" field.
+func StagingPathContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldStagingPath, v))
+}
+
+// StagingPathHasPrefix applies the HasPrefix predicate on the "staging_path" field.
+func StagingPathHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldStagingPath, v))
+}
+
+// StagingPathHasSuffix applies the HasSuffix predicate on the "staging_path" field.
+func StagingPathHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldStagingPath, v))
+}
+
+// StagingPathIsNil applies the IsNil predicate on the "staging_path" field.
+func StagingPathIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldStagingPath))
+}
+
+// StagingPathNotNil applies the NotNil predicate on the "staging_path" field.
+func StagingPathNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldStagingPath))
+}
+
+// StagingPathEqualFold applies the EqualFold predicate on the "staging_path" field.
+func StagingPathEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldStagingPath, v))
+}
+
+// StagingPathContainsFold applies the ContainsFold predicate on the "staging_path" field.
+func StagingPathContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldStagingPath, v))
+}
+
+// ExtractAttemptsEQ applies the EQ predicate on the "extract_attempts" field.
+func ExtractAttemptsEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldExtractAttempts, v))
+}
+
+// ExtractAttemptsNEQ applies the NEQ predicate on the "extract_attempts" field.
+func ExtractAttemptsNEQ(v int64) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldExtractAttempts, v))
+}
+
+// ExtractAttemptsIn applies the In predicate on the "extract_attempts" field.
+func ExtractAttemptsIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldExtractAttempts, vs...))
+}
+
+// ExtractAttemptsNotIn applies the NotIn predicate on the "extract_attempts" field.
+func ExtractAttemptsNotIn(vs ...int64) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldExtractAttempts, vs...))
+}
+
+// ExtractAttemptsGT applies the GT predicate on the "extract_attempts" field.
+func ExtractAttemptsGT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldExtractAttempts, v))
+}
+
+// ExtractAttemptsGTE applies the GTE predicate on the "extract_attempts" field.
+func ExtractAttemptsGTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldExtractAttempts, v))
+}
+
+// ExtractAttemptsLT applies the LT predicate on the "extract_attempts" field.
+func ExtractAttemptsLT(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldExtractAttempts, v))
+}
+
+// ExtractAttemptsLTE applies the LTE predicate on the "extract_attempts" field.
+func ExtractAttemptsLTE(v int64) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldExtractAttempts, v))
+}
+
+// ProcessingRuleIDEQ applies the EQ predicate on the "processing_rule_id" field.
+func ProcessingRuleIDEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDNEQ applies the NEQ predicate on the "processing_rule_id" field.
+func ProcessingRuleIDNEQ(v string) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDIn applies the In predicate on the "processing_rule_id" field.
+func ProcessingRuleIDIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldProcessingRuleID, vs...))
+}
+
+// ProcessingRuleIDNotIn applies the NotIn predicate on the "processing_rule_id" field.
+func ProcessingRuleIDNotIn(vs ...string) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldProcessingRuleID, vs...))
+}
+
+// ProcessingRuleIDGT applies the GT predicate on the "processing_rule_id" field.
+func ProcessingRuleIDGT(v string) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDGTE applies the GTE predicate on the "processing_rule_id" field.
+func ProcessingRuleIDGTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDLT applies the LT predicate on the "processing_rule_id" field.
+func ProcessingRuleIDLT(v string) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDLTE applies the LTE predicate on the "processing_rule_id" field.
+func ProcessingRuleIDLTE(v string) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDContains applies the Contains predicate on the "processing_rule_id" field.
+func ProcessingRuleIDContains(v string) predicate.Download {
+	return predicate.Download(sql.FieldContains(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDHasPrefix applies the HasPrefix predicate on the "processing_rule_id" field.
+func ProcessingRuleIDHasPrefix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasPrefix(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDHasSuffix applies the HasSuffix predicate on the "processing_rule_id" field.
+func ProcessingRuleIDHasSuffix(v string) predicate.Download {
+	return predicate.Download(sql.FieldHasSuffix(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDIsNil applies the IsNil predicate on the "processing_rule_id" field.
+func ProcessingRuleIDIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldProcessingRuleID))
+}
+
+// ProcessingRuleIDNotNil applies the NotNil predicate on the "processing_rule_id" field.
+func ProcessingRuleIDNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldProcessingRuleID))
+}
+
+// ProcessingRuleIDEqualFold applies the EqualFold predicate on the "processing_rule_id" field.
+func ProcessingRuleIDEqualFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldEqualFold(FieldProcessingRuleID, v))
+}
+
+// ProcessingRuleIDContainsFold applies the ContainsFold predicate on the "processing_rule_id" field.
+func ProcessingRuleIDContainsFold(v string) predicate.Download {
+	return predicate.Download(sql.FieldContainsFold(FieldProcessingRuleID, v))
+}
+
+// ProcessingAtEQ applies the EQ predicate on the "processing_at" field.
+func ProcessingAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProcessingAt, v))
+}
+
+// ProcessingAtNEQ applies the NEQ predicate on the "processing_at" field.
+func ProcessingAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldProcessingAt, v))
+}
+
+// ProcessingAtIn applies the In predicate on the "processing_at" field.
+func ProcessingAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldProcessingAt, vs...))
+}
+
+// ProcessingAtNotIn applies the NotIn predicate on the "processing_at" field.
+func ProcessingAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldProcessingAt, vs...))
+}
+
+// ProcessingAtGT applies the GT predicate on the "processing_at" field.
+func ProcessingAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldProcessingAt, v))
+}
+
+// ProcessingAtGTE applies the GTE predicate on the "processing_at" field.
+func ProcessingAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldProcessingAt, v))
+}
+
+// ProcessingAtLT applies the LT predicate on the "processing_at" field.
+func ProcessingAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldProcessingAt, v))
+}
+
+// ProcessingAtLTE applies the LTE predicate on the "processing_at" field.
+func ProcessingAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldProcessingAt, v))
+}
+
+// ProcessingAtIsNil applies the IsNil predicate on the "processing_at" field.
+func ProcessingAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldProcessingAt))
+}
+
+// ProcessingAtNotNil applies the NotNil predicate on the "processing_at" field.
+func ProcessingAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldProcessingAt))
+}
+
+// ProcessingDeadlineEQ applies the EQ predicate on the "processing_deadline" field.
+func ProcessingDeadlineEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldProcessingDeadline, v))
+}
+
+// ProcessingDeadlineNEQ applies the NEQ predicate on the "processing_deadline" field.
+func ProcessingDeadlineNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldProcessingDeadline, v))
+}
+
+// ProcessingDeadlineIn applies the In predicate on the "processing_deadline" field.
+func ProcessingDeadlineIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldProcessingDeadline, vs...))
+}
+
+// ProcessingDeadlineNotIn applies the NotIn predicate on the "processing_deadline" field.
+func ProcessingDeadlineNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldProcessingDeadline, vs...))
+}
+
+// ProcessingDeadlineGT applies the GT predicate on the "processing_deadline" field.
+func ProcessingDeadlineGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldProcessingDeadline, v))
+}
+
+// ProcessingDeadlineGTE applies the GTE predicate on the "processing_deadline" field.
+func ProcessingDeadlineGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldProcessingDeadline, v))
+}
+
+// ProcessingDeadlineLT applies the LT predicate on the "processing_deadline" field.
+func ProcessingDeadlineLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldProcessingDeadline, v))
+}
+
+// ProcessingDeadlineLTE applies the LTE predicate on the "processing_deadline" field.
+func ProcessingDeadlineLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldProcessingDeadline, v))
+}
+
+// ProcessingDeadlineIsNil applies the IsNil predicate on the "processing_deadline" field.
+func ProcessingDeadlineIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldProcessingDeadline))
+}
+
+// ProcessingDeadlineNotNil applies the NotNil predicate on the "processing_deadline" field.
+func ProcessingDeadlineNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldProcessingDeadline))
+}
+
+// ProcessingFilesIsNil applies the IsNil predicate on the "processing_files" field.
+func ProcessingFilesIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldProcessingFiles))
+}
+
+// ProcessingFilesNotNil applies the NotNil predicate on the "processing_files" field.
+func ProcessingFilesNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldProcessingFiles))
 }
 
 // HasTargets applies the HasEdge predicate on the "targets" edge.

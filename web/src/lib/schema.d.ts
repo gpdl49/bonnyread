@@ -2092,6 +2092,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/processing-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the external processing rules
+         * @description Every ProcessingRule (05-downloads DLD-075). No rule exists by default.
+         */
+        get: operations["getProcessingRules"];
+        /**
+         * Replace the external processing rules
+         * @description Replaces every rule. When a download completes (after extraction, if any), the enabled rule in scope with the highest priority holds it in processing for an external tool (DLD-076). Holds already running keep the timeout they started with. The change is audited as `processing_rules.updated`.
+         */
+        put: operations["replaceProcessingRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/file-content-policies": {
         parameters: {
             query?: never;
@@ -2170,6 +2194,32 @@ export interface paths {
          * @description Queues a `redownload` search intent for the target's (item, slot) (DLD-048, DLD-089 step 4). The target's Download must be failed or abandoned and the target neither imported nor not wanted. The recurrence guard applies (DLD-093): with 3 or more failed Downloads for the (item, slot) in 24 hours the request is refused with `recurrence_guard`. `queued` is false when a redownload intent for the pair was already waiting.
          */
         post: operations["redownloadDownloadTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/{downloadId}/processing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a download's processing hold
+         * @description The external processing hold of a movie or TV download (05-downloads DLD-076–DLD-081): the matched rule, the working directory, the held files with their results and the deadline. A download that never entered processing has no rule and no files.
+         */
+        get: operations["getDownloadProcessing"];
+        put?: never;
+        /**
+         * Report external processing results or release a hold
+         * @description An external tool reports a whole-download result `{result: ready|failed}` or per-file results `{files: [{path, result}]}` (DLD-079). A file marked ready may have been replaced or renamed inside the working directory, and unknown paths are recorded as added files. When every held file is resolved, all ready moves the download to importing and the importer reads the working directory afresh; any failed applies the rule's `onFailed` (default import_blocked(processing_failed), no blocklist). A user releases a hold from the queue with `{manual: import}` (import the files as they are) or fails it with `{manual: fail}` (DLD-081). A download not in processing returns 409 without changing state.
+         */
+        post: operations["resolveDownloadProcessing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8577,6 +8627,85 @@ export interface components {
             /** @description Reserved for pushing deny globs to the client (DLD-067); not pushed yet. */
             pushToClient: boolean;
         };
+        ProcessingRules: {
+            items: components["schemas"]["ProcessingRule"][];
+        };
+        ProcessingRule: {
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** @description The matching enabled rule with the highest priority applies. */
+            priority: number;
+            scope?: components["schemas"]["ProcessingRuleScope"];
+            /**
+             * Format: int64
+             * @description Hold timeout from entering processing; 21600 (6 h) by default (DLD-080).
+             */
+            timeoutSeconds: number;
+            /**
+             * @description import_blocked(processing_timeout) with a notification, fail without blocklist, or import the files as they are.
+             * @enum {string}
+             */
+            onTimeout: "import_blocked" | "fail" | "import_unprocessed";
+            /**
+             * @description import_blocked(processing_failed) with a notification, or fail without blocklist.
+             * @enum {string}
+             */
+            onFailed: "import_blocked" | "fail";
+        };
+        /** @description An empty or missing list matches everything. */
+        ProcessingRuleScope: {
+            mediaKinds?: ("movie" | "tv" | "music" | "book" | "comic")[];
+            slotIds?: string[];
+            tags?: string[];
+            indexerIds?: string[];
+            clientIds?: string[];
+            protocols?: ("torrent" | "usenet" | "ddl")[];
+        };
+        /** @description Exactly one of result, files or manual. */
+        ProcessingCallback: {
+            /**
+             * @description Resolves every held file.
+             * @enum {string}
+             */
+            result?: "ready" | "failed";
+            detail?: string;
+            files?: components["schemas"]["ProcessingCallbackFile"][];
+            /**
+             * @description A user releases the hold as is or fails it (DLD-081).
+             * @enum {string}
+             */
+            manual?: "import" | "fail";
+        };
+        ProcessingCallbackFile: {
+            /** @description Relative to the working directory. */
+            path: string;
+            /** @enum {string} */
+            result: "ready" | "failed";
+            detail?: string;
+        };
+        ProcessingHold: {
+            /** Format: uuid */
+            downloadId: string;
+            phase: string;
+            detail: string;
+            ruleId?: string;
+            workingDirectory?: string;
+            /** Format: date-time */
+            processingAt?: string;
+            /** Format: date-time */
+            deadline?: string;
+            files: components["schemas"]["ProcessingFile"][];
+        };
+        ProcessingFile: {
+            path: string;
+            /** Format: int64 */
+            size: number;
+            class: string;
+            /** @enum {string} */
+            result: "pending" | "ready" | "failed";
+            detail?: string;
+        };
         DownloadEvents: {
             items: components["schemas"]["DownloadEvent"][];
         };
@@ -9387,7 +9516,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "download.attention" | "request.fulfilment_failed" | "issue.created" | "issue.commented" | "issue.resolved" | "issue.reopened" | "request.created" | "request.approved" | "request.declined" | "request.withdrawn";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "download.attention" | "download.processing_requested" | "download.processing_timed_out" | "request.fulfilment_failed" | "issue.created" | "issue.commented" | "issue.resolved" | "issue.reopened" | "request.created" | "request.approved" | "request.declined" | "request.withdrawn";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -9418,7 +9547,7 @@ export interface components {
                 id: string;
                 slot?: string;
             };
-            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationFileUpgradedData"] | components["schemas"]["NotificationFileDeletedData"] | components["schemas"]["NotificationIRCData"] | components["schemas"]["NotificationSubtitleData"] | components["schemas"]["NotificationTestData"];
+            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationFileUpgradedData"] | components["schemas"]["NotificationFileDeletedData"] | components["schemas"]["NotificationIRCData"] | components["schemas"]["NotificationProcessingData"] | components["schemas"]["NotificationSubtitleData"] | components["schemas"]["NotificationTestData"];
         };
         NotificationDownloadData: {
             /** Format: uuid */
@@ -9430,6 +9559,31 @@ export interface components {
             targets: {
                 itemId: string;
                 slot: string;
+            }[];
+            actions?: string[];
+        };
+        /** @description download.processing_requested (DLD-078) and download.processing_timed_out: the download fields with the working directory, the held media files and the deadline. */
+        NotificationProcessingData: {
+            /** Format: uuid */
+            downloadId: string;
+            releaseTitle: string;
+            reason?: string;
+            indexerId?: string;
+            /** Format: int64 */
+            releaseSizeBytes?: number;
+            ruleId?: string;
+            workingDirectory: string;
+            /** Format: date-time */
+            deadline: string;
+            targets: {
+                itemId: string;
+                slot: string;
+            }[];
+            files: {
+                path: string;
+                /** Format: int64 */
+                size: number;
+                class: string;
             }[];
             actions?: string[];
         };
@@ -13382,6 +13536,52 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getProcessingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rules in evaluation order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRules"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceProcessingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingRules"];
+            };
+        };
+        responses: {
+            /** @description Saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRules"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getFileContentPolicies: {
         parameters: {
             query?: never;
@@ -13501,6 +13701,65 @@ export interface operations {
                 };
             };
             /** @description The target cannot be redownloaded now (`not_redownloadable`, `recurrence_guard`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDownloadProcessing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download's processing hold. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingHold"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resolveDownloadProcessing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingCallback"];
+            };
+        };
+        responses: {
+            /** @description The hold after the callback. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingHold"];
+                };
+            };
+            /** @description The download is not in processing. */
             409: {
                 headers: {
                     [name: string]: unknown;

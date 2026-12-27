@@ -72,6 +72,16 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "Extracting a completed download failed. Open Bonnyread for the reason.\n\n" + downloadText + textFooter,
 		HTML:    htmlPage("Extraction failed", `<p>Extracting a completed download failed. Open Bonnyread for the reason.</p>`+"\n"+downloadHTML),
 	},
+	contract.ProcessingRequested: {
+		Subject: "Processing requested: {{data.releaseTitle}}",
+		Text:    "A completed download waits for external processing in {{data.workingDirectory}} until {{data.deadline}}.\n\n{{#data.files}}File: {{path}} ({{size}} bytes)\n{{/data.files}}" + downloadText + textFooter,
+		HTML:    htmlPage("Processing requested", `<p>A completed download waits for external processing in <code>{{data.workingDirectory}}</code> until {{data.deadline}}.</p>`+"\n<ul>{{#data.files}}<li>{{path}} ({{size}} bytes)</li>{{/data.files}}</ul>\n"+downloadHTML),
+	},
+	contract.ProcessingTimedOut: {
+		Subject: "Processing timed out: {{data.releaseTitle}}",
+		Text:    "External processing did not finish by {{data.deadline}}. Open Bonnyread to release or fail the download.\n\n" + downloadText + textFooter,
+		HTML:    htmlPage("Processing timed out", `<p>External processing did not finish by {{data.deadline}}. Open Bonnyread to release or fail the download.</p>`+"\n"+downloadHTML),
+	},
 	contract.IRCDisconnected: {
 		Subject: "IRC disconnected: {{data.networkName}}",
 		Text:    "An IRC announce network lost its connection. Bonnyread keeps reconnecting and catches up through RSS meanwhile.\n\nNetwork: {{data.networkName}}\nState: {{data.state}}\n" + textFooter,

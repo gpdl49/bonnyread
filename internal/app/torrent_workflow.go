@@ -133,6 +133,9 @@ func torrentObservation(found dlclient.Snapshot, marker, hash string) nzbfast.Ob
 }
 
 func (work attempt) inspectDownloadImport(ctx context.Context, id, storage string) (placement.Effect, error) {
+	if work.app.staged(storage) {
+		return work.app.inspectStaged(ctx, id, storage)
+	}
 	if work.job.Args.TorrentTarget == "" {
 		return work.inspectImportPayload(ctx, id, storage)
 	}
