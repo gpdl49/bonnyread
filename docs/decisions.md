@@ -678,3 +678,39 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 - Reasons: no new dependency (and no GPL-2.0-or-later `go-deluge` in the module graph); the native code already runs the whole movie torrent lifecycle under fixture-daemon tests; and wiring it found and fixed the Deluge session-cookie login bug and the rTorrent multi-file and magnet matching bugs.
 - Both transports use the shared outbound HTTP policy, keep daemon text out of errors and never replay a write whose outcome is unknown. They are qualified against fixture daemons only; no real-daemon qualification has run.
 - Amended: `05-downloads.md` DLD-027; `15-open-items.md` OPN-211.
+
+## D30. TV season packs onto Downloads
+
+**Status:** **Decided** (2026-12-27) by the user, on the root thread's recommendation.
+
+- Season pack grabs move onto `Download` and `DownloadTarget` like episode and movie grabs. Pack phases map onto Download phases: `prepared` → `submitting`, `payload_ready` → the ready-for-import phase, `payload_blocked` → `import_blocked`.
+- The published reservation API keeps its current shape for now as a read view derived from the Download, and is retired later in a separate change.
+- Pack claims for episodes that gain nothing are dropped. Following EVL-090, a pack's targets are exactly its gain episodes per slot; already-satisfied episodes in the payload are neither targets nor claims, and import ignores their files. The UI may show them as "covered by this pack" for information only.
+
+## D31. Sample detection and missing probe tools
+
+**Status:** **Decided** (2026-12-27) by the user, on the root thread's recommendation.
+
+- When no live node has `ffprobe`, imports wait rather than skip the sample check: a health issue is raised and the import gets a transient `ProbeFailed` with `tool_missing`, as IMP-015 already requires. Images and desktop installers bundle `ffprobe`, so this affects only hand-built installs.
+- When an item has no expected runtime (missing metadata), sample detection uses Sonarr's fallback runtimes instead of blocking.
+
+## D32. P1 release, signing, keys and images
+
+**Status:** **Decided** (2026-12-27) by the user, on the root thread's recommendation.
+
+- **First P1 tag:** a pre-release tag (for example `v0.1.0-alpha.1`) is cut once the current P1 packages land and main `Check` is green. It provides E1.5's oasdiff baseline and the real N-1 binary for the rolling-upgrade test.
+- **Code signing:** Apple Developer ID notarisation and Windows code signing are deferred to the first public release. Pre-releases ship unsigned with install notes; the DEP-034 / OPN-023 LaunchAgent and notarisation work waits for that.
+- **Project keys (RDM-025):** TMDb and TVDB project keys are injected from CI secrets into official builds only, never committed, and stay user-overridable. Attribution is in place (RDM-026).
+- **TMDb images in library folders:** off by default and opt-in, because files written into libraries outlive the TMDb 180-day cache rule (MET-065/066).
+- **Legal review (RDM-020)** happens before the first public release, not before the P1 tag. Until then Dictionarry stays network-only and no GPL Arr fixture text is committed (D24).
+- **`gpdl49/bonnyread-pcd`** becomes public at the first public release.
+- **Tracker accounts** for live checks of the native, RSS and private Cardigann drivers are welcome but gate no P1 exit criterion.
+
+## D33. P1 policy defaults confirmed
+
+**Status:** **Decided** (2026-12-27) by the user.
+
+- OPN-021: the Requester quota default of 10 movies and 10 seasons per rolling 7 days is confirmed.
+- OPN-120: the `local_os` link with `allowLocalPairing` on by default is confirmed.
+- No separate scene-mapping repository for P1: TheXEM and the runtime-fetched mapping datasets (#283) cover it.
+- IAM-074/075 presets keep the phase the identity spec gives them (MUST, P1).
