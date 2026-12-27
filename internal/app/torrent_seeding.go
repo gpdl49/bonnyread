@@ -89,7 +89,11 @@ func mergePrivate(current, reported *bool) *bool {
 
 func observationOf(t dlclient.Observation) *model.TorrentObservation {
 	observed := &model.TorrentObservation{State: t.ClientState, Ratio: t.Ratio, SeedingSeconds: int64(t.SeedingTime / time.Second),
-		Seeds: t.Seeders, Peers: t.Leechers, Downloaded: t.Downloaded, Size: t.Total}
+		Seeds: t.Seeders, Peers: t.Leechers, Downloaded: t.Downloaded, Size: t.Total,
+		DownRate: t.DownRate, UpRate: t.UpRate, ETASeconds: int64(t.ETA / time.Second)}
+	if t.Tracker != dlclient.TrackerUnknown {
+		observed.Tracker = string(t.Tracker)
+	}
 	if t.Progress != nil {
 		observed.Progress = *t.Progress
 	}
@@ -125,6 +129,15 @@ func (work attempt) observeTorrent(ctx context.Context, row *ent.Download, clien
 	// A policy fails a download only while its phase holds (DLD-042).
 	if failure != nil && observation.Phase == string(row.Phase) {
 		observation.Phase, observation.Detail = "failed", failure.detail()
+	}
+	if failure == nil && observation.Phase == string(row.Phase) {
+		reason, err := work.torrentContentAfterMetadata(ctx, row, client.adapter, "movie", match)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			observation.Phase, observation.Detail = "failed", reason
+		}
 	}
 	return work.recordObservation(ctx, row, observation)
 }

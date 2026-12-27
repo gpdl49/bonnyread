@@ -71,6 +71,12 @@ type TorrentObservation struct {
 	Peers          int64   `json:"peers"`
 	Downloaded     int64   `json:"downloaded"`
 	Size           int64   `json:"size"`
+	// Rates, ETA and the classified tracker status, where the client
+	// reports them (DLD-021).
+	DownRate   int64  `json:"downRate,omitempty"`
+	UpRate     int64  `json:"upRate,omitempty"`
+	ETASeconds int64  `json:"etaSeconds,omitempty"`
+	Tracker    string `json:"tracker,omitempty"`
 }
 
 // ReleaseEvaluation persists one explainable decision with its rank key, so

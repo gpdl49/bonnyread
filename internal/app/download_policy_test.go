@@ -90,13 +90,14 @@ func TestDownloadPolicySimulateRecordsWouldFail(t *testing.T) {
 	}
 }
 
-// notify publishes download.attention once per episode (DLD-057); stop on
-// a client without Stopper is recorded as skipped.
-func TestDownloadPolicyNotifyOncePerEpisodeAndSkipsUnsupportedStop(t *testing.T) {
+// notify publishes download.attention once per episode (DLD-057); stop
+// reaches the client through the adapter's Stopper (DLD-017).
+func TestDownloadPolicyNotifyOncePerEpisodeAndStops(t *testing.T) {
 	s := newSeedingHarness(t, nil, boolPointer(false), nil)
 	notify := stalledFast
 	notify.Action, notify.ActionParams = policy.Notify, policy.ActionParams{}
-	stop := policy.Policy{ID: "seedless", Name: "No seeders", Enabled: true, Condition: policy.NoSeeders, AfterSeconds: 2, Action: policy.Stop}
+	stop := policy.Policy{ID: "seedless", Name: "No seeders", Enabled: true, Condition: policy.NoSeeders, AfterSeconds: 8, Action: policy.Stop}
+	// The stop freezes every clock, so it fires after the notify.
 	setPolicies(t, s, false, notify, stop)
 	s.fake.SetState("stalledDL", 0.4, 600)
 	s.waitEvent("policy_notify")
@@ -112,9 +113,72 @@ func TestDownloadPolicyNotifyOncePerEpisodeAndSkipsUnsupportedStop(t *testing.T)
 	if row.Phase != download.PhaseDownloading || len(row.PolicyEpisodes) == 0 {
 		t.Fatalf("row after notify = %s, episodes %v", row.Phase, row.PolicyEpisodes)
 	}
-	// The fake reports no seeders and qBittorrent has no Stopper yet.
-	if skipped := s.waitEvent("policy_skipped"); skipped.Reason == nil || *skipped.Reason != "no_seeders" {
-		t.Fatalf("skipped event = %+v", skipped)
+	// The fake reports no seeders; qBittorrent stops the torrent.
+	if stopped := s.waitEvent("policy_stop"); stopped.Reason == nil || *stopped.Reason != "no_seeders" {
+		t.Fatalf("stop event = %+v", stopped)
+	}
+	if stops, _, _, _ := s.fake.Actions(); stops != 1 {
+		t.Fatalf("client stops = %d", stops)
+	}
+	if !s.waitFor(func(row *ent.Download) bool { return row.StoppedByPolicy }).StoppedByPolicy {
+		t.Fatal("stopped_by_policy not recorded")
+	}
+}
+
+// The rate and tracker conditions run now that qBittorrent reports them
+// (DLD-021, DLD-054): slow_speed fires from the reported rate, unregistered
+// from the classified tracker message, and relabel tags the torrent.
+func TestDownloadPolicyRatesTrackerAndRelabel(t *testing.T) {
+	s := newSeedingHarness(t, nil, boolPointer(false), nil)
+	slow := policy.Policy{ID: "slow", Name: "Slow", Enabled: true, Condition: policy.SlowSpeed, AfterSeconds: 1,
+		Params: policy.Params{MinSpeed: 1 << 20, WindowSeconds: 1}, Action: policy.Notify}
+	unregistered := policy.Policy{ID: "gone", Name: "Gone", Enabled: true, Condition: policy.Unregistered, AfterSeconds: 1,
+		Action: policy.Relabel, ActionParams: policy.ActionParams{Label: "bonnyread:unregistered"}}
+	setPolicies(t, s, false, slow, unregistered)
+	s.fake.SetState("downloading", 0.2, 600)
+	s.fake.SetRates(1024, 0, 3600)
+	s.fake.SetTracker(&qbtest.Tracker{Status: 4, Message: "Unregistered torrent"})
+	if got := s.waitEvent("policy_notify"); got.Reason == nil || *got.Reason != "slow_speed" {
+		t.Fatalf("slow event = %+v", got)
+	}
+	if got := s.waitEvent("policy_relabel"); got.Reason == nil || *got.Reason != "unregistered" {
+		t.Fatalf("relabel event = %+v", got)
+	}
+	if _, _, tags, _ := s.fake.Actions(); !slices.Equal(tags, []string{"bonnyread:unregistered"}) {
+		t.Fatalf("tags = %v", tags)
+	}
+	row := s.waitFor(func(row *ent.Download) bool {
+		return row.TorrentObservation != nil && row.TorrentObservation.Tracker != ""
+	})
+	if row.TorrentObservation.Tracker != "unregistered" || row.TorrentObservation.DownRate != 1024 || row.TorrentObservation.ETASeconds != 3600 {
+		t.Fatalf("stored observation = %+v", row.TorrentObservation)
+	}
+}
+
+// A magnet's files are checked once its metadata arrives, and the files the
+// content rules do not allow are skipped in the client (DLD-064).
+func TestDownloadMagnetContentAfterMetadata(t *testing.T) {
+	s := newSeedingHarness(t, nil, boolPointer(false), nil)
+	s.fake.SetState("metaDL", 0, 0)
+	time.Sleep(2 * observationDelay)
+	if n := len(s.events(contentAppliedEvent)); n != 0 {
+		t.Fatal("content applied before the metadata arrived")
+	}
+	s.fake.SetFiles([]qbittorrent.File{{Index: 0, Name: "Movie/Movie.mkv", Size: 1 << 30}, {Index: 1, Name: "Movie/Free Movies.lnk", Size: 5}})
+	s.fake.SetState("downloading", 0.1, 600)
+	s.waitEvent(contentAppliedEvent)
+	if _, _, _, skipped := s.fake.Actions(); !slices.Equal(skipped, []int{1}) {
+		t.Fatalf("skipped files = %v", skipped)
+	}
+	if n := len(s.events("content_checked")); n != 1 {
+		t.Fatalf("content_checked recorded %d times", n)
+	}
+	time.Sleep(2 * observationDelay)
+	if n := len(s.events(contentAppliedEvent)); n != 1 {
+		t.Fatalf("content applied %d times", n)
+	}
+	if row := s.row(); row.Phase != download.PhaseDownloading {
+		t.Fatalf("phase = %s", row.Phase)
 	}
 }
 

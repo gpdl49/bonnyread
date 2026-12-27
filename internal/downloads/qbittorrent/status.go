@@ -24,7 +24,23 @@ type Torrent struct {
 	Size        int64   `json:"size"`
 	Seeds       int64   `json:"num_seeds"`
 	Leechers    int64   `json:"num_leechs"`
+	// Transfer rates in bytes per second and the ETA in seconds. ETA is
+	// InfiniteETA when the client cannot estimate one, and zero when it
+	// reports none.
+	DownRate int64 `json:"dlspeed"`
+	UpRate   int64 `json:"upspeed"`
+	ETA      int64 `json:"eta"`
+	// LastActivity is the Unix time of the last transfer, or zero.
+	LastActivity int64 `json:"last_activity"`
+	// Tracker is the classified tracker status (tracker.Status); the
+	// transport fills it, never the client's JSON. Empty means unknown.
+	Tracker string `json:"-"`
 }
+
+// InfiniteETA is the ETA qBittorrent reports when it cannot estimate one
+// (100 days, in seconds). Translators report it for the same case, so that
+// a stalled download always exceeds a max-ETA policy.
+const InfiniteETA int64 = 8640000
 
 type Status string
 
@@ -90,6 +106,16 @@ func (c *Client) List(ctx context.Context, category, hash string) ([]Torrent, er
 	for _, torrent := range torrents {
 		if !hashPattern.MatchString(torrent.Hash) {
 			return nil, ErrResponse
+		}
+	}
+	if hash != "" {
+		// A single-torrent listing feeds the per-download observation, so
+		// it carries the tracker status (DLD-021). Category-wide polls skip
+		// the per-torrent request. A failed tracker read leaves it unknown.
+		for i := range torrents {
+			if status, err := c.Trackers(ctx, torrents[i].Hash); err == nil {
+				torrents[i].Tracker = string(status)
+			}
 		}
 	}
 	return torrents, nil

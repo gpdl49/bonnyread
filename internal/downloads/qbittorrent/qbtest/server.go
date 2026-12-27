@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -36,6 +38,20 @@ type Server struct {
 	torrent          *qbittorrent.Torrent
 	private          *bool
 	failList         bool
+	// Optional capability state (DLD-017).
+	tracker  *Tracker
+	stops    int
+	starts   int
+	legacy   bool
+	tags     []string
+	files    []qbittorrent.File
+	priority map[int]int
+}
+
+// Tracker is the one tracker the fake reports for the torrent.
+type Tracker struct {
+	Status  int
+	Message string
 }
 
 func New(root string, mode qbittorrent.AuthMode) *Server {
@@ -99,6 +115,48 @@ func (s *Server) SetPrivate(private *bool) {
 	if s.torrent != nil {
 		s.torrent.Private = private
 	}
+}
+
+// SetRates sets the reported transfer rates and ETA.
+func (s *Server) SetRates(down, up, eta int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.torrent.DownRate, s.torrent.UpRate, s.torrent.ETA = down, up, eta
+}
+
+// SetTracker sets the torrent's tracker; nil reports no trackers.
+func (s *Server) SetTracker(tracker *Tracker) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tracker = tracker
+}
+
+// SetFiles sets the torrent's files; nil models a magnet without metadata.
+func (s *Server) SetFiles(files []qbittorrent.File) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.files = files
+}
+
+// Legacy makes the fake a qBittorrent 4.x without torrents/stop.
+func (s *Server) Legacy(legacy bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.legacy = legacy
+}
+
+// Actions reports stop and start calls, the torrent's tags and the file
+// indexes set to priority 0.
+func (s *Server) Actions() (stops, starts int, tags []string, skipped []int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for index, priority := range s.priority {
+		if priority == 0 {
+			skipped = append(skipped, index)
+		}
+	}
+	slices.Sort(skipped)
+	return s.stops, s.starts, slices.Clone(s.tags), skipped
 }
 
 // Drop removes the torrent as if a user deleted it in the client.
@@ -208,6 +266,79 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			items = append(items, *s.torrent)
 		}
 		json.NewEncoder(w).Encode(items)
+	case "/api/v2/torrents/trackers":
+		if s.torrent == nil || r.URL.Query().Get("hash") != s.torrent.Hash {
+			http.NotFound(w, r)
+			return
+		}
+		entries := []map[string]any{{"url": "** [DHT] **", "status": 2, "msg": ""}}
+		if s.tracker != nil {
+			entries = append(entries, map[string]any{"url": "https://tracker.example/announce", "status": s.tracker.Status, "msg": s.tracker.Message})
+		}
+		json.NewEncoder(w).Encode(entries)
+	case "/api/v2/torrents/stop", "/api/v2/torrents/start", "/api/v2/torrents/pause", "/api/v2/torrents/resume":
+		legacy := strings.HasSuffix(path, "pause") || strings.HasSuffix(path, "resume")
+		if r.Method != http.MethodPost || legacy != s.legacy {
+			http.NotFound(w, r)
+			return
+		}
+		if s.torrent == nil || r.PostFormValue("hashes") != s.torrent.Hash {
+			return
+		}
+		if strings.HasSuffix(path, "stop") || strings.HasSuffix(path, "pause") {
+			s.stops++
+			s.torrent.State = "stoppedDL"
+		} else {
+			s.starts++
+			s.torrent.State = "downloading"
+		}
+	case "/api/v2/torrents/addTags", "/api/v2/torrents/removeTags":
+		if r.Method != http.MethodPost || s.torrent == nil || r.PostFormValue("hashes") != s.torrent.Hash {
+			http.Error(w, "invalid tags", http.StatusBadRequest)
+			return
+		}
+		for _, tag := range strings.Split(r.PostFormValue("tags"), ",") {
+			present := slices.Contains(s.tags, tag)
+			if strings.HasSuffix(path, "addTags") && !present {
+				s.tags = append(s.tags, tag)
+			} else if strings.HasSuffix(path, "removeTags") && present {
+				s.tags = slices.DeleteFunc(s.tags, func(t string) bool { return t == tag })
+			}
+		}
+	case "/api/v2/torrents/files":
+		if s.torrent == nil || r.URL.Query().Get("hash") != s.torrent.Hash {
+			http.NotFound(w, r)
+			return
+		}
+		files := []qbittorrent.File{}
+		for _, file := range s.files {
+			if priority, ok := s.priority[file.Index]; ok {
+				file.Priority = priority
+			}
+			files = append(files, file)
+		}
+		json.NewEncoder(w).Encode(files)
+	case "/api/v2/torrents/filePrio":
+		if r.Method != http.MethodPost || s.torrent == nil || r.PostFormValue("hash") != s.torrent.Hash {
+			http.Error(w, "invalid priority", http.StatusBadRequest)
+			return
+		}
+		priority, err := strconv.Atoi(r.PostFormValue("priority"))
+		if err != nil {
+			http.Error(w, "invalid priority", http.StatusBadRequest)
+			return
+		}
+		if s.priority == nil {
+			s.priority = map[int]int{}
+		}
+		for _, id := range strings.Split(r.PostFormValue("id"), "|") {
+			index, err := strconv.Atoi(id)
+			if err != nil || index < 0 || index >= len(s.files) {
+				http.Error(w, "invalid file id", http.StatusConflict)
+				return
+			}
+			s.priority[index] = priority
+		}
 	case "/api/v2/torrents/delete":
 		data := r.PostFormValue("deleteFiles")
 		if r.Method != http.MethodPost || (data != "false" && data != "true") || r.PostFormValue("hashes") != Hash {

@@ -10,6 +10,7 @@ import (
 	"github.com/riverqueue/river"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
@@ -77,6 +78,7 @@ func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration
 	}
 	started := time.Now()
 	snapshot, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
+	series.DownloadClientPolled(string(connection.config.Mode), time.Since(started), err)
 	if app.recordClientSnapshot(id, snapshot, err, time.Since(started)) {
 		if err := app.recordClientAbsences(ctx, connection.target, snapshot, app.clock()); err != nil {
 			slog.Warn("Download absence check failed", "client", id, "error", err)
@@ -117,6 +119,14 @@ func (app *App) recordClientAbsences(ctx context.Context, target string, snapsho
 			vanished, err := tx.RecordDownloadAbsence(ctx, row.ID, row.Version, at)
 			if err != nil || !vanished {
 				return err
+			}
+			if row.Phase == download.PhaseDownloading {
+				// The grab was abandoned: a TV season's holds covering its
+				// episodes are re-evaluated at once, as for a failed grab
+				// (EVL-079). Movie targets have no TV holds.
+				if err := app.resolveDownloadHolds(ctx, tx, row.ID); err != nil {
+					return err
+				}
 			}
 			return publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1)
 		})

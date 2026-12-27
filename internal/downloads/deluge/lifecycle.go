@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
+	"github.com/gpdl49/bonnyread/internal/downloads/tracker"
 )
 
 // Version returns the version string of the connected daemon (daemon.info).
@@ -48,6 +49,16 @@ type Status struct {
 	// Ratio is zero when Deluge reports none (-1).
 	Ratio                                   float64
 	SeedingTime, Done, Wanted, Seeds, Peers int64
+	// Payload rates in bytes per second (DLD-021).
+	DownRate, UpRate int64
+	// ETA is in seconds: zero when Deluge has none, and -1 when it exceeds
+	// Deluge's one-year cap.
+	ETA int64
+	// SinceTransfer is the seconds since the last payload transfer, or nil
+	// when there has been none or the daemon does not report it.
+	SinceTransfer *int64
+	// Tracker is empty when the daemon did not report a tracker status.
+	Tracker tracker.Status
 }
 
 type lifecycleRow struct {
@@ -64,10 +75,17 @@ type lifecycleRow struct {
 	Wanted      *int64   `json:"total_wanted"`
 	Seeds       *int64   `json:"num_seeds"`
 	Peers       *int64   `json:"num_peers"`
+
+	DownRate      *int64  `json:"download_payload_rate"`
+	UpRate        *int64  `json:"upload_payload_rate"`
+	ETA           *int64  `json:"eta"`
+	SinceTransfer *int64  `json:"time_since_transfer"`
+	TrackerStatus *string `json:"tracker_status"`
 }
 
 var lifecycleFields = []string{"name", "state", "download_location", "progress", "is_finished", "private", "piece_length",
-	"ratio", "seeding_time", "total_done", "total_wanted", "num_seeds", "num_peers"}
+	"ratio", "seeding_time", "total_done", "total_wanted", "num_seeds", "num_peers",
+	"download_payload_rate", "upload_payload_rate", "eta", "time_since_transfer", "tracker_status"}
 
 // Statuses lists one torrent by its v1 info hash, or every torrent when hash
 // is empty. A missing selected torrent yields an empty list.
@@ -119,7 +137,8 @@ func (row *lifecycleRow) status(id string) (Status, error) {
 	for _, field := range []struct {
 		value *int64
 		into  *int64
-	}{{row.SeedingTime, &status.SeedingTime}, {row.Done, &status.Done}, {row.Wanted, &status.Wanted}, {row.Seeds, &status.Seeds}, {row.Peers, &status.Peers}} {
+	}{{row.SeedingTime, &status.SeedingTime}, {row.Done, &status.Done}, {row.Wanted, &status.Wanted}, {row.Seeds, &status.Seeds}, {row.Peers, &status.Peers},
+		{row.DownRate, &status.DownRate}, {row.UpRate, &status.UpRate}} {
 		if field.value == nil {
 			continue
 		}
@@ -129,7 +148,35 @@ func (row *lifecycleRow) status(id string) (Status, error) {
 		}
 		*field.into = *field.value
 	}
+	if row.ETA != nil {
+		status.ETA = max(*row.ETA, -1)
+	}
+	// Deluge reports -1 before the first transfer.
+	if row.SinceTransfer != nil && *row.SinceTransfer >= 0 {
+		status.SinceTransfer = row.SinceTransfer
+	}
+	if row.TrackerStatus != nil {
+		status.Tracker = trackerStatus(*row.TrackerStatus)
+	}
 	return status, nil
+}
+
+// trackerStatus classifies Deluge 2's tracker_status text (DLD-005). Deluge
+// writes "Announce OK", "Announce Sent", "Warning: ..." and "Error: ...".
+// "Announce Sent" has no reply yet, so it is no verdict. A warning is a
+// successful announce; its text embeds the torrent name, which must not be
+// classified.
+func trackerStatus(message string) tracker.Status {
+	if reason, failed := strings.CutPrefix(message, "Error:"); failed {
+		if status := tracker.Classify(reason); status != tracker.Unknown {
+			return status
+		}
+		return tracker.Down
+	}
+	if message == "Announce OK" || strings.HasPrefix(message, "Warning:") {
+		return tracker.OK
+	}
+	return tracker.Unknown
 }
 
 func validDir(dir string) bool {
