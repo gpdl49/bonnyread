@@ -115,7 +115,7 @@ func readTVGrabResult(ctx context.Context, catalog *ent.Client, search *ent.TVSe
 	}
 	result := stored.Releases[i]
 	torrent := stored.Edges.Indexer != nil && result.Protocol == model.ProtocolTorrent &&
-		acquisition.IndexerProtocol(string(stored.Edges.Indexer.Driver)) == model.ProtocolTorrent
+		indexerProtocol(stored.Edges.Indexer) == model.ProtocolTorrent
 	usenet := stored.Edges.Indexer != nil && stored.Edges.Indexer.Driver == indexer.DriverNewznab && result.Protocol == model.ProtocolUsenet
 	if !torrent && !usenet {
 		return empty, "", problem(http.StatusConflict, "protocol_unsupported", "TV grab requires a managed Newznab or torrent indexer release.")

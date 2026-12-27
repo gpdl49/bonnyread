@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+<item>
+  <title>Usenet.Movie.2024.1080p.WEB-DL caf&#233;</title>
+  <guid isPermaLink="true">https://nzb.example/details/77</guid>
+  <link>https://nzb.example/getnzb/77.nzb&amp;i=1&amp;r=RSSKEYSECRET99</link>
+  <pubDate>Sat, 21 Dec 2026 08:00:00 +0000</pubDate>
+  <enclosure url="https://nzb.example/getnzb/77.nzb&amp;i=1&amp;r=RSSKEYSECRET99" length="1" type="application/x-nzb"/>
+  <newznab:attr name="category" value="2040"/>
+  <newznab:attr name="size" value="4000000000"/>
+  <newznab:attr name="imdb" value="1234567"/>
+</item>
+</channel>
+</rss>

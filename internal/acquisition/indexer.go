@@ -27,6 +27,12 @@ const (
 	// Native is a native tracker driver (§2.3); every P1 native is a
 	// torrent tracker.
 	Native = "native"
+	// RSS is the generic RSS feed driver (ACQ-021); its protocol comes from
+	// the indexer's RSSProtocolSetting.
+	RSS = "rss"
+	// RSSProtocolSetting names the rss driver setting holding "torrent" or
+	// "usenet"; torrent is the default.
+	RSSProtocolSetting = "protocol"
 
 	TorrentClientUnavailable = "torrent_client_unavailable"
 )
@@ -456,11 +462,26 @@ func (c *IndexerClient) FetchNZB(ctx context.Context, raw string) ([]byte, error
 }
 
 func IndexerProtocol(driver string) model.ReleaseProtocol {
+	return DriverProtocol(driver, nil)
+}
+
+// DriverProtocol is the protocol of an indexer's releases. Only the rss
+// driver reads its settings (ACQ-021).
+func DriverProtocol(driver string, settings map[string]string) model.ReleaseProtocol {
+	if driver == RSS {
+		if settings[RSSProtocolSetting] == string(model.ProtocolUsenet) {
+			return model.ProtocolUsenet
+		}
+		return model.ProtocolTorrent
+	}
 	if driver == Torznab || driver == Cardigann || driver == Native {
 		return model.ProtocolTorrent
 	}
 	return model.ProtocolUsenet
 }
+
+// ValidNZB reports whether data is an NZB document with segmented files.
+func ValidNZB(data []byte) bool { return validateNZB(data) == nil }
 
 func RejectTorrent(verdict *model.Release) {
 	verdict.Protocol = model.ProtocolTorrent

@@ -21,7 +21,7 @@ func (Indexer) Fields() []ent.Field {
 		field.String("name").NotEmpty(),
 		field.String("proxy_id").Optional().Nillable(),
 		field.String("solver_id").Optional().Nillable(),
-		field.Enum("driver").Values("newznab", "torznab", "cardigann", "native"),
+		field.Enum("driver").Values("newznab", "torznab", "cardigann", "native", "rss"),
 		field.String("base_url").NotEmpty(),
 		field.String("api_key").Sensitive().Default(""),
 		field.Bool("enable_interactive_search").Default(true),
@@ -38,9 +38,9 @@ func (Indexer) Fields() []ent.Field {
 		// .yml) resolved from the active definition sets (ACQ-054), or the
 		// native driver id.
 		field.String("definition_id").Default(""),
-		// settings holds the Cardigann definition's or native driver's user
-		// settings, including credentials, so it is never serialised to API
-		// responses.
+		// settings holds the Cardigann definition's, native driver's or rss
+		// driver's user settings, including credentials, so it is never
+		// serialised to API responses.
 		field.JSON("settings", map[string]string{}).Sensitive().Optional(),
 		// definition_pin is a body sha256; empty follows the active set (ACQ-053).
 		field.String("definition_pin").Default(""),

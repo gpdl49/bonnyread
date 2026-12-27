@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torrent="http://xmlns.ezrss.it/0.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Example tracker</title>
+<atom:link href="https://tracker.example/rss" rel="self"/>
+<item>
+  <title>Movie.Title.2024.1080p.BluRay.x264-GROUP</title>
+  <guid isPermaLink="false">abc-1</guid>
+  <link>https://tracker.example/details/1</link>
+  <pubDate>Fri, 20 Dec 2026 10:00:00 +0000</pubDate>
+  <description><![CDATA[Category: Movies<br/>Size: 8.5 GB<br/>Freeleech]]></description>
+  <category>Movies/HD</category>
+  <enclosure url="https://tracker.example/download/1/Movie.torrent?passkey=SECRETPASSKEY1234" length="39399" type="application/x-bittorrent"/>
+  <torrent:contentLength>9126805504</torrent:contentLength>
+  <torrent:infoHash>ABCDEF0123456789ABCDEF0123456789ABCDEF01</torrent:infoHash>
+  <torrent:seeds>12</torrent:seeds>
+  <torrent:peers>15</torrent:peers>
+</item>
+<item>
+  <title>Other.Movie.2023.720p.WEB-DL</title>
+  <link>/download.php/2/Other.torrent</link>
+  <pubDate>Thu, 19 Dec 2026 09:00:00 GMT</pubDate>
+  <size>1.5 GiB</size>
+</item>
+<item>
+  <title>Magnet.Movie.2022.2160p</title>
+  <guid>https://tracker.example/details/3</guid>
+  <description>&lt;a href="magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&amp;dn=x"&gt;magnet&lt;/a&gt; 700 MB</description>
+</item>
+<item>
+  <title>Offsite.Movie.2021</title>
+  <enclosure url="https://evil.example/download/4.torrent" length="1000" type="application/x-bittorrent"/>
+</item>
+<item>
+  <title></title>
+  <link>https://tracker.example/download/5.torrent</link>
+</item>
+</channel>
+</rss>
