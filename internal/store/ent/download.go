@@ -88,6 +88,8 @@ type Download struct {
 	ReannounceAttempts int64 `json:"reannounce_attempts,omitempty"`
 	// ReannouncedAt holds the value of the "reannounced_at" field.
 	ReannouncedAt *time.Time `json:"reannounced_at,omitempty"`
+	// UnlinkedAt holds the value of the "unlinked_at" field.
+	UnlinkedAt *time.Time `json:"unlinked_at,omitempty"`
 	// MetadataSeconds holds the value of the "metadata_seconds" field.
 	MetadataSeconds int64 `json:"metadata_seconds,omitempty"`
 	// SlowSeconds holds the value of the "slow_seconds" field.
@@ -179,7 +181,7 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail, download.FieldOutputPath, download.FieldStagingPath, download.FieldProcessingRuleID:
 			values[i] = new(sql.NullString)
-		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldBlockedSince, download.FieldProcessingAt, download.FieldProcessingDeadline:
+		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldUnlinkedAt, download.FieldBlockedSince, download.FieldProcessingAt, download.FieldProcessingDeadline:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -420,6 +422,13 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ReannouncedAt = new(time.Time)
 				*_m.ReannouncedAt = value.Time
+			}
+		case download.FieldUnlinkedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field unlinked_at", values[i])
+			} else if value.Valid {
+				_m.UnlinkedAt = new(time.Time)
+				*_m.UnlinkedAt = value.Time
 			}
 		case download.FieldMetadataSeconds:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -699,6 +708,11 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	if v := _m.ReannouncedAt; v != nil {
 		builder.WriteString("reannounced_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.UnlinkedAt; v != nil {
+		builder.WriteString("unlinked_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")

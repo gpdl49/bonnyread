@@ -248,6 +248,8 @@ type Tx struct {
 	SearchIntent *SearchIntentClient
 	// SearchLedger is the client for interacting with the SearchLedger builders.
 	SearchLedger *SearchLedgerClient
+	// SeedingRule is the client for interacting with the SeedingRule builders.
+	SeedingRule *SeedingRuleClient
 	// SeriesInfo is the client for interacting with the SeriesInfo builders.
 	SeriesInfo *SeriesInfoClient
 	// Server is the client for interacting with the Server builders.
@@ -540,6 +542,7 @@ func (tx *Tx) init() {
 	tx.Search = NewSearchClient(tx.config)
 	tx.SearchIntent = NewSearchIntentClient(tx.config)
 	tx.SearchLedger = NewSearchLedgerClient(tx.config)
+	tx.SeedingRule = NewSeedingRuleClient(tx.config)
 	tx.SeriesInfo = NewSeriesInfoClient(tx.config)
 	tx.Server = NewServerClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)

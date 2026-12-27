@@ -461,6 +461,20 @@ func (_c *DownloadCreate) SetNillableReannouncedAt(v *time.Time) *DownloadCreate
 	return _c
 }
 
+// SetUnlinkedAt sets the "unlinked_at" field.
+func (_c *DownloadCreate) SetUnlinkedAt(v time.Time) *DownloadCreate {
+	_c.mutation.SetUnlinkedAt(v)
+	return _c
+}
+
+// SetNillableUnlinkedAt sets the "unlinked_at" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableUnlinkedAt(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetUnlinkedAt(*v)
+	}
+	return _c
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (_c *DownloadCreate) SetMetadataSeconds(v int64) *DownloadCreate {
 	_c.mutation.SetMetadataSeconds(v)
@@ -1167,6 +1181,10 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ReannouncedAt(); ok {
 		_spec.SetField(download.FieldReannouncedAt, field.TypeTime, value)
 		_node.ReannouncedAt = &value
+	}
+	if value, ok := _c.mutation.UnlinkedAt(); ok {
+		_spec.SetField(download.FieldUnlinkedAt, field.TypeTime, value)
+		_node.UnlinkedAt = &value
 	}
 	if value, ok := _c.mutation.MetadataSeconds(); ok {
 		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)

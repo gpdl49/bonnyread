@@ -828,6 +828,7 @@ var (
 		{Name: "absent_since", Type: field.TypeTime, Nullable: true},
 		{Name: "reannounce_attempts", Type: field.TypeInt64, Default: 0},
 		{Name: "reannounced_at", Type: field.TypeTime, Nullable: true},
+		{Name: "unlinked_at", Type: field.TypeTime, Nullable: true},
 		{Name: "metadata_seconds", Type: field.TypeInt64, Default: 0},
 		{Name: "slow_seconds", Type: field.TypeInt64, Default: 0},
 		{Name: "slow_eta_seconds", Type: field.TypeInt64, Default: 0},
@@ -4080,6 +4081,32 @@ var (
 			},
 		},
 	}
+	// SeedingRulesColumns holds the columns for the "seeding_rules" table.
+	SeedingRulesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 64},
+		{Name: "name", Type: field.TypeString, Size: 200},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "priority", Type: field.TypeInt, Default: 0},
+		{Name: "scope", Type: field.TypeJSON, Nullable: true},
+		{Name: "max_ratio", Type: field.TypeFloat64, Nullable: true},
+		{Name: "min_seed_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "max_seed_seconds", Type: field.TypeInt64, Nullable: true},
+		{Name: "max_inactive_seconds", Type: field.TypeInt64, Nullable: true},
+		{Name: "unlinked_mode", Type: field.TypeEnum, Enums: []string{"provenance", "hardlink"}, Default: "provenance"},
+		{Name: "when_unlinked", Type: field.TypeEnum, Enums: []string{"keep", "remove_now", "remove_after_obligation"}, Default: "keep"},
+		{Name: "min_seeders", Type: field.TypeInt64, Nullable: true},
+		{Name: "unregistered_after_seconds", Type: field.TypeInt64, Default: 3600},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"stop", "remove", "remove_data"}, Default: "remove"},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// SeedingRulesTable holds the schema information for the "seeding_rules" table.
+	SeedingRulesTable = &schema.Table{
+		Name:       "seeding_rules",
+		Columns:    SeedingRulesColumns,
+		PrimaryKey: []*schema.Column{SeedingRulesColumns[0]},
+	}
 	// SeriesInfosColumns holds the columns for the "series_infos" table.
 	SeriesInfosColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64},
@@ -4884,6 +4911,7 @@ var (
 		SearchesTable,
 		SearchIntentsTable,
 		SearchLedgersTable,
+		SeedingRulesTable,
 		SeriesInfosTable,
 		ServersTable,
 		SessionsTable,

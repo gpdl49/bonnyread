@@ -129,6 +129,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seedingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -328,6 +329,7 @@ func checkColumn(t, c string) error {
 			search.Table:                   search.ValidColumn,
 			searchintent.Table:             searchintent.ValidColumn,
 			searchledger.Table:             searchledger.ValidColumn,
+			seedingrule.Table:              seedingrule.ValidColumn,
 			seriesinfo.Table:               seriesinfo.ValidColumn,
 			server.Table:                   server.ValidColumn,
 			session.Table:                  session.ValidColumn,

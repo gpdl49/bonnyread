@@ -269,6 +269,7 @@ The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/c
 | `POST /api/v1/profile-databases/{db}/extension` | `profile:manage` | `07-profiles.md` PRF-068 |
 | `PATCH /api/v1/blocklist/{entryId}` | `activity:delete` | `05-downloads.md` DLD-091 |
 | `GET`/`PUT /api/v1/settings/blocklist-expiry` | `settings:read` / `settings:manage` | `05-downloads.md` DLD-091 |
+| `GET`/`PUT /api/v1/settings/seeding-rules` | `settings:read` / `settings:manage` | `05-downloads.md` DLD-097–DLD-101 |
 | `POST /api/v1/profiles/test/custom-format`, `…/regex`, `…/profile`, `…/compare` | `profile:read` | `07-profiles.md` PRF-090–PRF-093 |
 | `POST /api/v1/<aggregate>/{id}/reset`, `…/clone` | `profile:update` | `07-profiles.md` PRF-037, PRF-107 |
 | `GET /api/v1/naming-presets`, `…/media-settings-presets`, `…/quality-size-presets`; `POST …/{presetId}/apply` (one-time copy into the settings) | `profile:read` / `profile:manage` | `07-profiles.md` PRF-110 |

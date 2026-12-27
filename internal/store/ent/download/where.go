@@ -210,6 +210,11 @@ func ReannouncedAt(v time.Time) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldReannouncedAt, v))
 }
 
+// UnlinkedAt applies equality check predicate on the "unlinked_at" field. It's identical to UnlinkedAtEQ.
+func UnlinkedAt(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUnlinkedAt, v))
+}
+
 // MetadataSeconds applies equality check predicate on the "metadata_seconds" field. It's identical to MetadataSecondsEQ.
 func MetadataSeconds(v int64) predicate.Download {
 	return predicate.Download(sql.FieldEQ(FieldMetadataSeconds, v))
@@ -1938,6 +1943,56 @@ func ReannouncedAtIsNil() predicate.Download {
 // ReannouncedAtNotNil applies the NotNil predicate on the "reannounced_at" field.
 func ReannouncedAtNotNil() predicate.Download {
 	return predicate.Download(sql.FieldNotNull(FieldReannouncedAt))
+}
+
+// UnlinkedAtEQ applies the EQ predicate on the "unlinked_at" field.
+func UnlinkedAtEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldEQ(FieldUnlinkedAt, v))
+}
+
+// UnlinkedAtNEQ applies the NEQ predicate on the "unlinked_at" field.
+func UnlinkedAtNEQ(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNEQ(FieldUnlinkedAt, v))
+}
+
+// UnlinkedAtIn applies the In predicate on the "unlinked_at" field.
+func UnlinkedAtIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldIn(FieldUnlinkedAt, vs...))
+}
+
+// UnlinkedAtNotIn applies the NotIn predicate on the "unlinked_at" field.
+func UnlinkedAtNotIn(vs ...time.Time) predicate.Download {
+	return predicate.Download(sql.FieldNotIn(FieldUnlinkedAt, vs...))
+}
+
+// UnlinkedAtGT applies the GT predicate on the "unlinked_at" field.
+func UnlinkedAtGT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGT(FieldUnlinkedAt, v))
+}
+
+// UnlinkedAtGTE applies the GTE predicate on the "unlinked_at" field.
+func UnlinkedAtGTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldGTE(FieldUnlinkedAt, v))
+}
+
+// UnlinkedAtLT applies the LT predicate on the "unlinked_at" field.
+func UnlinkedAtLT(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLT(FieldUnlinkedAt, v))
+}
+
+// UnlinkedAtLTE applies the LTE predicate on the "unlinked_at" field.
+func UnlinkedAtLTE(v time.Time) predicate.Download {
+	return predicate.Download(sql.FieldLTE(FieldUnlinkedAt, v))
+}
+
+// UnlinkedAtIsNil applies the IsNil predicate on the "unlinked_at" field.
+func UnlinkedAtIsNil() predicate.Download {
+	return predicate.Download(sql.FieldIsNull(FieldUnlinkedAt))
+}
+
+// UnlinkedAtNotNil applies the NotNil predicate on the "unlinked_at" field.
+func UnlinkedAtNotNil() predicate.Download {
+	return predicate.Download(sql.FieldNotNull(FieldUnlinkedAt))
 }
 
 // MetadataSecondsEQ applies the EQ predicate on the "metadata_seconds" field.

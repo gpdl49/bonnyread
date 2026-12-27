@@ -552,6 +552,26 @@ func (_u *DownloadUpdate) ClearReannouncedAt() *DownloadUpdate {
 	return _u
 }
 
+// SetUnlinkedAt sets the "unlinked_at" field.
+func (_u *DownloadUpdate) SetUnlinkedAt(v time.Time) *DownloadUpdate {
+	_u.mutation.SetUnlinkedAt(v)
+	return _u
+}
+
+// SetNillableUnlinkedAt sets the "unlinked_at" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableUnlinkedAt(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetUnlinkedAt(*v)
+	}
+	return _u
+}
+
+// ClearUnlinkedAt clears the value of the "unlinked_at" field.
+func (_u *DownloadUpdate) ClearUnlinkedAt() *DownloadUpdate {
+	_u.mutation.ClearUnlinkedAt()
+	return _u
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (_u *DownloadUpdate) SetMetadataSeconds(v int64) *DownloadUpdate {
 	_u.mutation.ResetMetadataSeconds()
@@ -1276,6 +1296,12 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.ReannouncedAtCleared() {
 		_spec.ClearField(download.FieldReannouncedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.UnlinkedAt(); ok {
+		_spec.SetField(download.FieldUnlinkedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UnlinkedAtCleared() {
+		_spec.ClearField(download.FieldUnlinkedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MetadataSeconds(); ok {
 		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)
@@ -2058,6 +2084,26 @@ func (_u *DownloadUpdateOne) ClearReannouncedAt() *DownloadUpdateOne {
 	return _u
 }
 
+// SetUnlinkedAt sets the "unlinked_at" field.
+func (_u *DownloadUpdateOne) SetUnlinkedAt(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetUnlinkedAt(v)
+	return _u
+}
+
+// SetNillableUnlinkedAt sets the "unlinked_at" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableUnlinkedAt(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetUnlinkedAt(*v)
+	}
+	return _u
+}
+
+// ClearUnlinkedAt clears the value of the "unlinked_at" field.
+func (_u *DownloadUpdateOne) ClearUnlinkedAt() *DownloadUpdateOne {
+	_u.mutation.ClearUnlinkedAt()
+	return _u
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (_u *DownloadUpdateOne) SetMetadataSeconds(v int64) *DownloadUpdateOne {
 	_u.mutation.ResetMetadataSeconds()
@@ -2812,6 +2858,12 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.ReannouncedAtCleared() {
 		_spec.ClearField(download.FieldReannouncedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.UnlinkedAt(); ok {
+		_spec.SetField(download.FieldUnlinkedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UnlinkedAtCleared() {
+		_spec.ClearField(download.FieldUnlinkedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MetadataSeconds(); ok {
 		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)

@@ -357,6 +357,9 @@ type SearchIntent func(*sql.Selector)
 // SearchLedger is the predicate function for searchledger builders.
 type SearchLedger func(*sql.Selector)
 
+// SeedingRule is the predicate function for seedingrule builders.
+type SeedingRule func(*sql.Selector)
+
 // SeriesInfo is the predicate function for seriesinfo builders.
 type SeriesInfo func(*sql.Selector)
 

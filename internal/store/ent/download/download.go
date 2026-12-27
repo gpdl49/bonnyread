@@ -83,6 +83,8 @@ const (
 	FieldReannounceAttempts = "reannounce_attempts"
 	// FieldReannouncedAt holds the string denoting the reannounced_at field in the database.
 	FieldReannouncedAt = "reannounced_at"
+	// FieldUnlinkedAt holds the string denoting the unlinked_at field in the database.
+	FieldUnlinkedAt = "unlinked_at"
 	// FieldMetadataSeconds holds the string denoting the metadata_seconds field in the database.
 	FieldMetadataSeconds = "metadata_seconds"
 	// FieldSlowSeconds holds the string denoting the slow_seconds field in the database.
@@ -183,6 +185,7 @@ var Columns = []string{
 	FieldAbsentSince,
 	FieldReannounceAttempts,
 	FieldReannouncedAt,
+	FieldUnlinkedAt,
 	FieldMetadataSeconds,
 	FieldSlowSeconds,
 	FieldSlowEtaSeconds,
@@ -542,6 +545,11 @@ func ByReannounceAttempts(opts ...sql.OrderTermOption) OrderOption {
 // ByReannouncedAt orders the results by the reannounced_at field.
 func ByReannouncedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReannouncedAt, opts...).ToFunc()
+}
+
+// ByUnlinkedAt orders the results by the unlinked_at field.
+func ByUnlinkedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUnlinkedAt, opts...).ToFunc()
 }
 
 // ByMetadataSeconds orders the results by the metadata_seconds field.

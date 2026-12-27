@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -289,6 +290,11 @@ func TestTorrentRemovalPolicyAndHardlinkGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(library, []byte("movie payload"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		// The replacing import records its own provenance, which drops the
+		// file's link to this Download (DLD-096).
+		if err := s.app.store.Catalog.CatalogFile.Update().Where(catalogfile.DownloadIDEQ(s.id)).ClearDownloadID().Exec(s.ctx); err != nil {
 			t.Fatal(err)
 		}
 		s.fake.SetSeeding(1, 10)
