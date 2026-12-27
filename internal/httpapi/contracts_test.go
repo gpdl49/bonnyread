@@ -91,8 +91,13 @@ func TestContractCarriesTheRequestOperations(t *testing.T) {
 	}
 	// The notification catalog enum keeps its Go names aligned with its values.
 	event := spec.Components.Schemas["NotificationEventType"].Value.Properties["id"].Value
-	if names := event.Extensions["x-enum-varnames"].([]any); len(names) != len(event.Enum) ||
-		!slices.Contains(event.Enum, any("request.fulfilment_failed")) || names[len(names)-1] != "NotificationEventRequestWithdrawn" {
+	names := event.Extensions["x-enum-varnames"].([]any)
+	at := func(value, name string) bool {
+		i := slices.Index(event.Enum, any(value))
+		return i >= 0 && i < len(names) && names[i] == name
+	}
+	if len(names) != len(event.Enum) || !at("request.fulfilment_failed", "NotificationEventRequestFulfilmentFailed") ||
+		!at("request.withdrawn", "NotificationEventRequestWithdrawn") || !at("import.completed", "NotificationEventImportCompleted") {
 		t.Fatalf("event enum %v, varnames %v", event.Enum, names)
 	}
 	// The movie search target keeps its looser ID; a request's needs a catalog ID.
