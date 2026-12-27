@@ -73,9 +73,11 @@ func (f *tvWorkerFixture) importJobs() []*rivertype.JobRow {
 	return jobs.Jobs
 }
 
-func (f *tvWorkerFixture) startTVQueue() {
+// startImportQueue starts the io queue that runs TV imports (IMP-093). The tv
+// queue stays stopped so the client cleanup a committed import enqueues does
+// not run under the test.
+func (f *tvWorkerFixture) startImportQueue() {
 	f.Helper()
-	f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1}))
 	f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
 }
 
@@ -93,7 +95,7 @@ func TestTVImportRetryOverHTTP(t *testing.T) {
 		f, roots, blocked := blockedTVFixture(t, database)
 		web := f.http()
 		requests, commits := len(f.requests), roots.commits
-		f.startTVQueue()
+		f.startImportQueue()
 
 		w := f.retry(web, blocked.Version, web.owner)
 		web.expect(w, http.StatusAccepted, "")
@@ -359,7 +361,7 @@ func TestTVImportRetryScope(t *testing.T) {
 
 		// The import still writes to the journaled root.
 		f.must(os.Remove(f.destination(blocked)))
-		f.startTVQueue()
+		f.startImportQueue()
 		f.waitFor(download.PhaseImported)
 		if _, err := os.Stat(f.destination(blocked)); err != nil {
 			t.Error(err)
