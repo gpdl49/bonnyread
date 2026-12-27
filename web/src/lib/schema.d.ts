@@ -10142,6 +10142,8 @@ export interface components {
                 mediaFileId?: string;
                 transferMethod?: string;
             }[];
+            /** @description Overridable rejection codes the reason policy accepted on the way (05-downloads.md DLD-085), such as SampleIndeterminate. */
+            overrides?: string[];
         };
         /** @description Data of import.rejected (06-import.md IMP-095), sent when the reason policy acts on an import refusal; a transient retry is not reported until it gives up. */
         NotificationImportRejectedData: {

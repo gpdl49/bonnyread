@@ -57,6 +57,17 @@ func (work attempt) importTV(ctx context.Context) error {
 	if slot.Edges.Item.CatalogState == item.CatalogStateTombstoned {
 		return work.blockTVImport(ctx, row, tvImportRefusal(store.ErrTVImportTargetInvalid))
 	}
+	// A sample is excluded before the upgrade and duplicate checks (IMP-031).
+	sample, err := work.tvSampleCheck(ctx, row, slot.Edges.Item)
+	if err != nil {
+		return err
+	}
+	switch {
+	case sample.wait:
+		return work.snoozeTVImport(ctx, row, sample.detail)
+	case sample.detail != "":
+		return work.blockTVImport(ctx, row, sample.detail)
+	}
 	// An upgrade replaces the episode's file (IMP-032, IMP-044).
 	var upgrade *upgradePlan
 	if slot.Coverage == itemslot.CoverageComplete {
@@ -161,7 +172,7 @@ func (work attempt) importTV(ctx context.Context) error {
 		if err := work.recordTVTargets(ctx, tx, row, updated, placed); err != nil {
 			return err
 		}
-		if err := notifyImportCompleted(ctx, tx, updated, work.job.Args.Requester, importStatusImported); err != nil {
+		if err := notifyImportCompleted(ctx, tx, updated, work.job.Args.Requester, importStatusImported, sample.overrides...); err != nil {
 			return err
 		}
 		if err := work.enqueueRetireClean(ctx, tx, upgrade, 0, row.ID); err != nil {
@@ -308,4 +319,19 @@ func (work attempt) snoozeTVImport(ctx context.Context, row *ent.Download, detai
 		return err
 	}
 	return river.JobSnooze(delay)
+}
+
+// tvSampleCheck runs sample detection for an episode import: specials are
+// never samples, and the expected runtime is the episode's, 0 when unknown.
+func (work attempt) tvSampleCheck(ctx context.Context, row *ent.Download, episode *ent.Item) (sampleVerdict, error) {
+	info, err := work.app.store.Catalog.EpisodeInfo.Get(ctx, episode.ID)
+	if err != nil && !ent.IsNotFound(err) {
+		return sampleVerdict{}, err
+	}
+	special := info != nil && info.SeasonNumber == 0
+	runtime := 0
+	if episode.RuntimeMin != nil {
+		runtime = *episode.RuntimeMin
+	}
+	return work.app.checkSample(ctx, row, filepath.FromSlash(row.SourcePath), special, runtime)
 }

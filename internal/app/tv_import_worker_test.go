@@ -81,6 +81,7 @@ func TestTVImportReplaysPublishedFile(t *testing.T) {
 		// Only the release of the source is followed here; NZBFast removal has
 		// its own test.
 		f.app.keepCompleted = true
+		f.app.scans.importProber = unreadableProber{} // the subtitle probe below must miss the cache
 		interrupted := errors.New("synthetic interruption")
 		roots.interrupt = interrupted
 		work := f.start(tvImportAction)

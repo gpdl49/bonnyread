@@ -311,6 +311,7 @@ An import finished: imported, not an upgrade, or failed.
 | `data.targets[].reason` | string | Rejection code, when rejected. |
 | `data.targets[].mediaFileId` | string | Media file ID, when imported. |
 | `data.targets[].transferMethod` | string | How the file was placed, when imported. |
+| `data.overrides` | list | Overridable rejection codes the reason policy accepted (05-downloads.md DLD-085). |
 
 Default subject: `Import {{data.status}}: {{data.releaseTitle}}`
 
