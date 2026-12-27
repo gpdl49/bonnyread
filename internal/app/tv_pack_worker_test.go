@@ -164,6 +164,12 @@ func TestTVPackWorkerRecovery(t *testing.T) {
 		if job.State != rivertype.JobStateCompleted || f.count("addfile") != 1 || f.count("nzb") != 1 {
 			t.Fatalf("job state %s, requests %v", job.State, f.requests)
 		}
+		// Recording the settled payload queued the pack import (D30 handoff).
+		imports, err := f.app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackImportArgs{}).Kind()))
+		f.must(err)
+		if len(imports.Jobs) != 1 || imports.Jobs[0].Queue != ioQueue {
+			t.Fatalf("settled payload queued %d import jobs", len(imports.Jobs))
+		}
 		f.queuePack(ctx) // terminal handoff is idempotent
 		err = f.app.store.Transact(ctx, func(tx *store.Tx) error {
 			_, _, err := tx.ClaimTVGrab(ctx, f.pack.Edges.Targets[0].ItemSlotID, model.Release{

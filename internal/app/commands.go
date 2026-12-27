@@ -117,7 +117,7 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.getTVSeasonSearch(ctx, call.JobID)
 	case "listTVSearchResults":
 		return app.tvSearchResults(ctx, call)
-	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "retryTVImport", "retryTVPackReservation", "reindexLibrary", "failDownload", "removeDownload", "ignoreDownload":
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "grabTVSeasonPack", "retryTVImport", "retryTVPackReservation", "reindexLibrary", "failDownload", "removeDownload", "ignoreDownload":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -146,6 +146,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		var tvSearch *ent.TVSearch
 		var seasonArgs workArgs
 		var pack *ent.Download
+		var seasonJob *rivertype.JobRow
 		if call.Operation == "createTVEpisodeSearch" {
 			var err error
 			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)
@@ -164,6 +165,13 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		if call.Operation == "grabTVRelease" {
 			var err error
 			tvSearch, err = authorizedTVSearch(ctx, tx.Catalog, tvGrabPermission, call.SearchID)
+			if err != nil {
+				return err
+			}
+		}
+		if call.Operation == "grabTVSeasonPack" {
+			var err error
+			seasonJob, err = app.authorizeTVPackGrabJob(ctx, tx, call.JobID)
 			if err != nil {
 				return err
 			}
@@ -216,6 +224,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.grab(ctx, tx, call.SearchID, call.ResultID, clientSpace)
 		case "grabTVRelease":
 			reply, err = app.grabTVRelease(ctx, tx, tvSearch, call.ResultID)
+		case "grabTVSeasonPack":
+			reply, err = app.grabTVSeasonPack(ctx, tx, seasonJob, call.ResultID)
 		case "retryTVImport":
 			reply, err = app.retryTVImport(ctx, tx, audit, call.DownloadID, call.Version)
 		case "retryTVPackReservation":

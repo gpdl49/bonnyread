@@ -1644,6 +1644,60 @@ paths:
                 $ref: '#/components/schemas/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/tv/season-searches/{jobId}/candidates/{candidateId}/grab:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/TVCatalogID'
+      - name: candidateId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: grabTVSeasonPack
+      tags:
+        - TV acquisition
+      summary: Grab a recommended TV season pack
+      description: |
+        Grabs a season pack candidate (`TVSeasonCandidate.id`) from a completed season recommendation job.
+        Only the principal who requested the season search can grab, with grab permission on the original
+        TV library placement, while the results are fresh (60 minutes). The offer is evaluated again first.
+        The pack becomes one Download whose targets are exactly the episodes it gains (EVL-090, D30), and
+        its submission to NZBFast is queued. Grabbing the same candidate again returns the same reservation.
+      x-permission: library:execute:grab
+      x-scope:
+        kind: tv
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      responses:
+        '202':
+          description: The pack's reservation; its submission is queued.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TVPackReservation'
+        '409':
+          description: The offer changed, a gain episode is held by another download, or the release is already tracked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The season search has expired, or the idempotency key was reused with a different request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/tv/searches/{searchId}/results:
     parameters:
       - name: searchId

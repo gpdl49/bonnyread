@@ -2,15 +2,19 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
@@ -77,9 +81,39 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	}
 
 	original := source.Releases[0]
-	row, created, err := app.prepareTVPackGrab(managerCtx, ref)
-	if err != nil || !created {
-		t.Fatalf("prepare selected pack: created=%t err=%v", created, err)
+	// The grab route (grabTVSeasonPack) reserves the pack and queues its
+	// submission; the owner did not request the search, so cannot grab it.
+	grab := "/api/v1/tv/season-searches/" + strconv.FormatInt(job.ID, 10) + "/candidates/" + ref.ReleaseID + "/grab"
+	f.expect(f.call(http.MethodPost, grab, "", f.owner), http.StatusNotFound, "not_found")
+	f.expect(f.call(http.MethodPost, "/api/v1/tv/season-searches/"+strconv.FormatInt(job.ID, 10)+"/candidates/managed:x:y/grab", "", member),
+		http.StatusNotFound, "not_found")
+	reply := f.call(http.MethodPost, grab, "", member, "Idempotency-Key", "tv-pack-grab")
+	f.expect(reply, http.StatusAccepted, "")
+	var reserved gen.TVPackReservation
+	if err := json.Unmarshal(reply.Body.Bytes(), &reserved); err != nil {
+		t.Fatal(err)
+	}
+	row, err := store.ReadTVPack(ctx, db, reserved.Id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reserved.Phase != gen.TVPackReservationPhasePrepared || reserved.Version != row.Version || len(reserved.HeldClaims) != len(row.Edges.Targets) {
+		t.Fatalf("grab reply %+v does not match the reservation", reserved)
+	}
+	again := f.call(http.MethodPost, grab, "", member, "Idempotency-Key", "tv-pack-grab")
+	f.expect(again, http.StatusAccepted, "")
+	var replayed gen.TVPackReservation
+	if err := json.Unmarshal(again.Body.Bytes(), &replayed); err != nil {
+		t.Fatal(err)
+	}
+	if again.Header().Get("Idempotent-Replayed") != "true" || replayed.Id != reserved.Id || replayed.Version != reserved.Version {
+		t.Fatal("the pack grab did not replay")
+	}
+	// Another key grabs the same candidate again: same reservation, and the
+	// submission job stays unique.
+	f.expect(f.call(http.MethodPost, grab, "", member), http.StatusAccepted, "")
+	if db.Download.Query().CountX(ctx) != 1 {
+		t.Fatal("a repeated pack grab created another Download")
 	}
 	pack := row.Edges.TvPack
 	if row.ReleaseID != original.ID || row.ReleaseTitle != original.Title || valueOf(row.ReleaseSizeBytes) != original.SizeBytes ||
@@ -116,5 +150,9 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	var submits int
 	if err := app.store.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE args ->> 'action' = '"+tvSubmitAction+"'").Scan(&submits); err != nil || submits != 0 {
 		t.Fatalf("unexpected submit jobs: %d (%v)", submits, err)
+	}
+	packJobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()))
+	if err != nil || len(packJobs.Jobs) != 1 {
+		t.Fatalf("the pack grab queued %v submission jobs (%v)", packJobs, err)
 	}
 }
