@@ -27,6 +27,10 @@
   let busy = $state(false);
   let checking = $state(false);
   let error = $state('');
+  // Grabbed candidates by ID: the reservation phase the grab returned.
+  let grabbed = $state<Record<string, string>>({});
+  let grabbing = $state('');
+  let grabNotice = $state('');
   const pending = $derived(job?.state === 'queued' || job?.state === 'running');
   const coverage = $derived(job?.result && seasonCoverage(job.result, season));
 
@@ -79,6 +83,38 @@
     }
   }
 
+  async function grab(candidate: Schema['TVSeasonCandidate']) {
+    if (!job || grabbing || grabbed[candidate.id]) return;
+    const jobId = job.id;
+    grabbing = candidate.id;
+    grabNotice = '';
+    error = '';
+    try {
+      const reservation = await tvCommand(retryKeys, `pack-grab:${jobId}:${candidate.id}`, (key) => read(api.POST(
+        '/api/v1/tv/season-searches/{jobId}/candidates/{candidateId}/grab', {
+          params: { path: { jobId, candidateId: candidate.id }, header: { 'Idempotency-Key': key } }, signal: requests.signal
+        })));
+      if (requests.signal.aborted) return;
+      grabbed = { ...grabbed, [candidate.id]: reservation.id };
+      grabNotice = `Season pack grabbed. Its download is queued; follow it under TV pack reservations.`;
+    } catch (cause) {
+      if (requests.signal.aborted) return;
+      if (cause instanceof APIError && cause.problem?.code === 'search_expired') return expire();
+      if (cause instanceof APIError && cause.status === 409) {
+        error = 'This season pack can no longer be grabbed: the offer changed or another download holds one of its episodes. Search the season again.';
+      } else {
+        error = acquisitionError(cause, unauthenticated, 'Could not grab the season pack. Try again.');
+      }
+    } finally {
+      grabbing = '';
+    }
+  }
+
+  /** Only a recommended, accepted pack keeps a grabbable offer on the server. */
+  function grabbable(candidate: Schema['TVSeasonCandidate']) {
+    return candidate.selected && candidate.verdict === 'accept' && (candidate.fullSeason || candidate.episodes.length > 1);
+  }
+
   async function check() {
     if (checking || !job) return;
     checking = true;
@@ -107,8 +143,9 @@
     <h3 id="tv-season-search-title" tabindex="-1" bind:this={heading}>Season recommendations for {label}</h3>
     <button type="button" class="button secondary" disabled={busy || checking} onclick={start}>Search season again</button>
   </header>
-  <p class="detail">Preview only. Season recommendations never start a download.</p>
+  <p class="detail">Season recommendations start no download until you grab a recommended pack.</p>
   {#if error}<p class="empty" role="alert">{error}</p>{/if}
+  {#if grabNotice}<p class="empty" role="status">{grabNotice}</p>{/if}
   {#if expired}
     <p class="empty" role="alert">Season recommendations expired after 60 minutes. Search the season again.</p>
   {:else if busy}
@@ -175,6 +212,14 @@
                         <p class="detail">Covers {candidate.episodes.length ? episodeList(candidate.episodes) : 'no episodes'}</p>
                         <p class="detail">Gain {candidate.gain.length ? episodeList(candidate.gain) : 'none'}</p>
                         {#if candidate.selectionFallback}<p class="detail">Chosen by the bounded fallback selector.</p>{/if}
+                        {#if grabbable(candidate)}
+                          {#if grabbed[candidate.id]}
+                            <p class="detail">Grabbed as reservation <code>{grabbed[candidate.id]}</code>.</p>
+                          {:else}
+                            <button type="button" class="button" aria-disabled={grabbing !== ''}
+                              onclick={() => grab(candidate)}>Grab season pack</button>
+                          {/if}
+                        {/if}
                         {#if candidate.findings.length}
                           <ul class="reasons" aria-label="Evaluation findings">
                             {#each candidate.findings as finding}

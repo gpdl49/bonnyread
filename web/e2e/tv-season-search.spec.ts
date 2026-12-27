@@ -13,6 +13,7 @@ const seasonSearch = 'Search Season 1 for season recommendations';
 const resultsName = `Season recommendations for ${harborSignal.name} · Season 1`;
 const seasonPath = /^\/api\/v1\/tv\/series\/\d+\/seasons\/\d+\/searches$/;
 const pollPath = /^\/api\/v1\/tv\/season-searches\/[^/]+$/;
+const grabPath = /^\/api\/v1\/tv\/season-searches\/[^/]+\/candidates\/[^/]+\/grab$/;
 
 async function addHarborSignal(page: Page) {
   const add = region(page, 'Add TV series');
@@ -63,7 +64,7 @@ test('previews season recommendations from the real backend without grabbing', a
 
     const results = region(page, resultsName);
     await expect(results.getByRole('heading', { name: resultsName })).toBeFocused();
-    await expect(results.getByText('Preview only. Season recommendations never start a download.')).toBeVisible();
+    await expect(results.getByText('Season recommendations start no download until you grab a recommended pack.')).toBeVisible();
     const coverage = region(page, 'Season coverage');
     await expect(coverage).toContainText('1 recommended release would fill or upgrade E01.');
     await expect(coverage).toContainText('Every wanted episode is covered by the recommendation.');
@@ -219,6 +220,66 @@ test('polls queued and running jobs, reports scope and indexer outcomes, and ref
   expect(new Set(keys.slice(2, 5)).size).toBe(3);
   await expect(detail.getByRole('button', { name: /^Grab / })).toHaveCount(0);
   await expect(page.getByText(diagnostic)).toHaveCount(0);
+  await expectNoSecrets(page, network, stack.forbidden);
+});
+
+test('grabs a recommended season pack once and reports refusals', async ({ page, stack, network }) => {
+  const { detail } = await monitoredSeason(page, stack);
+  const results = region(page, resultsName);
+  const pack: Schema['TVSeasonCandidate'] = { id: 'synthetic-pack', title: 'Synthetic.Season.Pack', verdict: 'accept',
+    episodes: [1, 2], gain: [1], fullSeason: true, selected: true, fallback: false, rank: 1, selectionFallback: false, findings: [] };
+  const single: Schema['TVSeasonCandidate'] = { ...pack, id: 'synthetic-single', title: 'Synthetic.Season.Single',
+    episodes: [1], fullSeason: false, rank: 2 };
+  const rejected: Schema['TVSeasonCandidate'] = { ...pack, id: 'synthetic-rejected', title: 'Synthetic.Season.Rejected',
+    verdict: 'reject', selected: false, rank: undefined };
+  const result: Schema['TVSeasonRecommendations'] = { indexers: [
+    { indexerId: '0193b0c4-0000-7000-8000-000000000001', outcome: 'ok', count: 3, candidates: [pack, single, rejected] }
+  ] };
+  let jobId = '61';
+  await page.route((url) => seasonPath.test(url.pathname), (route) => route.fulfill({ status: 202, json: { id: jobId, state: 'queued' } }));
+  await page.route((url) => pollPath.test(url.pathname), (route) => route.fulfill({ json: { id: jobId, state: 'succeeded', result } }));
+  const reservation: Schema['TVPackReservation'] = {
+    id: '0193b0c4-0000-7000-8000-0000000000aa', createdAt: '2026-12-01T08:30:00Z', titleSlotId: '11', seasonId: '22',
+    rootFolderId: 'synthetic-root', fullSeason: true, phase: 'prepared', version: 1,
+    heldClaims: [{ episode: 1, itemSlotId: '301', gain: true }], coveredEpisodes: [2]
+  };
+  const grabs: { path: string; key: string }[] = [];
+  let reply: (route: Route) => Promise<void> = (route) => route.fulfill({ status: 202, json: reservation });
+  await page.route((url) => grabPath.test(url.pathname), (route) => {
+    grabs.push({ path: new URL(route.request().url()).pathname, key: route.request().headers()['idempotency-key']! });
+    return reply(route);
+  });
+
+  await detail.getByRole('button', { name: seasonSearch }).click();
+  const candidates = results.getByRole('list', { name: /^Season candidates from / }).locator(':scope > li');
+  await expect(candidates).toHaveCount(3);
+  // Only the recommended, accepted pack can be grabbed.
+  await expect(results.getByRole('button', { name: 'Grab season pack' })).toHaveCount(1);
+  const packCard = candidates.filter({ hasText: 'Synthetic.Season.Pack' });
+  await packCard.getByRole('button', { name: 'Grab season pack' }).click();
+  await expect(results.getByRole('status').filter({ hasText: 'Season pack grabbed.' })).toBeVisible();
+  await expect(packCard).toContainText(`Grabbed as reservation ${reservation.id}.`);
+  await expect(results.getByRole('button', { name: 'Grab season pack' })).toHaveCount(0);
+  expect(grabs).toEqual([{ path: '/api/v1/tv/season-searches/61/candidates/synthetic-pack/grab', key: expect.stringMatching(/^[a-f0-9]{32}$/) }]);
+  await expectAccessible(page, 'TV season pack grabbed');
+
+  // A refused grab explains why without leaking the server's diagnostic.
+  const diagnostic = 'synthetic-private-claim-diagnostic';
+  jobId = '62';
+  reply = (route) => route.fulfill({ status: 409, contentType: 'application/problem+json', json: { code: 'conflict', detail: diagnostic } });
+  await results.getByRole('button', { name: 'Search season again' }).click();
+  await results.getByRole('button', { name: 'Grab season pack' }).click();
+  await expect(results.getByRole('alert')).toHaveText(
+    'This season pack can no longer be grabbed: the offer changed or another download holds one of its episodes. Search the season again.');
+
+  // An expired search drops the results.
+  reply = (route) => route.fulfill({ status: 422, contentType: 'application/problem+json',
+    json: { code: 'search_expired', detail: 'Season search results have expired.' } });
+  await results.getByRole('button', { name: 'Grab season pack' }).click();
+  await expect(results.getByRole('alert')).toHaveText('Season recommendations expired after 60 minutes. Search the season again.');
+  expect(grabs.map(({ path }) => path.split('/')[5])).toEqual(['61', '62', '62']);
+  await expect(page.getByText(diagnostic)).toHaveCount(0);
+  expect(stack.nzbfast.adds).toEqual([]);
   await expectNoSecrets(page, network, stack.forbidden);
 });
 

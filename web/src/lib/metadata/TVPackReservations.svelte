@@ -2,7 +2,8 @@
   import { base } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { APIError, createAPI, read, type Schema } from '$lib/api';
-  import { supportsTVOperation } from './tv-acquisition';
+  import { acquisitionError, supportsTVOperation, tvCommand } from './tv-acquisition';
+  import { episodeList } from './tv-season-search';
 
   let { unauthenticated }: { unauthenticated: () => void } = $props();
 
@@ -19,6 +20,14 @@
   let denied = $state(false);
   let moreButton = $state<HTMLButtonElement>();
   let status = $state<HTMLParagraphElement>();
+  // A pack is a Download (D30), so the download actions apply to it.
+  type Action = 'fail' | 'remove' | 'ignore';
+  const actionKeys = new Map<string, string>();
+  let acting = $state('');
+  let notice = $state('');
+  const finished: Reservation['phase'][] = ['imported', 'failed'];
+  const actionLabels: Record<Action, string> = { fail: 'Fail', remove: 'Remove', ignore: 'Ignore' };
+  const actionDone: Record<Action, string> = { fail: 'failed', remove: 'removed', ignore: 'ignored' };
 
   const phases: Record<Reservation['phase'], string> = {
     prepared: 'Prepared',
@@ -86,6 +95,45 @@
     return () => requests.abort();
   });
 
+  async function act(item: Reservation, action: Action) {
+    if (acting) return;
+    acting = item.id;
+    notice = '';
+    error = '';
+    try {
+      await tvCommand(actionKeys, `${action}:${item.id}:${item.version}`, async (key) => {
+        const params = { header: { 'Idempotency-Key': key }, path: { downloadId: item.id } };
+        const version = item.version;
+        if (action === 'fail') {
+          return read(api.POST('/api/v1/downloads/{downloadId}/fail', {
+            params, body: { version, blocklist: true, search: false }, signal: requests.signal
+          }));
+        }
+        if (action === 'remove') {
+          return read(api.POST('/api/v1/downloads/{downloadId}/remove', {
+            params, body: { version, deleteData: true }, signal: requests.signal
+          }));
+        }
+        return read(api.POST('/api/v1/downloads/{downloadId}/ignore', { params, body: { version }, signal: requests.signal }));
+      });
+      if (requests.signal.aborted) return;
+      notice = `Season pack ${actionDone[action]}.`;
+      acting = '';
+      await load();
+    } catch (cause) {
+      if (requests.signal.aborted) return;
+      if (cause instanceof APIError && cause.status === 409) {
+        error = 'This season pack is importing or already finished. Reload to see its current state.';
+      } else if (cause instanceof APIError && cause.status === 412) {
+        error = 'This season pack changed. Reload reservations and try again.';
+      } else {
+        error = acquisitionError(cause, unauthenticated, 'Could not update the season pack. Try again.');
+      }
+    } finally {
+      acting = '';
+    }
+  }
+
   async function load(cursor?: string) {
     if (busy || denied || requests.signal.aborted) return;
     busy = true;
@@ -129,6 +177,7 @@
       {/if}
     </header>
     {#if error}<p class="empty" role="alert">{error}</p>{/if}
+    {#if notice}<p class="empty" role="status">{notice}</p>{/if}
     {#if !denied}
       <p class="empty" role="status" tabindex="-1" bind:this={status}>
         {#if busy}Loading TV pack reservations…
@@ -168,6 +217,17 @@
             {:else}
               <p class="detail">No episode claims held.</p>
             {/if}
+            {#if item.coveredEpisodes?.length}
+              <p class="detail">Covered by this pack, already satisfied: {episodeList(item.coveredEpisodes)}</p>
+            {/if}
+            {#if !finished.includes(item.phase)}
+              <div class="actions" role="group" aria-label={`Actions for reservation ${item.id}`}>
+                {#each Object.keys(actionLabels) as Action[] as action (action)}
+                  <button type="button" class="button secondary" aria-disabled={acting !== ''}
+                    onclick={() => act(item, action)}>{actionLabels[action]} pack</button>
+                {/each}
+              </div>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -186,5 +246,6 @@
   .recovery { margin-top: 12px; font-size: .87rem; line-height: 1.5; }
   h3 { margin-top: 12px; font-size: .85rem; }
   .claims { padding-inline-start: 20px; font-size: .82rem; line-height: 1.6; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   button[aria-disabled="true"] { opacity: .65; cursor: wait; }
 </style>
