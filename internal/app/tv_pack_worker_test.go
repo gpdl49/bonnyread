@@ -264,6 +264,11 @@ func TestTVPackWorkerRevalidatesBeforeAdd(t *testing.T) {
 				if f.count("nzb") != fetches || f.count("addfile") != 0 {
 					t.Fatalf("unexpected requests: %v", f.requests)
 				}
+				// A refused revalidation means the offer changed, not that the
+				// release is bad: it is not blocklisted (EVL-058).
+				if s.Catalog.Blocklist.Query().ExistX(ctx) {
+					t.Fatal("a refused revalidation blocklisted the pack's release")
+				}
 			})
 		})
 	}

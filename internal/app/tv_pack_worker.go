@@ -324,7 +324,10 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 		if err := handOffTVPackImport(ctx, tx, work.app.store, row, updated); err != nil {
 			return err
 		}
-		return publishTVDownload(ctx, tx, updated, "updated")
+		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+			return err
+		}
+		return work.packEnded(ctx, tx, row, updated)
 	}
 	if delay == 0 || packSubmissionDone(phase) {
 		return store.Complete(ctx, work.app.store, work.fence, work.job, update)
@@ -356,4 +359,25 @@ func handOffTVPackImport(ctx context.Context, tx *store.Tx, s *store.Store, befo
 	}
 	_, err := s.Queue.InsertTx(ctx, tx.SQL, tvPackImportArgs{GrabID: updated.ID}, nil)
 	return err
+}
+
+// packEnded handles a pack Download that just failed or ended, like a failed
+// episode grab: NZBFast removal (DLD-104), the release blocklisted unless the
+// failure says nothing about it (EVL-058), and the season's holds
+// re-evaluated (EVL-079). A refused revalidation means the offer changed,
+// not that the release is bad.
+func (work tvPackAttempt) packEnded(ctx context.Context, tx *store.Tx, before, after *ent.Download) error {
+	if before.Phase == after.Phase || !store.DownloadTerminal(after.Phase) {
+		return nil
+	}
+	app := work.app
+	if after.Phase == download.PhaseFailed {
+		if err := app.planFailedUsenetCleanup(ctx, tx, after.ID, after.Detail); err != nil {
+			return err
+		}
+	}
+	if after.Detail == "submission_revalidation_refused" {
+		return app.resolveDownloadHolds(ctx, tx, after.ID)
+	}
+	return app.tvGrabEnded(ctx, tx, after)
 }

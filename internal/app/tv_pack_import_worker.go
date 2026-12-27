@@ -140,13 +140,13 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 	if len(journal) == 0 {
 		journal, err = work.plan(ctx, row)
 		if err != nil {
-			return err
+			return work.refuseOr(ctx, err)
 		}
 	}
 	for _, op := range journal {
 		if op.FileID == nil {
 			if err := work.apply(ctx, op.ID, false); err != nil {
-				return err
+				return work.refuseOr(ctx, err)
 			}
 		}
 		if !op.Cleaned {
