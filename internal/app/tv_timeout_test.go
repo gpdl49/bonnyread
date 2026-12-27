@@ -82,7 +82,7 @@ func TestTVFileWorkGetsLongDeadline(t *testing.T) {
 			}
 			f.finish(tvImportFile)
 			f.wantNext(action)
-			f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1}))
+			f.must(f.app.store.Queue.Queues().Add(workQueue(workArgs{Action: action}), river.QueueConfig{MaxWorkers: 1}))
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 			for _, want := range []string{"hash", "copy"} {

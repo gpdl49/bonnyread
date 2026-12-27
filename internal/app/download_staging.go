@@ -45,7 +45,7 @@ const (
 	// processingTimeoutAction applies a hold's on_timeout at its deadline.
 	processingTimeoutAction = "processing_timeout"
 	// extractQueue runs extraction with parallelism 1 per node (DLD-072).
-	extractQueue = "io"
+	extractQueue = store.IOQueue
 	// extractTimeout bounds one extraction or working-directory copy.
 	extractTimeout = 6 * time.Hour
 	// diskFullRetry is how often an extraction blocked on disk space retries.

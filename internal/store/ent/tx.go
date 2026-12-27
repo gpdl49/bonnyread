@@ -40,6 +40,8 @@ type Tx struct {
 	CatalogFileExtra *CatalogFileExtraClient
 	// CatalogFileLink is the client for interacting with the CatalogFileLink builders.
 	CatalogFileLink *CatalogFileLinkClient
+	// ConcurrencySlot is the client for interacting with the ConcurrencySlot builders.
+	ConcurrencySlot *ConcurrencySlotClient
 	// Credential is the client for interacting with the Credential builders.
 	Credential *CredentialClient
 	// CustomFormat is the client for interacting with the CustomFormat builders.
@@ -440,6 +442,7 @@ func (tx *Tx) init() {
 	tx.CatalogFile = NewCatalogFileClient(tx.config)
 	tx.CatalogFileExtra = NewCatalogFileExtraClient(tx.config)
 	tx.CatalogFileLink = NewCatalogFileLinkClient(tx.config)
+	tx.ConcurrencySlot = NewConcurrencySlotClient(tx.config)
 	tx.Credential = NewCredentialClient(tx.config)
 	tx.CustomFormat = NewCustomFormatClient(tx.config)
 	tx.CustomFormatCondition = NewCustomFormatConditionClient(tx.config)

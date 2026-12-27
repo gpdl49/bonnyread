@@ -367,7 +367,7 @@ func checkTVFlowVisibility(t *testing.T, f *scopeFixture, id string) {
 		if err := json.Unmarshal(job.EncodedArgs, &args); err != nil {
 			t.Fatal(err)
 		}
-		if job.Queue != tvQueue || job.State != rivertype.JobStateCompleted {
+		if job.Queue != workQueue(args) || job.State != rivertype.JobStateCompleted {
 			t.Errorf("%s job ended as %s in queue %q", args.Action, job.State, job.Queue)
 		}
 		if args.Target != id {

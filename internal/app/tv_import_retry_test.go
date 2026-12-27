@@ -76,6 +76,7 @@ func (f *tvWorkerFixture) importJobs() []*rivertype.JobRow {
 func (f *tvWorkerFixture) startTVQueue() {
 	f.Helper()
 	f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1}))
+	f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
 }
 
 func (f *tvWorkerFixture) waitFor(phase download.Phase) {
@@ -260,7 +261,7 @@ func TestTVImportRetryNeedsNoLiveJob(t *testing.T) {
 			newest := f.importJobs()[0]
 			var args workArgs
 			f.must(json.Unmarshal(newest.EncodedArgs, &args))
-			if newest.ID == job.ID || newest.Queue != tvQueue || args.Target != row.ID || args.Requester != web.ownerID() {
+			if newest.ID == job.ID || newest.Queue != ioQueue || args.Target != row.ID || args.Requester != web.ownerID() {
 				t.Errorf("%s: retry job %d in %s with %+v", state, newest.ID, newest.Queue, args)
 			}
 			f.must(f.recoverImports()) // the new job owns the import

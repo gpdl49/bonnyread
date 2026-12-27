@@ -279,11 +279,12 @@ func TestTVImportLastAttemptInRiver(t *testing.T) {
 			id := last(t, f)
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
-			f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1}))
+			f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
 			waitUntil(t, ctx, func() bool { return state(ctx, f, id).State == rivertype.JobStateDiscarded })
 			f.wantUnchanged(row)
 			_, err := f.app.store.Queue.Insert(ctx, tvImportRecoveryArgs{}, nil)
 			f.must(err)
+			f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1})) // recovery
 			waitUntil(t, ctx, func() bool {
 				return f.app.store.Catalog.Download.GetX(ctx, row.ID).Phase == download.PhaseImportBlocked
 			})
@@ -316,7 +317,7 @@ func TestTVImportLastAttemptInRiver(t *testing.T) {
 				id := last(t, f)
 				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 				defer cancel()
-				f.must(f.app.store.Queue.Queues().Add(tvQueue, river.QueueConfig{MaxWorkers: 1}))
+				f.must(f.app.store.Queue.Queues().Add(ioQueue, river.QueueConfig{MaxWorkers: 1}))
 				select {
 				case <-roots.paused:
 				case <-ctx.Done():

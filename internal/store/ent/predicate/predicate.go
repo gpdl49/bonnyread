@@ -45,6 +45,9 @@ type CatalogFileExtra func(*sql.Selector)
 // CatalogFileLink is the predicate function for catalogfilelink builders.
 type CatalogFileLink func(*sql.Selector)
 
+// ConcurrencySlot is the predicate function for concurrencyslot builders.
+type ConcurrencySlot func(*sql.Selector)
+
 // Credential is the predicate function for credential builders.
 type Credential func(*sql.Selector)
 
