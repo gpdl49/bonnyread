@@ -359,6 +359,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.addIndexerWorkers(workers)
 	app.addBacklogWorkers(workers)
 	river.AddWorker(workers, &downloadClientPollWorker{app: app})
+	river.AddWorker(workers, &clientActionWorker{app: app})
 	river.AddWorker(workers, &downloadOrphanWorker{app: app})
 	app.addDefinitionWorkers(workers)
 	app.addMappingWorkers(workers)

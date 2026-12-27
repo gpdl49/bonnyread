@@ -117,6 +117,8 @@ func TestDownloadPolicyNotifyOncePerEpisodeAndStops(t *testing.T) {
 	if stopped := s.waitEvent("policy_stop"); stopped.Reason == nil || *stopped.Reason != "no_seeders" {
 		t.Fatalf("stop event = %+v", stopped)
 	}
+	// The stop reaches the client through its client_action job (DLD-119).
+	waitUntil(t, s.ctx, func() bool { stops, _, _, _ := s.fake.Actions(); return stops >= 1 })
 	if stops, _, _, _ := s.fake.Actions(); stops != 1 {
 		t.Fatalf("client stops = %d", stops)
 	}
@@ -144,6 +146,7 @@ func TestDownloadPolicyRatesTrackerAndRelabel(t *testing.T) {
 	if got := s.waitEvent("policy_relabel"); got.Reason == nil || *got.Reason != "unregistered" {
 		t.Fatalf("relabel event = %+v", got)
 	}
+	waitUntil(t, s.ctx, func() bool { _, _, tags, _ := s.fake.Actions(); return len(tags) > 0 })
 	if _, _, tags, _ := s.fake.Actions(); !slices.Equal(tags, []string{"bonnyread:unregistered"}) {
 		t.Fatalf("tags = %v", tags)
 	}
@@ -167,6 +170,7 @@ func TestDownloadMagnetContentAfterMetadata(t *testing.T) {
 	s.fake.SetFiles([]qbittorrent.File{{Index: 0, Name: "Movie/Movie.mkv", Size: 1 << 30}, {Index: 1, Name: "Movie/Free Movies.lnk", Size: 5}})
 	s.fake.SetState("downloading", 0.1, 600)
 	s.waitEvent(contentAppliedEvent)
+	waitUntil(t, s.ctx, func() bool { _, _, _, skipped := s.fake.Actions(); return len(skipped) > 0 })
 	if _, _, _, skipped := s.fake.Actions(); !slices.Equal(skipped, []int{1}) {
 		t.Fatalf("skipped files = %v", skipped)
 	}
