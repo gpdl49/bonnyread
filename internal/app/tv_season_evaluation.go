@@ -291,8 +291,9 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 			name = strings.TrimSuffix(filepath.Base(file.Path), filepath.Ext(file.Path))
 		}
 		episode := &episodes[slotEpisodes[link.ItemSlotID]]
-		episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(evaluate.File, strconv.FormatInt(file.ID, 10),
-			name, file.CreatedAt, facts.Item{}))
+		incumbent := evaluate.NewIncumbent(evaluate.File, strconv.FormatInt(file.ID, 10), name, file.CreatedAt, facts.Item{})
+		withProbe(ctx, catalog, file, &incumbent)
+		episode.Incumbents = append(episode.Incumbents, incumbent)
 	}
 	return nil
 }

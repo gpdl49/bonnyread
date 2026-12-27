@@ -176,7 +176,9 @@ func movieRenameEntries(ctx context.Context, tx *store.Tx, plan *gen.RenamePlan)
 			if row := journal[fileKey{file.ItemID, file.Path}]; row != nil {
 				name, release = namingDownloadInputs(row)
 			}
-			proposed, _ := renderMovieScheme(scheme, namingMovie(movie, release), name)
+			movieNaming := namingMovie(movie, release)
+			movieNaming.MediaInfo = fileMediaInfo(ctx, tx.Catalog, file.CatalogFile)
+			proposed, _ := renderMovieScheme(scheme, movieNaming, name)
 			setProposed(&entry, proposed)
 		}
 		plan.Entries = append(plan.Entries, entry)
@@ -281,6 +283,7 @@ func tvRenameEntries(ctx context.Context, tx *store.Tx, plan *gen.RenamePlan) er
 				break
 			}
 			tv.File.OriginalReleaseTitle = releases[[2]string{rootID, file.Path}]
+			tv.File.MediaInfo = fileMediaInfo(ctx, tx.Catalog, file.CatalogFile)
 			seasonFolder := slot.SeasonFolder
 			if seasonFolder == nil {
 				seasonFolder = slot.Edges.SlotDefinition.SeasonFolder
