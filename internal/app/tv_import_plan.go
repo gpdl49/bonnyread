@@ -94,7 +94,16 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 	if err != nil {
 		return none, err
 	}
-	slot, err := tx.Catalog.ItemSlot.Query().Where(itemslot.IDEQ(slotID)).
+	return planTVSlot(ctx, tx.Catalog, row, slotID, payload)
+}
+
+// planTVSlot plans the library file of one target slot of a TV Download:
+// the payload must name the slot's episode, and the destination comes from
+// the slot's root and naming scheme. The Download's first target and each
+// attached target are planned the same way (EVL-090).
+func planTVSlot(ctx context.Context, catalog *ent.Client, row *ent.Download, slotID int64, payload placement.Effect) (store.TVImportJournal, error) {
+	var none store.TVImportJournal
+	slot, err := catalog.ItemSlot.Query().Where(itemslot.IDEQ(slotID)).
 		WithItem(func(query *ent.ItemQuery) {
 			query.WithEpisodeInfo(func(info *ent.EpisodeInfoQuery) {
 				info.WithSeason(func(season *ent.EntityQuery) { season.WithParent() })
@@ -113,13 +122,13 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 	}
 	series := info.Edges.Season.Edges.Parent
 
-	identity, err := loadTVPayloadIdentity(ctx, tx.Catalog, series, info)
+	identity, err := loadTVPayloadIdentity(ctx, catalog, series, info)
 	if err != nil {
 		return none, err
 	}
 	if *library.SeriesType == title.SeriesTypeDaily {
 		// The air date must still name exactly this episode (IMP-098).
-		if err := checkTVAirDateUnique(ctx, tx.Catalog, series.ID, info); errors.Is(err, errTVDailyAmbiguous) {
+		if err := checkTVAirDateUnique(ctx, catalog, series.ID, info); errors.Is(err, errTVDailyAmbiguous) {
 			return none, fmt.Errorf("%w: %w", errTVImportMismatch, err)
 		} else if err != nil {
 			return none, err
@@ -141,7 +150,7 @@ func planTVImport(ctx context.Context, tx *store.Tx, payload placement.Effect) (
 		return none, fmt.Errorf("%w: %s", errTVImportRoot, issue)
 	}
 	// The TitleSlot's scheme, else the root's, else the built-in (DOM-044).
-	scheme, err := resolveTVScheme(ctx, tx.Catalog, titleSlot)
+	scheme, err := resolveTVScheme(ctx, catalog, titleSlot)
 	if err != nil {
 		return none, fmt.Errorf("%w: %w", errTVImportName, err)
 	}

@@ -30,6 +30,12 @@ func (DownloadTarget) Fields() []ent.Field {
 		field.String("reason").NotEmpty().Optional().Nillable(),
 		// The library file an imported target produced (DLD-047).
 		field.Int64("media_file_id").Optional().Nillable(),
+		// The import journal of a target other than the Download's first
+		// (EVL-090): its slot's root and the library path planned for it
+		// before any placement. The first target's journal is on the
+		// Download. Not a foreign key, like downloads.root_folder_id.
+		field.String("root_folder_id").NotEmpty().Optional().Nillable(),
+		field.String("library_path").NotEmpty().Optional().Nillable(),
 		field.Time("created_at").Default(domainNow).Immutable(),
 	}
 }

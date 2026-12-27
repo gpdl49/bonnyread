@@ -537,6 +537,11 @@ func (work attempt) importFile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Each attached target gets its own file (EVL-090).
+	placed, err := work.placeMovieTargets(ctx, row, item, root.ID, reserve)
+	if err != nil {
+		return err
+	}
 	return work.complete(ctx, func(tx *store.Tx) error {
 		fileID, err := writeImportedFile(ctx, tx, root.ID, movieID, row.LibraryPath, row.SizeBytes, fileTransfer(transfer))
 		if err != nil {
@@ -549,6 +554,9 @@ func (work attempt) importFile(ctx context.Context) error {
 			return err
 		}
 		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {
+			return err
+		}
+		if err := recordMovieTargets(ctx, tx, row, movieID, placed); err != nil {
 			return err
 		}
 		if err := tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseImported, "library_file_recorded"); err != nil {
@@ -719,23 +727,18 @@ func writeMovieFile(ctx context.Context, tx *store.Tx, movieID int64, input stor
 	return existing.ID, nil
 }
 
-// importMovieTargets marks every pending target of a movie Download imported
-// into the one library file (DLD-047). A Download from before targets has
-// none and is left as it is.
+// importMovieTargets marks the Download's first target imported into its
+// library file (DLD-047); each other target has its own file (EVL-090). A
+// Download from before targets has none and is left as it is.
 func importMovieTargets(ctx context.Context, tx *store.Tx, downloadID string, fileID int64) error {
-	slots, err := store.DownloadItemSlotIDs(ctx, tx.Catalog, downloadID)
+	slot, err := store.DownloadItemSlot(ctx, tx.Catalog, downloadID)
 	if errors.Is(err, store.ErrDownloadTargetsMissing) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	for _, slot := range slots {
-		if err := tx.ImportDownloadTarget(ctx, downloadID, slot, fileID); err != nil {
-			return err
-		}
-	}
-	return nil
+	return tx.ImportDownloadTarget(ctx, downloadID, slot, fileID)
 }
 
 func publishFiles(ctx context.Context, tx *store.Tx, id int64) error {

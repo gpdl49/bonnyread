@@ -736,7 +736,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: EVL-091 (D20; ACQ-133).
 - Used by: 04-evaluation.md.
-- Status (2026-12-27): implemented with this default. Automatic and interactive TV episode grabs (`AttachTVGrab`) and movie grabs (`startGrab`) attach the slot as a pending target of a Download of the same release for the same Title while it is `submitting`, `downloading` or `extracting`; the slot must be free, no submit job is enqueued, and a `target_attached` change and a Grabbed notification are published. Import of the attached target is EVL-090. Code: `internal/store/downloads.go`, `internal/store/tv_acquisition.go`, `internal/app/tv_autograb.go`, `internal/app/commands.go`.
+- Status (2026-12-27): implemented with this default. Automatic and interactive TV episode grabs (`AttachTVGrab`) and movie grabs (`startGrab`) attach the slot as a pending target of a Download of the same release for the same Title while it is `submitting`, `downloading` or `extracting`; the slot must be free, no submit job is enqueued, and a `target_attached` change and a Grabbed notification are published. Import places a file for the attached target too (EVL-090, `internal/app/import_targets.go`). Code: `internal/store/downloads.go`, `internal/store/tv_acquisition.go`, `internal/app/tv_autograb.go`, `internal/app/commands.go`.
 
 **OPN-117** (MUST) Snapshot staleness bound. Each evaluating node compares its snapshot generations with the database at most every 5 s and reloads what is behind, in addition to event-driven updates.
 - Question: is 5 s the right bound?

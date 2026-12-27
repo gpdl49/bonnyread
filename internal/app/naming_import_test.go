@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
 type retryMoviePlacement struct {
@@ -44,7 +46,8 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 		payload     = "synthetic incoming movie"
 		incumbent   = "synthetic incumbent"
 	)
-	for _, scenario := range []string{"import", "retry", "filesystem conflict", "catalog conflict", "conflict failed by policy"} {
+	for _, scenario := range []string{"import", "retry", "filesystem conflict", "catalog conflict", "conflict failed by policy",
+		"attached target", "attached target collides"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
@@ -95,6 +98,21 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			// An attached target of another slot is placed under its own
+			// root, or refused when it renders the first target's path
+			// (EVL-090).
+			var second gen.RootFolderResource
+			uhdRoot := ""
+			if scenario == "attached target" {
+				secondDir := filepath.Join(root, "uhd")
+				if err := os.Mkdir(secondDir, 0755); err != nil {
+					t.Fatal(err)
+				}
+				if second, err = app.CreateRootFolder(ctx, gen.RootFolderCreateInput{Path: secondDir, Kind: gen.RootFolderCreateMovie}); err != nil {
+					t.Fatal(err)
+				}
+				uhdRoot = second.Id
+			}
 			if scenario == "retry" {
 				app.files = &retryMoviePlacement{mediaRoots: app.files, beforeFirstCommit: func(ctx context.Context) error {
 					_, err := app.store.Catalog.Item.Update().Where(item.KindEQ(item.KindMovie)).SetTitle("Renamed Movie").
@@ -120,6 +138,21 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 				}
 				if err := targetMovie(ctx, tx, marker, movie); err != nil {
 					return err
+				}
+				if strings.HasPrefix(scenario, "attached target") {
+					placed := tx.Catalog.TitleSlot.GetX(ctx, tx.Catalog.ItemSlot.GetX(ctx, movie.ItemSlotID).TitleSlotID)
+					if uhdRoot == "" {
+						uhdRoot = placed.RootFolderID
+					}
+					tx.Catalog.SlotDefinition.Create().SetID("movie-uhd").SetName("UHD").SetMediaKind(slotdefinition.MediaKindMovie).
+						SetQualityFamily(slotdefinition.QualityFamilyVideo).SetScoreDomain("movie").SetDiscriminator("UHD").ExecX(ctx)
+					uhd := tx.Catalog.TitleSlot.Create().SetTitleID(placed.TitleID).SetSlotDefinitionID("movie-uhd").
+						SetRootFolderID(uhdRoot).SetPath(placed.Path).SetQualityProfileID(placed.QualityProfileID).SaveX(ctx)
+					extra := tx.Catalog.ItemSlot.Create().SetItemID(movie.ID).SetTitleSlotID(uhd.ID).SetSlotDefinitionID("movie-uhd").
+						SetMonitored(true).SaveX(ctx)
+					if _, err := tx.AddDownloadTargets(ctx, marker, extra.ID); err != nil {
+						return err
+					}
 				}
 				_, err = app.enqueue(ctx, tx, workArgs{Action: "observe", ItemID: movie.ID, Target: marker, Owner: config.OwnerName}, 0)
 				return err
@@ -168,6 +201,36 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 				}
 				if content, err := os.ReadFile(existing); err != nil || string(content) != payload {
 					t.Fatalf("library file after Clean = %q, %v", content, err)
+				}
+			case "attached target", "attached target collides":
+				targets := app.store.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(marker)).
+					Order(downloadtarget.ByID()).AllX(ctx)
+				if journal.Phase != download.PhaseImported || len(targets) != 2 || targets[0].Outcome != downloadtarget.OutcomeImported ||
+					readErr != nil || string(content) != payload {
+					t.Fatalf("attached target: %s, targets %v, content %q, error %v", journal.Phase, targets, content, readErr)
+				}
+				extra := targets[1]
+				if scenario == "attached target collides" {
+					if len(files) != 1 || extra.Outcome != downloadtarget.OutcomeRejected || extra.Reason == nil || *extra.Reason != "DestinationOccupied" {
+						t.Fatalf("colliding target: files %v, target %v", files, extra)
+					}
+					break
+				}
+				if len(files) != 2 || extra.Outcome != downloadtarget.OutcomeImported || extra.RootFolderID == nil || *extra.RootFolderID != second.Id ||
+					extra.LibraryPath == nil || *extra.LibraryPath != destination {
+					t.Fatalf("attached target: files %v, target %v", files, extra)
+				}
+				if content, err := os.ReadFile(filepath.Join(second.Path, destination)); err != nil || string(content) != payload {
+					t.Fatalf("attached target's file = %q, %v", content, err)
+				}
+				// The retained copy survives Clean of the first target's
+				// source.
+				waitUntil(t, ctx, func() bool {
+					_, err := os.Stat(filepath.Join(storage, "CON (1900).exe.MKV"))
+					return errors.Is(err, os.ErrNotExist)
+				})
+				if content, err := os.ReadFile(filepath.Join(second.Path, destination)); err != nil || string(content) != payload {
+					t.Fatalf("attached target's file after Clean = %q, %v", content, err)
 				}
 			case "filesystem conflict":
 				if journal.Detail != "library_path_conflict" || len(files) != 0 || readErr != nil || string(content) != incumbent {

@@ -29789,6 +29789,8 @@ type DownloadTargetMutation struct {
 	id                     *int64
 	outcome                *downloadtarget.Outcome
 	reason                 *string
+	root_folder_id         *string
+	library_path           *string
 	created_at             *time.Time
 	clearedFields          map[string]struct{}
 	download               *string
@@ -30188,6 +30190,104 @@ func (m *DownloadTargetMutation) ResetMediaFileID() {
 	delete(m.clearedFields, downloadtarget.FieldMediaFileID)
 }
 
+// SetRootFolderID sets the "root_folder_id" field.
+func (m *DownloadTargetMutation) SetRootFolderID(s string) {
+	m.root_folder_id = &s
+}
+
+// RootFolderID returns the value of the "root_folder_id" field in the mutation.
+func (m *DownloadTargetMutation) RootFolderID() (r string, exists bool) {
+	v := m.root_folder_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootFolderID returns the old "root_folder_id" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldRootFolderID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootFolderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootFolderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootFolderID: %w", err)
+	}
+	return oldValue.RootFolderID, nil
+}
+
+// ClearRootFolderID clears the value of the "root_folder_id" field.
+func (m *DownloadTargetMutation) ClearRootFolderID() {
+	m.root_folder_id = nil
+	m.clearedFields[downloadtarget.FieldRootFolderID] = struct{}{}
+}
+
+// RootFolderIDCleared returns if the "root_folder_id" field was cleared in this mutation.
+func (m *DownloadTargetMutation) RootFolderIDCleared() bool {
+	_, ok := m.clearedFields[downloadtarget.FieldRootFolderID]
+	return ok
+}
+
+// ResetRootFolderID resets all changes to the "root_folder_id" field.
+func (m *DownloadTargetMutation) ResetRootFolderID() {
+	m.root_folder_id = nil
+	delete(m.clearedFields, downloadtarget.FieldRootFolderID)
+}
+
+// SetLibraryPath sets the "library_path" field.
+func (m *DownloadTargetMutation) SetLibraryPath(s string) {
+	m.library_path = &s
+}
+
+// LibraryPath returns the value of the "library_path" field in the mutation.
+func (m *DownloadTargetMutation) LibraryPath() (r string, exists bool) {
+	v := m.library_path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLibraryPath returns the old "library_path" field's value of the DownloadTarget entity.
+// If the DownloadTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadTargetMutation) OldLibraryPath(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLibraryPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLibraryPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLibraryPath: %w", err)
+	}
+	return oldValue.LibraryPath, nil
+}
+
+// ClearLibraryPath clears the value of the "library_path" field.
+func (m *DownloadTargetMutation) ClearLibraryPath() {
+	m.library_path = nil
+	m.clearedFields[downloadtarget.FieldLibraryPath] = struct{}{}
+}
+
+// LibraryPathCleared returns if the "library_path" field was cleared in this mutation.
+func (m *DownloadTargetMutation) LibraryPathCleared() bool {
+	_, ok := m.clearedFields[downloadtarget.FieldLibraryPath]
+	return ok
+}
+
+// ResetLibraryPath resets all changes to the "library_path" field.
+func (m *DownloadTargetMutation) ResetLibraryPath() {
+	m.library_path = nil
+	delete(m.clearedFields, downloadtarget.FieldLibraryPath)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *DownloadTargetMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -30393,7 +30493,7 @@ func (m *DownloadTargetMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadTargetMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 10)
 	if m.download != nil {
 		fields = append(fields, downloadtarget.FieldDownloadID)
 	}
@@ -30414,6 +30514,12 @@ func (m *DownloadTargetMutation) Fields() []string {
 	}
 	if m.media_file != nil {
 		fields = append(fields, downloadtarget.FieldMediaFileID)
+	}
+	if m.root_folder_id != nil {
+		fields = append(fields, downloadtarget.FieldRootFolderID)
+	}
+	if m.library_path != nil {
+		fields = append(fields, downloadtarget.FieldLibraryPath)
 	}
 	if m.created_at != nil {
 		fields = append(fields, downloadtarget.FieldCreatedAt)
@@ -30440,6 +30546,10 @@ func (m *DownloadTargetMutation) Field(name string) (ent.Value, bool) {
 		return m.Reason()
 	case downloadtarget.FieldMediaFileID:
 		return m.MediaFileID()
+	case downloadtarget.FieldRootFolderID:
+		return m.RootFolderID()
+	case downloadtarget.FieldLibraryPath:
+		return m.LibraryPath()
 	case downloadtarget.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -30465,6 +30575,10 @@ func (m *DownloadTargetMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldReason(ctx)
 	case downloadtarget.FieldMediaFileID:
 		return m.OldMediaFileID(ctx)
+	case downloadtarget.FieldRootFolderID:
+		return m.OldRootFolderID(ctx)
+	case downloadtarget.FieldLibraryPath:
+		return m.OldLibraryPath(ctx)
 	case downloadtarget.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -30525,6 +30639,20 @@ func (m *DownloadTargetMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetMediaFileID(v)
 		return nil
+	case downloadtarget.FieldRootFolderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootFolderID(v)
+		return nil
+	case downloadtarget.FieldLibraryPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLibraryPath(v)
+		return nil
 	case downloadtarget.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -30571,6 +30699,12 @@ func (m *DownloadTargetMutation) ClearedFields() []string {
 	if m.FieldCleared(downloadtarget.FieldMediaFileID) {
 		fields = append(fields, downloadtarget.FieldMediaFileID)
 	}
+	if m.FieldCleared(downloadtarget.FieldRootFolderID) {
+		fields = append(fields, downloadtarget.FieldRootFolderID)
+	}
+	if m.FieldCleared(downloadtarget.FieldLibraryPath) {
+		fields = append(fields, downloadtarget.FieldLibraryPath)
+	}
 	return fields
 }
 
@@ -30590,6 +30724,12 @@ func (m *DownloadTargetMutation) ClearField(name string) error {
 		return nil
 	case downloadtarget.FieldMediaFileID:
 		m.ClearMediaFileID()
+		return nil
+	case downloadtarget.FieldRootFolderID:
+		m.ClearRootFolderID()
+		return nil
+	case downloadtarget.FieldLibraryPath:
+		m.ClearLibraryPath()
 		return nil
 	}
 	return fmt.Errorf("unknown DownloadTarget nullable field %s", name)
@@ -30619,6 +30759,12 @@ func (m *DownloadTargetMutation) ResetField(name string) error {
 		return nil
 	case downloadtarget.FieldMediaFileID:
 		m.ResetMediaFileID()
+		return nil
+	case downloadtarget.FieldRootFolderID:
+		m.ResetRootFolderID()
+		return nil
+	case downloadtarget.FieldLibraryPath:
+		m.ResetLibraryPath()
 		return nil
 	case downloadtarget.FieldCreatedAt:
 		m.ResetCreatedAt()

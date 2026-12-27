@@ -1011,6 +1011,8 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "outcome", Type: field.TypeEnum, Enums: []string{"pending", "imported", "not_wanted", "rejected", "skipped", "superseded"}, Default: "pending"},
 		{Name: "reason", Type: field.TypeString, Nullable: true},
+		{Name: "root_folder_id", Type: field.TypeString, Nullable: true},
+		{Name: "library_path", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "download_id", Type: field.TypeString},
 		{Name: "item_id", Type: field.TypeInt64},
@@ -1026,31 +1028,31 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "download_targets_downloads_targets",
-				Columns:    []*schema.Column{DownloadTargetsColumns[4]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[6]},
 				RefColumns: []*schema.Column{DownloadsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "download_targets_items_item",
-				Columns:    []*schema.Column{DownloadTargetsColumns[5]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[7]},
 				RefColumns: []*schema.Column{ItemsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "download_targets_slot_definitions_slot_definition",
-				Columns:    []*schema.Column{DownloadTargetsColumns[6]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[8]},
 				RefColumns: []*schema.Column{SlotDefinitionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "download_targets_item_slots_item_slot",
-				Columns:    []*schema.Column{DownloadTargetsColumns[7]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[9]},
 				RefColumns: []*schema.Column{ItemSlotsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "download_targets_catalog_files_media_file",
-				Columns:    []*schema.Column{DownloadTargetsColumns[8]},
+				Columns:    []*schema.Column{DownloadTargetsColumns[10]},
 				RefColumns: []*schema.Column{CatalogFilesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1059,22 +1061,22 @@ var (
 			{
 				Name:    "downloadtarget_download_id_item_id_slot_definition_id",
 				Unique:  true,
-				Columns: []*schema.Column{DownloadTargetsColumns[4], DownloadTargetsColumns[5], DownloadTargetsColumns[6]},
+				Columns: []*schema.Column{DownloadTargetsColumns[6], DownloadTargetsColumns[7], DownloadTargetsColumns[8]},
 			},
 			{
 				Name:    "downloadtarget_item_id_slot_definition_id_outcome",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadTargetsColumns[5], DownloadTargetsColumns[6], DownloadTargetsColumns[1]},
+				Columns: []*schema.Column{DownloadTargetsColumns[7], DownloadTargetsColumns[8], DownloadTargetsColumns[1]},
 			},
 			{
 				Name:    "downloadtarget_item_slot_id_outcome",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadTargetsColumns[7], DownloadTargetsColumns[1]},
+				Columns: []*schema.Column{DownloadTargetsColumns[9], DownloadTargetsColumns[1]},
 			},
 			{
 				Name:    "downloadtarget_media_file_id",
 				Unique:  false,
-				Columns: []*schema.Column{DownloadTargetsColumns[8]},
+				Columns: []*schema.Column{DownloadTargetsColumns[10]},
 			},
 		},
 	}

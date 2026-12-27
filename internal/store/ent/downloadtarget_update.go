@@ -82,6 +82,46 @@ func (_u *DownloadTargetUpdate) ClearMediaFileID() *DownloadTargetUpdate {
 	return _u
 }
 
+// SetRootFolderID sets the "root_folder_id" field.
+func (_u *DownloadTargetUpdate) SetRootFolderID(v string) *DownloadTargetUpdate {
+	_u.mutation.SetRootFolderID(v)
+	return _u
+}
+
+// SetNillableRootFolderID sets the "root_folder_id" field if the given value is not nil.
+func (_u *DownloadTargetUpdate) SetNillableRootFolderID(v *string) *DownloadTargetUpdate {
+	if v != nil {
+		_u.SetRootFolderID(*v)
+	}
+	return _u
+}
+
+// ClearRootFolderID clears the value of the "root_folder_id" field.
+func (_u *DownloadTargetUpdate) ClearRootFolderID() *DownloadTargetUpdate {
+	_u.mutation.ClearRootFolderID()
+	return _u
+}
+
+// SetLibraryPath sets the "library_path" field.
+func (_u *DownloadTargetUpdate) SetLibraryPath(v string) *DownloadTargetUpdate {
+	_u.mutation.SetLibraryPath(v)
+	return _u
+}
+
+// SetNillableLibraryPath sets the "library_path" field if the given value is not nil.
+func (_u *DownloadTargetUpdate) SetNillableLibraryPath(v *string) *DownloadTargetUpdate {
+	if v != nil {
+		_u.SetLibraryPath(*v)
+	}
+	return _u
+}
+
+// ClearLibraryPath clears the value of the "library_path" field.
+func (_u *DownloadTargetUpdate) ClearLibraryPath() *DownloadTargetUpdate {
+	_u.mutation.ClearLibraryPath()
+	return _u
+}
+
 // SetMediaFile sets the "media_file" edge to the CatalogFile entity.
 func (_u *DownloadTargetUpdate) SetMediaFile(v *CatalogFile) *DownloadTargetUpdate {
 	return _u.SetMediaFileID(v.ID)
@@ -137,6 +177,16 @@ func (_u *DownloadTargetUpdate) check() error {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.reason": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.RootFolderID(); ok {
+		if err := downloadtarget.RootFolderIDValidator(v); err != nil {
+			return &ValidationError{Name: "root_folder_id", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.root_folder_id": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.LibraryPath(); ok {
+		if err := downloadtarget.LibraryPathValidator(v); err != nil {
+			return &ValidationError{Name: "library_path", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.library_path": %w`, err)}
+		}
+	}
 	if _u.mutation.DownloadCleared() && len(_u.mutation.DownloadIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "DownloadTarget.download"`)
 	}
@@ -172,6 +222,18 @@ func (_u *DownloadTargetUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if _u.mutation.ReasonCleared() {
 		_spec.ClearField(downloadtarget.FieldReason, field.TypeString)
+	}
+	if value, ok := _u.mutation.RootFolderID(); ok {
+		_spec.SetField(downloadtarget.FieldRootFolderID, field.TypeString, value)
+	}
+	if _u.mutation.RootFolderIDCleared() {
+		_spec.ClearField(downloadtarget.FieldRootFolderID, field.TypeString)
+	}
+	if value, ok := _u.mutation.LibraryPath(); ok {
+		_spec.SetField(downloadtarget.FieldLibraryPath, field.TypeString, value)
+	}
+	if _u.mutation.LibraryPathCleared() {
+		_spec.ClearField(downloadtarget.FieldLibraryPath, field.TypeString)
 	}
 	if _u.mutation.MediaFileCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -276,6 +338,46 @@ func (_u *DownloadTargetUpdateOne) ClearMediaFileID() *DownloadTargetUpdateOne {
 	return _u
 }
 
+// SetRootFolderID sets the "root_folder_id" field.
+func (_u *DownloadTargetUpdateOne) SetRootFolderID(v string) *DownloadTargetUpdateOne {
+	_u.mutation.SetRootFolderID(v)
+	return _u
+}
+
+// SetNillableRootFolderID sets the "root_folder_id" field if the given value is not nil.
+func (_u *DownloadTargetUpdateOne) SetNillableRootFolderID(v *string) *DownloadTargetUpdateOne {
+	if v != nil {
+		_u.SetRootFolderID(*v)
+	}
+	return _u
+}
+
+// ClearRootFolderID clears the value of the "root_folder_id" field.
+func (_u *DownloadTargetUpdateOne) ClearRootFolderID() *DownloadTargetUpdateOne {
+	_u.mutation.ClearRootFolderID()
+	return _u
+}
+
+// SetLibraryPath sets the "library_path" field.
+func (_u *DownloadTargetUpdateOne) SetLibraryPath(v string) *DownloadTargetUpdateOne {
+	_u.mutation.SetLibraryPath(v)
+	return _u
+}
+
+// SetNillableLibraryPath sets the "library_path" field if the given value is not nil.
+func (_u *DownloadTargetUpdateOne) SetNillableLibraryPath(v *string) *DownloadTargetUpdateOne {
+	if v != nil {
+		_u.SetLibraryPath(*v)
+	}
+	return _u
+}
+
+// ClearLibraryPath clears the value of the "library_path" field.
+func (_u *DownloadTargetUpdateOne) ClearLibraryPath() *DownloadTargetUpdateOne {
+	_u.mutation.ClearLibraryPath()
+	return _u
+}
+
 // SetMediaFile sets the "media_file" edge to the CatalogFile entity.
 func (_u *DownloadTargetUpdateOne) SetMediaFile(v *CatalogFile) *DownloadTargetUpdateOne {
 	return _u.SetMediaFileID(v.ID)
@@ -344,6 +446,16 @@ func (_u *DownloadTargetUpdateOne) check() error {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.reason": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.RootFolderID(); ok {
+		if err := downloadtarget.RootFolderIDValidator(v); err != nil {
+			return &ValidationError{Name: "root_folder_id", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.root_folder_id": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.LibraryPath(); ok {
+		if err := downloadtarget.LibraryPathValidator(v); err != nil {
+			return &ValidationError{Name: "library_path", err: fmt.Errorf(`ent: validator failed for field "DownloadTarget.library_path": %w`, err)}
+		}
+	}
 	if _u.mutation.DownloadCleared() && len(_u.mutation.DownloadIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "DownloadTarget.download"`)
 	}
@@ -396,6 +508,18 @@ func (_u *DownloadTargetUpdateOne) sqlSave(ctx context.Context) (_node *Download
 	}
 	if _u.mutation.ReasonCleared() {
 		_spec.ClearField(downloadtarget.FieldReason, field.TypeString)
+	}
+	if value, ok := _u.mutation.RootFolderID(); ok {
+		_spec.SetField(downloadtarget.FieldRootFolderID, field.TypeString, value)
+	}
+	if _u.mutation.RootFolderIDCleared() {
+		_spec.ClearField(downloadtarget.FieldRootFolderID, field.TypeString)
+	}
+	if value, ok := _u.mutation.LibraryPath(); ok {
+		_spec.SetField(downloadtarget.FieldLibraryPath, field.TypeString, value)
+	}
+	if _u.mutation.LibraryPathCleared() {
+		_spec.ClearField(downloadtarget.FieldLibraryPath, field.TypeString)
 	}
 	if _u.mutation.MediaFileCleared() {
 		edge := &sqlgraph.EdgeSpec{

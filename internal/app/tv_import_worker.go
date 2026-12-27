@@ -101,6 +101,11 @@ func (work attempt) importTV(ctx context.Context) error {
 		// Once River discards the job, tvImportRecoveryWorker blocks the row.
 		return err
 	}
+	// Each attached target gets its own file (EVL-090).
+	placed, err := work.placeTVTargets(ctx, row, adoption, reserve)
+	if err != nil {
+		return err
+	}
 	// Probe the published file outside the catalog transaction. If the
 	// process stops here, replay verifies placement and repeats discovery.
 	var subtitles catalogSubtitleObservation
@@ -119,6 +124,9 @@ func (work attempt) importTV(ctx context.Context) error {
 			return work.applyTVRefusal(ctx, tx, row, detail, l)
 		}
 		if err != nil {
+			return err
+		}
+		if err := work.recordTVTargets(ctx, tx, row, updated, placed); err != nil {
 			return err
 		}
 		if dir != nil {
