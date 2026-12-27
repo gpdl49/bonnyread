@@ -215,7 +215,12 @@ func (a TorrentAdapter) Add(ctx context.Context, req AddRequest) (ClientRef, err
 
 func (a TorrentAdapter) List(ctx context.Context, scope ListScope) (Snapshot, error) {
 	ref := scope.Ref
-	torrents, err := a.Transport.List(ctx, a.Category, string(ref))
+	category := a.Category
+	if scope.Kind == ScopeAll {
+		// Every item the client reports, whatever its category (DLD-106).
+		category = ""
+	}
+	torrents, err := a.Transport.List(ctx, category, string(ref))
 	if err != nil {
 		return Snapshot{}, err
 	}

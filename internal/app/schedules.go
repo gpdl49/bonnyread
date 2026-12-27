@@ -70,6 +70,7 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 		{Name: searchQueueDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
 		{Name: metadataRefreshPlanArgs{}.Kind(), Priority: schedule.PriorityBackground},
+		{Name: downloadOrphanArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
 	} {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
@@ -115,6 +116,7 @@ func (app *App) systemSchedules() []schedule.Def {
 		definitionsFollowSchedule,
 		mappingsFollowSchedule,
 		metadataRefreshSchedule,
+		interval("system:downloads.orphans", downloadOrphanArgs{}.Kind(), nil, downloadOrphanInterval, false),
 	}
 	// Seeding the default profile databases is idempotent; the daily run
 	// only matters when a first boot's seed failed (PRF-014).

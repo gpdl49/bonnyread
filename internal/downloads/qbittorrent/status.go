@@ -87,8 +87,13 @@ func (t Torrent) Status() Status {
 	return Pending
 }
 
+// List returns the torrents of category, or every torrent when it is empty.
 func (c *Client) List(ctx context.Context, category, hash string) ([]Torrent, error) {
-	query := url.Values{"category": {category}}
+	query := url.Values{}
+	// qBittorrent reads a present but empty category as "uncategorised".
+	if category != "" {
+		query.Set("category", category)
+	}
 	if hash != "" {
 		if !hashPattern.MatchString(hash) {
 			return nil, ErrConfig
