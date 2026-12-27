@@ -94,6 +94,8 @@ This file specifies who can use a bonnyread server and what they may do. It cove
 
 **IAM-038** (MUST) Logout ends the local session and, when the provider advertises `end_session_endpoint`, performs RP-initiated logout. OIDC back-channel logout is not supported in v1. [OPN-024]
 
+_Status (2026-12-27), IAM-038:_ implemented. An OIDC session records the identity that issued it. `POST /api/v1/auth/logout` deletes the session as before. When the issuing provider's discovery document advertises `end_session_endpoint`, the response is 200 with `endSessionUrl`: that endpoint with `client_id` and `post_logout_redirect_uri` set to the public origin. Admins register that redirect URI with the provider. No `id_token_hint` is sent, because ID tokens are not stored. Without that endpoint, or for other sessions, the response stays 204. Local logout never waits on the provider: a discovery failure gives 204. The web client opens the URL after clearing local state. `TestOIDCLogout` (SQLite and PostgreSQL) runs against the fixture provider. Not checked against a live provider.
+
 **IAM-039** (MUST) "Disable local login" hides password sign-in for all users. Break-glass remains: an Owner can always sign in with a password over a loopback connection that carries no forwarding headers, and the CLI can mint a one-time login link (API-094).
 
 ### Media-server sign-in (Plex, Jellyfin, Emby)

@@ -498,7 +498,9 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *auditLog, row
 		// Keep the removals of an existing user and refuse the login (IAM-035).
 		return oidcOutcome{user: u, denial: "no_role"}, nil
 	}
-	session, err := startSession(ctx, client, log, u, "oidc")
+	// The session records its identity so logout can end the provider
+	// session too (IAM-038).
+	session, err := startIdentitySession(ctx, client, log, u, ident.ID, map[string]any{"method": "oidc"})
 	if err != nil {
 		return oidcOutcome{}, err
 	}
@@ -1239,4 +1241,32 @@ func (check oidcHealthCheck) Run(ctx context.Context) ([]health.Issue, error) {
 		}
 	}
 	return issues, nil
+}
+
+// EndSessionURL is the provider's RP-initiated logout URL for the OIDC session
+// with this cookie value, or "" when the session was not issued by OIDC or the
+// provider advertises no end_session_endpoint (IAM-038). It is best-effort:
+// local logout never waits on it.
+func (app *App) EndSessionURL(ctx context.Context, token string) string {
+	if len(token) != 43 {
+		return ""
+	}
+	row, err := app.store.Catalog.Session.Get(ctx, tokenHash(token))
+	if err != nil || row.IdentityID == "" {
+		return ""
+	}
+	ident, err := app.store.Catalog.Identity.Get(ctx, row.IdentityID)
+	if err != nil || ident.OidcProviderID == "" {
+		return ""
+	}
+	providerRow, err := app.store.Catalog.OIDCProvider.Get(ctx, ident.OidcProviderID)
+	if err != nil {
+		return ""
+	}
+	provider, err := app.oidcClient(providerRow)
+	if err != nil {
+		slog.WarnContext(ctx, "OIDC logout skipped", "provider", providerRow.Slug, "error", err)
+		return ""
+	}
+	return provider.EndSessionURL(ctx, app.localHTTPURL+"/")
 }

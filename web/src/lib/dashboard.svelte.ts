@@ -1,4 +1,4 @@
-import { APIError, createAPI, describe, read, readPages, request, unreachable, type Schema } from './api';
+import { APIError, createAPI, describe, followProviderLogout, read, readPages, request, unreachable, type Schema } from './api';
 import { connectivity } from './connectivity.svelte';
 import { loadSnapshot, saveSnapshot, snapshotsSupported } from './snapshot';
 import { HealthPanel, healthEventTypes } from './health/health.svelte';
@@ -162,8 +162,9 @@ export class Dashboard {
     this.notice = '';
     // Close the live stream first so no event arrives for a session being ended.
     this.stopUpdates();
+    let ended: { endSessionUrl?: string } | undefined;
     try {
-      await request(this.api.POST('/api/v1/auth/logout'));
+      ended = await request(this.api.POST('/api/v1/auth/logout'));
     } catch (error) {
       // 401: the session had already ended, so the outcome is the same.
       if (!(error instanceof APIError && error.status === 401)) {
@@ -177,6 +178,7 @@ export class Dashboard {
     this.forget();
     this.clearSession();
     this.notice = 'You signed out.';
+    if (followProviderLogout(ended)) return;
   }
 
   async findMovies(title: string) {

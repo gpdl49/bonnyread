@@ -77,3 +77,14 @@ export async function readPages<T>(
 export function describe(error: unknown) {
   return error instanceof Error ? error.message : 'The request could not be completed.';
 }
+
+/**
+ * Opens the OIDC provider's end-session URL that a logout returned, so the
+ * provider session ends too (IAM-038). Returns whether it navigated away.
+ */
+export function followProviderLogout(result: { endSessionUrl?: string } | undefined): boolean {
+  const url = result?.endSessionUrl;
+  if (!url || !/^https?:\/\//i.test(url)) return false;
+  window.location.assign(url);
+  return true;
+}

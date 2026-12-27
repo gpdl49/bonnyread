@@ -146,7 +146,7 @@ export interface paths {
         put?: never;
         /**
          * Sign out of the current browser session
-         * @description Revokes the session that authenticated the request and clears its cookie. Other sessions stay valid. Repeating the request with the revoked cookie returns 401 `unauthenticated`; the server state does not change. The same-origin check for unsafe cookie requests applies.
+         * @description Revokes the session that authenticated the request and clears its cookie. Other sessions stay valid. Repeating the request with the revoked cookie returns 401 `unauthenticated`; the server state does not change. The same-origin check for unsafe cookie requests applies. When the session was issued by an OIDC provider that advertises an `end_session_endpoint`, the response is 200 with the provider logout URL, which the client opens to end the provider session too (RP-initiated logout, IAM-038). Back-channel logout is not supported.
          */
         post: operations["logout"];
         delete?: never;
@@ -5384,6 +5384,13 @@ export interface components {
             codeVerifier: string;
             device: components["schemas"]["PairingDevice"];
         };
+        LogoutResult: {
+            /**
+             * Format: uri
+             * @description The OIDC provider's end-session URL with `client_id` and `post_logout_redirect_uri` (the public origin). Register that redirect URI with the provider.
+             */
+            endSessionUrl: string;
+        };
         LoginStep: {
             /** @enum {string} */
             step: "totp" | "enrol-totp" | "device";
@@ -10150,6 +10157,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Signed out locally. Expires the session cookie; open `endSessionUrl` to sign out of the OIDC provider. */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutResult"];
+                };
+            };
             /** @description Signed out. Expires the session cookie with its original attributes. */
             204: {
                 headers: {

@@ -27,6 +27,9 @@ type OIDCStart struct {
 
 // OIDCBackend serves OIDC sign-in and provider administration (IAM-030–038).
 type OIDCBackend interface {
+	// EndSessionURL returns the RP-initiated logout URL for the session with
+	// this cookie value, or "" when there is none (IAM-038).
+	EndSessionURL(ctx context.Context, token string) string
 	StartOIDC(ctx context.Context, slug string) (OIDCStart, error)
 	// CompleteOIDC validates the callback against the state cookie and signs
 	// the user in. Refusals are problems with codes no_role,

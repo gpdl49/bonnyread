@@ -354,11 +354,20 @@ func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.Log
 	if info.token == "" || info.principal.CredentialKind != CredentialSession {
 		return nil, &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session is required."}
 	}
+	// Read the provider logout URL first: Logout deletes the session row.
+	endSession := ""
+	if backend, ok := s.backend.(OIDCBackend); ok {
+		endSession = backend.EndSessionURL(ctx, info.token)
+	}
 	if err := s.backend.Logout(ctx, info.token); err != nil {
 		return nil, err
 	}
 	s.streams.revoke(info.token)
 	value := s.expiredSessionCookie(ctx)
+	if endSession != "" {
+		return gen.Logout200JSONResponse{Body: gen.LogoutResult{EndSessionUrl: endSession},
+			Headers: gen.Logout200ResponseHeaders{SetCookie: &value}}, nil
+	}
 	return gen.Logout204Response{Headers: gen.Logout204ResponseHeaders{SetCookie: &value}}, nil
 }
 
