@@ -256,6 +256,31 @@ func (store *Store) Claim(ctx context.Context, subject string, attempt *rivertyp
 	return claim, err
 }
 
+// SubjectBusy reports whether another job's attempt that River still runs
+// holds subject's fence. Claim takes the fence from any holder, which fences
+// a late or rescued worker (PLT-040); a caller that must not preempt a live
+// holder checks this first and waits.
+func (store *Store) SubjectBusy(ctx context.Context, subject string, attempt *rivertype.JobRow) (bool, error) {
+	prior, err := store.Catalog.Subject.Get(ctx, subject)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if prior.JobID == attempt.ID {
+		return false, nil
+	}
+	holder, err := store.Queue.JobGet(ctx, prior.JobID)
+	if errors.Is(err, rivertype.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return holder.State == rivertype.JobStateRunning && holder.Attempt == prior.Attempt, nil
+}
+
 func (store *Store) CheckFence(ctx context.Context, tx *Tx, claim Fence, attempt *rivertype.JobRow) error {
 	if err := store.CheckAttempt(ctx, tx, attempt); err != nil {
 		return err
