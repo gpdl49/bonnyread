@@ -4671,6 +4671,34 @@ paths:
           description: Deleted quality profile.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/profiles/test/regex:
+    post:
+      operationId: testProfileRegex
+      summary: Test a custom-format regex against sample titles
+      description: >-
+        Compiles the pattern through the production path (07-profiles.md
+        §3.19: .NET named-block normalisation, regexp2 in .NET mode with
+        IgnoreCase and the 100 ms match timeout, the shared compile cache) and
+        matches each sample (PRF-091). A pattern that does not compile
+        returns 200 with compileError and no results. A sample that times out
+        has timedOut true and counts as no match, as in evaluation. Never
+        writes.
+      x-permission: profile:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileRegexTestRequest'
+      responses:
+        '200':
+          description: Per-sample matches and groups, or the compile error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileRegexTest'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/custom-formats:
     get:
       operationId: listCustomFormats
@@ -7656,6 +7684,53 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/SlotRequestRights'}
   schemas:
+    ProfileRegexTestRequest:
+      type: object
+      additionalProperties: false
+      required: [pattern, samples]
+      properties:
+        pattern: {type: string, minLength: 1, maxLength: 4096, description: The regex as stored on a Regex entity (.NET syntax).}
+        samples:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, maxLength: 1024}
+    ProfileRegexTest:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        normalizedPattern:
+          type: string
+          description: The pattern after .NET named-block normalisation; absent when it did not compile.
+        compileError:
+          type: string
+          description: Why the pattern does not compile. Evaluation treats such a condition as never matching.
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/ProfileRegexSampleResult'}
+    ProfileRegexSampleResult:
+      type: object
+      additionalProperties: false
+      required: [sample, matched, timedOut, groups]
+      properties:
+        sample: {type: string}
+        matched: {type: boolean}
+        timedOut: {type: boolean}
+        groups:
+          type: array
+          description: Capture groups of the first match; group "0" is the whole match. Positions are in characters (runes).
+          items: {$ref: '#/components/schemas/ProfileRegexGroup'}
+    ProfileRegexGroup:
+      type: object
+      additionalProperties: false
+      required: [name, matched]
+      properties:
+        name: {type: string}
+        matched: {type: boolean, description: False for a group that took no part in the match.}
+        index: {type: integer}
+        length: {type: integer}
+        value: {type: string}
 
     BackupArchive:
       type: object
