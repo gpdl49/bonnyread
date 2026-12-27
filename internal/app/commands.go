@@ -839,6 +839,10 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
+	reasons, err := loadImportReasonPolicy(ctx, app.store.Catalog)
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
 	bodies := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		// A movie Download's item is its target's item (DLD-047).
@@ -861,7 +865,7 @@ func (app *App) listDownloads(ctx context.Context, call httpapi.Call) (httpapi.R
 		if row.TorrentTarget != "" {
 			subject = policySubject{caps: dlclient.Caps{Protocol: dlclient.Torrent, Progress: true, SwarmCounts: true}, clientID: policyClientTorrent, mediaKind: "movie"}
 		}
-		if clocks := runningPolicyClocks(row, policies, simulate, subject); len(clocks) > 0 {
+		if clocks := runningPolicyClocks(row, policies, reasons, simulate, subject); len(clocks) > 0 {
 			body["policyClocks"] = clocks
 		}
 		bodies = append(bodies, body)

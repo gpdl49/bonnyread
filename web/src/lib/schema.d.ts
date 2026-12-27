@@ -2140,6 +2140,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/import-reason-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the import reason policy
+         * @description The user's ImportReasonPolicy rows (05-downloads DLD-084), one per overridden import rejection code, and the default class and action of every code (DLD-084, DLD-085). A code without a row keeps its default.
+         */
+        get: operations["getImportReasonPolicies"];
+        /**
+         * Replace the import reason policy
+         * @description Replaces every ImportReasonPolicy row. Each row overrides the class, the action or both of one code; an unknown code, a repeated code or a row that overrides nothing is rejected with 422. The change is audited as `import_reason_policies.updated`.
+         */
+        put: operations["replaceImportReasonPolicies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/file-content-policies": {
         parameters: {
             query?: never;
@@ -8898,6 +8922,34 @@ export interface components {
             clientIds?: string[];
             phases?: ("imported" | "failed" | "racing")[];
         };
+        /**
+         * @description Download lifecycle reason class of an import rejection code (05-downloads DLD-084).
+         * @enum {string}
+         */
+        ImportReasonClass: "content_blocked" | "permanent" | "overridable" | "transient" | "needs_user" | "not_wanted";
+        /**
+         * @description What the download lifecycle does with a rejection (DLD-085): `fail` fails, blocklists and searches again; `accept` re-runs the import once with the code overridden; `retry` keeps importing with backoff; `block` moves to import_blocked and notifies once; `not_wanted` marks the target not wanted.
+         * @enum {string}
+         */
+        ImportReasonAction: "fail" | "accept" | "retry" | "block" | "not_wanted";
+        ImportReasonPolicy: {
+            /** @description Import rejection code (06-import IMP-030), or a lifecycle code such as `extract_corrupt`. */
+            code: string;
+            class?: components["schemas"]["ImportReasonClass"];
+            action?: components["schemas"]["ImportReasonAction"];
+        };
+        ImportReasonDefault: {
+            code: string;
+            class: components["schemas"]["ImportReasonClass"];
+            action: components["schemas"]["ImportReasonAction"];
+        };
+        ImportReasonPoliciesInput: {
+            items: components["schemas"]["ImportReasonPolicy"][];
+        };
+        ImportReasonPolicies: {
+            items: components["schemas"]["ImportReasonPolicy"][];
+            defaults: components["schemas"]["ImportReasonDefault"][];
+        };
         DownloadPolicies: {
             /** @description Global simulate mode (DLD-060): every policy only records would_<action> events. */
             simulate: boolean;
@@ -14008,6 +14060,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeedingRules"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getImportReasonPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows and the defaults. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReasonPolicies"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceImportReasonPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportReasonPoliciesInput"];
+            };
+        };
+        responses: {
+            /** @description The saved rows and the defaults. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReasonPolicies"];
                 };
             };
             default: components["responses"]["Problem"];

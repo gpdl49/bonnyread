@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 )
 
@@ -42,7 +44,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 		payload     = "synthetic incoming movie"
 		incumbent   = "synthetic incumbent"
 	)
-	for _, scenario := range []string{"import", "retry", "filesystem conflict", "catalog conflict"} {
+	for _, scenario := range []string{"import", "retry", "filesystem conflict", "catalog conflict", "conflict failed by policy"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
@@ -72,7 +74,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 				}
 			}
 			existing := filepath.Join(config.LibraryDir, destination)
-			if scenario == "filesystem conflict" {
+			if scenario == "filesystem conflict" || scenario == "conflict failed by policy" {
 				if err := os.Mkdir(filepath.Dir(existing), 0755); err != nil {
 					t.Fatal(err)
 				}
@@ -86,6 +88,13 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 			}
 			defer app.Close()
 			app.downloader = &fakeDownloader{root: config.DownloadDir, marker: marker}
+			if scenario == "conflict failed by policy" {
+				fail := gen.ImportReasonAction("fail")
+				if _, err := app.ReplaceImportReasonPolicies(ctx, gen.ImportReasonPoliciesInput{Items: []gen.ImportReasonPolicy{
+					{Code: "DestinationOccupied", Action: &fail}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if scenario == "retry" {
 				app.files = &retryMoviePlacement{mediaRoots: app.files, beforeFirstCommit: func(ctx context.Context) error {
 					_, err := app.store.Catalog.Item.Update().Where(item.KindEQ(item.KindMovie)).SetTitle("Renamed Movie").
@@ -130,7 +139,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 			}()
 			waitUntil(t, ctx, func() bool {
 				row, err := app.store.Catalog.Download.Get(ctx, marker)
-				return err == nil && (row.Phase == download.PhaseImported || row.Phase == download.PhaseImportBlocked)
+				return err == nil && (row.Phase == download.PhaseImported || row.Phase == download.PhaseImportBlocked || row.Phase == download.PhaseFailed)
 			})
 			journal, err := app.store.Catalog.Download.Get(ctx, marker)
 			if err != nil || journal.LibraryPath != filepath.FromSlash(destination) {
@@ -163,6 +172,14 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 			case "filesystem conflict":
 				if journal.Detail != "library_path_conflict" || len(files) != 0 || readErr != nil || string(content) != incumbent {
 					t.Fatalf("filesystem conflict: %s, files %v, content %q, error %v", journal.Detail, files, content, readErr)
+				}
+			case "conflict failed by policy":
+				// The reason policy fails the download and rejects its target
+				// with the refusal's code (DLD-086).
+				target := app.store.Catalog.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(marker)).OnlyX(ctx)
+				if journal.Phase != download.PhaseFailed || journal.Detail != "library_path_conflict" || len(files) != 0 ||
+					target.Outcome != downloadtarget.OutcomeRejected || target.Reason == nil || *target.Reason != "DestinationOccupied" {
+					t.Fatalf("policy failure: %s/%s, files %v, target %s %v", journal.Phase, journal.Detail, files, target.Outcome, target.Reason)
 				}
 			case "catalog conflict":
 				if journal.Detail != "library_path_conflict" || len(files) != 1 || files[0].Path != alias || !errors.Is(readErr, os.ErrNotExist) {

@@ -1733,6 +1733,19 @@ var (
 			},
 		},
 	}
+	// ImportReasonPoliciesColumns holds the columns for the "import_reason_policies" table.
+	ImportReasonPoliciesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "class", Type: field.TypeEnum, Nullable: true, Enums: []string{"content_blocked", "permanent", "overridable", "transient", "needs_user", "not_wanted"}},
+		{Name: "action", Type: field.TypeEnum, Nullable: true, Enums: []string{"fail", "accept", "retry", "block", "not_wanted"}},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ImportReasonPoliciesTable holds the schema information for the "import_reason_policies" table.
+	ImportReasonPoliciesTable = &schema.Table{
+		Name:       "import_reason_policies",
+		Columns:    ImportReasonPoliciesColumns,
+		PrimaryKey: []*schema.Column{ImportReasonPoliciesColumns[0]},
+	}
 	// IndexersColumns holds the columns for the "indexers" table.
 	IndexersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -4841,6 +4854,7 @@ var (
 		IdentitiesTable,
 		IdentitySettingsTable,
 		ImportListsTable,
+		ImportReasonPoliciesTable,
 		IndexersTable,
 		IndexerDiscoveredReleasesTable,
 		IndexerSearchesTable,

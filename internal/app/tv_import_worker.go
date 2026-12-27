@@ -8,6 +8,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -111,7 +112,11 @@ func (work attempt) importTV(ctx context.Context) error {
 	return work.complete(ctx, func(tx *store.Tx) error {
 		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version, fileTransfer(transfer))
 		if detail := tvImportRefusal(err); detail != "" {
-			return work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0)
+			l, err := decideRefusal(ctx, tx.Catalog, row, detail)
+			if err != nil {
+				return err
+			}
+			return work.applyTVRefusal(ctx, tx, row, detail, l)
 		}
 		if err != nil {
 			return err
@@ -165,14 +170,61 @@ func tvImportRefusal(err error) string {
 	}
 }
 
+// blockTVImport stops an import for a refusal that waiting does not clear.
+// The reason policy may fail the download or find it not wanted instead
+// (DLD-086); a transient class still blocks here.
 func (work attempt) blockTVImport(ctx context.Context, row *ent.Download, detail string) error {
-	return work.recordTV(ctx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0)
+	return work.refuseTVImport(ctx, row, detail, false)
 }
 
-// retryTVImport waits for the library to become usable and blocks the import
-// after a day. It snoozes the same job, because a running import is its own
-// duplicate and could not enqueue a successor.
+// retryTVImport waits for the library to become usable with the DLD-085
+// backoff and blocks the import after a day, unless the reason policy gives
+// the refusal another action.
 func (work attempt) retryTVImport(ctx context.Context, row *ent.Download, detail string) error {
+	return work.refuseTVImport(ctx, row, detail, true)
+}
+
+func (work attempt) refuseTVImport(ctx context.Context, row *ent.Download, detail string, retry bool) error {
+	l, err := decideRefusal(ctx, work.app.store.Catalog, row, detail)
+	if err != nil {
+		return err
+	}
+	if retry && l.Next == importpipeline.NextRetry {
+		return work.snoozeTVImport(ctx, row, detail)
+	}
+	return work.complete(ctx, func(tx *store.Tx) error {
+		return work.applyTVRefusal(ctx, tx, row, detail, l)
+	})
+}
+
+// applyTVRefusal records the lifecycle's step for a TV import refusal in the
+// job's completion Tx (DLD-086). A retry cannot snooze inside a Tx, so it
+// blocks.
+func (work attempt) applyTVRefusal(ctx context.Context, tx *store.Tx, row *ent.Download, detail string, l importpipeline.Lifecycle) error {
+	switch l.Next {
+	case importpipeline.NextFail:
+		if err := work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: detail}, "", 0); err != nil {
+			return err
+		}
+		return settleTargets(ctx, tx, row.ID, l)
+	case importpipeline.NextImported:
+		updated, err := work.finishNotWanted(ctx, tx, row, l)
+		if err != nil {
+			return err
+		}
+		if err := publishTVDownload(ctx, tx, updated, "updated"); err != nil {
+			return err
+		}
+		// The slot is covered, so the episode's holds gain nothing (EVL-079).
+		return work.app.resolveDownloadHolds(ctx, tx, updated.ID)
+	default:
+		return work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0)
+	}
+}
+
+// snoozeTVImport snoozes the same job, because a running import is its own
+// duplicate and could not enqueue a successor.
+func (work attempt) snoozeTVImport(ctx context.Context, row *ent.Download, detail string) error {
 	delay, ok := importRetryDelay(time.Since(work.job.CreatedAt))
 	if !ok {
 		return work.blockTVImport(ctx, row, detail)

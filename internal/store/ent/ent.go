@@ -59,6 +59,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/identitysettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/importlist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerdiscoveredrelease"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
@@ -259,6 +260,7 @@ func checkColumn(t, c string) error {
 			identity.Table:                 identity.ValidColumn,
 			identitysettings.Table:         identitysettings.ValidColumn,
 			importlist.Table:               importlist.ValidColumn,
+			importreasonpolicy.Table:       importreasonpolicy.ValidColumn,
 			indexer.Table:                  indexer.ValidColumn,
 			indexerdiscoveredrelease.Table: indexerdiscoveredrelease.ValidColumn,
 			indexersearch.Table:            indexersearch.ValidColumn,

@@ -15,6 +15,8 @@ type downloadPoliciesBackend interface {
 	GetFileContentPolicies(context.Context) (gen.FileContentPolicies, error)
 	ReplaceFileContentPolicies(context.Context, gen.FileContentPolicies) (gen.FileContentPolicies, error)
 	ListDownloadEvents(context.Context, string) (gen.DownloadEvents, error)
+	GetImportReasonPolicies(context.Context) (gen.ImportReasonPolicies, error)
+	ReplaceImportReasonPolicies(context.Context, gen.ImportReasonPoliciesInput) (gen.ImportReasonPolicies, error)
 }
 
 func (s *server) downloadPoliciesBackend() (downloadPoliciesBackend, error) {
@@ -68,4 +70,22 @@ func (s *server) ListDownloadEvents(ctx context.Context, req gen.ListDownloadEve
 	}
 	body, err := backend.ListDownloadEvents(ctx, req.DownloadId.String())
 	return gen.ListDownloadEvents200JSONResponse(body), err
+}
+
+func (s *server) GetImportReasonPolicies(ctx context.Context, _ gen.GetImportReasonPoliciesRequestObject) (gen.GetImportReasonPoliciesResponseObject, error) {
+	backend, err := s.downloadPoliciesBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.GetImportReasonPolicies(ctx)
+	return gen.GetImportReasonPolicies200JSONResponse(body), err
+}
+
+func (s *server) ReplaceImportReasonPolicies(ctx context.Context, req gen.ReplaceImportReasonPoliciesRequestObject) (gen.ReplaceImportReasonPoliciesResponseObject, error) {
+	backend, err := s.downloadPoliciesBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.ReplaceImportReasonPolicies(ctx, *req.Body)
+	return gen.ReplaceImportReasonPolicies200JSONResponse(body), err
 }

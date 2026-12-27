@@ -147,6 +147,9 @@ type IdentitySettings func(*sql.Selector)
 // ImportList is the predicate function for importlist builders.
 type ImportList func(*sql.Selector)
 
+// ImportReasonPolicy is the predicate function for importreasonpolicy builders.
+type ImportReasonPolicy func(*sql.Selector)
+
 // Indexer is the predicate function for indexer builders.
 type Indexer func(*sql.Selector)
 
