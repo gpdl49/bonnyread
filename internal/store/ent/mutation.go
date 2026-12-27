@@ -115,6 +115,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/proberesult"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -264,6 +265,7 @@ const (
 	TypePlugin                   = "Plugin"
 	TypePluginKV                 = "PluginKV"
 	TypePluginTrustKey           = "PluginTrustKey"
+	TypeProbeResult              = "ProbeResult"
 	TypeProfileScore             = "ProfileScore"
 	TypeQualityProfile           = "QualityProfile"
 	TypeQualitySize              = "QualitySize"
@@ -95832,6 +95834,552 @@ func (m *PluginTrustKeyMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *PluginTrustKeyMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown PluginTrustKey edge %s", name)
+}
+
+// ProbeResultMutation represents an operation that mutates the ProbeResult nodes in the graph.
+type ProbeResultMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	content_key       *string
+	schema_version    *int
+	addschema_version *int
+	result            *jsontext.Value
+	appendresult      jsontext.Value
+	probed_at         *time.Time
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*ProbeResult, error)
+	predicates        []predicate.ProbeResult
+}
+
+var _ ent.Mutation = (*ProbeResultMutation)(nil)
+
+// proberesultOption allows management of the mutation configuration using functional options.
+type proberesultOption func(*ProbeResultMutation)
+
+// newProbeResultMutation creates new mutation for the ProbeResult entity.
+func newProbeResultMutation(c config, op Op, opts ...proberesultOption) *ProbeResultMutation {
+	m := &ProbeResultMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeProbeResult,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withProbeResultID sets the ID field of the mutation.
+func withProbeResultID(id int64) proberesultOption {
+	return func(m *ProbeResultMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ProbeResult
+		)
+		m.oldValue = func(ctx context.Context) (*ProbeResult, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ProbeResult.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withProbeResult sets the old ProbeResult of the mutation.
+func withProbeResult(node *ProbeResult) proberesultOption {
+	return func(m *ProbeResultMutation) {
+		m.oldValue = func(context.Context) (*ProbeResult, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ProbeResultMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ProbeResultMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ProbeResult entities.
+func (m *ProbeResultMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ProbeResultMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ProbeResultMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ProbeResult.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetContentKey sets the "content_key" field.
+func (m *ProbeResultMutation) SetContentKey(s string) {
+	m.content_key = &s
+}
+
+// ContentKey returns the value of the "content_key" field in the mutation.
+func (m *ProbeResultMutation) ContentKey() (r string, exists bool) {
+	v := m.content_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContentKey returns the old "content_key" field's value of the ProbeResult entity.
+// If the ProbeResult object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProbeResultMutation) OldContentKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContentKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContentKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContentKey: %w", err)
+	}
+	return oldValue.ContentKey, nil
+}
+
+// ResetContentKey resets all changes to the "content_key" field.
+func (m *ProbeResultMutation) ResetContentKey() {
+	m.content_key = nil
+}
+
+// SetSchemaVersion sets the "schema_version" field.
+func (m *ProbeResultMutation) SetSchemaVersion(i int) {
+	m.schema_version = &i
+	m.addschema_version = nil
+}
+
+// SchemaVersion returns the value of the "schema_version" field in the mutation.
+func (m *ProbeResultMutation) SchemaVersion() (r int, exists bool) {
+	v := m.schema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSchemaVersion returns the old "schema_version" field's value of the ProbeResult entity.
+// If the ProbeResult object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProbeResultMutation) OldSchemaVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSchemaVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSchemaVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSchemaVersion: %w", err)
+	}
+	return oldValue.SchemaVersion, nil
+}
+
+// AddSchemaVersion adds i to the "schema_version" field.
+func (m *ProbeResultMutation) AddSchemaVersion(i int) {
+	if m.addschema_version != nil {
+		*m.addschema_version += i
+	} else {
+		m.addschema_version = &i
+	}
+}
+
+// AddedSchemaVersion returns the value that was added to the "schema_version" field in this mutation.
+func (m *ProbeResultMutation) AddedSchemaVersion() (r int, exists bool) {
+	v := m.addschema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSchemaVersion resets all changes to the "schema_version" field.
+func (m *ProbeResultMutation) ResetSchemaVersion() {
+	m.schema_version = nil
+	m.addschema_version = nil
+}
+
+// SetResult sets the "result" field.
+func (m *ProbeResultMutation) SetResult(j jsontext.Value) {
+	m.result = &j
+	m.appendresult = nil
+}
+
+// Result returns the value of the "result" field in the mutation.
+func (m *ProbeResultMutation) Result() (r jsontext.Value, exists bool) {
+	v := m.result
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResult returns the old "result" field's value of the ProbeResult entity.
+// If the ProbeResult object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProbeResultMutation) OldResult(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResult is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResult requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResult: %w", err)
+	}
+	return oldValue.Result, nil
+}
+
+// AppendResult adds j to the "result" field.
+func (m *ProbeResultMutation) AppendResult(j jsontext.Value) {
+	m.appendresult = append(m.appendresult, j...)
+}
+
+// AppendedResult returns the list of values that were appended to the "result" field in this mutation.
+func (m *ProbeResultMutation) AppendedResult() (jsontext.Value, bool) {
+	if len(m.appendresult) == 0 {
+		return nil, false
+	}
+	return m.appendresult, true
+}
+
+// ResetResult resets all changes to the "result" field.
+func (m *ProbeResultMutation) ResetResult() {
+	m.result = nil
+	m.appendresult = nil
+}
+
+// SetProbedAt sets the "probed_at" field.
+func (m *ProbeResultMutation) SetProbedAt(t time.Time) {
+	m.probed_at = &t
+}
+
+// ProbedAt returns the value of the "probed_at" field in the mutation.
+func (m *ProbeResultMutation) ProbedAt() (r time.Time, exists bool) {
+	v := m.probed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProbedAt returns the old "probed_at" field's value of the ProbeResult entity.
+// If the ProbeResult object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProbeResultMutation) OldProbedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProbedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProbedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProbedAt: %w", err)
+	}
+	return oldValue.ProbedAt, nil
+}
+
+// ResetProbedAt resets all changes to the "probed_at" field.
+func (m *ProbeResultMutation) ResetProbedAt() {
+	m.probed_at = nil
+}
+
+// Where appends a list predicates to the ProbeResultMutation builder.
+func (m *ProbeResultMutation) Where(ps ...predicate.ProbeResult) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ProbeResultMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ProbeResultMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ProbeResult, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ProbeResultMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ProbeResultMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ProbeResult).
+func (m *ProbeResultMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ProbeResultMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.content_key != nil {
+		fields = append(fields, proberesult.FieldContentKey)
+	}
+	if m.schema_version != nil {
+		fields = append(fields, proberesult.FieldSchemaVersion)
+	}
+	if m.result != nil {
+		fields = append(fields, proberesult.FieldResult)
+	}
+	if m.probed_at != nil {
+		fields = append(fields, proberesult.FieldProbedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ProbeResultMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case proberesult.FieldContentKey:
+		return m.ContentKey()
+	case proberesult.FieldSchemaVersion:
+		return m.SchemaVersion()
+	case proberesult.FieldResult:
+		return m.Result()
+	case proberesult.FieldProbedAt:
+		return m.ProbedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ProbeResultMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case proberesult.FieldContentKey:
+		return m.OldContentKey(ctx)
+	case proberesult.FieldSchemaVersion:
+		return m.OldSchemaVersion(ctx)
+	case proberesult.FieldResult:
+		return m.OldResult(ctx)
+	case proberesult.FieldProbedAt:
+		return m.OldProbedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ProbeResult field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProbeResultMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case proberesult.FieldContentKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContentKey(v)
+		return nil
+	case proberesult.FieldSchemaVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSchemaVersion(v)
+		return nil
+	case proberesult.FieldResult:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResult(v)
+		return nil
+	case proberesult.FieldProbedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProbedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProbeResult field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ProbeResultMutation) AddedFields() []string {
+	var fields []string
+	if m.addschema_version != nil {
+		fields = append(fields, proberesult.FieldSchemaVersion)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ProbeResultMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case proberesult.FieldSchemaVersion:
+		return m.AddedSchemaVersion()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProbeResultMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case proberesult.FieldSchemaVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSchemaVersion(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProbeResult numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ProbeResultMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ProbeResultMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ProbeResultMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ProbeResult nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ProbeResultMutation) ResetField(name string) error {
+	switch name {
+	case proberesult.FieldContentKey:
+		m.ResetContentKey()
+		return nil
+	case proberesult.FieldSchemaVersion:
+		m.ResetSchemaVersion()
+		return nil
+	case proberesult.FieldResult:
+		m.ResetResult()
+		return nil
+	case proberesult.FieldProbedAt:
+		m.ResetProbedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ProbeResult field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ProbeResultMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ProbeResultMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ProbeResultMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ProbeResultMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ProbeResultMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ProbeResultMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ProbeResultMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ProbeResult unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ProbeResultMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ProbeResult edge %s", name)
 }
 
 // ProfileScoreMutation represents an operation that mutates the ProfileScore nodes in the graph.

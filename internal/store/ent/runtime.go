@@ -100,6 +100,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugin"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
+	"github.com/gpdl49/bonnyread/internal/store/ent/proberesult"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -3122,6 +3123,20 @@ func init() {
 	plugintrustkeyDescID := plugintrustkeyFields[0].Descriptor()
 	// plugintrustkey.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	plugintrustkey.IDValidator = plugintrustkeyDescID.Validators[0].(func(string) error)
+	proberesultFields := schema.ProbeResult{}.Fields()
+	_ = proberesultFields
+	// proberesultDescContentKey is the schema descriptor for content_key field.
+	proberesultDescContentKey := proberesultFields[1].Descriptor()
+	// proberesult.ContentKeyValidator is a validator for the "content_key" field. It is called by the builders before save.
+	proberesult.ContentKeyValidator = proberesultDescContentKey.Validators[0].(func(string) error)
+	// proberesultDescSchemaVersion is the schema descriptor for schema_version field.
+	proberesultDescSchemaVersion := proberesultFields[2].Descriptor()
+	// proberesult.SchemaVersionValidator is a validator for the "schema_version" field. It is called by the builders before save.
+	proberesult.SchemaVersionValidator = proberesultDescSchemaVersion.Validators[0].(func(int) error)
+	// proberesultDescProbedAt is the schema descriptor for probed_at field.
+	proberesultDescProbedAt := proberesultFields[4].Descriptor()
+	// proberesult.DefaultProbedAt holds the default value on creation for the probed_at field.
+	proberesult.DefaultProbedAt = proberesultDescProbedAt.Default.(func() time.Time)
 	profilescoreFields := schema.ProfileScore{}.Fields()
 	_ = profilescoreFields
 	// profilescoreDescDomain is the schema descriptor for domain field.

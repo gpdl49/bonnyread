@@ -1173,6 +1173,18 @@ func (f PluginTrustKeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PluginTrustKeyMutation", m)
 }
 
+// The ProbeResultFunc type is an adapter to allow the use of ordinary
+// function as ProbeResult mutator.
+type ProbeResultFunc func(context.Context, *ent.ProbeResultMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProbeResultFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProbeResultMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProbeResultMutation", m)
+}
+
 // The ProfileScoreFunc type is an adapter to allow the use of ordinary
 // function as ProfileScore mutator.
 type ProfileScoreFunc func(context.Context, *ent.ProfileScoreMutation) (ent.Value, error)
