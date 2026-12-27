@@ -279,7 +279,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		query := r.URL.Query()
 		items := []qbittorrent.Torrent{}
-		if s.torrent != nil && query.Get("category") == s.torrent.Category &&
+		if s.torrent != nil && (!query.Has("category") || query.Get("category") == s.torrent.Category) &&
 			(query.Get("hashes") == "" || query.Get("hashes") == s.torrent.Hash) {
 			items = append(items, *s.torrent)
 		}
