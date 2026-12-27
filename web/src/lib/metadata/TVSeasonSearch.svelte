@@ -61,6 +61,9 @@
     job = undefined;
     expired = false;
     error = '';
+    // A new search is a new offer: grabs from the previous job do not carry over.
+    grabbed = {};
+    grabNotice = '';
     try {
       const accepted = await tvCommand(retryKeys, 'season-search', (key) => read(api.POST(tvSeasonSearchPath, {
         params: { path: { seriesId, seasonId: season.id }, header: { 'Idempotency-Key': key } }, signal: requests.signal
