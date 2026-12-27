@@ -140,6 +140,10 @@ func (work attempt) importTV(ctx context.Context) error {
 				return err
 			}
 		}
+		// The import changes what the episode's holds would gain (EVL-079).
+		if err := work.app.resolveDownloadHolds(ctx, tx, updated.ID); err != nil {
+			return err
+		}
 		return notifyTVDownload(ctx, tx, contract.DownloadImported, updated, slot, owner, nil)
 	})
 }
