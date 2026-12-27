@@ -247,6 +247,36 @@ export class Dashboard {
     });
   }
 
+  async failDownload(download: Schema['Download'], options: { blocklist: boolean; search: boolean }) {
+    await this.act(`fail:${download.id}:${download.version}:${options.blocklist}:${options.search}`, async (header) => {
+      await read(this.api.POST('/api/v1/downloads/{downloadId}/fail', {
+        params: { header, path: { downloadId: download.id } },
+        body: { version: download.version, ...options }
+      }));
+      this.notice = `Failed ${download.releaseTitle}.`;
+    });
+  }
+
+  async removeDownload(download: Schema['Download'], options: { deleteData: boolean }) {
+    await this.act(`remove:${download.id}:${download.version}:${options.deleteData}`, async (header) => {
+      await read(this.api.POST('/api/v1/downloads/{downloadId}/remove', {
+        params: { header, path: { downloadId: download.id } },
+        body: { version: download.version, ...options }
+      }));
+      this.notice = `Removed ${download.releaseTitle}.`;
+    });
+  }
+
+  async ignoreDownload(download: Schema['Download']) {
+    await this.act(`ignore:${download.id}:${download.version}`, async (header) => {
+      await read(this.api.POST('/api/v1/downloads/{downloadId}/ignore', {
+        params: { header, path: { downloadId: download.id } },
+        body: { version: download.version }
+      }));
+      this.notice = `Ignored ${download.releaseTitle}.`;
+    });
+  }
+
   async reindex() {
     await this.act('reindex', async (header) => {
       const job = await read(this.api.POST('/api/v1/library/reindex', { params: { header } }));

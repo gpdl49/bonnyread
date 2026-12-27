@@ -56,6 +56,7 @@ func (app *App) setupUpstreams(config Config) error {
 			return err
 		}
 	}
+	app.keepCompleted, app.keepFailed = config.NZBFastKeepCompleted, config.NZBFastKeepFailed
 	downloader, err := optionalPair("download client", config.NZBFastOrigin, config.NZBFastKey)
 	if err != nil {
 		return err

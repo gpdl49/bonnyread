@@ -52,19 +52,23 @@ const (
 )
 
 type Config struct {
-	Database          store.DatabaseConfig
-	StateDir          string
-	DownloadDir       string
-	LibraryDir        string
-	TVLibraryDir      string
-	AdoptionRoots     []string
-	IndexerOrigin     string
-	IndexerKey        string
-	NZBFastOrigin     string
-	NZBFastKey        string
-	OwnerName         string
-	OwnerPasswordFile string
-	LocalPairing      bool
+	Database      store.DatabaseConfig
+	StateDir      string
+	DownloadDir   string
+	LibraryDir    string
+	TVLibraryDir  string
+	AdoptionRoots []string
+	IndexerOrigin string
+	IndexerKey    string
+	NZBFastOrigin string
+	NZBFastKey    string
+	// NZBFastKeepCompleted and NZBFastKeepFailed turn off the DLD-104 removal
+	// of NZBFast items after an import or a failure. Items are removed by
+	// default (remove_completed, remove_failed).
+	NZBFastKeepCompleted, NZBFastKeepFailed bool
+	OwnerName                               string
+	OwnerPasswordFile                       string
+	LocalPairing                            bool
 	// SetupURLLog prints the first-Owner setup URL to standard output while
 	// no Owner exists and no bootstrap owner is configured (API-100).
 	SetupURLLog bool
@@ -133,6 +137,8 @@ type App struct {
 	acquisition     *acquisition.Client
 	adoption        *libraryadoption.Library
 	downloader      downloader
+	keepCompleted   bool
+	keepFailed      bool
 	clientSnapshots clientSnapshots // each download client's last listing size
 	torrent         torrentSettings
 	files           mediaRoots

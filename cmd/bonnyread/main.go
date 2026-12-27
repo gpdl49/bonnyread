@@ -173,6 +173,20 @@ func run(ctx context.Context, args []string) error {
 			return errors.New("READINESS_DRAIN must be a non-negative duration")
 		}
 	}
+	// DLD-104: NZBFast items are removed after an import or a failure unless
+	// turned off.
+	for name, keep := range map[string]*bool{
+		"BONNYREAD_NZBFAST_REMOVE_COMPLETED": &config.NZBFastKeepCompleted,
+		"BONNYREAD_NZBFAST_REMOVE_FAILED":    &config.NZBFastKeepFailed,
+	} {
+		if value := os.Getenv(name); value != "" {
+			remove, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("%s must be true or false", name)
+			}
+			*keep = !remove
+		}
+	}
 	config.ProfileDatabaseDefaults = true
 	if value := os.Getenv("BONNYREAD_PROFILE_DEFAULTS"); value != "" {
 		enabled, err := strconv.ParseBool(value)

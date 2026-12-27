@@ -2250,6 +2250,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/downloads/{downloadId}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fail a download
+         * @description Moves a non-terminal download to `failed` (DLD-094). With `blocklist` its release is blocklisted, and with `search` its targets are searched again. A public torrent and a Usenet item are removed with their data; a private torrent stays with the seeding manager.
+         */
+        post: operations["failDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/{downloadId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a download
+         * @description Removes a non-terminal download from its client and moves it to `abandoned`, without a blocklist entry or a search (DLD-094). With `deleteData` the client also deletes its data.
+         */
+        post: operations["removeDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/{downloadId}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ignore a download
+         * @description Moves a non-terminal download to `abandoned` and leaves its payload alone (DLD-094). A torrent stays with the seeding manager.
+         */
+        post: operations["ignoreDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/identity": {
         parameters: {
             query?: never;
@@ -6596,6 +6662,31 @@ export interface components {
             version: number;
             clientId?: string;
             heldClientId?: string;
+        };
+        FailDownload: {
+            /** Format: int64 */
+            version: number;
+            blocklist: boolean;
+            search: boolean;
+        };
+        RemoveDownload: {
+            /** Format: int64 */
+            version: number;
+            deleteData: boolean;
+        };
+        IgnoreDownload: {
+            /** Format: int64 */
+            version: number;
+        };
+        DownloadActionResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            phase: "failed" | "abandoned";
+            /** @description Stable workflow reason code. */
+            detail: string;
+            /** Format: int64 */
+            version: number;
         };
         RetryTVImport: {
             /**
@@ -14101,6 +14192,177 @@ export interface operations {
             };
             /** @description The download is not in processing. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    failDownload: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailDownload"];
+            };
+        };
+        responses: {
+            /** @description The download after the action. */
+            200: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadActionResult"];
+                };
+            };
+            /** @description The download has finished, or an import of it is running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The download changed since the given version. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeDownload: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveDownload"];
+            };
+        };
+        responses: {
+            /** @description The download after the action. */
+            200: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadActionResult"];
+                };
+            };
+            /** @description The download has finished, or an import of it is running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The download changed since the given version. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was reused with a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    ignoreDownload: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                downloadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IgnoreDownload"];
+            };
+        };
+        responses: {
+            /** @description The download after the action. */
+            200: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadActionResult"];
+                };
+            };
+            /** @description The download has finished, or an import of it is running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The download changed since the given version. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was reused with a different request. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

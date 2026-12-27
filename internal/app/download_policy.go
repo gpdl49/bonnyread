@@ -486,10 +486,30 @@ func removalFor(disposition policy.Disposition) *download.Removal {
 // download, or of a movie Usenet download. It runs in the transaction that
 // moved the Download to failed. Movie torrents use torrentFailed.
 func (work attempt) policyFailed(ctx context.Context, tx *store.Tx, row *ent.Download, subject policySubject, reason string, options policy.ActionParams) error {
+	// Automatic grabs search again if the policy asks for it.
+	options.Search = options.Search && work.job.Args.Requester == ""
+	return work.app.failDownload(ctx, tx, row, failureClient{
+		torrent: subject.caps.Protocol == dlclient.Torrent, blackhole: subject.blackhole,
+		torrentTarget: work.job.Args.TorrentTarget,
+	}, reason, options)
+}
+
+// failureClient says which client holds a failed Download.
+type failureClient struct {
+	torrent, blackhole bool
+	// torrentTarget fills in a torrent row that does not record its client.
+	torrentTarget string
+}
+
+// failDownload applies the DLD-089 options to a Download that the caller has
+// moved to failed, in the same transaction: the blocklist entry, the torrent
+// client disposition and the redownload. NZBFast removal is planned by
+// planFailedUsenetCleanup (DLD-104).
+func (app *App) failDownload(ctx context.Context, tx *store.Tx, row *ent.Download, client failureClient, reason string, options policy.ActionParams) error {
 	now := time.Now().UTC()
 	if options.Blocklist {
 		protocol := blocklist.ProtocolUsenet
-		if subject.caps.Protocol == dlclient.Torrent {
+		if client.torrent {
 			protocol = blocklist.ProtocolTorrent
 		}
 		if err := blocklistRelease(ctx, tx, row, reason, protocol, knownPublic(row.Private), now); err != nil {
@@ -498,7 +518,7 @@ func (work attempt) policyFailed(ctx context.Context, tx *store.Tx, row *ent.Dow
 	}
 	update := tx.Catalog.Download.UpdateOneID(row.ID).SetFailedAt(now)
 	seed := false
-	if subject.caps.Protocol == dlclient.Torrent && row.ClientID != "" && !subject.blackhole {
+	if client.torrent && row.ClientID != "" && !client.blackhole {
 		// The torrent stays with the seeding manager, which applies any
 		// removal (DLD-058, DLD-089 step 3).
 		update.SetRetention(download.RetentionSeeding)
@@ -507,8 +527,8 @@ func (work attempt) policyFailed(ctx context.Context, tx *store.Tx, row *ent.Dow
 		} else {
 			update.SetRetentionDetail(retentionKeptFailure)
 		}
-		if row.TorrentTarget == "" && work.job.Args.TorrentTarget != "" {
-			update.SetTorrentTarget(work.job.Args.TorrentTarget)
+		if row.TorrentTarget == "" && client.torrentTarget != "" {
+			update.SetTorrentTarget(client.torrentTarget)
 		}
 		seed = true
 	}
@@ -517,14 +537,12 @@ func (work attempt) policyFailed(ctx context.Context, tx *store.Tx, row *ent.Dow
 		return err
 	}
 	if seed {
-		if err := work.enqueueSeed(ctx, tx, updated, 0); err != nil {
+		if err := app.enqueueSeed(ctx, tx, updated, 0); err != nil {
 			return err
 		}
 	}
-	if options.Search && work.job.Args.Requester == "" {
-		if err := work.app.requestTargetRedownloads(ctx, tx, row.ID, now); err != nil {
-			return err
-		}
+	if options.Search {
+		return app.requestTargetRedownloads(ctx, tx, row.ID, now)
 	}
 	return nil
 }

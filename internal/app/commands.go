@@ -117,7 +117,7 @@ func (app *App) execute(ctx context.Context, call httpapi.Call) (httpapi.Reply, 
 		return app.getTVSeasonSearch(ctx, call.JobID)
 	case "listTVSearchResults":
 		return app.tvSearchResults(ctx, call)
-	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "retryTVImport", "retryTVPackReservation", "reindexLibrary":
+	case "monitorMovie", "createSearch", "createTVEpisodeSearch", "createTVSeasonSearch", "grabRelease", "grabTVRelease", "retryTVImport", "retryTVPackReservation", "reindexLibrary", "failDownload", "removeDownload", "ignoreDownload":
 		return app.mutate(ctx, call)
 	default:
 		return httpapi.Reply{}, problem(404, "not_found", "Operation not found")
@@ -173,6 +173,11 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 				return err
 			}
 		}
+		if isDownloadAction(call.Operation) {
+			if err := authorizeDownloadAction(ctx, tx.Catalog, call.DownloadID); err != nil {
+				return err
+			}
+		}
 		if call.Operation == "retryTVPackReservation" {
 			var err error
 			pack, err = authorizeTVPackRetry(ctx, tx, call.ReservationID)
@@ -217,6 +222,8 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 			reply, err = app.retryTVPackReservation(ctx, tx, audit, pack, call.Version)
 		case "reindexLibrary":
 			reply, err = app.reindex(ctx, tx)
+		case "failDownload", "removeDownload", "ignoreDownload":
+			reply, err = app.downloadAction(ctx, tx, audit, call)
 		}
 		if refusal, ok := commitGrabRefusal(err); ok {
 			committedProblem = refusal
@@ -569,6 +576,7 @@ var workDedupePolicies = map[string]dedupePolicy{
 	releaseSourceAction:   whilePending,
 	tvReleaseSourceAction: whilePending,
 	writeMetadataAction:   whilePending,
+	clientCleanupAction:   whilePending,
 	tvWriteMetadataAction: whilePending,
 	// Extraction and the processing hold (05-downloads §10, §11).
 	extractAction:           whilePending,
@@ -581,8 +589,12 @@ var workDedupePolicies = map[string]dedupePolicy{
 // not work this queue and so never claims an action it cannot run.
 const tvQueue = "tv"
 
-func workQueue(action string) string {
-	switch action {
+func workQueue(args workArgs) string {
+	// A client_cleanup job of a TV download carries no item.
+	if args.Action == clientCleanupAction && args.ItemID == 0 {
+		return tvQueue
+	}
+	switch args.Action {
 	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvQueue
 	case tvSeasonSearchAction:
@@ -642,7 +654,7 @@ func (app *App) enqueue(ctx context.Context, tx *store.Tx, args workArgs, delay 
 		}
 	}
 	opts := &river.InsertOpts{
-		Queue:       workQueue(args.Action),
+		Queue:       workQueue(args),
 		MaxAttempts: 12,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByState: active},
 	}
@@ -699,6 +711,11 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	_ = json.Unmarshal(job.EncodedArgs, &args)
 	kind := "download"
 	switch args.Action {
+	case clientCleanupAction:
+		// A TV cleanup job carries no item.
+		if args.ItemID == 0 {
+			kind = "tv_download"
+		}
 	case "search":
 		kind = "search"
 	case tvSearchAction:
@@ -734,6 +751,11 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	}
 	var args workArgs
 	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil {
+		if args.Action == clientCleanupAction && args.ItemID == 0 {
+			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args); err != nil {
+				return httpapi.Reply{}, err
+			}
+		}
 		switch args.Action {
 		case tvSearchAction:
 			if _, err := authorizedTVSearch(ctx, app.store.Catalog, tvSearchPermission, args.Target); err != nil {

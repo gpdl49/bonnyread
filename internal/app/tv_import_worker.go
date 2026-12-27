@@ -139,6 +139,8 @@ func (work attempt) importTV(ctx context.Context) error {
 			if err := work.startSeeding(ctx, tx, updated); err != nil {
 				return err
 			}
+		} else if err := work.app.planImportedUsenetCleanup(ctx, tx, updated.ID); err != nil {
+			return err
 		}
 		// The import changes what the episode's holds would gain (EVL-079).
 		if err := work.app.resolveDownloadHolds(ctx, tx, updated.ID); err != nil {

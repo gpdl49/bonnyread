@@ -92,7 +92,9 @@ func (a NZBFastAdapter) List(ctx context.Context, scope ListScope) (Snapshot, er
 	return snapshot, nil
 }
 
-// Remove is not offered by NZBFast's API here; history pruning is NZBFast's.
+// Remove is not offered by this adapter: NZBFast items are found by their
+// marker, which a ClientRef does not carry, so the download workflow removes
+// them through nzbfast.Client.Remove (DLD-104).
 func (a NZBFastAdapter) Remove(context.Context, ClientRef, bool) error { return ErrUnsupported }
 
 func (a NZBFastAdapter) Health(ctx context.Context) error { return a.Transport.CheckVersion(ctx) }

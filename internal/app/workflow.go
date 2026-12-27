@@ -91,7 +91,7 @@ func workSubject(args workArgs) string {
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
 	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvDownloadSubject(args.Target)
-	case extractAction, processingResumeAction, processingTimeoutAction:
+	case extractAction, processingResumeAction, processingTimeoutAction, clientCleanupAction:
 		if args.ItemID == 0 {
 			return tvDownloadSubject(args.Target)
 		}
@@ -125,6 +125,8 @@ func (work attempt) run(ctx context.Context) error {
 		return work.releaseMovieSource(ctx)
 	case tvReleaseSourceAction:
 		return work.releaseTVSource(ctx)
+	case clientCleanupAction:
+		return work.cleanupClient(ctx)
 	case writeMetadataAction, tvWriteMetadataAction:
 		return work.writeMetadata(ctx)
 	case extractAction:
@@ -408,6 +410,11 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 					return failed
 				}
 			}
+			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed && work.job.Args.TorrentTarget == "" {
+				if err := work.app.planFailedUsenetCleanup(ctx, tx, row.ID, observation.Detail); err != nil {
+					return err
+				}
+			}
 			// A failed grab promotes the slot's best fallback hold now (EVL-079).
 			if observation.Phase == string(download.PhaseFailed) && row.Phase != download.PhaseFailed {
 				movieID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
@@ -549,6 +556,8 @@ func (work attempt) importFile(ctx context.Context) error {
 			if err := work.startSeeding(ctx, tx, row); err != nil {
 				return err
 			}
+		} else if err := work.app.planImportedUsenetCleanup(ctx, tx, row.ID); err != nil {
+			return err
 		}
 		return publishFiles(ctx, tx, movieID)
 	})

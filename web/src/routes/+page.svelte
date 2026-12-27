@@ -15,6 +15,7 @@
   import IssuesPage from '$lib/issues/IssuesPage.svelte';
   import TitleIssueReport from '$lib/issues/TitleIssueReport.svelte';
   import { discoverIssueSupport, issueAccess, type IssueSupport } from '$lib/issues/issues';
+  import DownloadActions from '$lib/downloads/DownloadActions.svelte';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
   import DownloadTargets from '$lib/downloads/DownloadTargets.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
@@ -475,6 +476,12 @@
                     <strong>{download.releaseTitle}</strong>
                     {#if download.detail}<p class="detail"><code>{download.detail}</code></p>{/if}
                     <TorrentState {download} />
+                    {#if can(security.principal, 'activity:delete') && !['imported', 'failed', 'abandoned'].includes(download.phase)}
+                      <DownloadActions {download} {busy}
+                        onfail={(options) => dashboard.failDownload(download, options)}
+                        onremove={(options) => dashboard.removeDownload(download, options)}
+                        onignore={() => dashboard.ignoreDownload(download)} />
+                    {/if}
                     {#if download.clientId || download.heldClientId}
                       <dl class="facts">
                         {#if download.clientId}<dt>Client ID</dt><dd><code>{download.clientId}</code></dd>{/if}

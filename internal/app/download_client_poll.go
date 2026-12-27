@@ -99,7 +99,7 @@ func (app *App) recordClientAbsences(ctx context.Context, target string, snapsho
 	rows, err := app.store.Catalog.Download.Query().Where(download.TorrentTargetEQ(target), download.RemovalIsNil(),
 		download.RetentionNotIn(download.RetentionVanished, download.RetentionRemoved),
 		download.Or(download.PhaseEQ(download.PhaseDownloading),
-			download.And(download.PhaseIn(download.PhaseImported, download.PhaseFailed), download.RetentionEQ(download.RetentionSeeding)))).
+			download.And(download.PhaseIn(store.DownloadTerminalPhases...), download.RetentionEQ(download.RetentionSeeding)))).
 		All(ctx)
 	if err != nil {
 		return err
@@ -141,7 +141,7 @@ func (app *App) recordClientAbsences(ctx context.Context, target string, snapsho
 func (app *App) torrentPollLoad(ctx context.Context, target string) (dlclient.PollLoad, error) {
 	var load dlclient.PollLoad
 	rows, err := app.store.Catalog.Download.Query().Where(download.TorrentTargetEQ(target),
-		download.Or(download.PhaseNotIn(download.PhaseImported, download.PhaseFailed),
+		download.Or(download.PhaseNotIn(store.DownloadTerminalPhases...),
 			download.RetentionIn(download.RetentionActive, download.RetentionSeeding))).
 		Select(download.FieldPhase, download.FieldRetention).All(ctx)
 	if err != nil {
@@ -151,7 +151,7 @@ func (app *App) torrentPollLoad(ctx context.Context, target string) (dlclient.Po
 		switch row.Phase {
 		case download.PhaseSubmitting, download.PhaseSubmissionUnknown, download.PhaseDownloading, download.PhaseDuplicateHeld:
 			load.Active++
-		case download.PhaseImported, download.PhaseFailed:
+		case download.PhaseImported, download.PhaseFailed, download.PhaseAbandoned:
 			load.Seeding++
 		default:
 			load.Other++
