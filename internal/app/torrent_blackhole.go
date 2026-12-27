@@ -13,12 +13,15 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
+	"github.com/gpdl49/bonnyread/internal/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -223,26 +226,67 @@ func (work attempt) blackholeDownload(ctx context.Context, row *ent.Download, co
 // Download's UUIDv7 records. notify keeps waiting with detail max_age, whose
 // first appearance sends one notification; fail fails the download.
 func (work attempt) blackholeWaiting(ctx context.Context, row *ent.Download, id uuid.UUID) error {
-	settings, err := readTorrentSettings(ctx, work.app.store.Catalog)
+	// The max_age download policy in scope decides (DLD-054); saving the
+	// blackhole settings rewrites the default one.
+	limit, fail, err := blackholeAgePolicy(ctx, work.app.store.Catalog, row)
 	if err != nil {
 		return err
 	}
-	var hole *model.BlackholeClient
-	if settings != nil {
-		hole = settings.Blackhole
-	}
-	limit := blackholeMaxAge(hole)
-	if limit <= 0 || id.Version() != 7 {
+	if limit < 0 || id.Version() != 7 {
 		return work.blackholeRetry(ctx, row, "blackhole_waiting")
 	}
 	sec, nsec := id.Time().UnixTime()
 	if time.Since(time.Unix(sec, nsec)) < time.Duration(limit)*time.Second {
 		return work.blackholeRetry(ctx, row, "blackhole_waiting")
 	}
-	if blackholeMaxAgeAction(hole) == "fail" {
+	if fail {
 		return work.recordAndFollow(ctx, row, nzbfast.Observation{Phase: "failed", Detail: "max_age"}, nil, "", 0)
 	}
 	return work.blackholeRetry(ctx, row, "max_age")
+}
+
+// blackholeAgePolicy is the threshold and action of the max_age policy in
+// scope for a blackhole Download; a negative threshold means none applies.
+// Simulated policies never fail.
+func blackholeAgePolicy(ctx context.Context, client *ent.Client, row *ent.Download) (int64, bool, error) {
+	policies, simulate, err := loadDownloadPolicies(ctx, client)
+	if err != nil {
+		return -1, false, err
+	}
+	caps := dlclient.Caps{Protocol: dlclient.Torrent}
+	d, completion := policyDownload(row, policySubject{caps: caps, clientID: policyClientTorrent, blackhole: true}, nil)
+	selected, ok := policy.Select(policies, d, caps, completion)[policy.MaxAge]
+	if !ok {
+		return -1, false, nil
+	}
+	return selected.AfterSeconds, selected.Action == policy.Fail && !simulate && !selected.Simulate, nil
+}
+
+// syncBlackholeAgePolicy writes the blackhole's max_age setting onto the
+// default max_age policy (DLD-059): 0 disables it; fail blocklists and
+// searches again.
+func syncBlackholeAgePolicy(ctx context.Context, tx *store.Tx, hole *model.BlackholeClient) error {
+	if hole == nil {
+		return nil
+	}
+	maxAge, action := blackholeMaxAge(hole), policy.Notify
+	params, err := encodeJSON(policy.ActionParams{})
+	if err != nil {
+		return err
+	}
+	if blackholeMaxAgeAction(hole) == "fail" {
+		action = policy.Fail
+		if params, err = encodeJSON(policy.ActionParams{Blocklist: true, Search: true}); err != nil {
+			return err
+		}
+	}
+	update := tx.Catalog.DownloadPolicy.Update().Where(downloadpolicy.IDEQ(policy.DefaultBlackholeAgeID)).
+		SetEnabled(maxAge > 0).SetAction(downloadpolicy.Action(action)).SetActionParams(params)
+	if maxAge > 0 {
+		update.SetAfterSeconds(maxAge)
+	}
+	_, err = update.Save(ctx)
+	return err
 }
 
 func (work attempt) blackholeSubmit(ctx context.Context, row *ent.Download, worker *store.BlackholeWorker) error {
