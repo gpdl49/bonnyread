@@ -130,6 +130,14 @@ export class Profiles {
   formatDraft = $state<FormatDraft>();
   formatError = $state('');
 
+  /**
+   * Custom-format test state (PRF-090, PRF-095): `draft` for the editor's
+   * unsaved conditions, `format:<id>` for a stored format's own tests.
+   */
+  formatTest = $state<{ key: string; result?: Schema['ProfileFormatTest']; error?: string }>();
+  testTitles = $state('');
+  testDomain = $state<Schema['ProfileTestDomain']>('movie');
+
   /** `profile:<id>` or `format:<id>` awaiting a delete confirmation. */
   confirming = $state('');
   deleteError = $state<{ key: string; message: string }>();
@@ -376,6 +384,40 @@ export class Profiles {
   removeCondition(key: number) {
     const draft = this.formatDraft;
     if (draft) draft.conditions = draft.conditions.filter((condition) => condition.key !== key);
+  }
+
+  /** Runs the editor's unsaved conditions against the typed titles. */
+  async testFormatDraft() {
+    const draft = this.formatDraft;
+    if (!draft) return;
+    const titles = this.testTitles.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 200)
+      .map((title) => ({ title }));
+    if (!titles.length) {
+      this.formatTest = { key: 'draft', error: 'Enter at least one release title to test.' };
+      return;
+    }
+    await this.runFormatTest('draft', {
+      domain: this.testDomain,
+      titles,
+      format: {
+        name: draft.name.trim() || 'Draft',
+        includeInRename: draft.includeInRename,
+        conditions: draft.conditions.map(conditionInput)
+      }
+    });
+  }
+
+  /** Runs a stored format's own tests (built-in tests of a linked database). */
+  async testFormat(format: Format) {
+    await this.runFormatTest(`format:${format.id}`, { domain: this.testDomain, formatId: format.id });
+  }
+
+  private async runFormatTest(key: string, body: Schema['ProfileFormatTestRequest']) {
+    this.formatTest = { key };
+    await this.run(`test:${key}`, async () => {
+      const { data } = await this.call(this.api.POST('/api/v1/profiles/test/custom-format', { body }));
+      this.formatTest = { key, result: data };
+    }, (message) => { this.formatTest = { key, error: message }; });
   }
 
   async saveFormat() {

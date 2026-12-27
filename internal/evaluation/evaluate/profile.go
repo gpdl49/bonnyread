@@ -158,3 +158,6 @@ func compareInt(a, b int) int {
 		return 0
 	}
 }
+
+// CutoffIndex returns the item index of the cutoff.
+func (c *Compiled) CutoffIndex() int { return c.cutoff }

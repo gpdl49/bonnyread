@@ -3276,6 +3276,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profiles/test/custom-format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a custom format against release titles
+         * @description Parses each title with the in-process parser for the score domain's kind and evaluates the format with the shared condition engine (07-profiles.md PRF-090, PRF-095). Give a stored format by formatId, or unsaved edits as format. Without titles, the format's own tests for the domain are used (formats from a profile database; a local format has none). Conditions of a stored format scoped to another domain are left out (PRF-083). A format that does not compile returns 200 with compileError and no results. Never writes.
+         */
+        post: operations["testProfileCustomFormat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles/test/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rank releases under a quality profile
+         * @description Evaluates releases with the evaluation engine's pure evaluate function and ranks the accepted ones (07-profiles.md PRF-092). Give a stored profile by profileId or unsaved edits as profile. Releases are an explicit list, each evaluated as if it were for the title it names, or a source `item:<movieId>[/<slot>]`: the movie's latest search results and grab history, evaluated against the movie's own holders, size definitions and blocklist. Item sources are movie-only and `test_entity:` sources are not supported yet (422). Never writes.
+         */
+        post: operations["simulateProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles/test/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rank the same releases under two quality profiles
+         * @description Runs the simulation of PRF-092 for profiles a and b over the same releases and reports each release's rank under both and its rank move (07-profiles.md PRF-093). Each side is a stored (effective) profile or a draft. Never writes.
+         */
+        post: operations["compareProfiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profiles/test/regex": {
         parameters: {
             query?: never;
@@ -5344,6 +5404,171 @@ export interface webhooks {
 }
 export interface components {
     schemas: {
+        /**
+         * @description Score domain; selects the parser and the domain-scoped scores and conditions.
+         * @enum {string}
+         */
+        ProfileTestDomain: "movie" | "tv";
+        /** @description Exactly one of formatId and format. */
+        ProfileFormatTestRequest: {
+            /** Format: int64 */
+            formatId?: number;
+            format?: components["schemas"]["CustomFormatInput"];
+            domain: components["schemas"]["ProfileTestDomain"];
+            titles?: components["schemas"]["ProfileFormatTestTitle"][];
+        };
+        ProfileFormatTestTitle: {
+            title: string;
+            /** @description The expectation; without it the result has no passed field. */
+            shouldMatch?: boolean;
+        };
+        /**
+         * @description Three-valued result. Unknown (a fact the title does not carry, or a pattern timeout) counts as no match.
+         * @enum {string}
+         */
+        ProfileOutcome: "pass" | "fail" | "unknown";
+        ProfileFormatTest: {
+            formatName: string;
+            domain: components["schemas"]["ProfileTestDomain"];
+            /** @description Why the format does not compile. Evaluation never matches such a format. */
+            compileError?: string;
+            /** @description Results whose match agrees with shouldMatch. */
+            passed: number;
+            /** @description Results whose match disagrees with shouldMatch. */
+            failed: number;
+            results: components["schemas"]["ProfileFormatTestResult"][];
+        };
+        ProfileFormatTestResult: {
+            title: string;
+            description?: string;
+            shouldMatch?: boolean;
+            matched: boolean;
+            outcome: components["schemas"]["ProfileOutcome"];
+            /** @description Whether matched equals shouldMatch; absent without shouldMatch. */
+            passed?: boolean;
+            /** @description The parser rejected the title; the format was evaluated with the title alone. */
+            parseError?: string;
+            conditions: components["schemas"]["ProfileConditionResult"][];
+        };
+        ProfileConditionResult: {
+            name: string;
+            type: string;
+            negate: boolean;
+            required: boolean;
+            matched: components["schemas"]["ProfileOutcome"];
+            outcome: components["schemas"]["ProfileOutcome"];
+            /** @description Why the outcome is unknown: FactUnknown, PatternTimeout or EvalDeadline. */
+            reason?: string;
+            /** @description The fact the condition read. */
+            fact?: string;
+            /** @description The matched or observed value. */
+            value?: string;
+            /** @description Index of the matching pattern. */
+            pattern?: number;
+            /** @description Start of the matched span in value, in characters (runes). */
+            spanIndex?: number;
+            spanLength?: number;
+        };
+        /** @description Exactly one of profileId (the stored, effective profile) and profile (a draft). */
+        ProfileRef: {
+            /** Format: int64 */
+            profileId?: number;
+            profile?: components["schemas"]["QualityProfileInput"];
+        };
+        ProfileSimRelease: {
+            title: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            /** @enum {string} */
+            protocol?: "usenet" | "torrent";
+            indexerId?: string;
+            indexerFlags?: string[];
+            seeders?: number;
+            languages?: string[];
+        };
+        /** @description Exactly one of profileId and profile, and exactly one of source and releases. */
+        ProfileSimulationRequest: {
+            /** Format: int64 */
+            profileId?: number;
+            profile?: components["schemas"]["QualityProfileInput"];
+            domain: components["schemas"]["ProfileTestDomain"];
+            /** @description `item:<movieId>[/<slot>]`, or `test_entity:<id>` (not supported yet). */
+            source?: string;
+            releases?: components["schemas"]["ProfileSimRelease"][];
+        };
+        /** @description Exactly one of source and releases. */
+        ProfileComparisonRequest: {
+            a: components["schemas"]["ProfileRef"];
+            b: components["schemas"]["ProfileRef"];
+            domain: components["schemas"]["ProfileTestDomain"];
+            source?: string;
+            releases?: components["schemas"]["ProfileSimRelease"][];
+        };
+        /**
+         * @description The release quality's item against the profile cutoff; unlisted when the profile does not list the quality.
+         * @enum {string}
+         */
+        ProfileCutoffPosition: "below" | "at" | "above" | "unlisted";
+        ProfileSimulation: {
+            profileName: string;
+            domain: components["schemas"]["ProfileTestDomain"];
+            cutoff: string;
+            /** @description Scored formats that do not compile and are disabled. */
+            formatProblems?: string[];
+            /** @description In input order (for a source, search results then grab history). */
+            releases: components["schemas"]["ProfileSimulatedRelease"][];
+        };
+        ProfileSimulatedRelease: {
+            /** @description Position in the input. */
+            index: number;
+            title: string;
+            matched: boolean;
+            /** @enum {string} */
+            verdict: "accept" | "reject";
+            /** @description Rank among the accepted releases; absent when rejected. */
+            rank?: number;
+            /** @description Index of the top-ranked release, for every accepted release but the winner (EVL-100). */
+            lostTo?: number;
+            /** @description The first rank key that differs from the top-ranked release. */
+            lostOn?: string;
+            quality: string;
+            /** @description The quality's item index in the profile (worst first), -1 when unlisted. */
+            qualityRank: number;
+            cutoffPosition: components["schemas"]["ProfileCutoffPosition"];
+            score: number;
+            formats: components["schemas"]["ProfileFormatScoreItem"][];
+            /** @description Codes of the non-pass findings; for an accepted release, its gain code first. */
+            reasons: string[];
+            findings: components["schemas"]["ProfileSimFinding"][];
+        };
+        ProfileFormatScoreItem: {
+            name: string;
+            score: number;
+        };
+        ProfileSimFinding: {
+            stage: string;
+            code: string;
+            outcome: string;
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        ProfileComparison: {
+            a: components["schemas"]["ProfileSimulation"];
+            b: components["schemas"]["ProfileSimulation"];
+            /** @description One per release in input order. */
+            moves: components["schemas"]["ProfileRankMove"][];
+        };
+        ProfileRankMove: {
+            index: number;
+            title: string;
+            /** @description Absent when a rejects the release. */
+            rankA?: number;
+            /** @description Absent when b rejects the release. */
+            rankB?: number;
+            /** @description rankA minus rankB, so positive means b ranks it higher; absent unless both accept. */
+            move?: number;
+        };
         ProfileRegexTestRequest: {
             /** @description The regex as stored on a Regex entity (.NET syntax). */
             pattern: string;
@@ -15749,6 +15974,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testProfileCustomFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileFormatTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Per-title outcome and per-condition trace. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileFormatTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    simulateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description Releases in input order with verdict, rank, score breakdown, quality rank, cutoff position and rejection reasons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSimulation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    compareProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Both simulations and the per-release rank moves. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileComparison"];
+                };
             };
             default: components["responses"]["Problem"];
         };

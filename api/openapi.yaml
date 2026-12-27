@@ -4896,6 +4896,69 @@ paths:
           description: Deleted quality profile.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/profiles/test/custom-format:
+    post:
+      operationId: testProfileCustomFormat
+      summary: Test a custom format against release titles
+      description: Parses each title with the in-process parser for the score domain's kind and evaluates the format with the shared condition engine (07-profiles.md PRF-090, PRF-095). Give a stored format by formatId, or unsaved edits as format. Without titles, the format's own tests for the domain are used (formats from a profile database; a local format has none). Conditions of a stored format scoped to another domain are left out (PRF-083). A format that does not compile returns 200 with compileError and no results. Never writes.
+      x-permission: profile:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileFormatTestRequest'
+      responses:
+        '200':
+          description: Per-title outcome and per-condition trace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileFormatTest'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profiles/test/profile:
+    post:
+      operationId: simulateProfile
+      summary: Rank releases under a quality profile
+      description: 'Evaluates releases with the evaluation engine''s pure evaluate function and ranks the accepted ones (07-profiles.md PRF-092). Give a stored profile by profileId or unsaved edits as profile. Releases are an explicit list, each evaluated as if it were for the title it names, or a source `item:<movieId>[/<slot>]`: the movie''s latest search results and grab history, evaluated against the movie''s own holders, size definitions and blocklist. Item sources are movie-only and `test_entity:` sources are not supported yet (422). Never writes.'
+      x-permission: profile:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileSimulationRequest'
+      responses:
+        '200':
+          description: Releases in input order with verdict, rank, score breakdown, quality rank, cutoff position and rejection reasons.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSimulation'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/profiles/test/compare:
+    post:
+      operationId: compareProfiles
+      summary: Rank the same releases under two quality profiles
+      description: Runs the simulation of PRF-092 for profiles a and b over the same releases and reports each release's rank under both and its rank move (07-profiles.md PRF-093). Each side is a stored (effective) profile or a draft. Never writes.
+      x-permission: profile:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileComparisonRequest'
+      responses:
+        '200':
+          description: Both simulations and the per-release rank moves.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileComparison'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/profiles/test/regex:
     post:
       operationId: testProfileRegex
@@ -8280,6 +8343,419 @@ components:
           schema:
             $ref: '#/components/schemas/SlotRequestRights'
   schemas:
+    ProfileTestDomain:
+      type: string
+      enum:
+        - movie
+        - tv
+      x-enum-varnames:
+        - ProfileTestDomainMovie
+        - ProfileTestDomainTv
+      description: Score domain; selects the parser and the domain-scoped scores and conditions.
+    ProfileFormatTestRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - domain
+      description: Exactly one of formatId and format.
+      properties:
+        formatId:
+          type: integer
+          format: int64
+          minimum: 1
+        format:
+          $ref: '#/components/schemas/CustomFormatInput'
+        domain:
+          $ref: '#/components/schemas/ProfileTestDomain'
+        titles:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ProfileFormatTestTitle'
+    ProfileFormatTestTitle:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        shouldMatch:
+          type: boolean
+          description: The expectation; without it the result has no passed field.
+    ProfileOutcome:
+      type: string
+      enum:
+        - pass
+        - fail
+        - unknown
+      x-enum-varnames:
+        - ProfileOutcomePass
+        - ProfileOutcomeFail
+        - ProfileOutcomeUnknown
+      description: Three-valued result. Unknown (a fact the title does not carry, or a pattern timeout) counts as no match.
+    ProfileFormatTest:
+      type: object
+      additionalProperties: false
+      required:
+        - formatName
+        - domain
+        - passed
+        - failed
+        - results
+      properties:
+        formatName:
+          type: string
+        domain:
+          $ref: '#/components/schemas/ProfileTestDomain'
+        compileError:
+          type: string
+          description: Why the format does not compile. Evaluation never matches such a format.
+        passed:
+          type: integer
+          description: Results whose match agrees with shouldMatch.
+        failed:
+          type: integer
+          description: Results whose match disagrees with shouldMatch.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileFormatTestResult'
+    ProfileFormatTestResult:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - matched
+        - outcome
+        - conditions
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        shouldMatch:
+          type: boolean
+        matched:
+          type: boolean
+        outcome:
+          $ref: '#/components/schemas/ProfileOutcome'
+        passed:
+          type: boolean
+          description: Whether matched equals shouldMatch; absent without shouldMatch.
+        parseError:
+          type: string
+          description: The parser rejected the title; the format was evaluated with the title alone.
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileConditionResult'
+    ProfileConditionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - type
+        - negate
+        - required
+        - matched
+        - outcome
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        negate:
+          type: boolean
+        required:
+          type: boolean
+        matched:
+          $ref: '#/components/schemas/ProfileOutcome'
+        outcome:
+          $ref: '#/components/schemas/ProfileOutcome'
+        reason:
+          type: string
+          description: 'Why the outcome is unknown: FactUnknown, PatternTimeout or EvalDeadline.'
+        fact:
+          type: string
+          description: The fact the condition read.
+        value:
+          type: string
+          description: The matched or observed value.
+        pattern:
+          type: integer
+          description: Index of the matching pattern.
+        spanIndex:
+          type: integer
+          description: Start of the matched span in value, in characters (runes).
+        spanLength:
+          type: integer
+    ProfileRef:
+      type: object
+      additionalProperties: false
+      description: Exactly one of profileId (the stored, effective profile) and profile (a draft).
+      properties:
+        profileId:
+          type: integer
+          format: int64
+          minimum: 1
+        profile:
+          $ref: '#/components/schemas/QualityProfileInput'
+    ProfileSimRelease:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        protocol:
+          type: string
+          enum:
+            - usenet
+            - torrent
+          x-enum-varnames:
+            - ProfileSimReleaseUsenet
+            - ProfileSimReleaseTorrent
+        indexerId:
+          type: string
+          maxLength: 128
+        indexerFlags:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 64
+        seeders:
+          type: integer
+          minimum: 0
+        languages:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            maxLength: 16
+    ProfileSimulationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - domain
+      description: Exactly one of profileId and profile, and exactly one of source and releases.
+      properties:
+        profileId:
+          type: integer
+          format: int64
+          minimum: 1
+        profile:
+          $ref: '#/components/schemas/QualityProfileInput'
+        domain:
+          $ref: '#/components/schemas/ProfileTestDomain'
+        source:
+          type: string
+          maxLength: 256
+          description: '`item:<movieId>[/<slot>]`, or `test_entity:<id>` (not supported yet).'
+        releases:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/ProfileSimRelease'
+    ProfileComparisonRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - a
+        - b
+        - domain
+      description: Exactly one of source and releases.
+      properties:
+        a:
+          $ref: '#/components/schemas/ProfileRef'
+        b:
+          $ref: '#/components/schemas/ProfileRef'
+        domain:
+          $ref: '#/components/schemas/ProfileTestDomain'
+        source:
+          type: string
+          maxLength: 256
+        releases:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/ProfileSimRelease'
+    ProfileCutoffPosition:
+      type: string
+      enum:
+        - below
+        - at
+        - above
+        - unlisted
+      x-enum-varnames:
+        - ProfileCutoffBelow
+        - ProfileCutoffAt
+        - ProfileCutoffAbove
+        - ProfileCutoffUnlisted
+      description: The release quality's item against the profile cutoff; unlisted when the profile does not list the quality.
+    ProfileSimulation:
+      type: object
+      additionalProperties: false
+      required:
+        - profileName
+        - domain
+        - cutoff
+        - releases
+      properties:
+        profileName:
+          type: string
+        domain:
+          $ref: '#/components/schemas/ProfileTestDomain'
+        cutoff:
+          type: string
+        formatProblems:
+          type: array
+          description: Scored formats that do not compile and are disabled.
+          items:
+            type: string
+        releases:
+          type: array
+          description: In input order (for a source, search results then grab history).
+          items:
+            $ref: '#/components/schemas/ProfileSimulatedRelease'
+    ProfileSimulatedRelease:
+      type: object
+      additionalProperties: false
+      required:
+        - index
+        - title
+        - matched
+        - verdict
+        - quality
+        - qualityRank
+        - cutoffPosition
+        - score
+        - formats
+        - reasons
+        - findings
+      properties:
+        index:
+          type: integer
+          description: Position in the input.
+        title:
+          type: string
+        matched:
+          type: boolean
+        verdict:
+          type: string
+          enum:
+            - accept
+            - reject
+          x-enum-varnames:
+            - ProfileSimAccept
+            - ProfileSimReject
+        rank:
+          type: integer
+          minimum: 1
+          description: Rank among the accepted releases; absent when rejected.
+        lostTo:
+          type: integer
+          description: Index of the top-ranked release, for every accepted release but the winner (EVL-100).
+        lostOn:
+          type: string
+          description: The first rank key that differs from the top-ranked release.
+        quality:
+          type: string
+        qualityRank:
+          type: integer
+          description: The quality's item index in the profile (worst first), -1 when unlisted.
+        cutoffPosition:
+          $ref: '#/components/schemas/ProfileCutoffPosition'
+        score:
+          type: integer
+        formats:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileFormatScoreItem'
+        reasons:
+          type: array
+          description: Codes of the non-pass findings; for an accepted release, its gain code first.
+          items:
+            type: string
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileSimFinding'
+    ProfileFormatScoreItem:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - score
+      properties:
+        name:
+          type: string
+        score:
+          type: integer
+    ProfileSimFinding:
+      type: object
+      additionalProperties: false
+      required:
+        - stage
+        - code
+        - outcome
+      properties:
+        stage:
+          type: string
+        code:
+          type: string
+        outcome:
+          type: string
+        params:
+          type: object
+          additionalProperties: true
+    ProfileComparison:
+      type: object
+      additionalProperties: false
+      required:
+        - a
+        - b
+        - moves
+      properties:
+        a:
+          $ref: '#/components/schemas/ProfileSimulation'
+        b:
+          $ref: '#/components/schemas/ProfileSimulation'
+        moves:
+          type: array
+          description: One per release in input order.
+          items:
+            $ref: '#/components/schemas/ProfileRankMove'
+    ProfileRankMove:
+      type: object
+      additionalProperties: false
+      required:
+        - index
+        - title
+      properties:
+        index:
+          type: integer
+        title:
+          type: string
+        rankA:
+          type: integer
+          description: Absent when a rejects the release.
+        rankB:
+          type: integer
+          description: Absent when b rejects the release.
+        move:
+          type: integer
+          description: rankA minus rankB, so positive means b ranks it higher; absent unless both accept.
     ProfileRegexTestRequest:
       type: object
       additionalProperties: false

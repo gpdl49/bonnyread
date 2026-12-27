@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
@@ -43,4 +44,50 @@ func (s *server) TestProfileRegex(_ context.Context, req gen.TestProfileRegexReq
 		body.Results = append(body.Results, result)
 	}
 	return gen.TestProfileRegex200JSONResponse(body), nil
+}
+
+// ProfileTestBackend serves the profile testing endpoints that read the
+// profile store (07-profiles.md PRF-090, PRF-092, PRF-093). None writes.
+type ProfileTestBackend interface {
+	TestProfileCustomFormat(context.Context, gen.ProfileFormatTestRequest) (gen.ProfileFormatTest, error)
+	SimulateProfile(context.Context, gen.ProfileSimulationRequest) (gen.ProfileSimulation, error)
+	CompareProfiles(context.Context, gen.ProfileComparisonRequest) (gen.ProfileComparison, error)
+}
+
+func (s *server) profileTestBackend() (ProfileTestBackend, error) {
+	backend, ok := s.backend.(ProfileTestBackend)
+	if !ok {
+		return nil, &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Detail: "This backend does not test quality profiles."}
+	}
+	return backend, nil
+}
+
+// TestProfileCustomFormat runs custom-format tests (PRF-090).
+func (s *server) TestProfileCustomFormat(ctx context.Context, req gen.TestProfileCustomFormatRequestObject) (gen.TestProfileCustomFormatResponseObject, error) {
+	backend, err := s.profileTestBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.TestProfileCustomFormat(ctx, *req.Body)
+	return gen.TestProfileCustomFormat200JSONResponse(body), err
+}
+
+// SimulateProfile ranks releases under a profile (PRF-092).
+func (s *server) SimulateProfile(ctx context.Context, req gen.SimulateProfileRequestObject) (gen.SimulateProfileResponseObject, error) {
+	backend, err := s.profileTestBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.SimulateProfile(ctx, *req.Body)
+	return gen.SimulateProfile200JSONResponse(body), err
+}
+
+// CompareProfiles ranks releases under two profiles (PRF-093).
+func (s *server) CompareProfiles(ctx context.Context, req gen.CompareProfilesRequestObject) (gen.CompareProfilesResponseObject, error) {
+	backend, err := s.profileTestBackend()
+	if err != nil {
+		return nil, err
+	}
+	body, err := backend.CompareProfiles(ctx, *req.Body)
+	return gen.CompareProfiles200JSONResponse(body), err
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { FormatDraft, Profiles } from './profiles.svelte';
   import { conditionKind, conditionTypes } from './labels';
+  import FormatTestResults from './FormatTestResults.svelte';
 
   let { profiles, draft }: { profiles: Profiles; draft: FormatDraft } = $props();
   const busy = $derived(Boolean(profiles.busy));
@@ -58,6 +59,21 @@
       </fieldset>
     {/each}
     <button class="button secondary" type="button" disabled={busy} onclick={() => profiles.addCondition()}>Add condition</button>
+
+    <fieldset class="format-test-input">
+      <legend>Test these conditions</legend>
+      <label for="format-test-titles">Release titles</label>
+      <textarea id="format-test-titles" rows="3" bind:value={profiles.testTitles} spellcheck="false"
+        aria-describedby="format-test-hint"></textarea>
+      <p id="format-test-hint" class="subtle">One per line. Parsed and evaluated as evaluation would, without saving.</p>
+      <label for="format-test-domain">Parse as</label>
+      <select id="format-test-domain" bind:value={profiles.testDomain}>
+        <option value="movie">Movie</option>
+        <option value="tv">TV</option>
+      </select>
+      <button class="button secondary" type="button" disabled={busy} onclick={() => profiles.testFormatDraft()}>Test conditions</button>
+      {#if profiles.formatTest?.key === 'draft'}<FormatTestResults test={profiles.formatTest} />{/if}
+    </fieldset>
 
     {#if profiles.formatError}
       <p class="inline-error" role="alert">{profiles.formatError}</p>
