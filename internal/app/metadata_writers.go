@@ -14,6 +14,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadatawriter"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -233,6 +234,9 @@ func (app *App) recordSidecar(ctx context.Context, rootID string, fileID int64, 
 				if err := row.Update().SetContentHash(hash).Exec(ctx); err != nil {
 					return err
 				}
+				if err := notifyExtra(ctx, tx, contract.ExtraWritten, "metadata_writer", row, rootID); err != nil {
+					return err
+				}
 			}
 		}
 		if ours {
@@ -249,8 +253,12 @@ func (app *App) recordSidecar(ctx context.Context, rootID string, fileID int64, 
 				return err
 			}
 		}
-		return tx.Catalog.CatalogFileExtra.Create().SetFileID(fileID).SetPath(spec.RelPath).
-			SetKind(catalogfileextra.KindNfo).SetManaged(true).SetContentHash(hash).Exec(ctx)
+		created, err := tx.Catalog.CatalogFileExtra.Create().SetFileID(fileID).SetPath(spec.RelPath).
+			SetKind(catalogfileextra.KindNfo).SetManaged(true).SetContentHash(hash).Save(ctx)
+		if err != nil {
+			return err
+		}
+		return notifyExtra(ctx, tx, contract.ExtraWritten, "metadata_writer", created, rootID)
 	})
 }
 

@@ -128,6 +128,13 @@ func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
 				if len(deleted) != 1 || deleted[0]["reason"] != contract.FileDeletedUpgrade {
 					t.Errorf("file.deleted = %v", deleted)
 				}
+				completed := notificationsOf(t, catalog, contract.ImportCompleted)
+				if len(completed) != 1 || completed[0]["status"] != "imported" {
+					t.Errorf("import.completed = %v", completed)
+				} else if targets, _ := completed[0]["targets"].([]any); len(targets) != 1 ||
+					targets[0].(map[string]any)["result"] != "imported" || targets[0].(map[string]any)["transferMethod"] == nil {
+					t.Errorf("import.completed targets = %v", completed[0]["targets"])
+				}
 				upgraded := notificationsOf(t, catalog, contract.FileUpgraded)
 				if len(upgraded) != 1 {
 					t.Fatalf("file.upgraded = %v", upgraded)
@@ -214,6 +221,18 @@ func TestTVImportRefusesNonUpgrade(t *testing.T) {
 	}
 	if f.target(row, f.slot.ID).Retire != nil {
 		t.Error("a refused upgrade journaled a retire set")
+	}
+	catalog := f.app.store.Catalog
+	rejected := notificationsOf(t, catalog, contract.ImportRejected)
+	if len(rejected) != 1 || rejected[0]["next"] != "imported" {
+		t.Fatalf("import.rejected = %v", rejected)
+	}
+	if r, _ := rejected[0]["rejections"].([]any); len(r) != 1 || r[0].(map[string]any)["code"] != "NotCustomFormatUpgrade" ||
+		r[0].(map[string]any)["class"] != "not_wanted" {
+		t.Errorf("import.rejected rejections = %v", rejected[0]["rejections"])
+	}
+	if completed := notificationsOf(t, catalog, contract.ImportCompleted); len(completed) != 1 || completed[0]["status"] != "not_an_upgrade" {
+		t.Errorf("import.completed = %v", completed)
 	}
 }
 

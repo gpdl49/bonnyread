@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -139,6 +140,11 @@ func TestMetadataWriterTVImport(t *testing.T) {
 			if !extra.Managed || extra.Kind != catalogfileextra.KindNfo || extra.ContentHash == nil {
 				t.Errorf("extra = %v", extra)
 			}
+		}
+		// Each written sidecar is announced (IMP-095 extra.written).
+		written := notificationsOf(t, f.app.store.Catalog, contract.ExtraWritten)
+		if len(written) != 2 {
+			t.Errorf("extra.written = %v", written)
 		}
 
 		// Writing again skips unchanged files and adds no rows.

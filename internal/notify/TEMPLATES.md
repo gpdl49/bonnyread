@@ -278,6 +278,182 @@ A media file was removed from the library.
 
 Default subject: `Removed: {{data.file.path}}`
 
+## `import.completed`
+
+An import finished: imported, not an upgrade, or failed.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Import outcome data. |
+| `data.downloadId` | string | Download ID. |
+| `data.releaseTitle` | string | Release title as grabbed. |
+| `data.status` | string | imported, not_an_upgrade or failed. |
+| `data.targets` | list | Per-target results. |
+| `data.targets[].itemId` | string | Item ID. |
+| `data.targets[].slot` | string | Slot name. |
+| `data.targets[].result` | string | imported, not_wanted, rejected, skipped, superseded or pending. |
+| `data.targets[].reason` | string | Rejection code, when rejected. |
+| `data.targets[].mediaFileId` | string | Media file ID, when imported. |
+| `data.targets[].transferMethod` | string | How the file was placed, when imported. |
+
+Default subject: `Import {{data.status}}: {{data.releaseTitle}}`
+
+## `import.rejected`
+
+An import was refused.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Import refusal data. |
+| `data.downloadId` | string | Download ID. |
+| `data.releaseTitle` | string | Release title as grabbed. |
+| `data.next` | string | What the reason policy did: fail, imported, blocked or retry. |
+| `data.rejections` | list | The rejections. |
+| `data.rejections[].code` | string | Rejection code (06-import.md IMP-030). |
+| `data.rejections[].class` | string | Reason class (05-downloads.md DLD-084). |
+| `data.rejections[].scope` | string | request, unit, file or placement. |
+| `data.targets` | list | Items and slots the download feeds. |
+| `data.targets[].itemId` | string | Item ID. |
+| `data.targets[].slot` | string | Slot name. |
+
+Default subject: `Import refused: {{data.releaseTitle}}`
+
+## `file.renamed`
+
+A media file was renamed or moved in its root folder.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Rename data. |
+| `data.file` | object | The renamed media file, at its new path. |
+| `data.file.id` | string | Media file ID. |
+| `data.file.rootId` | string | Root folder ID. |
+| `data.file.path` | string | Path relative to the root folder. |
+| `data.file.sizeBytes` | number | File size in bytes. |
+| `data.from` | string | Old path relative to the root folder. |
+| `data.to` | string | New path relative to the root folder. |
+| `data.extrasMoved` | number | Sidecar files moved with it. |
+| `data.itemId` | string | Item ID, when known. |
+| `data.slot` | string | Slot name, when known. |
+
+Default subject: `Renamed: {{data.to}}`
+
+## `extra.written`
+
+Bonnyread wrote a sidecar file next to a media file.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Sidecar data. |
+| `data.extra` | object | The sidecar file. |
+| `data.extra.id` | string | Extra file ID. |
+| `data.extra.rootId` | string | Root folder ID. |
+| `data.extra.path` | string | Path relative to the root folder. |
+| `data.extra.kind` | string | Sidecar kind, for example nfo or subtitle. |
+| `data.fileId` | string | ID of the media file it belongs to. |
+| `data.itemId` | string | Item ID, when known. |
+| `data.slot` | string | Slot name, when known. |
+
+Default subject: `Sidecar written: {{data.extra.path}}`
+
+## `extra.deleted`
+
+A sidecar file of a media file was removed.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Sidecar data. |
+| `data.extra` | object | The sidecar file. |
+| `data.extra.id` | string | Extra file ID. |
+| `data.extra.rootId` | string | Root folder ID. |
+| `data.extra.path` | string | Path relative to the root folder. |
+| `data.extra.kind` | string | Sidecar kind, for example nfo or subtitle. |
+| `data.fileId` | string | ID of the media file it belongs to. |
+| `data.itemId` | string | Item ID, when known. |
+| `data.slot` | string | Slot name, when known. |
+
+Default subject: `Sidecar removed: {{data.extra.path}}`
+
 ## `download.extraction_failed`
 
 Extracting a completed download failed.

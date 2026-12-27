@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
+	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/recycle"
@@ -396,7 +397,9 @@ func (work attempt) cleanRetired(ctx context.Context) error {
 				return err
 			}
 			rel := filepath.FromSlash(f.RelPath)
+			destination := "deleted"
 			if f.BinPath != "" {
+				destination = "recycle_bin"
 				err = recycle.MoveTo(root.Path, placement.RetiredName(rel, opID), f.Bin, f.BinPath)
 			} else {
 				err = placement.DeleteRetired(root.Path, root.Marker, rel, opID)
@@ -404,6 +407,7 @@ func (work attempt) cleanRetired(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
+			series.ImportRetired(destination)
 		}
 	}
 	return work.complete(ctx, func(*store.Tx) error { return nil })

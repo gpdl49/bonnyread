@@ -8,6 +8,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
@@ -87,6 +88,11 @@ func TestRenamePlanApplyMovie(t *testing.T) {
 	}
 	if n := core.store.Catalog.Event.Query().Where(event.TypeEQ(string(gen.FileMovedEvent))).CountX(ctx); n != 1 {
 		t.Errorf("file.moved events = %d", n)
+	}
+	// The notification contract's file.renamed (IMP-095).
+	if renamed := notificationsOf(t, core.store.Catalog, contract.FileRenamed); len(renamed) != 1 || renamed[0]["to"] != target ||
+		renamed[0]["extrasMoved"] != float64(2) {
+		t.Errorf("file.renamed = %v", renamed)
 	}
 	again, err := core.ApplyRenamePlan(ctx, gen.RenamePlanApplyRequest{})
 	if err != nil || len(again.Renamed) != 0 {

@@ -161,6 +161,9 @@ func (work attempt) importTV(ctx context.Context) error {
 		if err := work.recordTVTargets(ctx, tx, row, updated, placed); err != nil {
 			return err
 		}
+		if err := notifyImportCompleted(ctx, tx, updated, work.job.Args.Requester, importStatusImported); err != nil {
+			return err
+		}
 		if err := work.enqueueRetireClean(ctx, tx, upgrade, 0, row.ID); err != nil {
 			return err
 		}
@@ -263,7 +266,10 @@ func (work attempt) applyTVRefusal(ctx context.Context, tx *store.Tx, row *ent.D
 		if err := work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseFailed, Detail: detail}, "", 0); err != nil {
 			return err
 		}
-		return settleTargets(ctx, tx, row.ID, l)
+		if err := settleTargets(ctx, tx, row.ID, l); err != nil {
+			return err
+		}
+		return notifyImportRefused(ctx, tx, row, work.job.Args.Requester, detail, importpipeline.NextFail)
 	case importpipeline.NextImported:
 		updated, err := work.finishNotWanted(ctx, tx, row, l)
 		if err != nil {
@@ -275,7 +281,13 @@ func (work attempt) applyTVRefusal(ctx context.Context, tx *store.Tx, row *ent.D
 		// The slot is covered, so the episode's holds gain nothing (EVL-079).
 		return work.app.resolveDownloadHolds(ctx, tx, updated.ID)
 	default:
-		return work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0)
+		if err := work.applyTV(ctx, tx, row, store.TVObservation{Phase: download.PhaseImportBlocked, Detail: detail}, "", 0); err != nil {
+			return err
+		}
+		if row.Phase != download.PhaseImporting {
+			return nil
+		}
+		return notifyImportRefused(ctx, tx, row, work.job.Args.Requester, detail, importpipeline.NextBlocked)
 	}
 }
 

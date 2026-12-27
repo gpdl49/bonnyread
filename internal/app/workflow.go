@@ -406,6 +406,11 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			if err := notifyObservation(ctx, tx, row, work.job.Args.Requester, observation.Phase, observation.Detail); err != nil {
 				return err
 			}
+			if row.Phase == download.PhaseImporting && observation.Phase == string(download.PhaseImportBlocked) {
+				if err := notifyImportRefused(ctx, tx, row, work.job.Args.Requester, observation.Detail, importpipeline.NextBlocked); err != nil {
+					return err
+				}
+			}
 			// A failed grab blocklists its release (EVL-058). A missing
 			// torrent client or an indexer credential or definition failure is
 			// a configuration gap, not a bad release.
@@ -438,6 +443,9 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 				// pending targets with the refusal's code (DLD-086 step 3).
 				if row.Phase == download.PhaseImporting {
 					if err := failedImportTargets(ctx, tx, row, observation.Detail); err != nil {
+						return err
+					}
+					if err := notifyImportRefused(ctx, tx, row, work.job.Args.Requester, observation.Detail, importpipeline.NextFail); err != nil {
 						return err
 					}
 				}
@@ -603,6 +611,9 @@ func (work attempt) importFile(ctx context.Context) error {
 			return err
 		}
 		if err := tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseImported, "library_file_recorded"); err != nil {
+			return err
+		}
+		if err := notifyImportCompleted(ctx, tx, row, work.job.Args.Requester, importStatusImported); err != nil {
 			return err
 		}
 		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
