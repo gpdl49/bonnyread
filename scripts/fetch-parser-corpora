@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Fetch pinned Sonarr and Radarr parser tests, verify hashes, and export corpora."""
+"""Fetch pinned Sonarr and Radarr parser tests, verify hashes, and export corpora.
+
+With --pending, fetch and verify the manifest entries that have no extractor
+yet ("extract": false: Lidarr, Bookshelf, Whisparr v2/v3, Kapowarr; EVL-015)
+and print nothing on success. Their files are never written to the repository
+(D24).
+"""
 
 import argparse
 import hashlib
@@ -56,17 +62,27 @@ def verify_sources(app, manifest, repo):
     cfg = manifest[app]
     pin = cfg["commit"]
     test_dir = cfg["test_dir"]
+    extension = cfg.get("extension", ".cs")
     recorded = cfg["sha256"]
     listing = git(repo, "ls-tree", "-rz", "--name-only", pin, "--", test_dir)
-    actual_cs = {name.decode() for name in listing.split(b"\0") if name and name.decode().endswith(".cs")}
-    recorded_cs = {name for name in recorded if name.startswith(test_dir) and name.endswith(".cs")}
-    if not actual_cs or actual_cs != recorded_cs:
-        raise ValueError(f"the {app} ParserTests tree differs from the manifest")
+    actual = {name.decode() for name in listing.split(b"\0") if name and name.decode().endswith(extension)}
+    expected = {name for name in recorded if name.startswith(test_dir + "/") and name.endswith(extension)}
+    if not actual or actual != expected:
+        raise ValueError(f"the {app} test tree differs from the manifest")
     for path, expected in recorded.items():
         content = git(repo, "show", f"{pin}:{path}")
         if hashlib.sha256(content).hexdigest() != expected:
             raise ValueError(f"source hash mismatch for {app}:{path}")
     return repo
+
+
+def verify_pending(manifest):
+    apps = [app for app, cfg in manifest.items() if isinstance(cfg, dict) and cfg.get("extract") is False]
+    if not apps:
+        raise ValueError("the manifest has no pending entries")
+    with tempfile.TemporaryDirectory(prefix="bonnyread-parser-pending-", dir="/tmp") as scratch:
+        for app in apps:
+            verify_sources(app, manifest, prepare_repo(app, manifest, None, Path(scratch)))
 
 
 def corpus_hash(path):
@@ -77,9 +93,13 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--sonarr-source", help="reuse a local Sonarr git repository containing the pin")
     cli.add_argument("--radarr-source", help="reuse a local Radarr git repository containing the pin")
+    cli.add_argument("--pending", action="store_true", help="only fetch and verify the entries without an extractor")
     args = cli.parse_args()
 
     manifest = json.loads((HERE / "parser-corpora-manifest.json").read_text(encoding="utf-8"))
+    if args.pending:
+        verify_pending(manifest)
+        return
     output = Path(tempfile.mkdtemp(prefix="bonnyread-parser-corpora-", dir="/tmp"))
     try:
         with tempfile.TemporaryDirectory(dir=output) as scratch:
