@@ -98,23 +98,33 @@ func (app *App) listTVPackReservations(ctx context.Context, call httpapi.Call) (
 		return httpapi.Reply{}, err
 	}
 	for _, row := range rows {
-		id, err := uuid.Parse(row.ID)
+		status, err := tvPackReservationBody(row, journal[row.ID])
 		if err != nil {
 			return httpapi.Reply{}, err
-		}
-		pack := row.Edges.TvPack
-		status := gen.TVPackReservation{
-			Id: id, CreatedAt: valueOf(row.CreatedAt), TitleSlotId: strconv.FormatInt(pack.TitleSlotID, 10),
-			SeasonId: strconv.FormatInt(pack.SeasonID, 10), RootFolderId: pack.RootFolderID,
-			FullSeason: pack.FullSeason, Phase: tvPackReservationPhase(row), Version: row.Version,
-			HeldClaims: tvPackHeldClaims(row),
-		}
-		if reason := tvPackRecoveryReason(row, journal[row.ID]); reason != "" {
-			status.RecoveryReason = &reason
 		}
 		result.Items = append(result.Items, status)
 	}
 	return response(http.StatusOK, result)
+}
+
+// tvPackReservationBody is the published reservation view of a pack
+// Download read with its TVPackDownload and targets (D30).
+func tvPackReservationBody(row *ent.Download, progress tvPackImportProgress) (gen.TVPackReservation, error) {
+	id, err := uuid.Parse(row.ID)
+	if err != nil {
+		return gen.TVPackReservation{}, err
+	}
+	pack := row.Edges.TvPack
+	status := gen.TVPackReservation{
+		Id: id, CreatedAt: valueOf(row.CreatedAt), TitleSlotId: strconv.FormatInt(pack.TitleSlotID, 10),
+		SeasonId: strconv.FormatInt(pack.SeasonID, 10), RootFolderId: pack.RootFolderID,
+		FullSeason: pack.FullSeason, Phase: tvPackReservationPhase(row), Version: row.Version,
+		HeldClaims: tvPackHeldClaims(row),
+	}
+	if reason := tvPackRecoveryReason(row, progress); reason != "" {
+		status.RecoveryReason = &reason
+	}
+	return status, nil
 }
 
 type tvPackImportProgress struct {

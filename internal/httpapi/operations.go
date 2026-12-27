@@ -81,6 +81,10 @@ func (s *server) GetTVSeasonSearch(ctx context.Context, req gen.GetTVSeasonSearc
 	return s.execute(ctx, Call{JobID: req.JobId}, http.StatusOK, false, false)
 }
 
+func (s *server) GrabTVSeasonPack(ctx context.Context, req gen.GrabTVSeasonPackRequestObject) (gen.GrabTVSeasonPackResponseObject, error) {
+	return s.execute(ctx, Call{JobID: req.JobId, ResultID: req.CandidateId, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, false)
+}
+
 func (s *server) ListTVSearchResults(ctx context.Context, req gen.ListTVSearchResultsRequestObject) (gen.ListTVSearchResultsResponseObject, error) {
 	return s.execute(ctx, Call{
 		SearchID: req.SearchId.String(), IndexerID: deref(req.Params.IndexerId),
@@ -237,11 +241,12 @@ func (r replyResponse) VisitRetryTVPackReservationResponse(w http.ResponseWriter
 	return r.write(w)
 }
 
-func (r replyResponse) VisitListTVDownloadsResponse(w http.ResponseWriter) error { return r.write(w) }
-func (r replyResponse) VisitRetryTVImportResponse(w http.ResponseWriter) error   { return r.write(w) }
-func (r replyResponse) VisitFailDownloadResponse(w http.ResponseWriter) error    { return r.write(w) }
-func (r replyResponse) VisitRemoveDownloadResponse(w http.ResponseWriter) error  { return r.write(w) }
-func (r replyResponse) VisitIgnoreDownloadResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r replyResponse) VisitGrabTVSeasonPackResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r replyResponse) VisitListTVDownloadsResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r replyResponse) VisitRetryTVImportResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r replyResponse) VisitFailDownloadResponse(w http.ResponseWriter) error     { return r.write(w) }
+func (r replyResponse) VisitRemoveDownloadResponse(w http.ResponseWriter) error   { return r.write(w) }
+func (r replyResponse) VisitIgnoreDownloadResponse(w http.ResponseWriter) error   { return r.write(w) }
 
 func (r replyResponse) VisitSearchMovieMetadataResponse(w http.ResponseWriter) error {
 	return r.write(w)

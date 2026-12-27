@@ -1168,6 +1168,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tv/season-searches/{jobId}/candidates/{candidateId}/grab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["schemas"]["TVCatalogID"];
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grab a recommended TV season pack
+         * @description Grabs a season pack candidate (`TVSeasonCandidate.id`) from a completed season recommendation job.
+         *     Only the principal who requested the season search can grab, with grab permission on the original
+         *     TV library placement, while the results are fresh (60 minutes). The offer is evaluated again first.
+         *     The pack becomes one Download whose targets are exactly the episodes it gains (EVL-090, D30), and
+         *     its submission to NZBFast is queued. Grabbing the same candidate again returns the same reservation.
+         */
+        post: operations["grabTVSeasonPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tv/searches/{searchId}/results": {
         parameters: {
             query?: never;
@@ -12470,6 +12497,51 @@ export interface operations {
                 };
             };
             /** @description The season search has expired. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    grabTVSeasonPack: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["RequiredIdempotencyKey"];
+            };
+            path: {
+                jobId: components["schemas"]["TVCatalogID"];
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack's reservation; its submission is queued. */
+            202: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TVPackReservation"];
+                };
+            };
+            /** @description The offer changed, a gain episode is held by another download, or the release is already tracked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The season search has expired, or the idempotency key was reused with a different request. */
             422: {
                 headers: {
                     [name: string]: unknown;

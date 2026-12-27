@@ -21,6 +21,7 @@ func TestTVAcquisitionContract(t *testing.T) {
 	const packStatusPath = "/api/v1/tv/pack-reservations"
 	const retryPackPath = packStatusPath + "/" + downloadID + "/retry"
 	const retryPath = downloadsPath + "/" + downloadID + "/retry-import"
+	const packGrabPath = "/api/v1/tv/season-searches/77/candidates/managed:indexer:row/grab"
 
 	spec, err := GetSwagger()
 	if err != nil {
@@ -46,6 +47,8 @@ func TestTVAcquisitionContract(t *testing.T) {
 			`{"items":[{"id":"` + downloadID + `","seriesId":"12","episodeId":"34","releaseTitle":"Signal.S01E01","phase":"downloading","detail":"client_tracking","version":2}],"nextCursor":null}`},
 		{http.MethodGet, packStatusPath + "?limit=2&cursor=next", "listTVPackReservations", "activity:read", 200,
 			`{"items":[{"id":"` + downloadID + `","createdAt":"2026-01-01T00:00:00Z","titleSlotId":"12","seasonId":"34","rootFolderId":"tv","fullSeason":true,"phase":"duplicate_held","version":2,"heldClaims":[{"itemSlotId":"56","episode":1,"gain":false}],"recoveryReason":"external_or_unresolved_original"}],"nextCursor":null}`},
+		{http.MethodPost, packGrabPath, "grabTVSeasonPack", "library:execute:grab", 202,
+			`{"id":"` + downloadID + `","createdAt":"2026-01-01T00:00:00Z","titleSlotId":"12","seasonId":"34","rootFolderId":"tv","fullSeason":true,"phase":"prepared","version":1,"heldClaims":[{"itemSlotId":"56","episode":2,"gain":true}]}`},
 		{http.MethodPost, retryPackPath, "retryTVPackReservation", "library:execute:import", 202,
 			`{"reservationId":"` + downloadID + `","version":4}`},
 		{http.MethodPost, retryPath, "retryTVImport", "library:execute:import", 202,

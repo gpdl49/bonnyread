@@ -40,7 +40,8 @@ func (tvPackImportArgs) InsertOpts() river.InsertOpts {
 }
 
 // enqueueTVPackImport is the private handoff for a settled reservation. It can
-// also recreate a job after a full logical restore. Submission never calls it.
+// also recreate a job after a full logical restore. Submission queues the
+// same job itself when it records the settled payload (handOffTVPackImport).
 func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
 		row, err := store.ReadTVPack(ctx, tx.Catalog, id)

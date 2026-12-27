@@ -7,7 +7,12 @@ indexer search expiry and cleanup. The season report remains a projection
 without release URLs. A completed preview from before this change requires a
 fresh search to obtain an offer.
 
-The internal entry point is `App.prepareTVPackGrab`. It takes the completed
+The entry point is `App.prepareTVPackGrab`. Since 2026-12-27 it is reached
+through `POST /api/v1/tv/season-searches/{jobId}/candidates/{candidateId}/grab`
+(`grabTVSeasonPack`, `library:execute:grab`, idempotent), which takes a
+candidate ID from the season recommendation job, prepares the reservation and
+queues its submission in the same transaction, and replies `202` with the
+reservation view. It takes the completed
 season job ID, the job's creation time and the exact managed release ID. The
 creation time disambiguates job IDs reused after a logical restore. The
 authenticated requester must own the search and have current grab authority
@@ -73,7 +78,10 @@ below releases a reservation after a verified import.
 
 `enqueueTVPackImport` accepts a `payload_ready` reservation from its
 authorized requester. The private River job has no public job projection.
-Submission leaves this handoff explicit. Before journaling, the worker
+Since 2026-12-27 the submission worker queues the same job itself, in the
+transaction that records the settled payload (`handOffTVPackImport`), so a
+pack moves from NZBFast history to import without a manual retry. Before
+journaling, the worker
 re-observes the exact reservation UUID and client ID in settled NZBFast
 history and checks that storage is exactly the UUID directory in the TV
 category. It uses the standard-TV planner from #108 to verify the complete
@@ -133,8 +141,8 @@ describe journal progress. The response excludes release and indexer
 identifiers, credentials, requester and search provenance, downloader IDs,
 paths, fingerprints and raw worker details. The read uses the catalog only.
 
-Public enablement still needs an explicit handoff, events, cancellation,
-and compatibility checks for every writer during rolling upgrades. General startup recovery and operator
+The grab route and the submission-to-import handoff are now wired. Public
+enablement still needs compatibility checks for every writer during rolling upgrades. General startup recovery and operator
 reconciliation remain open. In particular, a process killed during transfer
 may leave an attempt temporary file, and a permanently stale or conflicted
 journal needs operator reconciliation. Retire operations and upgrades,

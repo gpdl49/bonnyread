@@ -84,7 +84,16 @@ type tvPackRecommendationRef struct {
 // prepareTVPackGrab is the internal entry point for a selected season result.
 // It records one Download with its pack provenance and its gain targets
 // (D30). The work transaction does not publish a grab event or enqueue work.
-func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationRef) (*ent.Download, bool, error) {
+func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationRef) (row *ent.Download, created bool, err error) {
+	err = app.store.Transact(ctx, func(tx *store.Tx) error {
+		row, created, err = app.prepareTVPackGrabTx(ctx, tx, ref)
+		return err
+	})
+	return row, created, err
+}
+
+// prepareTVPackGrabTx prepares the pack grab inside the caller's transaction.
+func (app *App) prepareTVPackGrabTx(ctx context.Context, tx *store.Tx, ref tvPackRecommendationRef) (*ent.Download, bool, error) {
 	jobID, releaseID := ref.JobID, ref.ReleaseID
 	indexerID := managedResultIndexer(releaseID)
 	principal := requestPrincipal(ctx)
@@ -92,83 +101,76 @@ func (app *App) prepareTVPackGrab(ctx context.Context, ref tvPackRecommendationR
 	if jobID <= 0 || ref.SearchCreatedAt.IsZero() || indexerID == "" || requester == "" || principal.TOTPEnrolmentRequired {
 		return nil, false, errTVPackUnavailable
 	}
-	var reservation *ent.Download
-	var created bool
-	err := app.store.Transact(ctx, func(tx *store.Tx) error {
-		prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.SearchJobIDEQ(jobID),
-			tvpackdownload.SearchCreatedAtEQ(ref.SearchCreatedAt), tvpackdownload.ReleaseIDEQ(releaseID)).Only(ctx)
-		if err == nil {
-			if prior.RequesterID != requester {
-				return errTVPackUnavailable
-			}
-			if _, err := authorizeTVPackGrab(ctx, tx.Catalog, prior.TitleSlotID, prior.RootFolderID); err != nil {
-				return err
-			}
-			row, err := store.ReadTVPack(ctx, tx.Catalog, prior.DownloadID)
-			if err != nil {
-				return err
-			}
-			if row.NzbURL == "" {
-				return errTVPackRestored
-			}
-			reservation = row
-			return nil
+	prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.SearchJobIDEQ(jobID),
+		tvpackdownload.SearchCreatedAtEQ(ref.SearchCreatedAt), tvpackdownload.ReleaseIDEQ(releaseID)).Only(ctx)
+	if err == nil {
+		if prior.RequesterID != requester {
+			return nil, false, errTVPackUnavailable
 		}
-		if !ent.IsNotFound(err) {
-			return err
+		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, prior.TitleSlotID, prior.RootFolderID); err != nil {
+			return nil, false, err
 		}
+		row, err := store.ReadTVPack(ctx, tx.Catalog, prior.DownloadID)
+		if err != nil {
+			return nil, false, err
+		}
+		if row.NzbURL == "" {
+			return nil, false, errTVPackRestored
+		}
+		return row, false, nil
+	}
+	if !ent.IsNotFound(err) {
+		return nil, false, err
+	}
 
-		job, err := app.store.Queue.JobGetTx(ctx, tx.SQL, jobID)
-		if errors.Is(err, rivertype.ErrNotFound) {
-			return errTVPackUnavailable
-		}
-		if err != nil {
-			return err
-		}
-		var args workArgs
-		if !job.CreatedAt.Equal(ref.SearchCreatedAt) || job.Kind != args.Kind() || job.State != rivertype.JobStateCompleted ||
-			json.Unmarshal(job.EncodedArgs, &args) != nil || args.Action != tvSeasonSearchAction || args.Requester != requester {
-			return errTVPackUnavailable
-		}
-		placement, season, err := tvSeasonSearchIDs(args)
-		if err != nil {
-			return errTVPackUnavailable
-		}
-		ctx, err := authorizeTVPackGrab(ctx, tx.Catalog, placement, args.TVSeasonRoot)
-		if err != nil {
-			return err
-		}
-		now := time.Now().UTC()
-		if !job.CreatedAt.Add(indexerSearchTTL).After(now) {
-			return errTVPackStale
-		}
-		source, err := tx.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(tvPackSearchKey(jobID, job.CreatedAt)),
-			indexersearch.IndexerIDEQ(indexerID)).WithIndexer().Only(ctx)
-		if ent.IsNotFound(err) {
-			return errTVPackUnavailable
-		}
-		if err != nil {
-			return err
-		}
-		if !source.ExpiresAt.After(now) {
-			return errTVPackStale
-		}
-		idx := slices.IndexFunc(source.Releases, func(r model.Release) bool { return r.ID == releaseID })
-		if idx < 0 || source.Releases[idx].TVPack == nil {
-			return errTVPackUnavailable
-		}
-		release := source.Releases[idx]
-		if err := app.revalidateTVPackOffer(ctx, tx, placement, season, source.Edges.Indexer, release, ""); err != nil {
-			return err
-		}
-		reservation, err = tx.ClaimTVPackGrab(ctx, jobID, job.CreatedAt, requester, release)
-		created = err == nil
-		return err
-	})
+	job, err := app.store.Queue.JobGetTx(ctx, tx.SQL, jobID)
+	if errors.Is(err, rivertype.ErrNotFound) {
+		return nil, false, errTVPackUnavailable
+	}
 	if err != nil {
 		return nil, false, err
 	}
-	return reservation, created, nil
+	var args workArgs
+	if !job.CreatedAt.Equal(ref.SearchCreatedAt) || job.Kind != args.Kind() || job.State != rivertype.JobStateCompleted ||
+		json.Unmarshal(job.EncodedArgs, &args) != nil || args.Action != tvSeasonSearchAction || args.Requester != requester {
+		return nil, false, errTVPackUnavailable
+	}
+	placement, season, err := tvSeasonSearchIDs(args)
+	if err != nil {
+		return nil, false, errTVPackUnavailable
+	}
+	ctx, err = authorizeTVPackGrab(ctx, tx.Catalog, placement, args.TVSeasonRoot)
+	if err != nil {
+		return nil, false, err
+	}
+	now := time.Now().UTC()
+	if !job.CreatedAt.Add(indexerSearchTTL).After(now) {
+		return nil, false, errTVPackStale
+	}
+	source, err := tx.Catalog.IndexerSearch.Query().Where(indexersearch.SearchIDEQ(tvPackSearchKey(jobID, job.CreatedAt)),
+		indexersearch.IndexerIDEQ(indexerID)).WithIndexer().Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, false, errTVPackUnavailable
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if !source.ExpiresAt.After(now) {
+		return nil, false, errTVPackStale
+	}
+	idx := slices.IndexFunc(source.Releases, func(r model.Release) bool { return r.ID == releaseID })
+	if idx < 0 || source.Releases[idx].TVPack == nil {
+		return nil, false, errTVPackUnavailable
+	}
+	release := source.Releases[idx]
+	if err := app.revalidateTVPackOffer(ctx, tx, placement, season, source.Edges.Indexer, release, ""); err != nil {
+		return nil, false, err
+	}
+	row, err := tx.ClaimTVPackGrab(ctx, jobID, job.CreatedAt, requester, release)
+	if err != nil {
+		return nil, false, err
+	}
+	return row, true, nil
 }
 
 func authorizeTVPackGrab(ctx context.Context, catalog *ent.Client, placementID int64, rootID string) (context.Context, error) {

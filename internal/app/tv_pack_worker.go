@@ -320,6 +320,9 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 		if err != nil {
 			return err
 		}
+		if err := handOffTVPackImport(ctx, tx, work.app.store, row, updated); err != nil {
+			return err
+		}
 		return publishTVDownload(ctx, tx, updated, "updated")
 	}
 	if delay == 0 || packSubmissionDone(phase) {
@@ -336,4 +339,20 @@ func (work tvPackAttempt) record(ctx context.Context, row *ent.Download, phase d
 	}
 	// River rescues a running job even if the process died before snoozing.
 	return river.JobSnooze(delay)
+}
+
+// handOffTVPackImport queues the pack's import in the transaction that
+// records its settled payload (D30): an observation that moves the Download
+// to importing under its own client identity starts the import worker. The
+// import job is unique by Download, so a repeated observation adds nothing.
+func handOffTVPackImport(ctx context.Context, tx *store.Tx, s *store.Store, before, updated *ent.Download) error {
+	if updated.Phase != download.PhaseImporting || before.Phase == download.PhaseImporting {
+		return nil
+	}
+	updated.Edges.TvPack = before.Edges.TvPack
+	if checkTVPackPayload(updated) != nil {
+		return nil
+	}
+	_, err := s.Queue.InsertTx(ctx, tx.SQL, tvPackImportArgs{GrabID: updated.ID}, nil)
+	return err
 }
