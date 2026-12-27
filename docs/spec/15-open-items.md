@@ -28,7 +28,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-018 | Release enrichment contract | Agreed contract between acquisition and evaluation, fixed in the spec |
 | OPN-019 | D8 spike attribute-agreement metric | Closed 2026-12-25: per-kind agreement measured on both kinds (runtime agrees on every projected assertion, rls trails); every unprojected Arr row is a reviewed exception; codec/HDR have no upstream reference; cascade fallback stands |
 | OPN-020 | Passkey (WebAuthn) login | Later, not v1 |
-| OPN-021 | Requester quota default | 10 movies and 10 seasons per 7 days |
+| OPN-021 | Requester quota default | Confirmed 2026-12-27 (D33): 10 movies and 10 seasons per 7 days |
 | OPN-022 | Mandatory TOTP for Owner/Admin | Mandatory unless the server is loopback-only |
 | OPN-023 | macOS service mode default | Per-user LaunchAgent; LaunchDaemon `.pkg` for server mode |
 | OPN-024 | OIDC back-channel logout | Not in v1 |
@@ -99,7 +99,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-117 | Snapshot staleness bound | Generation check at most every 5 s |
 | OPN-118 | Request quota units per kind | DOM-070 units (TV seasons, movie 1, music albums, book books, adult items, comic volumes); withdrawn and declined requests do not count; IAM-080 aligned |
 | OPN-119 | Forward-auth header details | `Remote-User`/`-Groups`/`-Email`/`-Name`; JIT provisioning off |
-| OPN-120 | Local OS identity binding for pairing | `local_os` link; `allowLocalPairing` on by default |
+| OPN-120 | Local OS identity binding for pairing | Confirmed 2026-12-27 (D33): `local_os` link; `allowLocalPairing` on by default |
 | OPN-121 | Audio tag library binding | TagLib; binding chosen by spike |
 | OPN-122 | Identification ambiguity margins | Distance difference ≤ 0.05; same level for graded matching |
 | OPN-123 | Naming negative truncation | Closed 2026-12-14: `:-N` keeps the end and prepends the ellipsis (D23) |
@@ -288,7 +288,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/identity-api-deployment.md §6 open questions.
 - Used by: 10-identity-and-access.md, 14-roadmap.md.
 
-**OPN-021** (MUST) Requester quota default. The default Requester quota is 10 movies and 10 seasons per rolling 7 days. Units per kind are the `quota_units` of `02-domain-model.md` DOM-070 (OPN-118).
+**OPN-021** (MUST) **Confirmed 2026-12-27** by the user (D33). Requester quota default. The default Requester quota is 10 movies and 10 seasons per rolling 7 days. Units per kind are the `quota_units` of `02-domain-model.md` DOM-070 (OPN-118).
 - Question: default quota values, and unit counting per kind.
 - Phase: P1 (movies, TV); P2/P3 kinds later.
 - Source: design/identity-api-deployment.md §4.3, §6 open questions.
@@ -758,7 +758,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: IAM-047.
 - Used by: 10-identity-and-access.md.
 
-**OPN-120** (MUST) Local OS identity binding for pairing. Later local pairing over the local endpoint returns a device credential when the peer OS principal is linked (`local_os`) to a human user whose `allowLocalPairing` setting is on (default on); otherwise the app signs in over loopback HTTP and may then offer to link the OS account. All local pairings are audited.
+**OPN-120** (MUST) **Confirmed 2026-12-27** by the user (D33). Local OS identity binding for pairing. Later local pairing over the local endpoint returns a device credential when the peer OS principal is linked (`local_os`) to a human user whose `allowLocalPairing` setting is on (default on); otherwise the app signs in over loopback HTTP and may then offer to link the OS account. All local pairings are audited.
 - Question: is binding an OS account to a user, with local pairing on by default, acceptable?
 - Phase: P1.
 - Source: API-097.
@@ -836,7 +836,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 
 **OPN-131** (MUST) TMDb TV fallback episode-order mapping layer. If the TVDB free/OSS tier is refused, TV falls back to TMDb as structure authority with an episode-order mapping layer producing TVDB-equivalent season, episode and absolute numbering (from TMDb episode groups, `external_ids.tvdb_id` and XEM's TVDB origin). The layer's design is not yet specified.
 - Question: how is the mapping layer designed, and is it needed (TVDB application outcome)?
-- Status (2026-12-26, closed as not needed): the project owner submitted the TVDB application and received a TVDB key on 2026-12-21 (`docs/decisions.md` D20, "TVDB application (2026-12-21)"). TVDB stays the TV structure authority, so the fallback mapping layer is not built. MET-017 still keeps the structure authority a single binding. Whether project keys ship in release images remains open under RDM-025 (user decision).
+- Status (2026-12-26, closed as not needed): the project owner submitted the TVDB application and received a TVDB key on 2026-12-21 (`docs/decisions.md` D20, "TVDB application (2026-12-21)"). TVDB stays the TV structure authority, so the fallback mapping layer is not built. MET-017 still keeps the structure authority a single binding. Project keys ship in official builds from CI secrets (D32, 2026-12-27).
 - Phase: P1 (contingency).
 - Source: MET-018 (D20; open-issues B9; verification/metadata-services.md F2).
 - Used by: 08-metadata.md.
