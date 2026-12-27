@@ -204,6 +204,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie
 			incumbent.Quality.Quality = f.Quality
 			incumbent.Facts.Quality = cond.Is(f.Quality)
 		}
+		withProbe(ctx, client, f.CatalogFile, &incumbent)
 		target.Incumbents = append(target.Incumbents, incumbent)
 	}
 	target.Imported = func(r evaluate.Release) bool { return imported[identityOf(r.ID, r.IndexerID)] }
