@@ -12,6 +12,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -128,20 +129,9 @@ func (work attempt) importSpaceRetry(ctx context.Context, row *ent.Download) err
 	return river.JobSnooze(delay)
 }
 
-// importRetryDelay spaces the attempts of an import that waits for the
-// library. It returns false after a day.
+// importRetryDelay spaces the attempts of an import stopped by a transient
+// rejection with the DLD-085 backoff. It returns false once the 24 h budget
+// is spent.
 func importRetryDelay(elapsed time.Duration) (time.Duration, bool) {
-	const limit = 24 * time.Hour
-	delay := time.Minute
-	switch {
-	case elapsed >= limit:
-		return 0, false
-	case elapsed >= time.Hour:
-		delay = time.Hour
-	case elapsed >= 15*time.Minute:
-		delay = 15 * time.Minute
-	case elapsed >= 5*time.Minute:
-		delay = 5 * time.Minute
-	}
-	return min(delay, limit-elapsed), true
+	return importpipeline.TransientDelay(elapsed)
 }

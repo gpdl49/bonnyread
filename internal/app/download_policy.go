@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -108,17 +109,9 @@ func episodeList(episodes policy.Episodes) []string {
 }
 
 // importReasonClass maps an import_blocked detail to its DLD-084 reason
-// class. Typed import rejection codes are not recorded on downloads yet, so
-// every block except a free-space shortage needs the user.
+// class through the rejection code the detail stands for.
 func importReasonClass(detail string) string {
-	switch {
-	case detail == errMinimumFreeSpace.Error():
-		return "transient"
-	case strings.HasPrefix(detail, "extract"):
-		return "permanent"
-	default:
-		return "needs_user"
-	}
+	return string(importpipeline.Policy{}.DetailClass(detail))
 }
 
 func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Observation) (policy.Download, float64) {
