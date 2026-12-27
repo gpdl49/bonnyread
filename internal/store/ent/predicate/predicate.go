@@ -297,6 +297,9 @@ type PluginKV func(*sql.Selector)
 // PluginTrustKey is the predicate function for plugintrustkey builders.
 type PluginTrustKey func(*sql.Selector)
 
+// ProbeResult is the predicate function for proberesult builders.
+type ProbeResult func(*sql.Selector)
+
 // ProfileScore is the predicate function for profilescore builders.
 type ProfileScore func(*sql.Selector)
 

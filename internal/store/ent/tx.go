@@ -208,6 +208,8 @@ type Tx struct {
 	PluginKV *PluginKVClient
 	// PluginTrustKey is the client for interacting with the PluginTrustKey builders.
 	PluginTrustKey *PluginTrustKeyClient
+	// ProbeResult is the client for interacting with the ProbeResult builders.
+	ProbeResult *ProbeResultClient
 	// ProfileScore is the client for interacting with the ProfileScore builders.
 	ProfileScore *ProfileScoreClient
 	// QualityProfile is the client for interacting with the QualityProfile builders.
@@ -516,6 +518,7 @@ func (tx *Tx) init() {
 	tx.Plugin = NewPluginClient(tx.config)
 	tx.PluginKV = NewPluginKVClient(tx.config)
 	tx.PluginTrustKey = NewPluginTrustKeyClient(tx.config)
+	tx.ProbeResult = NewProbeResultClient(tx.config)
 	tx.ProfileScore = NewProfileScoreClient(tx.config)
 	tx.QualityProfile = NewQualityProfileClient(tx.config)
 	tx.QualitySize = NewQualitySizeClient(tx.config)

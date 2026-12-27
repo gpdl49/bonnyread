@@ -1103,10 +1103,7 @@ func notifyScanImport(ctx context.Context, tx *store.Tx, movieID int64, file *en
 // parse in evaluation, so a file that got worse can become an upgrade
 // candidate. It runs before the apply transaction and only reads the root.
 func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result libraryscan.Result) map[int]string {
-	var prober libraryscan.Prober
-	if app.scans != nil {
-		prober = app.scans.prober
-	}
+	probing := app.scans != nil && app.scans.prober != nil
 	qualities := map[int]string{}
 	for _, update := range result.Updates {
 		if update.Quiet || ctx.Err() != nil {
@@ -1124,8 +1121,8 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 			name = imported.ReleaseTitle
 		}
 		var info *libraryscan.MediaInfo
-		if prober != nil {
-			probed, err := prober.Probe(ctx, filepath.Join(root.Path, filepath.FromSlash(update.Path)))
+		if probing {
+			probed, err := app.probeFile(ctx, root, libraryscan.Entry{Path: update.Path, Size: update.Size, MtimeNs: update.MtimeNs, Key: update.Key})
 			if err != nil {
 				slog.Warn("Could not probe a changed library file; using its name", "root", root.ID, "path", update.Path, "error", err)
 			} else {

@@ -3416,6 +3416,32 @@ var (
 		Columns:    PluginTrustKeysColumns,
 		PrimaryKey: []*schema.Column{PluginTrustKeysColumns[0]},
 	}
+	// ProbeResultsColumns holds the columns for the "probe_results" table.
+	ProbeResultsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "content_key", Type: field.TypeString},
+		{Name: "schema_version", Type: field.TypeInt},
+		{Name: "result", Type: field.TypeJSON},
+		{Name: "probed_at", Type: field.TypeTime},
+	}
+	// ProbeResultsTable holds the schema information for the "probe_results" table.
+	ProbeResultsTable = &schema.Table{
+		Name:       "probe_results",
+		Columns:    ProbeResultsColumns,
+		PrimaryKey: []*schema.Column{ProbeResultsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "proberesult_content_key",
+				Unique:  true,
+				Columns: []*schema.Column{ProbeResultsColumns[1]},
+			},
+			{
+				Name:    "proberesult_probed_at",
+				Unique:  false,
+				Columns: []*schema.Column{ProbeResultsColumns[4]},
+			},
+		},
+	}
 	// ProfileScoresColumns holds the columns for the "profile_scores" table.
 	ProfileScoresColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -4801,6 +4827,7 @@ var (
 		PluginsTable,
 		PluginKvsTable,
 		PluginTrustKeysTable,
+		ProbeResultsTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
 		QualitySizesTable,

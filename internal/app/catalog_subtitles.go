@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path"
-	"path/filepath"
 
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -31,7 +30,7 @@ func (app *App) observeCatalogSubtitles(ctx context.Context, root *ent.RootFolde
 	if app.scans == nil || app.scans.prober == nil || (previous != nil && *previous == subtitleProbeKey(entry)) {
 		return observation
 	}
-	info, err := app.scans.prober.Probe(ctx, filepath.Join(root.Path, filepath.FromSlash(entry.Path)))
+	info, err := app.probeFile(ctx, root, entry)
 	if err != nil {
 		slog.Warn("Could not probe library subtitles", "root", root.ID, "path", entry.Path, "error", err)
 	} else {
