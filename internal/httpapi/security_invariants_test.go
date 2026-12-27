@@ -166,6 +166,8 @@ func (b *oidcBackend) StartOIDC(_ context.Context, slug string) (OIDCStart, erro
 	return OIDCStart{URL: "https://idp.example/authorize?state=s", Cookie: "signed-state", Expires: time.Now().Add(10 * time.Minute)}, nil
 }
 
+func (b *oidcBackend) EndSessionURL(context.Context, string) string { return "" }
+
 func (b *oidcBackend) CompleteOIDC(_ context.Context, slug, cookie string, params gen.CompleteOidcSignInParams) (LoginSession, error) {
 	b.calls = append(b.calls, "complete:"+slug+":"+cookie)
 	if b.err != nil {

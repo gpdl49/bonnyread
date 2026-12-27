@@ -1,4 +1,4 @@
-import { APIError, createAPI, describe, read, request, type Schema } from '$lib/api';
+import { APIError, createAPI, describe, followProviderLogout, read, request, type Schema } from '$lib/api';
 import { AuditLog, LibraryGroupAdmin, PasswordChange, sessionEnded, UserAdmin } from './admin.svelte';
 import { can } from './permissions';
 
@@ -153,8 +153,9 @@ export class SignIn {
     if (this.busy) return;
     this.busy = true;
     this.error = '';
+    let ended: { endSessionUrl?: string } | undefined;
     try {
-      await request(this.api.POST('/api/v1/auth/logout'));
+      ended = await request(this.api.POST('/api/v1/auth/logout'));
     } catch (error) {
       // 401: the session had already ended, so the outcome is the same.
       if (!(error instanceof APIError && error.status === 401)) {
@@ -166,6 +167,7 @@ export class SignIn {
     }
     this.reset();
     this.notice = 'You signed out.';
+    if (followProviderLogout(ended)) return;
     await this.connect();
   }
 

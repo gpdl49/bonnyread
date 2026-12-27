@@ -162,9 +162,24 @@ paths:
         cookie. Other sessions stay valid. Repeating the request with the
         revoked cookie returns 401 `unauthenticated`; the server state does
         not change. The same-origin check for unsafe cookie requests applies.
+        When the session was issued by an OIDC provider that advertises an
+        `end_session_endpoint`, the response is 200 with the provider logout
+        URL, which the client opens to end the provider session too
+        (RP-initiated logout, IAM-038). Back-channel logout is not supported.
       x-permission: authenticated
       x-allowed-before-totp: true
       responses:
+        '200':
+          description: >-
+            Signed out locally. Expires the session cookie; open
+            `endSessionUrl` to sign out of the OIDC provider.
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResult'
         '204':
           description: Signed out. Expires the session cookie with its original attributes.
           headers:
@@ -7916,6 +7931,18 @@ components:
         code: {type: string, minLength: 1, maxLength: 512, writeOnly: true}
         codeVerifier: {type: string, pattern: '^[A-Za-z0-9._~-]{43,128}$', writeOnly: true}
         device: {$ref: '#/components/schemas/PairingDevice'}
+    LogoutResult:
+      type: object
+      additionalProperties: false
+      required: [endSessionUrl]
+      properties:
+        endSessionUrl:
+          type: string
+          format: uri
+          description: >-
+            The OIDC provider's end-session URL with `client_id` and
+            `post_logout_redirect_uri` (the public origin). Register that
+            redirect URI with the provider.
     LoginStep:
       type: object
       required: [step]
