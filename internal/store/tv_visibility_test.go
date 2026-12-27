@@ -95,7 +95,10 @@ func TestTVOpenAPIExposureMatchesLiveRoutes(t *testing.T) {
 // the same TV rows as a live TV route (the cross-kind wanted list mirrors
 // GET /api/v1/tv/wanted).
 var tvEnumValueLocations = map[string]bool{
-	"#/components/schemas/ScopeKind/enum":                       true,
+	"#/components/schemas/ScopeKind/enum": true,
+	// Profile tests score the tv domain of TV slot profiles, which are live
+	// (PRF-090, PRF-092, PRF-093).
+	"#/components/schemas/ProfileTestDomain/enum":               true,
 	"#/components/parameters/WantedMediaKind/schema/enum":       true,
 	"#/components/schemas/WantedItem/properties/mediaKind/enum": true,
 	"#/components/schemas/WantedItem/properties/itemKind/enum":  true,

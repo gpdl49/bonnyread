@@ -252,6 +252,7 @@ func (m *materialiser) formats(ctx context.Context) error {
 	for _, e := range m.of(pcdentity.KindCustomFormat) {
 		name := m.name(e)
 		conditions := m.conditions(e)
+		e.checkFormatTests(ctx, conditions)
 		row := existing[e.row.ID]
 		delete(existing, e.row.ID)
 		if row == nil {

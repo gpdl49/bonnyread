@@ -2,6 +2,7 @@
   import type { Schema } from '$lib/api';
   import type { Profiles } from './profiles.svelte';
   import { conditionKind, conditionLabel } from './labels';
+  import FormatTestResults from './FormatTestResults.svelte';
 
   let { profiles, allowed }: { profiles: Profiles; allowed: (permission: string) => boolean } = $props();
   const busy = $derived(Boolean(profiles.busy));
@@ -55,6 +56,11 @@
                 Edit<span class="visually-hidden"> {format.name}</span>
               </button>
             {/if}
+            {#if format.origin !== 'local'}
+              <button class="button secondary" type="button" disabled={busy} onclick={() => profiles.testFormat(format)}>
+                Run tests<span class="visually-hidden"> of {format.name}</span>
+              </button>
+            {/if}
             {#if allowed('profile:delete') && format.origin === 'local'}
               {#if profiles.confirming === key}
                 <span class="confirm-text">Delete {format.name}? Its scores are removed from every profile.</span>
@@ -69,6 +75,7 @@
               {/if}
             {/if}
           </div>
+          {#if profiles.formatTest?.key === key}<FormatTestResults test={profiles.formatTest} />{/if}
           {#if profiles.deleteError?.key === key}
             <p class="inline-error" role="alert">{profiles.deleteError.message}</p>
           {/if}
