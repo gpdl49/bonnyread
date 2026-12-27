@@ -3103,6 +3103,46 @@ paths:
               schema: {$ref: '#/components/schemas/ProcessingRules'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/seeding-rules:
+    get:
+      operationId: getSeedingRules
+      summary: Get the seeding rules
+      description: >-
+        The seeding manager's rules (05-downloads DLD-097–DLD-101). With no
+        rule in scope a torrent is stopped or removed, per the torrent
+        client's removal setting, once its seed obligation is met.
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Rules in evaluation order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeedingRules'}
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceSeedingRules
+      summary: Replace the seeding rules
+      description: >-
+        Replaces every rule. For each seeding torrent the first enabled rule by
+        priority (then list order) whose scope matches applies. A private
+        torrent is never removed before its obligation is met unless its
+        tracker unregistered it. The change is audited as
+        `seeding_rules.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SeedingRules'}
+      responses:
+        '200':
+          description: Saved rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeedingRules'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/file-content-policies:
     get:
       operationId: getFileContentPolicies
@@ -12088,6 +12128,46 @@ components:
         stallPublicSeconds: {type: integer, format: int64, minimum: 60, maximum: 2592000, description: No-progress time that fails a public torrent.}
         stallPrivateSeconds: {type: integer, format: int64, minimum: 60, maximum: 2592000, description: No-progress time that fails a private torrent or one whose privacy is unknown.}
         seedPollSeconds: {type: integer, format: int64, minimum: 1, maximum: 86400, description: How often a seeding torrent is evaluated.}
+    SeedingRules:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/SeedingRule'}
+    SeedingRule:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled, priority, scope, maxRatio, minSeedSeconds, maxSeedSeconds, maxInactiveSeconds, unlinkedMode, whenUnlinked, minSeeders, unregisteredAfterSeconds, action]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 64, pattern: '^[a-z0-9][a-z0-9_-]*$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        enabled: {type: boolean}
+        priority: {type: integer, description: Lower values are evaluated first.}
+        scope: {$ref: '#/components/schemas/SeedingRuleScope'}
+        maxRatio: {type: [number, 'null'], format: double, minimum: 0, description: Goal ratio; counts only after minSeedSeconds.}
+        minSeedSeconds: {type: integer, format: int64, minimum: 0}
+        maxSeedSeconds: {type: [integer, 'null'], format: int64, minimum: 0}
+        maxInactiveSeconds: {type: [integer, 'null'], format: int64, minimum: 0}
+        unlinkedMode:
+          type: string
+          pattern: '^(provenance|hardlink)$'
+          description: '`provenance`: no library file came from this payload. `hardlink`: no library file shares storage with it (DLD-097).'
+        whenUnlinked: {type: string, pattern: '^(keep|remove_now|remove_after_obligation)$'}
+        minSeeders: {type: [integer, 'null'], format: int64, minimum: 0, description: Never act while fewer seeders are reported.}
+        unregisteredAfterSeconds: {type: integer, format: int64, minimum: 1, description: 'Unregistered this long voids the obligation (DLD-101).'}
+        action: {type: string, enum: [stop, remove, remove_data]}
+    SeedingRuleScope:
+      type: object
+      additionalProperties: false
+      properties:
+        indexerIds: {type: array, maxItems: 100, items: {type: string, minLength: 1}}
+        privacy: {type: string, enum: [any, private, public]}
+        mediaKinds: {type: array, maxItems: 2, items: {type: string, pattern: '^(movie|tv)$'}}
+        clientIds: {type: array, maxItems: 20, items: {type: string, minLength: 1}}
+        phases: {type: array, maxItems: 3, items: {type: string, enum: [imported, failed, racing]}}
     DownloadPolicies:
       type: object
       additionalProperties: false

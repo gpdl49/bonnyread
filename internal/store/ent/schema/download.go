@@ -71,6 +71,9 @@ func (Download) Fields() []ent.Field {
 		// unregistered (DLD-102): attempts made and the last attempt.
 		field.Int64("reannounce_attempts").NonNegative().Default(0),
 		field.Time("reannounced_at").Optional().Nillable(),
+		// unlinked_at is when the seeding manager first found no library file
+		// linked to the payload under its rule's unlinked_mode (DLD-096).
+		field.Time("unlinked_at").Optional().Nillable(),
 	), append(downloadPolicyFields(), downloadStagingFields()...)...)
 }
 

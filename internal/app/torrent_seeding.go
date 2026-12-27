@@ -52,6 +52,7 @@ const (
 	retentionKeptOutside    = "data_kept_outside_download_root"
 	retentionKeptFailure    = "kept_private_failure"
 	retentionUnregistered   = "tracker_unregistered"
+	retentionKeptCrossSeed  = "data_kept_cross_seed"
 )
 
 func seedDefaults(settings *ent.TorrentClient) seeding.Defaults {
@@ -332,29 +333,37 @@ func (work attempt) seed(ctx context.Context) error {
 	}
 	observed := observationOf(*match)
 	now := time.Now().UTC()
-	met := seeding.Met(obligation, match.Ratio, int64(match.SeedingTime/time.Second))
-	removal := download.RemovalRemove
-	if settings != nil && settings.Removal == torrentclient.RemovalRemoveData {
-		removal = download.RemovalRemoveData
+	caps := connection.adapter.Caps()
+	private := mergePrivate(row.Private, match.Private)
+	rule, err := work.app.seedingRuleFor(ctx, row, private, settings)
+	if err != nil {
+		return err
 	}
-	detail := retentionGoalMet
-	// A tracker that has unregistered the torrent for long enough voids
-	// the obligation (DLD-101). No-seeders is never evaluated while seeding.
-	unregistered := seedUnregistered(row, *match, connection.adapter.Caps(), now, poll)
-	if unregistered >= seedUnregisteredAfter {
-		linked, err := work.app.libraryShares(ctx, row)
-		if err != nil {
-			return err
-		}
-		met, detail = true, retentionUnregistered
-		if linked {
-			removal = download.RemovalRemove
-		}
+	links, err := downloadLinksOf(ctx, work.app.store.Catalog, row.ID)
+	if err != nil {
+		return err
+	}
+	unlinked := links.unlinked(rule.UnlinkedMode)
+	// Unregistered time voids the obligation (DLD-101). No-seeders is never
+	// evaluated while seeding.
+	unregistered := seedUnregistered(row, *match, caps, now, poll)
+	state := seeding.State{Obligation: obligation, Private: private != nil && *private, Ratio: match.Ratio,
+		SeedingSeconds: int64(match.SeedingTime / time.Second), InactiveSeconds: -1, UnregisteredSeconds: unregistered,
+		Seeders: -1, Unlinked: unlinked}
+	if caps.LastActivity && !match.LastActivity.IsZero() {
+		state.InactiveSeconds = int64(max(now.Sub(match.LastActivity), 0) / time.Second)
+	}
+	if caps.SwarmCounts {
+		state.Seeders = match.Seeders
+	}
+	verdict := seeding.Evaluate(rule, state)
+	if verdict.Act && verdict.Action == seeding.ActionStop {
+		return work.stopSeeding(ctx, row, connection, verdict, observed, now)
 	}
 	next := poll
-	if met {
+	if verdict.Act {
 		next = 0
-		if detail == retentionGoalMet {
+		if verdict.Reason != seeding.ReasonUnregistered {
 			series.DownloadSeedingMet(match.Ratio)
 		}
 	}
@@ -364,13 +373,102 @@ func (work attempt) seed(ctx context.Context) error {
 			// Seen again: the absence run ends (DLD-039).
 			update.SetAbsentPolls(0).ClearAbsentSince()
 		}
-		if private := mergePrivate(row.Private, match.Private); private != nil {
+		if private != nil {
 			update.SetPrivate(*private)
 		}
-		if met {
-			update.SetRemoval(removal).SetRetentionDetail(detail)
+		switch {
+		case unlinked && row.UnlinkedAt == nil:
+			update.SetUnlinkedAt(now)
+		case !unlinked && row.UnlinkedAt != nil:
+			update.ClearUnlinkedAt()
+		}
+		if verdict.Act {
+			removal := download.RemovalRemove
+			if verdict.Action == seeding.ActionRemoveData {
+				removal = download.RemovalRemoveData
+			}
+			update.SetRemoval(removal).SetRetentionDetail(seedRetentionDetail(verdict.Reason))
 		}
 	}, next)
+}
+
+// seedRetentionDetail is the DLD-004 detail code of a seeding verdict.
+func seedRetentionDetail(reason string) string {
+	if reason == seeding.ReasonUnregistered {
+		return retentionUnregistered
+	}
+	return retentionGoalMet
+}
+
+// seedingRuleFor selects the Download's seeding rule (DLD-098). Without a
+// matching rule the default acts once the obligation is met, with the
+// client's removal setting.
+func (app *App) seedingRuleFor(ctx context.Context, row *ent.Download, private *bool, settings *ent.TorrentClient) (seeding.Rule, error) {
+	action := seeding.ActionRemove
+	if settings != nil && settings.Removal == torrentclient.RemovalRemoveData {
+		action = seeding.ActionRemoveData
+	}
+	fallback := seeding.Default(action)
+	fallback.UnregisteredAfter = seedUnregisteredAfter
+	rules, err := loadSeedingRules(ctx, app.store.Catalog)
+	if err != nil || len(rules) == 0 {
+		return fallback, err
+	}
+	movie, err := app.store.Catalog.Download.Query().Where(download.IDEQ(row.ID), store.NotTVDownload()).Exist(ctx)
+	if err != nil {
+		return fallback, err
+	}
+	subject := seeding.Subject{Private: private, MediaKind: "tv", ClientID: policyClientTorrent, Phase: string(row.Phase)}
+	if movie {
+		subject.MediaKind = "movie"
+	}
+	if row.IndexerID != nil {
+		subject.IndexerID = *row.IndexerID
+	}
+	return seeding.Select(rules, subject, fallback), nil
+}
+
+// downloadLinks are the library files placed from one Download: the
+// DownloadLink rows of DLD-096. The catalog keeps them as files with
+// download_id set by the import that placed them and deleted with the file,
+// so they follow library events and never an inode scan.
+type downloadLinks struct {
+	library, hardlink int
+}
+
+func downloadLinksOf(ctx context.Context, client *ent.Client, id string) (downloadLinks, error) {
+	files, err := client.CatalogFile.Query().Where(catalogfile.DownloadIDEQ(id), catalogfile.StateEQ(catalogfile.StatePresent)).All(ctx)
+	if err != nil {
+		return downloadLinks{}, err
+	}
+	links := downloadLinks{library: len(files)}
+	for _, file := range files {
+		if file.Transfer != nil && (*file.Transfer == catalogfile.TransferHardlink || *file.Transfer == catalogfile.TransferReflink) {
+			links.hardlink++
+		}
+	}
+	return links, nil
+}
+
+// unlinked applies a rule's unlinked_mode (DLD-097).
+func (l downloadLinks) unlinked(mode string) bool {
+	if mode == seeding.UnlinkedHardlink {
+		return l.hardlink == 0
+	}
+	return l.library == 0
+}
+
+// stopSeeding stops a torrent whose rule's action is stop. The manager no
+// longer owns it once stopped (retention stopped).
+func (work attempt) stopSeeding(ctx context.Context, row *ent.Download, connection *torrentConnection, verdict seeding.Verdict, observed *model.TorrentObservation, now time.Time) error {
+	if err := connection.adapter.Stop(ctx, dlclient.ClientRef(row.ClientID)); err != nil {
+		// An adapter without Stop, or a failed call: check again later.
+		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, time.Minute) })
+	}
+	return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
+		update.SetObservedAt(now).SetTorrentObservation(observed).SetRetention(download.RetentionStopped).
+			SetRetentionDetail(seedRetentionDetail(verdict.Reason))
+	}, -1)
 }
 
 // seedUnregisteredAfter is the default rule.unregistered_after_seconds
@@ -441,8 +539,10 @@ func (work attempt) recordSeedAbsence(ctx context.Context, row *ent.Download, ne
 }
 
 // removeTorrent applies the pending removal. Data is deleted only when the
-// payload is inside this Download's own save path and, unless the client
-// policy allows it, no library file shares it by hardlink (DLD-100).
+// payload is inside this Download's own save path; remove_data is demoted
+// to remove (DLD-100) while a library file shares the data (unless the
+// client policy allows it), and while another torrent in the client lists an
+// overlapping content path (cross-seed).
 func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connection *torrentConnection, settings *ent.TorrentClient, observed dlclient.Observation) error {
 	deleteData := *row.Removal == download.RemovalRemoveData
 	detail := removalDetail(deleteData)
@@ -453,11 +553,23 @@ func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connec
 		if err != nil {
 			return err
 		}
+		links, err := downloadLinksOf(ctx, work.app.store.Catalog, row.ID)
+		if err != nil {
+			return err
+		}
+		crossSeeded, err := crossSeeded(ctx, connection.adapter, row.ClientID, content)
+		if err != nil {
+			// Without a complete listing the overlap is unknown: retry.
+			poll := seedPoll(settings)
+			return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(poll, time.Minute)) })
+		}
 		switch {
 		case !filepath.IsAbs(content) || !pathWithin(savePath, content) || work.overlapsLibrary(ctx, savePath):
 			deleteData, detail = false, retentionKeptOutside
-		case linked && (settings == nil || !settings.RemoveLinkedData):
+		case (linked || links.hardlink > 0) && (settings == nil || !settings.RemoveLinkedData):
 			deleteData, detail = false, retentionKeptLinked
+		case crossSeeded:
+			deleteData, detail = false, retentionKeptCrossSeed
 		}
 	}
 	if err := connection.adapter.Remove(ctx, dlclient.ClientRef(row.ClientID), deleteData); err != nil {
@@ -465,6 +577,28 @@ func (work attempt) removeTorrent(ctx context.Context, row *ent.Download, connec
 		return work.complete(ctx, func(tx *store.Tx) error { return work.enqueueSeed(ctx, tx, row, min(settingsPoll, time.Minute)) })
 	}
 	return work.recordRemoval(ctx, row, deleteData, detail)
+}
+
+// crossSeeded reports whether another torrent in the client, listed with
+// ListScope=All, has a content path overlapping content (DLD-100).
+func crossSeeded(ctx context.Context, adapter dlclient.TorrentAdapter, own, content string) (bool, error) {
+	all, err := adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeAll})
+	if err != nil {
+		return false, err
+	}
+	if !all.Complete {
+		return false, errors.New("incomplete client listing")
+	}
+	for _, item := range all.Items {
+		if strings.EqualFold(string(item.Ref), own) || item.OutputPath == "" {
+			continue
+		}
+		other := filepath.Clean(item.OutputPath)
+		if other == content || pathWithin(content, other) || pathWithin(other, content) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func removalDetail(deleteData bool) string {

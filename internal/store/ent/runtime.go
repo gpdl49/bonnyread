@@ -120,6 +120,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seedingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -791,41 +792,41 @@ func init() {
 	// download.ReannounceAttemptsValidator is a validator for the "reannounce_attempts" field. It is called by the builders before save.
 	download.ReannounceAttemptsValidator = downloadDescReannounceAttempts.Validators[0].(func(int64) error)
 	// downloadDescMetadataSeconds is the schema descriptor for metadata_seconds field.
-	downloadDescMetadataSeconds := downloadFields[35].Descriptor()
+	downloadDescMetadataSeconds := downloadFields[36].Descriptor()
 	// download.DefaultMetadataSeconds holds the default value on creation for the metadata_seconds field.
 	download.DefaultMetadataSeconds = downloadDescMetadataSeconds.Default.(int64)
 	// download.MetadataSecondsValidator is a validator for the "metadata_seconds" field. It is called by the builders before save.
 	download.MetadataSecondsValidator = downloadDescMetadataSeconds.Validators[0].(func(int64) error)
 	// downloadDescSlowSeconds is the schema descriptor for slow_seconds field.
-	downloadDescSlowSeconds := downloadFields[36].Descriptor()
+	downloadDescSlowSeconds := downloadFields[37].Descriptor()
 	// download.DefaultSlowSeconds holds the default value on creation for the slow_seconds field.
 	download.DefaultSlowSeconds = downloadDescSlowSeconds.Default.(int64)
 	// download.SlowSecondsValidator is a validator for the "slow_seconds" field. It is called by the builders before save.
 	download.SlowSecondsValidator = downloadDescSlowSeconds.Validators[0].(func(int64) error)
 	// downloadDescSlowEtaSeconds is the schema descriptor for slow_eta_seconds field.
-	downloadDescSlowEtaSeconds := downloadFields[37].Descriptor()
+	downloadDescSlowEtaSeconds := downloadFields[38].Descriptor()
 	// download.DefaultSlowEtaSeconds holds the default value on creation for the slow_eta_seconds field.
 	download.DefaultSlowEtaSeconds = downloadDescSlowEtaSeconds.Default.(int64)
 	// download.SlowEtaSecondsValidator is a validator for the "slow_eta_seconds" field. It is called by the builders before save.
 	download.SlowEtaSecondsValidator = downloadDescSlowEtaSeconds.Validators[0].(func(int64) error)
 	// downloadDescUnregisteredSeconds is the schema descriptor for unregistered_seconds field.
-	downloadDescUnregisteredSeconds := downloadFields[38].Descriptor()
+	downloadDescUnregisteredSeconds := downloadFields[39].Descriptor()
 	// download.DefaultUnregisteredSeconds holds the default value on creation for the unregistered_seconds field.
 	download.DefaultUnregisteredSeconds = downloadDescUnregisteredSeconds.Default.(int64)
 	// download.UnregisteredSecondsValidator is a validator for the "unregistered_seconds" field. It is called by the builders before save.
 	download.UnregisteredSecondsValidator = downloadDescUnregisteredSeconds.Validators[0].(func(int64) error)
 	// downloadDescNoSeedersSeconds is the schema descriptor for no_seeders_seconds field.
-	downloadDescNoSeedersSeconds := downloadFields[39].Descriptor()
+	downloadDescNoSeedersSeconds := downloadFields[40].Descriptor()
 	// download.DefaultNoSeedersSeconds holds the default value on creation for the no_seeders_seconds field.
 	download.DefaultNoSeedersSeconds = downloadDescNoSeedersSeconds.Default.(int64)
 	// download.NoSeedersSecondsValidator is a validator for the "no_seeders_seconds" field. It is called by the builders before save.
 	download.NoSeedersSecondsValidator = downloadDescNoSeedersSeconds.Validators[0].(func(int64) error)
 	// downloadDescStoppedByPolicy is the schema descriptor for stopped_by_policy field.
-	downloadDescStoppedByPolicy := downloadFields[42].Descriptor()
+	downloadDescStoppedByPolicy := downloadFields[43].Descriptor()
 	// download.DefaultStoppedByPolicy holds the default value on creation for the stopped_by_policy field.
 	download.DefaultStoppedByPolicy = downloadDescStoppedByPolicy.Default.(bool)
 	// downloadDescExtractAttempts is the schema descriptor for extract_attempts field.
-	downloadDescExtractAttempts := downloadFields[46].Descriptor()
+	downloadDescExtractAttempts := downloadFields[47].Descriptor()
 	// download.DefaultExtractAttempts holds the default value on creation for the extract_attempts field.
 	download.DefaultExtractAttempts = downloadDescExtractAttempts.Default.(int64)
 	// download.ExtractAttemptsValidator is a validator for the "extract_attempts" field. It is called by the builders before save.
@@ -3674,6 +3675,96 @@ func init() {
 	searchledgerDescLastOutcome := searchledgerFields[8].Descriptor()
 	// searchledger.DefaultLastOutcome holds the default value on creation for the last_outcome field.
 	searchledger.DefaultLastOutcome = searchledgerDescLastOutcome.Default.(string)
+	seedingruleFields := schema.SeedingRule{}.Fields()
+	_ = seedingruleFields
+	// seedingruleDescName is the schema descriptor for name field.
+	seedingruleDescName := seedingruleFields[1].Descriptor()
+	// seedingrule.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	seedingrule.NameValidator = func() func(string) error {
+		validators := seedingruleDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// seedingruleDescEnabled is the schema descriptor for enabled field.
+	seedingruleDescEnabled := seedingruleFields[2].Descriptor()
+	// seedingrule.DefaultEnabled holds the default value on creation for the enabled field.
+	seedingrule.DefaultEnabled = seedingruleDescEnabled.Default.(bool)
+	// seedingruleDescPriority is the schema descriptor for priority field.
+	seedingruleDescPriority := seedingruleFields[3].Descriptor()
+	// seedingrule.DefaultPriority holds the default value on creation for the priority field.
+	seedingrule.DefaultPriority = seedingruleDescPriority.Default.(int)
+	// seedingruleDescMaxRatio is the schema descriptor for max_ratio field.
+	seedingruleDescMaxRatio := seedingruleFields[5].Descriptor()
+	// seedingrule.MaxRatioValidator is a validator for the "max_ratio" field. It is called by the builders before save.
+	seedingrule.MaxRatioValidator = seedingruleDescMaxRatio.Validators[0].(func(float64) error)
+	// seedingruleDescMinSeedSeconds is the schema descriptor for min_seed_seconds field.
+	seedingruleDescMinSeedSeconds := seedingruleFields[6].Descriptor()
+	// seedingrule.DefaultMinSeedSeconds holds the default value on creation for the min_seed_seconds field.
+	seedingrule.DefaultMinSeedSeconds = seedingruleDescMinSeedSeconds.Default.(int64)
+	// seedingrule.MinSeedSecondsValidator is a validator for the "min_seed_seconds" field. It is called by the builders before save.
+	seedingrule.MinSeedSecondsValidator = seedingruleDescMinSeedSeconds.Validators[0].(func(int64) error)
+	// seedingruleDescMaxSeedSeconds is the schema descriptor for max_seed_seconds field.
+	seedingruleDescMaxSeedSeconds := seedingruleFields[7].Descriptor()
+	// seedingrule.MaxSeedSecondsValidator is a validator for the "max_seed_seconds" field. It is called by the builders before save.
+	seedingrule.MaxSeedSecondsValidator = seedingruleDescMaxSeedSeconds.Validators[0].(func(int64) error)
+	// seedingruleDescMaxInactiveSeconds is the schema descriptor for max_inactive_seconds field.
+	seedingruleDescMaxInactiveSeconds := seedingruleFields[8].Descriptor()
+	// seedingrule.MaxInactiveSecondsValidator is a validator for the "max_inactive_seconds" field. It is called by the builders before save.
+	seedingrule.MaxInactiveSecondsValidator = seedingruleDescMaxInactiveSeconds.Validators[0].(func(int64) error)
+	// seedingruleDescMinSeeders is the schema descriptor for min_seeders field.
+	seedingruleDescMinSeeders := seedingruleFields[11].Descriptor()
+	// seedingrule.MinSeedersValidator is a validator for the "min_seeders" field. It is called by the builders before save.
+	seedingrule.MinSeedersValidator = seedingruleDescMinSeeders.Validators[0].(func(int64) error)
+	// seedingruleDescUnregisteredAfterSeconds is the schema descriptor for unregistered_after_seconds field.
+	seedingruleDescUnregisteredAfterSeconds := seedingruleFields[12].Descriptor()
+	// seedingrule.DefaultUnregisteredAfterSeconds holds the default value on creation for the unregistered_after_seconds field.
+	seedingrule.DefaultUnregisteredAfterSeconds = seedingruleDescUnregisteredAfterSeconds.Default.(int64)
+	// seedingrule.UnregisteredAfterSecondsValidator is a validator for the "unregistered_after_seconds" field. It is called by the builders before save.
+	seedingrule.UnregisteredAfterSecondsValidator = seedingruleDescUnregisteredAfterSeconds.Validators[0].(func(int64) error)
+	// seedingruleDescPosition is the schema descriptor for position field.
+	seedingruleDescPosition := seedingruleFields[14].Descriptor()
+	// seedingrule.DefaultPosition holds the default value on creation for the position field.
+	seedingrule.DefaultPosition = seedingruleDescPosition.Default.(int)
+	// seedingrule.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	seedingrule.PositionValidator = seedingruleDescPosition.Validators[0].(func(int) error)
+	// seedingruleDescCreatedAt is the schema descriptor for created_at field.
+	seedingruleDescCreatedAt := seedingruleFields[15].Descriptor()
+	// seedingrule.DefaultCreatedAt holds the default value on creation for the created_at field.
+	seedingrule.DefaultCreatedAt = seedingruleDescCreatedAt.Default.(func() time.Time)
+	// seedingruleDescUpdatedAt is the schema descriptor for updated_at field.
+	seedingruleDescUpdatedAt := seedingruleFields[16].Descriptor()
+	// seedingrule.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	seedingrule.DefaultUpdatedAt = seedingruleDescUpdatedAt.Default.(func() time.Time)
+	// seedingrule.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	seedingrule.UpdateDefaultUpdatedAt = seedingruleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// seedingruleDescID is the schema descriptor for id field.
+	seedingruleDescID := seedingruleFields[0].Descriptor()
+	// seedingrule.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	seedingrule.IDValidator = func() func(string) error {
+		validators := seedingruleDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	seriesinfoFields := schema.SeriesInfo{}.Fields()
 	_ = seriesinfoFields
 	// seriesinfoDescCreatedAt is the schema descriptor for created_at field.

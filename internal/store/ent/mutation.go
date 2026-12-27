@@ -135,6 +135,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seedingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -286,6 +287,7 @@ const (
 	TypeSearch                   = "Search"
 	TypeSearchIntent             = "SearchIntent"
 	TypeSearchLedger             = "SearchLedger"
+	TypeSeedingRule              = "SeedingRule"
 	TypeSeriesInfo               = "SeriesInfo"
 	TypeServer                   = "Server"
 	TypeSession                  = "Session"
@@ -21762,6 +21764,7 @@ type DownloadMutation struct {
 	reannounce_attempts     *int64
 	addreannounce_attempts  *int64
 	reannounced_at          *time.Time
+	unlinked_at             *time.Time
 	metadata_seconds        *int64
 	addmetadata_seconds     *int64
 	slow_seconds            *int64
@@ -23545,6 +23548,55 @@ func (m *DownloadMutation) ResetReannouncedAt() {
 	delete(m.clearedFields, download.FieldReannouncedAt)
 }
 
+// SetUnlinkedAt sets the "unlinked_at" field.
+func (m *DownloadMutation) SetUnlinkedAt(t time.Time) {
+	m.unlinked_at = &t
+}
+
+// UnlinkedAt returns the value of the "unlinked_at" field in the mutation.
+func (m *DownloadMutation) UnlinkedAt() (r time.Time, exists bool) {
+	v := m.unlinked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUnlinkedAt returns the old "unlinked_at" field's value of the Download entity.
+// If the Download object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DownloadMutation) OldUnlinkedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUnlinkedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUnlinkedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUnlinkedAt: %w", err)
+	}
+	return oldValue.UnlinkedAt, nil
+}
+
+// ClearUnlinkedAt clears the value of the "unlinked_at" field.
+func (m *DownloadMutation) ClearUnlinkedAt() {
+	m.unlinked_at = nil
+	m.clearedFields[download.FieldUnlinkedAt] = struct{}{}
+}
+
+// UnlinkedAtCleared returns if the "unlinked_at" field was cleared in this mutation.
+func (m *DownloadMutation) UnlinkedAtCleared() bool {
+	_, ok := m.clearedFields[download.FieldUnlinkedAt]
+	return ok
+}
+
+// ResetUnlinkedAt resets all changes to the "unlinked_at" field.
+func (m *DownloadMutation) ResetUnlinkedAt() {
+	m.unlinked_at = nil
+	delete(m.clearedFields, download.FieldUnlinkedAt)
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (m *DownloadMutation) SetMetadataSeconds(i int64) {
 	m.metadata_seconds = &i
@@ -24602,7 +24654,7 @@ func (m *DownloadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DownloadMutation) Fields() []string {
-	fields := make([]string, 0, 50)
+	fields := make([]string, 0, 51)
 	if m.created_at != nil {
 		fields = append(fields, download.FieldCreatedAt)
 	}
@@ -24704,6 +24756,9 @@ func (m *DownloadMutation) Fields() []string {
 	}
 	if m.reannounced_at != nil {
 		fields = append(fields, download.FieldReannouncedAt)
+	}
+	if m.unlinked_at != nil {
+		fields = append(fields, download.FieldUnlinkedAt)
 	}
 	if m.metadata_seconds != nil {
 		fields = append(fields, download.FieldMetadataSeconds)
@@ -24829,6 +24884,8 @@ func (m *DownloadMutation) Field(name string) (ent.Value, bool) {
 		return m.ReannounceAttempts()
 	case download.FieldReannouncedAt:
 		return m.ReannouncedAt()
+	case download.FieldUnlinkedAt:
+		return m.UnlinkedAt()
 	case download.FieldMetadataSeconds:
 		return m.MetadataSeconds()
 	case download.FieldSlowSeconds:
@@ -24938,6 +24995,8 @@ func (m *DownloadMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldReannounceAttempts(ctx)
 	case download.FieldReannouncedAt:
 		return m.OldReannouncedAt(ctx)
+	case download.FieldUnlinkedAt:
+		return m.OldUnlinkedAt(ctx)
 	case download.FieldMetadataSeconds:
 		return m.OldMetadataSeconds(ctx)
 	case download.FieldSlowSeconds:
@@ -25216,6 +25275,13 @@ func (m *DownloadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReannouncedAt(v)
+		return nil
+	case download.FieldUnlinkedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUnlinkedAt(v)
 		return nil
 	case download.FieldMetadataSeconds:
 		v, ok := value.(int64)
@@ -25581,6 +25647,9 @@ func (m *DownloadMutation) ClearedFields() []string {
 	if m.FieldCleared(download.FieldReannouncedAt) {
 		fields = append(fields, download.FieldReannouncedAt)
 	}
+	if m.FieldCleared(download.FieldUnlinkedAt) {
+		fields = append(fields, download.FieldUnlinkedAt)
+	}
 	if m.FieldCleared(download.FieldSpeedWindow) {
 		fields = append(fields, download.FieldSpeedWindow)
 	}
@@ -25684,6 +25753,9 @@ func (m *DownloadMutation) ClearField(name string) error {
 		return nil
 	case download.FieldReannouncedAt:
 		m.ClearReannouncedAt()
+		return nil
+	case download.FieldUnlinkedAt:
+		m.ClearUnlinkedAt()
 		return nil
 	case download.FieldSpeedWindow:
 		m.ClearSpeedWindow()
@@ -25821,6 +25893,9 @@ func (m *DownloadMutation) ResetField(name string) error {
 		return nil
 	case download.FieldReannouncedAt:
 		m.ResetReannouncedAt()
+		return nil
+	case download.FieldUnlinkedAt:
+		m.ResetUnlinkedAt()
 		return nil
 	case download.FieldMetadataSeconds:
 		m.ResetMetadataSeconds()
@@ -114445,6 +114520,1534 @@ func (m *SearchLedgerMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown SearchLedger edge %s", name)
+}
+
+// SeedingRuleMutation represents an operation that mutates the SeedingRule nodes in the graph.
+type SeedingRuleMutation struct {
+	config
+	op                            Op
+	typ                           string
+	id                            *string
+	name                          *string
+	enabled                       *bool
+	priority                      *int
+	addpriority                   *int
+	scope                         *jsontext.Value
+	appendscope                   jsontext.Value
+	max_ratio                     *float64
+	addmax_ratio                  *float64
+	min_seed_seconds              *int64
+	addmin_seed_seconds           *int64
+	max_seed_seconds              *int64
+	addmax_seed_seconds           *int64
+	max_inactive_seconds          *int64
+	addmax_inactive_seconds       *int64
+	unlinked_mode                 *seedingrule.UnlinkedMode
+	when_unlinked                 *seedingrule.WhenUnlinked
+	min_seeders                   *int64
+	addmin_seeders                *int64
+	unregistered_after_seconds    *int64
+	addunregistered_after_seconds *int64
+	action                        *seedingrule.Action
+	position                      *int
+	addposition                   *int
+	created_at                    *time.Time
+	updated_at                    *time.Time
+	clearedFields                 map[string]struct{}
+	done                          bool
+	oldValue                      func(context.Context) (*SeedingRule, error)
+	predicates                    []predicate.SeedingRule
+}
+
+var _ ent.Mutation = (*SeedingRuleMutation)(nil)
+
+// seedingruleOption allows management of the mutation configuration using functional options.
+type seedingruleOption func(*SeedingRuleMutation)
+
+// newSeedingRuleMutation creates new mutation for the SeedingRule entity.
+func newSeedingRuleMutation(c config, op Op, opts ...seedingruleOption) *SeedingRuleMutation {
+	m := &SeedingRuleMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSeedingRule,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSeedingRuleID sets the ID field of the mutation.
+func withSeedingRuleID(id string) seedingruleOption {
+	return func(m *SeedingRuleMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SeedingRule
+		)
+		m.oldValue = func(ctx context.Context) (*SeedingRule, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SeedingRule.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSeedingRule sets the old SeedingRule of the mutation.
+func withSeedingRule(node *SeedingRule) seedingruleOption {
+	return func(m *SeedingRuleMutation) {
+		m.oldValue = func(context.Context) (*SeedingRule, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SeedingRuleMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SeedingRuleMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SeedingRule entities.
+func (m *SeedingRuleMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SeedingRuleMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SeedingRuleMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SeedingRule.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *SeedingRuleMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *SeedingRuleMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *SeedingRuleMutation) ResetName() {
+	m.name = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *SeedingRuleMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *SeedingRuleMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *SeedingRuleMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetPriority sets the "priority" field.
+func (m *SeedingRuleMutation) SetPriority(i int) {
+	m.priority = &i
+	m.addpriority = nil
+}
+
+// Priority returns the value of the "priority" field in the mutation.
+func (m *SeedingRuleMutation) Priority() (r int, exists bool) {
+	v := m.priority
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPriority returns the old "priority" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldPriority(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPriority is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPriority requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPriority: %w", err)
+	}
+	return oldValue.Priority, nil
+}
+
+// AddPriority adds i to the "priority" field.
+func (m *SeedingRuleMutation) AddPriority(i int) {
+	if m.addpriority != nil {
+		*m.addpriority += i
+	} else {
+		m.addpriority = &i
+	}
+}
+
+// AddedPriority returns the value that was added to the "priority" field in this mutation.
+func (m *SeedingRuleMutation) AddedPriority() (r int, exists bool) {
+	v := m.addpriority
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPriority resets all changes to the "priority" field.
+func (m *SeedingRuleMutation) ResetPriority() {
+	m.priority = nil
+	m.addpriority = nil
+}
+
+// SetScope sets the "scope" field.
+func (m *SeedingRuleMutation) SetScope(j jsontext.Value) {
+	m.scope = &j
+	m.appendscope = nil
+}
+
+// Scope returns the value of the "scope" field in the mutation.
+func (m *SeedingRuleMutation) Scope() (r jsontext.Value, exists bool) {
+	v := m.scope
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScope returns the old "scope" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldScope(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScope is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScope requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScope: %w", err)
+	}
+	return oldValue.Scope, nil
+}
+
+// AppendScope adds j to the "scope" field.
+func (m *SeedingRuleMutation) AppendScope(j jsontext.Value) {
+	m.appendscope = append(m.appendscope, j...)
+}
+
+// AppendedScope returns the list of values that were appended to the "scope" field in this mutation.
+func (m *SeedingRuleMutation) AppendedScope() (jsontext.Value, bool) {
+	if len(m.appendscope) == 0 {
+		return nil, false
+	}
+	return m.appendscope, true
+}
+
+// ClearScope clears the value of the "scope" field.
+func (m *SeedingRuleMutation) ClearScope() {
+	m.scope = nil
+	m.appendscope = nil
+	m.clearedFields[seedingrule.FieldScope] = struct{}{}
+}
+
+// ScopeCleared returns if the "scope" field was cleared in this mutation.
+func (m *SeedingRuleMutation) ScopeCleared() bool {
+	_, ok := m.clearedFields[seedingrule.FieldScope]
+	return ok
+}
+
+// ResetScope resets all changes to the "scope" field.
+func (m *SeedingRuleMutation) ResetScope() {
+	m.scope = nil
+	m.appendscope = nil
+	delete(m.clearedFields, seedingrule.FieldScope)
+}
+
+// SetMaxRatio sets the "max_ratio" field.
+func (m *SeedingRuleMutation) SetMaxRatio(f float64) {
+	m.max_ratio = &f
+	m.addmax_ratio = nil
+}
+
+// MaxRatio returns the value of the "max_ratio" field in the mutation.
+func (m *SeedingRuleMutation) MaxRatio() (r float64, exists bool) {
+	v := m.max_ratio
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxRatio returns the old "max_ratio" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldMaxRatio(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxRatio is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxRatio requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxRatio: %w", err)
+	}
+	return oldValue.MaxRatio, nil
+}
+
+// AddMaxRatio adds f to the "max_ratio" field.
+func (m *SeedingRuleMutation) AddMaxRatio(f float64) {
+	if m.addmax_ratio != nil {
+		*m.addmax_ratio += f
+	} else {
+		m.addmax_ratio = &f
+	}
+}
+
+// AddedMaxRatio returns the value that was added to the "max_ratio" field in this mutation.
+func (m *SeedingRuleMutation) AddedMaxRatio() (r float64, exists bool) {
+	v := m.addmax_ratio
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMaxRatio clears the value of the "max_ratio" field.
+func (m *SeedingRuleMutation) ClearMaxRatio() {
+	m.max_ratio = nil
+	m.addmax_ratio = nil
+	m.clearedFields[seedingrule.FieldMaxRatio] = struct{}{}
+}
+
+// MaxRatioCleared returns if the "max_ratio" field was cleared in this mutation.
+func (m *SeedingRuleMutation) MaxRatioCleared() bool {
+	_, ok := m.clearedFields[seedingrule.FieldMaxRatio]
+	return ok
+}
+
+// ResetMaxRatio resets all changes to the "max_ratio" field.
+func (m *SeedingRuleMutation) ResetMaxRatio() {
+	m.max_ratio = nil
+	m.addmax_ratio = nil
+	delete(m.clearedFields, seedingrule.FieldMaxRatio)
+}
+
+// SetMinSeedSeconds sets the "min_seed_seconds" field.
+func (m *SeedingRuleMutation) SetMinSeedSeconds(i int64) {
+	m.min_seed_seconds = &i
+	m.addmin_seed_seconds = nil
+}
+
+// MinSeedSeconds returns the value of the "min_seed_seconds" field in the mutation.
+func (m *SeedingRuleMutation) MinSeedSeconds() (r int64, exists bool) {
+	v := m.min_seed_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinSeedSeconds returns the old "min_seed_seconds" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldMinSeedSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinSeedSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinSeedSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinSeedSeconds: %w", err)
+	}
+	return oldValue.MinSeedSeconds, nil
+}
+
+// AddMinSeedSeconds adds i to the "min_seed_seconds" field.
+func (m *SeedingRuleMutation) AddMinSeedSeconds(i int64) {
+	if m.addmin_seed_seconds != nil {
+		*m.addmin_seed_seconds += i
+	} else {
+		m.addmin_seed_seconds = &i
+	}
+}
+
+// AddedMinSeedSeconds returns the value that was added to the "min_seed_seconds" field in this mutation.
+func (m *SeedingRuleMutation) AddedMinSeedSeconds() (r int64, exists bool) {
+	v := m.addmin_seed_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMinSeedSeconds resets all changes to the "min_seed_seconds" field.
+func (m *SeedingRuleMutation) ResetMinSeedSeconds() {
+	m.min_seed_seconds = nil
+	m.addmin_seed_seconds = nil
+}
+
+// SetMaxSeedSeconds sets the "max_seed_seconds" field.
+func (m *SeedingRuleMutation) SetMaxSeedSeconds(i int64) {
+	m.max_seed_seconds = &i
+	m.addmax_seed_seconds = nil
+}
+
+// MaxSeedSeconds returns the value of the "max_seed_seconds" field in the mutation.
+func (m *SeedingRuleMutation) MaxSeedSeconds() (r int64, exists bool) {
+	v := m.max_seed_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxSeedSeconds returns the old "max_seed_seconds" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldMaxSeedSeconds(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxSeedSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxSeedSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxSeedSeconds: %w", err)
+	}
+	return oldValue.MaxSeedSeconds, nil
+}
+
+// AddMaxSeedSeconds adds i to the "max_seed_seconds" field.
+func (m *SeedingRuleMutation) AddMaxSeedSeconds(i int64) {
+	if m.addmax_seed_seconds != nil {
+		*m.addmax_seed_seconds += i
+	} else {
+		m.addmax_seed_seconds = &i
+	}
+}
+
+// AddedMaxSeedSeconds returns the value that was added to the "max_seed_seconds" field in this mutation.
+func (m *SeedingRuleMutation) AddedMaxSeedSeconds() (r int64, exists bool) {
+	v := m.addmax_seed_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMaxSeedSeconds clears the value of the "max_seed_seconds" field.
+func (m *SeedingRuleMutation) ClearMaxSeedSeconds() {
+	m.max_seed_seconds = nil
+	m.addmax_seed_seconds = nil
+	m.clearedFields[seedingrule.FieldMaxSeedSeconds] = struct{}{}
+}
+
+// MaxSeedSecondsCleared returns if the "max_seed_seconds" field was cleared in this mutation.
+func (m *SeedingRuleMutation) MaxSeedSecondsCleared() bool {
+	_, ok := m.clearedFields[seedingrule.FieldMaxSeedSeconds]
+	return ok
+}
+
+// ResetMaxSeedSeconds resets all changes to the "max_seed_seconds" field.
+func (m *SeedingRuleMutation) ResetMaxSeedSeconds() {
+	m.max_seed_seconds = nil
+	m.addmax_seed_seconds = nil
+	delete(m.clearedFields, seedingrule.FieldMaxSeedSeconds)
+}
+
+// SetMaxInactiveSeconds sets the "max_inactive_seconds" field.
+func (m *SeedingRuleMutation) SetMaxInactiveSeconds(i int64) {
+	m.max_inactive_seconds = &i
+	m.addmax_inactive_seconds = nil
+}
+
+// MaxInactiveSeconds returns the value of the "max_inactive_seconds" field in the mutation.
+func (m *SeedingRuleMutation) MaxInactiveSeconds() (r int64, exists bool) {
+	v := m.max_inactive_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxInactiveSeconds returns the old "max_inactive_seconds" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldMaxInactiveSeconds(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxInactiveSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxInactiveSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxInactiveSeconds: %w", err)
+	}
+	return oldValue.MaxInactiveSeconds, nil
+}
+
+// AddMaxInactiveSeconds adds i to the "max_inactive_seconds" field.
+func (m *SeedingRuleMutation) AddMaxInactiveSeconds(i int64) {
+	if m.addmax_inactive_seconds != nil {
+		*m.addmax_inactive_seconds += i
+	} else {
+		m.addmax_inactive_seconds = &i
+	}
+}
+
+// AddedMaxInactiveSeconds returns the value that was added to the "max_inactive_seconds" field in this mutation.
+func (m *SeedingRuleMutation) AddedMaxInactiveSeconds() (r int64, exists bool) {
+	v := m.addmax_inactive_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMaxInactiveSeconds clears the value of the "max_inactive_seconds" field.
+func (m *SeedingRuleMutation) ClearMaxInactiveSeconds() {
+	m.max_inactive_seconds = nil
+	m.addmax_inactive_seconds = nil
+	m.clearedFields[seedingrule.FieldMaxInactiveSeconds] = struct{}{}
+}
+
+// MaxInactiveSecondsCleared returns if the "max_inactive_seconds" field was cleared in this mutation.
+func (m *SeedingRuleMutation) MaxInactiveSecondsCleared() bool {
+	_, ok := m.clearedFields[seedingrule.FieldMaxInactiveSeconds]
+	return ok
+}
+
+// ResetMaxInactiveSeconds resets all changes to the "max_inactive_seconds" field.
+func (m *SeedingRuleMutation) ResetMaxInactiveSeconds() {
+	m.max_inactive_seconds = nil
+	m.addmax_inactive_seconds = nil
+	delete(m.clearedFields, seedingrule.FieldMaxInactiveSeconds)
+}
+
+// SetUnlinkedMode sets the "unlinked_mode" field.
+func (m *SeedingRuleMutation) SetUnlinkedMode(sm seedingrule.UnlinkedMode) {
+	m.unlinked_mode = &sm
+}
+
+// UnlinkedMode returns the value of the "unlinked_mode" field in the mutation.
+func (m *SeedingRuleMutation) UnlinkedMode() (r seedingrule.UnlinkedMode, exists bool) {
+	v := m.unlinked_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUnlinkedMode returns the old "unlinked_mode" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldUnlinkedMode(ctx context.Context) (v seedingrule.UnlinkedMode, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUnlinkedMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUnlinkedMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUnlinkedMode: %w", err)
+	}
+	return oldValue.UnlinkedMode, nil
+}
+
+// ResetUnlinkedMode resets all changes to the "unlinked_mode" field.
+func (m *SeedingRuleMutation) ResetUnlinkedMode() {
+	m.unlinked_mode = nil
+}
+
+// SetWhenUnlinked sets the "when_unlinked" field.
+func (m *SeedingRuleMutation) SetWhenUnlinked(su seedingrule.WhenUnlinked) {
+	m.when_unlinked = &su
+}
+
+// WhenUnlinked returns the value of the "when_unlinked" field in the mutation.
+func (m *SeedingRuleMutation) WhenUnlinked() (r seedingrule.WhenUnlinked, exists bool) {
+	v := m.when_unlinked
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWhenUnlinked returns the old "when_unlinked" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldWhenUnlinked(ctx context.Context) (v seedingrule.WhenUnlinked, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWhenUnlinked is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWhenUnlinked requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWhenUnlinked: %w", err)
+	}
+	return oldValue.WhenUnlinked, nil
+}
+
+// ResetWhenUnlinked resets all changes to the "when_unlinked" field.
+func (m *SeedingRuleMutation) ResetWhenUnlinked() {
+	m.when_unlinked = nil
+}
+
+// SetMinSeeders sets the "min_seeders" field.
+func (m *SeedingRuleMutation) SetMinSeeders(i int64) {
+	m.min_seeders = &i
+	m.addmin_seeders = nil
+}
+
+// MinSeeders returns the value of the "min_seeders" field in the mutation.
+func (m *SeedingRuleMutation) MinSeeders() (r int64, exists bool) {
+	v := m.min_seeders
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinSeeders returns the old "min_seeders" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldMinSeeders(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinSeeders is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinSeeders requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinSeeders: %w", err)
+	}
+	return oldValue.MinSeeders, nil
+}
+
+// AddMinSeeders adds i to the "min_seeders" field.
+func (m *SeedingRuleMutation) AddMinSeeders(i int64) {
+	if m.addmin_seeders != nil {
+		*m.addmin_seeders += i
+	} else {
+		m.addmin_seeders = &i
+	}
+}
+
+// AddedMinSeeders returns the value that was added to the "min_seeders" field in this mutation.
+func (m *SeedingRuleMutation) AddedMinSeeders() (r int64, exists bool) {
+	v := m.addmin_seeders
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMinSeeders clears the value of the "min_seeders" field.
+func (m *SeedingRuleMutation) ClearMinSeeders() {
+	m.min_seeders = nil
+	m.addmin_seeders = nil
+	m.clearedFields[seedingrule.FieldMinSeeders] = struct{}{}
+}
+
+// MinSeedersCleared returns if the "min_seeders" field was cleared in this mutation.
+func (m *SeedingRuleMutation) MinSeedersCleared() bool {
+	_, ok := m.clearedFields[seedingrule.FieldMinSeeders]
+	return ok
+}
+
+// ResetMinSeeders resets all changes to the "min_seeders" field.
+func (m *SeedingRuleMutation) ResetMinSeeders() {
+	m.min_seeders = nil
+	m.addmin_seeders = nil
+	delete(m.clearedFields, seedingrule.FieldMinSeeders)
+}
+
+// SetUnregisteredAfterSeconds sets the "unregistered_after_seconds" field.
+func (m *SeedingRuleMutation) SetUnregisteredAfterSeconds(i int64) {
+	m.unregistered_after_seconds = &i
+	m.addunregistered_after_seconds = nil
+}
+
+// UnregisteredAfterSeconds returns the value of the "unregistered_after_seconds" field in the mutation.
+func (m *SeedingRuleMutation) UnregisteredAfterSeconds() (r int64, exists bool) {
+	v := m.unregistered_after_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUnregisteredAfterSeconds returns the old "unregistered_after_seconds" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldUnregisteredAfterSeconds(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUnregisteredAfterSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUnregisteredAfterSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUnregisteredAfterSeconds: %w", err)
+	}
+	return oldValue.UnregisteredAfterSeconds, nil
+}
+
+// AddUnregisteredAfterSeconds adds i to the "unregistered_after_seconds" field.
+func (m *SeedingRuleMutation) AddUnregisteredAfterSeconds(i int64) {
+	if m.addunregistered_after_seconds != nil {
+		*m.addunregistered_after_seconds += i
+	} else {
+		m.addunregistered_after_seconds = &i
+	}
+}
+
+// AddedUnregisteredAfterSeconds returns the value that was added to the "unregistered_after_seconds" field in this mutation.
+func (m *SeedingRuleMutation) AddedUnregisteredAfterSeconds() (r int64, exists bool) {
+	v := m.addunregistered_after_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUnregisteredAfterSeconds resets all changes to the "unregistered_after_seconds" field.
+func (m *SeedingRuleMutation) ResetUnregisteredAfterSeconds() {
+	m.unregistered_after_seconds = nil
+	m.addunregistered_after_seconds = nil
+}
+
+// SetAction sets the "action" field.
+func (m *SeedingRuleMutation) SetAction(s seedingrule.Action) {
+	m.action = &s
+}
+
+// Action returns the value of the "action" field in the mutation.
+func (m *SeedingRuleMutation) Action() (r seedingrule.Action, exists bool) {
+	v := m.action
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAction returns the old "action" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldAction(ctx context.Context) (v seedingrule.Action, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAction is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAction requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAction: %w", err)
+	}
+	return oldValue.Action, nil
+}
+
+// ResetAction resets all changes to the "action" field.
+func (m *SeedingRuleMutation) ResetAction() {
+	m.action = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *SeedingRuleMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *SeedingRuleMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *SeedingRuleMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *SeedingRuleMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *SeedingRuleMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SeedingRuleMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SeedingRuleMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SeedingRuleMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *SeedingRuleMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *SeedingRuleMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the SeedingRule entity.
+// If the SeedingRule object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SeedingRuleMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *SeedingRuleMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the SeedingRuleMutation builder.
+func (m *SeedingRuleMutation) Where(ps ...predicate.SeedingRule) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SeedingRuleMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SeedingRuleMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SeedingRule, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SeedingRuleMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SeedingRuleMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SeedingRule).
+func (m *SeedingRuleMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SeedingRuleMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.name != nil {
+		fields = append(fields, seedingrule.FieldName)
+	}
+	if m.enabled != nil {
+		fields = append(fields, seedingrule.FieldEnabled)
+	}
+	if m.priority != nil {
+		fields = append(fields, seedingrule.FieldPriority)
+	}
+	if m.scope != nil {
+		fields = append(fields, seedingrule.FieldScope)
+	}
+	if m.max_ratio != nil {
+		fields = append(fields, seedingrule.FieldMaxRatio)
+	}
+	if m.min_seed_seconds != nil {
+		fields = append(fields, seedingrule.FieldMinSeedSeconds)
+	}
+	if m.max_seed_seconds != nil {
+		fields = append(fields, seedingrule.FieldMaxSeedSeconds)
+	}
+	if m.max_inactive_seconds != nil {
+		fields = append(fields, seedingrule.FieldMaxInactiveSeconds)
+	}
+	if m.unlinked_mode != nil {
+		fields = append(fields, seedingrule.FieldUnlinkedMode)
+	}
+	if m.when_unlinked != nil {
+		fields = append(fields, seedingrule.FieldWhenUnlinked)
+	}
+	if m.min_seeders != nil {
+		fields = append(fields, seedingrule.FieldMinSeeders)
+	}
+	if m.unregistered_after_seconds != nil {
+		fields = append(fields, seedingrule.FieldUnregisteredAfterSeconds)
+	}
+	if m.action != nil {
+		fields = append(fields, seedingrule.FieldAction)
+	}
+	if m.position != nil {
+		fields = append(fields, seedingrule.FieldPosition)
+	}
+	if m.created_at != nil {
+		fields = append(fields, seedingrule.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, seedingrule.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SeedingRuleMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case seedingrule.FieldName:
+		return m.Name()
+	case seedingrule.FieldEnabled:
+		return m.Enabled()
+	case seedingrule.FieldPriority:
+		return m.Priority()
+	case seedingrule.FieldScope:
+		return m.Scope()
+	case seedingrule.FieldMaxRatio:
+		return m.MaxRatio()
+	case seedingrule.FieldMinSeedSeconds:
+		return m.MinSeedSeconds()
+	case seedingrule.FieldMaxSeedSeconds:
+		return m.MaxSeedSeconds()
+	case seedingrule.FieldMaxInactiveSeconds:
+		return m.MaxInactiveSeconds()
+	case seedingrule.FieldUnlinkedMode:
+		return m.UnlinkedMode()
+	case seedingrule.FieldWhenUnlinked:
+		return m.WhenUnlinked()
+	case seedingrule.FieldMinSeeders:
+		return m.MinSeeders()
+	case seedingrule.FieldUnregisteredAfterSeconds:
+		return m.UnregisteredAfterSeconds()
+	case seedingrule.FieldAction:
+		return m.Action()
+	case seedingrule.FieldPosition:
+		return m.Position()
+	case seedingrule.FieldCreatedAt:
+		return m.CreatedAt()
+	case seedingrule.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SeedingRuleMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case seedingrule.FieldName:
+		return m.OldName(ctx)
+	case seedingrule.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case seedingrule.FieldPriority:
+		return m.OldPriority(ctx)
+	case seedingrule.FieldScope:
+		return m.OldScope(ctx)
+	case seedingrule.FieldMaxRatio:
+		return m.OldMaxRatio(ctx)
+	case seedingrule.FieldMinSeedSeconds:
+		return m.OldMinSeedSeconds(ctx)
+	case seedingrule.FieldMaxSeedSeconds:
+		return m.OldMaxSeedSeconds(ctx)
+	case seedingrule.FieldMaxInactiveSeconds:
+		return m.OldMaxInactiveSeconds(ctx)
+	case seedingrule.FieldUnlinkedMode:
+		return m.OldUnlinkedMode(ctx)
+	case seedingrule.FieldWhenUnlinked:
+		return m.OldWhenUnlinked(ctx)
+	case seedingrule.FieldMinSeeders:
+		return m.OldMinSeeders(ctx)
+	case seedingrule.FieldUnregisteredAfterSeconds:
+		return m.OldUnregisteredAfterSeconds(ctx)
+	case seedingrule.FieldAction:
+		return m.OldAction(ctx)
+	case seedingrule.FieldPosition:
+		return m.OldPosition(ctx)
+	case seedingrule.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case seedingrule.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SeedingRule field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SeedingRuleMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case seedingrule.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case seedingrule.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case seedingrule.FieldPriority:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPriority(v)
+		return nil
+	case seedingrule.FieldScope:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScope(v)
+		return nil
+	case seedingrule.FieldMaxRatio:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxRatio(v)
+		return nil
+	case seedingrule.FieldMinSeedSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinSeedSeconds(v)
+		return nil
+	case seedingrule.FieldMaxSeedSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxSeedSeconds(v)
+		return nil
+	case seedingrule.FieldMaxInactiveSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxInactiveSeconds(v)
+		return nil
+	case seedingrule.FieldUnlinkedMode:
+		v, ok := value.(seedingrule.UnlinkedMode)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUnlinkedMode(v)
+		return nil
+	case seedingrule.FieldWhenUnlinked:
+		v, ok := value.(seedingrule.WhenUnlinked)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWhenUnlinked(v)
+		return nil
+	case seedingrule.FieldMinSeeders:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinSeeders(v)
+		return nil
+	case seedingrule.FieldUnregisteredAfterSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUnregisteredAfterSeconds(v)
+		return nil
+	case seedingrule.FieldAction:
+		v, ok := value.(seedingrule.Action)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAction(v)
+		return nil
+	case seedingrule.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case seedingrule.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case seedingrule.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SeedingRule field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SeedingRuleMutation) AddedFields() []string {
+	var fields []string
+	if m.addpriority != nil {
+		fields = append(fields, seedingrule.FieldPriority)
+	}
+	if m.addmax_ratio != nil {
+		fields = append(fields, seedingrule.FieldMaxRatio)
+	}
+	if m.addmin_seed_seconds != nil {
+		fields = append(fields, seedingrule.FieldMinSeedSeconds)
+	}
+	if m.addmax_seed_seconds != nil {
+		fields = append(fields, seedingrule.FieldMaxSeedSeconds)
+	}
+	if m.addmax_inactive_seconds != nil {
+		fields = append(fields, seedingrule.FieldMaxInactiveSeconds)
+	}
+	if m.addmin_seeders != nil {
+		fields = append(fields, seedingrule.FieldMinSeeders)
+	}
+	if m.addunregistered_after_seconds != nil {
+		fields = append(fields, seedingrule.FieldUnregisteredAfterSeconds)
+	}
+	if m.addposition != nil {
+		fields = append(fields, seedingrule.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SeedingRuleMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case seedingrule.FieldPriority:
+		return m.AddedPriority()
+	case seedingrule.FieldMaxRatio:
+		return m.AddedMaxRatio()
+	case seedingrule.FieldMinSeedSeconds:
+		return m.AddedMinSeedSeconds()
+	case seedingrule.FieldMaxSeedSeconds:
+		return m.AddedMaxSeedSeconds()
+	case seedingrule.FieldMaxInactiveSeconds:
+		return m.AddedMaxInactiveSeconds()
+	case seedingrule.FieldMinSeeders:
+		return m.AddedMinSeeders()
+	case seedingrule.FieldUnregisteredAfterSeconds:
+		return m.AddedUnregisteredAfterSeconds()
+	case seedingrule.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SeedingRuleMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case seedingrule.FieldPriority:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPriority(v)
+		return nil
+	case seedingrule.FieldMaxRatio:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxRatio(v)
+		return nil
+	case seedingrule.FieldMinSeedSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMinSeedSeconds(v)
+		return nil
+	case seedingrule.FieldMaxSeedSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxSeedSeconds(v)
+		return nil
+	case seedingrule.FieldMaxInactiveSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxInactiveSeconds(v)
+		return nil
+	case seedingrule.FieldMinSeeders:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMinSeeders(v)
+		return nil
+	case seedingrule.FieldUnregisteredAfterSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUnregisteredAfterSeconds(v)
+		return nil
+	case seedingrule.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SeedingRule numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SeedingRuleMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(seedingrule.FieldScope) {
+		fields = append(fields, seedingrule.FieldScope)
+	}
+	if m.FieldCleared(seedingrule.FieldMaxRatio) {
+		fields = append(fields, seedingrule.FieldMaxRatio)
+	}
+	if m.FieldCleared(seedingrule.FieldMaxSeedSeconds) {
+		fields = append(fields, seedingrule.FieldMaxSeedSeconds)
+	}
+	if m.FieldCleared(seedingrule.FieldMaxInactiveSeconds) {
+		fields = append(fields, seedingrule.FieldMaxInactiveSeconds)
+	}
+	if m.FieldCleared(seedingrule.FieldMinSeeders) {
+		fields = append(fields, seedingrule.FieldMinSeeders)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SeedingRuleMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SeedingRuleMutation) ClearField(name string) error {
+	switch name {
+	case seedingrule.FieldScope:
+		m.ClearScope()
+		return nil
+	case seedingrule.FieldMaxRatio:
+		m.ClearMaxRatio()
+		return nil
+	case seedingrule.FieldMaxSeedSeconds:
+		m.ClearMaxSeedSeconds()
+		return nil
+	case seedingrule.FieldMaxInactiveSeconds:
+		m.ClearMaxInactiveSeconds()
+		return nil
+	case seedingrule.FieldMinSeeders:
+		m.ClearMinSeeders()
+		return nil
+	}
+	return fmt.Errorf("unknown SeedingRule nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SeedingRuleMutation) ResetField(name string) error {
+	switch name {
+	case seedingrule.FieldName:
+		m.ResetName()
+		return nil
+	case seedingrule.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case seedingrule.FieldPriority:
+		m.ResetPriority()
+		return nil
+	case seedingrule.FieldScope:
+		m.ResetScope()
+		return nil
+	case seedingrule.FieldMaxRatio:
+		m.ResetMaxRatio()
+		return nil
+	case seedingrule.FieldMinSeedSeconds:
+		m.ResetMinSeedSeconds()
+		return nil
+	case seedingrule.FieldMaxSeedSeconds:
+		m.ResetMaxSeedSeconds()
+		return nil
+	case seedingrule.FieldMaxInactiveSeconds:
+		m.ResetMaxInactiveSeconds()
+		return nil
+	case seedingrule.FieldUnlinkedMode:
+		m.ResetUnlinkedMode()
+		return nil
+	case seedingrule.FieldWhenUnlinked:
+		m.ResetWhenUnlinked()
+		return nil
+	case seedingrule.FieldMinSeeders:
+		m.ResetMinSeeders()
+		return nil
+	case seedingrule.FieldUnregisteredAfterSeconds:
+		m.ResetUnregisteredAfterSeconds()
+		return nil
+	case seedingrule.FieldAction:
+		m.ResetAction()
+		return nil
+	case seedingrule.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case seedingrule.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case seedingrule.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SeedingRule field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SeedingRuleMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SeedingRuleMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SeedingRuleMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SeedingRuleMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SeedingRuleMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SeedingRuleMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SeedingRuleMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SeedingRule unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SeedingRuleMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SeedingRule edge %s", name)
 }
 
 // SeriesInfoMutation represents an operation that mutates the SeriesInfo nodes in the graph.

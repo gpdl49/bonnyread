@@ -1413,6 +1413,18 @@ func (f SearchLedgerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SearchLedgerMutation", m)
 }
 
+// The SeedingRuleFunc type is an adapter to allow the use of ordinary
+// function as SeedingRule mutator.
+type SeedingRuleFunc func(context.Context, *ent.SeedingRuleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SeedingRuleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SeedingRuleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SeedingRuleMutation", m)
+}
+
 // The SeriesInfoFunc type is an adapter to allow the use of ordinary
 // function as SeriesInfo mutator.
 type SeriesInfoFunc func(context.Context, *ent.SeriesInfoMutation) (ent.Value, error)

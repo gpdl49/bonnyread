@@ -133,6 +133,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
+	"github.com/gpdl49/bonnyread/internal/store/ent/seedingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
 	"github.com/gpdl49/bonnyread/internal/store/ent/server"
 	"github.com/gpdl49/bonnyread/internal/store/ent/session"
@@ -398,6 +399,8 @@ type Client struct {
 	SearchIntent *SearchIntentClient
 	// SearchLedger is the client for interacting with the SearchLedger builders.
 	SearchLedger *SearchLedgerClient
+	// SeedingRule is the client for interacting with the SeedingRule builders.
+	SeedingRule *SeedingRuleClient
 	// SeriesInfo is the client for interacting with the SeriesInfo builders.
 	SeriesInfo *SeriesInfoClient
 	// Server is the client for interacting with the Server builders.
@@ -570,6 +573,7 @@ func (c *Client) init() {
 	c.Search = NewSearchClient(c.config)
 	c.SearchIntent = NewSearchIntentClient(c.config)
 	c.SearchLedger = NewSearchLedgerClient(c.config)
+	c.SeedingRule = NewSeedingRuleClient(c.config)
 	c.SeriesInfo = NewSeriesInfoClient(c.config)
 	c.Server = NewServerClient(c.config)
 	c.Session = NewSessionClient(c.config)
@@ -801,6 +805,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Search:                   NewSearchClient(cfg),
 		SearchIntent:             NewSearchIntentClient(cfg),
 		SearchLedger:             NewSearchLedgerClient(cfg),
+		SeedingRule:              NewSeedingRuleClient(cfg),
 		SeriesInfo:               NewSeriesInfoClient(cfg),
 		Server:                   NewServerClient(cfg),
 		Session:                  NewSessionClient(cfg),
@@ -959,6 +964,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Search:                   NewSearchClient(cfg),
 		SearchIntent:             NewSearchIntentClient(cfg),
 		SearchLedger:             NewSearchLedgerClient(cfg),
+		SeedingRule:              NewSeedingRuleClient(cfg),
 		SeriesInfo:               NewSeriesInfoClient(cfg),
 		Server:                   NewServerClient(cfg),
 		Session:                  NewSessionClient(cfg),
@@ -1037,11 +1043,11 @@ func (c *Client) Use(hooks ...Hook) {
 		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
 		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
 		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Use(hooks...)
 	}
@@ -1078,11 +1084,11 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.RateLimitKey, c.RateLimitUsage, c.RecycleBinSettings, c.RecycleEntry,
 		c.ReleaseDecision, c.RequestQuota, c.RoleAssignment, c.RootFolder,
 		c.RootFolderBootstrap, c.SceneMapping, c.Schedule, c.Search, c.SearchIntent,
-		c.SearchLedger, c.SeriesInfo, c.Server, c.Session, c.SlotDefinition,
-		c.SlotProfile, c.Solver, c.SolverClearance, c.Subject, c.Subtitle,
-		c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch, c.Title,
-		c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret, c.Track,
-		c.UnmappedFile, c.User, c.WatcherNode,
+		c.SearchLedger, c.SeedingRule, c.SeriesInfo, c.Server, c.Session,
+		c.SlotDefinition, c.SlotProfile, c.Solver, c.SolverClearance, c.Subject,
+		c.Subtitle, c.TVPackGrab, c.TVPackGrabTarget, c.TVPackPlacement, c.TVSearch,
+		c.Title, c.TitleSlot, c.TorrentClient, c.TotpRecoveryCode, c.TotpSecret,
+		c.Track, c.UnmappedFile, c.User, c.WatcherNode,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1325,6 +1331,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SearchIntent.mutate(ctx, m)
 	case *SearchLedgerMutation:
 		return c.SearchLedger.mutate(ctx, m)
+	case *SeedingRuleMutation:
+		return c.SeedingRule.mutate(ctx, m)
 	case *SeriesInfoMutation:
 		return c.SeriesInfo.mutate(ctx, m)
 	case *ServerMutation:
@@ -18727,6 +18735,139 @@ func (c *SearchLedgerClient) mutate(ctx context.Context, m *SearchLedgerMutation
 	}
 }
 
+// SeedingRuleClient is a client for the SeedingRule schema.
+type SeedingRuleClient struct {
+	config
+}
+
+// NewSeedingRuleClient returns a client for the SeedingRule from the given config.
+func NewSeedingRuleClient(c config) *SeedingRuleClient {
+	return &SeedingRuleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `seedingrule.Hooks(f(g(h())))`.
+func (c *SeedingRuleClient) Use(hooks ...Hook) {
+	c.hooks.SeedingRule = append(c.hooks.SeedingRule, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `seedingrule.Intercept(f(g(h())))`.
+func (c *SeedingRuleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SeedingRule = append(c.inters.SeedingRule, interceptors...)
+}
+
+// Create returns a builder for creating a SeedingRule entity.
+func (c *SeedingRuleClient) Create() *SeedingRuleCreate {
+	mutation := newSeedingRuleMutation(c.config, OpCreate)
+	return &SeedingRuleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SeedingRule entities.
+func (c *SeedingRuleClient) CreateBulk(builders ...*SeedingRuleCreate) *SeedingRuleCreateBulk {
+	return &SeedingRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SeedingRuleClient) MapCreateBulk(slice any, setFunc func(*SeedingRuleCreate, int)) *SeedingRuleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SeedingRuleCreateBulk{err: fmt.Errorf("calling to SeedingRuleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SeedingRuleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SeedingRuleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SeedingRule.
+func (c *SeedingRuleClient) Update() *SeedingRuleUpdate {
+	mutation := newSeedingRuleMutation(c.config, OpUpdate)
+	return &SeedingRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SeedingRuleClient) UpdateOne(_m *SeedingRule) *SeedingRuleUpdateOne {
+	mutation := newSeedingRuleMutation(c.config, OpUpdateOne, withSeedingRule(_m))
+	return &SeedingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SeedingRuleClient) UpdateOneID(id string) *SeedingRuleUpdateOne {
+	mutation := newSeedingRuleMutation(c.config, OpUpdateOne, withSeedingRuleID(id))
+	return &SeedingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SeedingRule.
+func (c *SeedingRuleClient) Delete() *SeedingRuleDelete {
+	mutation := newSeedingRuleMutation(c.config, OpDelete)
+	return &SeedingRuleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SeedingRuleClient) DeleteOne(_m *SeedingRule) *SeedingRuleDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SeedingRuleClient) DeleteOneID(id string) *SeedingRuleDeleteOne {
+	builder := c.Delete().Where(seedingrule.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SeedingRuleDeleteOne{builder}
+}
+
+// Query returns a query builder for SeedingRule.
+func (c *SeedingRuleClient) Query() *SeedingRuleQuery {
+	return &SeedingRuleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSeedingRule},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SeedingRule entity by its id.
+func (c *SeedingRuleClient) Get(ctx context.Context, id string) (*SeedingRule, error) {
+	return c.Query().Where(seedingrule.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SeedingRuleClient) GetX(ctx context.Context, id string) *SeedingRule {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SeedingRuleClient) Hooks() []Hook {
+	return c.hooks.SeedingRule
+}
+
+// Interceptors returns the client interceptors.
+func (c *SeedingRuleClient) Interceptors() []Interceptor {
+	return c.inters.SeedingRule
+}
+
+func (c *SeedingRuleClient) mutate(ctx context.Context, m *SeedingRuleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SeedingRuleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SeedingRuleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SeedingRuleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SeedingRuleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SeedingRule mutation op: %q", m.Op())
+	}
+}
+
 // SeriesInfoClient is a client for the SeriesInfo schema.
 type SeriesInfoClient struct {
 	config
@@ -21998,11 +22139,11 @@ type (
 		ProcessingRule, ProfileScore, QualityProfile, QualitySize, QualitySizePreset,
 		RateLimitKey, RateLimitUsage, RecycleBinSettings, RecycleEntry,
 		ReleaseDecision, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
-		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
-		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, WatcherNode []ent.Hook
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeedingRule,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Hook
 	}
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
@@ -22027,11 +22168,11 @@ type (
 		ProcessingRule, ProfileScore, QualityProfile, QualitySize, QualitySizePreset,
 		RateLimitKey, RateLimitUsage, RecycleBinSettings, RecycleEntry,
 		ReleaseDecision, RequestQuota, RoleAssignment, RootFolder, RootFolderBootstrap,
-		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeriesInfo, Server,
-		Session, SlotDefinition, SlotProfile, Solver, SolverClearance, Subject,
-		Subtitle, TVPackGrab, TVPackGrabTarget, TVPackPlacement, TVSearch, Title,
-		TitleSlot, TorrentClient, TotpRecoveryCode, TotpSecret, Track, UnmappedFile,
-		User, WatcherNode []ent.Interceptor
+		SceneMapping, Schedule, Search, SearchIntent, SearchLedger, SeedingRule,
+		SeriesInfo, Server, Session, SlotDefinition, SlotProfile, Solver,
+		SolverClearance, Subject, Subtitle, TVPackGrab, TVPackGrabTarget,
+		TVPackPlacement, TVSearch, Title, TitleSlot, TorrentClient, TotpRecoveryCode,
+		TotpSecret, Track, UnmappedFile, User, WatcherNode []ent.Interceptor
 	}
 )
 

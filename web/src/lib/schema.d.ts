@@ -2116,6 +2116,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/seeding-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the seeding rules
+         * @description The seeding manager's rules (05-downloads DLD-097–DLD-101). With no rule in scope a torrent is stopped or removed, per the torrent client's removal setting, once its seed obligation is met.
+         */
+        get: operations["getSeedingRules"];
+        /**
+         * Replace the seeding rules
+         * @description Replaces every rule. For each seeding torrent the first enabled rule by priority (then list order) whose scope matches applies. A private torrent is never removed before its obligation is met unless its tracker unregistered it. The change is audited as `seeding_rules.updated`.
+         */
+        put: operations["replaceSeedingRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/file-content-policies": {
         parameters: {
             query?: never;
@@ -8513,6 +8537,51 @@ export interface components {
              */
             seedPollSeconds: number;
         };
+        SeedingRules: {
+            items: components["schemas"]["SeedingRule"][];
+        };
+        SeedingRule: {
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** @description Lower values are evaluated first. */
+            priority: number;
+            scope: components["schemas"]["SeedingRuleScope"];
+            /**
+             * Format: double
+             * @description Goal ratio; counts only after minSeedSeconds.
+             */
+            maxRatio: number | null;
+            /** Format: int64 */
+            minSeedSeconds: number;
+            /** Format: int64 */
+            maxSeedSeconds: number | null;
+            /** Format: int64 */
+            maxInactiveSeconds: number | null;
+            /** @description `provenance`: no library file came from this payload. `hardlink`: no library file shares storage with it (DLD-097). */
+            unlinkedMode: string;
+            whenUnlinked: string;
+            /**
+             * Format: int64
+             * @description Never act while fewer seeders are reported.
+             */
+            minSeeders: number | null;
+            /**
+             * Format: int64
+             * @description Unregistered this long voids the obligation (DLD-101).
+             */
+            unregisteredAfterSeconds: number;
+            /** @enum {string} */
+            action: "stop" | "remove" | "remove_data";
+        };
+        SeedingRuleScope: {
+            indexerIds?: string[];
+            /** @enum {string} */
+            privacy?: "any" | "private" | "public";
+            mediaKinds?: string[];
+            clientIds?: string[];
+            phases?: ("imported" | "failed" | "racing")[];
+        };
         DownloadPolicies: {
             /** @description Global simulate mode (DLD-060): every policy only records would_<action> events. */
             simulate: boolean;
@@ -13577,6 +13646,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProcessingRules"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSeedingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rules in evaluation order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeedingRules"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceSeedingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeedingRules"];
+            };
+        };
+        responses: {
+            /** @description Saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeedingRules"];
                 };
             };
             default: components["responses"]["Problem"];
