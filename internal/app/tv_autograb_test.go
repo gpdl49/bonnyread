@@ -123,8 +123,9 @@ func checkTVAutograb(t *testing.T, database store.DatabaseConfig) {
 	}
 
 	// Phase 1, no delay: the pack covers all three episodes and wins
-	// selection, but cannot be committed automatically yet, so selection
-	// runs again and grabs the two singles.
+	// selection, but its result ID is not a managed hash ID that the pack's
+	// workers could revalidate, so the commit refuses it and selection runs
+	// again and grabs the two singles. TestTVAutograbCommitsPack commits one.
 	pack := offer("Quiet.Harbor.S01.1080p.WEB-DL.H264-Test", now)
 	pilot := offer("Quiet.Harbor.S01E01.1080p.WEB-DL.H264-Test", now)
 	second := offer("Quiet.Harbor.S01E02.1080p.WEB-DL.H264-Test", now)

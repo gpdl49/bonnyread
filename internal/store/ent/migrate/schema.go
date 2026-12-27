@@ -4377,9 +4377,9 @@ var (
 	// TvPackDownloadsColumns holds the columns for the "tv_pack_downloads" table.
 	TvPackDownloadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "search_job_id", Type: field.TypeInt64},
-		{Name: "search_created_at", Type: field.TypeTime},
-		{Name: "requester_id", Type: field.TypeString},
+		{Name: "search_job_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "search_created_at", Type: field.TypeTime, Nullable: true},
+		{Name: "requester_id", Type: field.TypeString, Nullable: true},
 		{Name: "placement_path", Type: field.TypeString},
 		{Name: "release_id", Type: field.TypeString},
 		{Name: "full_season", Type: field.TypeBool},

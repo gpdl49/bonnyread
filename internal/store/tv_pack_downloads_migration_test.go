@@ -137,7 +137,7 @@ func TestTVPackDownloadsMigration(t *testing.T) {
 			if g.size == 0 && row.ReleaseSizeBytes != nil || g.size > 0 && valueOf(row.ReleaseSizeBytes) != g.size {
 				t.Errorf("pack %d size = %v", i, row.ReleaseSizeBytes)
 			}
-			if pack.RequesterID != "user-1" || pack.SearchJobID != int64(40+i) || !pack.SearchCreatedAt.Equal(at) || pack.TitleSlotID != 410 ||
+			if valueOf(pack.RequesterID) != "user-1" || valueOf(pack.SearchJobID) != int64(40+i) || !valueOf(pack.SearchCreatedAt).Equal(at) || pack.TitleSlotID != 410 ||
 				pack.SeasonID != 101 || pack.RootFolderID != "tv-root" || pack.PlacementPath != "Show" || !pack.FullSeason ||
 				pack.ReleaseID != row.ReleaseID || pack.OfferSnapshot == nil || pack.OfferSnapshot.TitleSlotID != 410 {
 				t.Errorf("pack %d provenance = %+v", i, pack)

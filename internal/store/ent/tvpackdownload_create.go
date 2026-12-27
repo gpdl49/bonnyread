@@ -37,15 +37,39 @@ func (_c *TVPackDownloadCreate) SetSearchJobID(v int64) *TVPackDownloadCreate {
 	return _c
 }
 
+// SetNillableSearchJobID sets the "search_job_id" field if the given value is not nil.
+func (_c *TVPackDownloadCreate) SetNillableSearchJobID(v *int64) *TVPackDownloadCreate {
+	if v != nil {
+		_c.SetSearchJobID(*v)
+	}
+	return _c
+}
+
 // SetSearchCreatedAt sets the "search_created_at" field.
 func (_c *TVPackDownloadCreate) SetSearchCreatedAt(v time.Time) *TVPackDownloadCreate {
 	_c.mutation.SetSearchCreatedAt(v)
 	return _c
 }
 
+// SetNillableSearchCreatedAt sets the "search_created_at" field if the given value is not nil.
+func (_c *TVPackDownloadCreate) SetNillableSearchCreatedAt(v *time.Time) *TVPackDownloadCreate {
+	if v != nil {
+		_c.SetSearchCreatedAt(*v)
+	}
+	return _c
+}
+
 // SetRequesterID sets the "requester_id" field.
 func (_c *TVPackDownloadCreate) SetRequesterID(v string) *TVPackDownloadCreate {
 	_c.mutation.SetRequesterID(v)
+	return _c
+}
+
+// SetNillableRequesterID sets the "requester_id" field if the given value is not nil.
+func (_c *TVPackDownloadCreate) SetNillableRequesterID(v *string) *TVPackDownloadCreate {
+	if v != nil {
+		_c.SetRequesterID(*v)
+	}
 	return _c
 }
 
@@ -153,19 +177,10 @@ func (_c *TVPackDownloadCreate) check() error {
 			return &ValidationError{Name: "download_id", err: fmt.Errorf(`ent: validator failed for field "TVPackDownload.download_id": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.SearchJobID(); !ok {
-		return &ValidationError{Name: "search_job_id", err: errors.New(`ent: missing required field "TVPackDownload.search_job_id"`)}
-	}
 	if v, ok := _c.mutation.SearchJobID(); ok {
 		if err := tvpackdownload.SearchJobIDValidator(v); err != nil {
 			return &ValidationError{Name: "search_job_id", err: fmt.Errorf(`ent: validator failed for field "TVPackDownload.search_job_id": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.SearchCreatedAt(); !ok {
-		return &ValidationError{Name: "search_created_at", err: errors.New(`ent: missing required field "TVPackDownload.search_created_at"`)}
-	}
-	if _, ok := _c.mutation.RequesterID(); !ok {
-		return &ValidationError{Name: "requester_id", err: errors.New(`ent: missing required field "TVPackDownload.requester_id"`)}
 	}
 	if v, ok := _c.mutation.RequesterID(); ok {
 		if err := tvpackdownload.RequesterIDValidator(v); err != nil {
@@ -245,15 +260,15 @@ func (_c *TVPackDownloadCreate) createSpec() (*TVPackDownload, *sqlgraph.CreateS
 	)
 	if value, ok := _c.mutation.SearchJobID(); ok {
 		_spec.SetField(tvpackdownload.FieldSearchJobID, field.TypeInt64, value)
-		_node.SearchJobID = value
+		_node.SearchJobID = &value
 	}
 	if value, ok := _c.mutation.SearchCreatedAt(); ok {
 		_spec.SetField(tvpackdownload.FieldSearchCreatedAt, field.TypeTime, value)
-		_node.SearchCreatedAt = value
+		_node.SearchCreatedAt = &value
 	}
 	if value, ok := _c.mutation.RequesterID(); ok {
 		_spec.SetField(tvpackdownload.FieldRequesterID, field.TypeString, value)
-		_node.RequesterID = value
+		_node.RequesterID = &value
 	}
 	if value, ok := _c.mutation.PlacementPath(); ok {
 		_spec.SetField(tvpackdownload.FieldPlacementPath, field.TypeString, value)

@@ -49,7 +49,7 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 			SetIndexerID(valueOf(f.pack.IndexerID)).SetReleaseTitle("private-completed-title").SetReleaseSizeBytes(1).
 			SetNzbURL("https://synthetic.invalid/private-completed-nzb").SetDetail(privateDetail).ExecX(ctx)
 		db.TVPackDownload.Create().SetDownloadID(completedID).
-			SetSearchJobID(98989).SetSearchCreatedAt(pack.SearchCreatedAt).SetRequesterID(pack.RequesterID).
+			SetSearchJobID(98989).SetNillableSearchCreatedAt(pack.SearchCreatedAt).SetNillableRequesterID(pack.RequesterID).
 			SetTitleSlotID(pack.TitleSlotID).SetSeasonID(pack.SeasonID).SetRootFolderID(otherRoot).
 			SetPlacementPath("private-historical-placement").SetReleaseID("private-completed-release").
 			SetFullSeason(true).ExecX(ctx)
@@ -86,7 +86,7 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 				t.Fatal("pack status is cacheable")
 			}
 			for _, secret := range []string{
-				f.pack.NzbURL, f.pack.ReleaseID, f.pack.ReleaseTitle, pack.RequesterID,
+				f.pack.NzbURL, f.pack.ReleaseID, f.pack.ReleaseTitle, valueOf(pack.RequesterID),
 				valueOf(f.pack.IndexerID), pack.PlacementPath, "synthetic.invalid", "private-completed",
 				"private-historical-placement", "client-private", "duplicate-private", "private-journal",
 				"searchJobId", "offerSnapshot", "sourcePath", "sha256", "addIntent",

@@ -50,9 +50,11 @@ type TVPackDownload struct{ ent.Schema }
 func (TVPackDownload) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("download_id").NotEmpty().Immutable(),
-		field.Int64("search_job_id").Positive().Immutable(),
-		field.Time("search_created_at").Immutable(),
-		field.String("requester_id").NotEmpty().Immutable(),
+		// The season search and requester of an interactive grab. An
+		// automatic grab from the TV grab transaction (EVL-093) has neither.
+		field.Int64("search_job_id").Positive().Optional().Nillable().Immutable(),
+		field.Time("search_created_at").Optional().Nillable().Immutable(),
+		field.String("requester_id").NotEmpty().Optional().Nillable().Immutable(),
 		field.Int64("title_slot_id").Immutable(),
 		field.Int64("season_id").Immutable(),
 		field.String("root_folder_id").NotEmpty().Immutable(),

@@ -124704,7 +124704,7 @@ func (m *TVPackDownloadMutation) SearchJobID() (r int64, exists bool) {
 // OldSearchJobID returns the old "search_job_id" field's value of the TVPackDownload entity.
 // If the TVPackDownload object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TVPackDownloadMutation) OldSearchJobID(ctx context.Context) (v int64, err error) {
+func (m *TVPackDownloadMutation) OldSearchJobID(ctx context.Context) (v *int64, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldSearchJobID is only allowed on UpdateOne operations")
 	}
@@ -124736,10 +124736,24 @@ func (m *TVPackDownloadMutation) AddedSearchJobID() (r int64, exists bool) {
 	return *v, true
 }
 
+// ClearSearchJobID clears the value of the "search_job_id" field.
+func (m *TVPackDownloadMutation) ClearSearchJobID() {
+	m.search_job_id = nil
+	m.addsearch_job_id = nil
+	m.clearedFields[tvpackdownload.FieldSearchJobID] = struct{}{}
+}
+
+// SearchJobIDCleared returns if the "search_job_id" field was cleared in this mutation.
+func (m *TVPackDownloadMutation) SearchJobIDCleared() bool {
+	_, ok := m.clearedFields[tvpackdownload.FieldSearchJobID]
+	return ok
+}
+
 // ResetSearchJobID resets all changes to the "search_job_id" field.
 func (m *TVPackDownloadMutation) ResetSearchJobID() {
 	m.search_job_id = nil
 	m.addsearch_job_id = nil
+	delete(m.clearedFields, tvpackdownload.FieldSearchJobID)
 }
 
 // SetSearchCreatedAt sets the "search_created_at" field.
@@ -124759,7 +124773,7 @@ func (m *TVPackDownloadMutation) SearchCreatedAt() (r time.Time, exists bool) {
 // OldSearchCreatedAt returns the old "search_created_at" field's value of the TVPackDownload entity.
 // If the TVPackDownload object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TVPackDownloadMutation) OldSearchCreatedAt(ctx context.Context) (v time.Time, err error) {
+func (m *TVPackDownloadMutation) OldSearchCreatedAt(ctx context.Context) (v *time.Time, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldSearchCreatedAt is only allowed on UpdateOne operations")
 	}
@@ -124773,9 +124787,22 @@ func (m *TVPackDownloadMutation) OldSearchCreatedAt(ctx context.Context) (v time
 	return oldValue.SearchCreatedAt, nil
 }
 
+// ClearSearchCreatedAt clears the value of the "search_created_at" field.
+func (m *TVPackDownloadMutation) ClearSearchCreatedAt() {
+	m.search_created_at = nil
+	m.clearedFields[tvpackdownload.FieldSearchCreatedAt] = struct{}{}
+}
+
+// SearchCreatedAtCleared returns if the "search_created_at" field was cleared in this mutation.
+func (m *TVPackDownloadMutation) SearchCreatedAtCleared() bool {
+	_, ok := m.clearedFields[tvpackdownload.FieldSearchCreatedAt]
+	return ok
+}
+
 // ResetSearchCreatedAt resets all changes to the "search_created_at" field.
 func (m *TVPackDownloadMutation) ResetSearchCreatedAt() {
 	m.search_created_at = nil
+	delete(m.clearedFields, tvpackdownload.FieldSearchCreatedAt)
 }
 
 // SetRequesterID sets the "requester_id" field.
@@ -124795,7 +124822,7 @@ func (m *TVPackDownloadMutation) RequesterID() (r string, exists bool) {
 // OldRequesterID returns the old "requester_id" field's value of the TVPackDownload entity.
 // If the TVPackDownload object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TVPackDownloadMutation) OldRequesterID(ctx context.Context) (v string, err error) {
+func (m *TVPackDownloadMutation) OldRequesterID(ctx context.Context) (v *string, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRequesterID is only allowed on UpdateOne operations")
 	}
@@ -124809,9 +124836,22 @@ func (m *TVPackDownloadMutation) OldRequesterID(ctx context.Context) (v string, 
 	return oldValue.RequesterID, nil
 }
 
+// ClearRequesterID clears the value of the "requester_id" field.
+func (m *TVPackDownloadMutation) ClearRequesterID() {
+	m.requester_id = nil
+	m.clearedFields[tvpackdownload.FieldRequesterID] = struct{}{}
+}
+
+// RequesterIDCleared returns if the "requester_id" field was cleared in this mutation.
+func (m *TVPackDownloadMutation) RequesterIDCleared() bool {
+	_, ok := m.clearedFields[tvpackdownload.FieldRequesterID]
+	return ok
+}
+
 // ResetRequesterID resets all changes to the "requester_id" field.
 func (m *TVPackDownloadMutation) ResetRequesterID() {
 	m.requester_id = nil
+	delete(m.clearedFields, tvpackdownload.FieldRequesterID)
 }
 
 // SetTitleSlotID sets the "title_slot_id" field.
@@ -125447,6 +125487,15 @@ func (m *TVPackDownloadMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *TVPackDownloadMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(tvpackdownload.FieldSearchJobID) {
+		fields = append(fields, tvpackdownload.FieldSearchJobID)
+	}
+	if m.FieldCleared(tvpackdownload.FieldSearchCreatedAt) {
+		fields = append(fields, tvpackdownload.FieldSearchCreatedAt)
+	}
+	if m.FieldCleared(tvpackdownload.FieldRequesterID) {
+		fields = append(fields, tvpackdownload.FieldRequesterID)
+	}
 	if m.FieldCleared(tvpackdownload.FieldOfferSnapshot) {
 		fields = append(fields, tvpackdownload.FieldOfferSnapshot)
 	}
@@ -125464,6 +125513,15 @@ func (m *TVPackDownloadMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *TVPackDownloadMutation) ClearField(name string) error {
 	switch name {
+	case tvpackdownload.FieldSearchJobID:
+		m.ClearSearchJobID()
+		return nil
+	case tvpackdownload.FieldSearchCreatedAt:
+		m.ClearSearchCreatedAt()
+		return nil
+	case tvpackdownload.FieldRequesterID:
+		m.ClearRequesterID()
+		return nil
 	case tvpackdownload.FieldOfferSnapshot:
 		m.ClearOfferSnapshot()
 		return nil

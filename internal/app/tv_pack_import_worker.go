@@ -53,7 +53,8 @@ func (app *App) enqueueTVPackImport(ctx context.Context, id string) error {
 		}
 		pack := row.Edges.TvPack
 		principal := requestPrincipal(ctx)
-		if pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
+		// An automatic pack has no requester; grab authority alone suffices.
+		if pack.RequesterID != nil && *pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
 			return errTVPackUnavailable
 		}
 		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID); err != nil {
@@ -471,5 +472,5 @@ func (work tvPackImportAttempt) record(ctx context.Context, tx *store.Tx, row *e
 	if err := tx.RecordTVPackPlacement(ctx, snapshot.root.ID, op, store.FileTransfer{Method: catalogfile.Transfer(attempt.prepared.Method())}); err != nil {
 		return err
 	}
-	return work.app.enqueueMetadata(ctx, tx, tvWriteMetadataAction, 0, row.ID, row.Edges.TvPack.RequesterID, snapshot.root.ID)
+	return work.app.enqueueMetadata(ctx, tx, tvWriteMetadataAction, 0, row.ID, valueOf(row.Edges.TvPack.RequesterID), snapshot.root.ID)
 }
