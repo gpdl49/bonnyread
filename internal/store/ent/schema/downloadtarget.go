@@ -7,6 +7,8 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DownloadTarget is one (Item, SlotDefinition) a Download is meant to fill,
@@ -36,6 +38,10 @@ func (DownloadTarget) Fields() []ent.Field {
 		// Download. Not a foreign key, like downloads.root_folder_id.
 		field.String("root_folder_id").NotEmpty().Optional().Nillable(),
 		field.String("library_path").NotEmpty().Optional().Nillable(),
+		// The retire set of an upgrade (06-import.md IMP-041, IMP-044):
+		// the slot's existing files this target's placement replaces,
+		// journaled before any of them is retired.
+		field.JSON("retire", []model.RetiredFile{}).Optional(),
 		field.Time("created_at").Default(domainNow).Immutable(),
 	}
 }

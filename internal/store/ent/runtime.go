@@ -1086,7 +1086,7 @@ func init() {
 	// downloadtarget.LibraryPathValidator is a validator for the "library_path" field. It is called by the builders before save.
 	downloadtarget.LibraryPathValidator = downloadtargetDescLibraryPath.Validators[0].(func(string) error)
 	// downloadtargetDescCreatedAt is the schema descriptor for created_at field.
-	downloadtargetDescCreatedAt := downloadtargetFields[10].Descriptor()
+	downloadtargetDescCreatedAt := downloadtargetFields[11].Descriptor()
 	// downloadtarget.DefaultCreatedAt holds the default value on creation for the created_at field.
 	downloadtarget.DefaultCreatedAt = downloadtargetDescCreatedAt.Default.(func() time.Time)
 	editionFields := schema.Edition{}.Fields()

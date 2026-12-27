@@ -25,3 +25,22 @@ type ImportListFollowPolicy struct {
 	Add     string `json:"add"`
 	Monitor string `json:"monitor"`
 }
+
+// RetiredFile is one entry of an import's retire set (06-import.md IMP-041,
+// IMP-044): an existing library file that the placement replaces. The set is
+// journaled before any file is touched, so a crash between Retire and Record
+// can roll forward or restore the file.
+type RetiredFile struct {
+	// FileID is the replaced MediaFile.
+	FileID int64 `json:"fileId"`
+	// RootID and RelPath locate the file before it was retired.
+	RootID  string `json:"rootId"`
+	RelPath string `json:"relPath"`
+	// SizeBytes is the file's size when the set was planned.
+	SizeBytes int64 `json:"sizeBytes"`
+	// Bin and BinPath are the recycle bin and the absolute path in it,
+	// planned in the Record transaction; empty when the root has no recycle
+	// bin and Clean deletes the file.
+	Bin     string `json:"bin,omitempty"`
+	BinPath string `json:"binPath,omitempty"`
+}

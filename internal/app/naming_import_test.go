@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 type retryMoviePlacement struct {
@@ -47,7 +48,7 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 		incumbent   = "synthetic incumbent"
 	)
 	for _, scenario := range []string{"import", "retry", "filesystem conflict", "catalog conflict", "conflict failed by policy",
-		"attached target", "attached target collides"} {
+		"attached target", "attached target collides", "upgrade"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
@@ -77,7 +78,8 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 				}
 			}
 			existing := filepath.Join(config.LibraryDir, destination)
-			if scenario == "filesystem conflict" || scenario == "conflict failed by policy" {
+			upgrading := scenario == "upgrade"
+			if scenario == "filesystem conflict" || scenario == "conflict failed by policy" || upgrading {
 				if err := os.Mkdir(filepath.Dir(existing), 0755); err != nil {
 					t.Fatal(err)
 				}
@@ -130,8 +132,26 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 						return err
 					}
 				}
+				releaseTitle := "../Downloads/CON/Spoof (1900).mp4.exe"
+				if upgrading {
+					// The slot's file is compared under the slot's profile
+					// (IMP-032): HDTV-720p < Bluray-1080p.
+					quality := "HDTV-720p"
+					if err := writeFile(ctx, tx, movie.ID, destination, int64(len(incumbent)), catalogfile.SourceReindex); err != nil {
+						return err
+					}
+					tx.Catalog.CatalogFile.Update().Where(catalogfile.PathEQ(destination)).SetQuality(quality).ExecX(ctx)
+
+					placed := tx.Catalog.TitleSlot.GetX(ctx, tx.Catalog.ItemSlot.GetX(ctx, movie.ItemSlotID).TitleSlotID)
+					tx.Catalog.QualityProfile.UpdateOneID(placed.QualityProfileID).SetItems([]model.QualityProfileItem{
+						{Name: "HDTV-720p", Qualities: []string{"HDTV-720p"}, Allowed: true},
+						{Name: "Bluray-1080p", Qualities: []string{"Bluray-1080p"}, Allowed: true},
+					}).SetCutoff("Bluray-1080p").ExecX(ctx)
+					releaseTitle = "Cafe.Harbor.2024.1080p.BluRay.x264-GRP"
+
+				}
 				err = tx.Catalog.Download.Create().SetID(marker).SetPhase(download.PhaseDownloading).
-					SetReleaseTitle("../Downloads/CON/Spoof (1900).mp4.exe").SetReleaseID("fixture:spoof").
+					SetReleaseTitle(releaseTitle).SetReleaseID("fixture:spoof").
 					SetNzbURL("http://127.0.0.1:1/example").SetAddIntent(true).SetClientID("NZB-fixture").Exec(ctx)
 				if err != nil {
 					return err
@@ -245,9 +265,25 @@ func TestMovieImportNamingAndConflicts(t *testing.T) {
 					t.Fatalf("policy failure: %s/%s, files %v, target %s %v", journal.Phase, journal.Detail, files, target.Outcome, target.Reason)
 				}
 			case "catalog conflict":
-				if journal.Detail != "library_path_conflict" || len(files) != 1 || files[0].Path != alias || !errors.Is(readErr, os.ErrNotExist) {
+				// The alias row is not on disk. If the startup scan has marked
+				// it missing, it covers nothing and the catalog path conflicts;
+				// before that, it covers the slot and an unknown quality does
+				// not upgrade it (IMP-032). Either way nothing is placed.
+				if (journal.Detail != "library_path_conflict" && journal.Detail != "not_an_upgrade") || len(files) != 1 || files[0].Path != alias || !errors.Is(readErr, os.ErrNotExist) {
 					t.Fatalf("catalog conflict: %s, files %v, error %v", journal.Detail, files, readErr)
 				}
+			case "upgrade":
+				// The old file is retired from the shared path, the new one
+				// linked there, and Clean deletes the retired file (no bin).
+				if journal.Phase != download.PhaseImported || journal.Detail != "library_file_recorded" || len(files) != 1 ||
+					files[0].Path != journal.LibraryPath || readErr != nil || string(content) != payload {
+					t.Fatalf("upgrade: %s/%s, files %v, content %q, error %v", journal.Phase, journal.Detail, files, content, readErr)
+				}
+				retired := filepath.Join(config.LibraryDir, placement.RetiredName(filepath.FromSlash(destination), marker))
+				waitUntil(t, ctx, func() bool {
+					_, err := os.Stat(retired)
+					return errors.Is(err, os.ErrNotExist)
+				})
 			}
 		})
 	}

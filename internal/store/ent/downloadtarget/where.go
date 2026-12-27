@@ -545,6 +545,16 @@ func LibraryPathContainsFold(v string) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldContainsFold(FieldLibraryPath, v))
 }
 
+// RetireIsNil applies the IsNil predicate on the "retire" field.
+func RetireIsNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldIsNull(FieldRetire))
+}
+
+// RetireNotNil applies the NotNil predicate on the "retire" field.
+func RetireNotNil() predicate.DownloadTarget {
+	return predicate.DownloadTarget(sql.FieldNotNull(FieldRetire))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.DownloadTarget {
 	return predicate.DownloadTarget(sql.FieldEQ(FieldCreatedAt, v))

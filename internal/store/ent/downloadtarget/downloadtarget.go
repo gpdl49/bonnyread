@@ -33,6 +33,8 @@ const (
 	FieldRootFolderID = "root_folder_id"
 	// FieldLibraryPath holds the string denoting the library_path field in the database.
 	FieldLibraryPath = "library_path"
+	// FieldRetire holds the string denoting the retire field in the database.
+	FieldRetire = "retire"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeDownload holds the string denoting the download edge name in mutations.
@@ -96,6 +98,7 @@ var Columns = []string{
 	FieldMediaFileID,
 	FieldRootFolderID,
 	FieldLibraryPath,
+	FieldRetire,
 	FieldCreatedAt,
 }
 

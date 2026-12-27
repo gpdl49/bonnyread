@@ -577,6 +577,7 @@ var workDedupePolicies = map[string]dedupePolicy{
 	tvReleaseSourceAction: whilePending,
 	writeMetadataAction:   whilePending,
 	clientCleanupAction:   whilePending,
+	retireCleanAction:     whilePending,
 	tvWriteMetadataAction: whilePending,
 	// Extraction and the processing hold (05-downloads §10, §11).
 	extractAction:           whilePending,
@@ -715,7 +716,7 @@ func jobBody(job *rivertype.JobRow) map[string]any {
 	_ = json.Unmarshal(job.EncodedArgs, &args)
 	kind := "download"
 	switch args.Action {
-	case clientCleanupAction:
+	case clientCleanupAction, retireCleanAction:
 		// A TV cleanup job carries no item.
 		if args.ItemID == 0 {
 			kind = "tv_download"
@@ -755,7 +756,7 @@ func (app *App) getJob(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 	}
 	var args workArgs
 	if job.Kind == (workArgs{}).Kind() && json.Unmarshal(job.EncodedArgs, &args) == nil {
-		if args.Action == clientCleanupAction && args.ItemID == 0 {
+		if (args.Action == clientCleanupAction || args.Action == retireCleanAction) && args.ItemID == 0 {
 			if err := authorizeTVDownloadJob(ctx, app.store.Catalog, args); err != nil {
 				return httpapi.Reply{}, err
 			}

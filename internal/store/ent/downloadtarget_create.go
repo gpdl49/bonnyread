@@ -16,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DownloadTargetCreate is the builder for creating a DownloadTarget entity.
@@ -116,6 +117,12 @@ func (_c *DownloadTargetCreate) SetNillableLibraryPath(v *string) *DownloadTarge
 	if v != nil {
 		_c.SetLibraryPath(*v)
 	}
+	return _c
+}
+
+// SetRetire sets the "retire" field.
+func (_c *DownloadTargetCreate) SetRetire(v []model.RetiredFile) *DownloadTargetCreate {
+	_c.mutation.SetRetire(v)
 	return _c
 }
 
@@ -318,6 +325,10 @@ func (_c *DownloadTargetCreate) createSpec() (*DownloadTarget, *sqlgraph.CreateS
 	if value, ok := _c.mutation.LibraryPath(); ok {
 		_spec.SetField(downloadtarget.FieldLibraryPath, field.TypeString, value)
 		_node.LibraryPath = &value
+	}
+	if value, ok := _c.mutation.Retire(); ok {
+		_spec.SetField(downloadtarget.FieldRetire, field.TypeJSON, value)
+		_node.Retire = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(downloadtarget.FieldCreatedAt, field.TypeTime, value)

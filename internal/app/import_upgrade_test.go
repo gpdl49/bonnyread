@@ -1,0 +1,255 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+)
+
+const upgradeOldContent = "the old episode file"
+
+// seedEpisodeFile records a present file of the fixture episode at rel and
+// writes it to disk, so the slot is covered.
+func (f *tvWorkerFixture) seedEpisodeFile(rel, quality string) *ent.CatalogFile {
+	f.Helper()
+	ctx, catalog := f.Context(), f.app.store.Catalog
+	full := filepath.Join(f.library, filepath.FromSlash(rel))
+	f.must(os.MkdirAll(filepath.Dir(full), 0o755))
+	f.must(os.WriteFile(full, []byte(upgradeOldContent), 0o644))
+	create := catalog.CatalogFile.Create().SetRootFolderID(f.place.RootFolderID).SetPath(rel).
+		SetTitleSlotID(f.slot.TitleSlotID).SetSizeBytes(int64(len(upgradeOldContent)))
+	if quality != "" {
+		create.SetQuality(quality)
+	}
+	file := create.SaveX(ctx)
+	catalog.CatalogFileLink.Create().SetFileID(file.ID).SetItemSlotID(f.slot.ID).ExecX(ctx)
+	catalog.ItemSlot.UpdateOneID(f.slot.ID).SetCoverage(itemslot.CoverageComplete).ExecX(ctx)
+	return file
+}
+
+func (f *tvWorkerFixture) setRecycleBin() string {
+	f.Helper()
+	bin := filepath.Join(filepath.Dir(f.library), "recycle")
+	f.must(os.Mkdir(bin, 0o755))
+	bin, err := filepath.EvalSymlinks(bin)
+	f.must(err)
+	f.app.store.Catalog.RecycleBinSettings.Create().SetID(globalRecycleBin).SetPath(bin).ExecX(f.Context())
+	return bin
+}
+
+func notificationsOf(t *testing.T, client *ent.Client, kind string) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for _, row := range client.Event.Query().Where(event.TopicEQ("notifications"), event.TypeEQ(kind)).AllX(t.Context()) {
+		var source contract.Source
+		if err := json.Unmarshal(row.Data, &source); err != nil {
+			t.Fatal(err)
+		}
+		var data map[string]any
+		if err := json.Unmarshal(source.Data, &data); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, data)
+	}
+	return out
+}
+
+// An upgrade retires the episode's old file only after the new one is
+// staged, records the replacement in one Tx and moves the old file to the
+// recycle bin in Clean (IMP-032, IMP-044, IMP-045, IMP-095).
+func TestTVImportUpgradeRetiresOldFile(t *testing.T) {
+	for _, binned := range []bool{true, false} {
+		name := map[bool]string{true: "recycle bin", false: "no recycle bin"}[binned]
+		t.Run(name, func(t *testing.T) {
+			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+				f, roots, row := journaledTVFixture(t, database)
+				old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.HDTV.mkv", "")
+				oldPath := filepath.Join(f.library, filepath.FromSlash(old.Path))
+				var bin string
+				if binned {
+					bin = f.setRecycleBin()
+				}
+				// Crash after the new file is published, before Record.
+				interrupted := errors.New("synthetic interruption")
+				roots.interrupt = interrupted
+				work := f.start(tvImportAction)
+				if err := f.work(work); !errors.Is(err, interrupted) {
+					t.Fatalf("interrupted import: %v", err)
+				}
+				// The failed attempt restored the old file; the replay retires
+				// it again before Record.
+				retired := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(old.Path), row.ID))
+				if content, err := os.ReadFile(oldPath); err != nil || string(content) != upgradeOldContent {
+					t.Fatalf("old file after the failed attempt = %q, %v", content, err)
+				}
+				if _, err := os.Stat(f.destination(row)); err != nil {
+					t.Fatalf("new file not published: %v", err)
+				}
+				catalog := f.app.store.Catalog
+				journal := f.target(row, f.slot.ID).Retire
+				if len(journal) != 1 || journal[0].FileID != old.ID {
+					t.Fatalf("retire journal = %+v", journal)
+				}
+
+				f.must(f.work(work))
+				f.want(download.PhaseImported, "library_file_recorded")
+				if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+					t.Errorf("old file still at its path after the replay: %v", err)
+				}
+				if content, err := os.ReadFile(retired); err != nil || string(content) != upgradeOldContent {
+					t.Fatalf("retired file = %q, %v", content, err)
+				}
+				wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeImported, "")
+				if catalog.CatalogFile.Query().Where().CountX(t.Context()) != 1 {
+					t.Errorf("%d library files, want only the new one", catalog.CatalogFile.Query().CountX(t.Context()))
+				}
+				if _, err := catalog.CatalogFile.Get(t.Context(), old.ID); !ent.IsNotFound(err) {
+					t.Errorf("old MediaFile survived Record: %v", err)
+				}
+				if slot := catalog.ItemSlot.GetX(t.Context(), f.slot.ID); slot.Coverage != itemslot.CoverageComplete {
+					t.Errorf("slot coverage = %s", slot.Coverage)
+				}
+				if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
+					t.Errorf("new file = %q, %v", content, err)
+				}
+				deleted := notificationsOf(t, catalog, contract.FileDeleted)
+				if len(deleted) != 1 || deleted[0]["reason"] != contract.FileDeletedUpgrade {
+					t.Errorf("file.deleted = %v", deleted)
+				}
+				upgraded := notificationsOf(t, catalog, contract.FileUpgraded)
+				if len(upgraded) != 1 {
+					t.Fatalf("file.upgraded = %v", upgraded)
+				}
+				retiredList, _ := upgraded[0]["retired"].([]any)
+				if len(retiredList) != 1 {
+					t.Fatalf("file.upgraded retired = %v", upgraded[0]["retired"])
+				}
+				entry := retiredList[0].(map[string]any)
+				recyclePath, _ := entry["recyclePath"].(string)
+				if binned != (recyclePath != "") {
+					t.Errorf("recyclePath = %q, binned %v", recyclePath, binned)
+				}
+				// Record does not delete; Clean does.
+				if _, err := os.Stat(retired); err != nil {
+					t.Errorf("the retired file was removed before Clean: %v", err)
+				}
+
+				f.run(retireCleanAction)
+				if _, err := os.Stat(retired); !os.IsNotExist(err) {
+					t.Errorf("retired file after Clean: %v", err)
+				}
+				if binned {
+					if content, err := os.ReadFile(recyclePath); err != nil || string(content) != upgradeOldContent {
+						t.Errorf("recycled file = %q, %v", content, err)
+					}
+					if n := catalog.RecycleEntry.Query().CountX(t.Context()); n != 1 {
+						t.Errorf("%d recycle entries, want 1", n)
+					}
+					if filepath.Dir(filepath.Dir(filepath.Dir(recyclePath))) != filepath.Join(bin, f.place.RootFolderID, "shows") {
+						t.Errorf("recycle path %q is not under the root's bin folder", recyclePath)
+					}
+				} else if n := catalog.RecycleEntry.Query().CountX(t.Context()); n != 0 {
+					t.Errorf("%d recycle entries without a bin", n)
+				}
+				// Clean replays.
+				f.must(f.app.store.Transact(t.Context(), func(tx *store.Tx) error {
+					_, err := f.app.enqueue(t.Context(), tx, workArgs{Action: retireCleanAction, Target: row.ID}, 0)
+					return err
+				}))
+				f.run(retireCleanAction)
+			})
+		})
+	}
+}
+
+// When the new file renders the old file's path, the old file is retired
+// from that path before the new one is linked there.
+func TestTVImportUpgradeReplacesSamePath(t *testing.T) {
+	f, _, row := journaledTVFixture(t, store.DatabaseConfig{})
+	old := f.seedEpisodeFile(row.LibraryPath, "HDTV-1080p")
+	f.run(tvImportAction)
+	f.want(download.PhaseImported, "library_file_recorded")
+	if content, err := os.ReadFile(f.destination(row)); err != nil || string(content) != tvImportContent {
+		t.Errorf("file at the shared path = %q, %v", content, err)
+	}
+	retired := filepath.Join(f.library, placement.RetiredName(filepath.FromSlash(old.Path), row.ID))
+	if content, err := os.ReadFile(retired); err != nil || string(content) != upgradeOldContent {
+		t.Errorf("retired file = %q, %v", content, err)
+	}
+	files := f.app.store.Catalog.CatalogFile.Query().AllX(t.Context())
+	if len(files) != 1 || files[0].ID == old.ID || files[0].Path != row.LibraryPath {
+		t.Errorf("library files = %+v", files)
+	}
+	f.run(retireCleanAction)
+	if _, err := os.Stat(retired); !os.IsNotExist(err) {
+		t.Errorf("retired file after Clean without a bin: %v", err)
+	}
+}
+
+// A release that does not beat the slot's file leaves it in place and the
+// download is imported as not an upgrade (IMP-032, DLD-086).
+func TestTVImportRefusesNonUpgrade(t *testing.T) {
+	f, roots, row := journaledTVFixture(t, store.DatabaseConfig{})
+	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.WEB-DL.mkv", "")
+	f.run(tvImportAction)
+	f.want(download.PhaseImported, "not_an_upgrade")
+	wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeNotWanted, "")
+	if roots.commits != 0 {
+		t.Errorf("%d placements for a refused upgrade", roots.commits)
+	}
+	if content, err := os.ReadFile(filepath.Join(f.library, filepath.FromSlash(old.Path))); err != nil || string(content) != upgradeOldContent {
+		t.Errorf("old file = %q, %v", content, err)
+	}
+	if f.target(row, f.slot.ID).Retire != nil {
+		t.Error("a refused upgrade journaled a retire set")
+	}
+}
+
+// failPublish refuses the link after the Retire step ran.
+type failPublish struct {
+	mediaRoots
+	err error
+}
+
+func (roots *failPublish) Commit(ctx context.Context, effect placement.Effect) (placement.Transfer, error) {
+	retire := effect.BeforePublish
+	effect.BeforePublish = func(published bool) error {
+		if err := retire(published); err != nil {
+			return err
+		}
+		return roots.err
+	}
+	return roots.mediaRoots.Commit(ctx, effect)
+}
+
+// A placement that fails after Retire restores the old file (IMP-047).
+func TestTVImportUpgradeRestoresOnFailure(t *testing.T) {
+	f, roots, row := journaledTVFixture(t, store.DatabaseConfig{})
+	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.HDTV.mkv", "")
+	failed := errors.New("synthetic link failure")
+	roots.mediaRoots = &failPublish{mediaRoots: roots.mediaRoots, err: failed}
+	if err := f.work(f.start(tvImportAction)); !errors.Is(err, failed) {
+		t.Fatalf("import = %v", err)
+	}
+	if content, err := os.ReadFile(filepath.Join(f.library, filepath.FromSlash(old.Path))); err != nil || string(content) != upgradeOldContent {
+		t.Errorf("old file after a failed upgrade = %q, %v", content, err)
+	}
+	if _, err := os.Stat(f.destination(row)); !os.IsNotExist(err) {
+		t.Errorf("new file published: %v", err)
+	}
+	if _, err := f.app.store.Catalog.CatalogFile.Get(t.Context(), old.ID); err != nil {
+		t.Errorf("old MediaFile: %v", err)
+	}
+}

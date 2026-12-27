@@ -36,6 +36,7 @@ var libraryActions = map[string]bool{
 	tvImportAction:        true,
 	releaseSourceAction:   true,
 	tvReleaseSourceAction: true,
+	retireCleanAction:     true,
 	writeMetadataAction:   true,
 	tvWriteMetadataAction: true,
 	"reindex":             true,

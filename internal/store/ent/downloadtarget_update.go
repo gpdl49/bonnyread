@@ -9,10 +9,12 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DownloadTargetUpdate is the builder for updating DownloadTarget entities.
@@ -119,6 +121,24 @@ func (_u *DownloadTargetUpdate) SetNillableLibraryPath(v *string) *DownloadTarge
 // ClearLibraryPath clears the value of the "library_path" field.
 func (_u *DownloadTargetUpdate) ClearLibraryPath() *DownloadTargetUpdate {
 	_u.mutation.ClearLibraryPath()
+	return _u
+}
+
+// SetRetire sets the "retire" field.
+func (_u *DownloadTargetUpdate) SetRetire(v []model.RetiredFile) *DownloadTargetUpdate {
+	_u.mutation.SetRetire(v)
+	return _u
+}
+
+// AppendRetire appends value to the "retire" field.
+func (_u *DownloadTargetUpdate) AppendRetire(v []model.RetiredFile) *DownloadTargetUpdate {
+	_u.mutation.AppendRetire(v)
+	return _u
+}
+
+// ClearRetire clears the value of the "retire" field.
+func (_u *DownloadTargetUpdate) ClearRetire() *DownloadTargetUpdate {
+	_u.mutation.ClearRetire()
 	return _u
 }
 
@@ -234,6 +254,17 @@ func (_u *DownloadTargetUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if _u.mutation.LibraryPathCleared() {
 		_spec.ClearField(downloadtarget.FieldLibraryPath, field.TypeString)
+	}
+	if value, ok := _u.mutation.Retire(); ok {
+		_spec.SetField(downloadtarget.FieldRetire, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRetire(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, downloadtarget.FieldRetire, value)
+		})
+	}
+	if _u.mutation.RetireCleared() {
+		_spec.ClearField(downloadtarget.FieldRetire, field.TypeJSON)
 	}
 	if _u.mutation.MediaFileCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -375,6 +406,24 @@ func (_u *DownloadTargetUpdateOne) SetNillableLibraryPath(v *string) *DownloadTa
 // ClearLibraryPath clears the value of the "library_path" field.
 func (_u *DownloadTargetUpdateOne) ClearLibraryPath() *DownloadTargetUpdateOne {
 	_u.mutation.ClearLibraryPath()
+	return _u
+}
+
+// SetRetire sets the "retire" field.
+func (_u *DownloadTargetUpdateOne) SetRetire(v []model.RetiredFile) *DownloadTargetUpdateOne {
+	_u.mutation.SetRetire(v)
+	return _u
+}
+
+// AppendRetire appends value to the "retire" field.
+func (_u *DownloadTargetUpdateOne) AppendRetire(v []model.RetiredFile) *DownloadTargetUpdateOne {
+	_u.mutation.AppendRetire(v)
+	return _u
+}
+
+// ClearRetire clears the value of the "retire" field.
+func (_u *DownloadTargetUpdateOne) ClearRetire() *DownloadTargetUpdateOne {
+	_u.mutation.ClearRetire()
 	return _u
 }
 
@@ -520,6 +569,17 @@ func (_u *DownloadTargetUpdateOne) sqlSave(ctx context.Context) (_node *Download
 	}
 	if _u.mutation.LibraryPathCleared() {
 		_spec.ClearField(downloadtarget.FieldLibraryPath, field.TypeString)
+	}
+	if value, ok := _u.mutation.Retire(); ok {
+		_spec.SetField(downloadtarget.FieldRetire, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRetire(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, downloadtarget.FieldRetire, value)
+		})
+	}
+	if _u.mutation.RetireCleared() {
+		_spec.ClearField(downloadtarget.FieldRetire, field.TypeJSON)
 	}
 	if _u.mutation.MediaFileCleared() {
 		edge := &sqlgraph.EdgeSpec{

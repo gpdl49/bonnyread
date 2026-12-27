@@ -54,11 +54,22 @@ func (work attempt) importTV(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	switch {
-	case slot.Edges.Item.CatalogState == item.CatalogStateTombstoned:
+	if slot.Edges.Item.CatalogState == item.CatalogStateTombstoned {
 		return work.blockTVImport(ctx, row, tvImportRefusal(store.ErrTVImportTargetInvalid))
-	case slot.Coverage == itemslot.CoverageComplete:
-		return work.blockTVImport(ctx, row, tvImportRefusal(store.ErrTVImportSlotCovered))
+	}
+	// An upgrade replaces the episode's file (IMP-032, IMP-044).
+	var upgrade *upgradePlan
+	if slot.Coverage == itemslot.CoverageComplete {
+		var code importpipeline.Code
+		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
+		switch {
+		case err != nil:
+			return err
+		case code != "":
+			return work.blockTVImport(ctx, row, string(code))
+		case upgrade == nil:
+			return work.blockTVImport(ctx, row, tvImportRefusal(store.ErrTVImportSlotCovered))
+		}
 	}
 
 	// The importing phase guarantees a complete journal.
@@ -81,12 +92,19 @@ func (work attempt) importTV(ctx context.Context) error {
 	adoption := work.app.adoption
 	work.app.rootMu.RUnlock()
 	mode := importMode(false)
-	transfer, err := work.placeImport(ctx, root, adoption, placement.Effect{
+	effect := placement.Effect{
 		ID: row.ID, Source: filepath.FromSlash(row.SourcePath), Destination: filepath.FromSlash(row.LibraryPath),
 		Fingerprint: placement.Fingerprint{Size: row.SizeBytes, SHA256: row.Sha256},
 		BeforeCopy:  importSpaceCheck(availableDirectoryBytes, row.SizeBytes, reserve),
 		Mode:        mode,
-	})
+	}
+	upgrade.apply(root.ID, &effect)
+	transfer, err := work.placeImport(ctx, root, adoption, effect)
+	if err != nil {
+		if err := work.restoreUpgrade(upgrade); err != nil {
+			return err
+		}
+	}
 	switch {
 	case errors.Is(err, errMinimumFreeSpace):
 		return work.retryTVImport(ctx, row, errMinimumFreeSpace.Error())
@@ -114,9 +132,23 @@ func (work attempt) importTV(ctx context.Context) error {
 		defer dir.Close()
 		subtitles = work.app.observeImportedSubtitles(ctx, root, dir, row.LibraryPath, row.SizeBytes)
 	}
-	return work.complete(ctx, func(tx *store.Tx) error {
+	var refused string
+	err = work.complete(ctx, func(tx *store.Tx) error {
+		retired, retiredSlots, err := recordRetired(ctx, tx, upgrade, true, 0, work.app.clock())
+		if err != nil {
+			return err
+		}
+		if len(retiredSlots) > 0 {
+			if _, err := tx.RefreshTVCoverage(ctx, retiredSlots...); err != nil {
+				return err
+			}
+		}
 		updated, file, err := tx.CompleteTVImport(ctx, row.ID, row.Version, fileTransfer(transfer))
-		if detail := tvImportRefusal(err); detail != "" {
+		if detail := tvImportRefusal(err); detail != "" && upgrade != nil {
+			// Roll back the retire set's Record and restore its files first.
+			refused = detail
+			return errTVUpgradeRefused
+		} else if detail != "" {
 			l, err := decideRefusal(ctx, tx.Catalog, row, detail)
 			if err != nil {
 				return err
@@ -127,6 +159,12 @@ func (work attempt) importTV(ctx context.Context) error {
 			return err
 		}
 		if err := work.recordTVTargets(ctx, tx, row, updated, placed); err != nil {
+			return err
+		}
+		if err := work.enqueueRetireClean(ctx, tx, upgrade, 0, row.ID); err != nil {
+			return err
+		}
+		if err := notifyUpgraded(ctx, tx, upgradeSubject(true, slot.ItemID, slot.SlotDefinitionID), updated, work.job.Args.Requester, file, retired); err != nil {
 			return err
 		}
 		if dir != nil {
@@ -161,7 +199,18 @@ func (work attempt) importTV(ctx context.Context) error {
 		}
 		return notifyTVDownload(ctx, tx, contract.DownloadImported, updated, slot, owner, nil)
 	})
+	if errors.Is(err, errTVUpgradeRefused) {
+		if err := work.restoreUpgrade(upgrade); err != nil {
+			return err
+		}
+		return work.blockTVImport(ctx, row, refused)
+	}
+	return err
 }
+
+// errTVUpgradeRefused rolls back an upgrade's Record when CompleteTVImport
+// refuses the new file.
+var errTVUpgradeRefused = errors.New("the upgrade's new file was refused")
 
 // tvImportRefusal returns the workflow detail for a refusal that a retry of
 // the same journal cannot clear, or "" for any other result.
