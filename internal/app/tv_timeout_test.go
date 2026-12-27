@@ -26,6 +26,10 @@ func TestWorkerTimeoutByAction(t *testing.T) {
 		if slices.Contains(long, action) {
 			want = 30 * time.Minute
 		}
+		// Extraction and processing-hold jobs copy or extract whole payloads.
+		if slices.Contains([]string{extractAction, processingResumeAction, processingTimeoutAction}, action) {
+			want = extractTimeout
+		}
 		if got := (&worker{}).Timeout(&river.Job[workArgs]{Args: workArgs{Action: action}}); got != want {
 			t.Errorf("%s timeout = %s, want %s", action, got, want)
 		}

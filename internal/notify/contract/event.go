@@ -13,22 +13,26 @@ import (
 const Version = "bonnyread.event/1"
 
 const (
-	Grabbed            = "download.grabbed"
-	DownloadFailed     = "download.failed"
-	ManualInteraction  = "download.manual_interaction_required"
-	Attention          = "download.attention"
-	FileImported       = "file.imported"
-	FileUpgraded       = "file.upgraded"
-	FileDeleted        = "file.deleted"
-	ExtractionFailed   = "download.extraction_failed"
-	IRCDisconnected    = "irc.disconnected"
-	SubtitleDownloaded = "subtitle.downloaded"
-	DownloadImported   = "download.imported"
-	HealthFailed       = "health.failed"
-	HealthRestored     = "health.restored"
-	JobFailed          = "job.failed"
-	PluginDisabled     = "plugin.disabled"
-	Test               = "notification.test"
+	Grabbed           = "download.grabbed"
+	DownloadFailed    = "download.failed"
+	ManualInteraction = "download.manual_interaction_required"
+	Attention         = "download.attention"
+	FileImported      = "file.imported"
+	FileUpgraded      = "file.upgraded"
+	FileDeleted       = "file.deleted"
+	ExtractionFailed  = "download.extraction_failed"
+	// ProcessingRequested and ProcessingTimedOut are the external processing
+	// hold events (05-downloads DLD-078, DLD-080, DLD-122).
+	ProcessingRequested = "download.processing_requested"
+	ProcessingTimedOut  = "download.processing_timed_out"
+	IRCDisconnected     = "irc.disconnected"
+	SubtitleDownloaded  = "subtitle.downloaded"
+	DownloadImported    = "download.imported"
+	HealthFailed        = "health.failed"
+	HealthRestored      = "health.restored"
+	JobFailed           = "job.failed"
+	PluginDisabled      = "plugin.disabled"
+	Test                = "notification.test"
 
 	ProfileUpdateBlocked   = "profile.update_blocked"
 	ProfilePublishFailed   = "profile.publish_failed"
@@ -74,6 +78,8 @@ var Types = []EventType{
 	{FileUpgraded, "A media file replaced the files it upgraded.", "NotificationFileUpgradedData", "library:read", false},
 	{FileDeleted, "A media file was removed from the library.", "NotificationFileDeletedData", "library:read", false},
 	{ExtractionFailed, "Extracting a completed download failed.", "NotificationDownloadData", "activity:read", false},
+	{ProcessingRequested, "A completed download is held for an external processing tool.", "NotificationProcessingData", "activity:read", false},
+	{ProcessingTimedOut, "An external processing hold passed its deadline.", "NotificationProcessingData", "activity:read", false},
 	{IRCDisconnected, "An IRC announce network lost its connection.", "NotificationIRCData", "indexer:read", true},
 	{SubtitleDownloaded, "A subtitle was downloaded for a media file.", "NotificationSubtitleData", "library:read", false},
 	{HealthFailed, "A health issue opened or changed severity.", "NotificationHealthData", "system:read:health", true},

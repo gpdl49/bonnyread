@@ -49,6 +49,9 @@ func (app *App) inspectTVImport(ctx context.Context, row *ent.Download, storage 
 	if err := checkTVImportPlannable(row); err != nil {
 		return placement.Effect{}, err
 	}
+	if app.staged(storage) {
+		return app.inspectStaged(ctx, row.ID, storage)
+	}
 	if row.TorrentTarget != "" {
 		return app.inspectTorrentPayload(ctx, row.ID, storage)
 	}

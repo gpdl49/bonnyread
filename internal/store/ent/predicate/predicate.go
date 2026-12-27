@@ -300,6 +300,9 @@ type PluginTrustKey func(*sql.Selector)
 // ProbeResult is the predicate function for proberesult builders.
 type ProbeResult func(*sql.Selector)
 
+// ProcessingRule is the predicate function for processingrule builders.
+type ProcessingRule func(*sql.Selector)
+
 // ProfileScore is the predicate function for profilescore builders.
 type ProfileScore func(*sql.Selector)
 

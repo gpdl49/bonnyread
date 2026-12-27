@@ -837,6 +837,13 @@ var (
 		{Name: "policy_episodes", Type: field.TypeJSON, Nullable: true},
 		{Name: "stopped_by_policy", Type: field.TypeBool, Default: false},
 		{Name: "blocked_since", Type: field.TypeTime, Nullable: true},
+		{Name: "output_path", Type: field.TypeString, Nullable: true},
+		{Name: "staging_path", Type: field.TypeString, Nullable: true},
+		{Name: "extract_attempts", Type: field.TypeInt64, Default: 0},
+		{Name: "processing_rule_id", Type: field.TypeString, Nullable: true},
+		{Name: "processing_at", Type: field.TypeTime, Nullable: true},
+		{Name: "processing_deadline", Type: field.TypeTime, Nullable: true},
+		{Name: "processing_files", Type: field.TypeJSON, Nullable: true},
 	}
 	// DownloadsTable holds the schema information for the "downloads" table.
 	DownloadsTable = &schema.Table{
@@ -3445,6 +3452,33 @@ var (
 			},
 		},
 	}
+	// ProcessingRulesColumns holds the columns for the "processing_rules" table.
+	ProcessingRulesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 64},
+		{Name: "name", Type: field.TypeString, Size: 200},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "priority", Type: field.TypeInt, Default: 0},
+		{Name: "scope", Type: field.TypeJSON, Nullable: true},
+		{Name: "timeout_seconds", Type: field.TypeInt64, Default: 21600},
+		{Name: "on_timeout", Type: field.TypeEnum, Enums: []string{"import_blocked", "fail", "import_unprocessed"}, Default: "import_blocked"},
+		{Name: "on_failed", Type: field.TypeEnum, Enums: []string{"import_blocked", "fail"}, Default: "import_blocked"},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProcessingRulesTable holds the schema information for the "processing_rules" table.
+	ProcessingRulesTable = &schema.Table{
+		Name:       "processing_rules",
+		Columns:    ProcessingRulesColumns,
+		PrimaryKey: []*schema.Column{ProcessingRulesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "processingrule_enabled",
+				Unique:  false,
+				Columns: []*schema.Column{ProcessingRulesColumns[2]},
+			},
+		},
+	}
 	// ProfileScoresColumns holds the columns for the "profile_scores" table.
 	ProfileScoresColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -4831,6 +4865,7 @@ var (
 		PluginKvsTable,
 		PluginTrustKeysTable,
 		ProbeResultsTable,
+		ProcessingRulesTable,
 		ProfileScoresTable,
 		QualityProfilesTable,
 		QualitySizesTable,

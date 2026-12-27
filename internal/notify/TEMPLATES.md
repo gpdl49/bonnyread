@@ -310,6 +310,88 @@ Extracting a completed download failed.
 
 Default subject: `Extraction failed: {{data.releaseTitle}}`
 
+## `download.processing_requested`
+
+A completed download is held for an external processing tool.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Processing hold data. |
+| `data.downloadId` | string | Download ID. |
+| `data.releaseTitle` | string | Release title as grabbed. |
+| `data.targets` | list | Items and slots the download feeds. |
+| `data.targets[].itemId` | string | Item ID. |
+| `data.targets[].slot` | string | Slot name. |
+| `data.actions` | list | Manual actions offered for the download. |
+| `data.indexerId` | string | Indexer of the release, when known. |
+| `data.releaseSizeBytes` | number | Advertised release size, when known. |
+| `data.ruleId` | string | The processing rule that holds the download. |
+| `data.workingDirectory` | string | The bonnyread-owned directory holding the files. |
+| `data.deadline` | string | When the hold times out (RFC 3339). |
+| `data.files` | list | The held media files. |
+| `data.files[].path` | string | Path relative to the working directory. |
+| `data.files[].size` | number | Size in bytes. |
+| `data.files[].class` | string | File class. |
+
+Default subject: `Processing requested: {{data.releaseTitle}}`
+
+## `download.processing_timed_out`
+
+An external processing hold passed its deadline.
+
+| Variable | Type | Description |
+|---|---|---|
+| `event` | object | The event. |
+| `event.id` | string | Event ID (ULID). |
+| `event.type` | string | Event type. |
+| `event.time` | string | Event time, RFC 3339 UTC. |
+| `event.description` | string | Event type description. |
+| `event.test` | boolean | True for a test send. |
+| `instance` | object | This Bonnyread instance. |
+| `instance.name` | string | Instance name. |
+| `instance.url` | string | Instance URL. |
+| `actor` | object | Who caused the event. |
+| `actor.type` | string | user, system or schedule. |
+| `actor.id` | string | Actor ID. |
+| `subject` | object | What the event is about. |
+| `subject.kind` | string | Subject kind. |
+| `subject.id` | string | Subject ID. |
+| `subject.slot` | string | Slot, when relevant. |
+| `data` | object | Processing hold data. |
+| `data.downloadId` | string | Download ID. |
+| `data.releaseTitle` | string | Release title as grabbed. |
+| `data.targets` | list | Items and slots the download feeds. |
+| `data.targets[].itemId` | string | Item ID. |
+| `data.targets[].slot` | string | Slot name. |
+| `data.actions` | list | Manual actions offered for the download. |
+| `data.indexerId` | string | Indexer of the release, when known. |
+| `data.releaseSizeBytes` | number | Advertised release size, when known. |
+| `data.ruleId` | string | The processing rule that holds the download. |
+| `data.workingDirectory` | string | The bonnyread-owned directory holding the files. |
+| `data.deadline` | string | When the hold times out (RFC 3339). |
+| `data.files` | list | The held media files. |
+| `data.files[].path` | string | Path relative to the working directory. |
+| `data.files[].size` | number | Size in bytes. |
+| `data.files[].class` | string | File class. |
+
+Default subject: `Processing timed out: {{data.releaseTitle}}`
+
 ## `irc.disconnected`
 
 An IRC announce network lost its connection.

@@ -128,6 +128,8 @@ var tvEnumValueLocations = map[string]bool{
 	// Download and file-content policies apply to the live TV downloads
 	// (05-downloads DLD-056, DLD-062).
 	"#/components/schemas/DownloadPolicyScope/properties/mediaKinds/items/enum": true,
+	// Processing rules hold the live TV downloads too (05-downloads DLD-075).
+	"#/components/schemas/ProcessingRuleScope/properties/mediaKinds/items/enum": true,
 	"#/components/schemas/FileContentPolicy/properties/mediaKind/enum":          true,
 	// Download targets list the live TV episode downloads (DLD-048).
 	"#/components/schemas/DownloadTargetRow/properties/kind/enum": true,

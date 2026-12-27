@@ -571,6 +571,96 @@ func (_c *DownloadCreate) SetNillableBlockedSince(v *time.Time) *DownloadCreate 
 	return _c
 }
 
+// SetOutputPath sets the "output_path" field.
+func (_c *DownloadCreate) SetOutputPath(v string) *DownloadCreate {
+	_c.mutation.SetOutputPath(v)
+	return _c
+}
+
+// SetNillableOutputPath sets the "output_path" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableOutputPath(v *string) *DownloadCreate {
+	if v != nil {
+		_c.SetOutputPath(*v)
+	}
+	return _c
+}
+
+// SetStagingPath sets the "staging_path" field.
+func (_c *DownloadCreate) SetStagingPath(v string) *DownloadCreate {
+	_c.mutation.SetStagingPath(v)
+	return _c
+}
+
+// SetNillableStagingPath sets the "staging_path" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableStagingPath(v *string) *DownloadCreate {
+	if v != nil {
+		_c.SetStagingPath(*v)
+	}
+	return _c
+}
+
+// SetExtractAttempts sets the "extract_attempts" field.
+func (_c *DownloadCreate) SetExtractAttempts(v int64) *DownloadCreate {
+	_c.mutation.SetExtractAttempts(v)
+	return _c
+}
+
+// SetNillableExtractAttempts sets the "extract_attempts" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableExtractAttempts(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetExtractAttempts(*v)
+	}
+	return _c
+}
+
+// SetProcessingRuleID sets the "processing_rule_id" field.
+func (_c *DownloadCreate) SetProcessingRuleID(v string) *DownloadCreate {
+	_c.mutation.SetProcessingRuleID(v)
+	return _c
+}
+
+// SetNillableProcessingRuleID sets the "processing_rule_id" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableProcessingRuleID(v *string) *DownloadCreate {
+	if v != nil {
+		_c.SetProcessingRuleID(*v)
+	}
+	return _c
+}
+
+// SetProcessingAt sets the "processing_at" field.
+func (_c *DownloadCreate) SetProcessingAt(v time.Time) *DownloadCreate {
+	_c.mutation.SetProcessingAt(v)
+	return _c
+}
+
+// SetNillableProcessingAt sets the "processing_at" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableProcessingAt(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetProcessingAt(*v)
+	}
+	return _c
+}
+
+// SetProcessingDeadline sets the "processing_deadline" field.
+func (_c *DownloadCreate) SetProcessingDeadline(v time.Time) *DownloadCreate {
+	_c.mutation.SetProcessingDeadline(v)
+	return _c
+}
+
+// SetNillableProcessingDeadline sets the "processing_deadline" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableProcessingDeadline(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetProcessingDeadline(*v)
+	}
+	return _c
+}
+
+// SetProcessingFiles sets the "processing_files" field.
+func (_c *DownloadCreate) SetProcessingFiles(v []model.ProcessingFile) *DownloadCreate {
+	_c.mutation.SetProcessingFiles(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *DownloadCreate) SetID(v string) *DownloadCreate {
 	_c.mutation.SetID(v)
@@ -728,6 +818,10 @@ func (_c *DownloadCreate) defaults() {
 	if _, ok := _c.mutation.StoppedByPolicy(); !ok {
 		v := download.DefaultStoppedByPolicy
 		_c.mutation.SetStoppedByPolicy(v)
+	}
+	if _, ok := _c.mutation.ExtractAttempts(); !ok {
+		v := download.DefaultExtractAttempts
+		_c.mutation.SetExtractAttempts(v)
 	}
 }
 
@@ -889,6 +983,14 @@ func (_c *DownloadCreate) check() error {
 	}
 	if _, ok := _c.mutation.StoppedByPolicy(); !ok {
 		return &ValidationError{Name: "stopped_by_policy", err: errors.New(`ent: missing required field "Download.stopped_by_policy"`)}
+	}
+	if _, ok := _c.mutation.ExtractAttempts(); !ok {
+		return &ValidationError{Name: "extract_attempts", err: errors.New(`ent: missing required field "Download.extract_attempts"`)}
+	}
+	if v, ok := _c.mutation.ExtractAttempts(); ok {
+		if err := download.ExtractAttemptsValidator(v); err != nil {
+			return &ValidationError{Name: "extract_attempts", err: fmt.Errorf(`ent: validator failed for field "Download.extract_attempts": %w`, err)}
+		}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := download.IDValidator(v); err != nil {
@@ -1101,6 +1203,34 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.BlockedSince(); ok {
 		_spec.SetField(download.FieldBlockedSince, field.TypeTime, value)
 		_node.BlockedSince = &value
+	}
+	if value, ok := _c.mutation.OutputPath(); ok {
+		_spec.SetField(download.FieldOutputPath, field.TypeString, value)
+		_node.OutputPath = value
+	}
+	if value, ok := _c.mutation.StagingPath(); ok {
+		_spec.SetField(download.FieldStagingPath, field.TypeString, value)
+		_node.StagingPath = value
+	}
+	if value, ok := _c.mutation.ExtractAttempts(); ok {
+		_spec.SetField(download.FieldExtractAttempts, field.TypeInt64, value)
+		_node.ExtractAttempts = value
+	}
+	if value, ok := _c.mutation.ProcessingRuleID(); ok {
+		_spec.SetField(download.FieldProcessingRuleID, field.TypeString, value)
+		_node.ProcessingRuleID = &value
+	}
+	if value, ok := _c.mutation.ProcessingAt(); ok {
+		_spec.SetField(download.FieldProcessingAt, field.TypeTime, value)
+		_node.ProcessingAt = &value
+	}
+	if value, ok := _c.mutation.ProcessingDeadline(); ok {
+		_spec.SetField(download.FieldProcessingDeadline, field.TypeTime, value)
+		_node.ProcessingDeadline = &value
+	}
+	if value, ok := _c.mutation.ProcessingFiles(); ok {
+		_spec.SetField(download.FieldProcessingFiles, field.TypeJSON, value)
+		_node.ProcessingFiles = value
 	}
 	if nodes := _c.mutation.TargetsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

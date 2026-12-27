@@ -71,6 +71,12 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	}); err != nil {
 		return nil, err
 	}
+	// Staging directories of terminal downloads (05-downloads §10, §11).
+	if err := register("downloads.staging", 10*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
+		return housekeeping.Result{}, app.sweepStaging(ctx)
+	}); err != nil {
+		return nil, err
+	}
 	if err := register("profiles.pcd_objects", 5*time.Minute, func(ctx context.Context) (housekeeping.Result, error) {
 		result, err := db.CollectPcdGarbage(ctx)
 		return housekeeping.Result{Deleted: result.TreeFiles + result.Blobs}, err

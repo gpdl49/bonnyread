@@ -727,6 +727,145 @@ func (_u *DownloadUpdate) ClearBlockedSince() *DownloadUpdate {
 	return _u
 }
 
+// SetOutputPath sets the "output_path" field.
+func (_u *DownloadUpdate) SetOutputPath(v string) *DownloadUpdate {
+	_u.mutation.SetOutputPath(v)
+	return _u
+}
+
+// SetNillableOutputPath sets the "output_path" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableOutputPath(v *string) *DownloadUpdate {
+	if v != nil {
+		_u.SetOutputPath(*v)
+	}
+	return _u
+}
+
+// ClearOutputPath clears the value of the "output_path" field.
+func (_u *DownloadUpdate) ClearOutputPath() *DownloadUpdate {
+	_u.mutation.ClearOutputPath()
+	return _u
+}
+
+// SetStagingPath sets the "staging_path" field.
+func (_u *DownloadUpdate) SetStagingPath(v string) *DownloadUpdate {
+	_u.mutation.SetStagingPath(v)
+	return _u
+}
+
+// SetNillableStagingPath sets the "staging_path" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableStagingPath(v *string) *DownloadUpdate {
+	if v != nil {
+		_u.SetStagingPath(*v)
+	}
+	return _u
+}
+
+// ClearStagingPath clears the value of the "staging_path" field.
+func (_u *DownloadUpdate) ClearStagingPath() *DownloadUpdate {
+	_u.mutation.ClearStagingPath()
+	return _u
+}
+
+// SetExtractAttempts sets the "extract_attempts" field.
+func (_u *DownloadUpdate) SetExtractAttempts(v int64) *DownloadUpdate {
+	_u.mutation.ResetExtractAttempts()
+	_u.mutation.SetExtractAttempts(v)
+	return _u
+}
+
+// SetNillableExtractAttempts sets the "extract_attempts" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableExtractAttempts(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetExtractAttempts(*v)
+	}
+	return _u
+}
+
+// AddExtractAttempts adds value to the "extract_attempts" field.
+func (_u *DownloadUpdate) AddExtractAttempts(v int64) *DownloadUpdate {
+	_u.mutation.AddExtractAttempts(v)
+	return _u
+}
+
+// SetProcessingRuleID sets the "processing_rule_id" field.
+func (_u *DownloadUpdate) SetProcessingRuleID(v string) *DownloadUpdate {
+	_u.mutation.SetProcessingRuleID(v)
+	return _u
+}
+
+// SetNillableProcessingRuleID sets the "processing_rule_id" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableProcessingRuleID(v *string) *DownloadUpdate {
+	if v != nil {
+		_u.SetProcessingRuleID(*v)
+	}
+	return _u
+}
+
+// ClearProcessingRuleID clears the value of the "processing_rule_id" field.
+func (_u *DownloadUpdate) ClearProcessingRuleID() *DownloadUpdate {
+	_u.mutation.ClearProcessingRuleID()
+	return _u
+}
+
+// SetProcessingAt sets the "processing_at" field.
+func (_u *DownloadUpdate) SetProcessingAt(v time.Time) *DownloadUpdate {
+	_u.mutation.SetProcessingAt(v)
+	return _u
+}
+
+// SetNillableProcessingAt sets the "processing_at" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableProcessingAt(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetProcessingAt(*v)
+	}
+	return _u
+}
+
+// ClearProcessingAt clears the value of the "processing_at" field.
+func (_u *DownloadUpdate) ClearProcessingAt() *DownloadUpdate {
+	_u.mutation.ClearProcessingAt()
+	return _u
+}
+
+// SetProcessingDeadline sets the "processing_deadline" field.
+func (_u *DownloadUpdate) SetProcessingDeadline(v time.Time) *DownloadUpdate {
+	_u.mutation.SetProcessingDeadline(v)
+	return _u
+}
+
+// SetNillableProcessingDeadline sets the "processing_deadline" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableProcessingDeadline(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetProcessingDeadline(*v)
+	}
+	return _u
+}
+
+// ClearProcessingDeadline clears the value of the "processing_deadline" field.
+func (_u *DownloadUpdate) ClearProcessingDeadline() *DownloadUpdate {
+	_u.mutation.ClearProcessingDeadline()
+	return _u
+}
+
+// SetProcessingFiles sets the "processing_files" field.
+func (_u *DownloadUpdate) SetProcessingFiles(v []model.ProcessingFile) *DownloadUpdate {
+	_u.mutation.SetProcessingFiles(v)
+	return _u
+}
+
+// AppendProcessingFiles appends value to the "processing_files" field.
+func (_u *DownloadUpdate) AppendProcessingFiles(v []model.ProcessingFile) *DownloadUpdate {
+	_u.mutation.AppendProcessingFiles(v)
+	return _u
+}
+
+// ClearProcessingFiles clears the value of the "processing_files" field.
+func (_u *DownloadUpdate) ClearProcessingFiles() *DownloadUpdate {
+	_u.mutation.ClearProcessingFiles()
+	return _u
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
 func (_u *DownloadUpdate) AddTargetIDs(ids ...int64) *DownloadUpdate {
 	_u.mutation.AddTargetIDs(ids...)
@@ -951,6 +1090,11 @@ func (_u *DownloadUpdate) check() error {
 	if v, ok := _u.mutation.NoSeedersSeconds(); ok {
 		if err := download.NoSeedersSecondsValidator(v); err != nil {
 			return &ValidationError{Name: "no_seeders_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.no_seeders_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ExtractAttempts(); ok {
+		if err := download.ExtractAttemptsValidator(v); err != nil {
+			return &ValidationError{Name: "extract_attempts", err: fmt.Errorf(`ent: validator failed for field "Download.extract_attempts": %w`, err)}
 		}
 	}
 	return nil
@@ -1193,6 +1337,53 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.BlockedSinceCleared() {
 		_spec.ClearField(download.FieldBlockedSince, field.TypeTime)
+	}
+	if value, ok := _u.mutation.OutputPath(); ok {
+		_spec.SetField(download.FieldOutputPath, field.TypeString, value)
+	}
+	if _u.mutation.OutputPathCleared() {
+		_spec.ClearField(download.FieldOutputPath, field.TypeString)
+	}
+	if value, ok := _u.mutation.StagingPath(); ok {
+		_spec.SetField(download.FieldStagingPath, field.TypeString, value)
+	}
+	if _u.mutation.StagingPathCleared() {
+		_spec.ClearField(download.FieldStagingPath, field.TypeString)
+	}
+	if value, ok := _u.mutation.ExtractAttempts(); ok {
+		_spec.SetField(download.FieldExtractAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedExtractAttempts(); ok {
+		_spec.AddField(download.FieldExtractAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ProcessingRuleID(); ok {
+		_spec.SetField(download.FieldProcessingRuleID, field.TypeString, value)
+	}
+	if _u.mutation.ProcessingRuleIDCleared() {
+		_spec.ClearField(download.FieldProcessingRuleID, field.TypeString)
+	}
+	if value, ok := _u.mutation.ProcessingAt(); ok {
+		_spec.SetField(download.FieldProcessingAt, field.TypeTime, value)
+	}
+	if _u.mutation.ProcessingAtCleared() {
+		_spec.ClearField(download.FieldProcessingAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ProcessingDeadline(); ok {
+		_spec.SetField(download.FieldProcessingDeadline, field.TypeTime, value)
+	}
+	if _u.mutation.ProcessingDeadlineCleared() {
+		_spec.ClearField(download.FieldProcessingDeadline, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ProcessingFiles(); ok {
+		_spec.SetField(download.FieldProcessingFiles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedProcessingFiles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, download.FieldProcessingFiles, value)
+		})
+	}
+	if _u.mutation.ProcessingFilesCleared() {
+		_spec.ClearField(download.FieldProcessingFiles, field.TypeJSON)
 	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2042,6 +2233,145 @@ func (_u *DownloadUpdateOne) ClearBlockedSince() *DownloadUpdateOne {
 	return _u
 }
 
+// SetOutputPath sets the "output_path" field.
+func (_u *DownloadUpdateOne) SetOutputPath(v string) *DownloadUpdateOne {
+	_u.mutation.SetOutputPath(v)
+	return _u
+}
+
+// SetNillableOutputPath sets the "output_path" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableOutputPath(v *string) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetOutputPath(*v)
+	}
+	return _u
+}
+
+// ClearOutputPath clears the value of the "output_path" field.
+func (_u *DownloadUpdateOne) ClearOutputPath() *DownloadUpdateOne {
+	_u.mutation.ClearOutputPath()
+	return _u
+}
+
+// SetStagingPath sets the "staging_path" field.
+func (_u *DownloadUpdateOne) SetStagingPath(v string) *DownloadUpdateOne {
+	_u.mutation.SetStagingPath(v)
+	return _u
+}
+
+// SetNillableStagingPath sets the "staging_path" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableStagingPath(v *string) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetStagingPath(*v)
+	}
+	return _u
+}
+
+// ClearStagingPath clears the value of the "staging_path" field.
+func (_u *DownloadUpdateOne) ClearStagingPath() *DownloadUpdateOne {
+	_u.mutation.ClearStagingPath()
+	return _u
+}
+
+// SetExtractAttempts sets the "extract_attempts" field.
+func (_u *DownloadUpdateOne) SetExtractAttempts(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetExtractAttempts()
+	_u.mutation.SetExtractAttempts(v)
+	return _u
+}
+
+// SetNillableExtractAttempts sets the "extract_attempts" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableExtractAttempts(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetExtractAttempts(*v)
+	}
+	return _u
+}
+
+// AddExtractAttempts adds value to the "extract_attempts" field.
+func (_u *DownloadUpdateOne) AddExtractAttempts(v int64) *DownloadUpdateOne {
+	_u.mutation.AddExtractAttempts(v)
+	return _u
+}
+
+// SetProcessingRuleID sets the "processing_rule_id" field.
+func (_u *DownloadUpdateOne) SetProcessingRuleID(v string) *DownloadUpdateOne {
+	_u.mutation.SetProcessingRuleID(v)
+	return _u
+}
+
+// SetNillableProcessingRuleID sets the "processing_rule_id" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableProcessingRuleID(v *string) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetProcessingRuleID(*v)
+	}
+	return _u
+}
+
+// ClearProcessingRuleID clears the value of the "processing_rule_id" field.
+func (_u *DownloadUpdateOne) ClearProcessingRuleID() *DownloadUpdateOne {
+	_u.mutation.ClearProcessingRuleID()
+	return _u
+}
+
+// SetProcessingAt sets the "processing_at" field.
+func (_u *DownloadUpdateOne) SetProcessingAt(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetProcessingAt(v)
+	return _u
+}
+
+// SetNillableProcessingAt sets the "processing_at" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableProcessingAt(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetProcessingAt(*v)
+	}
+	return _u
+}
+
+// ClearProcessingAt clears the value of the "processing_at" field.
+func (_u *DownloadUpdateOne) ClearProcessingAt() *DownloadUpdateOne {
+	_u.mutation.ClearProcessingAt()
+	return _u
+}
+
+// SetProcessingDeadline sets the "processing_deadline" field.
+func (_u *DownloadUpdateOne) SetProcessingDeadline(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetProcessingDeadline(v)
+	return _u
+}
+
+// SetNillableProcessingDeadline sets the "processing_deadline" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableProcessingDeadline(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetProcessingDeadline(*v)
+	}
+	return _u
+}
+
+// ClearProcessingDeadline clears the value of the "processing_deadline" field.
+func (_u *DownloadUpdateOne) ClearProcessingDeadline() *DownloadUpdateOne {
+	_u.mutation.ClearProcessingDeadline()
+	return _u
+}
+
+// SetProcessingFiles sets the "processing_files" field.
+func (_u *DownloadUpdateOne) SetProcessingFiles(v []model.ProcessingFile) *DownloadUpdateOne {
+	_u.mutation.SetProcessingFiles(v)
+	return _u
+}
+
+// AppendProcessingFiles appends value to the "processing_files" field.
+func (_u *DownloadUpdateOne) AppendProcessingFiles(v []model.ProcessingFile) *DownloadUpdateOne {
+	_u.mutation.AppendProcessingFiles(v)
+	return _u
+}
+
+// ClearProcessingFiles clears the value of the "processing_files" field.
+func (_u *DownloadUpdateOne) ClearProcessingFiles() *DownloadUpdateOne {
+	_u.mutation.ClearProcessingFiles()
+	return _u
+}
+
 // AddTargetIDs adds the "targets" edge to the DownloadTarget entity by IDs.
 func (_u *DownloadUpdateOne) AddTargetIDs(ids ...int64) *DownloadUpdateOne {
 	_u.mutation.AddTargetIDs(ids...)
@@ -2279,6 +2609,11 @@ func (_u *DownloadUpdateOne) check() error {
 	if v, ok := _u.mutation.NoSeedersSeconds(); ok {
 		if err := download.NoSeedersSecondsValidator(v); err != nil {
 			return &ValidationError{Name: "no_seeders_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.no_seeders_seconds": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ExtractAttempts(); ok {
+		if err := download.ExtractAttemptsValidator(v); err != nil {
+			return &ValidationError{Name: "extract_attempts", err: fmt.Errorf(`ent: validator failed for field "Download.extract_attempts": %w`, err)}
 		}
 	}
 	return nil
@@ -2538,6 +2873,53 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.BlockedSinceCleared() {
 		_spec.ClearField(download.FieldBlockedSince, field.TypeTime)
+	}
+	if value, ok := _u.mutation.OutputPath(); ok {
+		_spec.SetField(download.FieldOutputPath, field.TypeString, value)
+	}
+	if _u.mutation.OutputPathCleared() {
+		_spec.ClearField(download.FieldOutputPath, field.TypeString)
+	}
+	if value, ok := _u.mutation.StagingPath(); ok {
+		_spec.SetField(download.FieldStagingPath, field.TypeString, value)
+	}
+	if _u.mutation.StagingPathCleared() {
+		_spec.ClearField(download.FieldStagingPath, field.TypeString)
+	}
+	if value, ok := _u.mutation.ExtractAttempts(); ok {
+		_spec.SetField(download.FieldExtractAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedExtractAttempts(); ok {
+		_spec.AddField(download.FieldExtractAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ProcessingRuleID(); ok {
+		_spec.SetField(download.FieldProcessingRuleID, field.TypeString, value)
+	}
+	if _u.mutation.ProcessingRuleIDCleared() {
+		_spec.ClearField(download.FieldProcessingRuleID, field.TypeString)
+	}
+	if value, ok := _u.mutation.ProcessingAt(); ok {
+		_spec.SetField(download.FieldProcessingAt, field.TypeTime, value)
+	}
+	if _u.mutation.ProcessingAtCleared() {
+		_spec.ClearField(download.FieldProcessingAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ProcessingDeadline(); ok {
+		_spec.SetField(download.FieldProcessingDeadline, field.TypeTime, value)
+	}
+	if _u.mutation.ProcessingDeadlineCleared() {
+		_spec.ClearField(download.FieldProcessingDeadline, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ProcessingFiles(); ok {
+		_spec.SetField(download.FieldProcessingFiles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedProcessingFiles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, download.FieldProcessingFiles, value)
+		})
+	}
+	if _u.mutation.ProcessingFilesCleared() {
+		_spec.ClearField(download.FieldProcessingFiles, field.TypeJSON)
 	}
 	if _u.mutation.TargetsCleared() {
 		edge := &sqlgraph.EdgeSpec{

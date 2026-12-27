@@ -106,6 +106,20 @@ type Download struct {
 	StoppedByPolicy bool `json:"stopped_by_policy,omitempty"`
 	// BlockedSince holds the value of the "blocked_since" field.
 	BlockedSince *time.Time `json:"blocked_since,omitempty"`
+	// OutputPath holds the value of the "output_path" field.
+	OutputPath string `json:"output_path,omitempty"`
+	// StagingPath holds the value of the "staging_path" field.
+	StagingPath string `json:"staging_path,omitempty"`
+	// ExtractAttempts holds the value of the "extract_attempts" field.
+	ExtractAttempts int64 `json:"extract_attempts,omitempty"`
+	// ProcessingRuleID holds the value of the "processing_rule_id" field.
+	ProcessingRuleID *string `json:"processing_rule_id,omitempty"`
+	// ProcessingAt holds the value of the "processing_at" field.
+	ProcessingAt *time.Time `json:"processing_at,omitempty"`
+	// ProcessingDeadline holds the value of the "processing_deadline" field.
+	ProcessingDeadline *time.Time `json:"processing_deadline,omitempty"`
+	// ProcessingFiles holds the value of the "processing_files" field.
+	ProcessingFiles []model.ProcessingFile `json:"processing_files,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the DownloadQuery when eager-loading is set.
 	Edges        DownloadEdges `json:"edges"`
@@ -157,15 +171,15 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case download.FieldSeedObligation, download.FieldTorrentObservation, download.FieldSpeedWindow, download.FieldPolicyEpisodes:
+		case download.FieldSeedObligation, download.FieldTorrentObservation, download.FieldSpeedWindow, download.FieldPolicyEpisodes, download.FieldProcessingFiles:
 			values[i] = new([]byte)
 		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted, download.FieldStoppedByPolicy:
 			values[i] = new(sql.NullBool)
-		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls, download.FieldReannounceAttempts, download.FieldMetadataSeconds, download.FieldSlowSeconds, download.FieldSlowEtaSeconds, download.FieldUnregisteredSeconds, download.FieldNoSeedersSeconds:
+		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls, download.FieldReannounceAttempts, download.FieldMetadataSeconds, download.FieldSlowSeconds, download.FieldSlowEtaSeconds, download.FieldUnregisteredSeconds, download.FieldNoSeedersSeconds, download.FieldExtractAttempts:
 			values[i] = new(sql.NullInt64)
-		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
+		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail, download.FieldOutputPath, download.FieldStagingPath, download.FieldProcessingRuleID:
 			values[i] = new(sql.NullString)
-		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldBlockedSince:
+		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldBlockedSince, download.FieldProcessingAt, download.FieldProcessingDeadline:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -466,6 +480,53 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				_m.BlockedSince = new(time.Time)
 				*_m.BlockedSince = value.Time
 			}
+		case download.FieldOutputPath:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field output_path", values[i])
+			} else if value.Valid {
+				_m.OutputPath = value.String
+			}
+		case download.FieldStagingPath:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field staging_path", values[i])
+			} else if value.Valid {
+				_m.StagingPath = value.String
+			}
+		case download.FieldExtractAttempts:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field extract_attempts", values[i])
+			} else if value.Valid {
+				_m.ExtractAttempts = value.Int64
+			}
+		case download.FieldProcessingRuleID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field processing_rule_id", values[i])
+			} else if value.Valid {
+				_m.ProcessingRuleID = new(string)
+				*_m.ProcessingRuleID = value.String
+			}
+		case download.FieldProcessingAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field processing_at", values[i])
+			} else if value.Valid {
+				_m.ProcessingAt = new(time.Time)
+				*_m.ProcessingAt = value.Time
+			}
+		case download.FieldProcessingDeadline:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field processing_deadline", values[i])
+			} else if value.Valid {
+				_m.ProcessingDeadline = new(time.Time)
+				*_m.ProcessingDeadline = value.Time
+			}
+		case download.FieldProcessingFiles:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field processing_files", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ProcessingFiles); err != nil {
+					return fmt.Errorf("unmarshal field processing_files: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -669,6 +730,33 @@ func (_m *Download) String() string {
 		builder.WriteString("blocked_since=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("output_path=")
+	builder.WriteString(_m.OutputPath)
+	builder.WriteString(", ")
+	builder.WriteString("staging_path=")
+	builder.WriteString(_m.StagingPath)
+	builder.WriteString(", ")
+	builder.WriteString("extract_attempts=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ExtractAttempts))
+	builder.WriteString(", ")
+	if v := _m.ProcessingRuleID; v != nil {
+		builder.WriteString("processing_rule_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.ProcessingAt; v != nil {
+		builder.WriteString("processing_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.ProcessingDeadline; v != nil {
+		builder.WriteString("processing_deadline=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("processing_files=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ProcessingFiles))
 	builder.WriteByte(')')
 	return builder.String()
 }

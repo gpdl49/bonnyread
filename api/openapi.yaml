@@ -3025,6 +3025,41 @@ paths:
                 $ref: '#/components/schemas/DownloadPolicies'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/settings/processing-rules:
+    get:
+      operationId: getProcessingRules
+      summary: Get the external processing rules
+      description: Every ProcessingRule (05-downloads DLD-075). No rule exists by default.
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Rules in evaluation order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingRules'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceProcessingRules
+      summary: Replace the external processing rules
+      description: Replaces every rule. When a download completes (after extraction, if any), the enabled rule in scope with the highest priority holds it in processing for an external tool (DLD-076). Holds already running keep the timeout they started with. The change is audited as `processing_rules.updated`.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessingRules'
+      responses:
+        '200':
+          description: Saved rules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingRules'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/file-content-policies:
     get:
       operationId: getFileContentPolicies
@@ -3146,6 +3181,54 @@ paths:
                 $ref: '#/components/schemas/DownloadTargetRedownload'
         '409':
           description: The target cannot be redownloaded now (`not_redownloadable`, `recurrence_guard`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/downloads/{downloadId}/processing:
+    parameters:
+      - name: downloadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getDownloadProcessing
+      summary: Get a download's processing hold
+      description: 'The external processing hold of a movie or TV download (05-downloads DLD-076–DLD-081): the matched rule, the working directory, the held files with their results and the deadline. A download that never entered processing has no rule and no files.'
+      x-permission: activity:read
+      responses:
+        '200':
+          description: The download's processing hold.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingHold'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: resolveDownloadProcessing
+      summary: Report external processing results or release a hold
+      description: 'An external tool reports a whole-download result `{result: ready|failed}` or per-file results `{files: [{path, result}]}` (DLD-079). A file marked ready may have been replaced or renamed inside the working directory, and unknown paths are recorded as added files. When every held file is resolved, all ready moves the download to importing and the importer reads the working directory afresh; any failed applies the rule''s `onFailed` (default import_blocked(processing_failed), no blocklist). A user releases a hold from the queue with `{manual: import}` (import the files as they are) or fails it with `{manual: fail}` (DLD-081). A download not in processing returns 409 without changing state.'
+      x-permission: activity:update:processing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessingCallback'
+      responses:
+        '200':
+          description: The hold after the callback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingHold'
+        '409':
+          description: The download is not in processing.
           content:
             application/problem+json:
               schema:
@@ -16939,6 +17022,224 @@ components:
         pushToClient:
           type: boolean
           description: Reserved for pushing deny globs to the client (DLD-067); not pushed yet.
+    ProcessingRules:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ProcessingRule'
+    ProcessingRule:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - enabled
+        - priority
+        - timeoutSeconds
+        - onTimeout
+        - onFailed
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9][a-z0-9-]*$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        enabled:
+          type: boolean
+        priority:
+          type: integer
+          minimum: -1000000
+          maximum: 1000000
+          description: The matching enabled rule with the highest priority applies.
+        scope:
+          $ref: '#/components/schemas/ProcessingRuleScope'
+        timeoutSeconds:
+          type: integer
+          format: int64
+          minimum: 60
+          maximum: 2592000
+          description: Hold timeout from entering processing; 21600 (6 h) by default (DLD-080).
+        onTimeout:
+          type: string
+          enum:
+            - import_blocked
+            - fail
+            - import_unprocessed
+          description: import_blocked(processing_timeout) with a notification, fail without blocklist, or import the files as they are.
+        onFailed:
+          type: string
+          enum:
+            - import_blocked
+            - fail
+          description: import_blocked(processing_failed) with a notification, or fail without blocklist.
+    ProcessingRuleScope:
+      type: object
+      additionalProperties: false
+      description: An empty or missing list matches everything.
+      properties:
+        mediaKinds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            enum:
+              - movie
+              - tv
+              - music
+              - book
+              - comic
+            x-enum-varnames:
+              - ProcessingKindMovie
+              - ProcessingKindTV
+              - ProcessingKindMusic
+              - ProcessingKindBook
+              - ProcessingKindComic
+        slotIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 64
+        tags:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 200
+        indexerIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 200
+        clientIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 200
+        protocols:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            enum:
+              - torrent
+              - usenet
+              - ddl
+    ProcessingCallback:
+      type: object
+      additionalProperties: false
+      description: Exactly one of result, files or manual.
+      properties:
+        result:
+          type: string
+          enum:
+            - ready
+            - failed
+          description: Resolves every held file.
+        detail:
+          type: string
+          maxLength: 1000
+        files:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/ProcessingCallbackFile'
+        manual:
+          type: string
+          enum:
+            - import
+            - fail
+          x-enum-varnames:
+            - ProcessingManualImport
+            - ProcessingManualFail
+          description: A user releases the hold as is or fails it (DLD-081).
+    ProcessingCallbackFile:
+      type: object
+      additionalProperties: false
+      required:
+        - path
+        - result
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Relative to the working directory.
+        result:
+          type: string
+          enum:
+            - ready
+            - failed
+        detail:
+          type: string
+          maxLength: 1000
+    ProcessingHold:
+      type: object
+      additionalProperties: false
+      required:
+        - downloadId
+        - phase
+        - detail
+        - files
+      properties:
+        downloadId:
+          type: string
+          format: uuid
+        phase:
+          type: string
+        detail:
+          type: string
+        ruleId:
+          type: string
+        workingDirectory:
+          type: string
+        processingAt:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProcessingFile'
+    ProcessingFile:
+      type: object
+      additionalProperties: false
+      required:
+        - path
+        - size
+        - class
+        - result
+      properties:
+        path:
+          type: string
+        size:
+          type: integer
+          format: int64
+        class:
+          type: string
+        result:
+          type: string
+          enum:
+            - pending
+            - ready
+            - failed
+        detail:
+          type: string
     DownloadEvents:
       type: object
       required:
@@ -19107,6 +19408,8 @@ components:
             - irc.disconnected
             - subtitle.downloaded
             - download.attention
+            - download.processing_requested
+            - download.processing_timed_out
             - request.fulfilment_failed
             - issue.created
             - issue.commented
@@ -19135,6 +19438,8 @@ components:
             - NotificationEventIRCDisconnected
             - NotificationEventSubtitleDownloaded
             - NotificationEventDownloadAttention
+            - NotificationEventProcessingRequested
+            - NotificationEventProcessingTimedOut
             - NotificationEventRequestFulfilmentFailed
             - NotificationEventIssueCreated
             - NotificationEventIssueCommented
@@ -19228,6 +19533,7 @@ components:
             - $ref: '#/components/schemas/NotificationFileUpgradedData'
             - $ref: '#/components/schemas/NotificationFileDeletedData'
             - $ref: '#/components/schemas/NotificationIRCData'
+            - $ref: '#/components/schemas/NotificationProcessingData'
             - $ref: '#/components/schemas/NotificationSubtitleData'
             - $ref: '#/components/schemas/NotificationTestData'
     NotificationDownloadData:
@@ -19258,6 +19564,68 @@ components:
               itemId:
                 type: string
               slot:
+                type: string
+        actions:
+          type: array
+          items:
+            type: string
+    NotificationProcessingData:
+      type: object
+      description: 'download.processing_requested (DLD-078) and download.processing_timed_out: the download fields with the working directory, the held media files and the deadline.'
+      required:
+        - downloadId
+        - releaseTitle
+        - targets
+        - workingDirectory
+        - files
+        - deadline
+      properties:
+        downloadId:
+          type: string
+          format: uuid
+        releaseTitle:
+          type: string
+        reason:
+          type: string
+        indexerId:
+          type: string
+        releaseSizeBytes:
+          type: integer
+          format: int64
+        ruleId:
+          type: string
+        workingDirectory:
+          type: string
+        deadline:
+          type: string
+          format: date-time
+        targets:
+          type: array
+          items:
+            type: object
+            required:
+              - itemId
+              - slot
+            properties:
+              itemId:
+                type: string
+              slot:
+                type: string
+        files:
+          type: array
+          items:
+            type: object
+            required:
+              - path
+              - size
+              - class
+            properties:
+              path:
+                type: string
+              size:
+                type: integer
+                format: int64
+              class:
                 type: string
         actions:
           type: array

@@ -137,7 +137,9 @@ var dataSchemas = map[string]*node{
 		f("reason", str("upgrade, missing_from_disk, user_delete, manual_override, item_deleted or slot_removed.")),
 		f("slot", str("Slot name, when known.")), f("itemId", str("Item ID, when known.")),
 	),
-	contract.ExtractionFailed: obj("Download data.", downloadFields()...),
+	contract.ExtractionFailed:    obj("Download data.", downloadFields()...),
+	contract.ProcessingRequested: processingSchema(),
+	contract.ProcessingTimedOut:  processingSchema(),
 	contract.IRCDisconnected: obj("IRC network data.",
 		f("networkId", str("IRC network ID.")), f("networkName", str("IRC network name.")),
 		f("state", str("Connection state: disconnected or auth_failed.")),
@@ -169,6 +171,19 @@ var dataSchemas = map[string]*node{
 	contract.IssueResolved:    issueSchema(),
 	contract.IssueReopened:    issueSchema(),
 	contract.Test:             obj("Empty for a test notification."),
+}
+
+func processingSchema() *node {
+	return obj("Processing hold data.", append(downloadFields(),
+		f("indexerId", str("Indexer of the release, when known.")),
+		f("releaseSizeBytes", num("Advertised release size, when known.")),
+		f("ruleId", str("The processing rule that holds the download.")),
+		f("workingDirectory", str("The bonnyread-owned directory holding the files.")),
+		f("deadline", str("When the hold times out (RFC 3339).")),
+		f("files", list("The held media files.", obj("A held file.",
+			f("path", str("Path relative to the working directory.")), f("size", num("Size in bytes.")),
+			f("class", str("File class."))))),
+	)...)
 }
 
 func fileSchema(description string) *node {

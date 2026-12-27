@@ -227,6 +227,10 @@ func (work attempt) recordTVClient(ctx context.Context, row *ent.Download, found
 	case download.PhaseFailed:
 		return work.recordTV(ctx, row, next, "", 0)
 	case download.PhaseImporting:
+		// Extraction and the processing hold come first (DLD-068, DLD-076).
+		if handled, err := work.settleCompletion(ctx, row, found.Storage); handled {
+			return err
+		}
 		return work.recordTVPayload(ctx, row, next, found.Storage)
 	default:
 		return work.recordTV(ctx, row, next, tvObserveAction, observationDelay)
@@ -329,7 +333,7 @@ func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downlo
 	if after.Phase != download.PhaseFailed && after.Phase != download.PhaseAbandoned {
 		return nil
 	}
-	if after.Phase == download.PhaseFailed && !slices.Contains(tvConfigurationFailures, after.Detail) {
+	if after.Phase == download.PhaseFailed && !slices.Contains(tvConfigurationFailures, after.Detail) && !slices.Contains(releaseNeutralFailures, after.Detail) {
 		// A policy failure follows its own action parameters (DLD-057).
 		_, fromPolicy, err := policyFailOptions(ctx, tx, after.ID, after.Detail)
 		if err != nil {

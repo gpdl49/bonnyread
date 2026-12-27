@@ -367,7 +367,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	queues := append([]string{tvQueue, tvSeasonSearchQueue, tvPackQueue, notify.Queue, notify.ScriptQueue, scanQueue}, nodeQueues...)
+	queues := append([]string{tvQueue, tvSeasonSearchQueue, tvPackQueue, notify.Queue, notify.ScriptQueue, scanQueue, extractQueue}, nodeQueues...)
 	if err := app.store.ConfigureQueue(workers, queues...); err != nil {
 		return err
 	}

@@ -570,6 +570,10 @@ var workDedupePolicies = map[string]dedupePolicy{
 	tvReleaseSourceAction: whilePending,
 	writeMetadataAction:   whilePending,
 	tvWriteMetadataAction: whilePending,
+	// Extraction and the processing hold (05-downloads §10, §11).
+	extractAction:           whilePending,
+	processingResumeAction:  whilePending,
+	processingTimeoutAction: whilePending,
 }
 
 // tvQueue runs TV episode acquisition actions. The River kind stays first_live, so an older
@@ -583,6 +587,8 @@ func workQueue(action string) string {
 		return tvQueue
 	case tvSeasonSearchAction:
 		return tvSeasonSearchQueue
+	case extractAction, processingResumeAction, processingTimeoutAction:
+		return extractQueue
 	default:
 		return river.QueueDefault
 	}

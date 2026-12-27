@@ -675,12 +675,14 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DLD-079 (D20).
 - Used by: 05-downloads.md.
+- Status (2026-12-27): implemented as the default `on_failed` of `ProcessingRule`, with the 409 on a callback outside `processing` (`internal/app/download_processing_api.go`); see 05-downloads §11.
 
 **OPN-108** (MUST) Processing hold timeout default. A processing hold times out 6 h after `processing_at`; the default `on_timeout` is `import_blocked(processing_timeout)` with a notification (alternatives: `fail` without blocklist, `import_unprocessed`).
 - Question: is 6 h with "block import and notify" the right default?
 - Phase: P1.
 - Source: DLD-080 (D20).
 - Used by: 05-downloads.md.
+- Status (2026-12-27): implemented as the `ProcessingRule` defaults (`timeout_seconds` 21600, `on_timeout` import_blocked) with a durable `processing_timeout` job at the deadline; see 05-downloads §11.
 
 **OPN-109** (MUST) Unparseable content reason class. The import rejection `Unparseable` maps to reason class `needs_user` by default; a user may override the class or action of any single code with an `ImportReasonPolicy` row.
 - Question: is `needs_user` right for `Unparseable`, or should it be `permanent` or `content_blocked`?

@@ -101,6 +101,20 @@ const (
 	FieldStoppedByPolicy = "stopped_by_policy"
 	// FieldBlockedSince holds the string denoting the blocked_since field in the database.
 	FieldBlockedSince = "blocked_since"
+	// FieldOutputPath holds the string denoting the output_path field in the database.
+	FieldOutputPath = "output_path"
+	// FieldStagingPath holds the string denoting the staging_path field in the database.
+	FieldStagingPath = "staging_path"
+	// FieldExtractAttempts holds the string denoting the extract_attempts field in the database.
+	FieldExtractAttempts = "extract_attempts"
+	// FieldProcessingRuleID holds the string denoting the processing_rule_id field in the database.
+	FieldProcessingRuleID = "processing_rule_id"
+	// FieldProcessingAt holds the string denoting the processing_at field in the database.
+	FieldProcessingAt = "processing_at"
+	// FieldProcessingDeadline holds the string denoting the processing_deadline field in the database.
+	FieldProcessingDeadline = "processing_deadline"
+	// FieldProcessingFiles holds the string denoting the processing_files field in the database.
+	FieldProcessingFiles = "processing_files"
 	// EdgeTargets holds the string denoting the targets edge name in mutations.
 	EdgeTargets = "targets"
 	// EdgeEvents holds the string denoting the events edge name in mutations.
@@ -178,6 +192,13 @@ var Columns = []string{
 	FieldPolicyEpisodes,
 	FieldStoppedByPolicy,
 	FieldBlockedSince,
+	FieldOutputPath,
+	FieldStagingPath,
+	FieldExtractAttempts,
+	FieldProcessingRuleID,
+	FieldProcessingAt,
+	FieldProcessingDeadline,
+	FieldProcessingFiles,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -259,6 +280,10 @@ var (
 	NoSeedersSecondsValidator func(int64) error
 	// DefaultStoppedByPolicy holds the default value on creation for the "stopped_by_policy" field.
 	DefaultStoppedByPolicy bool
+	// DefaultExtractAttempts holds the default value on creation for the "extract_attempts" field.
+	DefaultExtractAttempts int64
+	// ExtractAttemptsValidator is a validator for the "extract_attempts" field. It is called by the builders before save.
+	ExtractAttemptsValidator func(int64) error
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -552,6 +577,36 @@ func ByStoppedByPolicy(opts ...sql.OrderTermOption) OrderOption {
 // ByBlockedSince orders the results by the blocked_since field.
 func ByBlockedSince(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBlockedSince, opts...).ToFunc()
+}
+
+// ByOutputPath orders the results by the output_path field.
+func ByOutputPath(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOutputPath, opts...).ToFunc()
+}
+
+// ByStagingPath orders the results by the staging_path field.
+func ByStagingPath(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStagingPath, opts...).ToFunc()
+}
+
+// ByExtractAttempts orders the results by the extract_attempts field.
+func ByExtractAttempts(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExtractAttempts, opts...).ToFunc()
+}
+
+// ByProcessingRuleID orders the results by the processing_rule_id field.
+func ByProcessingRuleID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProcessingRuleID, opts...).ToFunc()
+}
+
+// ByProcessingAt orders the results by the processing_at field.
+func ByProcessingAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProcessingAt, opts...).ToFunc()
+}
+
+// ByProcessingDeadline orders the results by the processing_deadline field.
+func ByProcessingDeadline(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProcessingDeadline, opts...).ToFunc()
 }
 
 // ByTargetsCount orders the results by targets count.

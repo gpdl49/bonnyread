@@ -101,6 +101,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
 	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
 	"github.com/gpdl49/bonnyread/internal/store/ent/proberesult"
+	"github.com/gpdl49/bonnyread/internal/store/ent/processingrule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/profilescore"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualitysize"
@@ -823,6 +824,12 @@ func init() {
 	downloadDescStoppedByPolicy := downloadFields[42].Descriptor()
 	// download.DefaultStoppedByPolicy holds the default value on creation for the stopped_by_policy field.
 	download.DefaultStoppedByPolicy = downloadDescStoppedByPolicy.Default.(bool)
+	// downloadDescExtractAttempts is the schema descriptor for extract_attempts field.
+	downloadDescExtractAttempts := downloadFields[46].Descriptor()
+	// download.DefaultExtractAttempts holds the default value on creation for the extract_attempts field.
+	download.DefaultExtractAttempts = downloadDescExtractAttempts.Default.(int64)
+	// download.ExtractAttemptsValidator is a validator for the "extract_attempts" field. It is called by the builders before save.
+	download.ExtractAttemptsValidator = downloadDescExtractAttempts.Validators[0].(func(int64) error)
 	// downloadDescID is the schema descriptor for id field.
 	downloadDescID := downloadFields[2].Descriptor()
 	// download.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -3143,6 +3150,74 @@ func init() {
 	proberesultDescProbedAt := proberesultFields[4].Descriptor()
 	// proberesult.DefaultProbedAt holds the default value on creation for the probed_at field.
 	proberesult.DefaultProbedAt = proberesultDescProbedAt.Default.(func() time.Time)
+	processingruleFields := schema.ProcessingRule{}.Fields()
+	_ = processingruleFields
+	// processingruleDescName is the schema descriptor for name field.
+	processingruleDescName := processingruleFields[1].Descriptor()
+	// processingrule.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	processingrule.NameValidator = func() func(string) error {
+		validators := processingruleDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// processingruleDescEnabled is the schema descriptor for enabled field.
+	processingruleDescEnabled := processingruleFields[2].Descriptor()
+	// processingrule.DefaultEnabled holds the default value on creation for the enabled field.
+	processingrule.DefaultEnabled = processingruleDescEnabled.Default.(bool)
+	// processingruleDescPriority is the schema descriptor for priority field.
+	processingruleDescPriority := processingruleFields[3].Descriptor()
+	// processingrule.DefaultPriority holds the default value on creation for the priority field.
+	processingrule.DefaultPriority = processingruleDescPriority.Default.(int)
+	// processingruleDescTimeoutSeconds is the schema descriptor for timeout_seconds field.
+	processingruleDescTimeoutSeconds := processingruleFields[5].Descriptor()
+	// processingrule.DefaultTimeoutSeconds holds the default value on creation for the timeout_seconds field.
+	processingrule.DefaultTimeoutSeconds = processingruleDescTimeoutSeconds.Default.(int64)
+	// processingrule.TimeoutSecondsValidator is a validator for the "timeout_seconds" field. It is called by the builders before save.
+	processingrule.TimeoutSecondsValidator = processingruleDescTimeoutSeconds.Validators[0].(func(int64) error)
+	// processingruleDescPosition is the schema descriptor for position field.
+	processingruleDescPosition := processingruleFields[8].Descriptor()
+	// processingrule.DefaultPosition holds the default value on creation for the position field.
+	processingrule.DefaultPosition = processingruleDescPosition.Default.(int)
+	// processingrule.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	processingrule.PositionValidator = processingruleDescPosition.Validators[0].(func(int) error)
+	// processingruleDescCreatedAt is the schema descriptor for created_at field.
+	processingruleDescCreatedAt := processingruleFields[9].Descriptor()
+	// processingrule.DefaultCreatedAt holds the default value on creation for the created_at field.
+	processingrule.DefaultCreatedAt = processingruleDescCreatedAt.Default.(func() time.Time)
+	// processingruleDescUpdatedAt is the schema descriptor for updated_at field.
+	processingruleDescUpdatedAt := processingruleFields[10].Descriptor()
+	// processingrule.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	processingrule.DefaultUpdatedAt = processingruleDescUpdatedAt.Default.(func() time.Time)
+	// processingrule.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	processingrule.UpdateDefaultUpdatedAt = processingruleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// processingruleDescID is the schema descriptor for id field.
+	processingruleDescID := processingruleFields[0].Descriptor()
+	// processingrule.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	processingrule.IDValidator = func() func(string) error {
+		validators := processingruleDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	profilescoreFields := schema.ProfileScore{}.Fields()
 	_ = profilescoreFields
 	// profilescoreDescDomain is the schema descriptor for domain field.
