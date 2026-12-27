@@ -251,10 +251,10 @@ func (tx *Tx) checkTVSlotAcquirable(ctx context.Context, id int64) error {
 // calling the client: after that commit no attempt can claim another one, and
 // an unknown outcome can only be resolved by observation.
 func (tx *Tx) ClaimTVAddIntent(ctx context.Context, id string, version int64) (*ent.Download, error) {
-	updated, err := tx.Catalog.Download.UpdateOneID(id).
-		Where(download.VersionEQ(version), download.PhaseEQ(download.PhaseSubmitting), download.AddIntentEQ(false), download.NzbURLNEQ("")).
-		SetAddIntent(true).SetDetail("add_intent_persisted").AddVersion(1).Save(ctx)
-	if !ent.IsNotFound(err) {
+	updated, err := tx.ChangeDownload(ctx, id, version, download.PhaseSubmitting, download.PhaseSubmitting, func(update *ent.DownloadUpdateOne) {
+		update.Where(download.AddIntentEQ(false), download.NzbURLNEQ("")).SetAddIntent(true).SetDetail("add_intent_persisted")
+	})
+	if !errors.Is(err, ErrDownloadMoved) {
 		return updated, err
 	}
 	row, err := tx.Catalog.Download.Get(ctx, id)
@@ -336,14 +336,14 @@ func (tx *Tx) RecordTVObservation(ctx context.Context, id string, version int64,
 	if row.Phase == next.Phase && row.Detail == next.Detail && row.ClientID == clientID && row.HeldClientID == heldID && !writeJournal {
 		return row, false, nil
 	}
-	update := tx.Catalog.Download.UpdateOneID(id).Where(download.VersionEQ(version), download.PhaseEQ(row.Phase)).
-		SetPhase(next.Phase).SetDetail(next.Detail).SetClientID(clientID).SetHeldClientID(heldID).AddVersion(1)
-	if writeJournal {
-		update.SetRootFolderID(next.Journal.RootFolderID).SetSourcePath(next.Journal.SourcePath).
-			SetLibraryPath(next.Journal.LibraryPath).SetSha256(next.Journal.SHA256).SetSizeBytes(next.Journal.SizeBytes)
-	}
-	updated, err := update.Save(ctx)
-	if ent.IsNotFound(err) {
+	updated, err := tx.ChangeDownload(ctx, id, version, row.Phase, next.Phase, func(update *ent.DownloadUpdateOne) {
+		update.SetDetail(next.Detail).SetClientID(clientID).SetHeldClientID(heldID)
+		if writeJournal {
+			update.SetRootFolderID(next.Journal.RootFolderID).SetSourcePath(next.Journal.SourcePath).
+				SetLibraryPath(next.Journal.LibraryPath).SetSha256(next.Journal.SHA256).SetSizeBytes(next.Journal.SizeBytes)
+		}
+	})
+	if errors.Is(err, ErrDownloadMoved) {
 		return nil, false, ErrTVDownloadStale
 	}
 	if err != nil {

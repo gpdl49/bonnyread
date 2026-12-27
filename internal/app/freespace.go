@@ -17,7 +17,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
 const movieSpaceSettings = "movie"
@@ -114,8 +113,9 @@ func (work attempt) importSpaceRetry(ctx context.Context, row *ent.Download) err
 			if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 				return err
 			}
-			if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
-				SetDetail(errMinimumFreeSpace.Error()).AddVersion(1).Exec(ctx); err != nil {
+			if _, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+				update.SetDetail(errMinimumFreeSpace.Error())
+			}); err != nil {
 				return err
 			}
 			return publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1)

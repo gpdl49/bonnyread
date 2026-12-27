@@ -267,9 +267,9 @@ func (work attempt) consumeIntent(ctx context.Context, row *ent.Download) (*ent.
 			return err
 		}
 		var err error
-		updated, err = tx.Catalog.Download.UpdateOneID(row.ID).
-			Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase), download.AddIntentEQ(false)).
-			SetAddIntent(true).SetDetail("add_intent_persisted").AddVersion(1).Save(ctx)
+		updated, err = tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, row.Phase, func(update *ent.DownloadUpdateOne) {
+			update.Where(download.AddIntentEQ(false)).SetAddIntent(true).SetDetail("add_intent_persisted")
+		})
 		if err != nil {
 			return err
 		}
@@ -355,14 +355,13 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 			heldID = observation.HeldID
 		}
 		if string(row.Phase) != observation.Phase || row.Detail != observation.Detail || clientID != row.ClientID || heldID != row.HeldClientID {
-			update := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
-				SetPhase(download.Phase(observation.Phase)).SetDetail(observation.Detail).SetClientID(clientID).
-				SetHeldClientID(heldID).AddVersion(1)
-			if effect != nil {
-				update.SetSourcePath(effect.Source).SetLibraryPath(effect.Destination).
-					SetSizeBytes(effect.Fingerprint.Size).SetSha256(effect.Fingerprint.SHA256)
-			}
-			if err := update.Exec(ctx); err != nil {
+			if _, err := tx.ChangeDownload(ctx, row.ID, row.Version, row.Phase, download.Phase(observation.Phase), func(update *ent.DownloadUpdateOne) {
+				update.SetDetail(observation.Detail).SetClientID(clientID).SetHeldClientID(heldID)
+				if effect != nil {
+					update.SetSourcePath(effect.Source).SetLibraryPath(effect.Destination).
+						SetSizeBytes(effect.Fingerprint.Size).SetSha256(effect.Fingerprint.SHA256)
+				}
+			}); err != nil {
 				return err
 			}
 			if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
@@ -519,8 +518,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err := importMovieTargets(ctx, tx, row.ID, fileID); err != nil {
 			return err
 		}
-		if err := tx.Catalog.Download.UpdateOneID(row.ID).Where(download.VersionEQ(row.Version), download.PhaseEQ(row.Phase)).
-			SetPhase(download.PhaseImported).SetDetail("library_file_recorded").AddVersion(1).Exec(ctx); err != nil {
+		if err := tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseImported, "library_file_recorded"); err != nil {
 			return err
 		}
 		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {
