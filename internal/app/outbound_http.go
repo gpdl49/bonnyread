@@ -46,6 +46,9 @@ func (app *App) outboundIndexer(ctx context.Context, row *ent.Indexer, purpose s
 	if row.Driver == indexer.DriverNative {
 		return app.nativeIndexer(row, proxy, challengeSolver, beforeReplay)
 	}
+	if row.Driver == indexer.DriverRss {
+		return newRSSIndexer(row, proxy, challengeSolver, beforeReplay)
+	}
 	return acquisition.NewIndexerWithEgress(row.BaseURL, row.APIKey, proxy, challengeSolver, beforeReplay)
 }
 

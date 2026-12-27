@@ -41,6 +41,10 @@
   let nativeDrivers = $state<Schema['NativeIndexerDriver'][]>([]);
   let nativeValues = $state<Record<string, string>>({});
   const nativeDriver = $derived(nativeDrivers.find((candidate) => candidate.id === definitionId));
+  // Generic RSS feed settings (03-acquisition §2.5, ACQ-021).
+  let feedUrl = $state('');
+  let feedCookie = $state('');
+  let feedProtocol = $state<'torrent' | 'usenet'>('torrent');
   // IRC announce facet (03-acquisition §14).
   let ircDefinitionId = $state('');
   let enableIrc = $state(false);
@@ -53,7 +57,7 @@
   let answer = $state('');
 
   const driverNames: Record<Schema['IndexerDriver'], string> = {
-    newznab: 'Newznab', torznab: 'Torznab', cardigann: 'Cardigann', native: 'Native'
+    newznab: 'Newznab', torznab: 'Torznab', cardigann: 'Cardigann', native: 'Native', rss: 'RSS feed'
   };
 
   onMount(() => { void run(refresh); });
@@ -101,6 +105,9 @@
     definitionId = row?.definitionId ?? '';
     settings = [];
     nativeValues = {};
+    feedUrl = '';
+    feedCookie = '';
+    feedProtocol = row?.protocol === 'usenet' ? 'usenet' : 'torrent';
     replaceSettings = !row;
     ircDefinitionId = row?.ircDefinitionId ?? '';
     enableIrc = row?.enableIrc ?? false;
@@ -121,17 +128,20 @@
       throw new Error('Enter comma-separated category numbers.');
     }
     const cardigann = driver === 'cardigann';
+    const feed = driver === 'rss';
     const definition = cardigann || driver === 'native';
     const values = driver === 'native'
       ? Object.fromEntries(Object.entries(nativeValues).filter(([, value]) => value !== ''))
-      : Object.fromEntries(settings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]));
+      : feed
+        ? { url: feedUrl.trim(), protocol: feedProtocol, ...(feedCookie.trim() ? { cookie: feedCookie.trim() } : {}) }
+        : Object.fromEntries(settings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]));
     const body = {
       name, driver, baseUrl: endpoint, priority, enableInteractiveSearch: interactive, enableAutoSearch: automatic,
       enableRss: rss, rssIntervalMinutes: interval, limits: { ...limits },
       movieCategories: [...new Set(movieCategories)],
       tags: [...new Set(tags.split(',').map((value) => value.trim()).filter(Boolean))],
-      ...(definition ? { definitionId } : clearKey ? { apiKey: null } : key ? { apiKey: key } : {}),
-      ...(definition && replaceSettings ? { settings: values } : {}),
+      ...(definition ? { definitionId } : feed ? {} : clearKey ? { apiKey: null } : key ? { apiKey: key } : {}),
+      ...((definition || feed) && replaceSettings ? { settings: values } : {}),
       ircDefinitionId: ircDefinitionId.trim(), enableIrc: enableIrc && ircDefinitionId.trim() !== '',
       ...(replaceIrcSettings ? {
         ircSettings: Object.fromEntries(ircSettings.filter((entry) => entry.name.trim()).map((entry) => [entry.name.trim(), entry.value]))
@@ -148,6 +158,8 @@
     key = '';
     settings = [];
     nativeValues = {};
+    feedUrl = '';
+    feedCookie = '';
     ircSettings = [];
     editing = false;
     await refresh();
@@ -238,6 +250,7 @@
           <option value="torznab">Torznab</option>
           <option value="cardigann">Cardigann</option>
           <option value="native">Native tracker</option>
+          <option value="rss">RSS feed</option>
         </select>
       </label>
       {#if driver === 'native'}
@@ -276,6 +289,27 @@
               </label>
               {#if setting.help}<p class="subtle">{setting.help}</p>{/if}
             {/each}
+          </fieldset>
+        {/if}
+      {:else if driver === 'rss'}
+        <p class="subtle">RSS feeds only list recent releases; search never queries them.</p>
+        {#if selected?.settingsSet?.length}
+          <p class="subtle">Stored settings: {selected.settingsSet.join(', ')}. Values are never shown.</p>
+        {/if}
+        {#if selected}
+          <label class="check"><input type="checkbox" bind:checked={replaceSettings} /> Replace stored settings</label>
+        {/if}
+        {#if replaceSettings}
+          <fieldset class="settings">
+            <legend>Feed settings</legend>
+            <label>Feed URL <input type="password" autocomplete="new-password" bind:value={feedUrl} required placeholder="On the base URL's site; may hold a passkey" /></label>
+            <label>Cookie <input type="password" autocomplete="new-password" bind:value={feedCookie} placeholder="Optional, for example uid=…; pass=…" /></label>
+            <label>Feed protocol
+              <select bind:value={feedProtocol}>
+                <option value="torrent">Torrent</option>
+                <option value="usenet">Usenet</option>
+              </select>
+            </label>
           </fieldset>
         {/if}
       {:else if driver === 'cardigann'}

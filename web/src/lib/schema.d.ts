@@ -6779,8 +6779,11 @@ export interface components {
             /** @description Take announces from the indexer's IRC channels. */
             enableIrc?: boolean;
         };
-        /** @enum {string} */
-        IndexerDriver: "newznab" | "torznab" | "cardigann" | "native";
+        /**
+         * @description The rss driver reads one generic torrent or Usenet RSS or Atom feed (ACQ-021); its settings are `url` (the feed URL, on the base URL's host or a subdomain), optional `cookie` and `protocol` (`torrent`, the default, or `usenet`).
+         * @enum {string}
+         */
+        IndexerDriver: "newznab" | "torznab" | "cardigann" | "native" | "rss";
         NativeIndexerDriver: {
             id: string;
             name: string;
@@ -6851,7 +6854,7 @@ export interface components {
             capabilities?: components["schemas"]["IndexerCapabilities"];
             /** Format: date-time */
             capsFetchedAt?: string;
-            /** @description Names of the stored Cardigann or native settings, without their values. */
+            /** @description Names of the stored Cardigann, native or rss settings, without their values. */
             settingsSet?: string[];
             /** @description sha256 of the Cardigann body in use. */
             readonly definitionUsed?: string;

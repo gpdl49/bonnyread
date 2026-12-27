@@ -279,7 +279,7 @@ func (w *indexerEvaluateWorker) Work(ctx context.Context, job *river.Job[indexer
 		for _, row := range rows {
 			release := row.Release
 			if release.Protocol == "" {
-				release.Protocol = acquisition.IndexerProtocol(string(row.Edges.Indexer.Driver))
+				release.Protocol = indexerProtocol(row.Edges.Indexer)
 			}
 			// Keyed by movie item id (RDM-005); diagnostic only.
 			verdicts := map[int]model.Release{}

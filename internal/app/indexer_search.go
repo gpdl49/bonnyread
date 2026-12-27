@@ -314,7 +314,7 @@ func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client index
 				continue
 			}
 			seen[release.Key] = true
-			release.Protocol = acquisition.IndexerProtocol(string(row.Driver))
+			release.Protocol = indexerProtocol(row)
 			release.Priority = row.Priority
 			if release.Protocol != model.ProtocolTorrent && qbittorrent.Magnet(release.Download) {
 				release.Download = ""
@@ -426,7 +426,7 @@ func (app *App) fetchManagedPayload(ctx context.Context, download *ent.Download,
 }
 
 func (app *App) fetchIndexerPayload(ctx context.Context, row *ent.Indexer, rawURL string, torrent bool) ([]byte, error) {
-	if torrent != (acquisition.IndexerProtocol(string(row.Driver)) == model.ProtocolTorrent) {
+	if torrent != (indexerProtocol(row) == model.ProtocolTorrent) {
 		return nil, errTorrentClientUnavailable
 	}
 	facet := row.Edges.State.Facets["grab"]

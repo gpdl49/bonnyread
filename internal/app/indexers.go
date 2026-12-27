@@ -287,6 +287,11 @@ func (app *App) TestIndexer(ctx context.Context, id string) (gen.Indexer, string
 			return indexerResponse(nil, err)
 		}
 	}
+	if row.Driver == indexer.DriverRss {
+		if err := app.testRSSIndexer(ctx, row); err != nil {
+			return indexerResponse(nil, err)
+		}
+	}
 	return app.GetIndexer(ctx, id)
 }
 
@@ -299,7 +304,7 @@ func indexerResponse(row *ent.Indexer, err error) (gen.Indexer, string, error) {
 
 func indexerResource(row *ent.Indexer) gen.Indexer {
 	protocol := gen.IndexerProtocol("usenet")
-	if acquisition.IndexerProtocol(string(row.Driver)) == model.ProtocolTorrent {
+	if indexerProtocol(row) == model.ProtocolTorrent {
 		protocol = "torrent"
 	}
 	result := gen.Indexer{
@@ -310,6 +315,10 @@ func indexerResource(row *ent.Indexer) gen.Indexer {
 		Limits: gen.IndexerLimits{QueryLimit: row.Limits.QueryLimit, QueryWindow: gen.IndexerLimitsQueryWindow(row.Limits.QueryWindow),
 			GrabLimit: row.Limits.GrabLimit, GrabWindow: gen.IndexerLimitsGrabWindow(row.Limits.GrabWindow),
 			MinIntervalSeconds: row.Limits.MinIntervalSeconds},
+	}
+	if row.Driver == indexer.DriverRss {
+		settings := slices.Sorted(stdmaps.Keys(row.Settings))
+		result.SettingsSet = &settings
 	}
 	if row.Driver == indexer.DriverCardigann || row.Driver == indexer.DriverNative {
 		definitionID := row.DefinitionID
@@ -402,7 +411,7 @@ func validateIndexer(row *ent.Indexer) error {
 		return problem(400, "validation_failed", "Enter an indexer name.")
 	}
 	if !gen.IndexerDriver(row.Driver).Valid() {
-		return problem(400, "validation_failed", "Choose Newznab, Torznab, Cardigann or a native driver.")
+		return problem(400, "validation_failed", "Choose Newznab, Torznab, Cardigann, RSS or a native driver.")
 	}
 	switch row.Driver {
 	case indexer.DriverCardigann:
@@ -415,9 +424,14 @@ func validateIndexer(row *ent.Indexer) error {
 			return err
 		}
 		row.APIKey = ""
+	case indexer.DriverRss:
+		if err := validateRSSIndexer(row); err != nil {
+			return err
+		}
+		row.APIKey = ""
 	default:
 		if row.DefinitionID != "" || len(row.Settings) > 0 {
-			return problem(400, "validation_failed", "Definition settings apply only to Cardigann and native indexers.")
+			return problem(400, "validation_failed", "Definition settings apply only to Cardigann, native and RSS indexers.")
 		}
 	}
 	if row.DefinitionPin != "" && row.Driver != indexer.DriverCardigann {
