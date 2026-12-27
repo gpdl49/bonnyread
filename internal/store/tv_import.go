@@ -56,10 +56,10 @@ func (tx *Tx) RetryTVImport(ctx context.Context, id string, version int64) (*ent
 	case slot.Coverage == itemslot.CoverageComplete:
 		return nil, ErrTVImportSlotCovered
 	}
-	updated, err := tx.Catalog.Download.UpdateOneID(id).
-		Where(download.VersionEQ(version), download.PhaseEQ(row.Phase), download.NzbURLNEQ("")).
-		SetPhase(download.PhaseImporting).SetDetail("operator_retry").AddVersion(1).Save(ctx)
-	if ent.IsNotFound(err) {
+	updated, err := tx.ChangeDownload(ctx, id, version, row.Phase, download.PhaseImporting, func(update *ent.DownloadUpdateOne) {
+		update.Where(download.NzbURLNEQ("")).SetDetail("operator_retry")
+	})
+	if errors.Is(err, ErrDownloadMoved) {
 		return nil, ErrTVDownloadStale
 	}
 	return updated, err
@@ -112,10 +112,10 @@ func (tx *Tx) CompleteTVImport(ctx context.Context, id string, version int64, tr
 // finishTVImport is the only transition to imported. Call it only from
 // CompleteTVImport, in the Tx that records the library file.
 func (tx *Tx) finishTVImport(ctx context.Context, id string, version int64) (*ent.Download, error) {
-	updated, err := tx.Catalog.Download.UpdateOneID(id).
-		Where(download.VersionEQ(version), download.PhaseEQ(download.PhaseImporting), download.NzbURLNEQ("")).
-		SetPhase(download.PhaseImported).SetDetail("library_file_recorded").AddVersion(1).Save(ctx)
-	if ent.IsNotFound(err) {
+	updated, err := tx.ChangeDownload(ctx, id, version, download.PhaseImporting, download.PhaseImported, func(update *ent.DownloadUpdateOne) {
+		update.Where(download.NzbURLNEQ("")).SetDetail("library_file_recorded")
+	})
+	if errors.Is(err, ErrDownloadMoved) {
 		return nil, ErrTVDownloadStale
 	}
 	return updated, err

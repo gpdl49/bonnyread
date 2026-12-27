@@ -113,23 +113,42 @@ func (tx *Tx) TransitionDownload(ctx context.Context, id string, version int64, 
 	if !DownloadPhaseAllowed(from, to) {
 		return fmt.Errorf("%w: %s → %s", ErrDownloadTransition, from, to)
 	}
-	update := tx.Catalog.Download.Update().
-		Where(download.IDEQ(id), download.VersionEQ(version), download.PhaseEQ(from)).
-		SetPhase(to).AddVersion(1)
-	if detail != "" {
-		update.SetDetail(detail)
+	_, err := tx.ChangeDownload(ctx, id, version, from, to, func(update *ent.DownloadUpdateOne) {
+		if detail != "" {
+			update.SetDetail(detail)
+		}
+	})
+	return err
+}
+
+// ChangeDownload is the one compare-and-swap write of a Download's state
+// (DLD-043). It updates the row only while it is still at (id, version,
+// from), moves it to phase to, applies set (which may add predicates),
+// increments version and returns the updated row. A change of phase must be
+// allowed by DLD-042; from == to records an observation without a
+// transition. A miss returns ErrDownloadMoved, and the caller rolls back so
+// that its side effects are discarded. The caller enqueues the follow-up
+// job in the same transaction.
+func (tx *Tx) ChangeDownload(ctx context.Context, id string, version int64, from, to download.Phase, set func(*ent.DownloadUpdateOne)) (*ent.Download, error) {
+	if from != to && !DownloadPhaseAllowed(from, to) {
+		return nil, fmt.Errorf("%w: %s → %s", ErrDownloadTransition, from, to)
 	}
-	if to == download.PhaseFailed {
-		update.SetFailedAt(time.Now().UTC())
+	update := tx.Catalog.Download.UpdateOneID(id).
+		Where(download.VersionEQ(version), download.PhaseEQ(from)).AddVersion(1)
+	if from != to {
+		update.SetPhase(to)
+		if to == download.PhaseFailed {
+			update.SetFailedAt(time.Now().UTC())
+		}
 	}
-	n, err := update.Save(ctx)
-	if err != nil {
-		return err
+	if set != nil {
+		set(update)
 	}
-	if n == 0 {
-		return ErrDownloadMoved
+	row, err := update.Save(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrDownloadMoved
 	}
-	return nil
+	return row, err
 }
 
 // VanishDownload applies the DLD-039 vanish rule. A Download still in

@@ -114,6 +114,36 @@ func TestDownloadPhaseWritesFollowTheTable(t *testing.T) {
 		if !errors.Is(err, ErrDownloadTransition) {
 			t.Fatalf("extracting → downloading: %v", err)
 		}
+
+		// ChangeDownload: an observation keeps the phase and bumps version.
+		change := func(row *ent.Download, from, to download.Phase, set func(*ent.DownloadUpdateOne)) (got *ent.Download, err error) {
+			err = s.Transact(ctx, func(tx *Tx) error {
+				got, err = tx.ChangeDownload(ctx, row.ID, row.Version, from, to, set)
+				return err
+			})
+			return got, err
+		}
+		observed, err := change(row, download.PhaseExtracting, download.PhaseExtracting, func(u *ent.DownloadUpdateOne) { u.SetDetail("unpacking") })
+		if err != nil || observed.Phase != download.PhaseExtracting || observed.Version != row.Version+1 || observed.Detail != "unpacking" {
+			t.Fatalf("observation = %+v, %v", observed, err)
+		}
+		// An extra predicate that no longer holds is a miss too.
+		if _, err := change(observed, download.PhaseExtracting, download.PhaseExtracting, func(u *ent.DownloadUpdateOne) {
+			u.Where(download.AddIntentEQ(true))
+		}); !errors.Is(err, ErrDownloadMoved) {
+			t.Fatalf("unmet predicate: %v", err)
+		}
+		// The CAS checks the phase as well as the version.
+		if _, err := change(observed, download.PhaseDownloading, download.PhaseFailed, nil); !errors.Is(err, ErrDownloadMoved) {
+			t.Fatalf("wrong from phase: %v", err)
+		}
+		if _, err := change(observed, download.PhaseExtracting, download.PhaseSubmitting, nil); !errors.Is(err, ErrDownloadTransition) {
+			t.Fatalf("extracting → submitting: %v", err)
+		}
+		failed, err := change(observed, download.PhaseExtracting, download.PhaseFailed, func(u *ent.DownloadUpdateOne) { u.SetDetail("bad_archive") })
+		if err != nil || failed.Phase != download.PhaseFailed || failed.FailedAt == nil || failed.Version != observed.Version+1 {
+			t.Fatalf("failed = %+v, %v", failed, err)
+		}
 	})
 }
 
