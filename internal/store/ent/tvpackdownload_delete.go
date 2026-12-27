@@ -9,29 +9,29 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 )
 
-// TVPackGrabDelete is the builder for deleting a TVPackGrab entity.
-type TVPackGrabDelete struct {
+// TVPackDownloadDelete is the builder for deleting a TVPackDownload entity.
+type TVPackDownloadDelete struct {
 	config
 	hooks    []Hook
-	mutation *TVPackGrabMutation
+	mutation *TVPackDownloadMutation
 }
 
-// Where appends a list predicates to the TVPackGrabDelete builder.
-func (_d *TVPackGrabDelete) Where(ps ...predicate.TVPackGrab) *TVPackGrabDelete {
+// Where appends a list predicates to the TVPackDownloadDelete builder.
+func (_d *TVPackDownloadDelete) Where(ps ...predicate.TVPackDownload) *TVPackDownloadDelete {
 	_d.mutation.Where(ps...)
 	return _d
 }
 
 // Exec executes the deletion query and returns how many vertices were deleted.
-func (_d *TVPackGrabDelete) Exec(ctx context.Context) (int, error) {
+func (_d *TVPackDownloadDelete) Exec(ctx context.Context) (int, error) {
 	return withHooks(ctx, _d.sqlExec, _d.mutation, _d.hooks)
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (_d *TVPackGrabDelete) ExecX(ctx context.Context) int {
+func (_d *TVPackDownloadDelete) ExecX(ctx context.Context) int {
 	n, err := _d.Exec(ctx)
 	if err != nil {
 		panic(err)
@@ -39,8 +39,8 @@ func (_d *TVPackGrabDelete) ExecX(ctx context.Context) int {
 	return n
 }
 
-func (_d *TVPackGrabDelete) sqlExec(ctx context.Context) (int, error) {
-	_spec := sqlgraph.NewDeleteSpec(tvpackgrab.Table, sqlgraph.NewFieldSpec(tvpackgrab.FieldID, field.TypeString))
+func (_d *TVPackDownloadDelete) sqlExec(ctx context.Context) (int, error) {
+	_spec := sqlgraph.NewDeleteSpec(tvpackdownload.Table, sqlgraph.NewFieldSpec(tvpackdownload.FieldID, field.TypeInt))
 	if ps := _d.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
@@ -56,32 +56,32 @@ func (_d *TVPackGrabDelete) sqlExec(ctx context.Context) (int, error) {
 	return affected, err
 }
 
-// TVPackGrabDeleteOne is the builder for deleting a single TVPackGrab entity.
-type TVPackGrabDeleteOne struct {
-	_d *TVPackGrabDelete
+// TVPackDownloadDeleteOne is the builder for deleting a single TVPackDownload entity.
+type TVPackDownloadDeleteOne struct {
+	_d *TVPackDownloadDelete
 }
 
-// Where appends a list predicates to the TVPackGrabDelete builder.
-func (_d *TVPackGrabDeleteOne) Where(ps ...predicate.TVPackGrab) *TVPackGrabDeleteOne {
+// Where appends a list predicates to the TVPackDownloadDelete builder.
+func (_d *TVPackDownloadDeleteOne) Where(ps ...predicate.TVPackDownload) *TVPackDownloadDeleteOne {
 	_d._d.mutation.Where(ps...)
 	return _d
 }
 
 // Exec executes the deletion query.
-func (_d *TVPackGrabDeleteOne) Exec(ctx context.Context) error {
+func (_d *TVPackDownloadDeleteOne) Exec(ctx context.Context) error {
 	n, err := _d._d.Exec(ctx)
 	switch {
 	case err != nil:
 		return err
 	case n == 0:
-		return &NotFoundError{tvpackgrab.Label}
+		return &NotFoundError{tvpackdownload.Label}
 	default:
 		return nil
 	}
 }
 
 // ExecX is like Exec, but panics if an error occurs.
-func (_d *TVPackGrabDeleteOne) ExecX(ctx context.Context) {
+func (_d *TVPackDownloadDeleteOne) ExecX(ctx context.Context) {
 	if err := _d.Exec(ctx); err != nil {
 		panic(err)
 	}

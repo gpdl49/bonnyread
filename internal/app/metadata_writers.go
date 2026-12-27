@@ -95,7 +95,7 @@ func (work attempt) importedFiles(ctx context.Context) ([]int64, error) {
 	}
 	if work.job.Args.Action == tvWriteMetadataAction {
 		placements, err := catalog.TVPackPlacement.Query().
-			Where(tvpackplacement.GrabIDEQ(work.job.Args.Target), tvpackplacement.FileIDNotNil()).All(ctx)
+			Where(tvpackplacement.DownloadIDEQ(work.job.Args.Target), tvpackplacement.FileIDNotNil()).All(ctx)
 		if err != nil {
 			return nil, err
 		}

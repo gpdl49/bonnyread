@@ -4,7 +4,6 @@ package ent
 
 import (
 	"context"
-	"database/sql/driver"
 	"fmt"
 	"math"
 
@@ -12,63 +11,85 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrabtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 )
 
-// TVPackGrabQuery is the builder for querying TVPackGrab entities.
-type TVPackGrabQuery struct {
+// TVPackDownloadQuery is the builder for querying TVPackDownload entities.
+type TVPackDownloadQuery struct {
 	config
 	ctx            *QueryContext
-	order          []tvpackgrab.OrderOption
+	order          []tvpackdownload.OrderOption
 	inters         []Interceptor
-	predicates     []predicate.TVPackGrab
+	predicates     []predicate.TVPackDownload
+	withDownload   *DownloadQuery
 	withTitleSlot  *TitleSlotQuery
 	withSeason     *EntityQuery
 	withRootFolder *RootFolderQuery
-	withTargets    *TVPackGrabTargetQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
 }
 
-// Where adds a new predicate for the TVPackGrabQuery builder.
-func (_q *TVPackGrabQuery) Where(ps ...predicate.TVPackGrab) *TVPackGrabQuery {
+// Where adds a new predicate for the TVPackDownloadQuery builder.
+func (_q *TVPackDownloadQuery) Where(ps ...predicate.TVPackDownload) *TVPackDownloadQuery {
 	_q.predicates = append(_q.predicates, ps...)
 	return _q
 }
 
 // Limit the number of records to be returned by this query.
-func (_q *TVPackGrabQuery) Limit(limit int) *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) Limit(limit int) *TVPackDownloadQuery {
 	_q.ctx.Limit = &limit
 	return _q
 }
 
 // Offset to start from.
-func (_q *TVPackGrabQuery) Offset(offset int) *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) Offset(offset int) *TVPackDownloadQuery {
 	_q.ctx.Offset = &offset
 	return _q
 }
 
 // Unique configures the query builder to filter duplicate records on query.
 // By default, unique is set to true, and can be disabled using this method.
-func (_q *TVPackGrabQuery) Unique(unique bool) *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) Unique(unique bool) *TVPackDownloadQuery {
 	_q.ctx.Unique = &unique
 	return _q
 }
 
 // Order specifies how the records should be ordered.
-func (_q *TVPackGrabQuery) Order(o ...tvpackgrab.OrderOption) *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) Order(o ...tvpackdownload.OrderOption) *TVPackDownloadQuery {
 	_q.order = append(_q.order, o...)
 	return _q
 }
 
+// QueryDownload chains the current query on the "download" edge.
+func (_q *TVPackDownloadQuery) QueryDownload() *DownloadQuery {
+	query := (&DownloadClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tvpackdownload.Table, tvpackdownload.FieldID, selector),
+			sqlgraph.To(download.Table, download.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, tvpackdownload.DownloadTable, tvpackdownload.DownloadColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryTitleSlot chains the current query on the "title_slot" edge.
-func (_q *TVPackGrabQuery) QueryTitleSlot() *TitleSlotQuery {
+func (_q *TVPackDownloadQuery) QueryTitleSlot() *TitleSlotQuery {
 	query := (&TitleSlotClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
@@ -79,9 +100,9 @@ func (_q *TVPackGrabQuery) QueryTitleSlot() *TitleSlotQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, selector),
+			sqlgraph.From(tvpackdownload.Table, tvpackdownload.FieldID, selector),
 			sqlgraph.To(titleslot.Table, titleslot.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, tvpackgrab.TitleSlotTable, tvpackgrab.TitleSlotColumn),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackdownload.TitleSlotTable, tvpackdownload.TitleSlotColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -90,7 +111,7 @@ func (_q *TVPackGrabQuery) QueryTitleSlot() *TitleSlotQuery {
 }
 
 // QuerySeason chains the current query on the "season" edge.
-func (_q *TVPackGrabQuery) QuerySeason() *EntityQuery {
+func (_q *TVPackDownloadQuery) QuerySeason() *EntityQuery {
 	query := (&EntityClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
@@ -101,9 +122,9 @@ func (_q *TVPackGrabQuery) QuerySeason() *EntityQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, selector),
+			sqlgraph.From(tvpackdownload.Table, tvpackdownload.FieldID, selector),
 			sqlgraph.To(entity.Table, entity.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, tvpackgrab.SeasonTable, tvpackgrab.SeasonColumn),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackdownload.SeasonTable, tvpackdownload.SeasonColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -112,7 +133,7 @@ func (_q *TVPackGrabQuery) QuerySeason() *EntityQuery {
 }
 
 // QueryRootFolder chains the current query on the "root_folder" edge.
-func (_q *TVPackGrabQuery) QueryRootFolder() *RootFolderQuery {
+func (_q *TVPackDownloadQuery) QueryRootFolder() *RootFolderQuery {
 	query := (&RootFolderClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
@@ -123,9 +144,9 @@ func (_q *TVPackGrabQuery) QueryRootFolder() *RootFolderQuery {
 			return nil, err
 		}
 		step := sqlgraph.NewStep(
-			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, selector),
+			sqlgraph.From(tvpackdownload.Table, tvpackdownload.FieldID, selector),
 			sqlgraph.To(rootfolder.Table, rootfolder.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, tvpackgrab.RootFolderTable, tvpackgrab.RootFolderColumn),
+			sqlgraph.Edge(sqlgraph.M2O, false, tvpackdownload.RootFolderTable, tvpackdownload.RootFolderColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -133,43 +154,21 @@ func (_q *TVPackGrabQuery) QueryRootFolder() *RootFolderQuery {
 	return query
 }
 
-// QueryTargets chains the current query on the "targets" edge.
-func (_q *TVPackGrabQuery) QueryTargets() *TVPackGrabTargetQuery {
-	query := (&TVPackGrabTargetClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(tvpackgrab.Table, tvpackgrab.FieldID, selector),
-			sqlgraph.To(tvpackgrabtarget.Table, tvpackgrabtarget.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, tvpackgrab.TargetsTable, tvpackgrab.TargetsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// First returns the first TVPackGrab entity from the query.
-// Returns a *NotFoundError when no TVPackGrab was found.
-func (_q *TVPackGrabQuery) First(ctx context.Context) (*TVPackGrab, error) {
+// First returns the first TVPackDownload entity from the query.
+// Returns a *NotFoundError when no TVPackDownload was found.
+func (_q *TVPackDownloadQuery) First(ctx context.Context) (*TVPackDownload, error) {
 	nodes, err := _q.Limit(1).All(setContextOp(ctx, _q.ctx, ent.OpQueryFirst))
 	if err != nil {
 		return nil, err
 	}
 	if len(nodes) == 0 {
-		return nil, &NotFoundError{tvpackgrab.Label}
+		return nil, &NotFoundError{tvpackdownload.Label}
 	}
 	return nodes[0], nil
 }
 
 // FirstX is like First, but panics if an error occurs.
-func (_q *TVPackGrabQuery) FirstX(ctx context.Context) *TVPackGrab {
+func (_q *TVPackDownloadQuery) FirstX(ctx context.Context) *TVPackDownload {
 	node, err := _q.First(ctx)
 	if err != nil && !IsNotFound(err) {
 		panic(err)
@@ -177,22 +176,22 @@ func (_q *TVPackGrabQuery) FirstX(ctx context.Context) *TVPackGrab {
 	return node
 }
 
-// FirstID returns the first TVPackGrab ID from the query.
-// Returns a *NotFoundError when no TVPackGrab ID was found.
-func (_q *TVPackGrabQuery) FirstID(ctx context.Context) (id string, err error) {
-	var ids []string
+// FirstID returns the first TVPackDownload ID from the query.
+// Returns a *NotFoundError when no TVPackDownload ID was found.
+func (_q *TVPackDownloadQuery) FirstID(ctx context.Context) (id int, err error) {
+	var ids []int
 	if ids, err = _q.Limit(1).IDs(setContextOp(ctx, _q.ctx, ent.OpQueryFirstID)); err != nil {
 		return
 	}
 	if len(ids) == 0 {
-		err = &NotFoundError{tvpackgrab.Label}
+		err = &NotFoundError{tvpackdownload.Label}
 		return
 	}
 	return ids[0], nil
 }
 
 // FirstIDX is like FirstID, but panics if an error occurs.
-func (_q *TVPackGrabQuery) FirstIDX(ctx context.Context) string {
+func (_q *TVPackDownloadQuery) FirstIDX(ctx context.Context) int {
 	id, err := _q.FirstID(ctx)
 	if err != nil && !IsNotFound(err) {
 		panic(err)
@@ -200,10 +199,10 @@ func (_q *TVPackGrabQuery) FirstIDX(ctx context.Context) string {
 	return id
 }
 
-// Only returns a single TVPackGrab entity found by the query, ensuring it only returns one.
-// Returns a *NotSingularError when more than one TVPackGrab entity is found.
-// Returns a *NotFoundError when no TVPackGrab entities are found.
-func (_q *TVPackGrabQuery) Only(ctx context.Context) (*TVPackGrab, error) {
+// Only returns a single TVPackDownload entity found by the query, ensuring it only returns one.
+// Returns a *NotSingularError when more than one TVPackDownload entity is found.
+// Returns a *NotFoundError when no TVPackDownload entities are found.
+func (_q *TVPackDownloadQuery) Only(ctx context.Context) (*TVPackDownload, error) {
 	nodes, err := _q.Limit(2).All(setContextOp(ctx, _q.ctx, ent.OpQueryOnly))
 	if err != nil {
 		return nil, err
@@ -212,14 +211,14 @@ func (_q *TVPackGrabQuery) Only(ctx context.Context) (*TVPackGrab, error) {
 	case 1:
 		return nodes[0], nil
 	case 0:
-		return nil, &NotFoundError{tvpackgrab.Label}
+		return nil, &NotFoundError{tvpackdownload.Label}
 	default:
-		return nil, &NotSingularError{tvpackgrab.Label}
+		return nil, &NotSingularError{tvpackdownload.Label}
 	}
 }
 
 // OnlyX is like Only, but panics if an error occurs.
-func (_q *TVPackGrabQuery) OnlyX(ctx context.Context) *TVPackGrab {
+func (_q *TVPackDownloadQuery) OnlyX(ctx context.Context) *TVPackDownload {
 	node, err := _q.Only(ctx)
 	if err != nil {
 		panic(err)
@@ -227,11 +226,11 @@ func (_q *TVPackGrabQuery) OnlyX(ctx context.Context) *TVPackGrab {
 	return node
 }
 
-// OnlyID is like Only, but returns the only TVPackGrab ID in the query.
-// Returns a *NotSingularError when more than one TVPackGrab ID is found.
+// OnlyID is like Only, but returns the only TVPackDownload ID in the query.
+// Returns a *NotSingularError when more than one TVPackDownload ID is found.
 // Returns a *NotFoundError when no entities are found.
-func (_q *TVPackGrabQuery) OnlyID(ctx context.Context) (id string, err error) {
-	var ids []string
+func (_q *TVPackDownloadQuery) OnlyID(ctx context.Context) (id int, err error) {
+	var ids []int
 	if ids, err = _q.Limit(2).IDs(setContextOp(ctx, _q.ctx, ent.OpQueryOnlyID)); err != nil {
 		return
 	}
@@ -239,15 +238,15 @@ func (_q *TVPackGrabQuery) OnlyID(ctx context.Context) (id string, err error) {
 	case 1:
 		id = ids[0]
 	case 0:
-		err = &NotFoundError{tvpackgrab.Label}
+		err = &NotFoundError{tvpackdownload.Label}
 	default:
-		err = &NotSingularError{tvpackgrab.Label}
+		err = &NotSingularError{tvpackdownload.Label}
 	}
 	return
 }
 
 // OnlyIDX is like OnlyID, but panics if an error occurs.
-func (_q *TVPackGrabQuery) OnlyIDX(ctx context.Context) string {
+func (_q *TVPackDownloadQuery) OnlyIDX(ctx context.Context) int {
 	id, err := _q.OnlyID(ctx)
 	if err != nil {
 		panic(err)
@@ -255,18 +254,18 @@ func (_q *TVPackGrabQuery) OnlyIDX(ctx context.Context) string {
 	return id
 }
 
-// All executes the query and returns a list of TVPackGrabs.
-func (_q *TVPackGrabQuery) All(ctx context.Context) ([]*TVPackGrab, error) {
+// All executes the query and returns a list of TVPackDownloads.
+func (_q *TVPackDownloadQuery) All(ctx context.Context) ([]*TVPackDownload, error) {
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryAll)
 	if err := _q.prepareQuery(ctx); err != nil {
 		return nil, err
 	}
-	qr := querierAll[[]*TVPackGrab, *TVPackGrabQuery]()
-	return withInterceptors[[]*TVPackGrab](ctx, _q, qr, _q.inters)
+	qr := querierAll[[]*TVPackDownload, *TVPackDownloadQuery]()
+	return withInterceptors[[]*TVPackDownload](ctx, _q, qr, _q.inters)
 }
 
 // AllX is like All, but panics if an error occurs.
-func (_q *TVPackGrabQuery) AllX(ctx context.Context) []*TVPackGrab {
+func (_q *TVPackDownloadQuery) AllX(ctx context.Context) []*TVPackDownload {
 	nodes, err := _q.All(ctx)
 	if err != nil {
 		panic(err)
@@ -274,20 +273,20 @@ func (_q *TVPackGrabQuery) AllX(ctx context.Context) []*TVPackGrab {
 	return nodes
 }
 
-// IDs executes the query and returns a list of TVPackGrab IDs.
-func (_q *TVPackGrabQuery) IDs(ctx context.Context) (ids []string, err error) {
+// IDs executes the query and returns a list of TVPackDownload IDs.
+func (_q *TVPackDownloadQuery) IDs(ctx context.Context) (ids []int, err error) {
 	if _q.ctx.Unique == nil && _q.path != nil {
 		_q.Unique(true)
 	}
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryIDs)
-	if err = _q.Select(tvpackgrab.FieldID).Scan(ctx, &ids); err != nil {
+	if err = _q.Select(tvpackdownload.FieldID).Scan(ctx, &ids); err != nil {
 		return nil, err
 	}
 	return ids, nil
 }
 
 // IDsX is like IDs, but panics if an error occurs.
-func (_q *TVPackGrabQuery) IDsX(ctx context.Context) []string {
+func (_q *TVPackDownloadQuery) IDsX(ctx context.Context) []int {
 	ids, err := _q.IDs(ctx)
 	if err != nil {
 		panic(err)
@@ -296,16 +295,16 @@ func (_q *TVPackGrabQuery) IDsX(ctx context.Context) []string {
 }
 
 // Count returns the count of the given query.
-func (_q *TVPackGrabQuery) Count(ctx context.Context) (int, error) {
+func (_q *TVPackDownloadQuery) Count(ctx context.Context) (int, error) {
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryCount)
 	if err := _q.prepareQuery(ctx); err != nil {
 		return 0, err
 	}
-	return withInterceptors[int](ctx, _q, querierCount[*TVPackGrabQuery](), _q.inters)
+	return withInterceptors[int](ctx, _q, querierCount[*TVPackDownloadQuery](), _q.inters)
 }
 
 // CountX is like Count, but panics if an error occurs.
-func (_q *TVPackGrabQuery) CountX(ctx context.Context) int {
+func (_q *TVPackDownloadQuery) CountX(ctx context.Context) int {
 	count, err := _q.Count(ctx)
 	if err != nil {
 		panic(err)
@@ -314,7 +313,7 @@ func (_q *TVPackGrabQuery) CountX(ctx context.Context) int {
 }
 
 // Exist returns true if the query has elements in the graph.
-func (_q *TVPackGrabQuery) Exist(ctx context.Context) (bool, error) {
+func (_q *TVPackDownloadQuery) Exist(ctx context.Context) (bool, error) {
 	ctx = setContextOp(ctx, _q.ctx, ent.OpQueryExist)
 	switch _, err := _q.FirstID(ctx); {
 	case IsNotFound(err):
@@ -327,7 +326,7 @@ func (_q *TVPackGrabQuery) Exist(ctx context.Context) (bool, error) {
 }
 
 // ExistX is like Exist, but panics if an error occurs.
-func (_q *TVPackGrabQuery) ExistX(ctx context.Context) bool {
+func (_q *TVPackDownloadQuery) ExistX(ctx context.Context) bool {
 	exist, err := _q.Exist(ctx)
 	if err != nil {
 		panic(err)
@@ -335,31 +334,42 @@ func (_q *TVPackGrabQuery) ExistX(ctx context.Context) bool {
 	return exist
 }
 
-// Clone returns a duplicate of the TVPackGrabQuery builder, including all associated steps. It can be
+// Clone returns a duplicate of the TVPackDownloadQuery builder, including all associated steps. It can be
 // used to prepare common query builders and use them differently after the clone is made.
-func (_q *TVPackGrabQuery) Clone() *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) Clone() *TVPackDownloadQuery {
 	if _q == nil {
 		return nil
 	}
-	return &TVPackGrabQuery{
+	return &TVPackDownloadQuery{
 		config:         _q.config,
 		ctx:            _q.ctx.Clone(),
-		order:          append([]tvpackgrab.OrderOption{}, _q.order...),
+		order:          append([]tvpackdownload.OrderOption{}, _q.order...),
 		inters:         append([]Interceptor{}, _q.inters...),
-		predicates:     append([]predicate.TVPackGrab{}, _q.predicates...),
+		predicates:     append([]predicate.TVPackDownload{}, _q.predicates...),
+		withDownload:   _q.withDownload.Clone(),
 		withTitleSlot:  _q.withTitleSlot.Clone(),
 		withSeason:     _q.withSeason.Clone(),
 		withRootFolder: _q.withRootFolder.Clone(),
-		withTargets:    _q.withTargets.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
 	}
 }
 
+// WithDownload tells the query-builder to eager-load the nodes that are connected to
+// the "download" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *TVPackDownloadQuery) WithDownload(opts ...func(*DownloadQuery)) *TVPackDownloadQuery {
+	query := (&DownloadClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDownload = query
+	return _q
+}
+
 // WithTitleSlot tells the query-builder to eager-load the nodes that are connected to
 // the "title_slot" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TVPackGrabQuery) WithTitleSlot(opts ...func(*TitleSlotQuery)) *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) WithTitleSlot(opts ...func(*TitleSlotQuery)) *TVPackDownloadQuery {
 	query := (&TitleSlotClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
@@ -370,7 +380,7 @@ func (_q *TVPackGrabQuery) WithTitleSlot(opts ...func(*TitleSlotQuery)) *TVPackG
 
 // WithSeason tells the query-builder to eager-load the nodes that are connected to
 // the "season" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TVPackGrabQuery) WithSeason(opts ...func(*EntityQuery)) *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) WithSeason(opts ...func(*EntityQuery)) *TVPackDownloadQuery {
 	query := (&EntityClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
@@ -381,23 +391,12 @@ func (_q *TVPackGrabQuery) WithSeason(opts ...func(*EntityQuery)) *TVPackGrabQue
 
 // WithRootFolder tells the query-builder to eager-load the nodes that are connected to
 // the "root_folder" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TVPackGrabQuery) WithRootFolder(opts ...func(*RootFolderQuery)) *TVPackGrabQuery {
+func (_q *TVPackDownloadQuery) WithRootFolder(opts ...func(*RootFolderQuery)) *TVPackDownloadQuery {
 	query := (&RootFolderClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
 	_q.withRootFolder = query
-	return _q
-}
-
-// WithTargets tells the query-builder to eager-load the nodes that are connected to
-// the "targets" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *TVPackGrabQuery) WithTargets(opts ...func(*TVPackGrabTargetQuery)) *TVPackGrabQuery {
-	query := (&TVPackGrabTargetClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withTargets = query
 	return _q
 }
 
@@ -407,19 +406,19 @@ func (_q *TVPackGrabQuery) WithTargets(opts ...func(*TVPackGrabTargetQuery)) *TV
 // Example:
 //
 //	var v []struct {
-//		CreatedAt time.Time `json:"created_at,omitempty"`
+//		DownloadID string `json:"download_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
-//	client.TVPackGrab.Query().
-//		GroupBy(tvpackgrab.FieldCreatedAt).
+//	client.TVPackDownload.Query().
+//		GroupBy(tvpackdownload.FieldDownloadID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
-func (_q *TVPackGrabQuery) GroupBy(field string, fields ...string) *TVPackGrabGroupBy {
+func (_q *TVPackDownloadQuery) GroupBy(field string, fields ...string) *TVPackDownloadGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
-	grbuild := &TVPackGrabGroupBy{build: _q}
+	grbuild := &TVPackDownloadGroupBy{build: _q}
 	grbuild.flds = &_q.ctx.Fields
-	grbuild.label = tvpackgrab.Label
+	grbuild.label = tvpackdownload.Label
 	grbuild.scan = grbuild.Scan
 	return grbuild
 }
@@ -430,26 +429,26 @@ func (_q *TVPackGrabQuery) GroupBy(field string, fields ...string) *TVPackGrabGr
 // Example:
 //
 //	var v []struct {
-//		CreatedAt time.Time `json:"created_at,omitempty"`
+//		DownloadID string `json:"download_id,omitempty"`
 //	}
 //
-//	client.TVPackGrab.Query().
-//		Select(tvpackgrab.FieldCreatedAt).
+//	client.TVPackDownload.Query().
+//		Select(tvpackdownload.FieldDownloadID).
 //		Scan(ctx, &v)
-func (_q *TVPackGrabQuery) Select(fields ...string) *TVPackGrabSelect {
+func (_q *TVPackDownloadQuery) Select(fields ...string) *TVPackDownloadSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
-	sbuild := &TVPackGrabSelect{TVPackGrabQuery: _q}
-	sbuild.label = tvpackgrab.Label
+	sbuild := &TVPackDownloadSelect{TVPackDownloadQuery: _q}
+	sbuild.label = tvpackdownload.Label
 	sbuild.flds, sbuild.scan = &_q.ctx.Fields, sbuild.Scan
 	return sbuild
 }
 
-// Aggregate returns a TVPackGrabSelect configured with the given aggregations.
-func (_q *TVPackGrabQuery) Aggregate(fns ...AggregateFunc) *TVPackGrabSelect {
+// Aggregate returns a TVPackDownloadSelect configured with the given aggregations.
+func (_q *TVPackDownloadQuery) Aggregate(fns ...AggregateFunc) *TVPackDownloadSelect {
 	return _q.Select().Aggregate(fns...)
 }
 
-func (_q *TVPackGrabQuery) prepareQuery(ctx context.Context) error {
+func (_q *TVPackDownloadQuery) prepareQuery(ctx context.Context) error {
 	for _, inter := range _q.inters {
 		if inter == nil {
 			return fmt.Errorf("ent: uninitialized interceptor (forgotten import ent/runtime?)")
@@ -461,7 +460,7 @@ func (_q *TVPackGrabQuery) prepareQuery(ctx context.Context) error {
 		}
 	}
 	for _, f := range _q.ctx.Fields {
-		if !tvpackgrab.ValidColumn(f) {
+		if !tvpackdownload.ValidColumn(f) {
 			return &ValidationError{Name: f, err: fmt.Errorf("ent: invalid field %q for query", f)}
 		}
 	}
@@ -475,22 +474,22 @@ func (_q *TVPackGrabQuery) prepareQuery(ctx context.Context) error {
 	return nil
 }
 
-func (_q *TVPackGrabQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*TVPackGrab, error) {
+func (_q *TVPackDownloadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*TVPackDownload, error) {
 	var (
-		nodes       = []*TVPackGrab{}
+		nodes       = []*TVPackDownload{}
 		_spec       = _q.querySpec()
 		loadedTypes = [4]bool{
+			_q.withDownload != nil,
 			_q.withTitleSlot != nil,
 			_q.withSeason != nil,
 			_q.withRootFolder != nil,
-			_q.withTargets != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
-		return (*TVPackGrab).scanValues(nil, columns)
+		return (*TVPackDownload).scanValues(nil, columns)
 	}
 	_spec.Assign = func(columns []string, values []any) error {
-		node := &TVPackGrab{config: _q.config}
+		node := &TVPackDownload{config: _q.config}
 		nodes = append(nodes, node)
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
@@ -504,37 +503,65 @@ func (_q *TVPackGrabQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*T
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withDownload; query != nil {
+		if err := _q.loadDownload(ctx, query, nodes, nil,
+			func(n *TVPackDownload, e *Download) { n.Edges.Download = e }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withTitleSlot; query != nil {
 		if err := _q.loadTitleSlot(ctx, query, nodes, nil,
-			func(n *TVPackGrab, e *TitleSlot) { n.Edges.TitleSlot = e }); err != nil {
+			func(n *TVPackDownload, e *TitleSlot) { n.Edges.TitleSlot = e }); err != nil {
 			return nil, err
 		}
 	}
 	if query := _q.withSeason; query != nil {
 		if err := _q.loadSeason(ctx, query, nodes, nil,
-			func(n *TVPackGrab, e *Entity) { n.Edges.Season = e }); err != nil {
+			func(n *TVPackDownload, e *Entity) { n.Edges.Season = e }); err != nil {
 			return nil, err
 		}
 	}
 	if query := _q.withRootFolder; query != nil {
 		if err := _q.loadRootFolder(ctx, query, nodes, nil,
-			func(n *TVPackGrab, e *RootFolder) { n.Edges.RootFolder = e }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withTargets; query != nil {
-		if err := _q.loadTargets(ctx, query, nodes,
-			func(n *TVPackGrab) { n.Edges.Targets = []*TVPackGrabTarget{} },
-			func(n *TVPackGrab, e *TVPackGrabTarget) { n.Edges.Targets = append(n.Edges.Targets, e) }); err != nil {
+			func(n *TVPackDownload, e *RootFolder) { n.Edges.RootFolder = e }); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
 }
 
-func (_q *TVPackGrabQuery) loadTitleSlot(ctx context.Context, query *TitleSlotQuery, nodes []*TVPackGrab, init func(*TVPackGrab), assign func(*TVPackGrab, *TitleSlot)) error {
+func (_q *TVPackDownloadQuery) loadDownload(ctx context.Context, query *DownloadQuery, nodes []*TVPackDownload, init func(*TVPackDownload), assign func(*TVPackDownload, *Download)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*TVPackDownload)
+	for i := range nodes {
+		fk := nodes[i].DownloadID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(download.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "download_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *TVPackDownloadQuery) loadTitleSlot(ctx context.Context, query *TitleSlotQuery, nodes []*TVPackDownload, init func(*TVPackDownload), assign func(*TVPackDownload, *TitleSlot)) error {
 	ids := make([]int64, 0, len(nodes))
-	nodeids := make(map[int64][]*TVPackGrab)
+	nodeids := make(map[int64][]*TVPackDownload)
 	for i := range nodes {
 		fk := nodes[i].TitleSlotID
 		if _, ok := nodeids[fk]; !ok {
@@ -561,9 +588,9 @@ func (_q *TVPackGrabQuery) loadTitleSlot(ctx context.Context, query *TitleSlotQu
 	}
 	return nil
 }
-func (_q *TVPackGrabQuery) loadSeason(ctx context.Context, query *EntityQuery, nodes []*TVPackGrab, init func(*TVPackGrab), assign func(*TVPackGrab, *Entity)) error {
+func (_q *TVPackDownloadQuery) loadSeason(ctx context.Context, query *EntityQuery, nodes []*TVPackDownload, init func(*TVPackDownload), assign func(*TVPackDownload, *Entity)) error {
 	ids := make([]int64, 0, len(nodes))
-	nodeids := make(map[int64][]*TVPackGrab)
+	nodeids := make(map[int64][]*TVPackDownload)
 	for i := range nodes {
 		fk := nodes[i].SeasonID
 		if _, ok := nodeids[fk]; !ok {
@@ -590,9 +617,9 @@ func (_q *TVPackGrabQuery) loadSeason(ctx context.Context, query *EntityQuery, n
 	}
 	return nil
 }
-func (_q *TVPackGrabQuery) loadRootFolder(ctx context.Context, query *RootFolderQuery, nodes []*TVPackGrab, init func(*TVPackGrab), assign func(*TVPackGrab, *RootFolder)) error {
+func (_q *TVPackDownloadQuery) loadRootFolder(ctx context.Context, query *RootFolderQuery, nodes []*TVPackDownload, init func(*TVPackDownload), assign func(*TVPackDownload, *RootFolder)) error {
 	ids := make([]string, 0, len(nodes))
-	nodeids := make(map[string][]*TVPackGrab)
+	nodeids := make(map[string][]*TVPackDownload)
 	for i := range nodes {
 		fk := nodes[i].RootFolderID
 		if _, ok := nodeids[fk]; !ok {
@@ -619,38 +646,8 @@ func (_q *TVPackGrabQuery) loadRootFolder(ctx context.Context, query *RootFolder
 	}
 	return nil
 }
-func (_q *TVPackGrabQuery) loadTargets(ctx context.Context, query *TVPackGrabTargetQuery, nodes []*TVPackGrab, init func(*TVPackGrab), assign func(*TVPackGrab, *TVPackGrabTarget)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*TVPackGrab)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(tvpackgrabtarget.FieldGrabID)
-	}
-	query.Where(predicate.TVPackGrabTarget(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(tvpackgrab.TargetsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.GrabID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "grab_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
 
-func (_q *TVPackGrabQuery) sqlCount(ctx context.Context) (int, error) {
+func (_q *TVPackDownloadQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
@@ -659,8 +656,8 @@ func (_q *TVPackGrabQuery) sqlCount(ctx context.Context) (int, error) {
 	return sqlgraph.CountNodes(ctx, _q.driver, _spec)
 }
 
-func (_q *TVPackGrabQuery) querySpec() *sqlgraph.QuerySpec {
-	_spec := sqlgraph.NewQuerySpec(tvpackgrab.Table, tvpackgrab.Columns, sqlgraph.NewFieldSpec(tvpackgrab.FieldID, field.TypeString))
+func (_q *TVPackDownloadQuery) querySpec() *sqlgraph.QuerySpec {
+	_spec := sqlgraph.NewQuerySpec(tvpackdownload.Table, tvpackdownload.Columns, sqlgraph.NewFieldSpec(tvpackdownload.FieldID, field.TypeInt))
 	_spec.From = _q.sql
 	if unique := _q.ctx.Unique; unique != nil {
 		_spec.Unique = *unique
@@ -669,20 +666,23 @@ func (_q *TVPackGrabQuery) querySpec() *sqlgraph.QuerySpec {
 	}
 	if fields := _q.ctx.Fields; len(fields) > 0 {
 		_spec.Node.Columns = make([]string, 0, len(fields))
-		_spec.Node.Columns = append(_spec.Node.Columns, tvpackgrab.FieldID)
+		_spec.Node.Columns = append(_spec.Node.Columns, tvpackdownload.FieldID)
 		for i := range fields {
-			if fields[i] != tvpackgrab.FieldID {
+			if fields[i] != tvpackdownload.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
 		}
+		if _q.withDownload != nil {
+			_spec.Node.AddColumnOnce(tvpackdownload.FieldDownloadID)
+		}
 		if _q.withTitleSlot != nil {
-			_spec.Node.AddColumnOnce(tvpackgrab.FieldTitleSlotID)
+			_spec.Node.AddColumnOnce(tvpackdownload.FieldTitleSlotID)
 		}
 		if _q.withSeason != nil {
-			_spec.Node.AddColumnOnce(tvpackgrab.FieldSeasonID)
+			_spec.Node.AddColumnOnce(tvpackdownload.FieldSeasonID)
 		}
 		if _q.withRootFolder != nil {
-			_spec.Node.AddColumnOnce(tvpackgrab.FieldRootFolderID)
+			_spec.Node.AddColumnOnce(tvpackdownload.FieldRootFolderID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -708,12 +708,12 @@ func (_q *TVPackGrabQuery) querySpec() *sqlgraph.QuerySpec {
 	return _spec
 }
 
-func (_q *TVPackGrabQuery) sqlQuery(ctx context.Context) *sql.Selector {
+func (_q *TVPackDownloadQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	builder := sql.Dialect(_q.driver.Dialect())
-	t1 := builder.Table(tvpackgrab.Table)
+	t1 := builder.Table(tvpackdownload.Table)
 	columns := _q.ctx.Fields
 	if len(columns) == 0 {
-		columns = tvpackgrab.Columns
+		columns = tvpackdownload.Columns
 	}
 	selector := builder.Select(t1.Columns(columns...)...).From(t1)
 	if _q.sql != nil {
@@ -740,28 +740,28 @@ func (_q *TVPackGrabQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	return selector
 }
 
-// TVPackGrabGroupBy is the group-by builder for TVPackGrab entities.
-type TVPackGrabGroupBy struct {
+// TVPackDownloadGroupBy is the group-by builder for TVPackDownload entities.
+type TVPackDownloadGroupBy struct {
 	selector
-	build *TVPackGrabQuery
+	build *TVPackDownloadQuery
 }
 
 // Aggregate adds the given aggregation functions to the group-by query.
-func (_g *TVPackGrabGroupBy) Aggregate(fns ...AggregateFunc) *TVPackGrabGroupBy {
+func (_g *TVPackDownloadGroupBy) Aggregate(fns ...AggregateFunc) *TVPackDownloadGroupBy {
 	_g.fns = append(_g.fns, fns...)
 	return _g
 }
 
 // Scan applies the selector query and scans the result into the given value.
-func (_g *TVPackGrabGroupBy) Scan(ctx context.Context, v any) error {
+func (_g *TVPackDownloadGroupBy) Scan(ctx context.Context, v any) error {
 	ctx = setContextOp(ctx, _g.build.ctx, ent.OpQueryGroupBy)
 	if err := _g.build.prepareQuery(ctx); err != nil {
 		return err
 	}
-	return scanWithInterceptors[*TVPackGrabQuery, *TVPackGrabGroupBy](ctx, _g.build, _g, _g.build.inters, v)
+	return scanWithInterceptors[*TVPackDownloadQuery, *TVPackDownloadGroupBy](ctx, _g.build, _g, _g.build.inters, v)
 }
 
-func (_g *TVPackGrabGroupBy) sqlScan(ctx context.Context, root *TVPackGrabQuery, v any) error {
+func (_g *TVPackDownloadGroupBy) sqlScan(ctx context.Context, root *TVPackDownloadQuery, v any) error {
 	selector := root.sqlQuery(ctx).Select()
 	aggregation := make([]string, 0, len(_g.fns))
 	for _, fn := range _g.fns {
@@ -788,28 +788,28 @@ func (_g *TVPackGrabGroupBy) sqlScan(ctx context.Context, root *TVPackGrabQuery,
 	return sql.ScanSlice(rows, v)
 }
 
-// TVPackGrabSelect is the builder for selecting fields of TVPackGrab entities.
-type TVPackGrabSelect struct {
-	*TVPackGrabQuery
+// TVPackDownloadSelect is the builder for selecting fields of TVPackDownload entities.
+type TVPackDownloadSelect struct {
+	*TVPackDownloadQuery
 	selector
 }
 
 // Aggregate adds the given aggregation functions to the selector query.
-func (_s *TVPackGrabSelect) Aggregate(fns ...AggregateFunc) *TVPackGrabSelect {
+func (_s *TVPackDownloadSelect) Aggregate(fns ...AggregateFunc) *TVPackDownloadSelect {
 	_s.fns = append(_s.fns, fns...)
 	return _s
 }
 
 // Scan applies the selector query and scans the result into the given value.
-func (_s *TVPackGrabSelect) Scan(ctx context.Context, v any) error {
+func (_s *TVPackDownloadSelect) Scan(ctx context.Context, v any) error {
 	ctx = setContextOp(ctx, _s.ctx, ent.OpQuerySelect)
 	if err := _s.prepareQuery(ctx); err != nil {
 		return err
 	}
-	return scanWithInterceptors[*TVPackGrabQuery, *TVPackGrabSelect](ctx, _s.TVPackGrabQuery, _s, _s.inters, v)
+	return scanWithInterceptors[*TVPackDownloadQuery, *TVPackDownloadSelect](ctx, _s.TVPackDownloadQuery, _s, _s.inters, v)
 }
 
-func (_s *TVPackGrabSelect) sqlScan(ctx context.Context, root *TVPackGrabQuery, v any) error {
+func (_s *TVPackDownloadSelect) sqlScan(ctx context.Context, root *TVPackDownloadQuery, v any) error {
 	selector := root.sqlQuery(ctx)
 	aggregation := make([]string, 0, len(_s.fns))
 	for _, fn := range _s.fns {

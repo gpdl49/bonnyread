@@ -14,16 +14,17 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 )
 
 // Scope is checked before looking up idempotency records, including on replay.
-func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.TVPackGrab, error) {
-	row, err := readTVPackReservation(ctx, tx.Catalog, id)
+func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Download, error) {
+	row, err := store.ReadTVPack(ctx, tx.Catalog, id)
 	if err != nil {
 		return nil, notFound(err, "TV pack reservation not found.")
 	}
-	target, err := tvPackRootTarget(ctx, tx.Catalog, row.RootFolderID)
+	pack := row.Edges.TvPack
+	target, err := tvPackRootTarget(ctx, tx.Catalog, pack.RootFolderID)
 	if err != nil {
 		return nil, err
 	}
@@ -43,14 +44,14 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.TV
 	if err := check(target); err != nil {
 		return nil, err
 	}
-	slot, err := tx.Catalog.TitleSlot.Get(ctx, row.TitleSlotID)
+	slot, err := tx.Catalog.TitleSlot.Get(ctx, pack.TitleSlotID)
 	if ent.IsNotFound(err) {
 		return nil, packPlacementChanged()
 	}
 	if err != nil {
 		return nil, err
 	}
-	if slot.RootFolderID != row.RootFolderID {
+	if slot.RootFolderID != pack.RootFolderID {
 		current, err := tvPackRootTarget(ctx, tx.Catalog, slot.RootFolderID)
 		if err != nil {
 			return nil, err
@@ -59,10 +60,10 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.TV
 			return nil, err
 		}
 	}
-	if slot.RootFolderID != row.RootFolderID || slot.Path != row.PlacementPath {
+	if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
 		return nil, packPlacementChanged()
 	}
-	if _, err := currentTVPackPrincipal(ctx, tx.Catalog, row.RequesterID, target); err != nil {
+	if _, err := currentTVPackPrincipal(ctx, tx.Catalog, pack.RequesterID, target); err != nil {
 		var denied *scopeDenied
 		var p *httpapi.Problem
 		if errors.Is(err, errTVPackUnavailable) || errors.As(err, &denied) || errors.As(err, &p) && p.Status == http.StatusNotFound {
@@ -82,7 +83,7 @@ func packPlacementChanged() error {
 	return problem(http.StatusConflict, "conflict", "The TV pack's original placement changed.")
 }
 
-func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit *auditLog, row *ent.TVPackGrab, version int64) (httpapi.Reply, error) {
+func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit *auditLog, row *ent.Download, version int64) (httpapi.Reply, error) {
 	if row.Version != version {
 		return httpapi.Reply{}, problem(http.StatusPreconditionFailed, "precondition_failed", "The TV pack reservation changed since this version.")
 	}
@@ -91,9 +92,9 @@ func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit 
 	}
 	var args river.JobArgs
 	switch row.Phase {
-	case tvpackgrab.PhaseSubmissionUnknown, tvpackgrab.PhaseDownloading, tvpackgrab.PhaseDuplicateHeld, tvpackgrab.PhasePayloadBlocked:
+	case download.PhaseSubmitting, download.PhaseSubmissionUnknown, download.PhaseDownloading, download.PhaseDuplicateHeld, download.PhaseImportBlocked:
 		args = tvPackArgs{GrabID: row.ID, ObserveOnly: true}
-	case tvpackgrab.PhasePayloadReady:
+	case download.PhaseImporting:
 		if err := checkTVPackPayload(row); err != nil {
 			return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This reservation lacks a verified TV pack payload identity.")
 		}
@@ -112,7 +113,7 @@ func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit 
 	}
 	if err := audit.record(auditRecord{
 		action: "tv_pack.retry", outcome: auditevent.OutcomeOk, targetType: "tv_pack_reservation", targetID: row.ID,
-		diff: map[string]any{"rootId": row.RootFolderID, "version": row.Version + 1,
+		diff: map[string]any{"rootId": row.Edges.TvPack.RootFolderID, "version": row.Version + 1,
 			"jobId": strconv.FormatInt(result.ID, 10), "jobKind": args.Kind()},
 	}); err != nil {
 		return httpapi.Reply{}, err
@@ -126,30 +127,31 @@ func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit 
 
 // An observation retry can outlive the authorization and placement that
 // allowed it to be queued. Recheck them without entering the add path.
-func (work tvPackAttempt) checkRecoveryObservation(ctx context.Context, row *ent.TVPackGrab) error {
+func (work tvPackAttempt) checkRecoveryObservation(ctx context.Context, row *ent.Download) error {
 	return work.app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
 		}
-		current, err := readTVPackReservation(ctx, tx.Catalog, row.ID)
+		current, err := store.ReadTVPack(ctx, tx.Catalog, row.ID)
 		if err != nil {
 			return err
 		}
 		if current.Version != row.Version || !current.AddIntent || !matchesPackReservation(current) {
 			return store.ErrStaleClaim
 		}
-		slot, err := tx.Catalog.TitleSlot.Get(ctx, current.TitleSlotID)
+		pack := current.Edges.TvPack
+		slot, err := tx.Catalog.TitleSlot.Get(ctx, pack.TitleSlotID)
 		if err != nil {
 			return err
 		}
-		if slot.RootFolderID != current.RootFolderID || slot.Path != current.PlacementPath {
+		if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
 			return river.JobCancel(errTVPackStale)
 		}
-		target, err := tvPackRootTarget(ctx, tx.Catalog, current.RootFolderID)
+		target, err := tvPackRootTarget(ctx, tx.Catalog, pack.RootFolderID)
 		if err != nil {
 			return err
 		}
-		_, err = currentTVPackPrincipal(ctx, tx.Catalog, current.RequesterID, target)
+		_, err = currentTVPackPrincipal(ctx, tx.Catalog, pack.RequesterID, target)
 		return err
 	})
 }

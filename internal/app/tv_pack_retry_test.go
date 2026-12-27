@@ -18,8 +18,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 )
 
 func (f *tvWorkerFixture) packRetryPath() string {
@@ -39,9 +40,9 @@ func (f *tvWorkerFixture) packRecoveryJobs() []*rivertype.JobRow {
 	return jobs.Jobs
 }
 
-func (f *tvWorkerFixture) currentPack() *ent.TVPackGrab {
+func (f *tvWorkerFixture) currentPack() *ent.Download {
 	f.Helper()
-	row, err := readTVPackReservation(f.Context(), f.app.store.Catalog, f.pack.ID)
+	row, err := store.ReadTVPack(f.Context(), f.app.store.Catalog, f.pack.ID)
 	f.must(err)
 	return row
 }
@@ -56,7 +57,7 @@ func TestTVPackRetryObservationHTTP(t *testing.T) {
 		f.loseReply = true
 		f.mu.Unlock()
 		requirePackSnooze(t, worker.Work(f.workCtx, f.startPack(original)))
-		before := f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "add_response_unknown", true)
+		before := f.wantPack(download.PhaseSubmissionUnknown, "add_response_unknown", true)
 
 		web.expect(f.retryPack(web, before.Version, web.owner), http.StatusConflict, "conflict")
 		f.setJob(original, rivertype.JobStateDiscarded)
@@ -89,7 +90,7 @@ func TestTVPackRetryObservationHTTP(t *testing.T) {
 			t.Fatalf("unsafe retry args %+v", args)
 		}
 		audits := f.web.audit("tv_pack.retry")
-		wantDiff := map[string]any{"rootId": before.RootFolderID, "version": float64(accepted.Version),
+		wantDiff := map[string]any{"rootId": before.Edges.TvPack.RootFolderID, "version": float64(accepted.Version),
 			"jobId": fmt.Sprint(jobs[0].ID), "jobKind": args.Kind()}
 		if len(audits) != 1 || audits[0].ActorUserID != web.ownerID() || audits[0].TargetID != before.ID ||
 			audits[0].OperationID != "retryTVPackReservation" || !reflect.DeepEqual(audits[0].Diff, wantDiff) {
@@ -99,9 +100,9 @@ func TestTVPackRetryObservationHTTP(t *testing.T) {
 		job := f.startPack(jobs[0].ID)
 		job.Args = args
 		requirePackSnooze(t, worker.Work(f.workCtx, job))
-		row := f.wantPack(tvpackgrab.PhaseSubmissionUnknown, "marker_absent", true)
-		if row.Version != accepted.Version+1 || row.Edges.Targets[0].ID != before.Edges.Targets[0].ID ||
-			row.Edges.Targets[1].ID != before.Edges.Targets[1].ID || f.count("addfile") != 1 || f.count("nzb") != 1 {
+		row := f.wantPack(download.PhaseSubmissionUnknown, "marker_absent", true)
+		if row.Version != accepted.Version+1 || len(row.Edges.Targets) != len(before.Edges.Targets) ||
+			row.Edges.Targets[0].ID != before.Edges.Targets[0].ID || f.count("addfile") != 1 || f.count("nzb") != 1 {
 			t.Fatalf("observation changed claims or repeated submission: requests %v", f.requests)
 		}
 	})
@@ -160,7 +161,9 @@ func TestTVPackRetryImportCompetingHTTP(t *testing.T) {
 		imported := f.currentPack()
 		after, err := readPackJournal(ctx, f.app.store.Catalog, row.ID)
 		f.must(err)
-		if imported.Phase != tvpackgrab.PhaseImported || len(imported.Edges.Targets) != 0 ||
+		// The gain target is imported rather than deleted (D30).
+		if imported.Phase != download.PhaseImported || len(imported.Edges.Targets) != 1 ||
+			imported.Edges.Targets[0].Outcome != downloadtarget.OutcomeImported ||
 			len(after) != 1 || after[0].ID != journal[0].ID || !after[0].Cleaned ||
 			f.count("queue") != queueReads || f.count("history") != historyReads || f.count("nzb") != 0 || f.count("addfile") != 0 {
 			t.Fatalf("import did not complete from the original journal: %+v, %v, requests %v", imported, after, f.requests)
@@ -180,29 +183,32 @@ func TestTVPackRetryRefusalsHTTP(t *testing.T) {
 			before := f.currentPack()
 			web.expect(f.retryPack(web, before.Version, web.owner), http.StatusConflict, "conflict")
 			after := f.currentPack()
-			if before.Version != after.Version || len(after.Edges.Targets) != 2 ||
+			if before.Version != after.Version || len(after.Edges.Targets) != 1 ||
 				len(f.packRecoveryJobs()) != 0 || len(f.web.audit("tv_pack.retry")) != 0 {
 				t.Fatalf("refusal changed the reservation, jobs or audit: %+v", after)
 			}
 		}
-		refuse() // prepared without an intent
-		db.TVPackGrab.UpdateOneID(row.ID).SetAddIntent(true).SetPhase(tvpackgrab.PhaseFailed).ExecX(ctx)
-		refuse()
-		db.TVPackGrab.UpdateOneID(row.ID).SetPhase(tvpackgrab.PhasePayloadReady).ExecX(ctx)
-		refuse() // no verified client identity
-		db.TVPackGrab.UpdateOneID(row.ID).SetPhase(tvpackgrab.PhaseSubmissionUnknown).ExecX(ctx)
 		exec := func(query string, args ...any) {
 			t.Helper()
 			_, err := f.app.store.State.DB.ExecContext(ctx, store.Bind(f.app.store.IsPostgres(), query), args...)
 			f.must(err)
 		}
-		exec("UPDATE tv_pack_grabs SET nzb_url = '' WHERE id = ?", row.ID)
-		refuse() // sanitized backup
-		exec("UPDATE tv_pack_grabs SET nzb_url = ?, offer_snapshot = NULL WHERE id = ?", row.NzbURL, row.ID)
+		// Raw writes seed phases that DLD-042 would not reach from here.
+		refuse() // prepared without an intent
+		exec("UPDATE downloads SET add_intent = ?, phase = 'failed' WHERE id = ?", true, row.ID)
 		refuse()
-		offer, err := json.Marshal(row.OfferSnapshot)
+		exec("UPDATE downloads SET phase = 'importing' WHERE id = ?", row.ID)
+		refuse() // no verified client identity
+		exec("UPDATE downloads SET phase = 'submission_unknown' WHERE id = ?", row.ID)
+		exec("UPDATE downloads SET nzb_url = '' WHERE id = ?", row.ID)
+		refuse() // sanitized backup
+		exec("UPDATE downloads SET nzb_url = ? WHERE id = ?", row.NzbURL, row.ID)
+		exec("UPDATE tv_pack_downloads SET offer_snapshot = NULL WHERE download_id = ?", row.ID)
+		refuse()
+		offer, err := json.Marshal(row.Edges.TvPack.OfferSnapshot)
 		f.must(err)
-		exec("UPDATE tv_pack_grabs SET offer_snapshot = ? WHERE id = ?", string(offer), row.ID)
+		exec("UPDATE tv_pack_downloads SET offer_snapshot = ? WHERE download_id = ?", string(offer), row.ID)
+		row = f.currentPack()
 
 		otherRoot := uuid.NewString()
 		db.RootFolder.Create().SetID(otherRoot).SetPath(filepath.Join(t.TempDir(), "other-tv")).
@@ -212,25 +218,25 @@ func TestTVPackRetryRefusalsHTTP(t *testing.T) {
 			web.expect(w, http.StatusCreated, "")
 			return decode[struct{ ID string }](t, w).ID
 		}
-		original, current := group("Original", row.RootFolderID), group("Current", otherRoot)
+		original, current := group("Original", row.Edges.TvPack.RootFolderID), group("Current", otherRoot)
 		_, originalOnly := web.scopedUser("pack-original", fmt.Sprintf(`{"role":"manager","kinds":["tv"],"libraryGroupIds":[%q]}`, original))
 		_, currentOnly := web.scopedUser("pack-current", fmt.Sprintf(`{"role":"manager","kinds":["tv"],"libraryGroupIds":[%q]}`, current))
 		_, viewer := web.scopedUser("pack-viewer", fmt.Sprintf(`{"role":"viewer","kinds":["tv"],"libraryGroupIds":[%q]}`, original))
 		web.expect(f.retryPack(web, row.Version, viewer), http.StatusForbidden, "forbidden")
 		web.expect(f.retryPack(web, row.Version, currentOnly), http.StatusNotFound, "not_found")
-		db.TitleSlot.UpdateOneID(row.TitleSlotID).SetRootFolderID(otherRoot).ExecX(ctx)
+		db.TitleSlot.UpdateOneID(row.Edges.TvPack.TitleSlotID).SetRootFolderID(otherRoot).ExecX(ctx)
 		web.expect(f.retryPack(web, row.Version, originalOnly), http.StatusNotFound, "not_found")
 		web.expect(f.retryPack(web, row.Version, currentOnly), http.StatusNotFound, "not_found")
 		refuse() // both scopes are required, then a move still refuses
 
-		db.TitleSlot.UpdateOneID(row.TitleSlotID).SetRootFolderID(row.RootFolderID).ExecX(ctx)
+		db.TitleSlot.UpdateOneID(row.Edges.TvPack.TitleSlotID).SetRootFolderID(row.Edges.TvPack.RootFolderID).ExecX(ctx)
 		// A different operator cannot recover after the original requester loses authority.
-		db.User.UpdateOneID(row.RequesterID).SetDisabled(true).ExecX(ctx)
+		db.User.UpdateOneID(row.Edges.TvPack.RequesterID).SetDisabled(true).ExecX(ctx)
 		web.expect(f.retryPack(web, row.Version, originalOnly), http.StatusConflict, "conflict")
-		db.User.UpdateOneID(row.RequesterID).SetDisabled(false).ExecX(ctx)
+		db.User.UpdateOneID(row.Edges.TvPack.RequesterID).SetDisabled(false).ExecX(ctx)
 		const key = "scoped-replay"
 		web.expect(f.retryPack(web, row.Version, originalOnly, "Idempotency-Key", key), http.StatusAccepted, "")
-		db.TitleSlot.UpdateOneID(row.TitleSlotID).SetRootFolderID(otherRoot).ExecX(ctx)
+		db.TitleSlot.UpdateOneID(row.Edges.TvPack.TitleSlotID).SetRootFolderID(otherRoot).ExecX(ctx)
 		web.expect(f.retryPack(web, row.Version, originalOnly, "Idempotency-Key", key), http.StatusNotFound, "not_found")
 		jobs := f.packRecoveryJobs()
 		if len(jobs) != 1 || len(f.web.audit("tv_pack.retry")) != 1 {

@@ -2673,6 +2673,29 @@ func HasTargetsWith(preds ...predicate.DownloadTarget) predicate.Download {
 	})
 }
 
+// HasTvPack applies the HasEdge predicate on the "tv_pack" edge.
+func HasTvPack() predicate.Download {
+	return predicate.Download(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, TvPackTable, TvPackColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTvPackWith applies the HasEdge predicate on the "tv_pack" edge with a given conditions (other predicates).
+func HasTvPackWith(preds ...predicate.TVPackDownload) predicate.Download {
+	return predicate.Download(func(s *sql.Selector) {
+		step := newTvPackStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasEvents applies the HasEdge predicate on the "events" edge.
 func HasEvents() predicate.Download {
 	return predicate.Download(func(s *sql.Selector) {

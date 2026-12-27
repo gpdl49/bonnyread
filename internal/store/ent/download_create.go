@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -696,6 +697,25 @@ func (_c *DownloadCreate) AddTargets(v ...*DownloadTarget) *DownloadCreate {
 	return _c.AddTargetIDs(ids...)
 }
 
+// SetTvPackID sets the "tv_pack" edge to the TVPackDownload entity by ID.
+func (_c *DownloadCreate) SetTvPackID(id int) *DownloadCreate {
+	_c.mutation.SetTvPackID(id)
+	return _c
+}
+
+// SetNillableTvPackID sets the "tv_pack" edge to the TVPackDownload entity by ID if the given value is not nil.
+func (_c *DownloadCreate) SetNillableTvPackID(id *int) *DownloadCreate {
+	if id != nil {
+		_c = _c.SetTvPackID(*id)
+	}
+	return _c
+}
+
+// SetTvPack sets the "tv_pack" edge to the TVPackDownload entity.
+func (_c *DownloadCreate) SetTvPack(v *TVPackDownload) *DownloadCreate {
+	return _c.SetTvPackID(v.ID)
+}
+
 // AddEventIDs adds the "events" edge to the DownloadEvent entity by IDs.
 func (_c *DownloadCreate) AddEventIDs(ids ...int64) *DownloadCreate {
 	_c.mutation.AddEventIDs(ids...)
@@ -1259,6 +1279,22 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TvPackIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   download.TvPackTable,
+			Columns: []string{download.TvPackColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tvpackdownload.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

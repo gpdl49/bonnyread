@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,8 +16,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
 )
 
 func TestTVPackReservationStatusHTTP(t *testing.T) {
@@ -27,7 +28,15 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 		db := s.Catalog
 		const route = "/api/v1/tv/pack-reservations"
 		const privateDetail = "private worker failure at https://synthetic.invalid/?token=secret"
-		db.TVPackGrab.UpdateOneID(f.pack.ID).SetPhase(tvpackgrab.PhaseDuplicateHeld).
+		pack := f.pack.Edges.TvPack
+		setPhase := func(phase download.Phase, detail string) {
+			t.Helper()
+			// Raw writes seed phases that DLD-042 would not reach from here.
+			_, err := s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(), "UPDATE downloads SET phase = ?, detail = ? WHERE id = ?"),
+				string(phase), detail, f.pack.ID)
+			f.must(err)
+		}
+		db.Download.UpdateOneID(f.pack.ID).SetPhase(download.PhaseDuplicateHeld).
 			SetAddIntent(true).SetClientID("client-private").SetHeldClientID("duplicate-private").
 			SetDetail("external_or_unresolved_original").ExecX(ctx)
 
@@ -36,13 +45,14 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 			SetMarker(uuid.New()).SetMediaKind(rootfolder.MediaKindTv).ExecX(ctx)
 		// A terminal row can keep its historical root after the placement moves.
 		completedID := "00000000-0000-4000-8000-000000000001"
-		db.TVPackGrab.Create().SetID(completedID).SetPhase(tvpackgrab.PhaseImported).
-			SetSearchJobID(98989).SetSearchCreatedAt(f.pack.SearchCreatedAt).SetRequesterID(f.pack.RequesterID).
-			SetTitleSlotID(f.pack.TitleSlotID).SetSeasonID(f.pack.SeasonID).SetRootFolderID(otherRoot).
+		db.Download.Create().SetID(completedID).SetPhase(download.PhaseImported).SetReleaseID("private-completed-release").
+			SetIndexerID(valueOf(f.pack.IndexerID)).SetReleaseTitle("private-completed-title").SetReleaseSizeBytes(1).
+			SetNzbURL("https://synthetic.invalid/private-completed-nzb").SetDetail(privateDetail).ExecX(ctx)
+		db.TVPackDownload.Create().SetDownloadID(completedID).
+			SetSearchJobID(98989).SetSearchCreatedAt(pack.SearchCreatedAt).SetRequesterID(pack.RequesterID).
+			SetTitleSlotID(pack.TitleSlotID).SetSeasonID(pack.SeasonID).SetRootFolderID(otherRoot).
 			SetPlacementPath("private-historical-placement").SetReleaseID("private-completed-release").
-			SetIndexerID(f.pack.IndexerID).SetReleaseTitle("private-completed-title").SetReleaseSizeBytes(1).
-			SetNzbURL("https://synthetic.invalid/private-completed-nzb").SetFullSeason(true).
-			SetDetail(privateDetail).ExecX(ctx)
+			SetFullSeason(true).ExecX(ctx)
 
 		group := func(name, root string) string {
 			t.Helper()
@@ -51,7 +61,7 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 			web.expect(w, http.StatusCreated, "")
 			return decode[struct{ ID string }](t, w).ID
 		}
-		firstGroup := group("First", f.pack.RootFolderID)
+		firstGroup := group("First", pack.RootFolderID)
 		otherGroup := group("Other", otherRoot)
 		viewerAssignment := func(kind, group string) string {
 			return fmt.Sprintf(`{"role":"viewer","kinds":[%q],"libraryGroupIds":[%q]}`, kind, group)
@@ -76,8 +86,8 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 				t.Fatal("pack status is cacheable")
 			}
 			for _, secret := range []string{
-				f.pack.NzbURL, f.pack.ReleaseID, f.pack.ReleaseTitle, f.pack.RequesterID,
-				f.pack.IndexerID, f.pack.PlacementPath, "synthetic.invalid", "private-completed",
+				f.pack.NzbURL, f.pack.ReleaseID, f.pack.ReleaseTitle, pack.RequesterID,
+				valueOf(f.pack.IndexerID), pack.PlacementPath, "synthetic.invalid", "private-completed",
 				"private-historical-placement", "client-private", "duplicate-private", "private-journal",
 				"searchJobId", "offerSnapshot", "sourcePath", "sha256", "addIntent",
 			} {
@@ -122,9 +132,10 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 		held := only(scoped, f.pack.ID)
 		if !scoped.NextCursor.IsNull() || held.Id.String() != f.pack.ID || string(held.Phase) != "duplicate_held" ||
 			held.RecoveryReason == nil || *held.RecoveryReason != "external_or_unresolved_original" ||
-			!held.FullSeason || len(held.HeldClaims) != 2 || held.HeldClaims[0].Episode != 1 ||
-			held.HeldClaims[0].Gain || held.HeldClaims[1].Episode != 2 || !held.HeldClaims[1].Gain ||
-			held.HeldClaims[0].ItemSlotId == held.HeldClaims[1].ItemSlotId {
+			// Only the gain episode is a held claim; the already-satisfied
+			// episode 1 is not (D30).
+			!held.FullSeason || len(held.HeldClaims) != 1 || held.HeldClaims[0].Episode != 2 || !held.HeldClaims[0].Gain ||
+			held.HeldClaims[0].ItemSlotId != strconv.FormatInt(pack.OfferSnapshot.Targets[1].ItemSlotID, 10) {
 			t.Fatalf("unexpected held status: %+v", held)
 		}
 		only(read(route, other), completedID)
@@ -144,18 +155,27 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 		reason := func(want gen.TVPackRecoveryReason) {
 			t.Helper()
 			row := only(read(route, reader), f.pack.ID)
-			if row.RecoveryReason == nil || *row.RecoveryReason != want || !slices.Equal(row.HeldClaims, held.HeldClaims) {
+			// Claims are compared by slot: without an offer snapshot the view
+			// cannot name their episodes.
+			slots := func(claims []gen.TVPackHeldClaim) []string {
+				var ids []string
+				for _, claim := range claims {
+					ids = append(ids, claim.ItemSlotId)
+				}
+				return ids
+			}
+			if row.RecoveryReason == nil || *row.RecoveryReason != want || !slices.Equal(slots(row.HeldClaims), slots(held.HeldClaims)) {
 				t.Fatalf("want %s and unchanged claims, got %+v", want, row)
 			}
 		}
-		db.TVPackGrab.UpdateOneID(f.pack.ID).SetPhase(tvpackgrab.PhaseSubmissionUnknown).SetDetail(privateDetail).ExecX(ctx)
+		setPhase(download.PhaseSubmissionUnknown, privateDetail)
 		reason("submission_unconfirmed")
-		db.TVPackGrab.UpdateOneID(f.pack.ID).SetDetail("marker_absent").ExecX(ctx)
+		setPhase(download.PhaseSubmissionUnknown, "marker_absent")
 		reason("marker_absent")
 
-		db.TVPackGrab.UpdateOneID(f.pack.ID).SetPhase(tvpackgrab.PhasePayloadReady).SetDetail("history_settled").ExecX(ctx)
+		setPhase(download.PhaseImporting, "history_settled")
 		reason("awaiting_import")
-		op := db.TVPackPlacement.Create().SetID(uuid.New()).SetGrabID(f.pack.ID).SetOrdinal(0).
+		op := db.TVPackPlacement.Create().SetID(uuid.New()).SetDownloadID(f.pack.ID).SetOrdinal(0).
 			SetRootMarker(uuid.New()).SetSourcePath("private-journal-source").SetLibraryPath("private-journal-destination").
 			SetSha256("private-journal-hash").SetSizeBytes(1).SetItemSlotIds([]int64{f.slot.ID}).SaveX(ctx)
 		reason("import_placement_pending")
@@ -164,14 +184,14 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 		op.Update().SetCleaned(true).ExecX(ctx)
 		reason("import_completion_pending")
 
-		_, err = s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(), "UPDATE tv_pack_grabs SET offer_snapshot = NULL WHERE id = ?"), f.pack.ID)
+		_, err = s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(), "UPDATE tv_pack_downloads SET offer_snapshot = NULL WHERE download_id = ?"), f.pack.ID)
 		f.must(err)
 		reason("offer_snapshot_unavailable")
 
-		db.TitleSlot.UpdateOneID(f.pack.TitleSlotID).SetRootFolderID(otherRoot).ExecX(ctx)
+		db.TitleSlot.UpdateOneID(pack.TitleSlotID).SetRootFolderID(otherRoot).ExecX(ctx)
 		reason("placement_changed")
 		only(read(route, other), completedID)
-		_, err = s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(), "UPDATE tv_pack_grabs SET nzb_url = '' WHERE id = ?"), f.pack.ID)
+		_, err = s.State.DB.ExecContext(ctx, store.Bind(s.IsPostgres(), "UPDATE downloads SET nzb_url = '' WHERE id = ?"), f.pack.ID)
 		f.must(err)
 		reason("release_url_unavailable")
 
@@ -189,8 +209,8 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 
 		var jobs int
 		f.must(s.State.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM river_job WHERE kind IN ('tv_pack_submission', 'tv_pack_import')").Scan(&jobs))
-		if jobs != 0 || db.Download.Query().ExistX(ctx) || db.TVPackGrabTarget.Query().CountX(ctx) != 2 ||
-			db.TVPackGrab.GetX(ctx, f.pack.ID).Version != f.pack.Version {
+		if jobs != 0 || db.Download.Query().Where(store.NotTVPack()).ExistX(ctx) || pendingPackClaims(ctx, db) != 1 ||
+			db.Download.GetX(ctx, f.pack.ID).Version != f.pack.Version {
 			t.Fatal("status changed pack state or scheduled pack work")
 		}
 	})

@@ -197,7 +197,7 @@ func (tx *Tx) AttachDownloadTargets(ctx context.Context, releaseID string, itemS
 	if err := tx.LockItemSlots(ctx, itemSlotIDs...); err != nil {
 		return nil, nil, err
 	}
-	row, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...),
+	row, err := tx.Catalog.Download.Query().Where(download.ReleaseIDEQ(releaseID), download.PhaseIn(DownloadAttachPhases...), NotTVPack(),
 		download.HasTargetsWith(downloadtarget.HasItemSlotWith(itemslot.HasTitleSlotWith(titleslot.TitleIDEQ(titles[0]))))).
 		Order(ent.Asc(download.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {

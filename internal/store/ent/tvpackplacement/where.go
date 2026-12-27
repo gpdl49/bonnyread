@@ -54,9 +54,9 @@ func IDLTE(id uuid.UUID) predicate.TVPackPlacement {
 	return predicate.TVPackPlacement(sql.FieldLTE(FieldID, id))
 }
 
-// GrabID applies equality check predicate on the "grab_id" field. It's identical to GrabIDEQ.
-func GrabID(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldEQ(FieldGrabID, v))
+// DownloadID applies equality check predicate on the "download_id" field. It's identical to DownloadIDEQ.
+func DownloadID(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldEQ(FieldDownloadID, v))
 }
 
 // Ordinal applies equality check predicate on the "ordinal" field. It's identical to OrdinalEQ.
@@ -99,69 +99,69 @@ func Cleaned(v bool) predicate.TVPackPlacement {
 	return predicate.TVPackPlacement(sql.FieldEQ(FieldCleaned, v))
 }
 
-// GrabIDEQ applies the EQ predicate on the "grab_id" field.
-func GrabIDEQ(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldEQ(FieldGrabID, v))
+// DownloadIDEQ applies the EQ predicate on the "download_id" field.
+func DownloadIDEQ(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldEQ(FieldDownloadID, v))
 }
 
-// GrabIDNEQ applies the NEQ predicate on the "grab_id" field.
-func GrabIDNEQ(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldNEQ(FieldGrabID, v))
+// DownloadIDNEQ applies the NEQ predicate on the "download_id" field.
+func DownloadIDNEQ(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldNEQ(FieldDownloadID, v))
 }
 
-// GrabIDIn applies the In predicate on the "grab_id" field.
-func GrabIDIn(vs ...string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldIn(FieldGrabID, vs...))
+// DownloadIDIn applies the In predicate on the "download_id" field.
+func DownloadIDIn(vs ...string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldIn(FieldDownloadID, vs...))
 }
 
-// GrabIDNotIn applies the NotIn predicate on the "grab_id" field.
-func GrabIDNotIn(vs ...string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldNotIn(FieldGrabID, vs...))
+// DownloadIDNotIn applies the NotIn predicate on the "download_id" field.
+func DownloadIDNotIn(vs ...string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldNotIn(FieldDownloadID, vs...))
 }
 
-// GrabIDGT applies the GT predicate on the "grab_id" field.
-func GrabIDGT(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldGT(FieldGrabID, v))
+// DownloadIDGT applies the GT predicate on the "download_id" field.
+func DownloadIDGT(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldGT(FieldDownloadID, v))
 }
 
-// GrabIDGTE applies the GTE predicate on the "grab_id" field.
-func GrabIDGTE(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldGTE(FieldGrabID, v))
+// DownloadIDGTE applies the GTE predicate on the "download_id" field.
+func DownloadIDGTE(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldGTE(FieldDownloadID, v))
 }
 
-// GrabIDLT applies the LT predicate on the "grab_id" field.
-func GrabIDLT(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldLT(FieldGrabID, v))
+// DownloadIDLT applies the LT predicate on the "download_id" field.
+func DownloadIDLT(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldLT(FieldDownloadID, v))
 }
 
-// GrabIDLTE applies the LTE predicate on the "grab_id" field.
-func GrabIDLTE(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldLTE(FieldGrabID, v))
+// DownloadIDLTE applies the LTE predicate on the "download_id" field.
+func DownloadIDLTE(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldLTE(FieldDownloadID, v))
 }
 
-// GrabIDContains applies the Contains predicate on the "grab_id" field.
-func GrabIDContains(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldContains(FieldGrabID, v))
+// DownloadIDContains applies the Contains predicate on the "download_id" field.
+func DownloadIDContains(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldContains(FieldDownloadID, v))
 }
 
-// GrabIDHasPrefix applies the HasPrefix predicate on the "grab_id" field.
-func GrabIDHasPrefix(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldHasPrefix(FieldGrabID, v))
+// DownloadIDHasPrefix applies the HasPrefix predicate on the "download_id" field.
+func DownloadIDHasPrefix(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldHasPrefix(FieldDownloadID, v))
 }
 
-// GrabIDHasSuffix applies the HasSuffix predicate on the "grab_id" field.
-func GrabIDHasSuffix(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldHasSuffix(FieldGrabID, v))
+// DownloadIDHasSuffix applies the HasSuffix predicate on the "download_id" field.
+func DownloadIDHasSuffix(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldHasSuffix(FieldDownloadID, v))
 }
 
-// GrabIDEqualFold applies the EqualFold predicate on the "grab_id" field.
-func GrabIDEqualFold(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldEqualFold(FieldGrabID, v))
+// DownloadIDEqualFold applies the EqualFold predicate on the "download_id" field.
+func DownloadIDEqualFold(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldEqualFold(FieldDownloadID, v))
 }
 
-// GrabIDContainsFold applies the ContainsFold predicate on the "grab_id" field.
-func GrabIDContainsFold(v string) predicate.TVPackPlacement {
-	return predicate.TVPackPlacement(sql.FieldContainsFold(FieldGrabID, v))
+// DownloadIDContainsFold applies the ContainsFold predicate on the "download_id" field.
+func DownloadIDContainsFold(v string) predicate.TVPackPlacement {
+	return predicate.TVPackPlacement(sql.FieldContainsFold(FieldDownloadID, v))
 }
 
 // OrdinalEQ applies the EQ predicate on the "ordinal" field.
@@ -539,21 +539,21 @@ func CleanedNEQ(v bool) predicate.TVPackPlacement {
 	return predicate.TVPackPlacement(sql.FieldNEQ(FieldCleaned, v))
 }
 
-// HasGrab applies the HasEdge predicate on the "grab" edge.
-func HasGrab() predicate.TVPackPlacement {
+// HasDownload applies the HasEdge predicate on the "download" edge.
+func HasDownload() predicate.TVPackPlacement {
 	return predicate.TVPackPlacement(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, GrabTable, GrabColumn),
+			sqlgraph.Edge(sqlgraph.M2O, false, DownloadTable, DownloadColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasGrabWith applies the HasEdge predicate on the "grab" edge with a given conditions (other predicates).
-func HasGrabWith(preds ...predicate.TVPackGrab) predicate.TVPackPlacement {
+// HasDownloadWith applies the HasEdge predicate on the "download" edge with a given conditions (other predicates).
+func HasDownloadWith(preds ...predicate.Download) predicate.TVPackPlacement {
 	return predicate.TVPackPlacement(func(s *sql.Selector) {
-		step := newGrabStep()
+		step := newDownloadStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

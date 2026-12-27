@@ -145,7 +145,7 @@ func (app *App) mutate(ctx context.Context, call httpapi.Call) (httpapi.Reply, e
 		var tvSlot *ent.ItemSlot
 		var tvSearch *ent.TVSearch
 		var seasonArgs workArgs
-		var pack *ent.TVPackGrab
+		var pack *ent.Download
 		if call.Operation == "createTVEpisodeSearch" {
 			var err error
 			tvSlot, err = tvEpisodeSearchSlot(ctx, tx.Catalog, call.SeriesID, call.EpisodeID)

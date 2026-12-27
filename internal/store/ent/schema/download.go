@@ -91,6 +91,8 @@ func (Download) Edges() []ent.Edge {
 	return append([]ent.Edge{
 		// The targets are the Download's (Item, slot) pairs (D20, DLD-047).
 		edge.To("targets", DownloadTarget.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		// A season pack's provenance (D30).
+		edge.To("tv_pack", TVPackDownload.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 	}, downloadPolicyEdges()...)
 }
 

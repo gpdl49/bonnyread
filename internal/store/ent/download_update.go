@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
@@ -901,6 +902,25 @@ func (_u *DownloadUpdate) AddTargets(v ...*DownloadTarget) *DownloadUpdate {
 	return _u.AddTargetIDs(ids...)
 }
 
+// SetTvPackID sets the "tv_pack" edge to the TVPackDownload entity by ID.
+func (_u *DownloadUpdate) SetTvPackID(id int) *DownloadUpdate {
+	_u.mutation.SetTvPackID(id)
+	return _u
+}
+
+// SetNillableTvPackID sets the "tv_pack" edge to the TVPackDownload entity by ID if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableTvPackID(id *int) *DownloadUpdate {
+	if id != nil {
+		_u = _u.SetTvPackID(*id)
+	}
+	return _u
+}
+
+// SetTvPack sets the "tv_pack" edge to the TVPackDownload entity.
+func (_u *DownloadUpdate) SetTvPack(v *TVPackDownload) *DownloadUpdate {
+	return _u.SetTvPackID(v.ID)
+}
+
 // AddEventIDs adds the "events" edge to the DownloadEvent entity by IDs.
 func (_u *DownloadUpdate) AddEventIDs(ids ...int64) *DownloadUpdate {
 	_u.mutation.AddEventIDs(ids...)
@@ -955,6 +975,12 @@ func (_u *DownloadUpdate) RemoveTargets(v ...*DownloadTarget) *DownloadUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveTargetIDs(ids...)
+}
+
+// ClearTvPack clears the "tv_pack" edge to the TVPackDownload entity.
+func (_u *DownloadUpdate) ClearTvPack() *DownloadUpdate {
+	_u.mutation.ClearTvPack()
+	return _u
 }
 
 // ClearEvents clears all "events" edges to the DownloadEvent entity.
@@ -1449,6 +1475,35 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TvPackCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   download.TvPackTable,
+			Columns: []string{download.TvPackColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tvpackdownload.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TvPackIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   download.TvPackTable,
+			Columns: []string{download.TvPackColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tvpackdownload.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -2433,6 +2488,25 @@ func (_u *DownloadUpdateOne) AddTargets(v ...*DownloadTarget) *DownloadUpdateOne
 	return _u.AddTargetIDs(ids...)
 }
 
+// SetTvPackID sets the "tv_pack" edge to the TVPackDownload entity by ID.
+func (_u *DownloadUpdateOne) SetTvPackID(id int) *DownloadUpdateOne {
+	_u.mutation.SetTvPackID(id)
+	return _u
+}
+
+// SetNillableTvPackID sets the "tv_pack" edge to the TVPackDownload entity by ID if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableTvPackID(id *int) *DownloadUpdateOne {
+	if id != nil {
+		_u = _u.SetTvPackID(*id)
+	}
+	return _u
+}
+
+// SetTvPack sets the "tv_pack" edge to the TVPackDownload entity.
+func (_u *DownloadUpdateOne) SetTvPack(v *TVPackDownload) *DownloadUpdateOne {
+	return _u.SetTvPackID(v.ID)
+}
+
 // AddEventIDs adds the "events" edge to the DownloadEvent entity by IDs.
 func (_u *DownloadUpdateOne) AddEventIDs(ids ...int64) *DownloadUpdateOne {
 	_u.mutation.AddEventIDs(ids...)
@@ -2487,6 +2561,12 @@ func (_u *DownloadUpdateOne) RemoveTargets(v ...*DownloadTarget) *DownloadUpdate
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveTargetIDs(ids...)
+}
+
+// ClearTvPack clears the "tv_pack" edge to the TVPackDownload entity.
+func (_u *DownloadUpdateOne) ClearTvPack() *DownloadUpdateOne {
+	_u.mutation.ClearTvPack()
+	return _u
 }
 
 // ClearEvents clears all "events" edges to the DownloadEvent entity.
@@ -3011,6 +3091,35 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(downloadtarget.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TvPackCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   download.TvPackTable,
+			Columns: []string{download.TvPackColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tvpackdownload.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TvPackIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   download.TvPackTable,
+			Columns: []string{download.TvPackColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tvpackdownload.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

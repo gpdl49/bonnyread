@@ -10,7 +10,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackgrab"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackplacement"
 )
 
@@ -21,9 +21,9 @@ type TVPackPlacementCreate struct {
 	hooks    []Hook
 }
 
-// SetGrabID sets the "grab_id" field.
-func (_c *TVPackPlacementCreate) SetGrabID(v string) *TVPackPlacementCreate {
-	_c.mutation.SetGrabID(v)
+// SetDownloadID sets the "download_id" field.
+func (_c *TVPackPlacementCreate) SetDownloadID(v string) *TVPackPlacementCreate {
+	_c.mutation.SetDownloadID(v)
 	return _c
 }
 
@@ -103,9 +103,9 @@ func (_c *TVPackPlacementCreate) SetID(v uuid.UUID) *TVPackPlacementCreate {
 	return _c
 }
 
-// SetGrab sets the "grab" edge to the TVPackGrab entity.
-func (_c *TVPackPlacementCreate) SetGrab(v *TVPackGrab) *TVPackPlacementCreate {
-	return _c.SetGrabID(v.ID)
+// SetDownload sets the "download" edge to the Download entity.
+func (_c *TVPackPlacementCreate) SetDownload(v *Download) *TVPackPlacementCreate {
+	return _c.SetDownloadID(v.ID)
 }
 
 // Mutation returns the TVPackPlacementMutation object of the builder.
@@ -151,12 +151,12 @@ func (_c *TVPackPlacementCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *TVPackPlacementCreate) check() error {
-	if _, ok := _c.mutation.GrabID(); !ok {
-		return &ValidationError{Name: "grab_id", err: errors.New(`ent: missing required field "TVPackPlacement.grab_id"`)}
+	if _, ok := _c.mutation.DownloadID(); !ok {
+		return &ValidationError{Name: "download_id", err: errors.New(`ent: missing required field "TVPackPlacement.download_id"`)}
 	}
-	if v, ok := _c.mutation.GrabID(); ok {
-		if err := tvpackplacement.GrabIDValidator(v); err != nil {
-			return &ValidationError{Name: "grab_id", err: fmt.Errorf(`ent: validator failed for field "TVPackPlacement.grab_id": %w`, err)}
+	if v, ok := _c.mutation.DownloadID(); ok {
+		if err := tvpackplacement.DownloadIDValidator(v); err != nil {
+			return &ValidationError{Name: "download_id", err: fmt.Errorf(`ent: validator failed for field "TVPackPlacement.download_id": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Ordinal(); !ok {
@@ -208,8 +208,8 @@ func (_c *TVPackPlacementCreate) check() error {
 	if _, ok := _c.mutation.Cleaned(); !ok {
 		return &ValidationError{Name: "cleaned", err: errors.New(`ent: missing required field "TVPackPlacement.cleaned"`)}
 	}
-	if len(_c.mutation.GrabIDs()) == 0 {
-		return &ValidationError{Name: "grab", err: errors.New(`ent: missing required edge "TVPackPlacement.grab"`)}
+	if len(_c.mutation.DownloadIDs()) == 0 {
+		return &ValidationError{Name: "download", err: errors.New(`ent: missing required edge "TVPackPlacement.download"`)}
 	}
 	return nil
 }
@@ -282,21 +282,21 @@ func (_c *TVPackPlacementCreate) createSpec() (*TVPackPlacement, *sqlgraph.Creat
 		_spec.SetField(tvpackplacement.FieldCleaned, field.TypeBool, value)
 		_node.Cleaned = value
 	}
-	if nodes := _c.mutation.GrabIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.DownloadIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
 			Inverse: false,
-			Table:   tvpackplacement.GrabTable,
-			Columns: []string{tvpackplacement.GrabColumn},
+			Table:   tvpackplacement.DownloadTable,
+			Columns: []string{tvpackplacement.DownloadColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(tvpackgrab.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(download.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.GrabID = nodes[0]
+		_node.DownloadID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

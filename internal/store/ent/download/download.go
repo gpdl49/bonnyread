@@ -119,6 +119,8 @@ const (
 	FieldProcessingFiles = "processing_files"
 	// EdgeTargets holds the string denoting the targets edge name in mutations.
 	EdgeTargets = "targets"
+	// EdgeTvPack holds the string denoting the tv_pack edge name in mutations.
+	EdgeTvPack = "tv_pack"
 	// EdgeEvents holds the string denoting the events edge name in mutations.
 	EdgeEvents = "events"
 	// EdgeFiles holds the string denoting the files edge name in mutations.
@@ -132,6 +134,13 @@ const (
 	TargetsInverseTable = "download_targets"
 	// TargetsColumn is the table column denoting the targets relation/edge.
 	TargetsColumn = "download_id"
+	// TvPackTable is the table that holds the tv_pack relation/edge.
+	TvPackTable = "tv_pack_downloads"
+	// TvPackInverseTable is the table name for the TVPackDownload entity.
+	// It exists in this package in order to avoid circular dependency with the "tvpackdownload" package.
+	TvPackInverseTable = "tv_pack_downloads"
+	// TvPackColumn is the table column denoting the tv_pack relation/edge.
+	TvPackColumn = "download_id"
 	// EventsTable is the table that holds the events relation/edge.
 	EventsTable = "download_events"
 	// EventsInverseTable is the table name for the DownloadEvent entity.
@@ -631,6 +640,13 @@ func ByTargets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByTvPackField orders the results by tv_pack field.
+func ByTvPackField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTvPackStep(), sql.OrderByField(field, opts...))
+	}
+}
+
 // ByEventsCount orders the results by events count.
 func ByEventsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -663,6 +679,13 @@ func newTargetsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(TargetsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, TargetsTable, TargetsColumn),
+	)
+}
+func newTvPackStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TvPackInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, TvPackTable, TvPackColumn),
 	)
 }
 func newEventsStep() *sqlgraph.Step {

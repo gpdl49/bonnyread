@@ -12,8 +12,8 @@ const (
 	Label = "tv_pack_placement"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldGrabID holds the string denoting the grab_id field in the database.
-	FieldGrabID = "grab_id"
+	// FieldDownloadID holds the string denoting the download_id field in the database.
+	FieldDownloadID = "download_id"
 	// FieldOrdinal holds the string denoting the ordinal field in the database.
 	FieldOrdinal = "ordinal"
 	// FieldRootMarker holds the string denoting the root_marker field in the database.
@@ -32,23 +32,23 @@ const (
 	FieldFileID = "file_id"
 	// FieldCleaned holds the string denoting the cleaned field in the database.
 	FieldCleaned = "cleaned"
-	// EdgeGrab holds the string denoting the grab edge name in mutations.
-	EdgeGrab = "grab"
+	// EdgeDownload holds the string denoting the download edge name in mutations.
+	EdgeDownload = "download"
 	// Table holds the table name of the tvpackplacement in the database.
 	Table = "tv_pack_placements"
-	// GrabTable is the table that holds the grab relation/edge.
-	GrabTable = "tv_pack_placements"
-	// GrabInverseTable is the table name for the TVPackGrab entity.
-	// It exists in this package in order to avoid circular dependency with the "tvpackgrab" package.
-	GrabInverseTable = "tv_pack_grabs"
-	// GrabColumn is the table column denoting the grab relation/edge.
-	GrabColumn = "grab_id"
+	// DownloadTable is the table that holds the download relation/edge.
+	DownloadTable = "tv_pack_placements"
+	// DownloadInverseTable is the table name for the Download entity.
+	// It exists in this package in order to avoid circular dependency with the "download" package.
+	DownloadInverseTable = "downloads"
+	// DownloadColumn is the table column denoting the download relation/edge.
+	DownloadColumn = "download_id"
 )
 
 // Columns holds all SQL columns for tvpackplacement fields.
 var Columns = []string{
 	FieldID,
-	FieldGrabID,
+	FieldDownloadID,
 	FieldOrdinal,
 	FieldRootMarker,
 	FieldSourcePath,
@@ -71,8 +71,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// GrabIDValidator is a validator for the "grab_id" field. It is called by the builders before save.
-	GrabIDValidator func(string) error
+	// DownloadIDValidator is a validator for the "download_id" field. It is called by the builders before save.
+	DownloadIDValidator func(string) error
 	// OrdinalValidator is a validator for the "ordinal" field. It is called by the builders before save.
 	OrdinalValidator func(int) error
 	// SourcePathValidator is a validator for the "source_path" field. It is called by the builders before save.
@@ -95,9 +95,9 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
-// ByGrabID orders the results by the grab_id field.
-func ByGrabID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldGrabID, opts...).ToFunc()
+// ByDownloadID orders the results by the download_id field.
+func ByDownloadID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDownloadID, opts...).ToFunc()
 }
 
 // ByOrdinal orders the results by the ordinal field.
@@ -140,16 +140,16 @@ func ByCleaned(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCleaned, opts...).ToFunc()
 }
 
-// ByGrabField orders the results by grab field.
-func ByGrabField(field string, opts ...sql.OrderTermOption) OrderOption {
+// ByDownloadField orders the results by download field.
+func ByDownloadField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newGrabStep(), sql.OrderByField(field, opts...))
+		sqlgraph.OrderByNeighborTerms(s, newDownloadStep(), sql.OrderByField(field, opts...))
 	}
 }
-func newGrabStep() *sqlgraph.Step {
+func newDownloadStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(GrabInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.M2O, false, GrabTable, GrabColumn),
+		sqlgraph.To(DownloadInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, DownloadTable, DownloadColumn),
 	)
 }

@@ -35,17 +35,18 @@ type tvPackImportSnapshot struct {
 	gains   map[int64]*ent.ItemSlot // catalog Item ID to claimed ItemSlot
 }
 
-func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *ent.TVPackGrab) (*tvPackImportSnapshot, error) {
-	offer := row.OfferSnapshot
+func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row *ent.Download) (*tvPackImportSnapshot, error) {
 	if !matchesPackReservation(row) {
 		return nil, errTVPackStale
 	}
+	pack := row.Edges.TvPack
+	offer := pack.OfferSnapshot
 	catalog := tx.Catalog
-	groups, err := rootLibraryGroups(ctx, catalog, []string{row.RootFolderID})
+	groups, err := rootLibraryGroups(ctx, catalog, []string{pack.RootFolderID})
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = currentTVPackPrincipal(ctx, catalog, row.RequesterID, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	ctx, err = currentTVPackPrincipal(ctx, catalog, pack.RequesterID, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return nil, err
 	}
@@ -56,19 +57,19 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	}
 	// Use season evaluation's current catalog eligibility and canonical
 	// numbering. The journal holds the authorized gains across partial imports.
-	evaluation, err := readTVSeasonEvaluation(ctx, catalog, row.TitleSlotID, row.SeasonID, work.app.clock(), row.ID)
+	evaluation, err := readTVSeasonEvaluation(ctx, catalog, pack.TitleSlotID, pack.SeasonID, work.app.clock(), row.ID)
 	if err != nil {
 		return nil, err
 	}
 	current := evaluation.offer
 	current.FullSeason, current.Targets = offer.FullSeason, offer.Targets
-	if !sameTVPackOffer(*offer, current) || offer.FullSeason && len(evaluation.byNumber) != len(row.Edges.Targets) {
+	if !sameTVPackOffer(*offer, current) || offer.FullSeason && len(evaluation.byNumber) != len(offer.Targets) {
 		return nil, errTVPackStale
 	}
 	if err := validateTVPackImportDecision(ctx, catalog, row, evaluation); err != nil {
 		return nil, err
 	}
-	slot, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(row.TitleSlotID)).WithRootFolder().WithTitle().WithSlotDefinition().Only(ctx)
+	slot, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(pack.TitleSlotID)).WithRootFolder().WithTitle().WithSlotDefinition().Only(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +101,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	snapshot := &tvPackImportSnapshot{root: root, gains: make(map[int64]*ent.ItemSlot)}
 	snapshot.current = tvimportplan.Snapshot{
 		Series:   naming.Series{Type: seriesType, Title: series.Title, Year: valueOf(series.Year)},
-		SeasonID: row.SeasonID, Season: offer.SeasonNumber, TitleSlotID: slot.ID,
+		SeasonID: pack.SeasonID, Season: offer.SeasonNumber, TitleSlotID: slot.ID,
 		RootID: root.ID, SeriesPath: slot.Path, SeasonFolder: preference == nil || *preference,
 		Templates: tvSchemeTemplates(scheme), Options: rendererOptions(scheme.Options), KeepFilename: !scheme.Options.Rename,
 	}
@@ -117,7 +118,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 			snapshot.current.Aliases = append(snapshot.current.Aliases, name+" "+strconv.Itoa(*series.Year))
 		}
 	}
-	episodes, err := catalog.Item.Query().Where(item.ContainerIDEQ(row.SeasonID), item.KindEQ(item.KindEpisode)).WithEpisodeInfo().All(ctx)
+	episodes, err := catalog.Item.Query().Where(item.ContainerIDEQ(pack.SeasonID), item.KindEQ(item.KindEpisode)).WithEpisodeInfo().All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -129,9 +130,11 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 		})
 	}
 	snapshot.auth = tvimportplan.Authorization{
-		ReleaseTitle: row.ReleaseTitle, TitleSlotID: slot.ID, SeasonID: row.SeasonID, Season: offer.SeasonNumber,
+		ReleaseTitle: row.ReleaseTitle, TitleSlotID: slot.ID, SeasonID: pack.SeasonID, Season: offer.SeasonNumber,
 	}
-	for _, target := range row.Edges.Targets {
+	// The offer lists every covered episode; only the gain episodes are the
+	// Download's targets (D30), and files of the others are skipped.
+	for _, target := range offer.Targets {
 		i, found := evaluation.byNumber[target.Episode]
 		if !found || evaluation.slotByNumber[target.Episode] != target.ItemSlotID {
 			return nil, errTVPackStale
@@ -155,8 +158,9 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 
 // Re-evaluate with the current profile and blocklist. A file recorded by
 // this pack is ignored only as an incumbent of its own authorized slots.
-func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.TVPackGrab, current *tvSeasonEvaluation) error {
-	source, err := readIndexer(ctx, catalog, row.IndexerID)
+func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row *ent.Download, current *tvSeasonEvaluation) error {
+	pack := row.Edges.TvPack
+	source, err := readIndexer(ctx, catalog, valueOf(row.IndexerID))
 	if err != nil {
 		return err
 	}
@@ -180,12 +184,12 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		if err != nil {
 			return err
 		}
-		if file.RootFolderID != row.RootFolderID || valueOf(file.TitleSlotID) != row.TitleSlotID ||
+		if file.RootFolderID != pack.RootFolderID || valueOf(file.TitleSlotID) != pack.TitleSlotID ||
 			file.Path != op.LibraryPath || valueOf(file.Sha256) != op.Sha256 {
 			continue
 		}
 		fileID := strconv.FormatInt(file.ID, 10)
-		for _, target := range row.Edges.Targets {
+		for _, target := range pack.OfferSnapshot.Targets {
 			if i, found := current.byNumber[target.Episode]; found && target.Gain && slices.Contains(op.ItemSlotIds, target.ItemSlotID) {
 				ep := &current.target.Season.Episodes[i]
 				ep.Incumbents = slices.DeleteFunc(ep.Incumbents, func(entry evaluate.Incumbent) bool {
@@ -194,10 +198,10 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 			}
 		}
 	}
-	offer := row.OfferSnapshot
+	offer := pack.OfferSnapshot
 	decision := current.evaluate(ctx, source, acquisition.Release{
 		Key: strings.TrimPrefix(row.ReleaseID, "managed:"+source.ID+":"), Title: row.ReleaseTitle,
-		Size: row.ReleaseSizeBytes, Protocol: model.ProtocolUsenet, Download: link, Priority: source.Priority,
+		Size: valueOf(row.ReleaseSizeBytes), Protocol: model.ProtocolUsenet, Download: link, Priority: source.Priority,
 		PublishedAt: offer.PublishedAt, Attributes: map[string]string{"seeders": offer.Seeders, "peers": offer.Peers},
 	})
 	fresh := current.packOffer(decision)
@@ -207,13 +211,24 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 	return nil
 }
 
-func matchesPackReservation(row *ent.TVPackGrab) bool {
-	offer := row.OfferSnapshot
-	return offer != nil && offer.RootID == row.RootFolderID && offer.Path == row.PlacementPath &&
-		offer.TitleSlotID == row.TitleSlotID && offer.SeasonID == row.SeasonID && offer.FullSeason == row.FullSeason &&
-		slices.EqualFunc(offer.Targets, row.Edges.Targets, func(a model.TVPackTarget, b *ent.TVPackGrabTarget) bool {
-			return a.ItemSlotID == b.ItemSlotID && a.Episode == b.Episode && a.Gain == b.Gain
-		})
+// matchesPackReservation checks a pack Download (read with store.ReadTVPack)
+// against its offer snapshot: the provenance agrees with the offer, and the
+// Download's targets are exactly the offer's gain episodes (D30).
+func matchesPackReservation(row *ent.Download) bool {
+	pack := row.Edges.TvPack
+	if pack == nil || pack.OfferSnapshot == nil {
+		return false
+	}
+	offer := pack.OfferSnapshot
+	gains := slices.Sorted(slices.Values(store.TVPackGainSlots(offer)))
+	targets := make([]int64, 0, len(row.Edges.Targets))
+	for _, target := range row.Edges.Targets {
+		targets = append(targets, target.ItemSlotID)
+	}
+	slices.Sort(targets)
+	return offer.RootID == pack.RootFolderID && offer.Path == pack.PlacementPath &&
+		offer.TitleSlotID == pack.TitleSlotID && offer.SeasonID == pack.SeasonID && offer.FullSeason == pack.FullSeason &&
+		len(gains) > 0 && slices.Equal(gains, targets)
 }
 
 func (snapshot *tvPackImportSnapshot) missing(ctx context.Context, catalog *ent.Client, ids []int64) error {
