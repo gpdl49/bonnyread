@@ -16,6 +16,7 @@
   import TitleIssueReport from '$lib/issues/TitleIssueReport.svelte';
   import { discoverIssueSupport, issueAccess, type IssueSupport } from '$lib/issues/issues';
   import TorrentState from '$lib/downloads/TorrentState.svelte';
+  import DownloadTargets from '$lib/downloads/DownloadTargets.svelte';
   import Indexers from '$lib/indexers/Indexers.svelte';
   import IrcNetworks from '$lib/indexers/IrcNetworks.svelte';
   import Notifications from '$lib/notifications/Notifications.svelte';
@@ -487,6 +488,7 @@
               <p class="empty">No download or import activity yet.</p>
             {/if}
           </section>
+          {#if can(security.principal, 'activity:read')}<DownloadTargets principal={security.principal} />{/if}
         </div>
 
         <div class="column">

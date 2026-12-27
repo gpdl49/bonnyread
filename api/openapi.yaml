@@ -3082,6 +3082,76 @@ paths:
                 $ref: '#/components/schemas/DownloadEvents'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/download-targets:
+    get:
+      operationId: listDownloadTargets
+      summary: List download targets per item and slot
+      description: 'One row per DownloadTarget, newest first (DLD-048): a Download that feeds two slots appears once in the queue of each. `view=queue` lists the targets of Downloads still in progress, `view=history` those of finished Downloads. `itemId` and `slotId` narrow the list to one item, one slot or one (item, slot). Rows outside the caller''s movie or TV activity scope are omitted. `recentFailures` is the DLD-093 count of failed Downloads with a target on the same (item, slot) in the last 24 hours.'
+      x-permission: activity:read
+      parameters:
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum:
+              - queue
+              - history
+            default: queue
+            x-enum-varnames:
+              - DownloadTargetsViewQueue
+              - DownloadTargetsViewHistory
+        - name: itemId
+          in: query
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+        - name: slotId
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of download targets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadTargetPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/download-targets/{targetId}/redownload:
+    post:
+      operationId: redownloadDownloadTarget
+      summary: Request a redownload of one download target
+      description: 'Queues a `redownload` search intent for the target''s (item, slot) (DLD-048, DLD-089 step 4). The target''s Download must be failed or abandoned and the target neither imported nor not wanted. The recurrence guard applies (DLD-093): with 3 or more failed Downloads for the (item, slot) in 24 hours the request is refused with `recurrence_guard`. `queued` is false when a redownload intent for the pair was already waiting.'
+      x-permission: library:execute:search
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: The redownload intent is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadTargetRedownload'
+        '409':
+          description: The target cannot be redownloaded now (`not_redownloadable`, `recurrence_guard`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/identity:
     get:
       operationId: getIdentitySettings
@@ -16908,6 +16978,110 @@ components:
         data:
           type: object
           additionalProperties: true
+    DownloadTargetPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DownloadTargetRow'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+    DownloadTargetRow:
+      type: object
+      description: One (item, slot) a Download feeds, with the Download's state (DLD-047, DLD-048).
+      required:
+        - id
+        - downloadId
+        - kind
+        - itemId
+        - slotId
+        - outcome
+        - phase
+        - detail
+        - releaseTitle
+        - recentFailures
+        - redownloadable
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        downloadId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - movie
+            - tv
+          x-enum-varnames:
+            - DownloadTargetKindMovie
+            - DownloadTargetKindTV
+        itemId:
+          type: string
+          description: The movie or episode item.
+        seriesId:
+          type: string
+          description: The series of a TV episode target.
+        slotId:
+          type: string
+          description: The slot definition.
+        outcome:
+          type: string
+          enum:
+            - pending
+            - imported
+            - not_wanted
+            - rejected
+            - skipped
+            - superseded
+        reason:
+          type: string
+          description: The typed rejection reason of a rejected target.
+        phase:
+          type: string
+          enum:
+            - submitting
+            - submission_unknown
+            - downloading
+            - duplicate_held
+            - extracting
+            - processing
+            - import_blocked
+            - importing
+            - imported
+            - failed
+            - abandoned
+        detail:
+          type: string
+          description: Stable workflow reason code of the Download.
+        releaseTitle:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        failedAt:
+          type: string
+          format: date-time
+        recentFailures:
+          type: integer
+          minimum: 0
+        redownloadable:
+          type: boolean
+          description: Whether redownloadDownloadTarget would accept this target now.
+    DownloadTargetRedownload:
+      type: object
+      required:
+        - queued
+      properties:
+        queued:
+          type: boolean
     DownloadPolicyClock:
       type: object
       required:

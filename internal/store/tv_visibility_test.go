@@ -129,6 +129,8 @@ var tvEnumValueLocations = map[string]bool{
 	// (05-downloads DLD-056, DLD-062).
 	"#/components/schemas/DownloadPolicyScope/properties/mediaKinds/items/enum": true,
 	"#/components/schemas/FileContentPolicy/properties/mediaKind/enum":          true,
+	// Download targets list the live TV episode downloads (DLD-048).
+	"#/components/schemas/DownloadTargetRow/properties/kind/enum": true,
 }
 
 func checkTVOpenAPIValue(t *testing.T, value any, location string) {

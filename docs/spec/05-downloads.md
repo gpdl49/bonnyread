@@ -228,6 +228,8 @@ Any transition not in the table **MUST** be rejected. _Source: design/downloads.
 
 **DLD-048** (MUST) Queue views, history, failure counting, the recurrence guard and redownload **MUST** work per `(item, slot)` target, not per Download. A Download targeting slots A and B appears in the queue of both slots. _Source: design/downloads.md I8, amended by D20._
 
+> **Status (DLD-048):** implemented. `GET /api/v1/download-targets` is the per-target queue (`view=queue`) and history (`view=history`), filtered by `itemId` and `slotId`; each row has the (item, slot)'s failure count in the recurrence window and a `redownloadable` flag. `POST /api/v1/download-targets/{targetId}/redownload` queues a `redownload` intent for one pair behind the recurrence guard. Failure-handler redownloads and the recurrence guard already count per target (DLD-089, DLD-093). The web dashboard shows these per slot. The older per-Download lists (`/api/v1/activity`, `/api/v1/tv/downloads`) remain.
+
 **DLD-049** (MUST) At import, one `ImportRequest` **MUST** carry every pending target of the Download, and the importer **MUST** place the payload into every targeted slot that accepts it, each as its own library file (`06-import.md` IMP-037). Targets are resolved independently: one slot **MAY** import while another rejects. _Source: D20; open-issues B1(a)._
 
 **DLD-050** (MUST) After import, each slot's file **MUST** be upgraded, deleted and unlinked independently. A later upgrade in slot A **MUST NOT** affect slot B's file or the payload's link from slot B. _Source: D20 ("upgrades independently")._
