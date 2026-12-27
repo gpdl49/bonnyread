@@ -270,6 +270,9 @@ func evaluateRelease(id, indexerID string, release acquisition.Release) evaluate
 	if r.Protocol == "" {
 		r.Protocol = string(model.ProtocolUsenet)
 	}
+	if r.Protocol == string(model.ProtocolTorrent) {
+		r.InfoHash = normalInfoHash(release.Attributes["infohash"])
+	}
 	if peers := attributeInt(release.Attributes, "peers"); peers >= 0 && r.Seeders >= 0 {
 		r.Leechers = max(peers-r.Seeders, 0)
 	}

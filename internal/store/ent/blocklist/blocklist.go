@@ -30,6 +30,10 @@ const (
 	FieldItemID = "item_id"
 	// FieldDownloadID holds the string denoting the download_id field in the database.
 	FieldDownloadID = "download_id"
+	// FieldInfoHash holds the string denoting the info_hash field in the database.
+	FieldInfoHash = "info_hash"
+	// FieldTargets holds the string denoting the targets field in the database.
+	FieldTargets = "targets"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldExpiresAt holds the string denoting the expires_at field in the database.
@@ -49,6 +53,8 @@ var Columns = []string{
 	FieldReason,
 	FieldItemID,
 	FieldDownloadID,
+	FieldInfoHash,
+	FieldTargets,
 	FieldCreatedAt,
 	FieldExpiresAt,
 }
@@ -74,6 +80,8 @@ var (
 	SizeBytesValidator func(int64) error
 	// ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
 	ReasonValidator func(string) error
+	// DefaultInfoHash holds the default value on creation for the "info_hash" field.
+	DefaultInfoHash string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -147,6 +155,11 @@ func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 // ByDownloadID orders the results by the download_id field.
 func ByDownloadID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDownloadID, opts...).ToFunc()
+}
+
+// ByInfoHash orders the results by the info_hash field.
+func ByInfoHash(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldInfoHash, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

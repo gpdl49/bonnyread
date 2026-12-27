@@ -30,6 +30,8 @@ type Tx struct {
 	BlackholeState *BlackholeStateClient
 	// Blocklist is the client for interacting with the Blocklist builders.
 	Blocklist *BlocklistClient
+	// BlocklistExpiry is the client for interacting with the BlocklistExpiry builders.
+	BlocklistExpiry *BlocklistExpiryClient
 	// CatalogExtraFile is the client for interacting with the CatalogExtraFile builders.
 	CatalogExtraFile *CatalogExtraFileClient
 	// CatalogFile is the client for interacting with the CatalogFile builders.
@@ -425,6 +427,7 @@ func (tx *Tx) init() {
 	tx.BackupSettings = NewBackupSettingsClient(tx.config)
 	tx.BlackholeState = NewBlackholeStateClient(tx.config)
 	tx.Blocklist = NewBlocklistClient(tx.config)
+	tx.BlocklistExpiry = NewBlocklistExpiryClient(tx.config)
 	tx.CatalogExtraFile = NewCatalogExtraFileClient(tx.config)
 	tx.CatalogFile = NewCatalogFileClient(tx.config)
 	tx.CatalogFileExtra = NewCatalogFileExtraClient(tx.config)

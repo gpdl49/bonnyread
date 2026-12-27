@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklistexpiry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
@@ -216,6 +217,7 @@ func checkColumn(t, c string) error {
 			backupsettings.Table:           backupsettings.ValidColumn,
 			blackholestate.Table:           blackholestate.ValidColumn,
 			blocklist.Table:                blocklist.ValidColumn,
+			blocklistexpiry.Table:          blocklistexpiry.ValidColumn,
 			catalogextrafile.Table:         catalogextrafile.ValidColumn,
 			catalogfile.Table:              catalogfile.ValidColumn,
 			catalogfileextra.Table:         catalogfileextra.ValidColumn,

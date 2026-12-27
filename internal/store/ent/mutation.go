@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklistexpiry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
@@ -174,6 +175,7 @@ const (
 	TypeBackupSettings           = "BackupSettings"
 	TypeBlackholeState           = "BlackholeState"
 	TypeBlocklist                = "Blocklist"
+	TypeBlocklistExpiry          = "BlocklistExpiry"
 	TypeCatalogExtraFile         = "CatalogExtraFile"
 	TypeCatalogFile              = "CatalogFile"
 	TypeCatalogFileExtra         = "CatalogFileExtra"
@@ -7974,6 +7976,9 @@ type BlocklistMutation struct {
 	item_id       *int64
 	additem_id    *int64
 	download_id   *string
+	info_hash     *string
+	targets       *[]model.BlocklistTarget
+	appendtargets []model.BlocklistTarget
 	created_at    *time.Time
 	expires_at    *time.Time
 	clearedFields map[string]struct{}
@@ -8455,6 +8460,107 @@ func (m *BlocklistMutation) ResetDownloadID() {
 	delete(m.clearedFields, blocklist.FieldDownloadID)
 }
 
+// SetInfoHash sets the "info_hash" field.
+func (m *BlocklistMutation) SetInfoHash(s string) {
+	m.info_hash = &s
+}
+
+// InfoHash returns the value of the "info_hash" field in the mutation.
+func (m *BlocklistMutation) InfoHash() (r string, exists bool) {
+	v := m.info_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInfoHash returns the old "info_hash" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldInfoHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInfoHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInfoHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInfoHash: %w", err)
+	}
+	return oldValue.InfoHash, nil
+}
+
+// ResetInfoHash resets all changes to the "info_hash" field.
+func (m *BlocklistMutation) ResetInfoHash() {
+	m.info_hash = nil
+}
+
+// SetTargets sets the "targets" field.
+func (m *BlocklistMutation) SetTargets(mt []model.BlocklistTarget) {
+	m.targets = &mt
+	m.appendtargets = nil
+}
+
+// Targets returns the value of the "targets" field in the mutation.
+func (m *BlocklistMutation) Targets() (r []model.BlocklistTarget, exists bool) {
+	v := m.targets
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargets returns the old "targets" field's value of the Blocklist entity.
+// If the Blocklist object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistMutation) OldTargets(ctx context.Context) (v []model.BlocklistTarget, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargets is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargets requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargets: %w", err)
+	}
+	return oldValue.Targets, nil
+}
+
+// AppendTargets adds mt to the "targets" field.
+func (m *BlocklistMutation) AppendTargets(mt []model.BlocklistTarget) {
+	m.appendtargets = append(m.appendtargets, mt...)
+}
+
+// AppendedTargets returns the list of values that were appended to the "targets" field in this mutation.
+func (m *BlocklistMutation) AppendedTargets() ([]model.BlocklistTarget, bool) {
+	if len(m.appendtargets) == 0 {
+		return nil, false
+	}
+	return m.appendtargets, true
+}
+
+// ClearTargets clears the value of the "targets" field.
+func (m *BlocklistMutation) ClearTargets() {
+	m.targets = nil
+	m.appendtargets = nil
+	m.clearedFields[blocklist.FieldTargets] = struct{}{}
+}
+
+// TargetsCleared returns if the "targets" field was cleared in this mutation.
+func (m *BlocklistMutation) TargetsCleared() bool {
+	_, ok := m.clearedFields[blocklist.FieldTargets]
+	return ok
+}
+
+// ResetTargets resets all changes to the "targets" field.
+func (m *BlocklistMutation) ResetTargets() {
+	m.targets = nil
+	m.appendtargets = nil
+	delete(m.clearedFields, blocklist.FieldTargets)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *BlocklistMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -8574,7 +8680,7 @@ func (m *BlocklistMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BlocklistMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 12)
 	if m.protocol != nil {
 		fields = append(fields, blocklist.FieldProtocol)
 	}
@@ -8598,6 +8704,12 @@ func (m *BlocklistMutation) Fields() []string {
 	}
 	if m.download_id != nil {
 		fields = append(fields, blocklist.FieldDownloadID)
+	}
+	if m.info_hash != nil {
+		fields = append(fields, blocklist.FieldInfoHash)
+	}
+	if m.targets != nil {
+		fields = append(fields, blocklist.FieldTargets)
 	}
 	if m.created_at != nil {
 		fields = append(fields, blocklist.FieldCreatedAt)
@@ -8629,6 +8741,10 @@ func (m *BlocklistMutation) Field(name string) (ent.Value, bool) {
 		return m.ItemID()
 	case blocklist.FieldDownloadID:
 		return m.DownloadID()
+	case blocklist.FieldInfoHash:
+		return m.InfoHash()
+	case blocklist.FieldTargets:
+		return m.Targets()
 	case blocklist.FieldCreatedAt:
 		return m.CreatedAt()
 	case blocklist.FieldExpiresAt:
@@ -8658,6 +8774,10 @@ func (m *BlocklistMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldItemID(ctx)
 	case blocklist.FieldDownloadID:
 		return m.OldDownloadID(ctx)
+	case blocklist.FieldInfoHash:
+		return m.OldInfoHash(ctx)
+	case blocklist.FieldTargets:
+		return m.OldTargets(ctx)
 	case blocklist.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case blocklist.FieldExpiresAt:
@@ -8726,6 +8846,20 @@ func (m *BlocklistMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDownloadID(v)
+		return nil
+	case blocklist.FieldInfoHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInfoHash(v)
+		return nil
+	case blocklist.FieldTargets:
+		v, ok := value.([]model.BlocklistTarget)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargets(v)
 		return nil
 	case blocklist.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -8807,6 +8941,9 @@ func (m *BlocklistMutation) ClearedFields() []string {
 	if m.FieldCleared(blocklist.FieldDownloadID) {
 		fields = append(fields, blocklist.FieldDownloadID)
 	}
+	if m.FieldCleared(blocklist.FieldTargets) {
+		fields = append(fields, blocklist.FieldTargets)
+	}
 	if m.FieldCleared(blocklist.FieldExpiresAt) {
 		fields = append(fields, blocklist.FieldExpiresAt)
 	}
@@ -8832,6 +8969,9 @@ func (m *BlocklistMutation) ClearField(name string) error {
 		return nil
 	case blocklist.FieldDownloadID:
 		m.ClearDownloadID()
+		return nil
+	case blocklist.FieldTargets:
+		m.ClearTargets()
 		return nil
 	case blocklist.FieldExpiresAt:
 		m.ClearExpiresAt()
@@ -8867,6 +9007,12 @@ func (m *BlocklistMutation) ResetField(name string) error {
 		return nil
 	case blocklist.FieldDownloadID:
 		m.ResetDownloadID()
+		return nil
+	case blocklist.FieldInfoHash:
+		m.ResetInfoHash()
+		return nil
+	case blocklist.FieldTargets:
+		m.ResetTargets()
 		return nil
 	case blocklist.FieldCreatedAt:
 		m.ResetCreatedAt()
@@ -8924,6 +9070,451 @@ func (m *BlocklistMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *BlocklistMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Blocklist edge %s", name)
+}
+
+// BlocklistExpiryMutation represents an operation that mutates the BlocklistExpiry nodes in the graph.
+type BlocklistExpiryMutation struct {
+	config
+	op                      Op
+	typ                     string
+	id                      *string
+	expire_after_seconds    *int64
+	addexpire_after_seconds *int64
+	updated_at              *time.Time
+	clearedFields           map[string]struct{}
+	done                    bool
+	oldValue                func(context.Context) (*BlocklistExpiry, error)
+	predicates              []predicate.BlocklistExpiry
+}
+
+var _ ent.Mutation = (*BlocklistExpiryMutation)(nil)
+
+// blocklistexpiryOption allows management of the mutation configuration using functional options.
+type blocklistexpiryOption func(*BlocklistExpiryMutation)
+
+// newBlocklistExpiryMutation creates new mutation for the BlocklistExpiry entity.
+func newBlocklistExpiryMutation(c config, op Op, opts ...blocklistexpiryOption) *BlocklistExpiryMutation {
+	m := &BlocklistExpiryMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeBlocklistExpiry,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withBlocklistExpiryID sets the ID field of the mutation.
+func withBlocklistExpiryID(id string) blocklistexpiryOption {
+	return func(m *BlocklistExpiryMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *BlocklistExpiry
+		)
+		m.oldValue = func(ctx context.Context) (*BlocklistExpiry, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().BlocklistExpiry.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withBlocklistExpiry sets the old BlocklistExpiry of the mutation.
+func withBlocklistExpiry(node *BlocklistExpiry) blocklistexpiryOption {
+	return func(m *BlocklistExpiryMutation) {
+		m.oldValue = func(context.Context) (*BlocklistExpiry, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m BlocklistExpiryMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m BlocklistExpiryMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of BlocklistExpiry entities.
+func (m *BlocklistExpiryMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *BlocklistExpiryMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *BlocklistExpiryMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().BlocklistExpiry.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetExpireAfterSeconds sets the "expire_after_seconds" field.
+func (m *BlocklistExpiryMutation) SetExpireAfterSeconds(i int64) {
+	m.expire_after_seconds = &i
+	m.addexpire_after_seconds = nil
+}
+
+// ExpireAfterSeconds returns the value of the "expire_after_seconds" field in the mutation.
+func (m *BlocklistExpiryMutation) ExpireAfterSeconds() (r int64, exists bool) {
+	v := m.expire_after_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpireAfterSeconds returns the old "expire_after_seconds" field's value of the BlocklistExpiry entity.
+// If the BlocklistExpiry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistExpiryMutation) OldExpireAfterSeconds(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpireAfterSeconds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpireAfterSeconds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpireAfterSeconds: %w", err)
+	}
+	return oldValue.ExpireAfterSeconds, nil
+}
+
+// AddExpireAfterSeconds adds i to the "expire_after_seconds" field.
+func (m *BlocklistExpiryMutation) AddExpireAfterSeconds(i int64) {
+	if m.addexpire_after_seconds != nil {
+		*m.addexpire_after_seconds += i
+	} else {
+		m.addexpire_after_seconds = &i
+	}
+}
+
+// AddedExpireAfterSeconds returns the value that was added to the "expire_after_seconds" field in this mutation.
+func (m *BlocklistExpiryMutation) AddedExpireAfterSeconds() (r int64, exists bool) {
+	v := m.addexpire_after_seconds
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearExpireAfterSeconds clears the value of the "expire_after_seconds" field.
+func (m *BlocklistExpiryMutation) ClearExpireAfterSeconds() {
+	m.expire_after_seconds = nil
+	m.addexpire_after_seconds = nil
+	m.clearedFields[blocklistexpiry.FieldExpireAfterSeconds] = struct{}{}
+}
+
+// ExpireAfterSecondsCleared returns if the "expire_after_seconds" field was cleared in this mutation.
+func (m *BlocklistExpiryMutation) ExpireAfterSecondsCleared() bool {
+	_, ok := m.clearedFields[blocklistexpiry.FieldExpireAfterSeconds]
+	return ok
+}
+
+// ResetExpireAfterSeconds resets all changes to the "expire_after_seconds" field.
+func (m *BlocklistExpiryMutation) ResetExpireAfterSeconds() {
+	m.expire_after_seconds = nil
+	m.addexpire_after_seconds = nil
+	delete(m.clearedFields, blocklistexpiry.FieldExpireAfterSeconds)
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *BlocklistExpiryMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *BlocklistExpiryMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the BlocklistExpiry entity.
+// If the BlocklistExpiry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlocklistExpiryMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *BlocklistExpiryMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the BlocklistExpiryMutation builder.
+func (m *BlocklistExpiryMutation) Where(ps ...predicate.BlocklistExpiry) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the BlocklistExpiryMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *BlocklistExpiryMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.BlocklistExpiry, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *BlocklistExpiryMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *BlocklistExpiryMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (BlocklistExpiry).
+func (m *BlocklistExpiryMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *BlocklistExpiryMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.expire_after_seconds != nil {
+		fields = append(fields, blocklistexpiry.FieldExpireAfterSeconds)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, blocklistexpiry.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *BlocklistExpiryMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case blocklistexpiry.FieldExpireAfterSeconds:
+		return m.ExpireAfterSeconds()
+	case blocklistexpiry.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *BlocklistExpiryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case blocklistexpiry.FieldExpireAfterSeconds:
+		return m.OldExpireAfterSeconds(ctx)
+	case blocklistexpiry.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown BlocklistExpiry field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlocklistExpiryMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case blocklistexpiry.FieldExpireAfterSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpireAfterSeconds(v)
+		return nil
+	case blocklistexpiry.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BlocklistExpiry field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *BlocklistExpiryMutation) AddedFields() []string {
+	var fields []string
+	if m.addexpire_after_seconds != nil {
+		fields = append(fields, blocklistexpiry.FieldExpireAfterSeconds)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *BlocklistExpiryMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case blocklistexpiry.FieldExpireAfterSeconds:
+		return m.AddedExpireAfterSeconds()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *BlocklistExpiryMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case blocklistexpiry.FieldExpireAfterSeconds:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpireAfterSeconds(v)
+		return nil
+	}
+	return fmt.Errorf("unknown BlocklistExpiry numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *BlocklistExpiryMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(blocklistexpiry.FieldExpireAfterSeconds) {
+		fields = append(fields, blocklistexpiry.FieldExpireAfterSeconds)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *BlocklistExpiryMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *BlocklistExpiryMutation) ClearField(name string) error {
+	switch name {
+	case blocklistexpiry.FieldExpireAfterSeconds:
+		m.ClearExpireAfterSeconds()
+		return nil
+	}
+	return fmt.Errorf("unknown BlocklistExpiry nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *BlocklistExpiryMutation) ResetField(name string) error {
+	switch name {
+	case blocklistexpiry.FieldExpireAfterSeconds:
+		m.ResetExpireAfterSeconds()
+		return nil
+	case blocklistexpiry.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown BlocklistExpiry field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *BlocklistExpiryMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *BlocklistExpiryMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *BlocklistExpiryMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *BlocklistExpiryMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *BlocklistExpiryMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *BlocklistExpiryMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *BlocklistExpiryMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown BlocklistExpiry unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *BlocklistExpiryMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown BlocklistExpiry edge %s", name)
 }
 
 // CatalogExtraFileMutation represents an operation that mutates the CatalogExtraFile nodes in the graph.

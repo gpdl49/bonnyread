@@ -526,6 +526,18 @@ export class Profiles {
     });
   }
 
+  /** Sets (a time) or clears (null, permanent) an entry's expiry (DLD-091). */
+  async setBlocklistExpiry(entry: Schema['BlocklistEntry'], expiresAt: string | null) {
+    await this.run(`expiry:${entry.id}`, async () => {
+      await this.call(
+        this.api.PATCH('/api/v1/blocklist/{entryId}', { params: { path: { entryId: entry.id } }, body: { expiresAt } }),
+      );
+      this.notice = expiresAt
+        ? `${quoted(entry.title)} stays blocklisted until ${new Date(expiresAt).toLocaleString()}.`
+        : `${quoted(entry.title)} is now blocklisted permanently.`;
+    });
+  }
+
   /** A save: 409, 412 and 422 problems belong to the editor, other failures to the page. */
   private async save(kind: 'profile' | 'format', work: () => Promise<void>, show: (message: string) => void) {
     await this.run(`save-${kind}`, work, (message, error) => {

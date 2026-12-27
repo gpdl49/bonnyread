@@ -98,6 +98,9 @@ func (_u *BlocklistUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(blocklist.FieldDownloadID, field.TypeString)
 	}
+	if _u.mutation.TargetsCleared() {
+		_spec.ClearField(blocklist.FieldTargets, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(blocklist.FieldExpiresAt, field.TypeTime, value)
 	}
@@ -223,6 +226,9 @@ func (_u *BlocklistUpdateOne) sqlSave(ctx context.Context) (_node *Blocklist, er
 	}
 	if _u.mutation.DownloadIDCleared() {
 		_spec.ClearField(blocklist.FieldDownloadID, field.TypeString)
+	}
+	if _u.mutation.TargetsCleared() {
+		_spec.ClearField(blocklist.FieldTargets, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(blocklist.FieldExpiresAt, field.TypeTime, value)

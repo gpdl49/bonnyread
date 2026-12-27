@@ -89,6 +89,11 @@ func DownloadID(v string) predicate.Blocklist {
 	return predicate.Blocklist(sql.FieldEQ(FieldDownloadID, v))
 }
 
+// InfoHash applies equality check predicate on the "info_hash" field. It's identical to InfoHashEQ.
+func InfoHash(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldEQ(FieldInfoHash, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.Blocklist {
 	return predicate.Blocklist(sql.FieldEQ(FieldCreatedAt, v))
@@ -552,6 +557,81 @@ func DownloadIDEqualFold(v string) predicate.Blocklist {
 // DownloadIDContainsFold applies the ContainsFold predicate on the "download_id" field.
 func DownloadIDContainsFold(v string) predicate.Blocklist {
 	return predicate.Blocklist(sql.FieldContainsFold(FieldDownloadID, v))
+}
+
+// InfoHashEQ applies the EQ predicate on the "info_hash" field.
+func InfoHashEQ(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldEQ(FieldInfoHash, v))
+}
+
+// InfoHashNEQ applies the NEQ predicate on the "info_hash" field.
+func InfoHashNEQ(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldNEQ(FieldInfoHash, v))
+}
+
+// InfoHashIn applies the In predicate on the "info_hash" field.
+func InfoHashIn(vs ...string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldIn(FieldInfoHash, vs...))
+}
+
+// InfoHashNotIn applies the NotIn predicate on the "info_hash" field.
+func InfoHashNotIn(vs ...string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldNotIn(FieldInfoHash, vs...))
+}
+
+// InfoHashGT applies the GT predicate on the "info_hash" field.
+func InfoHashGT(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldGT(FieldInfoHash, v))
+}
+
+// InfoHashGTE applies the GTE predicate on the "info_hash" field.
+func InfoHashGTE(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldGTE(FieldInfoHash, v))
+}
+
+// InfoHashLT applies the LT predicate on the "info_hash" field.
+func InfoHashLT(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldLT(FieldInfoHash, v))
+}
+
+// InfoHashLTE applies the LTE predicate on the "info_hash" field.
+func InfoHashLTE(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldLTE(FieldInfoHash, v))
+}
+
+// InfoHashContains applies the Contains predicate on the "info_hash" field.
+func InfoHashContains(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldContains(FieldInfoHash, v))
+}
+
+// InfoHashHasPrefix applies the HasPrefix predicate on the "info_hash" field.
+func InfoHashHasPrefix(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldHasPrefix(FieldInfoHash, v))
+}
+
+// InfoHashHasSuffix applies the HasSuffix predicate on the "info_hash" field.
+func InfoHashHasSuffix(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldHasSuffix(FieldInfoHash, v))
+}
+
+// InfoHashEqualFold applies the EqualFold predicate on the "info_hash" field.
+func InfoHashEqualFold(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldEqualFold(FieldInfoHash, v))
+}
+
+// InfoHashContainsFold applies the ContainsFold predicate on the "info_hash" field.
+func InfoHashContainsFold(v string) predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldContainsFold(FieldInfoHash, v))
+}
+
+// TargetsIsNil applies the IsNil predicate on the "targets" field.
+func TargetsIsNil() predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldIsNull(FieldTargets))
+}
+
+// TargetsNotNil applies the NotNil predicate on the "targets" field.
+func TargetsNotNil() predicate.Blocklist {
+	return predicate.Blocklist(sql.FieldNotNull(FieldTargets))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

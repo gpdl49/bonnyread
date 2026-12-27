@@ -7,6 +7,10 @@
   function time(value?: string) {
     return value ? new Date(value).toLocaleString() : '—';
   }
+
+  function inThirtyDays() {
+    return new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+  }
 </script>
 
 <section id="blocklist" class="panel" aria-labelledby="blocklist-title">
@@ -30,9 +34,19 @@
               <dt>Reason</dt><dd><code>{entry.reason}</code></dd>
               <dt>Added</dt><dd>{time(entry.createdAt)}</dd>
               <dt>Expires</dt><dd>{entry.expiresAt ? time(entry.expiresAt) : 'Permanent'}</dd>
+              {#if entry.infoHash}<dt>Info hash</dt><dd><code>{entry.infoHash}</code></dd>{/if}
             </dl>
           </div>
           {#if allowed('activity:delete')}
+            {#if entry.expiresAt}
+              <button class="button secondary" type="button" disabled={busy} onclick={() => profiles.setBlocklistExpiry(entry, null)}>
+                Make permanent<span class="visually-hidden"> {entry.title}</span>
+              </button>
+            {:else}
+              <button class="button secondary" type="button" disabled={busy} onclick={() => profiles.setBlocklistExpiry(entry, inThirtyDays())}>
+                Expire in 30 days<span class="visually-hidden"> {entry.title}</span>
+              </button>
+            {/if}
             <button class="button secondary" type="button" disabled={busy} onclick={() => profiles.removeBlocklisted(entry)}>
               Remove<span class="visually-hidden"> {entry.title}</span>
             </button>

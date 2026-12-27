@@ -305,6 +305,9 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.Download
 			if err := work.app.tvGrabEnded(ctx, tx, updated); err != nil {
 				return err
 			}
+			if err := work.app.tvRedownload(ctx, tx, updated, work.job.Args.Requester); err != nil {
+				return err
+			}
 		}
 	}
 	if action == "" {
@@ -339,6 +342,20 @@ func (app *App) tvGrabEnded(ctx context.Context, tx *store.Tx, after *ent.Downlo
 		}
 	}
 	return app.resolveDownloadHolds(ctx, tx, after.ID)
+}
+
+// tvRedownload requests a redownload of the targets of a TV Download that
+// failed for a reason other than a policy's (DLD-089 step 4); a policy fail
+// follows its own search parameter. Interactive grabs do not redownload, and
+// a configuration gap is not the release's fault.
+func (app *App) tvRedownload(ctx context.Context, tx *store.Tx, after *ent.Download, requester string) error {
+	if after.Phase != download.PhaseFailed || requester != "" || slices.Contains(tvConfigurationFailures, after.Detail) {
+		return nil
+	}
+	if _, fromPolicy, err := policyFailOptions(ctx, tx, after.ID, after.Detail); err != nil || fromPolicy {
+		return err
+	}
+	return app.requestTargetRedownloads(ctx, tx, after.ID, time.Now().UTC())
 }
 
 // tvConfigurationFailures are failure details that say nothing about the
