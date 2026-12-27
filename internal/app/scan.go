@@ -852,6 +852,18 @@ func applyExtras(ctx context.Context, tx *store.Tx, rootID string, tv bool, resu
 	affected map[int64]bool, byID map[int]libraryscan.Known) error {
 	client := tx.Catalog
 	for _, extra := range result.ExtrasRemove {
+		row, err := client.CatalogFileExtra.Get(ctx, int64(extra.ID))
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		// The notice reads the owner's links, so it comes before the delete
+		// (IMP-095 extra.deleted).
+		if err := notifyExtra(ctx, tx, contract.ExtraDeleted, "library_scan", row, rootID); err != nil {
+			return err
+		}
 		n, err := client.CatalogFileExtra.Delete().Where(catalogfileextra.IDEQ(int64(extra.ID))).Exec(ctx)
 		if err != nil {
 			return err

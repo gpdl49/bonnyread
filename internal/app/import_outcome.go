@@ -108,6 +108,18 @@ func (work attempt) finishNotWanted(ctx context.Context, tx *store.Tx, row *ent.
 	if err := settleTargets(ctx, tx, row.ID, l); err != nil {
 		return nil, err
 	}
+	code := l.Code
+	for _, t := range l.Targets {
+		if code == "" && t.Reason != "" {
+			code = t.Reason
+		}
+	}
+	if err := notifyImportRejected(ctx, tx, updated, work.job.Args.Requester, code, l.Next); err != nil {
+		return nil, err
+	}
+	if err := notifyImportCompleted(ctx, tx, updated, work.job.Args.Requester, importStatusNotAnUpgrade); err != nil {
+		return nil, err
+	}
 	if updated.TorrentTarget != "" {
 		if err := work.startSeeding(ctx, tx, updated); err != nil {
 			return nil, err

@@ -20395,6 +20395,11 @@ components:
             - request.approved
             - request.declined
             - request.withdrawn
+            - import.completed
+            - import.rejected
+            - file.renamed
+            - extra.written
+            - extra.deleted
           x-enum-varnames:
             - NotificationEventGrabbed
             - NotificationEventDownloadFailed
@@ -20425,6 +20430,11 @@ components:
             - NotificationEventRequestApproved
             - NotificationEventRequestDeclined
             - NotificationEventRequestWithdrawn
+            - NotificationEventImportCompleted
+            - NotificationEventImportRejected
+            - NotificationEventFileRenamed
+            - NotificationEventExtraWritten
+            - NotificationEventExtraDeleted
         version:
           type: string
           const: bonnyread.event/1
@@ -20508,6 +20518,10 @@ components:
             - $ref: '#/components/schemas/NotificationProfileData'
             - $ref: '#/components/schemas/NotificationFileUpgradedData'
             - $ref: '#/components/schemas/NotificationFileDeletedData'
+            - $ref: '#/components/schemas/NotificationImportCompletedData'
+            - $ref: '#/components/schemas/NotificationImportRejectedData'
+            - $ref: '#/components/schemas/NotificationFileRenamedData'
+            - $ref: '#/components/schemas/NotificationExtraData'
             - $ref: '#/components/schemas/NotificationIRCData'
             - $ref: '#/components/schemas/NotificationProcessingData'
             - $ref: '#/components/schemas/NotificationSubtitleData'
@@ -20845,6 +20859,138 @@ components:
         slot:
           type: string
         itemId:
+          type: string
+    NotificationImportCompletedData:
+      type: object
+      description: Data of import.completed (06-import.md IMP-095), sent when an import ends imported, not an upgrade, or failed.
+      required:
+        - downloadId
+        - status
+        - targets
+      properties:
+        downloadId:
+          type: string
+        releaseTitle:
+          type: string
+        status:
+          type: string
+          description: imported, not_an_upgrade or failed. Receivers must tolerate other values.
+        targets:
+          type: array
+          items:
+            type: object
+            required:
+              - itemId
+              - slot
+              - result
+            properties:
+              itemId:
+                type: string
+              slot:
+                type: string
+              result:
+                type: string
+                description: imported, not_wanted, rejected, skipped, superseded or pending.
+              reason:
+                type: string
+                description: Rejection code when rejected.
+              mediaFileId:
+                type: string
+              transferMethod:
+                type: string
+    NotificationImportRejectedData:
+      type: object
+      description: Data of import.rejected (06-import.md IMP-095), sent when the reason policy acts on an import refusal; a transient retry is not reported until it gives up.
+      required:
+        - downloadId
+        - next
+        - rejections
+        - targets
+      properties:
+        downloadId:
+          type: string
+        releaseTitle:
+          type: string
+        next:
+          type: string
+          description: fail, imported or blocked. Receivers must tolerate other values.
+        rejections:
+          type: array
+          items:
+            type: object
+            required:
+              - code
+              - class
+              - scope
+            properties:
+              code:
+                type: string
+              class:
+                type: string
+              scope:
+                type: string
+        targets:
+          type: array
+          items:
+            type: object
+            required:
+              - itemId
+              - slot
+            properties:
+              itemId:
+                type: string
+              slot:
+                type: string
+    NotificationFileRenamedData:
+      type: object
+      description: Data of file.renamed (06-import.md IMP-095).
+      required:
+        - file
+        - from
+        - to
+      properties:
+        file:
+          $ref: '#/components/schemas/NotificationFile'
+        from:
+          type: string
+          description: Old path relative to the root folder.
+        to:
+          type: string
+          description: New path relative to the root folder.
+        extrasMoved:
+          type: integer
+        itemId:
+          type: string
+        slot:
+          type: string
+    NotificationExtraData:
+      type: object
+      description: Data of extra.written and extra.deleted (06-import.md IMP-095).
+      required:
+        - extra
+        - fileId
+      properties:
+        extra:
+          type: object
+          required:
+            - id
+            - rootId
+            - path
+            - kind
+          properties:
+            id:
+              type: string
+            rootId:
+              type: string
+            path:
+              type: string
+            kind:
+              type: string
+        fileId:
+          type: string
+        itemId:
+          type: string
+        slot:
           type: string
     NotificationIRCData:
       type: object

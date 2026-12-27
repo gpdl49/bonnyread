@@ -20,7 +20,13 @@ const (
 	FileImported      = "file.imported"
 	FileUpgraded      = "file.upgraded"
 	FileDeleted       = "file.deleted"
-	ExtractionFailed  = "download.extraction_failed"
+	// The import outcome and library file events of 06-import.md IMP-095.
+	ImportCompleted  = "import.completed"
+	ImportRejected   = "import.rejected"
+	FileRenamed      = "file.renamed"
+	ExtraWritten     = "extra.written"
+	ExtraDeleted     = "extra.deleted"
+	ExtractionFailed = "download.extraction_failed"
 	// ProcessingRequested and ProcessingTimedOut are the external processing
 	// hold events (05-downloads DLD-078, DLD-080, DLD-122).
 	ProcessingRequested = "download.processing_requested"
@@ -77,6 +83,11 @@ var Types = []EventType{
 	{DownloadImported, "A download was imported.", "NotificationDownloadData", "activity:read", false},
 	{FileUpgraded, "A media file replaced the files it upgraded.", "NotificationFileUpgradedData", "library:read", false},
 	{FileDeleted, "A media file was removed from the library.", "NotificationFileDeletedData", "library:read", false},
+	{ImportCompleted, "An import finished: imported, not an upgrade, or failed.", "NotificationImportCompletedData", "activity:read", false},
+	{ImportRejected, "An import was refused.", "NotificationImportRejectedData", "activity:read", false},
+	{FileRenamed, "A media file was renamed or moved in its root folder.", "NotificationFileRenamedData", "library:read", false},
+	{ExtraWritten, "Bonnyread wrote a sidecar file next to a media file.", "NotificationExtraData", "library:read", false},
+	{ExtraDeleted, "A sidecar file of a media file was removed.", "NotificationExtraData", "library:read", false},
 	{ExtractionFailed, "Extracting a completed download failed.", "NotificationDownloadData", "activity:read", false},
 	{ProcessingRequested, "A completed download is held for an external processing tool.", "NotificationProcessingData", "activity:read", false},
 	{ProcessingTimedOut, "An external processing hold passed its deadline.", "NotificationProcessingData", "activity:read", false},

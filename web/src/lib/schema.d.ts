@@ -9953,7 +9953,7 @@ export interface components {
         };
         NotificationEventType: {
             /** @enum {string} */
-            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "download.attention" | "download.processing_requested" | "download.processing_timed_out" | "request.fulfilment_failed" | "issue.created" | "issue.commented" | "issue.resolved" | "issue.reopened" | "request.created" | "request.approved" | "request.declined" | "request.withdrawn";
+            id: "download.grabbed" | "download.failed" | "download.manual_interaction_required" | "file.imported" | "download.imported" | "health.failed" | "health.restored" | "job.failed" | "plugin.disabled" | "profile.update_blocked" | "profile.publish_failed" | "profile.conflict_pending" | "file.upgraded" | "file.deleted" | "download.extraction_failed" | "irc.disconnected" | "subtitle.downloaded" | "download.attention" | "download.processing_requested" | "download.processing_timed_out" | "request.fulfilment_failed" | "issue.created" | "issue.commented" | "issue.resolved" | "issue.reopened" | "request.created" | "request.approved" | "request.declined" | "request.withdrawn" | "import.completed" | "import.rejected" | "file.renamed" | "extra.written" | "extra.deleted";
             /** @constant */
             version: "bonnyread.event/1";
             description: string;
@@ -9984,7 +9984,7 @@ export interface components {
                 id: string;
                 slot?: string;
             };
-            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationFileUpgradedData"] | components["schemas"]["NotificationFileDeletedData"] | components["schemas"]["NotificationIRCData"] | components["schemas"]["NotificationProcessingData"] | components["schemas"]["NotificationSubtitleData"] | components["schemas"]["NotificationTestData"];
+            data: components["schemas"]["NotificationDownloadData"] | components["schemas"]["NotificationImportData"] | components["schemas"]["NotificationHealthData"] | components["schemas"]["NotificationJobData"] | components["schemas"]["NotificationPluginData"] | components["schemas"]["NotificationProfileData"] | components["schemas"]["NotificationFileUpgradedData"] | components["schemas"]["NotificationFileDeletedData"] | components["schemas"]["NotificationImportCompletedData"] | components["schemas"]["NotificationImportRejectedData"] | components["schemas"]["NotificationFileRenamedData"] | components["schemas"]["NotificationExtraData"] | components["schemas"]["NotificationIRCData"] | components["schemas"]["NotificationProcessingData"] | components["schemas"]["NotificationSubtitleData"] | components["schemas"]["NotificationTestData"];
         };
         NotificationDownloadData: {
             /** Format: uuid */
@@ -10125,6 +10125,62 @@ export interface components {
             reason: "upgrade" | "missing_from_disk" | "user_delete" | "manual_override" | "item_deleted" | "slot_removed";
             slot?: string;
             itemId?: string;
+        };
+        /** @description Data of import.completed (06-import.md IMP-095), sent when an import ends imported, not an upgrade, or failed. */
+        NotificationImportCompletedData: {
+            downloadId: string;
+            releaseTitle?: string;
+            /** @description imported, not_an_upgrade or failed. Receivers must tolerate other values. */
+            status: string;
+            targets: {
+                itemId: string;
+                slot: string;
+                /** @description imported, not_wanted, rejected, skipped, superseded or pending. */
+                result: string;
+                /** @description Rejection code when rejected. */
+                reason?: string;
+                mediaFileId?: string;
+                transferMethod?: string;
+            }[];
+        };
+        /** @description Data of import.rejected (06-import.md IMP-095), sent when the reason policy acts on an import refusal; a transient retry is not reported until it gives up. */
+        NotificationImportRejectedData: {
+            downloadId: string;
+            releaseTitle?: string;
+            /** @description fail, imported or blocked. Receivers must tolerate other values. */
+            next: string;
+            rejections: {
+                code: string;
+                class: string;
+                scope: string;
+            }[];
+            targets: {
+                itemId: string;
+                slot: string;
+            }[];
+        };
+        /** @description Data of file.renamed (06-import.md IMP-095). */
+        NotificationFileRenamedData: {
+            file: components["schemas"]["NotificationFile"];
+            /** @description Old path relative to the root folder. */
+            from: string;
+            /** @description New path relative to the root folder. */
+            to: string;
+            extrasMoved?: number;
+            itemId?: string;
+            slot?: string;
+        };
+        /** @description Data of extra.written and extra.deleted (06-import.md IMP-095). */
+        NotificationExtraData: {
+            extra: {
+                id: string;
+                rootId: string;
+                path: string;
+                kind: string;
+            };
+            fileId: string;
+            itemId?: string;
+            slot?: string;
         };
         /** @description Data of irc.disconnected (ACQ-139). It never carries server error text. */
         NotificationIRCData: {

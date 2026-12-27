@@ -532,6 +532,20 @@ Implementation (IMP-093, IMP-094): `internal/jobkey` implements PLT-033 concurre
 
 _Source: design/import.md §3.9._
 
+_Implementation note (IMP-095):_ the notification contract (`internal/notify/contract`) now carries `import.completed` and `import.rejected` (audience `activity:read`) plus `file.renamed`, `extra.written` and `extra.deleted` (audience `library:read`), each with a JSON Schema, a default template and an OpenAPI schema. Emission sites:
+- `import.completed` is emitted from the Record transaction of movie and TV episode imports (status `imported`), from the not-wanted settlement (`not_an_upgrade`), and when an import fails (`failed`).
+- `import.rejected` is emitted when an import is refused (blocked, failed or not wanted). It carries the rejection code, the reason-policy class and the next state.
+- `file.renamed` is emitted per file by rename apply.
+- `extra.written` is emitted by the metadata writers when an extra is created or its content changes.
+- `extra.deleted` is emitted only by the library scan when it removes extras.
+
+`file.moved`, `file.retagged`, `recycle.purged`, `library.scan_completed` and `library.unmapped_found` are not emitted yet. The `import.rejected` payload carries the target subject, not the candidate list. Metrics in `internal/metrics/series`:
+- `bonnyread_import_outcomes_total{kind,status}`
+- `bonnyread_import_rejections_total{code,next}`
+- `bonnyread_import_retired_files_total{destination}`
+
+They are counted when the event is staged, so a rolled-back transaction can over-count.
+
 ## Data model
 
 `MediaFile`, `FileLink`, `RootFolder`, `TitleSlot`, `ItemSlot`, `SlotDefinition` and `Subtitle` are owned by `02-domain-model.md`. Import relies on these fields of theirs:

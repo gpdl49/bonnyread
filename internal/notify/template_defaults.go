@@ -67,6 +67,35 @@ var defaultTemplates = map[string]contract.Template{
 		Text:    "A media file was removed from the library.\n\nFile: {{data.file.path}}\nRoot folder: {{data.file.rootId}}\nReason: {{data.reason}}\n" + textFooter,
 		HTML:    htmlPage("Media file removed", `<p><strong>{{data.file.path}}</strong> in root folder {{data.file.rootId}} was removed from the library (<code>{{data.reason}}</code>).</p>`),
 	},
+	contract.ImportCompleted: {
+		Subject: "Import {{data.status}}: {{data.releaseTitle}}",
+		Text:    "An import finished: {{data.status}}.\n\nRelease: {{data.releaseTitle}}\n{{#data.targets}}Item {{itemId}}, slot {{slot}}: {{result}} {{reason}}\n{{/data.targets}}Download: {{data.downloadId}}\n" + textFooter,
+		HTML: htmlPage("Import finished", `<p><strong>{{data.releaseTitle}}</strong>: {{data.status}}</p>
+<ul>{{#data.targets}}<li>Item {{itemId}}, slot {{slot}}: {{result}} {{reason}}</li>{{/data.targets}}</ul>
+<p>Download {{data.downloadId}}</p>`),
+	},
+	contract.ImportRejected: {
+		Subject: "Import refused: {{data.releaseTitle}}",
+		Text:    "An import was refused ({{data.next}}).\n\nRelease: {{data.releaseTitle}}\n{{#data.rejections}}Reason: {{code}} ({{class}})\n{{/data.rejections}}Download: {{data.downloadId}}\n" + textFooter,
+		HTML: htmlPage("Import refused", `<p><strong>{{data.releaseTitle}}</strong> was refused ({{data.next}}).</p>
+<ul>{{#data.rejections}}<li><code>{{code}}</code> ({{class}})</li>{{/data.rejections}}</ul>
+<p>Download {{data.downloadId}}</p>`),
+	},
+	contract.FileRenamed: {
+		Subject: "Renamed: {{data.to}}",
+		Text:    "A media file was renamed.\n\nFrom: {{data.from}}\nTo: {{data.to}}\nRoot folder: {{data.file.rootId}}\n" + textFooter,
+		HTML:    htmlPage("Media file renamed", `<p><code>{{data.from}}</code> → <strong>{{data.to}}</strong> in root folder {{data.file.rootId}}.</p>`),
+	},
+	contract.ExtraWritten: {
+		Subject: "Sidecar written: {{data.extra.path}}",
+		Text:    "Bonnyread wrote a sidecar file.\n\nFile: {{data.extra.path}}\nKind: {{data.extra.kind}}\nRoot folder: {{data.extra.rootId}}\n" + textFooter,
+		HTML:    htmlPage("Sidecar written", `<p><strong>{{data.extra.path}}</strong> ({{data.extra.kind}}) in root folder {{data.extra.rootId}}.</p>`),
+	},
+	contract.ExtraDeleted: {
+		Subject: "Sidecar removed: {{data.extra.path}}",
+		Text:    "A sidecar file was removed.\n\nFile: {{data.extra.path}}\nKind: {{data.extra.kind}}\nRoot folder: {{data.extra.rootId}}\n" + textFooter,
+		HTML:    htmlPage("Sidecar removed", `<p><strong>{{data.extra.path}}</strong> ({{data.extra.kind}}) in root folder {{data.extra.rootId}} was removed.</p>`),
+	},
 	contract.ExtractionFailed: {
 		Subject: "Extraction failed: {{data.releaseTitle}}",
 		Text:    "Extracting a completed download failed. Open Bonnyread for the reason.\n\n" + downloadText + textFooter,
@@ -216,6 +245,20 @@ func SyntheticEvent(eventType string, instance contract.Instance, now time.Time)
 		download["file"] = map[string]any{"id": "7", "rootId": "movies", "path": "Synthetic Movie (2024)/Synthetic Movie (2024).mkv", "sizeBytes": 4294967296}
 		download["source"], download["sourcePath"], download["transferMethod"] = "download", "/downloads/Synthetic.Movie.2024.1080p.WEB-DL-GROUP", "copy"
 		data = download
+	case contract.ImportCompleted:
+		data = map[string]any{"downloadId": download["downloadId"], "releaseTitle": download["releaseTitle"], "status": "imported",
+			"targets": []map[string]string{{"itemId": "42", "slot": "1080p", "result": "imported", "mediaFileId": "7", "transferMethod": "hardlink"}}}
+	case contract.ImportRejected:
+		data = map[string]any{"downloadId": download["downloadId"], "releaseTitle": download["releaseTitle"], "next": "imported",
+			"rejections": []map[string]string{{"code": "NotQualityUpgrade", "class": "not_wanted", "scope": "placement"}},
+			"targets":    download["targets"]}
+	case contract.FileRenamed:
+		data = map[string]any{"file": map[string]any{"id": "7", "rootId": "movies", "path": "Synthetic Movie (2024)/Synthetic Movie (2024) 1080p.mkv", "sizeBytes": 4294967296},
+			"from": "Synthetic Movie (2024)/Synthetic Movie (2024).mkv", "to": "Synthetic Movie (2024)/Synthetic Movie (2024) 1080p.mkv",
+			"extrasMoved": 1, "itemId": "42", "slot": "1080p"}
+	case contract.ExtraWritten, contract.ExtraDeleted:
+		data = map[string]any{"extra": map[string]any{"id": "3", "rootId": "movies", "path": "Synthetic Movie (2024)/Synthetic Movie (2024).nfo", "kind": "nfo"},
+			"fileId": "7", "itemId": "42", "slot": "1080p"}
 	case contract.HealthFailed, contract.HealthRestored:
 		source.Actor = contract.Actor{Type: "system", ID: "disk"}
 		source.Subject = contract.Subject{Kind: "health_issue", ID: "1"}

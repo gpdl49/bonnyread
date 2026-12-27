@@ -137,6 +137,32 @@ var dataSchemas = map[string]*node{
 		f("reason", str("upgrade, missing_from_disk, user_delete, manual_override, item_deleted or slot_removed.")),
 		f("slot", str("Slot name, when known.")), f("itemId", str("Item ID, when known.")),
 	),
+	contract.ImportCompleted: obj("Import outcome data.",
+		f("downloadId", str("Download ID.")), f("releaseTitle", str("Release title as grabbed.")),
+		f("status", str("imported, not_an_upgrade or failed.")),
+		f("targets", list("Per-target results.", obj("A target result.",
+			f("itemId", str("Item ID.")), f("slot", str("Slot name.")),
+			f("result", str("imported, not_wanted, rejected, skipped, superseded or pending.")),
+			f("reason", str("Rejection code, when rejected.")), f("mediaFileId", str("Media file ID, when imported.")),
+			f("transferMethod", str("How the file was placed, when imported."))))),
+	),
+	contract.ImportRejected: obj("Import refusal data.",
+		f("downloadId", str("Download ID.")), f("releaseTitle", str("Release title as grabbed.")),
+		f("next", str("What the reason policy did: fail, imported, blocked or retry.")),
+		f("rejections", list("The rejections.", obj("A rejection.",
+			f("code", str("Rejection code (06-import.md IMP-030).")), f("class", str("Reason class (05-downloads.md DLD-084).")),
+			f("scope", str("request, unit, file or placement."))))),
+		f("targets", list("Items and slots the download feeds.", obj("A target.",
+			f("itemId", str("Item ID.")), f("slot", str("Slot name."))))),
+	),
+	contract.FileRenamed: obj("Rename data.",
+		f("file", fileSchema("The renamed media file, at its new path.")),
+		f("from", str("Old path relative to the root folder.")), f("to", str("New path relative to the root folder.")),
+		f("extrasMoved", num("Sidecar files moved with it.")),
+		f("itemId", str("Item ID, when known.")), f("slot", str("Slot name, when known.")),
+	),
+	contract.ExtraWritten:        extraSchema(),
+	contract.ExtraDeleted:        extraSchema(),
 	contract.ExtractionFailed:    obj("Download data.", downloadFields()...),
 	contract.ProcessingRequested: processingSchema(),
 	contract.ProcessingTimedOut:  processingSchema(),
@@ -184,6 +210,16 @@ func processingSchema() *node {
 			f("path", str("Path relative to the working directory.")), f("size", num("Size in bytes.")),
 			f("class", str("File class."))))),
 	)...)
+}
+
+func extraSchema() *node {
+	return obj("Sidecar data.",
+		f("extra", obj("The sidecar file.",
+			f("id", str("Extra file ID.")), f("rootId", str("Root folder ID.")),
+			f("path", str("Path relative to the root folder.")), f("kind", str("Sidecar kind, for example nfo or subtitle.")))),
+		f("fileId", str("ID of the media file it belongs to.")),
+		f("itemId", str("Item ID, when known.")), f("slot", str("Slot name, when known.")),
+	)
 }
 
 func fileSchema(description string) *node {

@@ -128,7 +128,7 @@ func TestTemplateValidationErrors(t *testing.T) {
 			[]string{"subject:required", "text:required"}},
 		{"too large", contract.Template{EventType: contract.Grabbed, Subject: "x", Text: strings.Repeat("a", maxTextBytes+1)},
 			[]string{"text:too_large"}},
-		{"unknown event type", contract.Template{EventType: "file.renamed", Subject: "x", Text: "x"},
+		{"unknown event type", contract.Template{EventType: "file.retagged", Subject: "x", Text: "x"},
 			[]string{"eventType:unknown_event_type"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -189,6 +189,7 @@ func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlan
 		}
 		done = append(done, renameMove{from, to})
 		stops = append(stops, renameMove{from, stop})
+		moved := 0
 		for _, extra := range extras {
 			target := extraDestination(extra.Path, from, to)
 			if target == extra.Path {
@@ -214,6 +215,10 @@ func (app *App) applyRename(ctx context.Context, root *os.Root, entry renamePlan
 				return err
 			}
 			extrasMoved++
+			moved++
+		}
+		if err := notifyFileRenamed(ctx, tx, file, from, to, moved); err != nil {
+			return err
 		}
 		id := strconv.Itoa(entry.MediaFileId)
 		event := gen.LibraryEvent{Type: gen.FileMovedEvent, RootId: rootID, MediaFileId: &id, From: &from, To: &to}

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,12 +38,23 @@ func wantTVNotifications(t *testing.T, app *App, nzbURL string, kinds ...string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := app.store.Catalog.Event.Query().Where(event.TopicEQ("notifications")).Count(t.Context())
-	if err != nil || saved != len(kinds) || len(jobs.Jobs) != len(kinds) {
-		t.Fatalf("notification events = %d (%v), route jobs = %d, want %v", saved, err, len(jobs.Jobs), kinds)
+	// The import outcome events (IMP-095) have their own tests; these
+	// checks are about the download and file notifications.
+	imports := []string{contract.ImportCompleted, contract.ImportRejected}
+	saved, err := app.store.Catalog.Event.Query().Where(event.TopicEQ("notifications"), event.TypeNotIn(imports...)).Count(t.Context())
+	routed := jobs.Jobs[:0:0]
+	for _, job := range jobs.Jobs {
+		var route tvNotificationRoute
+		if json.Unmarshal(job.EncodedArgs, &route) == nil && slices.Contains(imports, route.Event.Type) {
+			continue
+		}
+		routed = append(routed, job)
+	}
+	if err != nil || saved != len(kinds) || len(routed) != len(kinds) {
+		t.Fatalf("notification events = %d (%v), route jobs = %d, want %v", saved, err, len(routed), kinds)
 	}
 	routes := make(map[string]tvNotificationRoute, len(kinds))
-	for _, job := range jobs.Jobs {
+	for _, job := range routed {
 		urlPrefix, _, _ := strings.Cut(nzbURL, "&")
 		for _, secret := range []string{urlPrefix, syntheticIndexerKey, "fixture-downloader-key"} {
 			if secret != "" && bytes.Contains(job.EncodedArgs, []byte(secret)) {

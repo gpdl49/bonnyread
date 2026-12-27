@@ -95,6 +95,15 @@ var (
 	importCopyFallbacks = prometheus.NewCounter(prometheus.CounterOpts{
 		Name: "bonnyread_import_copy_fallback_total", Help: "Imports that copied because a hardlink or rename was impossible (IMP-091).",
 	})
+	importOutcomes = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "bonnyread_import_outcomes_total", Help: "Imports that ended, by media kind and status: imported, not_an_upgrade or failed (IMP-095).",
+	}, []string{"kind", "status"})
+	importRejections = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "bonnyread_import_rejections_total", Help: "Import refusals the reason policy acted on, by rejection code and next step (IMP-095).",
+	}, []string{"code", "next"})
+	importRetired = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "bonnyread_import_retired_files_total", Help: "Library files an upgrade replaced, by where Clean put them: recycle_bin or deleted (IMP-044).",
+	}, []string{"destination"})
 )
 
 func areaCollectors() []prometheus.Collector {
@@ -104,7 +113,7 @@ func areaCollectors() []prometheus.Collector {
 		downloadPolicyFirings, downloadPhaseSeconds, downloadExtractionBytes, downloadExtractionSeconds, downloadHoldSeconds,
 		downloadPollSeconds, downloadPollErrors, downloadSeedRatio, downloadOrphanBytes,
 		backlogSearches, backlogGrabsPerSearch, backlogUpgradesPerCycle,
-		importTransfers, importCopyFallbacks,
+		importTransfers, importCopyFallbacks, importOutcomes, importRejections, importRetired,
 	}
 }
 
@@ -217,3 +226,13 @@ func ImportTransfer(method string, fallback bool) {
 		importCopyFallbacks.Inc()
 	}
 }
+
+// ImportOutcome records an import that ended (IMP-095). kind is movie or tv.
+func ImportOutcome(kind, status string) { importOutcomes.WithLabelValues(kind, status).Inc() }
+
+// ImportRejection records an import refusal the reason policy acted on.
+func ImportRejection(code, next string) { importRejections.WithLabelValues(code, next).Inc() }
+
+// ImportRetired records a replaced file that Clean moved to the recycle bin
+// or deleted.
+func ImportRetired(destination string) { importRetired.WithLabelValues(destination).Inc() }

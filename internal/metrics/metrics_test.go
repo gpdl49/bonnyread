@@ -332,6 +332,9 @@ func TestProcessSeriesScrape(t *testing.T) {
 	series.BacklogSearchGrabs(1)
 	series.BacklogCycleUpgrades(2)
 	series.ImportTransfer("copy", true)
+	series.ImportOutcome("movie", "imported")
+	series.ImportRejection("NotQualityUpgrade", "imported")
+	series.ImportRetired("recycle_bin")
 
 	families, err := p.Gather()
 	if err != nil {
@@ -381,6 +384,9 @@ func TestProcessSeriesScrape(t *testing.T) {
 		"bonnyread_backlog_upgrades_per_cycle_count ",
 		`bonnyread_import_transfers_total{method="copy"}`,
 		"bonnyread_import_copy_fallback_total ",
+		`bonnyread_import_outcomes_total{kind="movie",status="imported"}`,
+		`bonnyread_import_rejections_total{code="NotQualityUpgrade",next="imported"}`,
+		`bonnyread_import_retired_files_total{destination="recycle_bin"}`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("exposition lacks %q", want)
