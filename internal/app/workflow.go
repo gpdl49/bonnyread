@@ -383,8 +383,9 @@ func (work attempt) recordAndFollow(ctx context.Context, row *ent.Download, obse
 					failed = err
 				} else if fromPolicy {
 					failed = work.policyFailed(ctx, tx, row, nzbfastPolicySubject("movie"), observation.Detail, options)
-				} else {
-					failed = blocklistDownload(ctx, tx, row, observation.Detail)
+				} else if failed = blocklistDownload(ctx, tx, row, observation.Detail); failed == nil && work.job.Args.Requester == "" {
+					// Automatic grabs search again (DLD-089 step 4).
+					failed = work.app.requestTargetRedownloads(ctx, tx, row.ID, time.Now().UTC())
 				}
 				if failed != nil {
 					return failed

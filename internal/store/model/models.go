@@ -35,6 +35,13 @@ type Release struct {
 	Seed *SeedPolicy `json:"seed,omitempty"`
 }
 
+// BlocklistTarget is one (item, slot) target of the Download that
+// blocklisted a release; it is recorded for display only (DLD-090).
+type BlocklistTarget struct {
+	ItemID           int64  `json:"itemId"`
+	SlotDefinitionID string `json:"slotDefinitionId,omitempty"`
+}
+
 // SeedPolicy holds the seed requirements an indexer advertised. Nil fields
 // were not advertised.
 type SeedPolicy struct {

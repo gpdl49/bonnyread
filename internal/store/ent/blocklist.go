@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // Blocklist is the model entity for the Blocklist schema.
@@ -33,6 +35,10 @@ type Blocklist struct {
 	ItemID *int64 `json:"item_id,omitempty"`
 	// DownloadID holds the value of the "download_id" field.
 	DownloadID *string `json:"download_id,omitempty"`
+	// InfoHash holds the value of the "info_hash" field.
+	InfoHash string `json:"info_hash,omitempty"`
+	// Targets holds the value of the "targets" field.
+	Targets []model.BlocklistTarget `json:"targets,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// ExpiresAt holds the value of the "expires_at" field.
@@ -45,9 +51,11 @@ func (*Blocklist) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case blocklist.FieldTargets:
+			values[i] = new([]byte)
 		case blocklist.FieldID, blocklist.FieldSizeBytes, blocklist.FieldItemID:
 			values[i] = new(sql.NullInt64)
-		case blocklist.FieldProtocol, blocklist.FieldIndexerID, blocklist.FieldReleaseKey, blocklist.FieldTitle, blocklist.FieldReason, blocklist.FieldDownloadID:
+		case blocklist.FieldProtocol, blocklist.FieldIndexerID, blocklist.FieldReleaseKey, blocklist.FieldTitle, blocklist.FieldReason, blocklist.FieldDownloadID, blocklist.FieldInfoHash:
 			values[i] = new(sql.NullString)
 		case blocklist.FieldCreatedAt, blocklist.FieldExpiresAt:
 			values[i] = new(sql.NullTime)
@@ -122,6 +130,20 @@ func (_m *Blocklist) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DownloadID = new(string)
 				*_m.DownloadID = value.String
+			}
+		case blocklist.FieldInfoHash:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field info_hash", values[i])
+			} else if value.Valid {
+				_m.InfoHash = value.String
+			}
+		case blocklist.FieldTargets:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field targets", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Targets); err != nil {
+					return fmt.Errorf("unmarshal field targets: %w", err)
+				}
 			}
 		case blocklist.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -201,6 +223,12 @@ func (_m *Blocklist) String() string {
 		builder.WriteString("download_id=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("info_hash=")
+	builder.WriteString(_m.InfoHash)
+	builder.WriteString(", ")
+	builder.WriteString("targets=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Targets))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

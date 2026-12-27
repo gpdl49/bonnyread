@@ -13,6 +13,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/backupsettings"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blackholestate"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/ent/blocklistexpiry"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogextrafile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
@@ -365,10 +366,30 @@ func init() {
 	blocklistDescReason := blocklistFields[6].Descriptor()
 	// blocklist.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
 	blocklist.ReasonValidator = blocklistDescReason.Validators[0].(func(string) error)
+	// blocklistDescInfoHash is the schema descriptor for info_hash field.
+	blocklistDescInfoHash := blocklistFields[9].Descriptor()
+	// blocklist.DefaultInfoHash holds the default value on creation for the info_hash field.
+	blocklist.DefaultInfoHash = blocklistDescInfoHash.Default.(string)
 	// blocklistDescCreatedAt is the schema descriptor for created_at field.
-	blocklistDescCreatedAt := blocklistFields[9].Descriptor()
+	blocklistDescCreatedAt := blocklistFields[11].Descriptor()
 	// blocklist.DefaultCreatedAt holds the default value on creation for the created_at field.
 	blocklist.DefaultCreatedAt = blocklistDescCreatedAt.Default.(func() time.Time)
+	blocklistexpiryFields := schema.BlocklistExpiry{}.Fields()
+	_ = blocklistexpiryFields
+	// blocklistexpiryDescExpireAfterSeconds is the schema descriptor for expire_after_seconds field.
+	blocklistexpiryDescExpireAfterSeconds := blocklistexpiryFields[1].Descriptor()
+	// blocklistexpiry.ExpireAfterSecondsValidator is a validator for the "expire_after_seconds" field. It is called by the builders before save.
+	blocklistexpiry.ExpireAfterSecondsValidator = blocklistexpiryDescExpireAfterSeconds.Validators[0].(func(int64) error)
+	// blocklistexpiryDescUpdatedAt is the schema descriptor for updated_at field.
+	blocklistexpiryDescUpdatedAt := blocklistexpiryFields[2].Descriptor()
+	// blocklistexpiry.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	blocklistexpiry.DefaultUpdatedAt = blocklistexpiryDescUpdatedAt.Default.(func() time.Time)
+	// blocklistexpiry.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	blocklistexpiry.UpdateDefaultUpdatedAt = blocklistexpiryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// blocklistexpiryDescID is the schema descriptor for id field.
+	blocklistexpiryDescID := blocklistexpiryFields[0].Descriptor()
+	// blocklistexpiry.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	blocklistexpiry.IDValidator = blocklistexpiryDescID.Validators[0].(func(string) error)
 	catalogextrafileFields := schema.CatalogExtraFile{}.Fields()
 	_ = catalogextrafileFields
 	// catalogextrafileDescPath is the schema descriptor for path field.

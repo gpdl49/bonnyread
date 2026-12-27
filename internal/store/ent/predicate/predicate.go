@@ -30,6 +30,9 @@ type BlackholeState func(*sql.Selector)
 // Blocklist is the predicate function for blocklist builders.
 type Blocklist func(*sql.Selector)
 
+// BlocklistExpiry is the predicate function for blocklistexpiry builders.
+type BlocklistExpiry func(*sql.Selector)
+
 // CatalogExtraFile is the predicate function for catalogextrafile builders.
 type CatalogExtraFile func(*sql.Selector)
 

@@ -203,12 +203,26 @@ func TestTVFailedGrabPromotesFallback(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return f.app.tvGrabEnded(f.ctx, tx, updated)
+			if err := f.app.tvGrabEnded(f.ctx, tx, updated); err != nil {
+				return err
+			}
+			// An automatic grab's failure searches its targets again
+			// (DLD-089 step 4); an interactive one does not.
+			if err := f.app.tvRedownload(f.ctx, tx, updated, "someone"); err != nil {
+				return err
+			}
+			if n := tx.Catalog.SearchIntent.Query().Where(searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(f.ctx); n != 0 {
+				t.Errorf("interactive failure queued %d redownloads", n)
+			}
+			return f.app.tvRedownload(f.ctx, tx, updated, "")
 		}); err != nil {
 			t.Fatal(err)
 		}
 		if n := f.app.store.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(failed.ID)).CountX(f.ctx); n != 1 {
 			t.Fatalf("blocklist rows = %d", n)
+		}
+		if n := f.app.store.Catalog.SearchIntent.Query().Where(searchintent.LaneEQ(searchintent.LaneRedownload)).CountX(f.ctx); n != 1 {
+			t.Fatalf("redownload intents = %d", n)
 		}
 		if jobs := tvResolveJobs(t, f.app, f.ctx); len(jobs) <= before {
 			t.Fatalf("no resolve scheduled: %+v", jobs)

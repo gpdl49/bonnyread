@@ -283,6 +283,8 @@ var (
 		{Name: "reason", Type: field.TypeString},
 		{Name: "item_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "download_id", Type: field.TypeString, Nullable: true},
+		{Name: "info_hash", Type: field.TypeString, Default: ""},
+		{Name: "targets", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
 	}
@@ -310,7 +312,29 @@ var (
 					Where: "download_id IS NOT NULL",
 				},
 			},
+			{
+				Name:    "blocklist_info_hash",
+				Unique:  false,
+				Columns: []*schema.Column{BlocklistsColumns[9]},
+			},
+			{
+				Name:    "blocklist_reason",
+				Unique:  false,
+				Columns: []*schema.Column{BlocklistsColumns[6]},
+			},
 		},
+	}
+	// BlocklistExpiriesColumns holds the columns for the "blocklist_expiries" table.
+	BlocklistExpiriesColumns = []*schema.Column{
+		{Name: "reason", Type: field.TypeString},
+		{Name: "expire_after_seconds", Type: field.TypeInt64, Nullable: true},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// BlocklistExpiriesTable holds the schema information for the "blocklist_expiries" table.
+	BlocklistExpiriesTable = &schema.Table{
+		Name:       "blocklist_expiries",
+		Columns:    BlocklistExpiriesColumns,
+		PrimaryKey: []*schema.Column{BlocklistExpiriesColumns[0]},
 	}
 	// CatalogExtraFilesColumns holds the columns for the "catalog_extra_files" table.
 	CatalogExtraFilesColumns = []*schema.Column{
@@ -4688,6 +4712,7 @@ var (
 		BackupSettingsTable,
 		BlackholeStatesTable,
 		BlocklistsTable,
+		BlocklistExpiriesTable,
 		CatalogExtraFilesTable,
 		CatalogFilesTable,
 		CatalogFileExtrasTable,

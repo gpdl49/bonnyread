@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // BlocklistCreate is the builder for creating a Blocklist entity.
@@ -100,6 +101,26 @@ func (_c *BlocklistCreate) SetNillableDownloadID(v *string) *BlocklistCreate {
 	return _c
 }
 
+// SetInfoHash sets the "info_hash" field.
+func (_c *BlocklistCreate) SetInfoHash(v string) *BlocklistCreate {
+	_c.mutation.SetInfoHash(v)
+	return _c
+}
+
+// SetNillableInfoHash sets the "info_hash" field if the given value is not nil.
+func (_c *BlocklistCreate) SetNillableInfoHash(v *string) *BlocklistCreate {
+	if v != nil {
+		_c.SetInfoHash(*v)
+	}
+	return _c
+}
+
+// SetTargets sets the "targets" field.
+func (_c *BlocklistCreate) SetTargets(v []model.BlocklistTarget) *BlocklistCreate {
+	_c.mutation.SetTargets(v)
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *BlocklistCreate) SetCreatedAt(v time.Time) *BlocklistCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -173,6 +194,10 @@ func (_c *BlocklistCreate) defaults() {
 		v := blocklist.DefaultIndexerID
 		_c.mutation.SetIndexerID(v)
 	}
+	if _, ok := _c.mutation.InfoHash(); !ok {
+		v := blocklist.DefaultInfoHash
+		_c.mutation.SetInfoHash(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := blocklist.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -220,6 +245,9 @@ func (_c *BlocklistCreate) check() error {
 		if err := blocklist.ReasonValidator(v); err != nil {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "Blocklist.reason": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.InfoHash(); !ok {
+		return &ValidationError{Name: "info_hash", err: errors.New(`ent: missing required field "Blocklist.info_hash"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Blocklist.created_at"`)}
@@ -287,6 +315,14 @@ func (_c *BlocklistCreate) createSpec() (*Blocklist, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DownloadID(); ok {
 		_spec.SetField(blocklist.FieldDownloadID, field.TypeString, value)
 		_node.DownloadID = &value
+	}
+	if value, ok := _c.mutation.InfoHash(); ok {
+		_spec.SetField(blocklist.FieldInfoHash, field.TypeString, value)
+		_node.InfoHash = value
+	}
+	if value, ok := _c.mutation.Targets(); ok {
+		_spec.SetField(blocklist.FieldTargets, field.TypeJSON, value)
+		_node.Targets = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(blocklist.FieldCreatedAt, field.TypeTime, value)

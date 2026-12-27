@@ -3720,6 +3720,34 @@ export interface paths {
         delete: operations["deleteBlocklistEntry"];
         options?: never;
         head?: never;
+        /**
+         * Set or clear a blocklist entry's expiry
+         * @description A null `expiresAt` makes the entry permanent (DLD-091). A time in the past lets the release be grabbed again at once; housekeeping then prunes the entry.
+         */
+        patch: operations["updateBlocklistEntry"];
+        trace?: never;
+    };
+    "/api/v1/settings/blocklist-expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the blocklist expiry rules per reason
+         * @description Without a rule, entries are permanent except `no_progress` on public torrents, which expire after 30 days (DLD-091).
+         */
+        get: operations["getBlocklistExpiryRules"];
+        /**
+         * Replace the blocklist expiry rules per reason
+         * @description Each rule sets the expiry of new entries with its reason, and re-dates existing entries with that reason from their creation time; a null `expireAfterSeconds` makes them permanent (DLD-091). Reasons without a rule fall back to the default; their existing entries are unchanged.
+         */
+        put: operations["replaceBlocklistExpiryRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -8723,10 +8751,30 @@ export interface components {
             reason: string;
             itemId?: string;
             downloadId?: string;
+            /** @description Lower-case hex v1 info hash of a torrent release; matching uses it before the indexer key (DLD-090). */
+            infoHash?: string;
+            /** @description The (item, slot) targets of the Download that blocklisted the release, for display only. Matching is global. */
+            targets?: components["schemas"]["BlocklistTarget"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             expiresAt?: string;
+        };
+        BlocklistTarget: {
+            itemId: string;
+            slotDefinitionId?: string;
+        };
+        BlocklistEntryUpdate: {
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        BlocklistExpiryRules: {
+            rules: components["schemas"]["BlocklistExpiryRule"][];
+        };
+        BlocklistExpiryRule: {
+            reason: string;
+            /** Format: int64 */
+            expireAfterSeconds: number | null;
         };
         BlocklistPage: {
             items: components["schemas"]["BlocklistEntry"][];
@@ -15990,6 +16038,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateBlocklistEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistEntryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistEntry"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBlocklistExpiryRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Expiry rules, by reason. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistExpiryRules"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceBlocklistExpiryRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistExpiryRules"];
+            };
+        };
+        responses: {
+            /** @description Saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistExpiryRules"];
+                };
             };
             default: components["responses"]["Problem"];
         };

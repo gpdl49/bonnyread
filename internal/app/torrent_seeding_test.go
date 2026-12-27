@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -401,7 +402,8 @@ func TestTorrentFailuresBlocklistAndSearchAgain(t *testing.T) {
 				t.Fatalf("no-progress clock = %d", row.NoProgressSeconds)
 			}
 			entry, err := s.app.store.Catalog.Blocklist.Query().Where(blocklist.DownloadIDEQ(row.ID)).Only(s.ctx)
-			if err != nil || entry.Reason != tc.reason || entry.Protocol != blocklist.ProtocolTorrent {
+			if err != nil || entry.Reason != tc.reason || entry.Protocol != blocklist.ProtocolTorrent ||
+				entry.InfoHash != strings.ToLower(qbtest.Hash) || len(entry.Targets) != 1 || entry.Targets[0].ItemID != s.movie {
 				t.Fatalf("blocklist entry = %+v %v", entry, err)
 			}
 			if tc.expiring {

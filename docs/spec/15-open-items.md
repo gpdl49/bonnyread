@@ -251,6 +251,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 
 **OPN-016** (MUST) Blocklist entry expiry. Blocklist entries are permanent by default. An entry with reason `no_progress` for a public torrent expires after 30 days.
 - Question: should some reasons expire?
+- Status: default implemented; users set or clear expiry per entry (`PATCH /api/v1/blocklist/{entryId}`) and per reason (`/api/v1/settings/blocklist-expiry`).
 - Phase: P1.
 - Source: design/downloads.md §3.4 (Blocklist), §6.2 Q10.
 - Used by: 00-overview.md, 04-evaluation.md, 05-downloads.md.
@@ -690,6 +691,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 
 **OPN-110** (MUST) Blocklist matching scope. A blocklist row matches globally by release identity (info hash for torrents; `(indexer, guid)` for Usenet and DDL; `(title, size)` as fallback), not per Title; the row's recorded scope (container and targets) is for display only.
 - Question: global by identity, or scoped to the container or Title the entry was created for?
+- Status: implemented as proposed; info hash, `(indexer, key)` and `(title, size)` match globally, targets are recorded for display.
 - Phase: P1.
 - Source: DLD-090, EVL-058 (design/downloads.md §1.2 I4, §3.4; design/evaluation.md §3.15).
 - Used by: 00-overview.md, 04-evaluation.md, 05-downloads.md.

@@ -41,11 +41,14 @@ const (
 type Release struct {
 	// ID identifies the release within the indexer; the blocklist and the
 	// rank tie-break use it.
-	ID              string
-	Title           string
-	IndexerID       string
-	Protocol        string // usenet or torrent
-	Size            int64  // bytes; 0 when unknown
+	ID        string
+	Title     string
+	IndexerID string
+	Protocol  string // usenet or torrent
+	Size      int64  // bytes; 0 when unknown
+	// InfoHash is a torrent's lower-case hex v1 info hash, "" when the
+	// indexer did not report it; the blocklist matches on it (DLD-090).
+	InfoHash        string
 	PublishedAt     time.Time
 	IndexerPriority int
 	IndexerFlags    cond.Known[cond.IndexerFlags]

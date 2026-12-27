@@ -5544,6 +5544,63 @@ paths:
           description: Removed entry; the release can be grabbed again.
         default:
           $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateBlocklistEntry
+      summary: Set or clear a blocklist entry's expiry
+      description: A null `expiresAt` makes the entry permanent (DLD-091). A time in the past lets the release be grabbed again at once; housekeeping then prunes the entry.
+      x-permission: activity:delete
+      x-scope: {kind: movie}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BlocklistEntryUpdate'}
+      responses:
+        '200':
+          description: Updated entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BlocklistEntry'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/settings/blocklist-expiry:
+    get:
+      operationId: getBlocklistExpiryRules
+      summary: List the blocklist expiry rules per reason
+      description: >-
+        Without a rule, entries are permanent except `no_progress` on public
+        torrents, which expire after 30 days (DLD-091).
+      x-permission: settings:read
+      responses:
+        '200':
+          description: Expiry rules, by reason.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BlocklistExpiryRules'}
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceBlocklistExpiryRules
+      summary: Replace the blocklist expiry rules per reason
+      description: >-
+        Each rule sets the expiry of new entries with its reason, and re-dates
+        existing entries with that reason from their creation time; a null
+        `expireAfterSeconds` makes them permanent (DLD-091). Reasons without a
+        rule fall back to the default; their existing entries are unchanged.
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BlocklistExpiryRules'}
+      responses:
+        '200':
+          description: Saved rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BlocklistExpiryRules'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/naming-presets:
     get:
       operationId: listNamingPresets
@@ -12288,8 +12345,41 @@ components:
         reason: {type: string, description: 'Download failure detail that blocklisted the release, for example add_rejected.'}
         itemId: {type: string}
         downloadId: {type: string}
+        infoHash: {type: string, description: 'Lower-case hex v1 info hash of a torrent release; matching uses it before the indexer key (DLD-090).'}
+        targets:
+          type: array
+          description: The (item, slot) targets of the Download that blocklisted the release, for display only. Matching is global.
+          items: {$ref: '#/components/schemas/BlocklistTarget'}
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
+    BlocklistTarget:
+      type: object
+      required: [itemId]
+      properties:
+        itemId: {type: string}
+        slotDefinitionId: {type: string}
+    BlocklistEntryUpdate:
+      type: object
+      additionalProperties: false
+      required: [expiresAt]
+      properties:
+        expiresAt: {type: [string, 'null'], format: date-time}
+    BlocklistExpiryRules:
+      type: object
+      additionalProperties: false
+      required: [rules]
+      properties:
+        rules:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/BlocklistExpiryRule'}
+    BlocklistExpiryRule:
+      type: object
+      additionalProperties: false
+      required: [reason, expireAfterSeconds]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 64}
+        expireAfterSeconds: {type: [integer, 'null'], format: int64, minimum: 1}
     BlocklistPage:
       type: object
       required: [items, nextCursor]
