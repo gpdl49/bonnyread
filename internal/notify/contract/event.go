@@ -227,6 +227,22 @@ type Email struct {
 type Message struct {
 	Priority *int     `json:"priority,omitempty"`
 	Tags     []string `json:"tags,omitempty"`
+	// PathMappings rewrite Bonnyread paths to the media server's paths for a
+	// library refresh (IMP-078). The longest matching From prefix wins.
+	PathMappings []PathMapping `json:"pathMappings,omitempty"`
+}
+
+// PathMapping rewrites one absolute path prefix.
+type PathMapping struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// RefreshPath is one changed file of a media-server refresh: its absolute
+// Bonnyread path and whether it was deleted.
+type RefreshPath struct {
+	Path    string `json:"path"`
+	Deleted bool   `json:"deleted,omitempty"`
 }
 
 // SMTP connection security. Plaintext is accepted only for a loopback host.

@@ -18238,6 +18238,10 @@ components:
         - pushover
         - apprise
         - kavita
+        - plex
+        - jellyfin
+        - emby
+        - kodi
       description: Discord and Slack post to an incoming-webhook URL. Telegram, ntfy, Gotify, Pushover and Apprise API send the rendered message template to that service. Kavita asks the Kavita server to scan all libraries.
     NotificationTargetCreate:
       type: object
@@ -18432,7 +18436,7 @@ components:
     NotificationMessageSettings:
       type: object
       additionalProperties: false
-      description: Settings of the Discord, Slack, Telegram, ntfy, Gotify, Pushover, Apprise API and Kavita drivers.
+      description: 'Settings of the Discord, Slack, Telegram, ntfy, Gotify, Pushover, Apprise API and Kavita drivers, and of the Plex, Jellyfin, Emby and Kodi media-server refresh drivers (06-import.md IMP-078). A refresh target sends no message: after a 10-second debounce it asks the server to rescan the files that file.imported, file.upgraded and file.deleted events changed on disk, path-scoped and deduplicated. In-place imports send nothing.'
       properties:
         accessToken:
           type:
@@ -18440,7 +18444,7 @@ components:
             - 'null'
           writeOnly: true
           maxLength: 1024
-          description: Telegram bot token, Gotify application token, Pushover application token, optional ntfy access token or Kavita API key. On update, omit to keep the saved token or send null to clear it.
+          description: Telegram bot token, Gotify application token, Pushover application token, optional ntfy access token, Kavita API key, Plex token, Jellyfin or Emby API key, or optional Kodi user:password. On update, omit to keep the saved token or send null to clear it.
         recipient:
           type:
             - string
@@ -18464,6 +18468,29 @@ components:
             minLength: 1
             maxLength: 64
             pattern: ^[A-Za-z0-9_.:+-]+$
+        pathMappings:
+          type: array
+          maxItems: 20
+          description: Media-server refresh drivers only. Rewrites Bonnyread paths to the paths the media server sees; the longest matching from prefix wins. Replaced when sent.
+          items:
+            $ref: '#/components/schemas/NotificationPathMapping'
+    NotificationPathMapping:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: Absolute path prefix as Bonnyread sees it.
+        to:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: The same location as the media server sees it.
     NotificationMessage:
       type: object
       additionalProperties: false
@@ -18482,6 +18509,10 @@ components:
           type: array
           items:
             type: string
+        pathMappings:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationPathMapping'
     NotificationEmailSecurity:
       type: string
       enum:

@@ -78358,6 +78358,8 @@ type NotificationDeliveryMutation struct {
 	output         *string
 	updated_at     *time.Time
 	finished_at    *time.Time
+	refresh        *[]contract.RefreshPath
+	appendrefresh  []contract.RefreshPath
 	clearedFields  map[string]struct{}
 	target         *string
 	clearedtarget  bool
@@ -78963,6 +78965,71 @@ func (m *NotificationDeliveryMutation) ResetFinishedAt() {
 	delete(m.clearedFields, notificationdelivery.FieldFinishedAt)
 }
 
+// SetRefresh sets the "refresh" field.
+func (m *NotificationDeliveryMutation) SetRefresh(cp []contract.RefreshPath) {
+	m.refresh = &cp
+	m.appendrefresh = nil
+}
+
+// Refresh returns the value of the "refresh" field in the mutation.
+func (m *NotificationDeliveryMutation) Refresh() (r []contract.RefreshPath, exists bool) {
+	v := m.refresh
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefresh returns the old "refresh" field's value of the NotificationDelivery entity.
+// If the NotificationDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationDeliveryMutation) OldRefresh(ctx context.Context) (v []contract.RefreshPath, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefresh is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefresh requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefresh: %w", err)
+	}
+	return oldValue.Refresh, nil
+}
+
+// AppendRefresh adds cp to the "refresh" field.
+func (m *NotificationDeliveryMutation) AppendRefresh(cp []contract.RefreshPath) {
+	m.appendrefresh = append(m.appendrefresh, cp...)
+}
+
+// AppendedRefresh returns the list of values that were appended to the "refresh" field in this mutation.
+func (m *NotificationDeliveryMutation) AppendedRefresh() ([]contract.RefreshPath, bool) {
+	if len(m.appendrefresh) == 0 {
+		return nil, false
+	}
+	return m.appendrefresh, true
+}
+
+// ClearRefresh clears the value of the "refresh" field.
+func (m *NotificationDeliveryMutation) ClearRefresh() {
+	m.refresh = nil
+	m.appendrefresh = nil
+	m.clearedFields[notificationdelivery.FieldRefresh] = struct{}{}
+}
+
+// RefreshCleared returns if the "refresh" field was cleared in this mutation.
+func (m *NotificationDeliveryMutation) RefreshCleared() bool {
+	_, ok := m.clearedFields[notificationdelivery.FieldRefresh]
+	return ok
+}
+
+// ResetRefresh resets all changes to the "refresh" field.
+func (m *NotificationDeliveryMutation) ResetRefresh() {
+	m.refresh = nil
+	m.appendrefresh = nil
+	delete(m.clearedFields, notificationdelivery.FieldRefresh)
+}
+
 // ClearTarget clears the "target" edge to the NotificationTarget entity.
 func (m *NotificationDeliveryMutation) ClearTarget() {
 	m.clearedtarget = true
@@ -79024,7 +79091,7 @@ func (m *NotificationDeliveryMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationDeliveryMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.target != nil {
 		fields = append(fields, notificationdelivery.FieldTargetID)
 	}
@@ -79061,6 +79128,9 @@ func (m *NotificationDeliveryMutation) Fields() []string {
 	if m.finished_at != nil {
 		fields = append(fields, notificationdelivery.FieldFinishedAt)
 	}
+	if m.refresh != nil {
+		fields = append(fields, notificationdelivery.FieldRefresh)
+	}
 	return fields
 }
 
@@ -79093,6 +79163,8 @@ func (m *NotificationDeliveryMutation) Field(name string) (ent.Value, bool) {
 		return m.UpdatedAt()
 	case notificationdelivery.FieldFinishedAt:
 		return m.FinishedAt()
+	case notificationdelivery.FieldRefresh:
+		return m.Refresh()
 	}
 	return nil, false
 }
@@ -79126,6 +79198,8 @@ func (m *NotificationDeliveryMutation) OldField(ctx context.Context, name string
 		return m.OldUpdatedAt(ctx)
 	case notificationdelivery.FieldFinishedAt:
 		return m.OldFinishedAt(ctx)
+	case notificationdelivery.FieldRefresh:
+		return m.OldRefresh(ctx)
 	}
 	return nil, fmt.Errorf("unknown NotificationDelivery field %s", name)
 }
@@ -79219,6 +79293,13 @@ func (m *NotificationDeliveryMutation) SetField(name string, value ent.Value) er
 		}
 		m.SetFinishedAt(v)
 		return nil
+	case notificationdelivery.FieldRefresh:
+		v, ok := value.([]contract.RefreshPath)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefresh(v)
+		return nil
 	}
 	return fmt.Errorf("unknown NotificationDelivery field %s", name)
 }
@@ -79282,6 +79363,9 @@ func (m *NotificationDeliveryMutation) ClearedFields() []string {
 	if m.FieldCleared(notificationdelivery.FieldFinishedAt) {
 		fields = append(fields, notificationdelivery.FieldFinishedAt)
 	}
+	if m.FieldCleared(notificationdelivery.FieldRefresh) {
+		fields = append(fields, notificationdelivery.FieldRefresh)
+	}
 	return fields
 }
 
@@ -79301,6 +79385,9 @@ func (m *NotificationDeliveryMutation) ClearField(name string) error {
 		return nil
 	case notificationdelivery.FieldFinishedAt:
 		m.ClearFinishedAt()
+		return nil
+	case notificationdelivery.FieldRefresh:
+		m.ClearRefresh()
 		return nil
 	}
 	return fmt.Errorf("unknown NotificationDelivery nullable field %s", name)
@@ -79345,6 +79432,9 @@ func (m *NotificationDeliveryMutation) ResetField(name string) error {
 		return nil
 	case notificationdelivery.FieldFinishedAt:
 		m.ResetFinishedAt()
+		return nil
+	case notificationdelivery.FieldRefresh:
+		m.ResetRefresh()
 		return nil
 	}
 	return fmt.Errorf("unknown NotificationDelivery field %s", name)

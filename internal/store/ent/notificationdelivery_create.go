@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 )
@@ -154,6 +155,12 @@ func (_c *NotificationDeliveryCreate) SetNillableFinishedAt(v *time.Time) *Notif
 	if v != nil {
 		_c.SetFinishedAt(*v)
 	}
+	return _c
+}
+
+// SetRefresh sets the "refresh" field.
+func (_c *NotificationDeliveryCreate) SetRefresh(v []contract.RefreshPath) *NotificationDeliveryCreate {
+	_c.mutation.SetRefresh(v)
 	return _c
 }
 
@@ -347,6 +354,10 @@ func (_c *NotificationDeliveryCreate) createSpec() (*NotificationDelivery, *sqlg
 	if value, ok := _c.mutation.FinishedAt(); ok {
 		_spec.SetField(notificationdelivery.FieldFinishedAt, field.TypeTime, value)
 		_node.FinishedAt = &value
+	}
+	if value, ok := _c.mutation.Refresh(); ok {
+		_spec.SetField(notificationdelivery.FieldRefresh, field.TypeJSON, value)
+		_node.Refresh = value
 	}
 	if nodes := _c.mutation.TargetIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

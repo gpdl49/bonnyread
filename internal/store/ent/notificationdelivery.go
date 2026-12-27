@@ -3,12 +3,14 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
 )
@@ -42,6 +44,8 @@ type NotificationDelivery struct {
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// FinishedAt holds the value of the "finished_at" field.
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	// Refresh holds the value of the "refresh" field.
+	Refresh []contract.RefreshPath `json:"refresh,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the NotificationDeliveryQuery when eager-loading is set.
 	Edges        NotificationDeliveryEdges `json:"edges"`
@@ -73,6 +77,8 @@ func (*NotificationDelivery) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case notificationdelivery.FieldRefresh:
+			values[i] = new([]byte)
 		case notificationdelivery.FieldTest:
 			values[i] = new(sql.NullBool)
 		case notificationdelivery.FieldID, notificationdelivery.FieldAttempt, notificationdelivery.FieldHTTPStatus:
@@ -176,6 +182,14 @@ func (_m *NotificationDelivery) assignValues(columns []string, values []any) err
 				_m.FinishedAt = new(time.Time)
 				*_m.FinishedAt = value.Time
 			}
+		case notificationdelivery.FieldRefresh:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field refresh", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Refresh); err != nil {
+					return fmt.Errorf("unmarshal field refresh: %w", err)
+				}
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -256,6 +270,9 @@ func (_m *NotificationDelivery) String() string {
 		builder.WriteString("finished_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("refresh=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Refresh))
 	builder.WriteByte(')')
 	return builder.String()
 }

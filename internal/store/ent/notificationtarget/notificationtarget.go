@@ -165,6 +165,10 @@ const (
 	ImplPushover     Impl = "pushover"
 	ImplApprise      Impl = "apprise"
 	ImplKavita       Impl = "kavita"
+	ImplPlex         Impl = "plex"
+	ImplJellyfin     Impl = "jellyfin"
+	ImplEmby         Impl = "emby"
+	ImplKodi         Impl = "kodi"
 )
 
 func (i Impl) String() string {
@@ -174,7 +178,7 @@ func (i Impl) String() string {
 // ImplValidator is a validator for the "impl" field enum values. It is called by the builders before save.
 func ImplValidator(i Impl) error {
 	switch i {
-	case ImplWebhook, ImplScript, ImplAlertmanager, ImplEmail, ImplDiscord, ImplSlack, ImplTelegram, ImplNtfy, ImplGotify, ImplPushover, ImplApprise, ImplKavita:
+	case ImplWebhook, ImplScript, ImplAlertmanager, ImplEmail, ImplDiscord, ImplSlack, ImplTelegram, ImplNtfy, ImplGotify, ImplPushover, ImplApprise, ImplKavita, ImplPlex, ImplJellyfin, ImplEmby, ImplKodi:
 		return nil
 	default:
 		return fmt.Errorf("notificationtarget: invalid enum value for impl field: %q", i)

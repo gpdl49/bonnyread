@@ -76,6 +76,13 @@ func notificationResource(row *ent.NotificationTarget, showScriptPath, stagedTem
 		if message.Tags == nil {
 			message.Tags = []string{}
 		}
+		if notify.IsRefreshDriver(row.Impl) {
+			mappings := make([]gen.NotificationPathMapping, 0, len(row.Message.PathMappings))
+			for _, m := range row.Message.PathMappings {
+				mappings = append(mappings, gen.NotificationPathMapping{From: m.From, To: m.To})
+			}
+			message.PathMappings = &mappings
+		}
 		out.Message = &message
 	}
 	if notify.Templated(row.Impl) {
@@ -449,7 +456,8 @@ func (app *App) validateNotificationSettings(row *ent.NotificationTarget, fields
 		}
 	case notificationtarget.ImplDiscord, notificationtarget.ImplSlack, notificationtarget.ImplTelegram,
 		notificationtarget.ImplNtfy, notificationtarget.ImplGotify, notificationtarget.ImplPushover,
-		notificationtarget.ImplApprise, notificationtarget.ImplKavita:
+		notificationtarget.ImplApprise, notificationtarget.ImplKavita,
+		notificationtarget.ImplPlex, notificationtarget.ImplJellyfin, notificationtarget.ImplEmby, notificationtarget.ImplKodi:
 		if hasScriptFields || fields.SigningSecret.IsSpecified() || fields.MinimumSeverity != nil {
 			return invalid("Message connections accept a URL, message settings, templates and subscriptions.")
 		}
@@ -538,6 +546,12 @@ func applyMessageSettings(row *ent.NotificationTarget, input gen.NotificationMes
 	}
 	if input.Tags != nil {
 		row.Message.Tags = slices.Clone(*input.Tags)
+	}
+	if input.PathMappings != nil {
+		row.Message.PathMappings = nil
+		for _, m := range *input.PathMappings {
+			row.Message.PathMappings = append(row.Message.PathMappings, contract.PathMapping{From: strings.TrimSpace(m.From), To: strings.TrimSpace(m.To)})
+		}
 	}
 }
 

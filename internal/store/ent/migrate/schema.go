@@ -2829,6 +2829,7 @@ var (
 		{Name: "output", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "refresh", Type: field.TypeJSON, Nullable: true},
 		{Name: "target_id", Type: field.TypeString},
 	}
 	// NotificationDeliveriesTable holds the schema information for the "notification_deliveries" table.
@@ -2839,7 +2840,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "notification_deliveries_notification_targets_deliveries",
-				Columns:    []*schema.Column{NotificationDeliveriesColumns[12]},
+				Columns:    []*schema.Column{NotificationDeliveriesColumns[13]},
 				RefColumns: []*schema.Column{NotificationTargetsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2848,12 +2849,12 @@ var (
 			{
 				Name:    "notificationdelivery_target_id_event_id",
 				Unique:  true,
-				Columns: []*schema.Column{NotificationDeliveriesColumns[12], NotificationDeliveriesColumns[1]},
+				Columns: []*schema.Column{NotificationDeliveriesColumns[13], NotificationDeliveriesColumns[1]},
 			},
 			{
 				Name:    "notificationdelivery_target_id_finished_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationDeliveriesColumns[12], NotificationDeliveriesColumns[11], NotificationDeliveriesColumns[0]},
+				Columns: []*schema.Column{NotificationDeliveriesColumns[13], NotificationDeliveriesColumns[11], NotificationDeliveriesColumns[0]},
 			},
 		},
 	}
@@ -2908,7 +2909,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "proxy_id", Type: field.TypeString, Nullable: true},
-		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager", "email", "discord", "slack", "telegram", "ntfy", "gotify", "pushover", "apprise", "kavita"}},
+		{Name: "impl", Type: field.TypeEnum, Enums: []string{"webhook", "script", "alertmanager", "email", "discord", "slack", "telegram", "ntfy", "gotify", "pushover", "apprise", "kavita", "plex", "jellyfin", "emby", "kodi"}},
 		{Name: "owner_user_id", Type: field.TypeString, Default: ""},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "urls", Type: field.TypeJSON},

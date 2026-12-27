@@ -67,6 +67,9 @@ func (s *Service) send(ctx context.Context, target *ent.NotificationTarget, id s
 		notificationtarget.ImplNtfy, notificationtarget.ImplGotify, notificationtarget.ImplPushover,
 		notificationtarget.ImplApprise, notificationtarget.ImplKavita:
 		return s.sendMessage(ctx, target, event)
+	case notificationtarget.ImplPlex, notificationtarget.ImplJellyfin, notificationtarget.ImplEmby, notificationtarget.ImplKodi:
+		// Deliveries go through deliverRefresh; this is the test send.
+		return s.sendRefresh(ctx, target, nil, test)
 	case notificationtarget.ImplScript:
 		if !s.AllowScripts {
 			return outcome{status: notificationdelivery.StatusSkipped, failure: "scripts_disabled"}, nil

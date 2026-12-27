@@ -20,7 +20,9 @@ func (NotificationTarget) Fields() []ent.Field {
 		field.String("name").NotEmpty(),
 		field.String("proxy_id").Optional().Nillable(),
 		field.Enum("impl").Values("webhook", "script", "alertmanager", "email",
-			"discord", "slack", "telegram", "ntfy", "gotify", "pushover", "apprise", "kavita").Immutable(),
+			"discord", "slack", "telegram", "ntfy", "gotify", "pushover", "apprise", "kavita",
+			// Media-server library refresh (06-import.md IMP-078).
+			"plex", "jellyfin", "emby", "kodi").Immutable(),
 		field.String("owner_user_id").Default("").Immutable(),
 		field.Bool("enabled").Default(true),
 		field.JSON("urls", []string{}).Sensitive(),
@@ -90,6 +92,10 @@ func (NotificationDelivery) Fields() []ent.Field {
 		field.Text("output").Default(""),
 		field.Time("updated_at").Default(time.Now),
 		field.Time("finished_at").Optional().Nillable(),
+		// refresh holds the changed files of a media-server refresh delivery
+		// (IMP-078); the first delivery job after the debounce sends every
+		// pending one of its target in one batch.
+		field.JSON("refresh", []contract.RefreshPath{}).Optional(),
 	}
 }
 

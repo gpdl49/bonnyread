@@ -9070,7 +9070,7 @@ export interface components {
          * @description Discord and Slack post to an incoming-webhook URL. Telegram, ntfy, Gotify, Pushover and Apprise API send the rendered message template to that service. Kavita asks the Kavita server to scan all libraries.
          * @enum {string}
          */
-        NotificationDriver: "webhook" | "script" | "alertmanager" | "email" | "discord" | "slack" | "telegram" | "ntfy" | "gotify" | "pushover" | "apprise" | "kavita";
+        NotificationDriver: "webhook" | "script" | "alertmanager" | "email" | "discord" | "slack" | "telegram" | "ntfy" | "gotify" | "pushover" | "apprise" | "kavita" | "plex" | "jellyfin" | "emby" | "kodi";
         NotificationTargetCreate: {
             name: string;
             driver: components["schemas"]["NotificationDriver"];
@@ -9135,9 +9135,9 @@ export interface components {
             templates?: components["schemas"]["NotificationTemplate"][];
             message?: components["schemas"]["NotificationMessage"];
         };
-        /** @description Settings of the Discord, Slack, Telegram, ntfy, Gotify, Pushover, Apprise API and Kavita drivers. */
+        /** @description Settings of the Discord, Slack, Telegram, ntfy, Gotify, Pushover, Apprise API and Kavita drivers, and of the Plex, Jellyfin, Emby and Kodi media-server refresh drivers (06-import.md IMP-078). A refresh target sends no message: after a 10-second debounce it asks the server to rescan the files that file.imported, file.upgraded and file.deleted events changed on disk, path-scoped and deduplicated. In-place imports send nothing. */
         NotificationMessageSettings: {
-            /** @description Telegram bot token, Gotify application token, Pushover application token, optional ntfy access token or Kavita API key. On update, omit to keep the saved token or send null to clear it. */
+            /** @description Telegram bot token, Gotify application token, Pushover application token, optional ntfy access token, Kavita API key, Plex token, Jellyfin or Emby API key, or optional Kodi user:password. On update, omit to keep the saved token or send null to clear it. */
             accessToken?: string | null;
             /** @description Telegram chat ID or @channel, ntfy topic, or Pushover user or group key. On update, omit to keep the saved recipient or send null to clear it. */
             recipient?: string | null;
@@ -9145,12 +9145,21 @@ export interface components {
             priority?: number | null;
             /** @description ntfy tags or Apprise API tags (a message goes to services with any of the tags). */
             tags?: string[];
+            /** @description Media-server refresh drivers only. Rewrites Bonnyread paths to the paths the media server sees; the longest matching from prefix wins. Replaced when sent. */
+            pathMappings?: components["schemas"]["NotificationPathMapping"][];
+        };
+        NotificationPathMapping: {
+            /** @description Absolute path prefix as Bonnyread sees it. */
+            from: string;
+            /** @description The same location as the media server sees it. */
+            to: string;
         };
         NotificationMessage: {
             accessTokenSet: boolean;
             recipientSet: boolean;
             priority?: number;
             tags: string[];
+            pathMappings?: components["schemas"]["NotificationPathMapping"][];
         };
         /**
          * @description none (plaintext) is accepted only for localhost or a loopback address.
