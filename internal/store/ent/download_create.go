@@ -433,6 +433,34 @@ func (_c *DownloadCreate) SetNillableAbsentSince(v *time.Time) *DownloadCreate {
 	return _c
 }
 
+// SetReannounceAttempts sets the "reannounce_attempts" field.
+func (_c *DownloadCreate) SetReannounceAttempts(v int64) *DownloadCreate {
+	_c.mutation.SetReannounceAttempts(v)
+	return _c
+}
+
+// SetNillableReannounceAttempts sets the "reannounce_attempts" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableReannounceAttempts(v *int64) *DownloadCreate {
+	if v != nil {
+		_c.SetReannounceAttempts(*v)
+	}
+	return _c
+}
+
+// SetReannouncedAt sets the "reannounced_at" field.
+func (_c *DownloadCreate) SetReannouncedAt(v time.Time) *DownloadCreate {
+	_c.mutation.SetReannouncedAt(v)
+	return _c
+}
+
+// SetNillableReannouncedAt sets the "reannounced_at" field if the given value is not nil.
+func (_c *DownloadCreate) SetNillableReannouncedAt(v *time.Time) *DownloadCreate {
+	if v != nil {
+		_c.SetReannouncedAt(*v)
+	}
+	return _c
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (_c *DownloadCreate) SetMetadataSeconds(v int64) *DownloadCreate {
 	_c.mutation.SetMetadataSeconds(v)
@@ -673,6 +701,10 @@ func (_c *DownloadCreate) defaults() {
 		v := download.DefaultAbsentPolls
 		_c.mutation.SetAbsentPolls(v)
 	}
+	if _, ok := _c.mutation.ReannounceAttempts(); !ok {
+		v := download.DefaultReannounceAttempts
+		_c.mutation.SetReannounceAttempts(v)
+	}
 	if _, ok := _c.mutation.MetadataSeconds(); !ok {
 		v := download.DefaultMetadataSeconds
 		_c.mutation.SetMetadataSeconds(v)
@@ -805,6 +837,14 @@ func (_c *DownloadCreate) check() error {
 	if v, ok := _c.mutation.AbsentPolls(); ok {
 		if err := download.AbsentPollsValidator(v); err != nil {
 			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ReannounceAttempts(); !ok {
+		return &ValidationError{Name: "reannounce_attempts", err: errors.New(`ent: missing required field "Download.reannounce_attempts"`)}
+	}
+	if v, ok := _c.mutation.ReannounceAttempts(); ok {
+		if err := download.ReannounceAttemptsValidator(v); err != nil {
+			return &ValidationError{Name: "reannounce_attempts", err: fmt.Errorf(`ent: validator failed for field "Download.reannounce_attempts": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.MetadataSeconds(); !ok {
@@ -1017,6 +1057,14 @@ func (_c *DownloadCreate) createSpec() (*Download, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AbsentSince(); ok {
 		_spec.SetField(download.FieldAbsentSince, field.TypeTime, value)
 		_node.AbsentSince = &value
+	}
+	if value, ok := _c.mutation.ReannounceAttempts(); ok {
+		_spec.SetField(download.FieldReannounceAttempts, field.TypeInt64, value)
+		_node.ReannounceAttempts = value
+	}
+	if value, ok := _c.mutation.ReannouncedAt(); ok {
+		_spec.SetField(download.FieldReannouncedAt, field.TypeTime, value)
+		_node.ReannouncedAt = &value
 	}
 	if value, ok := _c.mutation.MetadataSeconds(); ok {
 		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)

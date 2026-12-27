@@ -79,6 +79,10 @@ const (
 	FieldAbsentPolls = "absent_polls"
 	// FieldAbsentSince holds the string denoting the absent_since field in the database.
 	FieldAbsentSince = "absent_since"
+	// FieldReannounceAttempts holds the string denoting the reannounce_attempts field in the database.
+	FieldReannounceAttempts = "reannounce_attempts"
+	// FieldReannouncedAt holds the string denoting the reannounced_at field in the database.
+	FieldReannouncedAt = "reannounced_at"
 	// FieldMetadataSeconds holds the string denoting the metadata_seconds field in the database.
 	FieldMetadataSeconds = "metadata_seconds"
 	// FieldSlowSeconds holds the string denoting the slow_seconds field in the database.
@@ -163,6 +167,8 @@ var Columns = []string{
 	FieldFailedAt,
 	FieldAbsentPolls,
 	FieldAbsentSince,
+	FieldReannounceAttempts,
+	FieldReannouncedAt,
 	FieldMetadataSeconds,
 	FieldSlowSeconds,
 	FieldSlowEtaSeconds,
@@ -227,6 +233,10 @@ var (
 	DefaultAbsentPolls int64
 	// AbsentPollsValidator is a validator for the "absent_polls" field. It is called by the builders before save.
 	AbsentPollsValidator func(int64) error
+	// DefaultReannounceAttempts holds the default value on creation for the "reannounce_attempts" field.
+	DefaultReannounceAttempts int64
+	// ReannounceAttemptsValidator is a validator for the "reannounce_attempts" field. It is called by the builders before save.
+	ReannounceAttemptsValidator func(int64) error
 	// DefaultMetadataSeconds holds the default value on creation for the "metadata_seconds" field.
 	DefaultMetadataSeconds int64
 	// MetadataSecondsValidator is a validator for the "metadata_seconds" field. It is called by the builders before save.
@@ -497,6 +507,16 @@ func ByAbsentPolls(opts ...sql.OrderTermOption) OrderOption {
 // ByAbsentSince orders the results by the absent_since field.
 func ByAbsentSince(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAbsentSince, opts...).ToFunc()
+}
+
+// ByReannounceAttempts orders the results by the reannounce_attempts field.
+func ByReannounceAttempts(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReannounceAttempts, opts...).ToFunc()
+}
+
+// ByReannouncedAt orders the results by the reannounced_at field.
+func ByReannouncedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReannouncedAt, opts...).ToFunc()
 }
 
 // ByMetadataSeconds orders the results by the metadata_seconds field.

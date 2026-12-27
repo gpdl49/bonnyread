@@ -169,6 +169,11 @@ func (c rtorrentDownloader) Stop(ctx context.Context, hash string) error {
 	return c.rpc.Stop(ctx, hash)
 }
 
+// Reannounce announces one torrent again (DLD-102).
+func (c rtorrentDownloader) Reannounce(ctx context.Context, hash string) error {
+	return c.rpc.Reannounce(ctx, hash)
+}
+
 // Start starts one torrent again.
 func (c rtorrentDownloader) Start(ctx context.Context, hash string) error {
 	return c.rpc.Start(ctx, hash)

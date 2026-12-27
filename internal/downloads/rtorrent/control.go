@@ -32,6 +32,12 @@ func (c *Client) Start(ctx context.Context, hash string) error {
 	return c.control(ctx, "d.start", hash)
 }
 
+// Reannounce announces one torrent to its trackers now
+// (d.tracker_announce). A missing hash is ErrNotFound.
+func (c *Client) Reannounce(ctx context.Context, hash string) error {
+	return c.control(ctx, "d.tracker_announce", hash)
+}
+
 func (c *Client) control(ctx context.Context, method, hash string) error {
 	if !hashPattern.MatchString(hash) {
 		return ErrHash

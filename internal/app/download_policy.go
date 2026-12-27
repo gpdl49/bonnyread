@@ -52,6 +52,7 @@ type policySubject struct {
 	blackhole        bool
 	stopper          dlclient.Stopper
 	labeler          dlclient.Labeler
+	reannouncer      dlclient.Reannouncer
 }
 
 func torrentPolicySubject(adapter dlclient.TorrentAdapter, mediaKind string) policySubject {
@@ -64,6 +65,9 @@ func torrentPolicySubject(adapter dlclient.TorrentAdapter, mediaKind string) pol
 	}
 	if subject.caps.Labels == dlclient.LabelTags {
 		subject.labeler = adapter
+	}
+	if subject.caps.Reannounce {
+		subject.reannouncer = adapter
 	}
 	return subject
 }
@@ -139,6 +143,54 @@ func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Obse
 	return d, completion
 }
 
+// The reannounce loop of DLD-102: a private torrent its tracker reports
+// unregistered within reannounceWindow of the grab is reannounced every
+// reannounceInterval, up to reannounceLimit times, before the unregistered
+// clock may run. The loop state is persisted on the Download; the
+// observation poll (observationDelay) drives it, so nothing is timed in
+// memory.
+var (
+	reannounceWindow   = 10 * time.Minute
+	reannounceInterval = 7 * time.Second
+	reannounceLimit    = int64(50)
+	// reannounceGap is how stale the last attempt may be for the loop to
+	// continue past reannounceWindow.
+	reannounceGap = 30 * time.Second
+)
+
+type reannounceStep struct {
+	attempts int64
+	at       *time.Time
+	// holding is true while the loop runs: the unregistered clock is held.
+	holding bool
+}
+
+// reannounce advances the loop by one observation.
+func (work attempt) reannounce(ctx context.Context, row *ent.Download, subject policySubject, obs *dlclient.Observation, now time.Time) reannounceStep {
+	step := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
+	private := mergePrivate(row.Private, obs.Private)
+	if subject.reannouncer == nil || row.ClientID == "" || private == nil || !*private ||
+		obs.Tracker != dlclient.TrackerUnregistered || step.attempts >= reannounceLimit {
+		return step
+	}
+	fresh := row.CreatedAt != nil && now.Sub(*row.CreatedAt) <= reannounceWindow
+	running := step.at != nil && now.Sub(*step.at) <= reannounceGap
+	if !fresh && !running {
+		return step
+	}
+	if step.at == nil || now.Sub(*step.at) >= reannounceInterval {
+		// A failed call counts as an attempt, so a client that rejects
+		// reannounces cannot hold the clock forever.
+		_ = subject.reannouncer.Reannounce(ctx, dlclient.ClientRef(row.ClientID))
+		step.attempts++
+		at := now
+		step.at = &at
+	}
+	// The loop ends with its last attempt.
+	step.holding = step.attempts < reannounceLimit || (step.at != nil && now.Sub(*step.at) < reannounceInterval)
+	return step
+}
+
 // policyAction is one decision and what became of it.
 type policyAction struct {
 	decision    policy.Decision
@@ -167,6 +219,14 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 		}
 		clocks = policy.Advance(clocks, policy.Step{Obs: *obs, Caps: subject.caps, Elapsed: elapsed, Poll: observationDelay,
 			Health: policy.Health{ClientDegraded: work.app.clientSnapshots.degraded(subject.pollID)}}, sel)
+	}
+	loop := reannounceStep{attempts: row.ReannounceAttempts, at: row.ReannouncedAt}
+	if obs != nil && downloading {
+		loop = work.reannounce(ctx, row, subject, obs, now)
+		if loop.holding {
+			// The unregistered clock starts only after the loop (DLD-102).
+			clocks.Unregistered = 0
+		}
 	}
 	blocked := row.BlockedSince
 	switch {
@@ -235,7 +295,7 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 			SetNoProgressSeconds(clocks.NoProgress).SetProgressMarkBytes(clocks.ProgressMark).SetMetadataSeconds(clocks.Metadata).
 			SetSlowSeconds(clocks.Slow).SetSlowEtaSeconds(clocks.SlowETA).SetUnregisteredSeconds(clocks.Unregistered).
 			SetNoSeedersSeconds(clocks.NoSeeders).SetSpeedWindow(speed).SetPolicyEpisodes(episodes).SetStoppedByPolicy(stopped).
-			SetNillableBlockedSince(blocked)
+			SetNillableBlockedSince(blocked).SetReannounceAttempts(loop.attempts).SetNillableReannouncedAt(loop.at)
 		if blocked == nil {
 			update.ClearBlockedSince()
 		}

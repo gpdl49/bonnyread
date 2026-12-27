@@ -86,6 +86,15 @@ func (c *Client) Start(ctx context.Context, hash string) error {
 	return c.either(ctx, "torrents/start", "torrents/resume", hash)
 }
 
+// Reannounce announces one torrent to its trackers now
+// (torrents/reannounce).
+func (c *Client) Reannounce(ctx context.Context, hash string) error {
+	if !hashPattern.MatchString(hash) {
+		return ErrConfig
+	}
+	return c.post(ctx, "torrents/reannounce", url.Values{"hashes": {hash}})
+}
+
 func (c *Client) either(ctx context.Context, current, legacy, hash string) error {
 	if !hashPattern.MatchString(hash) {
 		return ErrConfig

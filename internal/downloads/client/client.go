@@ -133,7 +133,9 @@ type Caps struct {
 	Rates bool
 	// Stop means the adapter implements Stopper for this client.
 	Stop bool
-	Push PushKind
+	// Reannounce means the adapter implements Reannouncer for this client.
+	Reannounce bool
+	Push       PushKind
 }
 
 // AddRequest is one add (DLD-017, DLD-019). Payload is TorrentFile, Magnet,

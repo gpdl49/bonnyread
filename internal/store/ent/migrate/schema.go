@@ -826,6 +826,8 @@ var (
 		{Name: "failed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "absent_polls", Type: field.TypeInt64, Default: 0},
 		{Name: "absent_since", Type: field.TypeTime, Nullable: true},
+		{Name: "reannounce_attempts", Type: field.TypeInt64, Default: 0},
+		{Name: "reannounced_at", Type: field.TypeTime, Nullable: true},
 		{Name: "metadata_seconds", Type: field.TypeInt64, Default: 0},
 		{Name: "slow_seconds", Type: field.TypeInt64, Default: 0},
 		{Name: "slow_eta_seconds", Type: field.TypeInt64, Default: 0},

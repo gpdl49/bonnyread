@@ -51,6 +51,7 @@ const (
 	retentionKeptLinked     = "data_kept_library_hardlink"
 	retentionKeptOutside    = "data_kept_outside_download_root"
 	retentionKeptFailure    = "kept_private_failure"
+	retentionUnregistered   = "tracker_unregistered"
 )
 
 func seedDefaults(settings *ent.TorrentClient) seeding.Defaults {
@@ -330,18 +331,35 @@ func (work attempt) seed(ctx context.Context) error {
 		obligation = *row.SeedObligation
 	}
 	observed := observationOf(*match)
+	now := time.Now().UTC()
 	met := seeding.Met(obligation, match.Ratio, int64(match.SeedingTime/time.Second))
 	removal := download.RemovalRemove
 	if settings != nil && settings.Removal == torrentclient.RemovalRemoveData {
 		removal = download.RemovalRemoveData
 	}
+	detail := retentionGoalMet
+	// A tracker that has unregistered the torrent for long enough voids
+	// the obligation (DLD-101). No-seeders is never evaluated while seeding.
+	unregistered := seedUnregistered(row, *match, connection.adapter.Caps(), now, poll)
+	if unregistered >= seedUnregisteredAfter {
+		linked, err := work.app.libraryShares(ctx, row)
+		if err != nil {
+			return err
+		}
+		met, detail = true, retentionUnregistered
+		if linked {
+			removal = download.RemovalRemove
+		}
+	}
 	next := poll
 	if met {
 		next = 0
-		series.DownloadSeedingMet(match.Ratio)
+		if detail == retentionGoalMet {
+			series.DownloadSeedingMet(match.Ratio)
+		}
 	}
 	return work.updateSeeding(ctx, row, func(update *ent.DownloadUpdateOne) {
-		update.SetObservedAt(time.Now().UTC()).SetTorrentObservation(observed)
+		update.SetObservedAt(now).SetTorrentObservation(observed).SetUnregisteredSeconds(unregistered)
 		if row.AbsentPolls > 0 {
 			// Seen again: the absence run ends (DLD-039).
 			update.SetAbsentPolls(0).ClearAbsentSince()
@@ -350,9 +368,28 @@ func (work attempt) seed(ctx context.Context) error {
 			update.SetPrivate(*private)
 		}
 		if met {
-			update.SetRemoval(removal).SetRetentionDetail(retentionGoalMet)
+			update.SetRemoval(removal).SetRetentionDetail(detail)
 		}
 	}, next)
+}
+
+// seedUnregisteredAfter is the default rule.unregistered_after_seconds
+// (DLD-101).
+var seedUnregisteredAfter int64 = 3600
+
+// seedUnregistered advances the unregistered clock of a seeding torrent:
+// the time its tracker has reported it unregistered, credited at most two
+// polls per evaluation so that outages never count. A client without tracker
+// status never runs it.
+func seedUnregistered(row *ent.Download, observed dlclient.Observation, caps dlclient.Caps, now time.Time, poll time.Duration) int64 {
+	if !caps.TrackerStatus || observed.Tracker != dlclient.TrackerUnregistered {
+		return 0
+	}
+	if row.ObservedAt == nil {
+		return row.UnregisteredSeconds
+	}
+	elapsed := min(max(now.Sub(*row.ObservedAt), 0), 2*poll)
+	return row.UnregisteredSeconds + int64(elapsed/time.Second)
 }
 
 // torrentClientLabel is the bounded client label of the DLD-123 poll

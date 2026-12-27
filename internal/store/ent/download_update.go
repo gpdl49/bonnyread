@@ -511,6 +511,47 @@ func (_u *DownloadUpdate) ClearAbsentSince() *DownloadUpdate {
 	return _u
 }
 
+// SetReannounceAttempts sets the "reannounce_attempts" field.
+func (_u *DownloadUpdate) SetReannounceAttempts(v int64) *DownloadUpdate {
+	_u.mutation.ResetReannounceAttempts()
+	_u.mutation.SetReannounceAttempts(v)
+	return _u
+}
+
+// SetNillableReannounceAttempts sets the "reannounce_attempts" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableReannounceAttempts(v *int64) *DownloadUpdate {
+	if v != nil {
+		_u.SetReannounceAttempts(*v)
+	}
+	return _u
+}
+
+// AddReannounceAttempts adds value to the "reannounce_attempts" field.
+func (_u *DownloadUpdate) AddReannounceAttempts(v int64) *DownloadUpdate {
+	_u.mutation.AddReannounceAttempts(v)
+	return _u
+}
+
+// SetReannouncedAt sets the "reannounced_at" field.
+func (_u *DownloadUpdate) SetReannouncedAt(v time.Time) *DownloadUpdate {
+	_u.mutation.SetReannouncedAt(v)
+	return _u
+}
+
+// SetNillableReannouncedAt sets the "reannounced_at" field if the given value is not nil.
+func (_u *DownloadUpdate) SetNillableReannouncedAt(v *time.Time) *DownloadUpdate {
+	if v != nil {
+		_u.SetReannouncedAt(*v)
+	}
+	return _u
+}
+
+// ClearReannouncedAt clears the value of the "reannounced_at" field.
+func (_u *DownloadUpdate) ClearReannouncedAt() *DownloadUpdate {
+	_u.mutation.ClearReannouncedAt()
+	return _u
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (_u *DownloadUpdate) SetMetadataSeconds(v int64) *DownloadUpdate {
 	_u.mutation.ResetMetadataSeconds()
@@ -882,6 +923,11 @@ func (_u *DownloadUpdate) check() error {
 			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ReannounceAttempts(); ok {
+		if err := download.ReannounceAttemptsValidator(v); err != nil {
+			return &ValidationError{Name: "reannounce_attempts", err: fmt.Errorf(`ent: validator failed for field "Download.reannounce_attempts": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.MetadataSeconds(); ok {
 		if err := download.MetadataSecondsValidator(v); err != nil {
 			return &ValidationError{Name: "metadata_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.metadata_seconds": %w`, err)}
@@ -1074,6 +1120,18 @@ func (_u *DownloadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.AbsentSinceCleared() {
 		_spec.ClearField(download.FieldAbsentSince, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ReannounceAttempts(); ok {
+		_spec.SetField(download.FieldReannounceAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedReannounceAttempts(); ok {
+		_spec.AddField(download.FieldReannounceAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ReannouncedAt(); ok {
+		_spec.SetField(download.FieldReannouncedAt, field.TypeTime, value)
+	}
+	if _u.mutation.ReannouncedAtCleared() {
+		_spec.ClearField(download.FieldReannouncedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MetadataSeconds(); ok {
 		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)
@@ -1768,6 +1826,47 @@ func (_u *DownloadUpdateOne) ClearAbsentSince() *DownloadUpdateOne {
 	return _u
 }
 
+// SetReannounceAttempts sets the "reannounce_attempts" field.
+func (_u *DownloadUpdateOne) SetReannounceAttempts(v int64) *DownloadUpdateOne {
+	_u.mutation.ResetReannounceAttempts()
+	_u.mutation.SetReannounceAttempts(v)
+	return _u
+}
+
+// SetNillableReannounceAttempts sets the "reannounce_attempts" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableReannounceAttempts(v *int64) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetReannounceAttempts(*v)
+	}
+	return _u
+}
+
+// AddReannounceAttempts adds value to the "reannounce_attempts" field.
+func (_u *DownloadUpdateOne) AddReannounceAttempts(v int64) *DownloadUpdateOne {
+	_u.mutation.AddReannounceAttempts(v)
+	return _u
+}
+
+// SetReannouncedAt sets the "reannounced_at" field.
+func (_u *DownloadUpdateOne) SetReannouncedAt(v time.Time) *DownloadUpdateOne {
+	_u.mutation.SetReannouncedAt(v)
+	return _u
+}
+
+// SetNillableReannouncedAt sets the "reannounced_at" field if the given value is not nil.
+func (_u *DownloadUpdateOne) SetNillableReannouncedAt(v *time.Time) *DownloadUpdateOne {
+	if v != nil {
+		_u.SetReannouncedAt(*v)
+	}
+	return _u
+}
+
+// ClearReannouncedAt clears the value of the "reannounced_at" field.
+func (_u *DownloadUpdateOne) ClearReannouncedAt() *DownloadUpdateOne {
+	_u.mutation.ClearReannouncedAt()
+	return _u
+}
+
 // SetMetadataSeconds sets the "metadata_seconds" field.
 func (_u *DownloadUpdateOne) SetMetadataSeconds(v int64) *DownloadUpdateOne {
 	_u.mutation.ResetMetadataSeconds()
@@ -2152,6 +2251,11 @@ func (_u *DownloadUpdateOne) check() error {
 			return &ValidationError{Name: "absent_polls", err: fmt.Errorf(`ent: validator failed for field "Download.absent_polls": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ReannounceAttempts(); ok {
+		if err := download.ReannounceAttemptsValidator(v); err != nil {
+			return &ValidationError{Name: "reannounce_attempts", err: fmt.Errorf(`ent: validator failed for field "Download.reannounce_attempts": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.MetadataSeconds(); ok {
 		if err := download.MetadataSecondsValidator(v); err != nil {
 			return &ValidationError{Name: "metadata_seconds", err: fmt.Errorf(`ent: validator failed for field "Download.metadata_seconds": %w`, err)}
@@ -2361,6 +2465,18 @@ func (_u *DownloadUpdateOne) sqlSave(ctx context.Context) (_node *Download, err 
 	}
 	if _u.mutation.AbsentSinceCleared() {
 		_spec.ClearField(download.FieldAbsentSince, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ReannounceAttempts(); ok {
+		_spec.SetField(download.FieldReannounceAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedReannounceAttempts(); ok {
+		_spec.AddField(download.FieldReannounceAttempts, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ReannouncedAt(); ok {
+		_spec.SetField(download.FieldReannouncedAt, field.TypeTime, value)
+	}
+	if _u.mutation.ReannouncedAtCleared() {
+		_spec.ClearField(download.FieldReannouncedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.MetadataSeconds(); ok {
 		_spec.SetField(download.FieldMetadataSeconds, field.TypeInt64, value)

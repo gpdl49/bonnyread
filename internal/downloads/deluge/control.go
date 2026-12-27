@@ -16,6 +16,12 @@ func (s *Session) Resume(ctx context.Context, hash string) error {
 	return s.control(ctx, "core.resume_torrent", hash)
 }
 
+// Reannounce announces one torrent to its trackers now
+// (core.force_reannounce).
+func (s *Session) Reannounce(ctx context.Context, hash string) error {
+	return s.control(ctx, "core.force_reannounce", hash)
+}
+
 func (s *Session) control(ctx context.Context, method, hash string) error {
 	if !hashPattern.MatchString(hash) {
 		return ErrConfig

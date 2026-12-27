@@ -84,6 +84,10 @@ type Download struct {
 	AbsentPolls int64 `json:"absent_polls,omitempty"`
 	// AbsentSince holds the value of the "absent_since" field.
 	AbsentSince *time.Time `json:"absent_since,omitempty"`
+	// ReannounceAttempts holds the value of the "reannounce_attempts" field.
+	ReannounceAttempts int64 `json:"reannounce_attempts,omitempty"`
+	// ReannouncedAt holds the value of the "reannounced_at" field.
+	ReannouncedAt *time.Time `json:"reannounced_at,omitempty"`
 	// MetadataSeconds holds the value of the "metadata_seconds" field.
 	MetadataSeconds int64 `json:"metadata_seconds,omitempty"`
 	// SlowSeconds holds the value of the "slow_seconds" field.
@@ -157,11 +161,11 @@ func (*Download) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case download.FieldAddIntent, download.FieldPrivate, download.FieldDataDeleted, download.FieldStoppedByPolicy:
 			values[i] = new(sql.NullBool)
-		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls, download.FieldMetadataSeconds, download.FieldSlowSeconds, download.FieldSlowEtaSeconds, download.FieldUnregisteredSeconds, download.FieldNoSeedersSeconds:
+		case download.FieldReleaseSizeBytes, download.FieldSizeBytes, download.FieldVersion, download.FieldNoProgressSeconds, download.FieldProgressMarkBytes, download.FieldAbsentPolls, download.FieldReannounceAttempts, download.FieldMetadataSeconds, download.FieldSlowSeconds, download.FieldSlowEtaSeconds, download.FieldUnregisteredSeconds, download.FieldNoSeedersSeconds:
 			values[i] = new(sql.NullInt64)
 		case download.FieldID, download.FieldReleaseTitle, download.FieldReleaseID, download.FieldNzbURL, download.FieldIndexerID, download.FieldRootFolderID, download.FieldPhase, download.FieldDetail, download.FieldClientID, download.FieldHeldClientID, download.FieldLibraryPath, download.FieldSourcePath, download.FieldSha256, download.FieldRetention, download.FieldTorrentTarget, download.FieldRemoval, download.FieldRetentionDetail:
 			values[i] = new(sql.NullString)
-		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldBlockedSince:
+		case download.FieldCreatedAt, download.FieldUpdatedAt, download.FieldObservedAt, download.FieldFailedAt, download.FieldAbsentSince, download.FieldReannouncedAt, download.FieldBlockedSince:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -390,6 +394,19 @@ func (_m *Download) assignValues(columns []string, values []any) error {
 				_m.AbsentSince = new(time.Time)
 				*_m.AbsentSince = value.Time
 			}
+		case download.FieldReannounceAttempts:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field reannounce_attempts", values[i])
+			} else if value.Valid {
+				_m.ReannounceAttempts = value.Int64
+			}
+		case download.FieldReannouncedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field reannounced_at", values[i])
+			} else if value.Valid {
+				_m.ReannouncedAt = new(time.Time)
+				*_m.ReannouncedAt = value.Time
+			}
 		case download.FieldMetadataSeconds:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field metadata_seconds", values[i])
@@ -613,6 +630,14 @@ func (_m *Download) String() string {
 	builder.WriteString(", ")
 	if v := _m.AbsentSince; v != nil {
 		builder.WriteString("absent_since=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("reannounce_attempts=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ReannounceAttempts))
+	builder.WriteString(", ")
+	if v := _m.ReannouncedAt; v != nil {
+		builder.WriteString("reannounced_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")

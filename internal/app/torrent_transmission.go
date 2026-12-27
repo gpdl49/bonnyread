@@ -56,7 +56,7 @@ func (c webAPIDownloader) Add(ctx context.Context, input qbittorrent.AddRequest)
 	return "", c.Client.Add(ctx, input)
 }
 
-// Stop, Start, AddTags, RemoveTags and SkipFiles are the embedded client's.
+// Stop, Start, Reannounce, AddTags, RemoveTags and SkipFiles are the embedded client's.
 var (
 	_ dlclient.TorrentStopper      = webAPIDownloader{}
 	_ dlclient.TorrentTagger       = webAPIDownloader{}
@@ -64,6 +64,10 @@ var (
 	_ dlclient.TorrentStopper      = transmissionDownloader{}
 	_ dlclient.TorrentTagger       = transmissionDownloader{}
 	_ dlclient.TorrentFileSelector = transmissionDownloader{}
+	_ dlclient.TorrentReannouncer  = webAPIDownloader{}
+	_ dlclient.TorrentReannouncer  = transmissionDownloader{}
+	_ dlclient.TorrentReannouncer  = (*delugeDownloader)(nil)
+	_ dlclient.TorrentReannouncer  = rtorrentDownloader{}
 )
 
 func (c webAPIDownloader) Files(ctx context.Context, hash string) ([]dlclient.File, error) {
@@ -134,6 +138,9 @@ func (c transmissionDownloader) Remove(ctx context.Context, hash string, deleteD
 
 func (c transmissionDownloader) Stop(ctx context.Context, hash string) error {
 	return c.rpc.Stop(ctx, hash)
+}
+func (c transmissionDownloader) Reannounce(ctx context.Context, hash string) error {
+	return c.rpc.Reannounce(ctx, hash)
 }
 func (c transmissionDownloader) Start(ctx context.Context, hash string) error {
 	return c.rpc.Start(ctx, hash)
