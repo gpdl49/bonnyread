@@ -4,17 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -67,14 +63,7 @@ func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 		}
 		var out wanted.Cutoff
 		for _, f := range files {
-			name := strings.TrimSuffix(path.Base(f.Path), path.Ext(f.Path))
-			holder := evaluate.NewIncumbent(evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
-			if f.Quality != "" {
-				holder.Quality.Quality = f.Quality
-				holder.Facts.Quality = cond.Is(f.Quality)
-			}
-			withProbe(ctx, client, f, &holder)
-			quality, format, score := c.HolderCutoff(ctx, holder)
+			quality, format, score := c.HolderCutoff(ctx, fileHolder(ctx, client, f))
 			out.Quality = out.Quality || quality
 			out.Format = out.Format || format
 			if out.Score == nil || score < *out.Score {

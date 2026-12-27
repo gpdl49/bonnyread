@@ -103,7 +103,7 @@ func workSubject(args workArgs) string {
 		return "tv_season_search:" + args.Requester + ":" + args.TVSeasonPlacement + ":" + args.Target + ":" + args.TVSeasonRoot
 	case tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
 		return tvDownloadSubject(args.Target)
-	case extractAction, processingResumeAction, processingTimeoutAction, clientCleanupAction:
+	case extractAction, processingResumeAction, processingTimeoutAction, clientCleanupAction, retireCleanAction:
 		if args.ItemID == 0 {
 			return tvDownloadSubject(args.Target)
 		}
@@ -139,6 +139,8 @@ func (work attempt) run(ctx context.Context) error {
 		return work.releaseTVSource(ctx)
 	case clientCleanupAction:
 		return work.cleanupClient(ctx)
+	case retireCleanAction:
+		return work.cleanRetired(ctx)
 	case writeMetadataAction, tvWriteMetadataAction:
 		return work.writeMetadata(ctx)
 	case extractAction:
@@ -540,8 +542,28 @@ func (work attempt) importFile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// An upgrade replaces the slot's files (IMP-032, IMP-044).
+	var upgrade *upgradePlan
+	if slotID, err := store.DownloadItemSlot(ctx, work.app.store.Catalog, row.ID); err == nil {
+		var code importpipeline.Code
+		upgrade, code, err = work.planUpgrade(ctx, row, slotID, row.ID)
+		if err != nil {
+			return err
+		}
+		if code != "" {
+			return work.refuseMovieImport(ctx, row, string(code), false)
+		}
+	} else if !errors.Is(err, store.ErrDownloadTargetsMissing) {
+		return err
+	}
+	upgrade.apply(root.ID, &effect)
 	effect.BeforeCopy = importSpaceCheck(availableDirectoryBytes, effect.Fingerprint.Size, reserve)
 	transfer, err := work.placeImport(ctx, root, work.app.adoption, effect)
+	if err != nil {
+		if err := work.restoreUpgrade(upgrade); err != nil {
+			return err
+		}
+	}
 	if errors.Is(err, errMinimumFreeSpace) {
 		return work.refuseMovieImport(ctx, row, errMinimumFreeSpace.Error(), true)
 	}
@@ -557,8 +579,15 @@ func (work attempt) importFile(ctx context.Context) error {
 		return err
 	}
 	return work.complete(ctx, func(tx *store.Tx) error {
+		retired, _, err := recordRetired(ctx, tx, upgrade, false, movieID, work.app.clock())
+		if err != nil {
+			return err
+		}
 		fileID, err := writeImportedFile(ctx, tx, root.ID, movieID, row.LibraryPath, row.SizeBytes, fileTransfer(transfer))
 		if err != nil {
+			return err
+		}
+		if err := work.enqueueRetireClean(ctx, tx, upgrade, movieID, row.ID); err != nil {
 			return err
 		}
 		if err := work.enqueueRelease(ctx, tx, effect.Mode, releaseSourceAction, movieID, row.ID, root.ID); err != nil {
@@ -581,6 +610,15 @@ func (work attempt) importFile(ctx context.Context) error {
 		}
 		if err := notifyImport(ctx, tx, row, work.job.Args.Requester, root.ID); err != nil {
 			return err
+		}
+		if len(retired) > 0 {
+			file, err := tx.Catalog.CatalogFile.Get(ctx, fileID)
+			if err != nil {
+				return err
+			}
+			if err := notifyUpgraded(ctx, tx, upgradeSubject(false, movieID, item.Slot), row, work.job.Args.Requester, file, retired); err != nil {
+				return err
+			}
 		}
 		if work.job.Args.TorrentTarget != "" {
 			if err := work.startSeeding(ctx, tx, row); err != nil {
@@ -635,6 +673,9 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adopt
 	key := placement.LibraryPathKey(effect.Destination)
 	for _, path := range paths {
 		other := placement.LibraryPathKey(path)
+		if other == key && effect.Replaces {
+			continue // the retire set's file, retired before the link
+		}
 		if other == key || strings.HasPrefix(other, key+"/") || strings.HasPrefix(key, other+"/") {
 			return placement.Transfer{}, placement.ErrConflict
 		}

@@ -177,3 +177,44 @@ func TestRetireCopiesAcrossFilesystems(t *testing.T) {
 		t.Fatalf("original remains after a cross-filesystem retire: %v", err)
 	}
 }
+
+// Plan picks a free bin name, and MoveTo finishes or redoes a move that
+// stopped halfway (06-import.md IMP-044 Clean).
+func TestPlanAndMoveToReplay(t *testing.T) {
+	root, bin := dirs(t)
+	rel := filepath.Join("Movie (2024)", "Movie (2024).mkv")
+	retired := filepath.Join("Movie (2024)", ".Movie (2024).mkv.br-op.retired")
+	write(t, filepath.Join(root, retired), "old")
+	target, err := Plan(bin, "root-1", rel, "op")
+	if err != nil || target != filepath.Join(bin, "root-1", rel) {
+		t.Fatalf("plan = %q, %v", target, err)
+	}
+	// A taken name gets the op id.
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, target, "someone else's")
+	target, err = Plan(bin, "root-1", rel, "op")
+	if err != nil || target != filepath.Join(bin, "root-1", "Movie (2024)", "Movie (2024).br-op.mkv") {
+		t.Fatalf("plan with a taken name = %q, %v", target, err)
+	}
+	// A partial copy at the target is redone from the original.
+	write(t, target, "o")
+	for range 2 {
+		if err := MoveTo(root, retired, bin, target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if read(t, target) != "old" {
+		t.Fatalf("moved content = %q", read(t, target))
+	}
+	if _, err := os.Stat(filepath.Join(root, retired)); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("retired file after MoveTo: %v", err)
+	}
+	if err := MoveTo(root, filepath.Join("Movie (2024)", "gone"), bin, filepath.Join(bin, "root-1", "gone")); err == nil {
+		t.Fatal("MoveTo of a file in neither place succeeded")
+	}
+	if _, err := Plan(bin, "../x", rel, "op"); err == nil {
+		t.Fatal("Plan accepted an unsafe root id")
+	}
+}

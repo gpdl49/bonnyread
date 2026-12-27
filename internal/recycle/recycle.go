@@ -258,3 +258,86 @@ func move(from *os.Root, name string, to *os.Root, target string, info os.FileIn
 	}
 	return from.Remove(name)
 }
+
+// Plan picks the bin path of rootPath-relative rel for an import's Clean
+// step (06-import.md IMP-044): <bin>/<root id>/<rel>, or with opID before
+// the extension when that name is taken. The import journals the result,
+// so a replay moves the file to the same place.
+func Plan(binPath, rootID, rel, opID string) (string, error) {
+	if !filepath.IsAbs(binPath) || rootID == "" || filepath.Base(rootID) != rootID || !local(rootID) || !local(rel) {
+		return "", errors.New("invalid recycle path")
+	}
+	target := filepath.Join(rootID, rel)
+	bin, err := os.OpenRoot(binPath)
+	if err != nil {
+		return "", err
+	}
+	defer bin.Close()
+	if _, err := bin.Lstat(target); errors.Is(err, fs.ErrNotExist) {
+		return filepath.Join(binPath, target), nil
+	} else if err != nil {
+		return "", err
+	}
+	ext := filepath.Ext(target)
+	return filepath.Join(binPath, strings.TrimSuffix(target, ext)+".br-"+opID+ext), nil
+}
+
+// Stat returns the size and content key of rootPath/rel.
+func Stat(rootPath, rel string) (int64, string, error) {
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return 0, "", err
+	}
+	defer root.Close()
+	info, err := regularFile(root, rel)
+	if err != nil {
+		return 0, "", err
+	}
+	return info.Size(), contentKey(info), nil
+}
+
+// MoveTo moves rootPath/rel to the planned absolute bin path target. It is
+// idempotent: a file already moved is left in the bin, and a move that
+// stopped halfway is finished or redone from the original.
+func MoveTo(rootPath, rel, binPath, target string) error {
+	binRel, err := filepath.Rel(binPath, target)
+	if !filepath.IsAbs(rootPath) || !filepath.IsAbs(binPath) || overlapping(rootPath, binPath) || err != nil || !local(binRel) || !local(rel) {
+		return errors.New("invalid recycle move")
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	info, err := regularFile(root, rel)
+	bin, binErr := os.OpenRoot(binPath)
+	if binErr != nil {
+		return binErr
+	}
+	defer bin.Close()
+	if errors.Is(err, fs.ErrNotExist) {
+		if _, err := regularFile(bin, binRel); err != nil {
+			return fmt.Errorf("the retired file is neither in the root nor in the bin: %w", err)
+		}
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if moved, err := bin.Lstat(binRel); err == nil {
+		if os.SameFile(info, moved) {
+			return root.Remove(rel) // the link was made; finish the move
+		}
+		// A copy that stopped before the original was removed.
+		if err := bin.Remove(binRel); err != nil {
+			return err
+		}
+	}
+	if err := bin.MkdirAll(filepath.Dir(binRel), 0o755); err != nil {
+		return err
+	}
+	if _, err := regularDir(bin, filepath.Dir(binRel)); err != nil {
+		return err
+	}
+	return move(root, rel, bin, binRel, info)
+}

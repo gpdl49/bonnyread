@@ -59,6 +59,16 @@ type Effect struct {
 	// Methods, when set, replaces the mode's order, for example to force a
 	// copy. Mutates still removes hardlink and rename.
 	Methods []Method
+	// Replaces means the destination is a file of the placement's retire
+	// set (IMP-041): an existing file there is retired by BeforePublish
+	// instead of refusing the placement.
+	Replaces bool
+	// BeforePublish runs after the staged copy is verified and before the
+	// final name is linked. An upgrade retires the replaced files here, so
+	// staging always completes first (IMP-044, IMP-045). A replay that finds
+	// the destination already published runs it again with published set,
+	// so a step that stopped halfway completes. It must be idempotent.
+	BeforePublish func(published bool) error
 }
 
 // skipMethod lets tests force a fallback. It is nil in production.
@@ -231,6 +241,8 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 
 	got, err := inspect(ctx, target, destination)
 	switch {
+	case err == nil && got != effect.Fingerprint && effect.Replaces:
+		// The replaced file is retired before the link.
 	case err == nil && got != effect.Fingerprint:
 		return Transfer{}, ErrConflict
 	case err == nil:
@@ -243,9 +255,17 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			original, _ = source.Lstat(filepath.Base(effect.Source))
 			source.Close()
 		}
+		if effect.BeforePublish != nil {
+			if err := effect.BeforePublish(true); err != nil {
+				return Transfer{}, err
+			}
+		}
 		return replayedTransfer(effect, original, published), syncDirectory(target)
 	case !errors.Is(err, fs.ErrNotExist):
 		return Transfer{}, err
+	}
+	publish := func() error {
+		return publishStage(ctx, target, destination, stage, effect.Fingerprint, effect.BeforePublish)
 	}
 
 	source, err := openDirectory(roots.downloads, filepath.Dir(effect.Source), false)
@@ -287,7 +307,7 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			if err := verifyStagedClone(ctx, target, stage, original, effect.Fingerprint); err != nil {
 				return Transfer{}, err
 			}
-			return transfer, publishStage(ctx, target, destination, stage, effect.Fingerprint)
+			return transfer, publish()
 		case MethodHardlink, MethodRename:
 			// A same-filesystem move links the stage and keeps the source
 			// until Clean, so both names exist until the file is recorded.
@@ -302,7 +322,7 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			if err := verifyStagedHardlink(ctx, target, stage, reader, effect.Fingerprint); err != nil {
 				return Transfer{}, err
 			}
-			return transfer, publishStage(ctx, target, destination, stage, effect.Fingerprint)
+			return transfer, publish()
 		case MethodCopy:
 			if effect.BeforeCopy != nil {
 				if err := effect.BeforeCopy(target); err != nil {
@@ -322,15 +342,20 @@ func (roots *Roots) commit(ctx context.Context, effect Effect) (transfer Transfe
 			if actual != effect.Fingerprint {
 				return Transfer{}, errors.New("source changed after import was planned")
 			}
-			return transfer, publishStage(ctx, target, destination, stage, effect.Fingerprint)
+			return transfer, publish()
 		}
 	}
 	return Transfer{}, errors.New("no transfer method is available")
 }
 
-func publishStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint) error {
+func publishStage(ctx context.Context, target *os.Root, destination, stage string, fingerprint Fingerprint, before func(bool) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if before != nil {
+		if err := before(false); err != nil {
+			return err
+		}
 	}
 	if err := checkLibraryEntry(target, destination, false); err != nil {
 		return err

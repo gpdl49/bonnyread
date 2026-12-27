@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // DownloadTarget is the model entity for the DownloadTarget schema.
@@ -40,6 +42,8 @@ type DownloadTarget struct {
 	RootFolderID *string `json:"root_folder_id,omitempty"`
 	// LibraryPath holds the value of the "library_path" field.
 	LibraryPath *string `json:"library_path,omitempty"`
+	// Retire holds the value of the "retire" field.
+	Retire []model.RetiredFile `json:"retire,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -125,6 +129,8 @@ func (*DownloadTarget) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case downloadtarget.FieldRetire:
+			values[i] = new([]byte)
 		case downloadtarget.FieldID, downloadtarget.FieldItemID, downloadtarget.FieldItemSlotID, downloadtarget.FieldMediaFileID:
 			values[i] = new(sql.NullInt64)
 		case downloadtarget.FieldDownloadID, downloadtarget.FieldSlotDefinitionID, downloadtarget.FieldOutcome, downloadtarget.FieldReason, downloadtarget.FieldRootFolderID, downloadtarget.FieldLibraryPath:
@@ -209,6 +215,14 @@ func (_m *DownloadTarget) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.LibraryPath = new(string)
 				*_m.LibraryPath = value.String
+			}
+		case downloadtarget.FieldRetire:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field retire", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Retire); err != nil {
+					return fmt.Errorf("unmarshal field retire: %w", err)
+				}
 			}
 		case downloadtarget.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -311,6 +325,9 @@ func (_m *DownloadTarget) String() string {
 		builder.WriteString("library_path=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("retire=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Retire))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
