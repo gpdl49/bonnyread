@@ -124,7 +124,8 @@ function dashboardReads(principal) {
     '/api/v1/library/missing-files': [grant('library:read'), { files: [] }],
     '/api/v1/library/unmapped-files': [grant('library:read'), { files: [] }],
     '/api/v1/tv/library-import/proposals': [grant('library:read'), { proposals: [] }],
-    [`/api/v1/items/${itemId}/grab-decisions`]: [grant('library:read'), { holds: [], decisions: [] }]
+    [`/api/v1/items/${itemId}/grab-decisions`]: [grant('library:read'), { holds: [], decisions: [] }],
+    '/api/v1/download-targets': [grant('activity:read'), { items: [], nextCursor: null }]
   };
 }
 

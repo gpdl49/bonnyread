@@ -2136,6 +2136,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/download-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List download targets per item and slot
+         * @description One row per DownloadTarget, newest first (DLD-048): a Download that feeds two slots appears once in the queue of each. `view=queue` lists the targets of Downloads still in progress, `view=history` those of finished Downloads. `itemId` and `slotId` narrow the list to one item, one slot or one (item, slot). Rows outside the caller's movie or TV activity scope are omitted. `recentFailures` is the DLD-093 count of failed Downloads with a target on the same (item, slot) in the last 24 hours.
+         */
+        get: operations["listDownloadTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/download-targets/{targetId}/redownload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a redownload of one download target
+         * @description Queues a `redownload` search intent for the target's (item, slot) (DLD-048, DLD-089 step 4). The target's Download must be failed or abandoned and the target neither imported nor not wanted. The recurrence guard applies (DLD-093): with 3 or more failed Downloads for the (item, slot) in 24 hours the request is refused with `recurrence_guard`. `queued` is false when a redownload intent for the pair was already waiting.
+         */
+        post: operations["redownloadDownloadTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/identity": {
         parameters: {
             query?: never;
@@ -8556,6 +8596,44 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        DownloadTargetPage: {
+            items: components["schemas"]["DownloadTargetRow"][];
+            nextCursor: string | null;
+        };
+        /** @description One (item, slot) a Download feeds, with the Download's state (DLD-047, DLD-048). */
+        DownloadTargetRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            downloadId: string;
+            /** @enum {string} */
+            kind: "movie" | "tv";
+            /** @description The movie or episode item. */
+            itemId: string;
+            /** @description The series of a TV episode target. */
+            seriesId?: string;
+            /** @description The slot definition. */
+            slotId: string;
+            /** @enum {string} */
+            outcome: "pending" | "imported" | "not_wanted" | "rejected" | "skipped" | "superseded";
+            /** @description The typed rejection reason of a rejected target. */
+            reason?: string;
+            /** @enum {string} */
+            phase: "submitting" | "submission_unknown" | "downloading" | "duplicate_held" | "extracting" | "processing" | "import_blocked" | "importing" | "imported" | "failed" | "abandoned";
+            /** @description Stable workflow reason code of the Download. */
+            detail: string;
+            releaseTitle: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            failedAt?: string;
+            recentFailures: number;
+            /** @description Whether redownloadDownloadTarget would accept this target now. */
+            redownloadable: boolean;
+        };
+        DownloadTargetRedownload: {
+            queued: boolean;
+        };
         /** @description One running condition clock and the threshold of the policy that would fire (DLD-061). */
         DownloadPolicyClock: {
             condition: string;
@@ -13368,6 +13446,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadEvents"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDownloadTargets: {
+        parameters: {
+            query?: {
+                view?: "queue" | "history";
+                itemId?: string;
+                slotId?: string;
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of download targets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadTargetPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    redownloadDownloadTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                targetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The redownload intent is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadTargetRedownload"];
+                };
+            };
+            /** @description The target cannot be redownloaded now (`not_redownloadable`, `recurrence_guard`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             default: components["responses"]["Problem"];
