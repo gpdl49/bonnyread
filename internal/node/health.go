@@ -93,6 +93,9 @@ type ToolMissingCheck struct {
 	DB *sql.DB
 	// Waiting replaces WaitingCapabilityJobs in tests.
 	Waiting func(context.Context) ([]WaitingQueue, error)
+	// Extra reports work outside River that waits for tools, named by a
+	// capability queue (imports waiting for ffprobe, IMP-015).
+	Extra func(context.Context) ([]WaitingQueue, error)
 }
 
 func (ToolMissingCheck) ID() string              { return "tool_missing" }
@@ -105,8 +108,18 @@ func (check ToolMissingCheck) Run(ctx context.Context) ([]health.Issue, error) {
 		read = func(ctx context.Context) ([]WaitingQueue, error) { return WaitingCapabilityJobs(ctx, check.DB) }
 	}
 	waiting, err := read(ctx)
-	if err != nil || len(waiting) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	if check.Extra != nil {
+		extra, err := check.Extra(ctx)
+		if err != nil {
+			return nil, err
+		}
+		waiting = append(waiting, extra...)
+	}
+	if len(waiting) == 0 {
+		return nil, nil
 	}
 	nodes, err := Live(ctx, check.DB)
 	if err != nil {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
-	"time"
 
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -43,24 +42,7 @@ func (app *App) probeFile(ctx context.Context, root *ent.RootFolder, entry libra
 	if err != nil {
 		return libraryscan.MediaInfo{}, err
 	}
-	data, err := json.Marshal(info)
-	if err != nil {
-		return libraryscan.MediaInfo{}, err
-	}
-	// Two nodes that miss at once both probe; the unique key keeps one row
-	// and the later write wins.
-	now := time.Now().UTC()
-	update := func() error {
-		return app.store.Catalog.ProbeResult.Update().Where(proberesult.ContentKeyEQ(key)).
-			SetSchemaVersion(libraryscan.ProbeSchemaVersion).SetResult(data).SetProbedAt(now).Exec(ctx)
-	}
-	if cached != nil {
-		err = update()
-	} else if err = app.store.Catalog.ProbeResult.Create().SetContentKey(key).SetSchemaVersion(libraryscan.ProbeSchemaVersion).
-		SetResult(data).SetProbedAt(now).Exec(ctx); ent.IsConstraintError(err) {
-		err = update()
-	}
-	if err != nil {
+	if err := app.storeProbe(ctx, key, cached, info); err != nil {
 		return libraryscan.MediaInfo{}, err
 	}
 	return info, nil

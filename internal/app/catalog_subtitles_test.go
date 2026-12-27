@@ -39,6 +39,7 @@ func TestCatalogSubtitleRescan(t *testing.T) {
 			}
 			return probed, probeErr
 		})
+		f.app.scans.importProber = unreadableProber{}
 		f.run(tvImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		file := catalog.CatalogFile.Query().OnlyX(ctx)
@@ -109,6 +110,7 @@ func TestTVSubtitleScanLeavesRootFoldersResponsive(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, _, _ := journaledTVFixture(t, database)
 		f.app.scans.prober = nil
+		f.app.scans.importProber = unreadableProber{}
 		f.run(tvImportAction)
 		f.want(download.PhaseImported, "library_file_recorded")
 		movies := filepath.Join(filepath.Dir(f.library), "another-movie-root")

@@ -17,10 +17,13 @@ import (
 // codes. Every node reads them from the shared catalog.
 
 // importOverridable lists the overridable codes the movie and TV importers
-// can honour in an ImportRequest's Overrides. None yet: their identification
-// does not consult overrides, so an overridable rejection needs the user
+// can honour in an ImportRequest's Overrides: SampleIndeterminate, whose
+// sample check an accepted override skips (checkSample). The others'
+// identification does not consult overrides, so they need the user
 // (importpipeline.Policy.Honours).
-func importOverridable(importpipeline.Code) bool { return false }
+func importOverridable(code importpipeline.Code) bool {
+	return code == importpipeline.SampleIndeterminate
+}
 
 // loadImportReasonPolicy reads the effective reason policy. A stored row
 // that no longer validates is skipped.

@@ -98,13 +98,23 @@ func publishImportEvent(ctx context.Context, tx *store.Tx, kind string, row *ent
 //
 // The import metrics count here, as the event is staged: an attempt whose
 // transaction then rolls back and is retried counts twice.
-func notifyImportCompleted(ctx context.Context, tx *store.Tx, row *ent.Download, owner, status string) error {
+// overrides are the overridable codes the reason policy accepted on the
+// way (DLD-085 records them in history).
+func notifyImportCompleted(ctx context.Context, tx *store.Tx, row *ent.Download, owner, status string, overrides ...importpipeline.Code) error {
 	kind := "movie"
 	if row.RootFolderID != nil && *row.RootFolderID == tvMonitoringRootID {
 		kind = "tv"
 	}
 	series.ImportOutcome(kind, status)
-	return publishImportEvent(ctx, tx, contract.ImportCompleted, row, owner, map[string]any{"status": status})
+	data := map[string]any{"status": status}
+	if len(overrides) > 0 {
+		codes := make([]string, 0, len(overrides))
+		for _, code := range overrides {
+			codes = append(codes, string(code))
+		}
+		data["overrides"] = codes
+	}
+	return publishImportEvent(ctx, tx, contract.ImportCompleted, row, owner, data)
 }
 
 // notifyImportRejected publishes import.rejected for a refusal the reason

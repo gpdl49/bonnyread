@@ -20,6 +20,8 @@ var detailCodes = map[string]Code{
 	"episode_already_imported":  AlreadyImported,
 	"import_retries_exhausted":  TransientExhausted,
 	"extract_failed":            ExtractCorrupt,
+	"probe_tool_missing":        ProbeFailed,
+	"sample_only":               NoMediaFiles,
 }
 
 // DetailCode returns the rejection code a workflow detail stands for. A

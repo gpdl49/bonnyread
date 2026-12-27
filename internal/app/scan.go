@@ -100,6 +100,9 @@ type scanService struct {
 	// prober re-reads the media information of changed files; nil when no
 	// ffprobe is available, and quality then comes from the name alone.
 	prober libraryscan.Prober
+	// importProber reads import sources for sample detection (IMP-031);
+	// nil when this node has no ffprobe.
+	importProber libraryscan.Prober
 
 	mu     sync.Mutex
 	ctx    context.Context
@@ -111,7 +114,7 @@ func (app *App) addScanWorkers(workers *river.Workers, nodeID string) {
 	if nodeID == "" {
 		nodeID = "local"
 	}
-	service := &scanService{suppressor: &libraryscan.Suppressor{}, prober: libraryscan.FindFFprobe()}
+	service := &scanService{suppressor: &libraryscan.Suppressor{}, prober: libraryscan.FindFFprobe(), importProber: findImportProber()}
 	service.leases = &libraryscan.Leases{
 		DB: app.store.State.DB, Node: nodeID, TTL: scanLeaseTTL, Pool: libraryscan.LeasePool,
 	}

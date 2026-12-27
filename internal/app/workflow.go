@@ -550,6 +550,21 @@ func (work attempt) importFile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// A sample is excluded before the upgrade and duplicate checks (IMP-031).
+	runtime := 0
+	if item.RuntimeMinutes != nil {
+		runtime = *item.RuntimeMinutes
+	}
+	sample, err := work.app.checkSample(ctx, row, row.SourcePath, false, runtime)
+	if err != nil {
+		return err
+	}
+	switch {
+	case sample.wait:
+		return work.importRetry(ctx, row, sample.detail)
+	case sample.detail != "":
+		return work.refuseMovieImport(ctx, row, sample.detail, false)
+	}
 	// An upgrade replaces the slot's files (IMP-032, IMP-044).
 	var upgrade *upgradePlan
 	if slotID, err := store.DownloadItemSlot(ctx, work.app.store.Catalog, row.ID); err == nil {
@@ -613,7 +628,7 @@ func (work attempt) importFile(ctx context.Context) error {
 		if err := tx.TransitionDownload(ctx, row.ID, row.Version, row.Phase, download.PhaseImported, "library_file_recorded"); err != nil {
 			return err
 		}
-		if err := notifyImportCompleted(ctx, tx, row, work.job.Args.Requester, importStatusImported); err != nil {
+		if err := notifyImportCompleted(ctx, tx, row, work.job.Args.Requester, importStatusImported, sample.overrides...); err != nil {
 			return err
 		}
 		if err := publishChange(ctx, tx, "activity", "download", row.ID, "updated", row.Version+1); err != nil {

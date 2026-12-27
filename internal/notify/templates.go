@@ -145,6 +145,7 @@ var dataSchemas = map[string]*node{
 			f("result", str("imported, not_wanted, rejected, skipped, superseded or pending.")),
 			f("reason", str("Rejection code, when rejected.")), f("mediaFileId", str("Media file ID, when imported.")),
 			f("transferMethod", str("How the file was placed, when imported."))))),
+		f("overrides", list("Overridable rejection codes the reason policy accepted (05-downloads.md DLD-085).", str("Rejection code."))),
 	),
 	contract.ImportRejected: obj("Import refusal data.",
 		f("downloadId", str("Download ID.")), f("releaseTitle", str("Release title as grabbed.")),

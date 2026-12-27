@@ -76,7 +76,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		tvClientCheck{app: app},
 		eventLogLagCheck{app: app},
 		node.MixedVersionsCheck{DB: app.store.State.DB},
-		node.ToolMissingCheck{DB: app.store.State.DB},
+		node.ToolMissingCheck{DB: app.store.State.DB, Extra: app.probeWaitingImports},
 	}
 	checks = append(checks, app.platformChecks(config, listRoots)...)
 	checks = append(checks, app.pluginHealthChecks()...)
