@@ -75,7 +75,12 @@ test('shows holds and recovery guidance, pages by cursor and fits a narrow viewp
   await expect(cards.nth(2)).toContainText('Imported');
   await expect(cards.nth(2)).toContainText('No episode claims held.');
   await expect(panel.getByRole('status')).toBeFocused();
-  await expect(panel.getByRole('button')).toHaveText(['Reload reservations']);
+  // Unfinished packs offer the download actions; the imported one does not.
+  for (const index of [0, 1]) {
+    await expect(cards.nth(index).getByRole('button')).toHaveText(['Fail pack', 'Remove pack', 'Ignore pack']);
+  }
+  await expect(cards.nth(2).getByRole('button')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /reservations$/ })).toHaveText(['Reload reservations']);
   await expect(panel).not.toContainText(/conflicting_history|import_cleanup_pending/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   expect(await panel.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual((await panel.boundingBox())!.width);
@@ -88,6 +93,54 @@ test('shows holds and recovery guidance, pages by cursor and fits a narrow viewp
     { method: 'GET', cursor, limit: '20' },
     { method: 'GET', cursor: null, limit: '20' }
   ]);
+  expect(stack.nzbfast.adds).toEqual([]);
+});
+
+test('shows covered episodes and fails, removes or ignores a pack as a download', async ({ page, stack }) => {
+  const pack: Schema['TVPackReservation'] = {
+    id: '0193b0c4-0000-7000-8000-000000000005', createdAt: '2026-12-01T08:30:00Z',
+    titleSlotId: '11', seasonId: '22', rootFolderId: 'synthetic-root', fullSeason: true,
+    phase: 'downloading', version: 3, heldClaims: [{ episode: 1, itemSlotId: '301', gain: true }], coveredEpisodes: [2, 3]
+  };
+  let current = pack;
+  await page.route((url) => url.pathname === path, (route) => route.fulfill({ json: { items: [current], nextCursor: null } }));
+  const actions: { path: string; key: string; body: unknown }[] = [];
+  let reply: (action: string) => { status: number; json: unknown } = () => ({ status: 200, json: {} });
+  await page.route((url) => /^\/api\/v1\/downloads\/[^/]+\/(fail|remove|ignore)$/.test(url.pathname), (route) => {
+    const request = route.request();
+    const target = new URL(request.url()).pathname;
+    actions.push({ path: target, key: request.headers()['idempotency-key']!, body: request.postDataJSON() });
+    const { status, json } = reply(target.split('/').at(-1)!);
+    return route.fulfill(status >= 400 ? { status, contentType: 'application/problem+json', json } : { status, json });
+  });
+  await signIn(page, stack);
+  const panel = await openTV(page);
+  const card = panel.getByRole('list', { name: 'Reservations', exact: true }).locator(':scope > li').first();
+  await expect(card).toContainText('Covered by this pack, already satisfied: E02, E03');
+  const group = card.getByRole('group', { name: `Actions for reservation ${pack.id}` });
+  await expect(group.getByRole('button')).toHaveText(['Fail pack', 'Remove pack', 'Ignore pack']);
+
+  // Failing blocklists the release without searching again; the list reloads.
+  current = { ...pack, phase: 'failed', version: 4 };
+  await group.getByRole('button', { name: 'Fail pack' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Season pack failed.' })).toBeVisible();
+  await expect(card.getByRole('group')).toHaveCount(0);
+  expect(actions[0]).toEqual({ path: `/api/v1/downloads/${pack.id}/fail`, key: expect.stringMatching(/^[a-f0-9]{32}$/),
+    body: { version: 3, blocklist: true, search: false } });
+
+  // Removing deletes data; a stale version and a finished pack are reported in plain words.
+  current = pack;
+  await panel.getByRole('button', { name: 'Reload reservations' }).click();
+  reply = () => ({ status: 412, json: { code: 'precondition_failed', detail: 'synthetic-private-version' } });
+  await group.getByRole('button', { name: 'Remove pack' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('This season pack changed. Reload reservations and try again.');
+  expect(actions[1]).toMatchObject({ path: `/api/v1/downloads/${pack.id}/remove`, body: { version: 3, deleteData: true } });
+  reply = () => ({ status: 409, json: { code: 'conflict', detail: 'synthetic-private-phase' } });
+  await group.getByRole('button', { name: 'Ignore pack' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('This season pack is importing or already finished. Reload to see its current state.');
+  expect(actions[2]).toMatchObject({ path: `/api/v1/downloads/${pack.id}/ignore`, body: { version: 3 } });
+  await expect(page.getByText(/synthetic-private/)).toHaveCount(0);
+  await expectAccessible(page, 'TV pack reservation actions');
   expect(stack.nzbfast.adds).toEqual([]);
 });
 

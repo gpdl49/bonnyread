@@ -9809,6 +9809,12 @@ components:
           type: array
           description: The current claim rows, ordered by episode. An empty array means no claims are held.
           items: {$ref: '#/components/schemas/TVPackHeldClaim'}
+        coveredEpisodes:
+          type: array
+          description: >
+            Episode numbers the pack contains that gain nothing, because they are already satisfied (D30).
+            They are not claimed, and their files are skipped at import. Ordered by episode.
+          items: {type: integer, minimum: 1}
         recoveryReason:
           $ref: '#/components/schemas/TVPackRecoveryReason'
     RetryTVPackReservation:

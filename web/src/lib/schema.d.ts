@@ -6664,6 +6664,8 @@ export interface components {
             version: number;
             /** @description The current claim rows, ordered by episode. An empty array means no claims are held. */
             heldClaims: components["schemas"]["TVPackHeldClaim"][];
+            /** @description Episode numbers the pack contains that gain nothing, because they are already satisfied (D30). They are not claimed, and their files are skipped at import. Ordered by episode. */
+            coveredEpisodes?: number[];
             recoveryReason?: components["schemas"]["TVPackRecoveryReason"];
         };
         RetryTVPackReservation: {

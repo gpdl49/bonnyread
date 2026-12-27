@@ -135,7 +135,9 @@ func TestTVPackReservationStatusHTTP(t *testing.T) {
 			// Only the gain episode is a held claim; the already-satisfied
 			// episode 1 is not (D30).
 			!held.FullSeason || len(held.HeldClaims) != 1 || held.HeldClaims[0].Episode != 2 || !held.HeldClaims[0].Gain ||
-			held.HeldClaims[0].ItemSlotId != strconv.FormatInt(pack.OfferSnapshot.Targets[1].ItemSlotID, 10) {
+			held.HeldClaims[0].ItemSlotId != strconv.FormatInt(pack.OfferSnapshot.Targets[1].ItemSlotID, 10) ||
+			// Episode 1 is shown as covered by the pack instead.
+			held.CoveredEpisodes == nil || !slices.Equal(*held.CoveredEpisodes, []int{1}) {
 			t.Fatalf("unexpected held status: %+v", held)
 		}
 		only(read(route, other), completedID)

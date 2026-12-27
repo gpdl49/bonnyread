@@ -124,6 +124,18 @@ func tvPackReservationBody(row *ent.Download, progress tvPackImportProgress) (ge
 	if reason := tvPackRecoveryReason(row, progress); reason != "" {
 		status.RecoveryReason = &reason
 	}
+	// The episodes the pack contains but does not gain are shown as covered
+	// by it; they are neither targets nor claims (D30).
+	if offer := pack.OfferSnapshot; offer != nil {
+		covered := []int{}
+		for _, target := range offer.Targets {
+			if !target.Gain {
+				covered = append(covered, target.Episode)
+			}
+		}
+		slices.Sort(covered)
+		status.CoveredEpisodes = &covered
+	}
 	return status, nil
 }
 
