@@ -155,6 +155,11 @@ func (work tvPackImportAttempt) finish(ctx context.Context, tx *store.Tx) error 
 	if err := publishTVDownload(ctx, tx, imported, "updated"); err != nil {
 		return err
 	}
+	// NZBFast removal after import (DLD-104). Every pack file is a private
+	// copy or reflink verified at record time, so the client's data can go.
+	if err := work.app.planImportedUsenetCleanup(ctx, tx, row.ID); err != nil {
+		return err
+	}
 	// The import changes what the episodes' holds would gain (EVL-079).
 	return work.app.resolveDownloadHolds(ctx, tx, row.ID)
 }

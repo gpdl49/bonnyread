@@ -17,16 +17,17 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/store/ent/importreasonpolicy"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/model"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
-	"github.com/gpdl49/bonnyread/internal/tvimportplan"
 )
 
 const (
@@ -165,8 +166,10 @@ func TestTVPackImportPartialRestoreReplay(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				target := restorePackCatalog(t, s, sanitised)
+				// The restored queue registers only the TV pack workers, so the
+				// replay keeps the completed NZBFast item instead of queuing cleanup.
 				replay := &App{store: target, files: f.app.files, downloader: f.app.downloader,
-					stateDir: t.TempDir(), downloadDir: f.app.downloadDir}
+					stateDir: t.TempDir(), downloadDir: f.app.downloadDir, keepCompleted: true}
 				if sanitised {
 					if err := replay.enqueueTVPackImport(ctx, f.pack.ID); !errors.Is(err, errTVPackRestored) {
 						t.Fatalf("sanitised restore resumed: %v", err)
@@ -291,20 +294,27 @@ func restorePackCatalog(t *testing.T, source *store.Store, sanitised bool) *stor
 	return target
 }
 
+// TestTVPackImportRefusals checks that a pack import refusal writes no
+// library file and keeps the claims. An error that stands for an import code
+// goes through the reason policy (DLD-086): a user-class code blocks the
+// pack with the code as detail, and a transient one snoozes the job. Any
+// other error is returned for River's retry and the reservation's recovery.
 func TestTVPackImportRefusals(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		want error
+		// blocked or snoozed is the detail the reason policy records.
+		blocked, snoozed importpipeline.Code
 	}{
-		{"wrong client marker", errTVPackPayload},
-		{"wrong history storage", nil},
-		{"symlink source", tvimportplan.ErrUnsafePayload},
-		{"partial payload", tvimportplan.ErrMissingEpisode},
-		{"mixed gain", tvimportplan.ErrMixedGain},
-		{"invalid library marker", placement.ErrRootMarkerMismatch},
-		{"disabled requester after planning", errTVPackUnavailable},
-		{"relocated placement after planning", errTVPackStale},
-		{"foreign file with matching bytes after planning", placement.ErrConflict},
+		{"wrong client marker", errTVPackPayload, "", ""},
+		{"wrong history storage", nil, "", ""},
+		{"symlink source", nil, importpipeline.SourceNotAccessible, ""},
+		{"partial payload", nil, importpipeline.PartialSeason, ""},
+		{"mixed gain", nil, importpipeline.AmbiguousMatch, ""},
+		{"invalid library marker", nil, "", importpipeline.RootFolderMissing},
+		{"disabled requester after planning", errTVPackUnavailable, "", ""},
+		{"relocated placement after planning", errTVPackStale, "", ""},
+		{"foreign file with matching bytes after planning", nil, importpipeline.DestinationOccupied, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
@@ -352,7 +362,19 @@ func TestTVPackImportRefusals(t *testing.T) {
 					}
 				}
 				err := (&tvPackImportWorker{app: f.app}).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID))
-				if err == nil || test.want != nil && !errors.Is(err, test.want) {
+				after, readErr := store.ReadTVPack(ctx, s.Catalog, f.pack.ID)
+				f.must(readErr)
+				switch {
+				case test.blocked != "":
+					if err != nil || after.Phase != download.PhaseImportBlocked || after.Detail != string(test.blocked) {
+						t.Fatalf("expected import_blocked(%s), got %s(%s), %v", test.blocked, after.Phase, after.Detail, err)
+					}
+				case test.snoozed != "":
+					requirePackSnooze(t, err)
+					if after.Phase != download.PhaseImporting || after.Detail != string(test.snoozed) {
+						t.Fatalf("expected a snoozed importing(%s), got %s(%s)", test.snoozed, after.Phase, after.Detail)
+					}
+				case err == nil || test.want != nil && !errors.Is(err, test.want):
 					t.Fatalf("expected refusal %v, got %v", test.want, err)
 				}
 				journal, err := readPackJournal(ctx, s.Catalog, f.pack.ID)
@@ -464,6 +486,10 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 			job.State != rivertype.JobStateCompleted {
 			t.Fatal("import completion did not commit with the job and release")
 		}
+		// NZBFast removes the imported pack with its data (DLD-104).
+		if done.Removal == nil || *done.Removal != download.RemovalRemoveData {
+			t.Fatalf("imported pack removal = %v", done.Removal)
+		}
 		for id, version := range versions {
 			if db.ItemSlot.GetX(ctx, id).Version != version+1 {
 				t.Fatal("completion did not invalidate the released slot version")
@@ -489,6 +515,37 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 			db.Download.GetX(ctx, f.pack.ID).Version != done.Version ||
 			f.count("queue") != queueReads || f.count("history") != historyReads || f.count("addfile") != 0 {
 			t.Fatal("terminal replay changed state, enqueued work, or contacted NZBFast")
+		}
+	})
+}
+
+// A refusal whose reason policy action is fail fails the pack, rejects its
+// targets with the code, blocklists the release and frees its gain slots
+// (DLD-086, EVL-058).
+func TestTVPackImportRefusalFails(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		f, ctx := readyPackFixture(t, database, 2)
+		s := f.app.store
+		s.Catalog.ImportReasonPolicy.Create().SetID(string(importpipeline.PartialSeason)).
+			SetAction(importreasonpolicy.ActionFail).ExecX(ctx)
+		id := queueImportPack(t, f.app, ctx, f.pack.ID)
+		// Episode 2 is missing from the payload: PartialSeason.
+		f.must((&tvPackImportWorker{app: f.app}).Work(f.workCtx, startPackImport(t, s, id, f.pack.ID)))
+		row, err := store.ReadTVPack(ctx, s.Catalog, f.pack.ID)
+		f.must(err)
+		if row.Phase != download.PhaseFailed || row.Detail != string(importpipeline.PartialSeason) {
+			t.Fatalf("pack is %s(%s)", row.Phase, row.Detail)
+		}
+		for _, target := range row.Edges.Targets {
+			if target.Outcome != downloadtarget.OutcomeRejected || valueOf(target.Reason) != string(importpipeline.PartialSeason) {
+				t.Fatalf("target %d is %s(%v)", target.ID, target.Outcome, target.Reason)
+			}
+		}
+		if pendingPackClaims(ctx, s.Catalog) != 0 || !s.Catalog.Blocklist.Query().ExistX(ctx) {
+			t.Fatal("the failed pack kept its claims or was not blocklisted")
+		}
+		if row.Removal == nil {
+			t.Fatal("the failed pack was not removed from NZBFast (DLD-104)")
 		}
 	})
 }

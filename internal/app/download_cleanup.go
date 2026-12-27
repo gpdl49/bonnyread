@@ -45,17 +45,17 @@ type usenetRemover interface {
 var _ usenetRemover = mappedNZBFast{}
 
 func (app *App) enqueueCleanup(ctx context.Context, tx *store.Tx, row *ent.Download) error {
-	// A TV job runs under the download's own fence and carries no item.
-	itemID, err := store.DownloadItemID(ctx, tx.Catalog, row.ID)
-	if err != nil {
-		return err
-	}
+	// A TV job runs under the download's own fence and carries no item; a
+	// season pack targets several items (D30).
 	movie, err := tx.Catalog.Download.Query().Where(download.IDEQ(row.ID), store.NotTVDownload()).Exist(ctx)
 	if err != nil {
 		return err
 	}
-	if !movie {
-		itemID = 0
+	var itemID int64
+	if movie {
+		if itemID, err = store.DownloadItemID(ctx, tx.Catalog, row.ID); err != nil {
+			return err
+		}
 	}
 	_, err = app.enqueue(ctx, tx, workArgs{Action: clientCleanupAction, ItemID: itemID, Target: row.ID,
 		Owner: app.server.OwnerName, TorrentTarget: row.TorrentTarget}, 0)
