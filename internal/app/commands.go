@@ -451,6 +451,22 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if blocked {
 		return nil, nil, errReleaseBlocked
 	}
+	projection, err := store.RefreshMovie(ctx, tx, movieID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if projection.ItemSlotID == 0 {
+		return nil, nil, store.ErrMovieHasNoSlot
+	}
+	// A Download of the same release for this movie that is still fetching
+	// takes the slot as a new target instead of a second grab (EVL-091).
+	attached, added, err := tx.AttachDownloadTargets(ctx, candidate.ID, projection.ItemSlotID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if attached != nil && len(added) > 0 {
+		return app.movieTargetAttached(ctx, tx, attached, requester)
+	}
 	existing, err := tx.Catalog.Download.Query().Where(download.HasTargetsWith(downloadtarget.ItemIDEQ(movieID)), download.ReleaseIDEQ(candidate.ID)).Exist(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -471,13 +487,6 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 	if err != nil {
 		return nil, nil, err
 	}
-	projection, err := store.RefreshMovie(ctx, tx, movieID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if projection.ItemSlotID == 0 {
-		return nil, nil, store.ErrMovieHasNoSlot
-	}
 	// The grab's one target is the movie in its slot (D20, DLD-008),
 	// committed with the ItemSlot's version bump (EVL-093).
 	if err := tx.LockItemSlots(ctx, projection.ItemSlotID); err != nil {
@@ -497,6 +506,29 @@ func (app *App) startGrab(ctx context.Context, tx *store.Tx, movieID int64, cand
 		return nil, nil, err
 	}
 	return row, job, nil
+}
+
+// movieTargetAttached publishes and announces a target attached to an
+// existing Download (EVL-091, TargetAttached) and returns that Download's
+// submit job; no new submission is enqueued. A Download whose submit job is
+// no longer listed is reported as already tracked.
+func (app *App) movieTargetAttached(ctx context.Context, tx *store.Tx, row *ent.Download, requester string) (*ent.Download, *rivertype.JobRow, error) {
+	if err := publishChange(ctx, tx, "activity", "download", row.ID, "target_attached", row.Version); err != nil {
+		return nil, nil, err
+	}
+	if err := notifyDownload(ctx, tx, contract.Grabbed, row, requester, "", nil); err != nil {
+		return nil, nil, err
+	}
+	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds((workArgs{}).Kind()).First(1).Where(
+		`args ->> 'action' = @action AND args ->> 'target' = @target`,
+		river.NamedArgs{"action": "submit", "target": row.ID}))
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(jobs.Jobs) == 0 {
+		return nil, nil, errDownloadExists
+	}
+	return row, jobs.Jobs[0], nil
 }
 
 func (app *App) reindex(ctx context.Context, tx *store.Tx) (httpapi.Reply, error) {

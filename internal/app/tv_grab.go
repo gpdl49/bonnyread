@@ -42,6 +42,19 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 	if err := app.revalidateTVGrab(ctx, tx.Catalog, slot, candidate, indexerID); err != nil {
 		return httpapi.Reply{}, err
 	}
+	owner := requestPrincipal(ctx).UserID
+	attached, err := tx.AttachTVGrab(ctx, slot.ID, candidate.ID)
+	if err != nil {
+		return httpapi.Reply{}, tvGrabClaimProblem(err)
+	}
+	if attached != nil {
+		// The slot joins a Download that is already fetching the release
+		// (EVL-091); its submit job is the grab's job.
+		if err := app.tvTargetAttached(ctx, tx, attached, slot.ID, owner); err != nil {
+			return httpapi.Reply{}, err
+		}
+		return app.activeTVSubmitJob(ctx, tx, attached.ID)
+	}
 	var row *ent.Download
 	var created bool
 	var torrentTarget string
@@ -62,21 +75,11 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 	if !created {
 		// Never enqueue another submission for an active download. The first
 		// job may already have completed while observation is still running.
-		jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds((workArgs{}).Kind()).First(1).Where(
-			`args ->> 'action' = @action AND args ->> 'target' = @target`,
-			river.NamedArgs{"action": tvSubmitAction, "target": row.ID}))
-		if err != nil {
-			return httpapi.Reply{}, err
-		}
-		if len(jobs.Jobs) == 0 {
-			return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This release is already tracked by a TV download.")
-		}
-		return acceptedJob(jobs.Jobs[0])
+		return app.activeTVSubmitJob(ctx, tx, row.ID)
 	}
 	if err := publishTVDownload(ctx, tx, row, "created"); err != nil {
 		return httpapi.Reply{}, err
 	}
-	owner := requestPrincipal(ctx).UserID
 	job, err := app.enqueue(ctx, tx, workArgs{Action: tvSubmitAction, Target: row.ID, Owner: app.server.OwnerName, Requester: owner,
 		TorrentTarget: torrentTarget}, 0)
 	if err != nil {
@@ -86,6 +89,21 @@ func (app *App) grabTVRelease(ctx context.Context, tx *store.Tx, search *ent.TVS
 		return httpapi.Reply{}, err
 	}
 	return acceptedJob(job)
+}
+
+// activeTVSubmitJob replies with the submit job of a Download that is
+// already tracked.
+func (app *App) activeTVSubmitJob(ctx context.Context, tx *store.Tx, downloadID string) (httpapi.Reply, error) {
+	jobs, err := app.store.Queue.JobListTx(ctx, tx.SQL, river.NewJobListParams().Kinds((workArgs{}).Kind()).First(1).Where(
+		`args ->> 'action' = @action AND args ->> 'target' = @target`,
+		river.NamedArgs{"action": tvSubmitAction, "target": downloadID}))
+	if err != nil {
+		return httpapi.Reply{}, err
+	}
+	if len(jobs.Jobs) == 0 {
+		return httpapi.Reply{}, problem(http.StatusConflict, "conflict", "This release is already tracked by a TV download.")
+	}
+	return acceptedJob(jobs.Jobs[0])
 }
 
 func readTVGrabResult(ctx context.Context, catalog *ent.Client, search *ent.TVSearch, resultID string, now time.Time) (model.Release, string, error) {

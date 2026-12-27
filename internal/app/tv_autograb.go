@@ -435,6 +435,15 @@ func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeas
 	if slotID == 0 {
 		return nil, TVSlotNotAcquirable, nil
 	}
+	// A Download of the same release for this series that is still
+	// fetching takes the slot as a new target (EVL-091).
+	attached, err := tx.AttachTVGrab(ctx, slotID, j.key)
+	if code, err := tvClaimRefusal(err, true); code != "" || err != nil {
+		return nil, code, err
+	}
+	if attached != nil {
+		return attached, "", app.tvTargetAttached(ctx, tx, attached, slotID, "")
+	}
 	release := model.Release{ID: j.key, Title: j.release.Title, Protocol: model.ProtocolUsenet,
 		SizeBytes: j.release.Size, Matched: true, Accepted: true, Reasons: d.Reasons()}
 	var download *ent.Download
@@ -483,6 +492,20 @@ func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeas
 		return nil, "", err
 	}
 	return download, "", notifyTVDownload(ctx, tx, contract.Grabbed, download, slot, "", nil)
+}
+
+// tvTargetAttached publishes and announces a slot attached to an existing
+// Download (EVL-091, TargetAttached). The Download is already submitted, so
+// no submit job follows.
+func (app *App) tvTargetAttached(ctx context.Context, tx *store.Tx, row *ent.Download, slotID int64, requester string) error {
+	if err := publishTVDownload(ctx, tx, row, "target_attached"); err != nil {
+		return err
+	}
+	slot, err := tx.Catalog.ItemSlot.Get(ctx, slotID)
+	if err != nil {
+		return err
+	}
+	return notifyTVDownload(ctx, tx, contract.Grabbed, row, slot, requester, nil)
 }
 
 // tvClaimRefusal maps a TV grab claim's outcome to a refusal code; an

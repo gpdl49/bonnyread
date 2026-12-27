@@ -105,13 +105,18 @@ func DownloadItemSlotIDs(ctx context.Context, client *ent.Client, downloadID str
 	return ids, nil
 }
 
-// DownloadItemSlot returns the one ItemSlot of a single-target Download.
+// DownloadItemSlot returns the ItemSlot of a Download's first target: the
+// slot it was grabbed for. Targets attached later (EVL-091) come after it.
 func DownloadItemSlot(ctx context.Context, client *ent.Client, downloadID string) (int64, error) {
-	ids, err := DownloadItemSlotIDs(ctx, client, downloadID)
+	first, err := client.DownloadTarget.Query().Where(downloadtarget.DownloadIDEQ(downloadID)).
+		Order(ent.Asc(downloadtarget.FieldID)).First(ctx)
+	if ent.IsNotFound(err) {
+		return 0, ErrDownloadTargetsMissing
+	}
 	if err != nil {
 		return 0, err
 	}
-	return ids[0], nil
+	return first.ItemSlotID, nil
 }
 
 // ErrDownloadItemsDiffer is returned by DownloadItemID for a Download whose
@@ -163,16 +168,15 @@ func (tx *Tx) ImportDownloadTarget(ctx context.Context, downloadID string, itemS
 
 // DownloadAttachPhases are the phases in which a new grab of the same
 // release attaches targets instead of creating a Download (EVL-091, OPN-116).
-// This build has no extracting phase yet.
-var DownloadAttachPhases = []download.Phase{download.PhaseSubmitting, download.PhaseDownloading}
+var DownloadAttachPhases = []download.Phase{download.PhaseSubmitting, download.PhaseDownloading, download.PhaseExtracting}
 
 // ErrDownloadTitleMismatch reports ItemSlots of more than one Title in one
 // grab; a release selected for several Titles is one grab per Title (EVL-092).
 var ErrDownloadTitleMismatch = errors.New("a grab's targets must belong to one title")
 
 // AttachDownloadTargets attaches the ItemSlots as pending targets of the
-// Download of releaseID for the same Title that is still submitting or
-// downloading (EVL-091, ACQ-133), so the release is fetched once. It locks
+// Download of releaseID for the same Title that is still submitting,
+// downloading or extracting (EVL-091, ACQ-133), so the release is fetched once. It locks
 // the slots first (EVL-093). It returns a nil Download when there is none to
 // attach to; the caller then creates one. Slots the Download already targets
 // are not added again.
