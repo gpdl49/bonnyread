@@ -230,12 +230,68 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			"name": "movie.mp4", "state": state, "download_location": options.Location, "progress": 0.0,
 			"is_finished": false, "private": false, "piece_length": pieceLength, "ratio": -1.0, "seeding_time": 0,
 			"total_done": 0, "total_wanted": 1 << 30, "num_seeds": 0, "num_peers": 0,
+			"download_payload_rate": 0, "upload_payload_rate": 0, "eta": 0,
+			"time_since_transfer": -1, "tracker_status": "",
 		}
 		if s.loseAdd {
 			s.outage = true
 			panic(http.ErrAbortHandler)
 		}
 		result(hash)
+	case "core.pause_torrent", "core.resume_torrent":
+		var ids []string
+		if !param(0, &ids) {
+			failure(3)
+			return
+		}
+		for _, id := range ids {
+			torrent := s.torrents[id]
+			if torrent == nil {
+				failure(3)
+				return
+			}
+			switch {
+			case req.Method == "core.pause_torrent":
+				torrent["state"] = "Paused"
+			case torrent["is_finished"] == true:
+				torrent["state"] = "Seeding"
+			default:
+				torrent["state"] = "Downloading"
+			}
+		}
+		result(nil)
+	case "core.get_torrent_status":
+		var hash string
+		var fields []string
+		if !param(0, &hash) || !param(1, &fields) {
+			failure(3)
+			return
+		}
+		// An unknown torrent yields an empty status, as in Deluge 2.
+		row := Torrent{}
+		for _, field := range fields {
+			if value, ok := s.torrents[hash][field]; ok {
+				row[field] = value
+			}
+		}
+		result(row)
+	case "core.set_torrent_options":
+		var ids []string
+		var options Torrent
+		if !param(0, &ids) || !param(1, &options) {
+			failure(3)
+			return
+		}
+		for _, id := range ids {
+			if s.torrents[id] == nil {
+				failure(3)
+				return
+			}
+			for name, value := range options {
+				s.torrents[id][name] = value
+			}
+		}
+		result(nil)
 	case "core.remove_torrent":
 		var hash string
 		var data bool

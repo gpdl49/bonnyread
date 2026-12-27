@@ -6,7 +6,9 @@ import (
 	"path"
 	"path/filepath"
 	"sync"
+	"time"
 
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 )
@@ -127,6 +129,38 @@ func (c *delugeDownloader) Remove(ctx context.Context, hash string, deleteData b
 	return c.with(ctx, func(s *deluge.Session) error { return s.Remove(ctx, hash, deleteData) })
 }
 
+// Stop pauses one torrent (DLD-017).
+func (c *delugeDownloader) Stop(ctx context.Context, hash string) error {
+	return c.with(ctx, func(s *deluge.Session) error { return s.Pause(ctx, hash) })
+}
+
+// Start resumes one torrent.
+func (c *delugeDownloader) Start(ctx context.Context, hash string) error {
+	return c.with(ctx, func(s *deluge.Session) error { return s.Resume(ctx, hash) })
+}
+
+// Files lists one torrent's files; a magnet without metadata has none.
+func (c *delugeDownloader) Files(ctx context.Context, hash string) ([]dlclient.File, error) {
+	var found []deluge.File
+	err := c.with(ctx, func(s *deluge.Session) (err error) {
+		found, err = s.Files(ctx, hash)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	files := make([]dlclient.File, 0, len(found))
+	for _, file := range found {
+		files = append(files, dlclient.File{Index: file.Index, Path: file.Path, Size: file.Size})
+	}
+	return files, nil
+}
+
+// SkipFiles stops one torrent from downloading the given file indexes.
+func (c *delugeDownloader) SkipFiles(ctx context.Context, hash string, indexes []int) error {
+	return c.with(ctx, func(s *deluge.Session) error { return s.SkipFiles(ctx, hash, indexes) })
+}
+
 func delugeTorrent(item deluge.Status, category string) qbittorrent.Torrent {
 	finished := item.Finished != nil && *item.Finished
 	metadata := item.Private != nil
@@ -134,6 +168,10 @@ func delugeTorrent(item deluge.Status, category string) qbittorrent.Torrent {
 		Hash: item.Hash, Category: category, SavePath: item.SavePath, State: delugeState(item.State, finished, metadata),
 		Progress: item.Progress, Ratio: item.Ratio, SeedingTime: item.SeedingTime,
 		Downloaded: item.Done, Size: item.Wanted, Seeds: item.Seeds, Leechers: item.Peers, Private: item.Private,
+		DownRate: item.DownRate, UpRate: item.UpRate, ETA: delugeETA(item), Tracker: string(item.Tracker),
+	}
+	if item.SinceTransfer != nil {
+		torrent.LastActivity = max(time.Now().Unix()-*item.SinceTransfer, 0)
 	}
 	if item.Wanted > 0 || metadata {
 		remaining := max(item.Wanted-item.Done, 0)
@@ -144,6 +182,19 @@ func delugeTorrent(item deluge.Status, category string) qbittorrent.Torrent {
 		torrent.ContentPath = path.Join(item.SavePath, item.Name)
 	}
 	return torrent
+}
+
+// delugeETA reports an ETA for a downloading torrent only: for a seed Deluge
+// estimates the time to its stop ratio. A zero ETA with no rate, and -1 for
+// over a year, both mean Deluge cannot estimate one (DLD-064).
+func delugeETA(item deluge.Status) int64 {
+	switch {
+	case item.State != "Downloading":
+		return 0
+	case item.ETA < 0 || (item.ETA == 0 && item.DownRate == 0):
+		return qbittorrent.InfiniteETA
+	}
+	return min(item.ETA, qbittorrent.InfiniteETA)
 }
 
 // delugeState maps a Deluge 2 torrent state to the qBittorrent vocabulary of

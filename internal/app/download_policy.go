@@ -57,12 +57,13 @@ type policySubject struct {
 func torrentPolicySubject(adapter dlclient.TorrentAdapter, mediaKind string) policySubject {
 	subject := policySubject{caps: adapter.Caps(), clientID: policyClientTorrent, pollID: movieTorrentClientID,
 		mediaKind: mediaKind, blackhole: adapter.Kind == dlclient.Blackhole}
-	var client any = adapter
-	if stopper, ok := client.(dlclient.Stopper); ok {
-		subject.stopper = stopper
+	// The adapter implements every optional interface; Caps says which ones
+	// the transport behind it supports (DLD-017, DLD-018).
+	if subject.caps.Stop {
+		subject.stopper = adapter
 	}
-	if labeler, ok := client.(dlclient.Labeler); ok && adapter.Caps().Labels != dlclient.LabelNone {
-		subject.labeler = labeler
+	if subject.caps.Labels == dlclient.LabelTags {
+		subject.labeler = adapter
 	}
 	return subject
 }
@@ -131,7 +132,7 @@ func policyDownload(row *ent.Download, subject policySubject, obs *dlclient.Obse
 		}
 	}
 	d := policy.Download{Protocol: subject.caps.Protocol, Private: private, ClientID: subject.clientID,
-		Blackhole: subject.blackhole, MediaKind: subject.mediaKind, Size: size}
+		Blackhole: subject.blackhole, MediaKind: subject.mediaKind, Size: size, Rates: subject.caps.Rates}
 	if row.IndexerID != nil {
 		d.IndexerID = *row.IndexerID
 	}
@@ -325,7 +326,8 @@ func (work attempt) publishProgress(ctx context.Context, id string, obs dlclient
 	if err := work.app.store.PublishEphemeral(ctx, "activity", downloadProgressKind, map[string]any{
 		"type": downloadProgressKind, "resource": "download", "id": id, "observedAt": at,
 		"state": observation.State, "progress": observation.Progress, "ratio": observation.Ratio,
-		"seeds": observation.Seeds, "peers": observation.Peers,
+		"seeds": observation.Seeds, "peers": observation.Peers, "downRate": observation.DownRate,
+		"etaSeconds": observation.ETASeconds,
 	}); err != nil {
 		slog.DebugContext(ctx, "Could not publish download progress", "download", id, "error", err)
 	}

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -30,6 +31,19 @@ const absentFault = "<methodResponse><fault><value><struct><member><name>faultCo
 // Torrent is one synthetic download. Getter values are keyed by getter name;
 // strings, int64 (sent as i8) and bool (sent as i8 0 or 1) are supported.
 type Torrent map[string]any
+
+// File is one file of a synthetic torrent; Path is relative to the torrent.
+type File struct {
+	Path     string
+	Size     int64
+	Priority int
+}
+
+// Keys of fake-only state in a Torrent; they are not getters.
+const (
+	filesKey   = "files"
+	updatesKey = "priority updates"
+)
 
 type Server struct {
 	*httptest.Server
@@ -100,6 +114,27 @@ func (s *Server) Get(hash, getter string) any {
 	return s.torrents[strings.ToUpper(hash)][getter]
 }
 
+// SetFiles replaces the file list of one torrent.
+func (s *Server) SetFiles(hash string, files ...File) {
+	s.Set(hash, Torrent{filesKey: append([]File(nil), files...)})
+}
+
+// Files returns the file list of one torrent with its current priorities.
+func (s *Server) Files(hash string) []File {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	files, _ := s.torrents[strings.ToUpper(hash)][filesKey].([]File)
+	return append([]File(nil), files...)
+}
+
+// PriorityUpdates counts the d.update_priorities calls of one torrent.
+func (s *Server) PriorityUpdates(hash string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, _ := s.torrents[strings.ToUpper(hash)][updatesKey].(int)
+	return n
+}
+
 func (s *Server) Present(hash string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -113,11 +148,13 @@ func defaults(hash string) Torrent {
 		"d.complete": false, "d.is_private": false, "d.completed_bytes": int64(0), "d.size_bytes": int64(1 << 30),
 		"d.left_bytes": int64(1 << 30), "d.ratio": int64(0), "d.timestamp.finished": int64(0),
 		"d.peers_complete": int64(0), "d.peers_accounted": int64(0), "d.free_diskspace": int64(FreeBytes),
+		"d.down.rate": int64(0), "d.up.rate": int64(0), "d.is_multi_file": false,
 	}
 }
 
 type xvalue struct {
 	String  *string   `xml:"string"`
+	I4      *string   `xml:"i4"`
 	Base64  *string   `xml:"base64"`
 	Members []xmember `xml:"struct>member"`
 	Values  []xvalue  `xml:"array>data>value"`
@@ -132,6 +169,9 @@ type xmember struct {
 func (v xvalue) str() string {
 	if v.String != nil {
 		return *v.String
+	}
+	if v.I4 != nil {
+		return *v.I4
 	}
 	return v.Text
 }
@@ -266,18 +306,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		var b strings.Builder
 		for _, entry := range call.Params[0].Values {
-			var method, hash string
+			var method string
+			var params []xvalue
 			for _, m := range entry.Members {
 				switch m.Name {
 				case "methodName":
 					method = m.Value.str()
 				case "params":
-					if len(m.Value.Values) == 1 {
-						hash = m.Value.Values[0].str()
-					}
+					params = m.Value.Values
 				}
 			}
-			value, ok := s.getter(method, hash)
+			value, ok := s.command(method, params)
 			if !ok {
 				b.WriteString("<value><struct><member><name>faultCode</name><value><i4>-501</i4></value></member></struct></value>")
 				continue
@@ -286,13 +325,72 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		io.WriteString(w, reply("<array><data>"+b.String()+"</data></array>"))
 	default:
-		value, ok := s.getter(call.Name, arg(0))
+		value, ok := s.command(call.Name, call.Params)
 		if !ok {
 			io.WriteString(w, absentFault)
 			return
 		}
 		io.WriteString(w, reply(value))
 	}
+}
+
+// command runs one targeted command: a lifecycle command, a file command or
+// a getter. The fake's caller holds the lock.
+func (s *Server) command(method string, params []xvalue) (string, bool) {
+	arg := func(i int) string {
+		if i < len(params) {
+			return params[i].str()
+		}
+		return ""
+	}
+	hash, index, isFile := strings.Cut(arg(0), ":f")
+	torrent := s.torrents[strings.ToUpper(hash)]
+	if torrent == nil {
+		return "", false
+	}
+	files, _ := torrent[filesKey].([]File)
+	const done = "<i4>0</i4>"
+	switch method {
+	case "d.stop", "d.start":
+		torrent["d.state"], torrent["d.is_active"] = method == "d.start", method == "d.start"
+		return done, true
+	case "d.update_priorities":
+		n, _ := torrent[updatesKey].(int)
+		torrent[updatesKey] = n + 1
+		return done, true
+	case "f.priority.set":
+		i, err := strconv.Atoi(index)
+		priority, perr := strconv.Atoi(arg(1))
+		if !isFile || err != nil || perr != nil || i < 0 || i >= len(files) || priority < 0 || priority > 2 {
+			return "", false
+		}
+		files[i].Priority = priority
+		return done, true
+	case "f.multicall":
+		var b strings.Builder
+		for _, file := range files {
+			b.WriteString("<value><array><data>")
+			for i := 2; i < len(params); i++ {
+				var value string
+				switch arg(i) {
+				case "f.path=":
+					var escaped strings.Builder
+					xml.EscapeText(&escaped, []byte(file.Path))
+					value = "<string>" + escaped.String() + "</string>"
+				case "f.size_bytes=":
+					value = fmt.Sprintf("<i8>%d</i8>", file.Size)
+				case "f.priority=":
+					value = fmt.Sprintf("<i8>%d</i8>", file.Priority)
+				default:
+					return "", false
+				}
+				b.WriteString("<value>" + value + "</value>")
+			}
+			b.WriteString("</data></array></value>")
+		}
+		return "<array><data>" + b.String() + "</data></array>", true
+	}
+	return s.getter(method, hash)
 }
 
 // Getter values. The fake's caller holds the lock.

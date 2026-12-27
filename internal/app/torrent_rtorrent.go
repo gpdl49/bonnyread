@@ -7,12 +7,16 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"time"
+
+	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/downloads/pathmap"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent"
+	"github.com/gpdl49/bonnyread/internal/downloads/tracker"
 )
 
 // rtorrentMode selects an rTorrent 0.9.8 HTTP XML-RPC gateway. The URL is the
@@ -160,10 +164,42 @@ func (c rtorrentDownloader) Remove(ctx context.Context, hash string, deleteData 
 	return nil
 }
 
+// Stop stops one torrent (DLD-057 stop action).
+func (c rtorrentDownloader) Stop(ctx context.Context, hash string) error {
+	return c.rpc.Stop(ctx, hash)
+}
+
+// Start starts one torrent again.
+func (c rtorrentDownloader) Start(ctx context.Context, hash string) error {
+	return c.rpc.Start(ctx, hash)
+}
+
+// Files lists one torrent's files for content rules (DLD-064).
+func (c rtorrentDownloader) Files(ctx context.Context, hash string) ([]dlclient.File, error) {
+	files, err := c.rpc.Files(ctx, hash)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dlclient.File, 0, len(files))
+	for _, file := range files {
+		out = append(out, dlclient.File{Index: file.Index, Path: file.Path, Size: file.Size})
+	}
+	return out, nil
+}
+
+// SkipFiles stops the download of the given file indexes (DLD-064).
+func (c rtorrentDownloader) SkipFiles(ctx context.Context, hash string, indexes []int) error {
+	return c.rpc.SkipFiles(ctx, hash, indexes)
+}
+
 func rtorrentTorrent(item rtorrent.Status, category string, now time.Time) qbittorrent.Torrent {
 	torrent := qbittorrent.Torrent{
 		Hash: item.Hash, Category: category, SavePath: item.SavePath, State: rtorrentState(item),
 		Ratio: item.Ratio, Downloaded: item.CompletedBytes, Size: item.SizeBytes, Seeds: item.Seeds, Leechers: item.Peers,
+		DownRate: item.DownRate, UpRate: item.UpRate, Tracker: rtorrentTracker(item.Message),
+	}
+	if !item.Meta && !item.Complete && item.LeftBytes > 0 {
+		torrent.ETA = rtorrentETA(item.LeftBytes, item.DownRate, torrent.State)
 	}
 	if !item.Meta {
 		progress := 0.0
@@ -183,6 +219,29 @@ func rtorrentTorrent(item rtorrent.Status, category string, now time.Time) qbitt
 		torrent.SeedingTime = int64(now.Sub(item.FinishedAt) / time.Second)
 	}
 	return torrent
+}
+
+// rtorrentETA estimates the seconds left, as rTorrent reports no ETA. A
+// downloading torrent with no transfer has an unbounded one (DLD-021).
+func rtorrentETA(left, rate int64, state string) int64 {
+	switch {
+	case rate > 0:
+		return min((left-1)/rate+1, qbittorrent.InfiniteETA)
+	case state == "downloading":
+		return qbittorrent.InfiniteETA
+	}
+	return 0
+}
+
+// rtorrentTracker classifies the tracker form of d.message (DLD-005). Other
+// messages are about storage or hashing, and an empty one is no proof that an
+// announce succeeded, so both leave the status unknown.
+func rtorrentTracker(message string) string {
+	failure, ok := strings.CutPrefix(message, "Tracker: [")
+	if !ok {
+		return ""
+	}
+	return string(tracker.Classify(strings.TrimSuffix(failure, "]")))
 }
 
 // rtorrentState maps rTorrent flags to the qBittorrent vocabulary of the

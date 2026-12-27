@@ -251,9 +251,10 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 			if valueOf(row.RootFolderID) == placement.RootFolderID && row.LibraryPath != "" {
 				importedTitles[row.LibraryPath] = row.ReleaseTitle
 			}
-		case row.Phase == download.PhaseFailed, target.Outcome != downloadtarget.OutcomePending:
-			// Failed attempts and resolved targets neither occupy the slot
-			// nor represent a file.
+		case row.Phase == download.PhaseFailed, row.Phase == download.PhaseAbandoned, target.Outcome != downloadtarget.OutcomePending:
+			// Failed and abandoned attempts (a vanished torrent, an
+			// unavailable client) and resolved targets neither occupy the
+			// slot nor represent a file (EVL-061).
 		default:
 			// A pending target of a non-terminal Download (EVL-061).
 			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(evaluate.InFlight, row.ID,

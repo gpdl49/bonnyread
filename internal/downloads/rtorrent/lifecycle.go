@@ -138,7 +138,8 @@ func stringParam(s string) string {
 
 // Status is one torrent of a lifecycle listing. Paths are daemon-side.
 // Message is the daemon's diagnostic text, often a temporary tracker
-// warning; it is reported for display only and never classifies the torrent.
+// warning; it never fails the torrent by itself, and only its tracker form is
+// classified into a tracker status (DLD-005).
 type Status struct {
 	// SavePath is d.directory_base, the directory the load set. Name is the
 	// torrent's top-level entry under it.
@@ -151,12 +152,15 @@ type Status struct {
 	Ratio        float64
 	FinishedAt   time.Time
 	Seeds, Peers int64
+	// DownRate and UpRate are in bytes per second. rTorrent 0.9.8 has no
+	// last-activity getter, so none is reported.
+	DownRate, UpRate int64
 }
 
 var statusGetters = [...]string{
 	"d.hash", "d.custom1", "d.directory_base", "d.name", "d.message", "d.is_meta", "d.state", "d.is_active",
 	"d.is_hash_checking", "d.hashing_failed", "d.complete", "d.is_private", "d.completed_bytes", "d.size_bytes",
-	"d.left_bytes", "d.ratio", "d.timestamp.finished", "d.peers_complete", "d.peers_accounted",
+	"d.left_bytes", "d.ratio", "d.timestamp.finished", "d.peers_complete", "d.peers_accounted", "d.down.rate", "d.up.rate",
 }
 
 // ErrNotFound reports a hash the daemon does not have.
@@ -242,7 +246,8 @@ func decodeStatus(r map[string]value, hash string) (Status, error) {
 	// v0.9.8 can narrow numbers to xmlrpc_int32 on builds lacking i8.
 	// Byte counts require the 64-bit wire type to avoid wrapped values.
 	for name, into := range map[string]*int64{"d.completed_bytes": &s.CompletedBytes, "d.size_bytes": &s.SizeBytes,
-		"d.left_bytes": &s.LeftBytes, "d.peers_complete": &s.Seeds, "d.peers_accounted": &s.Peers} {
+		"d.left_bytes": &s.LeftBytes, "d.peers_complete": &s.Seeds, "d.peers_accounted": &s.Peers,
+		"d.down.rate": &s.DownRate, "d.up.rate": &s.UpRate} {
 		v := r[name]
 		if *into, err = v.integer(); err != nil || *into < 0 || (strings.HasSuffix(name, "_bytes") && !v.wide) {
 			return Status{}, ErrResponse

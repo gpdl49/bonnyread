@@ -120,6 +120,15 @@ func (work attempt) observeTVTorrent(ctx context.Context, row *ent.Download, ada
 		if failure != nil && observation.Phase == string(row.Phase) {
 			observation.Phase, observation.Detail = "failed", failure.detail()
 		}
+		if failure == nil && observation.Phase == string(row.Phase) {
+			reason, err := work.torrentContentAfterMetadata(ctx, row, adapter, "tv", match)
+			if err != nil {
+				return err
+			}
+			if reason != "" {
+				observation.Phase, observation.Detail = "failed", reason
+			}
+		}
 	}
 	return work.recordTVClient(ctx, row, observation)
 }

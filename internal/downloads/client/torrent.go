@@ -10,6 +10,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/downloads/tracker"
 )
 
 // TorrentTransport is the qBittorrent-shaped transport every torrent client
@@ -24,6 +25,29 @@ type TorrentTransport interface {
 	FreeSpace(context.Context) (qbittorrent.Space, error)
 	Remove(ctx context.Context, hash string, deleteData bool) error
 }
+
+// Optional transport capabilities. A transport that implements one lets the
+// adapter offer the matching Client capability (DLD-017); Caps reflects
+// exactly what the transport implements.
+type (
+	// TorrentStopper stops and starts one torrent.
+	TorrentStopper interface {
+		Stop(ctx context.Context, hash string) error
+		Start(ctx context.Context, hash string) error
+	}
+	// TorrentTagger adds and removes cosmetic tags on one torrent without
+	// touching its category (DLD-022).
+	TorrentTagger interface {
+		AddTags(ctx context.Context, hash string, tags []string) error
+		RemoveTags(ctx context.Context, hash string, tags []string) error
+	}
+	// TorrentFileSelector lists one torrent's files and skips file indexes.
+	// Files of a magnet still fetching metadata is an empty list.
+	TorrentFileSelector interface {
+		Files(ctx context.Context, hash string) ([]File, error)
+		SkipFiles(ctx context.Context, hash string, indexes []int) error
+	}
+)
 
 // TorrentKind names a torrent transport.
 type TorrentKind string
@@ -53,6 +77,9 @@ type TorrentAdapter struct {
 var (
 	_ Client        = TorrentAdapter{}
 	_ SpaceReporter = TorrentAdapter{}
+	_ Stopper       = TorrentAdapter{}
+	_ Labeler       = TorrentAdapter{}
+	_ FileSelector  = TorrentAdapter{}
 )
 
 // SavePath is the local save path of a Download's payload.
@@ -61,21 +88,83 @@ func (a TorrentAdapter) SavePath(marker string) string {
 }
 
 func (a TorrentAdapter) Caps() Caps {
-	caps := Caps{Protocol: Torrent, Marker: MarkerInfoHash, Progress: true, SwarmCounts: true, Push: PushNone}
-	switch a.Kind {
-	case QBittorrent:
-		// qBittorrent reports privacy from 5.0; older versions leave it unknown.
-		caps.Labels, caps.ReportsPrivate = LabelCategory, true
-	case Transmission:
-		caps.Labels, caps.ReportsPrivate = LabelCategory, true
-	case Blackhole:
+	if a.Kind == Blackhole {
 		// No progress, no labels and no removal (DLD-030).
 		return Caps{Protocol: Torrent, Labels: LabelNone, Marker: MarkerFileName, Push: PushNone}
+	}
+	// Every torrent translator reports rates, ETA, last activity and a
+	// classified tracker status for a single-torrent listing.
+	caps := Caps{Protocol: Torrent, Marker: MarkerInfoHash, Progress: true, SwarmCounts: true, Push: PushNone,
+		Rates: true, TrackerStatus: true, LastActivity: true}
+	switch a.Kind {
+	case QBittorrent, Transmission:
+		// qBittorrent reports privacy from 5.0; older versions leave it unknown.
+		caps.Labels, caps.ReportsPrivate = LabelCategory, true
 	case Deluge, RTorrent:
 		// Neither has a category: the managed directory groups the items.
 		caps.Labels, caps.ReportsPrivate = LabelDirectory, true
 	}
+	if _, ok := a.Transport.(TorrentTagger); ok {
+		// Category or directory still scopes the listing; tags are cosmetic.
+		caps.Labels = LabelTags
+	}
+	_, caps.Stop = a.Transport.(TorrentStopper)
+	_, caps.FileSelection = a.Transport.(TorrentFileSelector)
 	return caps
+}
+
+// Stop stops one torrent (DLD-057 stop action).
+func (a TorrentAdapter) Stop(ctx context.Context, ref ClientRef) error {
+	stopper, ok := a.Transport.(TorrentStopper)
+	if !ok || a.Kind == Blackhole {
+		return ErrUnsupported
+	}
+	return stopper.Stop(ctx, string(ref))
+}
+
+// Start starts one torrent again.
+func (a TorrentAdapter) Start(ctx context.Context, ref ClientRef) error {
+	stopper, ok := a.Transport.(TorrentStopper)
+	if !ok || a.Kind == Blackhole {
+		return ErrUnsupported
+	}
+	return stopper.Start(ctx, string(ref))
+}
+
+// AddLabels mirrors cosmetic lifecycle labels as tags (DLD-022).
+func (a TorrentAdapter) AddLabels(ctx context.Context, ref ClientRef, labels []string) error {
+	tagger, ok := a.Transport.(TorrentTagger)
+	if !ok || a.Kind == Blackhole {
+		return ErrUnsupported
+	}
+	return tagger.AddTags(ctx, string(ref), labels)
+}
+
+// RemoveLabels removes cosmetic tags.
+func (a TorrentAdapter) RemoveLabels(ctx context.Context, ref ClientRef, labels []string) error {
+	tagger, ok := a.Transport.(TorrentTagger)
+	if !ok || a.Kind == Blackhole {
+		return ErrUnsupported
+	}
+	return tagger.RemoveTags(ctx, string(ref), labels)
+}
+
+// Files lists one torrent's files; a magnet without metadata has none.
+func (a TorrentAdapter) Files(ctx context.Context, ref ClientRef) ([]File, error) {
+	selector, ok := a.Transport.(TorrentFileSelector)
+	if !ok || a.Kind == Blackhole {
+		return nil, ErrUnsupported
+	}
+	return selector.Files(ctx, string(ref))
+}
+
+// SkipFiles stops one torrent from downloading the given file indexes.
+func (a TorrentAdapter) SkipFiles(ctx context.Context, ref ClientRef, indexes []int) error {
+	selector, ok := a.Transport.(TorrentFileSelector)
+	if !ok || a.Kind == Blackhole {
+		return ErrUnsupported
+	}
+	return selector.SkipFiles(ctx, string(ref), indexes)
 }
 
 // Prepare ensures bonnyread's category exists.
@@ -164,14 +253,32 @@ func (a TorrentAdapter) observe(t qbittorrent.Torrent) Observation {
 		Ref: ClientRef(t.Hash), Marker: a.marker(t), Category: t.Category,
 		State: state, Detail: detail, ClientState: t.State, Done: t.Status() == qbittorrent.Complete,
 		Downloaded: t.Downloaded, Total: t.Size, Wanted: t.Size, Progress: t.Progress,
+		DownRate: max(t.DownRate, 0), UpRate: max(t.UpRate, 0), ETA: time.Duration(max(t.ETA, 0)) * time.Second,
 		Seeders: t.Seeds, Leechers: t.Leechers, Ratio: t.Ratio,
 		SeedingTime: time.Duration(t.SeedingTime) * time.Second, Private: t.Private,
-		Tracker: TrackerUnknown, SavePath: t.SavePath, OutputPath: t.ContentPath,
+		Tracker: trackerStatus(t.Tracker), SavePath: t.SavePath, OutputPath: t.ContentPath,
+	}
+	if t.LastActivity > 0 {
+		observed.LastActivity = time.Unix(t.LastActivity, 0).UTC()
 	}
 	if state == StateFailed {
 		observed.FailReason = FailOther
 	}
 	return observed
+}
+
+// trackerStatus maps the transport's classified tracker status.
+func trackerStatus(status string) TrackerStatus {
+	switch tracker.Status(status) {
+	case tracker.OK:
+		return TrackerOK
+	case tracker.Unregistered:
+		return TrackerUnregistered
+	case tracker.Down:
+		return TrackerDown
+	default:
+		return TrackerUnknown
+	}
 }
 
 // TorrentState normalises a qBittorrent state name, which every torrent

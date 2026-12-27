@@ -128,7 +128,12 @@ type Caps struct {
 	Unpacks bool
 	// Progress means the client reports byte progress.
 	Progress bool
-	Push     PushKind
+	// Rates means the client reports DownRate, UpRate and ETA, so that the
+	// slow_speed and slow_eta policies can run (DLD-054).
+	Rates bool
+	// Stop means the adapter implements Stopper for this client.
+	Stop bool
+	Push PushKind
 }
 
 // AddRequest is one add (DLD-017, DLD-019). Payload is TorrentFile, Magnet,
