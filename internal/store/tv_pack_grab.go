@@ -25,13 +25,17 @@ import (
 // nothing are neither targets nor claims and stay only in the offer
 // snapshot. Single and pack grabs both check the slots' InFlight targets
 // under Store.Transact's writer lock. This method requires the caller's
-// freshly revalidated offer. The returned Download has its TVPack and
+// freshly revalidated offer. An interactive grab passes its season search
+// job, that job's creation time and the requester; an automatic grab
+// (EVL-093) passes none of them. The returned Download has its TVPack and
 // targets loaded.
 func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCreatedAt time.Time, requester string, release model.Release) (*ent.Download, error) {
 	indexerID, ok := tvReleaseIndexer(release)
 	offer := release.TVPack
+	automatic := searchJobID == 0 && searchCreatedAt.IsZero() && requester == ""
+	interactive := searchJobID > 0 && !searchCreatedAt.IsZero() && requester != ""
 	if !ok || release.Protocol != model.ProtocolUsenet || offer == nil || len(offer.Targets) == 0 ||
-		(!offer.FullSeason && len(offer.Targets) < 2) {
+		(!offer.FullSeason && len(offer.Targets) < 2) || automatic == interactive {
 		return nil, ErrTVReleaseInvalid
 	}
 	prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.TitleSlotIDEQ(offer.TitleSlotID),
@@ -73,9 +77,13 @@ func (tx *Tx) ClaimTVPackGrab(ctx context.Context, searchJobID int64, searchCrea
 	if err != nil {
 		return nil, err
 	}
-	if err := tx.Catalog.TVPackDownload.Create().SetDownloadID(row.ID).SetSearchJobID(searchJobID).SetSearchCreatedAt(searchCreatedAt).
-		SetRequesterID(requester).SetTitleSlotID(offer.TitleSlotID).SetSeasonID(offer.SeasonID).SetRootFolderID(offer.RootID).
-		SetPlacementPath(offer.Path).SetReleaseID(release.ID).SetFullSeason(offer.FullSeason).SetOfferSnapshot(offer).Exec(ctx); err != nil {
+	pack := tx.Catalog.TVPackDownload.Create().SetDownloadID(row.ID).SetTitleSlotID(offer.TitleSlotID).SetSeasonID(offer.SeasonID).
+		SetRootFolderID(offer.RootID).SetPlacementPath(offer.Path).SetReleaseID(release.ID).SetFullSeason(offer.FullSeason).
+		SetOfferSnapshot(offer)
+	if interactive {
+		pack.SetSearchJobID(searchJobID).SetSearchCreatedAt(searchCreatedAt).SetRequesterID(requester)
+	}
+	if err := pack.Exec(ctx); err != nil {
 		return nil, err
 	}
 	if _, err := tx.AddDownloadTargets(ctx, row.ID, gains...); err != nil {

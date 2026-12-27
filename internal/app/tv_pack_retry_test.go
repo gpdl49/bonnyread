@@ -231,9 +231,9 @@ func TestTVPackRetryRefusalsHTTP(t *testing.T) {
 
 		db.TitleSlot.UpdateOneID(row.Edges.TvPack.TitleSlotID).SetRootFolderID(row.Edges.TvPack.RootFolderID).ExecX(ctx)
 		// A different operator cannot recover after the original requester loses authority.
-		db.User.UpdateOneID(row.Edges.TvPack.RequesterID).SetDisabled(true).ExecX(ctx)
+		db.User.UpdateOneID(*row.Edges.TvPack.RequesterID).SetDisabled(true).ExecX(ctx)
 		web.expect(f.retryPack(web, row.Version, originalOnly), http.StatusConflict, "conflict")
-		db.User.UpdateOneID(row.Edges.TvPack.RequesterID).SetDisabled(false).ExecX(ctx)
+		db.User.UpdateOneID(*row.Edges.TvPack.RequesterID).SetDisabled(false).ExecX(ctx)
 		const key = "scoped-replay"
 		web.expect(f.retryPack(web, row.Version, originalOnly, "Idempotency-Key", key), http.StatusAccepted, "")
 		db.TitleSlot.UpdateOneID(row.Edges.TvPack.TitleSlotID).SetRootFolderID(otherRoot).ExecX(ctx)

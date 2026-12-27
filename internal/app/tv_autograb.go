@@ -420,15 +420,18 @@ func selectionParams(d evaluate.Decision) map[string]any {
 // refusal code instead of an error when the release cannot be grabbed, so
 // selection can pick the next best combination. Single episodes go through
 // the interactive claims: Usenet to NZBFast, torrents to the selected
-// torrent client (DLD-023) with the seed obligation captured at grab. Packs
-// are refused until the pack commit lands.
+// torrent client (DLD-023) with the seed obligation captured at grab. Season
+// packs and multi-episode releases become pack Downloads (commitTVPackGrab).
 func (app *App) commitTVGrab(ctx context.Context, tx *store.Tx, snapshot *tvSeasonEvaluation, row *ent.Indexer, j *tvJudged) (*ent.Download, string, error) {
 	d := j.decision
 	if row == nil {
 		return nil, IndexerUnavailable, nil
 	}
+	if d.FullSeason || len(d.Episodes) > 1 {
+		return app.commitTVPackGrab(ctx, tx, snapshot, row, j)
+	}
 	torrent := j.release.Protocol == model.ProtocolTorrent
-	if d.FullSeason || len(d.Episodes) != 1 || (j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet && !torrent) {
+	if len(d.Episodes) != 1 || (j.release.Protocol != "" && j.release.Protocol != model.ProtocolUsenet && !torrent) {
 		return nil, TVCommitUnsupported, nil
 	}
 	slotID := snapshot.slotByNumber[d.Episodes[0]]

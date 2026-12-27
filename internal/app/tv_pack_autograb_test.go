@@ -1,0 +1,160 @@
+package app
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/oapi-codegen/nullable"
+	"github.com/riverqueue/river"
+
+	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/httpapi"
+	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/store/model"
+)
+
+// TestTVAutograbCommitsPack checks the automatic season pack commit
+// (EVL-093, D30): a selected Usenet season pack becomes one pack Download
+// with no season search or requester, whose targets are its gain episodes,
+// and its submission is queued in the grab transaction. The submission
+// worker's revalidation accepts it under the server's own authority.
+func TestTVAutograbCommitsPack(t *testing.T) {
+	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }))
+		t.Cleanup(server.Close)
+		h := openIdentityApp(t, func(config *Config) {
+			config.Database = database
+			config.TVLibraryDir = filepath.Join(filepath.Dir(config.LibraryDir), "television")
+			if err := os.Mkdir(config.TVLibraryDir, 0700); err != nil {
+				t.Fatal(err)
+			}
+		})
+		app := h.core
+		ctx := httpapi.WithPrincipal(t.Context(), httpapi.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
+		db := app.store.Catalog
+		aired := "2021-01-03"
+		series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{
+			TVDBID: 101, Title: "Quiet Harbor", Airing: store.TVDBAiring{OriginalCountry: "US", AirsTime: "20:00"},
+			Seasons: []store.TVCatalogSeason{{TVDBID: 201, Number: 1, Episodes: []store.TVCatalogEpisode{
+				{TVDBID: 301, Title: "Pilot", Number: 1, AirDate: &aired},
+				{TVDBID: 302, Title: "Second", Number: 2, AirDate: &aired},
+				{TVDBID: 303, Title: "Third", Number: 3, AirDate: &aired},
+			}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		season, err := app.store.TVSeason(ctx, series.ID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := db.EpisodeInfo.Query().Where(episodeinfo.SeasonIDEQ(season.ID)).Order(episodeinfo.ByEpisodeNumber()).AllX(ctx)
+		var slots []int64
+		for _, row := range rows {
+			db.Item.UpdateOneID(row.ID).SetRuntimeMin(42).SaveX(ctx)
+			if _, err := app.setTVEpisodeMonitoring(ctx, strconv.FormatInt(series.ID, 10), strconv.FormatInt(row.ID, 10), true); err != nil {
+				t.Fatal(err)
+			}
+			slots = append(slots, db.ItemSlot.Query().Where(itemslot.ItemIDEQ(row.ID)).OnlyIDX(ctx))
+		}
+		slices.Sort(slots)
+		placement := db.TitleSlot.Query().OnlyX(ctx)
+		db.QualityProfile.UpdateOneID(placement.QualityProfileID).SetItems([]model.QualityProfileItem{
+			{Name: "WEBDL-1080p", Qualities: []string{"WEBDL-1080p"}, Allowed: true},
+		}).SetCutoff("WEBDL-1080p").SaveX(ctx)
+		priority := 1
+		index, _, err := app.CreateIndexer(t.Context(), gen.IndexerCreate{Name: "Synthetic TV", Driver: gen.IndexerDriver("newznab"),
+			BaseUrl: server.URL, ApiKey: nullable.NewNullableWithValue(syntheticIndexerKey), Priority: &priority})
+		if err != nil {
+			t.Fatal(err)
+		}
+		indexerID := index.Id.String()
+		// The pack came from the server's own search: interactive search
+		// is off for this indexer, which the revalidation must accept.
+		indexerRow := db.Indexer.UpdateOneID(indexerID).SetEnableInteractiveSearch(false).SaveX(ctx)
+
+		now := time.Now().UTC().Truncate(time.Second)
+		name := "Quiet.Harbor.S01.1080p.WEB-DL.H264-Test"
+		sum := sha256.Sum256([]byte(name))
+		key := hex.EncodeToString(sum[:])
+		pack := newGrabCandidate(managedResultID(indexerID, key), indexerID, acquisition.Release{
+			Key: key, Title: name, Size: 4_500_000_000, Download: server.URL + "/getnzb/" + key + ".nzb", PublishedAt: now,
+		}, pendinggrab.SourceAutomatic, now)
+		var result tvAutograbResult
+		if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+			result, err = app.autograbTVEpisode(ctx, tx, slots[0], grabdecision.SourceAutomatic, []grabCandidate{pack}, now)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Grabbed) != 1 {
+			for _, d := range db.GrabDecision.Query().AllX(ctx) {
+				t.Logf("decision %s %s %v %+v", d.Title, d.Verdict, d.Codes, d.Findings)
+			}
+			t.Fatalf("automatic pack result %+v", result)
+		}
+		row, err := store.ReadTVPack(ctx, db, result.Grabbed[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		meta := row.Edges.TvPack
+		var targets []int64
+		for _, target := range row.Edges.Targets {
+			targets = append(targets, target.ItemSlotID)
+		}
+		if row.Phase != download.PhaseSubmitting || row.ReleaseID != pack.key || !meta.FullSeason ||
+			meta.RequesterID != nil || meta.SearchJobID != nil || meta.SearchCreatedAt != nil ||
+			meta.TitleSlotID != placement.ID || !slices.Equal(targets, slots) {
+			t.Fatalf("automatic pack Download %+v, provenance %+v, targets %v", row, meta, targets)
+		}
+		decision := db.GrabDecision.Query().Where(grabdecision.ReleaseKeyEQ(pack.key)).Order(ent.Desc(grabdecision.FieldID)).FirstX(ctx)
+		if decision.Verdict != grabdecision.VerdictGrabbed || decision.DownloadID == nil || *decision.DownloadID != row.ID {
+			t.Fatalf("pack decision %+v", decision)
+		}
+		jobs, err := app.store.Queue.JobList(ctx, river.NewJobListParams().Kinds((tvPackArgs{}).Kind()))
+		if err != nil || len(jobs.Jobs) != 1 {
+			t.Fatalf("automatic pack queued %v submission jobs (%v)", jobs, err)
+		}
+
+		// The submission worker revalidates under the server's authority:
+		// no principal at all, as when the job runs.
+		if err := app.store.Transact(t.Context(), func(tx *store.Tx) error {
+			return tvPackAttempt{app: app}.validate(t.Context(), tx, row, indexerRow)
+		}); err != nil {
+			t.Fatalf("automatic pack failed revalidation: %v", err)
+		}
+
+		// Its gain slots are InFlight: the next automatic run grabs nothing
+		// else for them.
+		other := strings.Repeat("a", 64)
+		single := newGrabCandidate(managedResultID(indexerID, other), indexerID, acquisition.Release{
+			Key: other, Title: "Quiet.Harbor.S01E02.1080p.WEB-DL.H264-Test", Size: 1_500_000_000,
+			Download: server.URL + "/getnzb/" + other + ".nzb", PublishedAt: now,
+		}, pendinggrab.SourceAutomatic, now)
+		if err := app.store.Transact(ctx, func(tx *store.Tx) error {
+			result, err = app.autograbTVEpisode(ctx, tx, slots[1], grabdecision.SourceAutomatic, []grabCandidate{single}, now)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Grabbed) != 0 || db.Download.Query().CountX(ctx) != 1 {
+			t.Fatalf("an episode was grabbed beside the automatic pack: %+v", result)
+		}
+	})
+}

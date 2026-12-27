@@ -19,7 +19,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/namingscheme"
@@ -46,7 +45,7 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = currentTVPackPrincipal(ctx, catalog, pack.RequesterID, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	ctx, err = tvPackAuthority(ctx, catalog, pack, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return nil, err
 	}
@@ -165,8 +164,7 @@ func validateTVPackImportDecision(ctx context.Context, catalog *ent.Client, row 
 		return err
 	}
 	link, err := safeTVNZBURL(source, row.NzbURL)
-	if err != nil || link != row.NzbURL || source.Driver != indexer.DriverNewznab ||
-		!source.EnableInteractiveSearch || managedResultIndexer(row.ReleaseID) != source.ID {
+	if err != nil || link != row.NzbURL || !tvPackIndexerEnabled(ctx, source) || managedResultIndexer(row.ReleaseID) != source.ID {
 		return errTVPackStale
 	}
 	journal, err := readPackJournal(ctx, catalog, row.ID)

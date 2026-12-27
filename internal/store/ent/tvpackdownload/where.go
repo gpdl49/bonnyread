@@ -210,6 +210,16 @@ func SearchJobIDLTE(v int64) predicate.TVPackDownload {
 	return predicate.TVPackDownload(sql.FieldLTE(FieldSearchJobID, v))
 }
 
+// SearchJobIDIsNil applies the IsNil predicate on the "search_job_id" field.
+func SearchJobIDIsNil() predicate.TVPackDownload {
+	return predicate.TVPackDownload(sql.FieldIsNull(FieldSearchJobID))
+}
+
+// SearchJobIDNotNil applies the NotNil predicate on the "search_job_id" field.
+func SearchJobIDNotNil() predicate.TVPackDownload {
+	return predicate.TVPackDownload(sql.FieldNotNull(FieldSearchJobID))
+}
+
 // SearchCreatedAtEQ applies the EQ predicate on the "search_created_at" field.
 func SearchCreatedAtEQ(v time.Time) predicate.TVPackDownload {
 	return predicate.TVPackDownload(sql.FieldEQ(FieldSearchCreatedAt, v))
@@ -248,6 +258,16 @@ func SearchCreatedAtLT(v time.Time) predicate.TVPackDownload {
 // SearchCreatedAtLTE applies the LTE predicate on the "search_created_at" field.
 func SearchCreatedAtLTE(v time.Time) predicate.TVPackDownload {
 	return predicate.TVPackDownload(sql.FieldLTE(FieldSearchCreatedAt, v))
+}
+
+// SearchCreatedAtIsNil applies the IsNil predicate on the "search_created_at" field.
+func SearchCreatedAtIsNil() predicate.TVPackDownload {
+	return predicate.TVPackDownload(sql.FieldIsNull(FieldSearchCreatedAt))
+}
+
+// SearchCreatedAtNotNil applies the NotNil predicate on the "search_created_at" field.
+func SearchCreatedAtNotNil() predicate.TVPackDownload {
+	return predicate.TVPackDownload(sql.FieldNotNull(FieldSearchCreatedAt))
 }
 
 // RequesterIDEQ applies the EQ predicate on the "requester_id" field.
@@ -303,6 +323,16 @@ func RequesterIDHasPrefix(v string) predicate.TVPackDownload {
 // RequesterIDHasSuffix applies the HasSuffix predicate on the "requester_id" field.
 func RequesterIDHasSuffix(v string) predicate.TVPackDownload {
 	return predicate.TVPackDownload(sql.FieldHasSuffix(FieldRequesterID, v))
+}
+
+// RequesterIDIsNil applies the IsNil predicate on the "requester_id" field.
+func RequesterIDIsNil() predicate.TVPackDownload {
+	return predicate.TVPackDownload(sql.FieldIsNull(FieldRequesterID))
+}
+
+// RequesterIDNotNil applies the NotNil predicate on the "requester_id" field.
+func RequesterIDNotNil() predicate.TVPackDownload {
+	return predicate.TVPackDownload(sql.FieldNotNull(FieldRequesterID))
 }
 
 // RequesterIDEqualFold applies the EqualFold predicate on the "requester_id" field.

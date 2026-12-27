@@ -63,7 +63,7 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Do
 	if slot.RootFolderID != pack.RootFolderID || slot.Path != pack.PlacementPath {
 		return nil, packPlacementChanged()
 	}
-	if _, err := currentTVPackPrincipal(ctx, tx.Catalog, pack.RequesterID, target); err != nil {
+	if _, err := tvPackAuthority(ctx, tx.Catalog, pack, target); err != nil {
 		var denied *scopeDenied
 		var p *httpapi.Problem
 		if errors.Is(err, errTVPackUnavailable) || errors.As(err, &denied) || errors.As(err, &p) && p.Status == http.StatusNotFound {
@@ -151,7 +151,7 @@ func (work tvPackAttempt) checkRecoveryObservation(ctx context.Context, row *ent
 		if err != nil {
 			return err
 		}
-		_, err = currentTVPackPrincipal(ctx, tx.Catalog, pack.RequesterID, target)
+		_, err = tvPackAuthority(ctx, tx.Catalog, pack, target)
 		return err
 	})
 }

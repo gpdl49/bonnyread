@@ -104,7 +104,7 @@ func (app *App) prepareTVPackGrabTx(ctx context.Context, tx *store.Tx, ref tvPac
 	prior, err := tx.Catalog.TVPackDownload.Query().Where(tvpackdownload.SearchJobIDEQ(jobID),
 		tvpackdownload.SearchCreatedAtEQ(ref.SearchCreatedAt), tvpackdownload.ReleaseIDEQ(releaseID)).Only(ctx)
 	if err == nil {
-		if prior.RequesterID != requester {
+		if valueOf(prior.RequesterID) != requester {
 			return nil, false, errTVPackUnavailable
 		}
 		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, prior.TitleSlotID, prior.RootFolderID); err != nil {
@@ -205,6 +205,16 @@ func currentTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester 
 	return current, authorizeTarget(current, tvGrabPermission, target)
 }
 
+// tvPackAuthority is the authority a pack's workers act under: its
+// requester's current grant for an interactive grab, or the server's own TV
+// grab transaction for an automatic one, which has no principal (EVL-093).
+func tvPackAuthority(ctx context.Context, catalog *ent.Client, pack *ent.TVPackDownload, target httpapi.Target) (context.Context, error) {
+	if pack.RequesterID == nil {
+		return withAutomaticTVEvaluation(ctx), nil
+	}
+	return currentTVPackPrincipal(ctx, catalog, *pack.RequesterID, target)
+}
+
 func reloadTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester string) (context.Context, error) {
 	user, err := catalog.User.Get(ctx, requester)
 	if ent.IsNotFound(err) || err == nil && user.Disabled {
@@ -222,7 +232,7 @@ func reloadTVPackPrincipal(ctx context.Context, catalog *ent.Client, requester s
 }
 
 func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placement, season int64, row *ent.Indexer, release model.Release, ownGrabID string) error {
-	if row == nil || row.Driver != indexer.DriverNewznab || !row.EnableInteractiveSearch || release.Protocol != model.ProtocolUsenet || release.TVPack == nil ||
+	if !tvPackIndexerEnabled(ctx, row) || release.Protocol != model.ProtocolUsenet || release.TVPack == nil ||
 		managedResultIndexer(release.ID) != row.ID {
 		return errTVPackStale
 	}
@@ -268,6 +278,15 @@ func (app *App) revalidateTVPackOffer(ctx context.Context, tx *store.Tx, placeme
 		return errTVPackStale
 	}
 	return nil
+}
+
+// tvPackIndexerEnabled reports whether a pack's Newznab indexer may still
+// serve it. An automatic pack came from the server's own search, an
+// interactive one from a user's season search: each needs its indexer's
+// matching use.
+func tvPackIndexerEnabled(ctx context.Context, row *ent.Indexer) bool {
+	return row != nil && row.Driver == indexer.DriverNewznab && (row.EnableInteractiveSearch ||
+		automaticTVEvaluation(ctx) && (row.EnableAutoSearch || row.EnableRss || row.EnableIrc))
 }
 
 func sameTVPackOffer(old, current model.TVPackOffer) bool {

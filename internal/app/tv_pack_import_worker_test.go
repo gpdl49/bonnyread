@@ -342,7 +342,7 @@ func TestTVPackImportRefusals(t *testing.T) {
 					planned = true
 					switch test.name {
 					case "disabled requester after planning":
-						s.Catalog.User.UpdateOneID(f.pack.Edges.TvPack.RequesterID).SetDisabled(true).ExecX(ctx)
+						s.Catalog.User.UpdateOneID(*f.pack.Edges.TvPack.RequesterID).SetDisabled(true).ExecX(ctx)
 					case "relocated placement after planning":
 						s.Catalog.TitleSlot.UpdateOneID(f.place.ID).SetPath("relocated").ExecX(ctx)
 					case "foreign file with matching bytes after planning":
@@ -471,7 +471,7 @@ func TestTVPackCompletionFencesAndRollback(t *testing.T) {
 		}
 		// Both the gaining and non-gaining slots can be reserved again.
 		f.must(s.Transact(ctx, func(tx *store.Tx) error {
-			_, err := tx.ClaimTVPackGrab(ctx, 43, time.Now(), done.Edges.TvPack.RequesterID, model.Release{
+			_, err := tx.ClaimTVPackGrab(ctx, 43, time.Now(), *done.Edges.TvPack.RequesterID, model.Release{
 				ID: managedResultID(f.indexerID, strings.Repeat("b", 64)), Title: done.ReleaseTitle,
 				Protocol: model.ProtocolUsenet, NZBURL: done.NzbURL, TVPack: done.Edges.TvPack.OfferSnapshot,
 			})

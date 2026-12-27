@@ -26,11 +26,11 @@ type TVPackDownload struct {
 	// DownloadID holds the value of the "download_id" field.
 	DownloadID string `json:"download_id,omitempty"`
 	// SearchJobID holds the value of the "search_job_id" field.
-	SearchJobID int64 `json:"search_job_id,omitempty"`
+	SearchJobID *int64 `json:"search_job_id,omitempty"`
 	// SearchCreatedAt holds the value of the "search_created_at" field.
-	SearchCreatedAt time.Time `json:"search_created_at,omitempty"`
+	SearchCreatedAt *time.Time `json:"search_created_at,omitempty"`
 	// RequesterID holds the value of the "requester_id" field.
-	RequesterID string `json:"requester_id,omitempty"`
+	RequesterID *string `json:"requester_id,omitempty"`
 	// TitleSlotID holds the value of the "title_slot_id" field.
 	TitleSlotID int64 `json:"title_slot_id,omitempty"`
 	// SeasonID holds the value of the "season_id" field.
@@ -156,19 +156,22 @@ func (_m *TVPackDownload) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field search_job_id", values[i])
 			} else if value.Valid {
-				_m.SearchJobID = value.Int64
+				_m.SearchJobID = new(int64)
+				*_m.SearchJobID = value.Int64
 			}
 		case tvpackdownload.FieldSearchCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field search_created_at", values[i])
 			} else if value.Valid {
-				_m.SearchCreatedAt = value.Time
+				_m.SearchCreatedAt = new(time.Time)
+				*_m.SearchCreatedAt = value.Time
 			}
 		case tvpackdownload.FieldRequesterID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field requester_id", values[i])
 			} else if value.Valid {
-				_m.RequesterID = value.String
+				_m.RequesterID = new(string)
+				*_m.RequesterID = value.String
 			}
 		case tvpackdownload.FieldTitleSlotID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -273,14 +276,20 @@ func (_m *TVPackDownload) String() string {
 	builder.WriteString("download_id=")
 	builder.WriteString(_m.DownloadID)
 	builder.WriteString(", ")
-	builder.WriteString("search_job_id=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SearchJobID))
+	if v := _m.SearchJobID; v != nil {
+		builder.WriteString("search_job_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
-	builder.WriteString("search_created_at=")
-	builder.WriteString(_m.SearchCreatedAt.Format(time.ANSIC))
+	if v := _m.SearchCreatedAt; v != nil {
+		builder.WriteString("search_created_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
-	builder.WriteString("requester_id=")
-	builder.WriteString(_m.RequesterID)
+	if v := _m.RequesterID; v != nil {
+		builder.WriteString("requester_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("title_slot_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TitleSlotID))

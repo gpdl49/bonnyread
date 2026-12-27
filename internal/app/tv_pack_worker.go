@@ -50,7 +50,8 @@ func (app *App) enqueueTVPackSubmission(ctx context.Context, id string) error {
 		}
 		pack := row.Edges.TvPack
 		principal := requestPrincipal(ctx)
-		if pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
+		// An automatic pack has no requester; grab authority alone suffices.
+		if pack.RequesterID != nil && *pack.RequesterID != principal.UserID || principal.TOTPEnrolmentRequired {
 			return errTVPackUnavailable
 		}
 		if _, err := authorizeTVPackGrab(ctx, tx.Catalog, pack.TitleSlotID, pack.RootFolderID); err != nil {
@@ -241,7 +242,7 @@ func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.D
 	if err != nil {
 		return err
 	}
-	ctx, err = currentTVPackPrincipal(ctx, tx.Catalog, pack.RequesterID, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	ctx, err = tvPackAuthority(ctx, tx.Catalog, pack, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return err
 	}

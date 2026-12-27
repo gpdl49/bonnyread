@@ -141,7 +141,11 @@ describe journal progress. The response excludes release and indexer
 identifiers, credentials, requester and search provenance, downloader IDs,
 paths, fingerprints and raw worker details. The read uses the catalog only.
 
-The grab route and the submission-to-import handoff are now wired. Public
+The grab route and the submission-to-import handoff are now wired, and the
+TV grab transaction commits selected Usenet packs automatically
+(`commitTVPackGrab`). An automatic pack has no search job or requester; its
+workers revalidate under the server's own authority, and its indexer may be
+enabled for automatic search, RSS or IRC instead of interactive search. Public
 enablement still needs compatibility checks for every writer during rolling upgrades. General startup recovery and operator
 reconciliation remain open. In particular, a process killed during transfer
 may leave an attempt temporary file, and a permanently stale or conflicted

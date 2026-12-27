@@ -88,6 +88,15 @@ func (_u *TVPackDownloadUpdate) sqlSave(ctx context.Context) (_node int, err err
 			}
 		}
 	}
+	if _u.mutation.SearchJobIDCleared() {
+		_spec.ClearField(tvpackdownload.FieldSearchJobID, field.TypeInt64)
+	}
+	if _u.mutation.SearchCreatedAtCleared() {
+		_spec.ClearField(tvpackdownload.FieldSearchCreatedAt, field.TypeTime)
+	}
+	if _u.mutation.RequesterIDCleared() {
+		_spec.ClearField(tvpackdownload.FieldRequesterID, field.TypeString)
+	}
 	if _u.mutation.OfferSnapshotCleared() {
 		_spec.ClearField(tvpackdownload.FieldOfferSnapshot, field.TypeJSON)
 	}
@@ -201,6 +210,15 @@ func (_u *TVPackDownloadUpdateOne) sqlSave(ctx context.Context) (_node *TVPackDo
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.SearchJobIDCleared() {
+		_spec.ClearField(tvpackdownload.FieldSearchJobID, field.TypeInt64)
+	}
+	if _u.mutation.SearchCreatedAtCleared() {
+		_spec.ClearField(tvpackdownload.FieldSearchCreatedAt, field.TypeTime)
+	}
+	if _u.mutation.RequesterIDCleared() {
+		_spec.ClearField(tvpackdownload.FieldRequesterID, field.TypeString)
 	}
 	if _u.mutation.OfferSnapshotCleared() {
 		_spec.ClearField(tvpackdownload.FieldOfferSnapshot, field.TypeJSON)
