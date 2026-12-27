@@ -22,9 +22,10 @@ const contentAppliedEvent = "content_applied"
 // DLD-064 for clients with file selection. Once the client knows the
 // torrent's files, a magnet's file list is checked like a .torrent's at
 // grab (DLD-063), and the files the check did not allow, for magnets and
-// .torrent files alike, are skipped in the client. It runs once per
-// Download and returns a failure reason when the content is blocked. A
-// client error leaves it for the next observation.
+// .torrent files alike, are skipped in the client by a client_action job.
+// It runs once per Download and returns a failure reason when the content
+// is blocked. A client error listing files leaves it for the next
+// observation.
 func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Download, adapter dlclient.TorrentAdapter, mediaKind string, match *dlclient.Observation) (string, error) {
 	caps := adapter.Caps()
 	if !caps.FileSelection || row.Phase != download.PhaseDownloading || match == nil || match.Ref == "" ||
@@ -66,12 +67,6 @@ func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Do
 			skip = append(skip, file.Idx)
 		}
 	}
-	if len(skip) > 0 {
-		if err := adapter.SkipFiles(ctx, match.Ref, skip); err != nil {
-			slog.DebugContext(ctx, "Could not skip torrent files", "download", row.ID, "error", err)
-			return "", nil
-		}
-	}
 	data, err := json.Marshal(map[string]any{"files": len(recorded), "skipped": len(skip)})
 	if err != nil {
 		return "", err
@@ -80,7 +75,16 @@ func (work attempt) torrentContentAfterMetadata(ctx context.Context, row *ent.Do
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
 			return err
 		}
-		return tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType(contentAppliedEvent).SetReason(mediaKind).
-			SetData(data).Exec(ctx)
+		if err := tx.Catalog.DownloadEvent.Create().SetDownloadID(row.ID).SetType(contentAppliedEvent).SetReason(mediaKind).
+			SetData(data).Exec(ctx); err != nil {
+			return err
+		}
+		if len(skip) == 0 {
+			return nil
+		}
+		// The client skips the files in its own job (DLD-119), which
+		// retries a rejected call.
+		return work.app.enqueueClientAction(ctx, tx, clientActionArgs{Client: movieTorrentClientID, Download: row.ID,
+			Action: clientSkipFiles, Ref: string(match.Ref), Files: skip})
 	})
 }

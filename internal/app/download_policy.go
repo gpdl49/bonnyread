@@ -73,7 +73,8 @@ func torrentPolicySubject(adapter dlclient.TorrentAdapter, mediaKind string) pol
 }
 
 func nzbfastPolicySubject(mediaKind string) policySubject {
-	return policySubject{caps: dlclient.NZBFastAdapter{}.Caps(), clientID: policyClientNZBFast, mediaKind: mediaKind}
+	// NZBFast's health poll marks it degraded while unreachable (DLD-053).
+	return policySubject{caps: dlclient.NZBFastAdapter{}.Caps(), clientID: policyClientNZBFast, pollID: nzbfastClientID, mediaKind: mediaKind}
 }
 
 // policyFailure is a real fail decision for the caller to record.
@@ -164,6 +165,8 @@ type reannounceStep struct {
 	at       *time.Time
 	// holding is true while the loop runs: the unregistered clock is held.
 	holding bool
+	// fire asks for a reannounce job in the observation's transaction.
+	fire bool
 }
 
 // reannounce advances the loop by one observation.
@@ -180,9 +183,10 @@ func (work attempt) reannounce(ctx context.Context, row *ent.Download, subject p
 		return step
 	}
 	if step.at == nil || now.Sub(*step.at) >= reannounceInterval {
-		// A failed call counts as an attempt, so a client that rejects
+		// The reannounce runs as a client job (DLD-119). Its attempt counts
+		// whether or not the client accepts it, so a client that rejects
 		// reannounces cannot hold the clock forever.
-		_ = subject.reannouncer.Reannounce(ctx, dlclient.ClientRef(row.ClientID))
+		step.fire = true
 		step.attempts++
 		at := now
 		step.at = &at
@@ -196,7 +200,8 @@ func (work attempt) reannounce(ctx context.Context, row *ent.Download, subject p
 type policyAction struct {
 	decision    policy.Decision
 	unsupported bool
-	failed      bool
+	// client is the client job that applies a stop or relabel (DLD-119).
+	client *clientActionArgs
 }
 
 // applyDownloadPolicy runs the policy engine for one observation. obs is
@@ -257,26 +262,22 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 	for _, decision := range result.Decisions {
 		action := policyAction{decision: decision}
 		if !decision.Simulated {
-			ref := dlclient.ClientRef(row.ClientID)
+			job := clientActionArgs{Client: subject.pollID, Download: row.ID, Ref: row.ClientID,
+				Condition: string(decision.Condition), PolicyID: decision.Policy.ID, Policy: decision.Policy.Name}
 			switch decision.Action {
 			case policy.Stop:
-				switch {
-				case subject.stopper == nil || ref == "":
+				if subject.stopper == nil || row.ClientID == "" {
 					action.unsupported = true
-				case subject.stopper.Stop(ctx, ref) != nil:
-					// Retry on the next observation.
-					action.failed = true
-					delete(result.Episodes, decision.Condition)
-				default:
-					stopped = true
+				} else {
+					job.Action = clientStop
+					action.client, stopped = &job, true
 				}
 			case policy.Relabel:
-				switch {
-				case subject.labeler == nil || ref == "":
+				if subject.labeler == nil || row.ClientID == "" {
 					action.unsupported = true
-				case subject.labeler.AddLabels(ctx, ref, []string{decision.Policy.ActionParams.Label}) != nil:
-					action.failed = true
-					delete(result.Episodes, decision.Condition)
+				} else {
+					job.Action, job.Label = clientRelabel, decision.Policy.ActionParams.Label
+					action.client = &job
 				}
 			}
 		}
@@ -321,6 +322,15 @@ func (work attempt) applyDownloadPolicy(ctx context.Context, row *ent.Download, 
 			if err := work.recordPolicyAction(ctx, tx, updated, subject, action, failure); err != nil {
 				return err
 			}
+			if action.client != nil {
+				if err := work.app.enqueueClientAction(ctx, tx, *action.client); err != nil {
+					return err
+				}
+			}
+		}
+		if loop.fire {
+			return work.app.enqueueClientAction(ctx, tx, clientActionArgs{Client: subject.pollID, Download: row.ID,
+				Action: clientReannounce, Ref: row.ClientID})
 		}
 		return nil
 	})
@@ -341,8 +351,6 @@ func (work attempt) recordPolicyAction(ctx context.Context, tx *store.Tx, row *e
 	switch {
 	case action.unsupported:
 		eventType = "policy_skipped"
-	case action.failed:
-		eventType = "policy_" + string(decision.Action) + "_failed"
 	}
 	data := map[string]any{"policyId": decision.Policy.ID, "action": decision.Action, "seconds": decision.Elapsed,
 		"afterSeconds": decision.Policy.AfterSeconds, "simulated": decision.Simulated}

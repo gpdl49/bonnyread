@@ -32,6 +32,11 @@ func (downloadClientPollArgs) Kind() string { return "download_client_poll" }
 
 func downloadClientPollKey(id string) string { return "dlclient.poll:" + id }
 
+// healthChecker is the part of a client a health poll needs.
+type healthChecker interface {
+	CheckVersion(ctx context.Context) error
+}
+
 // downloadClientPollSchedule polls on the slow band; each run then moves
 // next_run_at to its own band.
 func downloadClientPollSchedule(id string) schedule.Def {
@@ -64,13 +69,19 @@ func (w *downloadClientPollWorker) Work(ctx context.Context, job *river.Job[down
 // poll. A failed listing polls again on the slow band at the latest.
 func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration {
 	bands := dlclient.DefaultPollBands
-	if id != movieTorrentClientID {
+	switch id {
+	case nzbfastClientID:
+		return app.pollNZBFast(ctx)
+	case movieTorrentClientID:
+	default:
 		return bands.Slow
 	}
 	connection, err := app.torrentClient(ctx)
-	if err != nil || connection == nil || connection.blackhole != nil {
-		// A blackhole is observed per Download from its completed folder.
+	if err != nil || connection == nil {
 		return bands.Slow
+	}
+	if connection.blackhole != nil {
+		return app.pollBlackhole(ctx, id, connection)
 	}
 	load, err := app.torrentPollLoad(ctx, connection.target)
 	if err != nil {
@@ -85,6 +96,68 @@ func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration
 		}
 	}
 	return dlclient.PollInterval(bands, load)
+}
+
+// pollNZBFast checks that NZBFast answers. NZBFast cannot list every item
+// with the guarantees absence decisions need, so each Download is still
+// observed by its marker; this poll records the client's reachability for
+// per-client degradation (DLD-053) and the poll metrics (DLD-123), on the
+// fast band while a Download is in flight on it.
+func (app *App) pollNZBFast(ctx context.Context) time.Duration {
+	bands := dlclient.DefaultPollBands
+	client, ok := nzbfastHealth(app.downloader)
+	if !ok {
+		return bands.Slow
+	}
+	started := time.Now()
+	err := client.CheckVersion(ctx)
+	app.recordClientReachable(nzbfastClientID, string(dlclient.Usenet), time.Since(started), err)
+	load, loadErr := app.nzbfastPollLoad(ctx)
+	if err != nil || loadErr != nil {
+		return bands.Slow
+	}
+	return dlclient.PollInterval(bands, load)
+}
+
+func nzbfastHealth(d downloader) (healthChecker, bool) {
+	mapped, ok := d.(mappedNZBFast)
+	if !ok || mapped.Client == nil {
+		return nil, false
+	}
+	return mapped.Client, true
+}
+
+// pollBlackhole checks the blackhole's folders. A blackhole is observed per
+// Download from its completed folder; the poll records whether the folders
+// are usable (DLD-053) and the poll metrics (DLD-123).
+func (app *App) pollBlackhole(ctx context.Context, id string, connection *torrentConnection) time.Duration {
+	started := time.Now()
+	err := connection.adapter.Health(ctx)
+	app.recordClientReachable(id, string(connection.config.Mode), time.Since(started), err)
+	return dlclient.DefaultPollBands.Slow
+}
+
+// recordClientReachable records a health-only poll: the client is degraded
+// while it cannot be reached.
+func (app *App) recordClientReachable(id, label string, latency time.Duration, err error) {
+	series.DownloadClientPolled(label, latency, err)
+	if err != nil {
+		slog.Debug("Download client poll failed", "client", id, "latency", latency, "error", err)
+	}
+	app.clientSnapshots.mu.Lock()
+	app.clientSnapshots.markUnusable(id, err != nil)
+	app.clientSnapshots.mu.Unlock()
+}
+
+// nzbfastPollLoad counts the Downloads NZBFast holds for bonnyread: those
+// without a torrent target that have not reached a terminal phase.
+func (app *App) nzbfastPollLoad(ctx context.Context) (dlclient.PollLoad, error) {
+	var load dlclient.PollLoad
+	active, err := app.store.Catalog.Download.Query().Where(download.Or(download.TorrentTargetIsNil(), download.TorrentTargetEQ("")),
+		download.PhaseIn(download.PhaseSubmitting, download.PhaseSubmissionUnknown, download.PhaseDownloading, download.PhaseDuplicateHeld)).
+		Count(ctx)
+	load.Active = active
+	return load, err
 }
 
 // recordClientAbsences applies one complete, non-collapsed listing taken at
@@ -218,9 +291,18 @@ func (app *App) recordClientSnapshot(id string, snapshot dlclient.Snapshot, err 
 	return app.clientSnapshots.observe(id, snapshot)
 }
 
-// syncDownloadClientPoll keeps the torrent client's poll schedule in step
-// with its configuration, in the caller's transaction.
+// syncDownloadClientPoll keeps the clients' poll schedules in step with
+// their configuration, in the caller's transaction: the torrent client or
+// blackhole (dlclient.poll:movie) and NZBFast (dlclient.poll:nzbfast), which
+// is configured at start-up.
 func (app *App) syncDownloadClientPoll(ctx context.Context, tx *store.Tx) error {
+	if _, ok := nzbfastHealth(app.downloader); ok {
+		if err := app.schedules().Put(ctx, tx, downloadClientPollSchedule(nzbfastClientID)); err != nil {
+			return err
+		}
+	} else if err := app.schedules().Delete(ctx, tx, downloadClientPollKey(nzbfastClientID)); err != nil {
+		return err
+	}
 	settings, err := readTorrentSettings(ctx, tx.Catalog)
 	if err != nil {
 		return err
