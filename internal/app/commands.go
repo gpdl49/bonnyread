@@ -590,12 +590,16 @@ var workDedupePolicies = map[string]dedupePolicy{
 const tvQueue = "tv"
 
 func workQueue(args workArgs) string {
+	// Library file work runs in the io queue (IMP-093).
+	if libraryActions[args.Action] {
+		return ioQueue
+	}
 	// A client_cleanup job of a TV download carries no item.
 	if args.Action == clientCleanupAction && args.ItemID == 0 {
 		return tvQueue
 	}
 	switch args.Action {
-	case tvSearchAction, tvSubmitAction, tvObserveAction, tvImportAction, tvReleaseSourceAction, tvWriteMetadataAction:
+	case tvSearchAction, tvSubmitAction, tvObserveAction:
 		return tvQueue
 	case tvSeasonSearchAction:
 		return tvSeasonSearchQueue

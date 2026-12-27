@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/jobkey"
 	"github.com/gpdl49/bonnyread/internal/lease"
 	"github.com/gpdl49/bonnyread/internal/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -27,6 +28,8 @@ const (
 	clusterSchedule  = "system:login_throttle.prune"
 	clusterLease     = "conformance:cluster"
 	clusterRateKey   = "conformance:cluster"
+	clusterTitle     = 9001
+	clusterRoot      = "conformance-root"
 	// The cluster rate key: 5 requests an hour, at least 300 ms apart.
 	clusterRateLimit    = 5
 	clusterRateInterval = 300 * time.Millisecond
@@ -40,7 +43,9 @@ const (
 // The processes also compete for one lease, which only one holds at a time
 // with a fencing token that grows on handover (PLT-055–058), and share one
 // global rate key, whose spacing, quota and cooldown hold across them
-// (PLT-126–131).
+// (PLT-126–131). Library job keys hold across them too: one title key admits
+// one attempt, a released key passes to the other process, and a root's I/O
+// limit counts slots taken on both (PLT-033, IMP-093, IMP-094).
 func TestPostgresMultiProcessCluster(t *testing.T) {
 	if node := os.Getenv(clusterChildNode); node != "" {
 		runClusterChild(t, node, os.Getenv(clusterChildDSN))
@@ -243,6 +248,34 @@ func TestPostgresMultiProcessCluster(t *testing.T) {
 	if line := next("rate " + nodes[1]); line != "rate "+nodes[1]+" cooldown" {
 		t.Fatalf("after cooldown = %q", line)
 	}
+
+	// Both processes try to take one title key at once: one holds it, and
+	// it passes to the other only after the holder releases it.
+	send(0, "title 1")
+	send(1, "title 1")
+	titles := map[string][]string{}
+	for range nodes {
+		fields := strings.Fields(next("title "))
+		titles[fields[2]] = append(titles[fields[2]], fields[1])
+	}
+	if len(titles["held"]) != 1 || len(titles["busy"]) != 1 {
+		t.Fatalf("title key outcomes = %v", titles)
+	}
+	titleHolder := slices.Index(nodes, titles["held"][0])
+	send(1-titleHolder, "title 1")
+	expect("title " + nodes[1-titleHolder] + " busy")
+	send(titleHolder, "untitle")
+	expect("untitled " + nodes[titleHolder])
+	send(1-titleHolder, "title 1")
+	expect("title " + nodes[1-titleHolder] + " held")
+
+	// Three attempts on two processes share one root with a limit of two.
+	send(0, "root 1")
+	expect("root " + nodes[0] + " 1 held")
+	send(1, "root 1")
+	expect("root " + nodes[1] + " 1 held")
+	send(0, "root 2")
+	expect("root " + nodes[0] + " 2 busy")
 }
 
 func leaseToken(t *testing.T, db *sql.DB, ctx context.Context) int64 {
@@ -285,6 +318,7 @@ func runClusterChild(t *testing.T, node, dsn string) {
 	}()
 	leases := &lease.Manager{DB: child.store.State.DB, Node: node, TTL: time.Minute}
 	var held lease.Lease
+	titles := map[string]jobkey.Slot{}
 	limiter := child.rateLimiter()
 	if err := limiter.Register(ctx, ratelimit.KeyConfig{Key: clusterRateKey, Scope: ratelimit.Global, Interval: clusterRateInterval,
 		Quotas: []ratelimit.Quota{{Name: "hour", Limit: clusterRateLimit, Window: time.Hour}},
@@ -299,16 +333,38 @@ func runClusterChild(t *testing.T, node, dsn string) {
 			if !ok {
 				return
 			}
-			fmt.Println("CLUSTER " + clusterCommand(t, ctx, node, command, leases, &held, limiter))
+			fmt.Println("CLUSTER " + clusterCommand(t, ctx, node, command, leases, &held, limiter, child, titles))
 		}
 	}
 }
 
 // clusterCommand runs one parent command in a child and returns its report.
 func clusterCommand(t *testing.T, ctx context.Context, node, command string, leases *lease.Manager, held *lease.Lease,
-	limiter *ratelimit.Limiter) string {
+	limiter *ratelimit.Limiter, child *App, titles map[string]jobkey.Slot) string {
 	fields := strings.Fields(command)
 	switch fields[0] {
+	case "title", "root":
+		// fields[1] numbers this process's job attempt.
+		attempt, _ := strconv.Atoi(fields[1])
+		key, limit := jobkey.Title(clusterTitle), 1
+		if fields[0] == "root" {
+			key, limit = jobkey.Root(clusterRoot), rootIOLimit
+		}
+		slot, ok, err := jobkey.TryAcquire(ctx, child.store.State.DB, key, limit, jobkey.Holder(node, int64(attempt), 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		state := "busy"
+		if ok {
+			state, titles[fields[0]] = "held", slot
+		}
+		if fields[0] == "root" {
+			return "root " + node + " " + fields[1] + " " + state
+		}
+		return "title " + node + " " + state
+	case "untitle":
+		jobkey.Release(ctx, child.store.State.DB, titles["title"])
+		return "untitled " + node
 	case "lease":
 		got, ok, err := leases.Acquire(ctx, clusterLease)
 		if err != nil {

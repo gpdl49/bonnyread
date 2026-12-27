@@ -25,6 +25,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/store/ent/concurrencyslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
@@ -226,6 +227,7 @@ func checkColumn(t, c string) error {
 			catalogfile.Table:              catalogfile.ValidColumn,
 			catalogfileextra.Table:         catalogfileextra.ValidColumn,
 			catalogfilelink.Table:          catalogfilelink.ValidColumn,
+			concurrencyslot.Table:          concurrencyslot.ValidColumn,
 			credential.Table:               credential.ValidColumn,
 			customformat.Table:             customformat.ValidColumn,
 			customformatcondition.Table:    customformatcondition.ValidColumn,

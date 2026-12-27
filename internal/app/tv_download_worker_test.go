@@ -343,8 +343,9 @@ func (f *tvWorkerFixture) wantNext(action string) *rivertype.JobRow {
 	if args.Action != action || args.Target != f.row.ID || args.ItemID != 0 {
 		f.Fatalf("%d jobs wait with args %+v, want one %s", len(jobs), args, action)
 	}
-	// Nodes from before the TV actions work only the default queue.
-	if jobs[0].Kind != "first_live" || jobs[0].Queue != tvQueue {
+	// Nodes from before the TV actions work only the default queue. Library
+	// file work runs in the io queue (IMP-093).
+	if jobs[0].Kind != "first_live" || jobs[0].Queue != workQueue(args) || libraryActions[args.Action] != (jobs[0].Queue == ioQueue) {
 		f.Fatalf("%s waits as kind %q in queue %q", action, jobs[0].Kind, jobs[0].Queue)
 	}
 	return jobs[0]

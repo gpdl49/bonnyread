@@ -19,6 +19,7 @@ import (
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
+	"github.com/gpdl49/bonnyread/internal/jobkey"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
@@ -72,14 +73,24 @@ type attempt struct {
 	app   *App
 	job   *river.Job[workArgs]
 	fence store.Fence
+	// keys holds a library action's concurrency keys (IMP-093, IMP-094).
+	keys *jobkey.Ring
 }
 
 func (worker *worker) Work(ctx context.Context, job *river.Job[workArgs]) error {
-	claim, err := worker.app.store.Claim(ctx, workSubject(job.Args), job.JobRow)
+	work := attempt{app: worker.app, job: job}
+	// The title key comes first: a job that waits for it snoozes without
+	// taking its subject's fence from a running job.
+	ctx, err := work.holdLibraryKey(ctx)
 	if err != nil {
 		return err
 	}
-	return attempt{app: worker.app, job: job, fence: claim}.run(ctx)
+	defer work.releaseKeys(ctx)
+	work.fence, err = worker.app.store.Claim(ctx, workSubject(job.Args), job.JobRow)
+	if err != nil {
+		return err
+	}
+	return work.run(ctx)
 }
 
 // workSubject names the durable fence that serializes a job with every other
@@ -141,6 +152,9 @@ func (work attempt) run(ctx context.Context) error {
 
 func (work attempt) complete(ctx context.Context, fn func(*store.Tx) error) error {
 	return store.Complete(ctx, work.app.store, work.fence, work.job, func(tx *store.Tx) error {
+		if err := work.checkKeys(ctx, tx); err != nil {
+			return err
+		}
 		if err := fn(tx); err != nil {
 			return err
 		}
@@ -627,6 +641,11 @@ func (work attempt) placeImport(ctx context.Context, root *ent.RootFolder, adopt
 	}
 	effect.RootPath, effect.RootMarker = root.Path, root.Marker
 	effect.AttemptID = uuid.New()
+	release, err := work.holdRoot(ctx, root.ID)
+	if err != nil {
+		return placement.Transfer{}, err
+	}
+	defer release()
 	work.app.SuppressWatch(root.ID, effect.Destination)
 	return work.app.files.Commit(ctx, effect)
 }

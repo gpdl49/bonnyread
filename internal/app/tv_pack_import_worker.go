@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/gpdl49/bonnyread/internal/jobkey"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
@@ -30,7 +31,13 @@ type tvPackImportArgs struct {
 
 func (tvPackImportArgs) Kind() string { return "tv_pack_import" }
 
-func (tvPackImportArgs) InsertOpts() river.InsertOpts { return tvPackArgs{}.InsertOpts() }
+// InsertOpts puts pack imports in the io queue (IMP-093), unique like
+// submissions.
+func (tvPackImportArgs) InsertOpts() river.InsertOpts {
+	opts := tvPackArgs{}.InsertOpts()
+	opts.Queue = ioQueue
+	return opts
+}
 
 // enqueueTVPackImport is the private handoff for a settled reservation. It can
 // also recreate a job after a full logical restore. Submission never calls it.
@@ -85,14 +92,14 @@ type tvPackImportAttempt struct {
 	job     *river.Job[tvPackImportArgs]
 	fence   store.Fence
 	version int64
+	// keys holds the series' title key and, while copying, a root I/O slot
+	// (IMP-093, IMP-094).
+	keys   *jobkey.Ring
+	rootID string
 }
 
 func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPackImportArgs]) error {
 	app := worker.app
-	fence, err := app.store.Claim(ctx, "tv_pack_import:"+job.Args.GrabID, job.JobRow)
-	if err != nil {
-		return err
-	}
 	row, err := app.store.Catalog.TVPackGrab.Get(ctx, job.Args.GrabID)
 	if ent.IsNotFound(err) {
 		return river.JobCancel(errTVPackUnavailable)
@@ -100,7 +107,20 @@ func (worker *tvPackImportWorker) Work(ctx context.Context, job *river.Job[tvPac
 	if err != nil {
 		return err
 	}
-	work := tvPackImportAttempt{app: app, job: job, fence: fence, version: row.Version}
+	keys, ctx, err := app.holdPackTitle(ctx, job.JobRow, row.TitleSlotID)
+	if err != nil {
+		return err
+	}
+	defer keys.Close(ctx)
+	fence, err := app.store.Claim(ctx, "tv_pack_import:"+job.Args.GrabID, job.JobRow)
+	if err != nil {
+		return err
+	}
+	// The claim ended any earlier attempt; read the version it left.
+	if row, err = app.store.Catalog.TVPackGrab.Get(ctx, job.Args.GrabID); err != nil {
+		return err
+	}
+	work := tvPackImportAttempt{app: app, job: job, fence: fence, version: row.Version, keys: keys, rootID: row.RootFolderID}
 	if row.Phase == tvpackgrab.PhaseImported {
 		return work.complete(ctx)
 	}
@@ -154,6 +174,9 @@ func (work tvPackImportAttempt) transaction(ctx context.Context, callback func(*
 	defer work.app.rootMu.RUnlock()
 	return work.app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := work.app.store.CheckFence(ctx, tx, work.fence, work.job.JobRow); err != nil {
+			return err
+		}
+		if err := work.keys.Check(ctx, tx.SQL); err != nil {
 			return err
 		}
 		row, err := work.reservation(ctx, tx)
@@ -262,6 +285,11 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.TVPackGrab) (
 
 func (work tvPackImportAttempt) apply(ctx context.Context, id uuid.UUID, clean bool) (result error) {
 	if !clean {
+		release, err := holdRootSlot(ctx, work.keys, work.rootID)
+		if err != nil {
+			return err
+		}
+		defer release()
 		attempt, err := work.preparePlacement(ctx, id)
 		if err != nil || attempt == nil {
 			return err

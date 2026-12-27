@@ -514,6 +514,18 @@ var (
 			},
 		},
 	}
+	// ConcurrencySlotsColumns holds the columns for the "concurrency_slots" table.
+	ConcurrencySlotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 255},
+		{Name: "lock_holder", Type: field.TypeString, Nullable: true},
+		{Name: "lock_until_ms", Type: field.TypeInt64, Default: 0},
+	}
+	// ConcurrencySlotsTable holds the schema information for the "concurrency_slots" table.
+	ConcurrencySlotsTable = &schema.Table{
+		Name:       "concurrency_slots",
+		Columns:    ConcurrencySlotsColumns,
+		PrimaryKey: []*schema.Column{ConcurrencySlotsColumns[0]},
+	}
 	// CredentialsColumns holds the columns for the "credentials" table.
 	CredentialsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -4822,6 +4834,7 @@ var (
 		CatalogFilesTable,
 		CatalogFileExtrasTable,
 		CatalogFileLinksTable,
+		ConcurrencySlotsTable,
 		CredentialsTable,
 		CustomFormatsTable,
 		CustomFormatConditionsTable,

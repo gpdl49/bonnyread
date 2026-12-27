@@ -20,6 +20,9 @@ var errTVPackOwnership = errors.New("TV pack catalog ownership is incomplete")
 
 func (work tvPackImportAttempt) complete(ctx context.Context) error {
 	return store.Complete(ctx, work.app.store, work.fence, work.job, func(tx *store.Tx) error {
+		if err := work.keys.Check(ctx, tx.SQL); err != nil {
+			return err
+		}
 		return work.finish(ctx, tx)
 	})
 }

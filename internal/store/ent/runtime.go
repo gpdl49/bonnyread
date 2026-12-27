@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/store/ent/concurrencyslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
@@ -476,6 +477,30 @@ func init() {
 	catalogfilelinkDescPart := catalogfilelinkFields[6].Descriptor()
 	// catalogfilelink.PartValidator is a validator for the "part" field. It is called by the builders before save.
 	catalogfilelink.PartValidator = catalogfilelinkDescPart.Validators[0].(func(int) error)
+	concurrencyslotFields := schema.ConcurrencySlot{}.Fields()
+	_ = concurrencyslotFields
+	// concurrencyslotDescLockUntilMs is the schema descriptor for lock_until_ms field.
+	concurrencyslotDescLockUntilMs := concurrencyslotFields[2].Descriptor()
+	// concurrencyslot.DefaultLockUntilMs holds the default value on creation for the lock_until_ms field.
+	concurrencyslot.DefaultLockUntilMs = concurrencyslotDescLockUntilMs.Default.(int64)
+	// concurrencyslotDescID is the schema descriptor for id field.
+	concurrencyslotDescID := concurrencyslotFields[0].Descriptor()
+	// concurrencyslot.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	concurrencyslot.IDValidator = func() func(string) error {
+		validators := concurrencyslotDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	credentialFields := schema.Credential{}.Fields()
 	_ = credentialFields
 	// credentialDescSource is the schema descriptor for source field.

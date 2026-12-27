@@ -1,4 +1,4 @@
-h1:LCrbSFBkJF8wRxRs2zWX80JQAy0dwpOD6S76lXVl9C8=
+h1:9Xx3w8ejYkjrit5GpeTzy6NQfYhyj8ODIEiA1WSSSCQ=
 20261216090000_postgres_catalog.sql h1:gM5h3NDbGZhqgj3pVBLT+wrEQ2IBxz8SVNa+G0sJ6sI=
 20261216093000_drop_naming_assignments.sql h1:aE7x7u0gH46wzsglcshCK+ZFJisFAv8BV2UeppxAXB8=
 20261216094000_identity_settings.sql h1:Jtk6I+4D4gZAcTcMlgYaMJ94PVFalQilY7SaMFMujkQ=
@@ -91,3 +91,4 @@ h1:LCrbSFBkJF8wRxRs2zWX80JQAy0dwpOD6S76lXVl9C8=
 20261229370000_seeding_rules.sql h1:Q5i8aESh1hSMHB2lkAsJX0vK562jxQDTelgKWACj/lA=
 20261229380000_import_reason_policies.sql h1:sooQ+yTGI2p4V3aMgnWXi42X3usBZ5uHkArKWZK75HA=
 20261229390000_download_target_journal.sql h1:DaazU0JkK8Cm6bt3HCGUjpsYTMJAh5J7Ryig1E7gJMA=
+20261229400000_concurrency_slots.sql h1:lMzg7RktgHkcLfnK47mOxDuPVUlcGL65ii55ZTQmt1w=

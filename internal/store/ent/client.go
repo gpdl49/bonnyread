@@ -29,6 +29,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/store/ent/concurrencyslot"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/store/ent/customformatcondition"
@@ -192,6 +193,8 @@ type Client struct {
 	CatalogFileExtra *CatalogFileExtraClient
 	// CatalogFileLink is the client for interacting with the CatalogFileLink builders.
 	CatalogFileLink *CatalogFileLinkClient
+	// ConcurrencySlot is the client for interacting with the ConcurrencySlot builders.
+	ConcurrencySlot *ConcurrencySlotClient
 	// Credential is the client for interacting with the Credential builders.
 	Credential *CredentialClient
 	// CustomFormat is the client for interacting with the CustomFormat builders.
@@ -472,6 +475,7 @@ func (c *Client) init() {
 	c.CatalogFile = NewCatalogFileClient(c.config)
 	c.CatalogFileExtra = NewCatalogFileExtraClient(c.config)
 	c.CatalogFileLink = NewCatalogFileLinkClient(c.config)
+	c.ConcurrencySlot = NewConcurrencySlotClient(c.config)
 	c.Credential = NewCredentialClient(c.config)
 	c.CustomFormat = NewCustomFormatClient(c.config)
 	c.CustomFormatCondition = NewCustomFormatConditionClient(c.config)
@@ -705,6 +709,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CatalogFile:              NewCatalogFileClient(cfg),
 		CatalogFileExtra:         NewCatalogFileExtraClient(cfg),
 		CatalogFileLink:          NewCatalogFileLinkClient(cfg),
+		ConcurrencySlot:          NewConcurrencySlotClient(cfg),
 		Credential:               NewCredentialClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
@@ -865,6 +870,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CatalogFile:              NewCatalogFileClient(cfg),
 		CatalogFileExtra:         NewCatalogFileExtraClient(cfg),
 		CatalogFileLink:          NewCatalogFileLinkClient(cfg),
+		ConcurrencySlot:          NewConcurrencySlotClient(cfg),
 		Credential:               NewCredentialClient(cfg),
 		CustomFormat:             NewCustomFormatClient(cfg),
 		CustomFormatCondition:    NewCustomFormatConditionClient(cfg),
@@ -1025,8 +1031,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BacklogRule,
 		c.BackupSettings, c.BlackholeState, c.Blocklist, c.BlocklistExpiry,
 		c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra, c.CatalogFileLink,
-		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.Definition,
-		c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
+		c.ConcurrencySlot, c.Credential, c.CustomFormat, c.CustomFormatCondition,
+		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.DownloadEvent, c.DownloadFile,
 		c.DownloadPathMapping, c.DownloadPolicy, c.DownloadPolicySettings,
 		c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo,
@@ -1066,8 +1072,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.APIKey, c.AltTitle, c.AnimeIDMap, c.AuditEvent, c.BacklogRule,
 		c.BackupSettings, c.BlackholeState, c.Blocklist, c.BlocklistExpiry,
 		c.CatalogExtraFile, c.CatalogFile, c.CatalogFileExtra, c.CatalogFileLink,
-		c.Credential, c.CustomFormat, c.CustomFormatCondition, c.Definition,
-		c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
+		c.ConcurrencySlot, c.Credential, c.CustomFormat, c.CustomFormatCondition,
+		c.Definition, c.DefinitionFeed, c.DefinitionSet, c.DelayProfile, c.DelaySlot,
 		c.DeviceCredential, c.Download, c.DownloadEvent, c.DownloadFile,
 		c.DownloadPathMapping, c.DownloadPolicy, c.DownloadPolicySettings,
 		c.DownloadTarget, c.Edition, c.EgressProxy, c.Entity, c.EpisodeInfo,
@@ -1129,6 +1135,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.CatalogFileExtra.mutate(ctx, m)
 	case *CatalogFileLinkMutation:
 		return c.CatalogFileLink.mutate(ctx, m)
+	case *ConcurrencySlotMutation:
+		return c.ConcurrencySlot.mutate(ctx, m)
 	case *CredentialMutation:
 		return c.Credential.mutate(ctx, m)
 	case *CustomFormatMutation:
@@ -3324,6 +3332,139 @@ func (c *CatalogFileLinkClient) mutate(ctx context.Context, m *CatalogFileLinkMu
 		return (&CatalogFileLinkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown CatalogFileLink mutation op: %q", m.Op())
+	}
+}
+
+// ConcurrencySlotClient is a client for the ConcurrencySlot schema.
+type ConcurrencySlotClient struct {
+	config
+}
+
+// NewConcurrencySlotClient returns a client for the ConcurrencySlot from the given config.
+func NewConcurrencySlotClient(c config) *ConcurrencySlotClient {
+	return &ConcurrencySlotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `concurrencyslot.Hooks(f(g(h())))`.
+func (c *ConcurrencySlotClient) Use(hooks ...Hook) {
+	c.hooks.ConcurrencySlot = append(c.hooks.ConcurrencySlot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `concurrencyslot.Intercept(f(g(h())))`.
+func (c *ConcurrencySlotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ConcurrencySlot = append(c.inters.ConcurrencySlot, interceptors...)
+}
+
+// Create returns a builder for creating a ConcurrencySlot entity.
+func (c *ConcurrencySlotClient) Create() *ConcurrencySlotCreate {
+	mutation := newConcurrencySlotMutation(c.config, OpCreate)
+	return &ConcurrencySlotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ConcurrencySlot entities.
+func (c *ConcurrencySlotClient) CreateBulk(builders ...*ConcurrencySlotCreate) *ConcurrencySlotCreateBulk {
+	return &ConcurrencySlotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ConcurrencySlotClient) MapCreateBulk(slice any, setFunc func(*ConcurrencySlotCreate, int)) *ConcurrencySlotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ConcurrencySlotCreateBulk{err: fmt.Errorf("calling to ConcurrencySlotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ConcurrencySlotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ConcurrencySlotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ConcurrencySlot.
+func (c *ConcurrencySlotClient) Update() *ConcurrencySlotUpdate {
+	mutation := newConcurrencySlotMutation(c.config, OpUpdate)
+	return &ConcurrencySlotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ConcurrencySlotClient) UpdateOne(_m *ConcurrencySlot) *ConcurrencySlotUpdateOne {
+	mutation := newConcurrencySlotMutation(c.config, OpUpdateOne, withConcurrencySlot(_m))
+	return &ConcurrencySlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ConcurrencySlotClient) UpdateOneID(id string) *ConcurrencySlotUpdateOne {
+	mutation := newConcurrencySlotMutation(c.config, OpUpdateOne, withConcurrencySlotID(id))
+	return &ConcurrencySlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ConcurrencySlot.
+func (c *ConcurrencySlotClient) Delete() *ConcurrencySlotDelete {
+	mutation := newConcurrencySlotMutation(c.config, OpDelete)
+	return &ConcurrencySlotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ConcurrencySlotClient) DeleteOne(_m *ConcurrencySlot) *ConcurrencySlotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ConcurrencySlotClient) DeleteOneID(id string) *ConcurrencySlotDeleteOne {
+	builder := c.Delete().Where(concurrencyslot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ConcurrencySlotDeleteOne{builder}
+}
+
+// Query returns a query builder for ConcurrencySlot.
+func (c *ConcurrencySlotClient) Query() *ConcurrencySlotQuery {
+	return &ConcurrencySlotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeConcurrencySlot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ConcurrencySlot entity by its id.
+func (c *ConcurrencySlotClient) Get(ctx context.Context, id string) (*ConcurrencySlot, error) {
+	return c.Query().Where(concurrencyslot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ConcurrencySlotClient) GetX(ctx context.Context, id string) *ConcurrencySlot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ConcurrencySlotClient) Hooks() []Hook {
+	return c.hooks.ConcurrencySlot
+}
+
+// Interceptors returns the client interceptors.
+func (c *ConcurrencySlotClient) Interceptors() []Interceptor {
+	return c.inters.ConcurrencySlot
+}
+
+func (c *ConcurrencySlotClient) mutate(ctx context.Context, m *ConcurrencySlotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ConcurrencySlotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ConcurrencySlotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ConcurrencySlotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ConcurrencySlotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ConcurrencySlot mutation op: %q", m.Op())
 	}
 }
 
@@ -22260,7 +22401,7 @@ type (
 	hooks struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
 		BlackholeState, Blocklist, BlocklistExpiry, CatalogExtraFile, CatalogFile,
-		CatalogFileExtra, CatalogFileLink, Credential, CustomFormat,
+		CatalogFileExtra, CatalogFileLink, ConcurrencySlot, Credential, CustomFormat,
 		CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet, DelayProfile,
 		DelaySlot, DeviceCredential, Download, DownloadEvent, DownloadFile,
 		DownloadPathMapping, DownloadPolicy, DownloadPolicySettings, DownloadTarget,
@@ -22290,7 +22431,7 @@ type (
 	inters struct {
 		APIKey, AltTitle, AnimeIDMap, AuditEvent, BacklogRule, BackupSettings,
 		BlackholeState, Blocklist, BlocklistExpiry, CatalogExtraFile, CatalogFile,
-		CatalogFileExtra, CatalogFileLink, Credential, CustomFormat,
+		CatalogFileExtra, CatalogFileLink, ConcurrencySlot, Credential, CustomFormat,
 		CustomFormatCondition, Definition, DefinitionFeed, DefinitionSet, DelayProfile,
 		DelaySlot, DeviceCredential, Download, DownloadEvent, DownloadFile,
 		DownloadPathMapping, DownloadPolicy, DownloadPolicySettings, DownloadTarget,

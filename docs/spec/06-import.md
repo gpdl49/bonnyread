@@ -508,6 +508,8 @@ _Source: design/import.md I18, §4.4._
 
 **IMP-094** (MUST) Probing, copying and hashing **MUST** run on bounded per-node worker pools, with a global concurrency limit per root (default 2) to avoid saturating network mounts. _Source: design/import.md §3.8 Heavy work._
 
+Implementation (IMP-093, IMP-094): `internal/jobkey` implements PLT-033 concurrency keys as rows in `concurrency_slots`, held by one River attempt, renewed while it runs, expiring 60 s after its node stops, and checked in the attempt's completion transaction. Movie and TV import, their Clean step (`release_source`), metadata writes, reindex and TV pack import hold `lib:title:<title_id>` for their whole run and run in the `io` queue, which has two workers per node. The title comes from the Download's first target's TitleSlot, the pack's TitleSlot, or the movie item for reindex. A job whose key is busy snoozes for 2–3 s without spending an attempt. Placement (the copy and its verification) takes one of `lib:root:<root_id>`'s two slots, waiting up to 5 s before it snoozes. Extraction stays at one per node (DLD-072) through `io:extract:<node>`. Not implemented yet: scan, rename apply (OPN-213), retag outside import, recycle purge and TV import recovery still run outside the title key; a root scan does not fan out into per-title jobs; payload hashing, done when the download is journaled, and probing are not under the root limit; the root limit is a constant, not a setting; and the import dedupe is by Download (`whilePendingOrRunning` on its args), without the attempt number of `import:download:<id>:<attempt>`. `rootMu` still serializes root folder edits with imports within one node only.
+
 ### 23. Events
 
 **IMP-095** (MUST) Import **MUST** publish, in the Record transaction's outbox:

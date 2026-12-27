@@ -104,7 +104,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 	app.observability = &observability{
 		health: service,
 		cluster: &metrics.Cluster{
-			Checks: service.CheckIDs(), Queues: []string{river.QueueDefault, tvQueue},
+			Checks: service.CheckIDs(), Queues: []string{river.QueueDefault, tvQueue, ioQueue},
 			Load: func(ctx context.Context) (metrics.Snapshot, error) {
 				snapshot, err := metrics.LoadSnapshot(ctx, app.store.Catalog, app.store.State.DB, time.Now())
 				if err != nil {

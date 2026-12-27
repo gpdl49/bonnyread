@@ -109,13 +109,21 @@ func openSQLite(ctx context.Context, directory string, options BackupOptions, mi
 	}, nil
 }
 
-// ConfigureQueue uses one worker slot per queue. The default queue and the
-// state-directory lock serialize workflows on this SQLite deployment.
-// River checks each worker's timeout before rescuing a running job.
+// IOQueue is the library and payload file-work queue (PLT-032, IMP-093).
+const IOQueue = "io"
+
+// ConfigureQueue uses one worker slot per queue, except the io queue, which
+// has PLT-032's two. Concurrency keys, not the pool size, serialize file work
+// for one title (IMP-093). The default queue and the state-directory lock
+// serialize workflows on this SQLite deployment. River checks each worker's
+// timeout before rescuing a running job.
 func (store *Store) ConfigureQueue(workers *river.Workers, extraQueues ...string) error {
 	queues := map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 1}}
 	for _, name := range extraQueues {
 		queues[name] = river.QueueConfig{MaxWorkers: 1}
+		if name == IOQueue {
+			queues[name] = river.QueueConfig{MaxWorkers: 2}
+		}
 	}
 	for name, queue := range queues {
 		series.SetWorkerPoolSize(name, queue.MaxWorkers)
