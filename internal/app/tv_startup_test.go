@@ -126,7 +126,7 @@ func TestTVRootStartsDegraded(t *testing.T) {
 					t.Errorf("the catalog root changed from %v to %v", before, after)
 				}
 				waitUntil(t, ctx, func() bool {
-					jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Queues(tvQueue).States("scheduled", "available"))
+					jobs, err := h.core.store.Queue.JobList(ctx, river.NewJobListParams().Queues(tvQueue, ioQueue).States("scheduled", "available"))
 					f.must(err)
 					for _, job := range jobs.Jobs {
 						_, err := h.core.store.Queue.JobRetry(ctx, job.ID)
