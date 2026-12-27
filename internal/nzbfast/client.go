@@ -220,32 +220,13 @@ func (client *Client) Observe(ctx context.Context, marker, knownID string) (Obse
 	if !validMarker(marker) {
 		return Observation{}, errors.New("invalid download marker")
 	}
-	var queued struct {
-		Queue *snapshot `json:"queue"`
-	}
-	queueParams := url.Values{"mode": {"queue"}, "limit": {"500"}}
-	if err := client.request(ctx, http.MethodGet, queueParams, "", nil, &queued); err != nil {
-		return Observation{}, err
-	}
-	queue, err := queued.Queue.rows(true)
+	queue, err := client.queue(ctx)
 	if err != nil {
 		return Observation{}, err
 	}
-	params := url.Values{"mode": {"history"}, "search": {marker}, "limit": {"500"}}
-	history, err := client.history(ctx, http.MethodGet, params, nil)
+	history, err := client.markerHistory(ctx, marker, knownID)
 	if err != nil {
 		return Observation{}, err
-	}
-	if knownID != "" {
-		data, err := json.Marshal(map[string]string{"nzo_ids": knownID})
-		if err != nil {
-			return Observation{}, err
-		}
-		targeted, err := client.history(ctx, http.MethodPost, url.Values{"mode": {"history"}}, bytes.NewReader(data))
-		if err != nil {
-			return Observation{}, err
-		}
-		history = append(history, targeted...)
 	}
 	return Reconcile(marker, knownID, queue, history), nil
 }

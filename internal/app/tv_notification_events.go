@@ -48,7 +48,7 @@ func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.Download, o
 	switch row.Phase {
 	case download.PhaseFailed:
 		switch row.Detail {
-		case "protocol_unsupported", "nzb_fetch_unavailable", "add_rejected", "native_failed":
+		case "protocol_unsupported", "nzb_fetch_unavailable", "add_rejected", "native_failed", detailUserFailed:
 		default:
 			// A policy fail publishes download.failed too (DLD-089 step 5).
 			if !policyFailureReason(row.Detail) {

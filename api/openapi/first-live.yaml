@@ -3325,6 +3325,144 @@ paths:
               schema: {$ref: '#/components/schemas/Problem'}
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/downloads/{downloadId}/fail:
+    parameters:
+      - name: downloadId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: failDownload
+      summary: Fail a download
+      description: >-
+        Moves a non-terminal download to `failed` (DLD-094). With `blocklist` its release is blocklisted, and with `search` its targets are searched again. A public torrent and a Usenet item are removed with their data; a private torrent stays with the seeding manager.
+      x-permission: activity:delete
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FailDownload'}
+      responses:
+        '200':
+          description: The download after the action.
+          headers:
+            Idempotent-Replayed:
+              schema: {type: boolean}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DownloadActionResult'}
+        '409':
+          description: The download has finished, or an import of it is running.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '412':
+          description: The download changed since the given version.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: The idempotency key was reused with a different request.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/downloads/{downloadId}/remove:
+    parameters:
+      - name: downloadId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: removeDownload
+      summary: Remove a download
+      description: >-
+        Removes a non-terminal download from its client and moves it to `abandoned`, without a blocklist entry or a search (DLD-094). With `deleteData` the client also deletes its data.
+      x-permission: activity:delete
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RemoveDownload'}
+      responses:
+        '200':
+          description: The download after the action.
+          headers:
+            Idempotent-Replayed:
+              schema: {type: boolean}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DownloadActionResult'}
+        '409':
+          description: The download has finished, or an import of it is running.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '412':
+          description: The download changed since the given version.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: The idempotency key was reused with a different request.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/downloads/{downloadId}/ignore:
+    parameters:
+      - name: downloadId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: ignoreDownload
+      summary: Ignore a download
+      description: >-
+        Moves a non-terminal download to `abandoned` and leaves its payload alone (DLD-094). A torrent stays with the seeding manager.
+      x-permission: activity:delete
+      x-idempotent-required: true
+      parameters:
+        - $ref: '#/components/parameters/RequiredIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IgnoreDownload'}
+      responses:
+        '200':
+          description: The download after the action.
+          headers:
+            Idempotent-Replayed:
+              schema: {type: boolean}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DownloadActionResult'}
+        '409':
+          description: The download has finished, or an import of it is running.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '412':
+          description: The download changed since the given version.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422':
+          description: The idempotency key was reused with a different request.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/settings/identity:
     get:
       operationId: getIdentitySettings
@@ -9680,6 +9818,37 @@ components:
         version: {type: integer, format: int64, minimum: 1}
         clientId: {type: string}
         heldClientId: {type: string}
+    FailDownload:
+      type: object
+      additionalProperties: false
+      required: [version, blocklist, search]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+        blocklist: {type: boolean}
+        search: {type: boolean}
+    RemoveDownload:
+      type: object
+      additionalProperties: false
+      required: [version, deleteData]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+        deleteData: {type: boolean}
+    IgnoreDownload:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+    DownloadActionResult:
+      type: object
+      required: [id, phase, detail, version]
+      properties:
+        id: {type: string, format: uuid}
+        phase:
+          type: string
+          enum: [failed, abandoned]
+        detail: {type: string, description: Stable workflow reason code.}
+        version: {type: integer, format: int64, minimum: 1}
     RetryTVImport:
       type: object
       additionalProperties: false

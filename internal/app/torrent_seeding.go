@@ -282,8 +282,9 @@ func (work attempt) seed(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// The manager acts only on imported or failed torrents it still owns.
-	if row.Retention != download.RetentionSeeding || (row.Phase != download.PhaseImported && row.Phase != download.PhaseFailed) || row.ClientID == "" {
+	// The manager acts only on the torrents it still owns: imported, failed,
+	// or abandoned by a user action (DLD-094, DLD-095).
+	if row.Retention != download.RetentionSeeding || !store.DownloadTerminal(row.Phase) || row.ClientID == "" {
 		return work.complete(ctx, func(*store.Tx) error { return nil })
 	}
 	settings, err := readTorrentSettings(ctx, work.app.store.Catalog)

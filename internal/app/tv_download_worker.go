@@ -305,6 +305,11 @@ func (work attempt) applyTV(ctx context.Context, tx *store.Tx, row *ent.Download
 				if err := work.tvPolicyFailed(ctx, tx, updated); err != nil {
 					return err
 				}
+				if work.job.Args.TorrentTarget == "" {
+					if err := work.app.planFailedUsenetCleanup(ctx, tx, updated.ID, updated.Detail); err != nil {
+						return err
+					}
+				}
 			}
 			if err := work.app.tvGrabEnded(ctx, tx, updated); err != nil {
 				return err

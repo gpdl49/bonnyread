@@ -149,6 +149,9 @@ func (app *App) setupHousekeeping(retention housekeeping.Retention) (*housekeepi
 	if err := app.registerTorrentSeeding(register); err != nil {
 		return nil, err
 	}
+	if err := app.registerClientCleanup(register); err != nil {
+		return nil, err
+	}
 	if err := app.registerDownloadHousekeeping(register); err != nil {
 		return nil, err
 	}

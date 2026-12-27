@@ -267,6 +267,7 @@ The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/c
 | `GET /api/v1/metadata/sources` (`MetadataSources`: per source `attribution{name, url, logoAsset?, notice, placement[]}`, `keyOrigin`, `health` ok/degraded/disabled, optional `quota` window budget) | `system:read` | `08-metadata.md` MET-096 |
 | `GET /api/v1/profile-databases/{db}/conflicts`, `POST …/conflicts/{patchId}/resolve`, `GET …/update-preview` | `profile:read` / `profile:update` | `07-profiles.md` PRF-044, PRF-094, PRF-107 |
 | `POST /api/v1/profile-databases/{db}/extension` | `profile:manage` | `07-profiles.md` PRF-068 |
+| `POST /api/v1/downloads/{id}/fail`, `…/remove`, `…/ignore` (user actions on a non-terminal download; `409 conflict` when it has finished) | `activity:delete` | `05-downloads.md` DLD-094 |
 | `PATCH /api/v1/blocklist/{entryId}` | `activity:delete` | `05-downloads.md` DLD-091 |
 | `GET`/`PUT /api/v1/settings/blocklist-expiry` | `settings:read` / `settings:manage` | `05-downloads.md` DLD-091 |
 | `GET`/`PUT /api/v1/settings/seeding-rules` | `settings:read` / `settings:manage` | `05-downloads.md` DLD-097–DLD-101 |

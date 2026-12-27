@@ -46,10 +46,13 @@ type Call struct {
 	DownloadID     string
 	ReservationID  string
 	Version        int64
-	IdempotencyKey string
-	RequestHash    string
-	Cursor         string
-	Limit          int
+	// Blocklist, Search and DeleteData are the options of the user actions on
+	// a Download (DLD-094).
+	Blocklist, Search, DeleteData bool
+	IdempotencyKey                string
+	RequestHash                   string
+	Cursor                        string
+	Limit                         int
 }
 
 type Reply struct {

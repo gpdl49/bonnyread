@@ -27,6 +27,16 @@ type fakeDownloader struct {
 	marker   string
 	adds     int
 	received chan struct{}
+	removed  []string // the markers removed with their data
+}
+
+func (fake *fakeDownloader) Remove(_ context.Context, marker, _ string, deleteData bool) (bool, error) {
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if deleteData {
+		fake.removed = append(fake.removed, marker)
+	}
+	return true, nil
 }
 
 func (*fakeDownloader) Verify(context.Context, string) error { return nil }
@@ -225,8 +235,16 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 	if content, err := os.ReadFile(sidecar); err != nil || string(content) != "pre-existing sidecar" {
 		t.Fatalf("reindex changed sidecar: %v", err)
 	}
+	// The imported item leaves NZBFast (DLD-104).
+	waitUntil(t, ctx, func() bool {
+		current, err := app.store.Catalog.Download.Get(ctx, row.ID)
+		return err == nil && current.Retention == download.RetentionRemoved && current.DataDeleted
+	})
 	daemon.mu.Lock()
 	defer daemon.mu.Unlock()
+	if len(daemon.removed) != 1 || daemon.removed[0] != row.ID {
+		t.Fatalf("NZBFast removals = %v", daemon.removed)
+	}
 	if daemon.adds != 1 {
 		t.Fatalf("add attempts = %d", daemon.adds)
 	}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -49,6 +50,7 @@ type tvWorkerFixture struct {
 	onFetch        func()
 	historyMarker  string
 	historyStorage string
+	historyStatus  string // the finished row's status, Completed by default
 }
 
 func newTVWorkerFixture(t *testing.T, database store.DatabaseConfig) *tvWorkerFixture {
@@ -155,6 +157,11 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	query := r.URL.Query()
 	mode := query.Get("mode")
+	if query.Get("name") == "delete" {
+		f.requests = append(f.requests, "delete:"+mode+":"+query.Get("value")+":"+query.Get("del_files"))
+		fmt.Fprint(w, `{"status":true}`)
+		return
+	}
 	f.requests = append(f.requests, mode)
 	switch mode {
 	case "version":
@@ -209,7 +216,11 @@ func (f *tvWorkerFixture) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 		if f.historyStorage != "" {
 			storage = f.historyStorage
 		}
-		fmt.Fprint(w, tvNZBFastHistory(marker, storage))
+		history := tvNZBFastHistory(marker, storage)
+		if f.historyStatus != "" {
+			history = strings.Replace(history, `"Completed"`, strconv.Quote(f.historyStatus), 1)
+		}
+		fmt.Fprint(w, history)
 	default:
 		f.Errorf("unexpected NZBFast request %q", mode)
 		w.WriteHeader(http.StatusBadRequest)

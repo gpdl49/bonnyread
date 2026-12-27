@@ -85,6 +85,10 @@ func (s *tvFlowServices) serveNZBFast(w http.ResponseWriter, r *http.Request) {
 	marker := s.marker
 	s.mu.Unlock()
 	storage := filepath.Join(s.downloads, nzbfast.TVCategory, marker)
+	if r.URL.Query().Get("name") == "delete" {
+		fmt.Fprint(w, `{"status":true}`)
+		return
+	}
 	switch r.URL.Query().Get("mode") {
 	case "version":
 		fmt.Fprint(w, `{"nzbfast":"1.11.0"}`)
@@ -347,6 +351,12 @@ func checkTVFlowVisibility(t *testing.T, f *scopeFixture, id string) {
 		}
 		return p
 	}
+	// The source release and NZBFast removal follow the import.
+	waitUntil(t, ctx, func() bool {
+		unfinished, err := f.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).States(
+			rivertype.JobStateAvailable, rivertype.JobStateScheduled, rivertype.JobStateRunning, rivertype.JobStateRetryable, rivertype.JobStatePending))
+		return err == nil && len(unfinished.Jobs) == 0
+	})
 	jobs, err := f.core.store.Queue.JobList(ctx, river.NewJobListParams().Kinds(workArgs{}.Kind()).First(1000))
 	if err != nil {
 		t.Fatal(err)

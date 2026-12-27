@@ -95,6 +95,8 @@ For a manually provisioned test instance, set the following configuration. Only 
 | `BONNYREAD_INDEXER_KEY_FILE` | Optional. File containing the fixture Newznab credential |
 | `BONNYREAD_NZBFAST_URL` | Optional. Dedicated NZBFast HTTP origin; set it together with the key file |
 | `BONNYREAD_NZBFAST_KEY_FILE` | Optional. File containing the dedicated downloader API key |
+| `BONNYREAD_NZBFAST_REMOVE_COMPLETED` | Optional, default `true`. Remove the NZBFast history item and its downloaded data after the import |
+| `BONNYREAD_NZBFAST_REMOVE_FAILED` | Optional, default `true`. Remove the NZBFast history item and its data after a failed download |
 | `BOOTSTRAP_OWNER_USERNAME` | Initial Owner name, used on the first open |
 | `BOOTSTRAP_OWNER_PASSWORD_FILE` | File containing the initial Owner password, used on the first open |
 | `BONNYREAD_LISTEN` | Listen address, default `127.0.0.1:7979` |

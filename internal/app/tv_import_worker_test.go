@@ -76,6 +76,9 @@ func (f *tvWorkerFixture) wantSlot(coverage itemslot.Coverage, files int) {
 func TestTVImportReplaysPublishedFile(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
 		f, roots, row := journaledTVFixture(t, database)
+		// Only the release of the source is followed here; NZBFast removal has
+		// its own test.
+		f.app.keepCompleted = true
 		interrupted := errors.New("synthetic interruption")
 		roots.interrupt = interrupted
 		work := f.start(tvImportAction)

@@ -108,6 +108,21 @@ func (s *server) RetryTVImport(ctx context.Context, req gen.RetryTVImportRequest
 	return s.execute(ctx, Call{DownloadID: req.DownloadId.String(), Version: req.Body.Version, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusAccepted, true, true)
 }
 
+func (s *server) FailDownload(ctx context.Context, req gen.FailDownloadRequestObject) (gen.FailDownloadResponseObject, error) {
+	return s.execute(ctx, Call{DownloadID: req.DownloadId.String(), Version: req.Body.Version, Blocklist: req.Body.Blocklist,
+		Search: req.Body.Search, IdempotencyKey: req.Params.IdempotencyKey}, http.StatusOK, true, false)
+}
+
+func (s *server) RemoveDownload(ctx context.Context, req gen.RemoveDownloadRequestObject) (gen.RemoveDownloadResponseObject, error) {
+	return s.execute(ctx, Call{DownloadID: req.DownloadId.String(), Version: req.Body.Version, DeleteData: req.Body.DeleteData,
+		IdempotencyKey: req.Params.IdempotencyKey}, http.StatusOK, true, false)
+}
+
+func (s *server) IgnoreDownload(ctx context.Context, req gen.IgnoreDownloadRequestObject) (gen.IgnoreDownloadResponseObject, error) {
+	return s.execute(ctx, Call{DownloadID: req.DownloadId.String(), Version: req.Body.Version,
+		IdempotencyKey: req.Params.IdempotencyKey}, http.StatusOK, true, false)
+}
+
 func (s *server) CreateSearch(ctx context.Context, req gen.CreateSearchRequestObject) (gen.CreateSearchResponseObject, error) {
 	return s.execute(ctx, Call{ItemID: req.Body.ItemId, IdempotencyKey: req.Params.IdempotencyKey}, 202, true, false)
 }
@@ -224,6 +239,9 @@ func (r replyResponse) VisitRetryTVPackReservationResponse(w http.ResponseWriter
 
 func (r replyResponse) VisitListTVDownloadsResponse(w http.ResponseWriter) error { return r.write(w) }
 func (r replyResponse) VisitRetryTVImportResponse(w http.ResponseWriter) error   { return r.write(w) }
+func (r replyResponse) VisitFailDownloadResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r replyResponse) VisitRemoveDownloadResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r replyResponse) VisitIgnoreDownloadResponse(w http.ResponseWriter) error  { return r.write(w) }
 
 func (r replyResponse) VisitSearchMovieMetadataResponse(w http.ResponseWriter) error {
 	return r.write(w)
