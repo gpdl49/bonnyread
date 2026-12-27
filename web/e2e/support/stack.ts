@@ -185,7 +185,20 @@ export class Stack {
       this.nzbfast.listen(), this.radarr.listen(), this.sonarr.listen(), this.tvdb.listen(), this.tmdb.listen()
     ]);
 
-    const clean = { PATH: process.env.PATH ?? '/usr/bin:/bin', TMPDIR: this.dirs.tmp, HOME: this.dirs.tmp };
+    // Import sample detection waits for ffprobe (IMP-015, IMP-031). Like the
+    // Go tests' runtimeProber, a stand-in reports a one-hour 1080p video for
+    // every file, so the placeholder fixture payloads import on hosts without
+    // ffmpeg.
+    const bin = join(root, 'bin');
+    await mkdir(bin);
+    await writeFile(join(bin, 'ffprobe'), [
+      '#!/bin/sh',
+      'if [ "$1" = -version ]; then echo "ffprobe version e2e-stand-in"; exit 0; fi',
+      `echo '{"format":{"format_name":"mov,mp4,m4a,3gp,3g2,mj2","duration":"3600.000000"},` +
+        `"streams":[{"index":0,"codec_type":"video","codec_name":"h264","width":1920,"height":1080}]}'`,
+      ''
+    ].join('\n'), { mode: 0o755 });
+    const clean = { PATH: `${bin}:${process.env.PATH ?? '/usr/bin:/bin'}`, TMPDIR: this.dirs.tmp, HOME: this.dirs.tmp };
     const announcement = join(root, 'fixture-listeners.json');
     const fixture = this.launch(binaries().fixture,
       ['-http', '127.0.0.1:0', '-nntp', '127.0.0.1:0', '-announce-listeners'],
