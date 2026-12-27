@@ -28,7 +28,7 @@ test('a series outside the library and a movie are requested by TMDb id', async 
   await expect(tvSlot).toHaveValue('tv-hd');
   await tvSlot.selectOption('tv-uhd');
   await tv.getByRole('button', { name: 'Check Harbor Signal (2024)' }).click();
-  expect(fake.calls).toContain('GET /api/v1/discover/tv/8101/request-target');
+  await expect.poll(() => fake.calls).toContain('GET /api/v1/discover/tv/8101/request-target');
   const series = region(page, 'Request Harbor Signal (2024)');
   await expect(series.getByText('TV slot: UHD · needs approval')).toBeVisible();
   await series.getByLabel('Include specials').check();
