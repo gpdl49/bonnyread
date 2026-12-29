@@ -367,8 +367,12 @@ func pruneHistory(ctx context.Context, catalog *ent.Client, target string, now t
 		notificationdelivery.FinishedAtLT(now.Add(-maxAge)), notificationdelivery.IDNotIn(keep...)).Exec(ctx)
 }
 
+func (s *Service) RouteWorker() river.Worker[routeArgs]     { return &routeWorker{service: s} }
+func (s *Service) DeliverWorker() river.Worker[deliverArgs] { return &deliverWorker{service: s} }
+func (s *Service) AlertsWorker() river.Worker[alertsArgs]   { return &alertsWorker{service: s} }
+
 func (s *Service) RegisterWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &routeWorker{service: s})
-	river.AddWorker(workers, &deliverWorker{service: s})
-	river.AddWorker(workers, &alertsWorker{service: s})
+	river.AddWorker(workers, s.RouteWorker())
+	river.AddWorker(workers, s.DeliverWorker())
+	river.AddWorker(workers, s.AlertsWorker())
 }

@@ -110,7 +110,7 @@ type scanService struct {
 	done   chan struct{}
 }
 
-func (app *App) addScanWorkers(workers *river.Workers, nodeID string) {
+func (app *App) setupScans(nodeID string) {
 	if nodeID == "" {
 		nodeID = "local"
 	}
@@ -123,7 +123,6 @@ func (app *App) addScanWorkers(workers *river.Workers, nodeID string) {
 		Acquired: app.watcherAcquired, Schedule: app.watcherSchedule,
 	}
 	app.scans = service
-	river.AddWorker(workers, &scanWorker{app: app})
 }
 
 // startScans starts the watcher followers for video roots.

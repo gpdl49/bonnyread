@@ -106,10 +106,18 @@ func (w *taskWorker) Work(ctx context.Context, job *river.Job[taskArgs]) error {
 	return nil
 }
 
+func (service *Service) ParentWorker() river.Worker[parentArgs] {
+	return &parentWorker{service: service}
+}
+
+func (service *Service) TaskWorker() river.Worker[taskArgs] {
+	return &taskWorker{service: service}
+}
+
 // RegisterWorkers adds housekeeping workers to River.
 func (service *Service) RegisterWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &parentWorker{service: service})
-	river.AddWorker(workers, &taskWorker{service: service})
+	river.AddWorker(workers, service.ParentWorker())
+	river.AddWorker(workers, service.TaskWorker())
 }
 
 func dailyUnique() river.UniqueOpts {

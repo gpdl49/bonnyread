@@ -40,27 +40,39 @@ func runUnique() river.UniqueOpts {
 
 type runWorker struct {
 	river.WorkerDefaults[RunArgs]
-	service *Service
+	service func() *Service
 }
 
 func (worker *runWorker) Work(ctx context.Context, job *river.Job[RunArgs]) error {
-	return worker.service.RunCheck(ctx, job.Args.CheckID)
+	return worker.service().RunCheck(ctx, job.Args.CheckID)
 }
 
 type pruneWorker struct {
 	river.WorkerDefaults[PruneArgs]
-	service *Service
+	service func() *Service
 }
 
 func (worker *pruneWorker) Work(ctx context.Context, _ *river.Job[PruneArgs]) error {
-	_, err := PruneResolved(ctx, worker.service.store.Catalog, worker.service.now())
+	service := worker.service()
+	_, err := PruneResolved(ctx, service.store.Catalog, service.now())
 	return err
+}
+
+// RunWorker and PruneWorker resolve the service after composition has
+// finished binding the registered checks.
+func RunWorker(service func() *Service) river.Worker[RunArgs] {
+	return &runWorker{service: service}
+}
+
+func PruneWorker(service func() *Service) river.Worker[PruneArgs] {
+	return &pruneWorker{service: service}
 }
 
 // RegisterWorkers adds the health job workers.
 func (service *Service) RegisterWorkers(workers *river.Workers) {
-	river.AddWorker(workers, &runWorker{service: service})
-	river.AddWorker(workers, &pruneWorker{service: service})
+	getService := func() *Service { return service }
+	river.AddWorker(workers, RunWorker(getService))
+	river.AddWorker(workers, PruneWorker(getService))
 }
 
 // CheckSchedule is one check's periodic run.

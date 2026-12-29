@@ -10,6 +10,7 @@ package metrics
 import (
 	"io"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -26,6 +27,7 @@ const ContentType = string(expfmt.FmtText)
 // Process is this process's registry: Go runtime, process and HTTP metrics.
 type Process struct {
 	registry                    *prometheus.Registry
+	scrape                      atomic.Pointer[prometheus.Gatherer]
 	requests                    *prometheus.CounterVec
 	duration                    *prometheus.HistogramVec
 	evaluationRejections        *prometheus.CounterVec
@@ -65,7 +67,18 @@ func NewProcess() *Process {
 }
 
 // Default is the process-wide registry the HTTP API records into and serves.
-var Default = NewProcess()
+var Default = func() *Process {
+	p := NewProcess()
+	p.registry.MustRegister(eventLogLag)
+	return p
+}()
+
+// Collector exposes the existing process registry for explicit composition.
+func (p *Process) Collector() prometheus.Collector { return p.registry }
+
+// SetGatherer switches the scrape path to the composed registry without
+// replacing the process-wide instruments used by existing callers.
+func (p *Process) SetGatherer(gatherer prometheus.Gatherer) { p.scrape.Store(&gatherer) }
 
 // ObserveHTTP records one request. route must be a route template from the
 // API contract, never a raw path, so the label set stays bounded (PLT-098).
@@ -75,7 +88,12 @@ func (p *Process) ObserveHTTP(route, method string, status int, elapsed time.Dur
 }
 
 // Gather returns the current metric families.
-func (p *Process) Gather() ([]*dto.MetricFamily, error) { return p.registry.Gather() }
+func (p *Process) Gather() ([]*dto.MetricFamily, error) {
+	if gatherer := p.scrape.Load(); gatherer != nil {
+		return (*gatherer).Gather()
+	}
+	return p.registry.Gather()
+}
 
 func statusClass(status int) string {
 	if status < 100 || status > 599 {
