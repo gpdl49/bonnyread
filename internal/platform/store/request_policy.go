@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 // RequestQuotaOverrides contains only configured rows. The caller selects

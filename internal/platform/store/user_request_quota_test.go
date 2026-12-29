@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 type requestFixture struct {

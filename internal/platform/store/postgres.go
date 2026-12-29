@@ -16,8 +16,8 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverdatabasesql"
 	"github.com/riverqueue/river/rivermigrate"
 
-	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
 // DatabaseConfig is bootstrap-only. Its connection string is kept out of

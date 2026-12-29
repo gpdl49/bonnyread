@@ -3,10 +3,10 @@ package store
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // refreshDetachedPcdEntity puts a detached entity into the form PRF-047

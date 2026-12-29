@@ -3,9 +3,9 @@ package store
 import (
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // Materialiser fidelity: only_* delay modes and the kindless HDTV-480p.

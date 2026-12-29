@@ -11,11 +11,11 @@ import (
 	"entgo.io/ent/dialect"
 
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intentscope"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 func TestUserRequestMigration(t *testing.T) {

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // Linked databases and their git settings (07-profiles PRF-010, PRF-012,

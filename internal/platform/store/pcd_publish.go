@@ -7,12 +7,12 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // Publishing (07-profiles §5.3, PRF-056..061). The store computes what a

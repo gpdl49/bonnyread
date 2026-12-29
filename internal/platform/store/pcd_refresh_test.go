@@ -16,9 +16,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 var pcdTestOps = []model.PcdAppliedOp{{Path: "ops/1.synthetic.sql", SHA256: strings.Repeat("ab", 32)}}

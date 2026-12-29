@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // TestPcdPullNotificationHooks checks when a pull runs its notification

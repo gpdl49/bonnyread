@@ -21,8 +21,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
 var ErrStaleClaim = errors.New("stale River job claim")

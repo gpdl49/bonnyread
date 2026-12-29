@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/library"
-	"github.com/gpdl49/bonnyread/internal/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 var ErrRequestStateConflict = errors.New("request missing or no longer in expected state")

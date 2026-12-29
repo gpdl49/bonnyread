@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformatcondition"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // Announce-metadata conditions materialise into payloads the engine compiles

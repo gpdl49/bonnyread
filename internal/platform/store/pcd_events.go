@@ -3,9 +3,9 @@ package store
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdevent"
+	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // PCD events (07-profiles §4 PcdEvent): one row per merge outcome that
