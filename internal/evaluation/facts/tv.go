@@ -13,11 +13,9 @@ var episodeCoordinate = regexp.MustCompile(`[Ss][0-9]+[Ee][0-9]+`)
 
 // TV fills base with the facts the runtime TV parser observes in a title
 // that names no particular episode, as custom-format tests do (PRF-090).
-// The structure comes from the Sonarr cascade (D8); the attributes come from
-// the shared attribute parser, read from the episode coordinate on when the
-// title has one, as episode evaluation does, so words in the series name
-// cannot change quality. A title without TV numbering still gets its
-// attributes and keeps release_type, season and episode Unknown.
+// Sonarr supplies structure, quality and release group. The shared video
+// rules fill the remaining attributes from the episode coordinate onward
+// when present. A title without TV numbering still gets its attributes.
 func TV(title string, base cond.Facts, item Item) (cond.Facts, error) {
 	structure, err := tv.Parse(title)
 	numbered := err == nil
@@ -25,6 +23,11 @@ func TV(title string, base cond.Facts, item Item) (cond.Facts, error) {
 		facts := base
 		facts.Title = title
 		return facts, err
+	}
+	attributes, err := tv.ParseAttributes(title)
+	if err != nil {
+		base.Title = title
+		return base, err
 	}
 	from := title
 	if at := episodeCoordinate.FindStringIndex(title); at != nil {
@@ -37,6 +40,13 @@ func TV(title string, base cond.Facts, item Item) (cond.Facts, error) {
 		return facts, err
 	}
 	parsed.Title, parsed.Year, parsed.Editions = structure.Title, structure.Year, nil
+	parsed.Attributes.Source = attributes.Quality.Source
+	parsed.Attributes.Resolution = attributes.Quality.Resolution
+	parsed.Attributes.Modifier = attributes.Quality.Modifier
+	parsed.Attributes.Group = attributes.Group
+	if structure.SubGroup != "" {
+		parsed.Attributes.Group = structure.SubGroup
+	}
 	facts := FromMovie(title, parsed, base, item)
 	facts.Editions = cond.Known[[]string]{}
 	facts.ReleaseType = cond.Known[string]{}
