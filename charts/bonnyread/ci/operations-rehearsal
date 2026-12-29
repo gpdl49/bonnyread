@@ -193,11 +193,34 @@ imported_once() {
       length == 1 and .[0].phase == "imported" and .[0].clientId == $client' >/dev/null
 }
 
+expect_baseline_migration_refusal() {
+  local baseline_values=$1 revision=$2
+  # Run the old migration hook against the upgraded database without
+  # deploying an old application replica or changing the Helm release.
+  helm template "$release" "$chart" --namespace "$namespace" -f "$baseline_values" \
+    --show-only templates/migrate-job.yaml |
+    kubectl create --dry-run=client -f - -o json |
+    jq '.metadata.name = "baseline-schema-check" |
+        del(.metadata.annotations) | .spec.backoffLimit = 0' |
+    kubectl create -f -
+  kubectl wait --for=condition=failed job/baseline-schema-check --timeout=120s
+  kubectl logs job/baseline-schema-check >"$work/baseline-schema-check.log"
+  grep -Fq "database migration $revision is unavailable in this build" "$work/baseline-schema-check.log" ||
+    { echo 'Expected the baseline to reject the recorded migration revision' >&2; return 1; }
+  echo "The baseline migration hook refused schema revision $revision as unavailable in this build"
+}
+
 run_operations_rehearsal() {
   local origin=http://127.0.0.1:17979
   local deployment=ops-bonnyread recovery_index=0
+  # Published main image after #393. The D34 migration drops a column and
+  # records an incompatible revision, so restoring the old schema matters.
+  local migration_upgrade=956c00c2c3b0c56eb1cc1f32d7cdb7bfccec7a76
+  local migration_version=20261229440000
+  local migration_sql="SELECT count(*) FROM bonnyread_atlas_revisions WHERE version = '$migration_version'"
+  local baseline_values="$work/ops.yaml"
   local results_path marker client_id item ops_pod
-  export release=ops values_file="$work/ops.yaml"
+  export release=ops values_file="$baseline_values"
   export deployment
   export previous_revision=1 backup_client=backup-client restore_client=restore-client
   export backup_file="$work/bonnyread.dump"
@@ -316,14 +339,32 @@ YAML
   create_client "$backup_client" bonnyread-database
 
   guide stop
+  test "$(postgres -d operations -Atc "$migration_sql")" = 0
   guide dump
   test -s "$backup_file"
   guide start
   open_app
   sign_in
+  backup_setting true
+  guide stop
+
+  sed "s/tag: sha-$baseline/tag: sha-$migration_upgrade/" "$baseline_values" >"$work/upgraded-values.yaml"
+  values_file="$work/upgraded-values.yaml"
+  guide upgrade
+  open_app
+  sign_in
+  test "$(kubectl get deployment "$deployment" -o jsonpath='{.spec.template.spec.containers[?(@.name=="bonnyread")].image}')" = \
+    "ghcr.io/gpdl49/bonnyread:sha-$migration_upgrade"
+  test "$(postgres -d operations -Atc "$migration_sql")" = 1
+  backup_setting true
+  library_record
+  eventually 25 pending_download
+  echo "Recorded migration $migration_version and verified the existing setting, catalog item and pending download"
+
   set_backup_setting false
   backup_setting false
   guide stop
+  expect_baseline_migration_refusal "$baseline_values" "$migration_version"
 
   # Let the external client finish after the backup while Bonnyread is off.
   # Save a separate source copy before allowing the import to move that file.
@@ -338,19 +379,23 @@ YAML
   create_client "$restore_client" restored-database
   test "$(postgres -d operations_restored -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0
   guide restore
-  # Select a fresh Secret name so a cached projection of the original DSN
-  # cannot briefly restart the workload against the pre-restore database.
-  sed 's/existingSecret: bonnyread-database/existingSecret: restored-database/' "$values_file" \
+  test "$(postgres -d operations_restored -Atc "$migration_sql")" = 0
+  # Use the pre-upgrade image and a fresh Secret for the restored database.
+  sed 's/existingSecret: bonnyread-database/existingSecret: restored-database/' "$baseline_values" \
     >"$work/restored-values.yaml"
   values_file="$work/restored-values.yaml"
   guide upgrade
   open_app
   sign_in
+  test "$(kubectl get deployment "$deployment" -o jsonpath='{.spec.template.spec.containers[?(@.name=="bonnyread")].image}')" = \
+    "ghcr.io/gpdl49/bonnyread:sha-$baseline"
+  test "$(postgres -d operations_restored -Atc "$migration_sql")" = 0
+  test "$(postgres -d operations -Atc "$migration_sql")" = 1
   test "$(postgres -d postgres -Atc "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = 'operations_restored' AND usename = 'bonnyread')")" = t ||
     { echo 'Bonnyread is not connected to the restored database' >&2; return 1; }
   backup_setting true
   library_record
-  echo 'Confirmed restored database connection, Owner sign-in, backup setting and catalog item'
+  echo 'Confirmed the pre-upgrade image and schema, restored database connection, Owner sign-in, backup setting and catalog item'
   if ! eventually 80 imported_once; then
     api /activity | jq -c --arg marker "$marker" --arg client "$client_id" '
       [.items[] | select(.id == $marker) | {phase, matchesOriginalClient: (.clientId == $client)}]

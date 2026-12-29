@@ -87,7 +87,7 @@ If the previous image supports the resulting database and job schemas, stop Bonn
 helm rollback "$release" "$previous_revision" --namespace "$namespace" --wait=legacy --timeout=5m
 ```
 
-If a migration made either schema incompatible, restore the pre-upgrade database and use the matching chart and image. Helm rollback restores manifests. Database schema and data require their own recovery.
+If a migration made either schema incompatible, follow step 5 with the pre-upgrade backup and the matching chart and image. Helm rollback restores manifests. The old app can refuse to start against the upgraded database.
 
 ## 5. Restore and reconcile
 
@@ -110,7 +110,7 @@ extraEnv:
 
 Before starting, compare the library and NZBFast queue/history with your backup record. Keep a separate copy of any source you need to preserve. The settings above disable NZBFast cleanup requests. Movie and episode import placement can still move or unlink a verified source as part of import.
 
-For an existing PostgreSQL install, create a new DSN Secret for the recovered database. Update `database.existingSecret` in the saved values and use the upgrade command with the matching chart and image to start Bonnyread against it. With a chart-managed CloudNativePG Cluster, leave the old release stopped and intact, and install a recovery release using the new Cluster's app Secret (`database.existingSecret` with `database.dsnKey: uri`). Reuse the intended media paths and downloader connection. Switching off the chart-owned Cluster in the old release can remove that Cluster. Check readiness, Owner sign-in, settings, root markers and the library.
+For an existing PostgreSQL install, create a new DSN Secret for the recovered database. Update `database.existingSecret` in the saved values and confirm that the image in those values matches the backup. Run the upgrade command with those values so the migration hook and app both connect to the restored database. With a chart-managed CloudNativePG Cluster, leave the old release stopped and intact, and install a recovery release using the new Cluster's app Secret (`database.existingSecret` with `database.dsnKey: uri`). Reuse the intended media paths and downloader connection. Switching off the chart-owned Cluster in the old release can remove that Cluster. Check readiness, Owner sign-in, settings, root markers and the library.
 
 - A pending job present in the backup can resume using its recorded client ID or submission marker. If the client finished while Bonnyread was stopped, keep the matching history and completed files so it can observe the result.
 - A grab made after the backup has no corresponding job in the restored database. Keep its client entry and files while you check. If it already made it into the library, run a scan from **Library scans** to reconcile the file in place. Review unmatched files before adopting them. For a completed file still outside the library, verify the title and destination. If you place the file yourself, copy it to the intended library path only after checking for an existing copy or conflicting file. Then scan the library and verify the match.
