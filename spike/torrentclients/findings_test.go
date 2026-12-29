@@ -45,7 +45,7 @@ func TestAddAfterForwardedReplyFault(t *testing.T) {
 			}{
 				{"native/disconnect", "disconnect", p.native, 1},
 				{"library/disconnect", "disconnect", p.library, 1},
-				{"native/auth", "auth", p.native, map[string]int32{"qbittorrent": 2, "transmission": 1}[p.kind]},
+				{"native/auth", "auth", p.native, 1},
 				{"library/auth", "auth", p.library, 2},
 				{"library/one-attempt", "auth", func(endpoint string, h *http.Client, _ *log.Logger) (backend, error) {
 					if p.kind == "qbittorrent" {
@@ -158,9 +158,7 @@ func TestQbitCookieLoginResponse(t *testing.T) {
 	defer s.Close()
 	native, err := qNative(s.URL)
 	requireCall(t, "native constructor", err)
-	if native.probe(t.Context()) == nil {
-		t.Error("native login handling for 204 changed")
-	}
+	requireCall(t, "native 204 plus session cookie", native.probe(t.Context()))
 	h, _ := policyClient(t, httpx.Policy{})
 	requireCall(t, "candidate 204 plus session cookie", qLibrary(s.URL, h, nil, 1).probe(t.Context()))
 }

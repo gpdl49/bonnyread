@@ -25,23 +25,16 @@ func recordedFindings(target string) map[string]string {
 	case "qbit4":
 		replay := addOutcome(2, 1, true, true)
 		return map[string]string{
-			"TestLive/native/lost-add-auth-response":  replay,
 			"TestLive/library/lost-add-auth-response": replay,
 		}
 	case "qbit5":
 		return map[string]string{
-			"TestLive":                                auth204,
-			"TestLive/native/lifecycle":               authBlocked,
-			"TestLive/native/lost-add":                authBlocked,
-			"TestLive/native/lost-add-auth-response":  authBlocked,
 			"TestLive/library/lost-add-auth-response": addOutcome(2, 1, true, true),
 		}
 	case "transmission":
 		return map[string]string{
 			"TestLive/library/lost-add-auth-response": addOutcome(2, 1, false, true),
 		}
-	case "rtorrent":
-		return map[string]string{"TestLive/native/lifecycle/observe": emptyBasePath}
 	default:
 		return nil
 	}
