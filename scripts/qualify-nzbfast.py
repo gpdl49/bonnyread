@@ -49,7 +49,7 @@ def prepare_fixture(directory):
         "-i", "color=black:s=160x90:r=1/60", "-t", "7200",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(media),
     ], check=True)
-    embedded = MANIFEST.parents[1] / "fixture/lantern-harbor.mp4"
+    embedded = MANIFEST.parents[1] / "platform/fixture/lantern-harbor.mp4"
     overlay = directory / "overlay.json"
     overlay.write_text(json.dumps({"Replace": {str(embedded): str(media)}}))
 
