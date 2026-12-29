@@ -284,7 +284,7 @@ jobs:
         shell: sh
         run: |
           set -eu
-          baseline=588347488c26c2a1f1590537b0d5810b3b2d38cf
+          baseline=a6ea270e0915b3b992a45f45b2f5a0d300b6718a
           ./scripts/check-parser-benchmark "$baseline"
   expand-only:
     runs-on: ubuntu-latest
