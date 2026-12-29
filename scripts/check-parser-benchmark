@@ -5,11 +5,12 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 baseline=$1
-parser=internal/releaseparser
+parser=internal/domain/releaseparser
 fixture=testdata/release-parser/rss-page.json
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/baseline"
+git cat-file -e "$baseline^{commit}"
 git archive "$baseline" | tar -x -C "$work/baseline"
 old_parser=$(git grep -l '^func ParseTVRelease(' "$baseline" -- internal | cut -d: -f2)
 old_parser=${old_parser%/*}
@@ -19,6 +20,7 @@ cp "$fixture" "$work/baseline/$fixture"
 sed \
     -e "s|github.com/gpdl49/bonnyread/$parser\"|github.com/gpdl49/bonnyread/$old_parser\"|" \
     -e "s|github.com/gpdl49/bonnyread/$parser/arr\"|github.com/gpdl49/bonnyread/$old_parser/movie\"\n\t\"github.com/gpdl49/bonnyread/$old_parser/tv\"|" \
+    -e 's|../../../../testdata/release-parser/rss-page.json|../../../testdata/release-parser/rss-page.json|' \
     -e '/var engine releaseparser.Engine = arr.Engine{}/d' \
     -e 's/engine.ParseMovie(/movie.Parse(/g' \
     -e 's/engine.MatchTVSingleEpisode(/tv.MatchesSingleEpisode(/g' \
@@ -37,17 +39,26 @@ sha256sum "$fixture"
 (cd "$work/baseline" && go test -c -o "$work/direct" "./$old_package")
 go test -c -o "$work/injected" "./$parser/contracttest"
 
+run_benchmark() {
+    variant=$1
+    phase=$2
+    shift 2
+    case "$variant" in
+        direct) directory="$work/baseline/$old_package" ;;
+        injected) directory="$root/$parser/contracttest" ;;
+    esac
+    (cd "$directory" && "$work/$variant" -test.run='^$' -test.bench='^BenchmarkRSSPageParse$' \
+        -test.benchmem "$@") > "$work/measurement"
+    tee -a "$work/$variant-$phase" < "$work/measurement"
+}
+
 # Start each cold measurement in its own process and alternate the binaries.
 for trial in 1 2 3 4 5; do
-    for variant in direct injected; do
-        (cd "$parser/contracttest" && "$work/$variant" -test.run='^$' -test.bench='^BenchmarkRSSPageParse$' \
-            -test.benchtime=1x -test.benchmem) | tee -a "$work/$variant-cold"
-    done
+    run_benchmark direct cold -test.benchtime=1x
+    run_benchmark injected cold -test.benchtime=1x
 done
-for variant in direct injected; do
-    (cd "$parser/contracttest" && "$work/$variant" -test.run='^$' -test.bench='^BenchmarkRSSPageParse$' \
-        -test.count=5 -test.benchmem) | tee "$work/$variant-warm"
-done
+run_benchmark direct warm -test.count=5
+run_benchmark injected warm -test.count=5
 python3 - "$work" <<'PYREPORT'
 from pathlib import Path
 import statistics

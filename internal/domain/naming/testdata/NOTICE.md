@@ -15,7 +15,7 @@
   `29ac74d49b54eade79e16171ff59b3caaeaf68fc`. The movie release parser, its
   Arr test extractor and `submodules/radarr` use
   `c90668a520664ad0c91812cfee57c41928ad2148` (see
-  `internal/releaseparser/movie/NOTICE.arr.md`). They were recorded
+  `internal/domain/releaseparser/arr/movie/NOTICE.arr.md`). They were recorded
   independently when each suite was ported. Both are kept as recorded; the
   licence files are identical at both commits.
 - The TRaSH entries in `presets.json` adapt naming templates and examples

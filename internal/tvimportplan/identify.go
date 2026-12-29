@@ -1,7 +1,7 @@
 package tvimportplan
 
 import (
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"path"
 	"regexp"
 	"slices"

@@ -15,6 +15,7 @@ import (
 	cfeval "github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/simulate"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/customformat"
@@ -23,7 +24,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // Profile testing (07-profiles.md §3.17, PRF-090, PRF-092, PRF-093). Every

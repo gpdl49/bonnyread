@@ -13,7 +13,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
 
 // ErrDomain reports a score domain simulation does not support.

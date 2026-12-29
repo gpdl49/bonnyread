@@ -2,7 +2,7 @@
 
 Audited on 2026-12-14. This record covers the pinned Sonarr and Radarr NUnit parser tests in
 `src/NzbDrone.Core.Test/ParserTests`. It records which test rows
-[`arr_export.py`](../../internal/releaseparser/eval/arr_export.py) can project into the corpus
+[`arr_export.py`](../../internal/domain/releaseparser/arr_export.py) can project into the corpus
 format. The generated corpora contain upstream test inputs and expectations. They are
 written outside the repository and are **not committed**. This file and
 [`arr-provenance.json`](arr-provenance.json) contain no fixture rows and no parser regular
@@ -256,7 +256,7 @@ are in each source description in `arr-provenance.json`.
 ## Reviewed exceptions (2026-12-25)
 
 [`arr-exceptions.json`](arr-exceptions.json) is generated from a private export manifest by
-[`arr_exceptions.py`](../../internal/releaseparser/eval/arr_exceptions.py), whose class table
+[`arr_exceptions.py`](../../internal/domain/releaseparser/eval/arr_exceptions.py), whose class table
 was reviewed by hand against the pinned test bodies. Each row entry gives the case ID, the
 line in the upstream file (`<repository>/blob/<revision>/<path>#L<line>`), the method name,
 the skip reason and the class. Unprojected assertions are listed per reason with their count

@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 )
 
 // Codes of EVL-057 and EVL-071 for releases that cover several episodes.

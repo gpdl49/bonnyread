@@ -15,7 +15,7 @@ adapted from that source with Bonnyread's documented naming divergences (see
 This pin matches `internal/domain/naming/testdata`. The movie release parser and
 `submodules/radarr` use a different Radarr pin
 (`c90668a520664ad0c91812cfee57c41928ad2148`; see
-`internal/releaseparser/movie/NOTICE.arr.md`). The two were recorded
+`internal/domain/releaseparser/arr/movie/NOTICE.arr.md`). The two were recorded
 independently, and the licence files are identical at both commits.
 
 The adaptation uses GPL version 3. The full license text is in

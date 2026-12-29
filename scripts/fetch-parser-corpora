@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-EXPORT = ROOT / "internal" / "releaseparser" / "eval" / "arr_export.py"
+EXPORT = ROOT / "internal" / "domain" / "releaseparser" / "arr_export.py"
 
 
 def git(repo, *args):
