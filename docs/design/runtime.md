@@ -2,6 +2,8 @@
 
 Status: **design proposal** (2026-09-28). Scope: how the Go core is structured and how it runs: module layout, process lifecycle, the durable job queue, leases, the scheduler, events and cross-node fan-out, notifications, webhooks, scripts and alerts, metrics, logging and tracing, health checks, housekeeping, backup and restore, configuration, shutdown and crash safety, storage, and the WASM plug-in host.
 
+> **Note (2026-12-27).** This is dated rationale. [`12-platform.md`](../spec/12-platform.md) and [`01-architecture.md`](../spec/01-architecture.md) are the current specifications. Later decisions win where they differ: D20 drops MySQL, D22 selects River, D26 selects Mustache notification templates and D27 fixes the plug-in ABI. The package layout in §3.1 was not built as drawn; see the status note in `01-architecture.md` §4.
+
 Domain behaviour (parsing, decisions, import, requests, subtitles), auth, the REST API, clients and deployment packaging belong to other design documents. This one only defines the hooks they plug into.
 
 Binding inputs: [decisions.md](../decisions.md), especially D7 (own webhook and script format, first-class metrics and alerts), D12 (headless core with REST, SSE and `/metrics`), D13 (ent with Atlas, on PostgreSQL and SQLite), D14 (active-active HA on Postgres, leases, SKIP LOCKED, LISTEN/NOTIFY), D15 (wazero plug-ins), D16 (secrets in the database), D18 (the range from Kubernetes HA to a desktop service) and D19 (redesign, don't replicate).
@@ -65,6 +67,8 @@ New invariants that the monolith adds, because it runs HA (D14):
 ## 3. Proposed design
 
 ### 3.1 Module structure
+
+_2026-12-29._ D37 moves the code into platform, domain and kinds before TV automation, starting with the registrar and dependency checks after adult removal. This is decided, not built yet.
 
 One Go module, `github.com/gpdl49/bonnyread`, and one binary. Wiring is explicit in a composition root, following autobrr's hand-wired `main.go` ([autobrr.md](../analysis/autobrr.md) l.30). There is no DI container, no `init()` registration and no reflection dispatch.
 
@@ -138,12 +142,16 @@ One binary with roles (`--roles=api,worker`, default both). Every node is equal:
 
 ### 3.3 Database access pattern
 
+_2026-12-29._ D35 requires PostgreSQL for real use. SQLite stays for development and tests; the SQLite read pool leaves P1.
+
 - **Postgres**: one `pgxpool.Pool` shared by ent (`stdlib.OpenDBFromPool`) and by the LISTEN connection, which is acquired and held separately. ent runs with the `sql/lock`, `sql/upsert` and `sql/execquery` features: `ForUpdate(sql.WithLockAction(sql.SkipLocked))` exists ([entgo.io/docs/feature-flags](https://entgo.io/docs/feature-flags)), and `execquery` gives raw SQL for the few hot statements.
 - **SQLite** (`modernc.org/sqlite`, CGO-free, so cross-compiling for Tauri targets works; autobrr uses it too): **two ent clients over two pools**. `RW` has `MaxOpenConns=1`, `_txlock=immediate`, WAL, `busy_timeout=5000`, `foreign_keys=ON` and `synchronous=NORMAL`. `RO` has N connections with `query_only=1`. On Postgres and MySQL, `RO` is the same client as `RW`. This avoids `SQLITE_BUSY` storms and keeps long reads from blocking the writer.
 - **Time**: every coordination column is written with the database's `now()` (N2).
 - **No read replicas in v1.** SSE invalidations rely on read-after-commit consistency (§4.2).
 
 ### 3.4 Durable job queue
+
+_2026-12-29._ D36 defers configurable worker pools and failover to P2. D41 includes job listing and cancellation in P1.
 
 D22 selects River. The normative job requirements are in [PLT-027–045](../spec/12-platform.md#4-durable-job-queue).
 
@@ -215,6 +223,8 @@ There are three distinct mechanisms, deliberately not one bus:
 On SQLite (single-node), mechanism 2 is a no-op and after-commit listeners feed SSE directly.
 
 ### 3.7 Notifications, webhooks, scripts and alert sinks
+
+_2026-12-29._ D41 requires one availability notification to the requester. Requester live events are P2.
 
 One pipeline serves user notifications, webhooks, custom scripts and alerting, as D7 asks.
 
@@ -288,6 +298,8 @@ type Issue struct { Code string; Severity Severity; Subject Ref; Args map[string
 
 ### 3.10 Configuration (D16)
 
+_2026-12-29._ D41 uses environment-only P1 configuration with one naming scheme. The file, command-line overrides and pinning leave P1.
+
 There are two layers with no overlap:
 
 1. **Bootstrap config**: whatever is needed before the DB is open, or differs per node. Sources in precedence order: flags, then `BONNYREAD_<KEY>` env, then an optional YAML file (`--config`), then defaults. **Every key accepts `<KEY>_FILE`** (I12). The file is read at startup, with trailing newlines trimmed and an error if both forms are set. The keys:
@@ -303,6 +315,8 @@ There are two layers with no overlap:
    - Secrets stay in the DB (D16). Entity settings (indexer keys, target tokens) live on their entities and are marked secret the same way.
 
 ### 3.11 Observability
+
+_2026-12-29._ D41 includes structured logs with secrets removed in P1 and defers the log viewer.
 
 **Logging**: `log/slog` from the standard library, JSON in containers and text on a TTY. Every record carries `node`, and where relevant `job_id`, `job_kind`, `attempt`, `request_id`, `user_id`, and `trace_id`/`span_id` when tracing is on. Output goes to stdout, plus an optional size-rotated file for desktop installs. Secrets are redacted by a `slog.Handler` wrapper that recognises `secret`-tagged values (through a `LogValuer` on the secret type). The UI log viewer shows: (a) the per-job run log (§3.4), which is persisted and cluster-wide, and (b) a **per-node in-memory ring buffer** (the last 10k records at or above the configured level) for the node serving the request. That is complete on a single node; in HA the page says which node it shows, and platform log aggregation (Loki and similar) is the real answer. Logs are **not** written to the main database: Sonarr's `Logs` DB and `TrimLogDatabase` aren't carried over.
 
@@ -370,6 +384,8 @@ On SIGTERM, with a default grace of 25 s so that it fits within Kubernetes' defa
 
 ### 3.14 Backup and restore
 
+_2026-12-29._ D35 excludes SQLite backup work and database copy from P1. The operator backs up and restores PostgreSQL.
+
 - **SQLite (single node)**:
   - Backups are made with `VACUUM INTO '<tmp>'`: a consistent, compacted copy taken without stopping writers for long. The copy is packaged as `bonnyread-<version>-<ts>.tar.zst` with `manifest.json` (app version, schema version, dialect, created_at, node) and user-installed plug-in bytes. They are already in the DB, so nothing else is needed.
   - Kinds are scheduled (weekly, configurable), manual and pre-migration, with a retention count and a backup directory under `DATA_DIR/backups` by default.
@@ -415,6 +431,8 @@ Setup: three nodes A, B and C on Postgres. A holds the lease `irc:3` (token 41) 
 8. **Failure cases**: if C's LISTEN connection blipped during step 6, then on reconnect C sends `resync` to all its SSE clients, and the browser refetches its active queries. If the browser reconnects to A with `Last-Event-ID: c7:1182`, A sees a foreign epoch and sends `resync`.
 
 ### 4.3 SQLite single node, from startup to shutdown (desktop service or small container)
+
+_2026-12-29._ D35 retains this SQLite flow for development and tests. Desktop deployment is deferred and its database is open.
 
 1. The service starts `bonnyread` (D12 OS service). Config: `DATA_DIR=~/…/bonnyread`, `DB_DSN` unset, so the default is `sqlite://$DATA_DIR/bonnyread.db`.
 2. Take the `flock` on `bonnyread.lock`. If it is held, exit with "another instance is running".

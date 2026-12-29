@@ -2,6 +2,8 @@
 
 Status: **proposal** (2026-09-28). Scope: the media kinds and their hierarchies, version slots (D4), files and how they relate to items, external ids, followed entities (D10), monitoring and "wanted", import lists and exclusions, requests as intent, availability, how metadata refresh touches the library, library scan at the model level, root folders and tags.
 
+> **Note (2026-12-27).** This is dated rationale. [`02-domain-model.md`](../spec/02-domain-model.md) is the current specification, and later decisions win where they differ: D20 drops MySQL and lets one download feed several slots, and D30 puts TV season packs on Downloads.
+
 Other design areas, referenced by name and not designed here:
 - **acquisition** (indexers, search, RSS/IRC);
 - **release evaluation** (profiles, custom formats, cutoff, the decision engine);
@@ -107,6 +109,8 @@ These are user-visible behaviours and correctness invariants. Each one names the
 Metadata refresh never flips an existing flag (O7).
 
 ### 3.2 Schema sketch (ent style)
+
+_2026-12-29._ D34 withdraws the adult kind, related catalog types and product codes. Shared relationships and ambiguity checks remain for other kinds.
 
 Conventions:
 - Every table has `id` (int64) and `created_at`/`updated_at`.
@@ -315,6 +319,8 @@ Uniqueness and integrity rules the service enforces in a transaction (with a row
 
 ### 3.3 How each media kind maps
 
+_2026-12-29._ D38 limits P1 TV automation to standard and daily series and TVDB numbering. The anime example illustrates later scope.
+
 | Kind | Title → | Entities | Item (unit of want) | Edition / track | Coverage rule | Typical follows |
 |---|---|---|---|---|---|---|
 | TV | series entity | series; season (child; S0 = specials); network | episode (`EpisodeInfo`) | – | ≥1 present file linked (exclusive; multi-episode files link N episodes) | series (new seasons), each season (new episodes) |
@@ -438,6 +444,8 @@ Notes:
 
 ### 3.7 Requests, lists and follows feed monitoring through Intents
 
+_2026-12-29._ D41 defers additional import list types and turns request limits off by default.
+
 Every path that adds to the library creates an `Intent`, so every Title has at least one reason to exist:
 
 | Source | Intent | Fulfilment |
@@ -467,6 +475,8 @@ User cancellation of a request withdraws the intent but does not unmonitor by de
 **Requester notifications and quotas.** "Who asked for this" is `Intent.requested_by`, a foreign key. Per-user Arr tags go away. Quota counting (TV counts seasons) counts `Intent(origin=user_request)` rows. The quota rules themselves belong to the auth area.
 
 ### 3.8 Availability is a query
+
+_2026-12-29._ D41 includes movie release dates and minimum availability in P1 and one availability notification to the requester. These are decided, not built yet.
 
 ```
 Availability(target, scope, slot) -> {total, released, covered, status}
@@ -513,6 +523,8 @@ The metadata-provider area owns fetching. The library's contract is:
 - Lidarr's and Bookshelf's automatic "add unknown artists found on disk" becomes `RootFolder.add_defaults.auto_add=true`, available to every kind (§6 Q8).
 
 ### 3.11 Root folders and tags
+
+_2026-12-29._ D41 defers tags and automatic tagging until after P1.
 
 - **RootFolder** has a kind, an optional slot, and add defaults. Free space and unmapped folders are derived at read time. A TitleSlot's root must match the kind, and match the slot when the root has one.
 - **Invariant P.** If two TitleSlots of the same title resolve to the **same folder**, the naming template must contain the slot discriminator, so files cannot collide. Validation lives in the naming engine (import and file-management area).

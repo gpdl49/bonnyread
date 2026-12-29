@@ -8,6 +8,8 @@ Create the target PostgreSQL database and a Secret in the release namespace. Sto
 
 Create a second Secret containing `indexer-key`, `nzbfast-key` and `owner-password`. The key names can be changed under `secrets.keys`. Mount the shared downloads storage in Bonnyread and the external NZBFast with matching paths, or configure path mapping in Bonnyread. See the [external PostgreSQL and NZBFast values](ci/postgres-ha-values.yaml) for a media PVC example. Set `replicaCount: 1` for P1.
 
+The core can start without upstream connections and accept them during first run. The chart requires `indexer.url` and, for external NZBFast, `nzbfast.url`.
+
 ```sh
 helm install bonnyread charts/bonnyread --namespace media \
   --set-string 'image.tag=sha-<commit>' \
@@ -59,5 +61,5 @@ For hardlinks into a library, keep the download and library trees on the same fi
 | DEP-057 no RBAC | ServiceAccount without roles, `automountServiceAccountToken: false`. |
 | DEP-058 no sticky sessions | `sessionAffinity: None`, no affinity annotations. |
 | DEP-059 SSE ingress | ingress-nginx buffering off and 3600 s timeouts by default. For Traefik, see the comment in `values.yaml`. |
-| DEP-060 other values | Monitors with `bearerTokenSecret` and pod security defaults are implemented. With PostgreSQL and no `bearerTokenSecret.name`, `metrics.scraperKey.create` generates a key into `<fullname>-metrics-scraper` (kept across upgrades) and a `post-install,post-upgrade` hook registers it with `bonnyread admin create-service-account --preset metrics --key-file` (idempotent; no RBAC). With SQLite the pod holds the database, so create the key in the UI. `auth.oidc.providers[]` is passed as `OIDC_SEED` with each `clientSecretRef` mounted as a file, and `auth.bootstrapOwner.oidcGroup` as `BOOTSTRAP_OWNER_OIDC_GROUP`. Missing: `trustedProxies`, because the core does not read `TRUSTED_PROXIES` yet. |
+| DEP-060 other values | Monitors with `bearerTokenSecret` and pod security defaults are implemented. With PostgreSQL and no `bearerTokenSecret.name`, `metrics.scraperKey.create` generates a key into `<fullname>-metrics-scraper` (kept across upgrades) and a `post-install,post-upgrade` hook registers it with `bonnyread admin create-service-account --preset metrics --key-file` (idempotent; no RBAC). With SQLite the pod holds the database, so create the key in the UI. `auth.oidc.providers[]` is passed as `OIDC_SEED` with each `clientSecretRef` mounted as a file, and `auth.bootstrapOwner.oidcGroup` as `BOOTSTRAP_OWNER_OIDC_GROUP`. Missing: a `trustedProxies` value. The core reads `TRUSTED_PROXIES`, so set it with `extraEnv`. |
 | DEP-011 admin listener | On by default: `BONNYREAD_ADMIN_ADDR=:9979` serves `/metrics`, `/metrics/cluster`, `/livez` and `/readyz`; the monitors scrape it and the Ingress never routes to it. `adminListener.pprof` adds `/debug/pprof`, which requires a `system:manage` credential. |

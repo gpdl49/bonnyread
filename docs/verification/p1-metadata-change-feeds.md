@@ -2,6 +2,8 @@
 
 The TVDB and TMDb work covers the P1 portion of OPN-053 and RDM-016. Evidence comes from official provider documentation and Go contract tests against synthetic HTTP loopback servers.
 
+_Status (2026-12-27):_ the refresh planner now uses these clients for TV series (`internal/metadata/refresh`, `internal/app/metadata_refresh.go`). Tests use fixture feeds only; neither live feed has been polled. Movies have no refresh path, so the TMDb movie feed is not polled.
+
 ## TVDB v4 updates
 
 - The documented `/updates` endpoint accepts an inclusive Unix-second `since`, a record-type filter, and a zero-based page. The server requires a cursor strictly less than 90 days old and rejects future cursors. TVDB recommends leaving a margin for clock skew near the retention limit. [TVDB v4 API reference](https://thetvdb.github.io/v4-api/#/Updates/updates) · [TVDB OpenAPI document](https://thetvdb.github.io/v4-api/swagger.yml)

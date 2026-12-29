@@ -8,9 +8,13 @@ This consolidates section 6 ("Issues with decisions" and "Open questions") of th
 
 References such as `acq I3` mean design document `acquisition.md`, section 6, item I3. Other abbreviations: `dl` = downloads.md, `eval` = evaluation.md, `id` = identity-api-deployment.md, `imp` = import.md, `lib` = library.md, `meta` = metadata-and-subtitles.md, `prof` = profiles.md, `rt` = runtime.md.
 
+> **Later changes (2026-12-27).** This file records the outcome of 2026-09-28. Later decisions are in [`../decisions.md`](../decisions.md) (D21–D33) and take precedence, and the current state of each Group C default is in [`../spec/15-open-items.md`](../spec/15-open-items.md). In particular, A10's SABnzbd and NZBGet classifiers were removed by D21, B9 is settled because the project received a TVDB key, and the Extism and go-git spikes are closed (D27, D28).
+
 ---
 
 ## Outcome (2026-09-28)
+
+_2026-12-29._ D34–D42 supersede the original review resolutions where they differ. The current requirements and phases are in the [area specifications](../spec/00-overview.md).
 
 - **Group A:** accepted as written, subject to the user's final review of the specification.
 - **Group B:** decided as recorded in the table below (column "Decision") and in `../decisions.md` D20.

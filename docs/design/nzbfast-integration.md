@@ -2,7 +2,7 @@
 
 Scope: how bonnyread drives **NZBFast** as its one and only Usenet download client. It covers what bonnyread sends, what it reads, when a Usenet download counts as finished, how NZBFast's failure data maps to bonnyread's download phases, which NZBFast settings bonnyread depends on, and how the pairing is deployed, secured, versioned and licensed. It does not replace [downloads.md](downloads.md); it specialises that design's download-client abstraction (§3.3) for Usenet. Use [the downloads specification](../spec/05-downloads.md) for normative behavior.
 
-Status: **integration proposal.** D21 approves NZBFast as the sole Usenet client. The first deployment targets v1.11.0. This document was drafted against v1.7.1. The [audit](../audit/findings.md) and DLD-014/DLD-036 supersede its assumptions about replaying an uncertain add, duplicate handling and import eligibility. Section 16 retains the wider integration options.
+Status: **integration proposal; the client has shipped for v1.11.0** (`internal/nzbfast`). D21 approves NZBFast as the sole Usenet client. The first deployment targets v1.11.0. This document was drafted against v1.7.1. The [audit](../audit/findings.md) and DLD-014/DLD-036 supersede its assumptions about replaying an uncertain add, duplicate handling and import eligibility. Section 16 retains the wider integration options.
 
 Binding decisions used here: D5 (AGPL-3.0), D7 (no compatibility façades), D14/D20 (HA model: schedule rows claimed with `SKIP LOCKED`, leases only for long-lived connections), D16 (secrets in the database), D19 (redesign from outcomes), D21 (NZBFast only).
 
@@ -250,6 +250,8 @@ New client-neutral `StateDetail` values (§13) are shown in `code`.
 
 ### 5.3 Locked and blocked completions
 
+_2026-12-29._ D39 replaces the locked-download hold with failure, blocklist and search for another release. The running adapter still holds locked completions.
+
 - **Password lock** (Q9). The default is `import_blocked(extract_password_required)` with a "supply password" action. That action calls `PasswordSetter` (NZBFast `set_password`), which unlocks in the background and re-runs finalize. The Download goes back to `downloading` (**new edge** `import_blocked → downloading`) and waits for the completion rule again. `fail_after_seconds` from the reason policy (DLD-084–088) turns an unanswered lock into `fail + blocklist + search`. **Adult defaults to immediate fail + blocklist + search**: adult posts are the most often passworded, and a manual password is rarely worth waiting for (§8).
 - **Unpack blocked.** The xtractr pass (DLD-068/072) gets one attempt at the residual archive, using the job's password if known. If it cannot open it, the result is `import_blocked(extract_unsupported)`.
 - **Only archives found.** A job that completes with only archive files in it, for example beyond nesting depth 5, goes through `extracting` in the same way.
@@ -417,6 +419,8 @@ NZBFast is one stateful daemon per data directory, guarded by `.spool/serve.lock
 
 ### 9.2 Topologies (Q4)
 
+_2026-12-29._ D35 selects Kubernetes with PostgreSQL for P1. D39 adds chart-managed, preconfigured NZBFast alongside the external option. The chart must reconcile the default UIDs 65534 and 65532 on shared paths. This is decided, not built yet.
+
 | Topology (DEP-001) | NZBFast placement |
 |---|---|
 | A: desktop, single user | Installed and run by the user (macOS app or LaunchAgent; Windows per-user `nzbtray`; Linux systemd). **NZBFast has no Windows service mode**, so it runs only while that user is logged in, while bonnyread's core runs as an OS service. This mismatch is documented. bonnyread supervising NZBFast as a child of its own service is a later option (Q4). |
@@ -424,6 +428,8 @@ NZBFast is one stateful daemon per data directory, guarded by `.spool/serve.lock
 | C: Kubernetes HA | A single-replica StatefulSet (`strategy: Recreate`), with an RWO block PVC for `/config` (not NFS: the lock and fsync matter) and the shared RWX media/download volume at the identical `mountPath` on every bonnyread pod. An optional Helm values block (`nzbfast.enabled`, default off) is the only managed mode proposed for P1. |
 
 ### 9.3 Multiple instances (Q5)
+
+_2026-12-29._ D36 keeps one NZBFast instance in P1 and adds multiple instances with instance-failure behaviour in P2.
 
 Several `kind=nzbfast` rows are allowed. Client selection (DLD-023: tags, priority, round-robin) chooses between them, and `client_ref` is scoped to the client row, so per-install `nzo_id` counters cannot collide. One instance is the documented norm. Two rows must never point at the same NZBFast instance: the health check compares `runtime`/config fingerprints and refuses a duplicate.
 
@@ -469,6 +475,8 @@ IAM-003 allows credentials only in headers or cookies, and DLD-026's notify endp
 ---
 
 ## 11. Versioning and compatibility
+
+_2026-12-29._ D39 accepts the qualified range, warns and continues above it, and retains blocking for unsafe settings. Renovate version updates run qualification. The current exact-version check is still in use.
 
 NZBFast has no API version field, no OpenAPI and no stability statement for native modes. The only frozen contract is `playback` "contract v1". Settings names are called stable. It has published 32 release tags in two months (v1.0.10 → v1.7.1). Security fixes go to the latest release only. Development happens in a private tree, and the public repo receives snapshots.
 
@@ -594,23 +602,25 @@ From the media review (lower priority): a separate "repair obfuscated names only
 
 ## 16. Open questions
 
-Each is **Proposed — awaiting user decision**. Undecided items become OPN-139 onward when the spec is rewritten.
+_2026-12-29._ D39 resolves this table. Q4, Q6 and Q9 change to chart deployment, a qualified range and failure with blocklist/redownload, respectively. Those changes are decided, not built yet. Q5 is one instance for P1 and moves multi-instance support to P2 (D36). D39 confirms the other P1 outcomes in the “Implemented (2026-12-27)” column.
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| Q1 | Submission by upload or URL | (a) `addfile` with bytes fetched by bonnyread; (b) `addurl`; (c) NZBGet `append` | **(a).** ACQ-129 already requires it. It keeps indexer keys and backoff in bonnyread, and lets bonnyread hash, cache and probe the same bytes. *Proposed — awaiting user decision.* |
-| Q2 | Webhooks or polling | (a) poll the revisioned dashboard only; (b) poll plus signed webhooks as hints, which needs the IAM-003 exception | **(a) for P1**, with (b) specified but off (`webhooks_enabled=false`) until the IAM exception is accepted or U11 lands. The latency gain over a 5 s cheap poll is small. *Proposed — awaiting user decision.* |
-| Q3 | Should bonnyread change NZBFast settings? | `enforce`, `verify`, off | **`verify` by default, with one-click apply; `enforce` for managed instances.** Safety drift blocks submission in both modes. No "off". *Proposed — awaiting user decision.* |
-| Q4 | Who runs NZBFast? | (a) always user-installed; (b) optional managed mode (desktop supervision, Helm); (c) mandatory managed mode | **(a) for P1, plus an optional Helm values block (C).** Desktop supervision waits on the Windows service gap, GPL distribution duties and release cadence. *Proposed — awaiting user decision.* |
-| Q5 | Multiple NZBFast instances | N rows, or exactly one | **Allow N** (refs are scoped per row); document one as the norm. *Proposed — awaiting user decision.* |
-| Q6 | Version pinning | hard floor, tested range, none | **Hard floor (1.7.1) plus a tested ceiling that warns**, with fixtures per release and a nightly job against latest. *Proposed — awaiting user decision.* |
-| Q7 | Pre-grab availability check (`nzb_preview`) | none; at submit; in interactive search | **At submit, opt-in, top candidate only, bounded; unknown means proceed.** Never in evaluation. An interactive-search "check availability" button can come later. *Proposed — awaiting user decision.* |
-| Q8 | Who owns the automatic retry? | NZBFast (`auto_retry_mins > 0`, bonnyread models `RetryPending`); bonnyread (`auto_retry_mins=0` plus `Retrier`) | **NZBFast owns its single transient retry** (keeps the default, journal resume, covers propagation delay); **bonnyread owns every further retry** through `Retrier` (§5.4). Note: the *arr and ecosystem reviews recommended `0`; this design prefers fewer forced settings and one fewer race with removal, which `RetryPending` already handles. *Proposed — awaiting user decision.* |
-| Q9 | Password-locked Usenet downloads | fail and blocklist (the *arr "encrypted" behaviour), or `import_blocked` with a supply-password action | **`import_blocked(extract_password_required)` plus `PasswordSetter`, with `fail_after_seconds` turning it into fail + blocklist; adult defaults to immediate fail + blocklist + search.** *Proposed — awaiting user decision.* |
-| Q10 | Priority mapping | constant Normal; source-based; per kind | **Per-kind baseline plus a source adjustment, clamped −1…1, never Force** (§3.2). *Proposed — awaiting user decision.* |
-| Q11 | Multi-title packs (EVL-092) and the same-post dupe arm | one Download with cross-Title targets; attach by release identity | **Attach on the same release identity across Titles** (extend EVL-091). It fixes NZBFast's message-id twin and qBittorrent's single-hash problem alike. *Proposed — awaiting user decision.* |
-| Q12 | Which NZBFast extras to use | media facts, manifest verification, stream preview, retention insurance | **P1: media facts, advisory only.** Manifest verification and insurance later, as their own spec items. None may drive decisions. *Proposed — awaiting user decision.* |
-| Q13 | Upstream engagement | file U1–U12 now, or wait | **File them now**, prioritising U1, U2, U4, U6, U7 and U10. The design does not depend on any of them. *Proposed — awaiting user decision.* |
+Each is **Proposed — awaiting user decision**: no decision record confirms any of them. The last column says what the code does as of 2026-12-27; it is not a decision. OPN-139 onward now track unrelated items, so a question that stays open needs a new, unused OPN number.
+
+| # | Question | Options | Recommendation | Implemented (2026-12-27) |
+|---|---|---|---|---|
+| Q1 | Submission by upload or URL | (a) `addfile` with bytes fetched by bonnyread; (b) `addurl`; (c) NZBGet `append` | **(a).** ACQ-129 already requires it. It keeps indexer keys and backoff in bonnyread, and lets bonnyread hash, cache and probe the same bytes. *Proposed — awaiting user decision.* | As (a): multipart `addfile` with the bytes bonnyread fetched, named by the Download UUID. |
+| Q2 | Webhooks or polling | (a) poll the revisioned dashboard only; (b) poll plus signed webhooks as hints, which needs the IAM-003 exception | **(a) for P1**, with (b) specified but off (`webhooks_enabled=false`) until the IAM exception is accepted or U11 lands. The latency gain over a 5 s cheap poll is small. *Proposed — awaiting user decision.* | Polling only, no webhooks. Each active Download reads the queue and history every 2 s instead of the revisioned dashboard; a schedule row also checks the version. |
+| Q3 | Should bonnyread change NZBFast settings? | `enforce`, `verify`, off | **`verify` by default, with one-click apply; `enforce` for managed instances.** Safety drift blocks submission in both modes. No "off". *Proposed — awaiting user decision.* | Verify only. Settings drift blocks submission and raises a health issue. No one-click apply and no `enforce`. |
+| Q4 | Who runs NZBFast? | (a) always user-installed; (b) optional managed mode (desktop supervision, Helm); (c) mandatory managed mode | **(a) for P1, plus an optional Helm values block (C).** Desktop supervision waits on the Windows service gap, GPL distribution duties and release cadence. *Proposed — awaiting user decision.* | User-installed only. The Helm chart requires an external `nzbfast.url`; it has no block that deploys NZBFast. |
+| Q5 | Multiple NZBFast instances | N rows, or exactly one | **Allow N** (refs are scoped per row); document one as the norm. *Proposed — awaiting user decision.* | Exactly one instance, from environment variables. |
+| Q6 | Version pinning | hard floor, tested range, none | **Hard floor (1.7.1) plus a tested ceiling that warns**, with fixtures per release and a nightly job against latest. *Proposed — awaiting user decision.* | Exact match with 1.11.0; any other version fails the check. |
+| Q7 | Pre-grab availability check (`nzb_preview`) | none; at submit; in interactive search | **At submit, opt-in, top candidate only, bounded; unknown means proceed.** Never in evaluation. An interactive-search "check availability" button can come later. *Proposed — awaiting user decision.* | Not implemented. |
+| Q8 | Who owns the automatic retry? | NZBFast (`auto_retry_mins > 0`, bonnyread models `RetryPending`); bonnyread (`auto_retry_mins=0` plus `Retrier`) | **NZBFast owns its single transient retry** (keeps the default, journal resume, covers propagation delay); **bonnyread owns every further retry** through `Retrier` (§5.4). Note: the *arr and ecosystem reviews recommended `0`; this design prefers fewer forced settings and one fewer race with removal, which `RetryPending` already handles. *Proposed — awaiting user decision.* | NZBFast's pending retry is modelled as `downloading`; `auto_retry_mins` is not checked. No `Retrier`: a final failure fails the Download, and an automatic grab may search again. |
+| Q9 | Password-locked Usenet downloads | fail and blocklist (the *arr "encrypted" behaviour), or `import_blocked` with a supply-password action | **`import_blocked(extract_password_required)` plus `PasswordSetter`, with `fail_after_seconds` turning it into fail + blocklist; adult defaults to immediate fail + blocklist + search.** *Proposed — awaiting user decision.* | `import_blocked` with detail `password_required`. No `PasswordSetter`, `fail_after_seconds` or adult default. |
+| Q10 | Priority mapping | constant Normal; source-based; per kind | **Per-kind baseline plus a source adjustment, clamped −1…1, never Force** (§3.2). *Proposed — awaiting user decision.* | Constant Normal (`priority=0`). |
+| Q11 | Multi-title packs (EVL-092) and the same-post dupe arm | one Download with cross-Title targets; attach by release identity | **Attach on the same release identity across Titles** (extend EVL-091). It fixes NZBFast's message-id twin and qBittorrent's single-hash problem alike. *Proposed — awaiting user decision.* | Attach by release identity within one Title only. |
+| Q12 | Which NZBFast extras to use | media facts, manifest verification, stream preview, retention insurance | **P1: media facts, advisory only.** Manifest verification and insurance later, as their own spec items. None may drive decisions. *Proposed — awaiting user decision.* | None of these. Only the reported free disk space is read, as a submission gate. |
+| Q13 | Upstream engagement | file U1–U12 now, or wait | **File them now**, prioritising U1, U2, U4, U6, U7 and U10. The design does not depend on any of them. *Proposed — awaiting user decision.* | Not determinable from this repository. |
 
 ---
 
@@ -618,7 +628,7 @@ Each is **Proposed — awaiting user decision**. Undecided items become OPN-139 
 
 [spec-impact.md](../analysis/nzbfast-reviews/spec-impact.md) §1 lists every affected requirement, with a verdict and an amendment sketch. In summary:
 - The main rewrite is `05-downloads.md`: DLD-005, 013, 014, 017, 018, 020–022, 025–030, 034–036, 039, 042, 045, 051–059, 068, 072, 073, 094, 104, 106, 119 and 122–123, plus new requirements for managed config, `RetryPending`, duplicate hold, instance identity and origin.
-- Smaller amendments to 00, 01, 03 (X-DNZB capture), 04 (EVL-056 retention, EVL-092), 06 (IMP-008/009/028/053), 10/11 (IAM-003 if Q2 = b), 12, 13 (DEP-001/030/042/070, Helm), 14 (roadmap P1 row, fixtures task) and 15 (OPN-139+).
+- Smaller amendments to 00, 01, 03 (X-DNZB capture), 04 (EVL-056 retention, EVL-092), 06 (IMP-008/009/028/053), 10/11 (IAM-003 if Q2 = b), 12, 13 (DEP-001/030/042/070, Helm), 14 (roadmap P1 row, fixtures task) and 15 (new OPN numbers; OPN-139+ are taken).
 - `design/downloads.md` §1.1 O4/O19, §3.2, §3.3, §3.5 and §4.3 are then edited for consistency. Under CONVENTIONS, D21 overrides them in the meantime.
 
 Where this design departs from the spec-impact sketch:

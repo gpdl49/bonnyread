@@ -38,7 +38,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-028 | Calibre integration role | Downstream target only |
 | OPN-029 | Book identification match threshold | 0.30 distance, with the ambiguity margin; validate on fixtures |
 | OPN-030 | Auto-add unknown artists/authors on scan | Per-root option, off by default |
-| OPN-031 | Audiobookshelf and Stash metadata writers | Later phase |
+| OPN-031 | Audiobookshelf metadata writers | Later phase |
 | OPN-032 | EPUB metadata tag writing | Opt-in |
 | OPN-033 | Missing-file grace period | 7 days |
 | OPN-034 | Hash verification of cross-filesystem copies | On for network roots, off otherwise |
@@ -97,7 +97,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-115 | Coverage selection search budget | 10,000 nodes, then deterministic greedy |
 | OPN-116 | Late target attach to an existing download | Attach while `submitting`, `downloading` or `extracting` |
 | OPN-117 | Snapshot staleness bound | Generation check at most every 5 s |
-| OPN-118 | Request quota units per kind | DOM-070 units (TV seasons, movie 1, music albums, book books, adult items, comic volumes); withdrawn and declined requests do not count; IAM-080 aligned |
+| OPN-118 | Request quota units per kind | DOM-070 units (TV seasons, movie 1, music albums, book books, comic volumes); withdrawn and declined requests do not count; IAM-080 aligned |
 | OPN-119 | Forward-auth header details | `Remote-User`/`-Groups`/`-Email`/`-Name`; JIT provisioning off |
 | OPN-120 | Local OS identity binding for pairing | Confirmed 2026-12-27 (D33): `local_os` link; `allowLocalPairing` on by default |
 | OPN-121 | Audio tag library binding | TagLib; binding chosen by spike |
@@ -106,7 +106,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-124 | Slot name naming token | `{Slot Name}` in the common token set |
 | OPN-125 | Recycle bin retention default | 7 days |
 | OPN-126 | Merge fold collision rule | Older row survives; union of monitoring; coverage recomputed |
-| OPN-127 | Default slot definitions on first boot | One per kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `adult/HD`, `comic/Digital` |
+| OPN-127 | Default slot definitions on first boot | One per kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `comic/Digital` |
 | OPN-128 | Hand-monitored specials without `include_specials` | Grabbable by RSS and interactive search; not missing, not backlog-searched |
 | OPN-129 | Auto-unmonitor on delete default | Off |
 | OPN-130 | Movie availability delay scope | Global setting, default 0 days |
@@ -136,6 +136,12 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-212 | Deluge daemon identity behind the Web UI | Closed 2026-12-26: accept the gap for P1. A Deluge target is identified by URL and mode, the per-torrent checks stay, the limit is documented, and there is no deployment contract |
 | OPN-213 | Rename plans triggered by metadata changes | Open implementation gap: rename plans are computed and applied on request only; IMP-068's metadata trigger is not built |
 | OPN-214 | Whether a PCD preset drives the effective media settings, naming and sizes | Closed 2026-12-27: a one-time apply action per kind copies a preset into Bonnyread's settings; no live link |
+| OPN-215 | TheXEM wiring and scene-mapping source for P1 | Open: wire the existing TheXEM client before P1 exits; until then a default install has no scene mappings |
+| OPN-216 | TV acquisition sources | Open: TV from RSS and IRC, automatic grabs from every indexer driver, and the automatic budget class belong in P1 |
+| OPN-217 | TV upgrades and season pack parity | Open: TV upgrades and the pack gaps are P1 work |
+| OPN-218 | NZBFast integration questions Q1–Q13 | Open: confirm the shipped behaviour per question, or the recommendation where they differ |
+| OPN-219 | Package structure: specified kernel, domain and kind modules vs the flat layout | Open: amend the specification to the flat layout and set a rule for what may stay in `internal/app` |
+| OPN-220 | `ffprobe` for package installs | Open: bundle it in the packages, as the image does |
 
 ## Concepts
 
@@ -206,13 +212,15 @@ Each entry below is itself a requirement: the bold line states the default as th
 
 ### 2. Downloads
 
-**OPN-009** (MUST) Superseded in-flight download handling. When a better release is grabbed for an (item, slot) that has a lower release still downloading, the lower download is cancelled as `abandoned(superseded)` without blocklisting if it is Usenet, DDL or a public torrent; a private-tracker torrent is kept (disposition `keep`) for ratio.
+**OPN-009** (MUST) **Closed 2026-12-29** by the user (D41): the proposed default is adopted. Superseded in-flight download handling. When a better release is grabbed for an (item, slot) that has a lower release still downloading, the lower download is cancelled as `abandoned(superseded)` without blocklisting if it is Usenet, DDL or a public torrent; a private-tracker torrent is kept (disposition `keep`) for ratio.
+- Status (2026-12-27): not implemented. No code sets a target to `superseded`; a TV grab for a slot with a download in flight is refused (`ErrTVSlotBusy`, DLD-016).
 - Question: cancel automatically, and does private vs public matter?
 - Phase: P1.
 - Source: design/downloads.md §6.2 Q2.
 - Used by: 04-evaluation.md, 05-downloads.md.
 
 **OPN-010** (MUST) Partial pack import default. A pack whose files cover only part of its targets goes to `import_blocked(partial)` until the user acts. The policy (including an `accept_partial_after` duration) is exposed as a setting, unset by default.
+- Status (2026-12-27): `import_blocked(partial)` is the default; `accept_partial_after` is not implemented (DLD-087).
 - Question: block (Sonarr behaviour) or auto-accept after 24 h?
 - Phase: P1.
 - Source: design/downloads.md §3.9.2, §6.2 Q3.
@@ -288,7 +296,7 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/identity-api-deployment.md §6 open questions.
 - Used by: 10-identity-and-access.md, 14-roadmap.md.
 
-**OPN-021** (MUST) **Confirmed 2026-12-27** by the user (D33). Requester quota default. The default Requester quota is 10 movies and 10 seasons per rolling 7 days. Units per kind are the `quota_units` of `02-domain-model.md` DOM-070 (OPN-118).
+**OPN-021** (MUST) **Changed 2026-12-29** by the user (D41). Requester quota default. Request limits are off by default; an administrator can set them for everyone or per user. This replaces the 10 movies and 10 seasons per rolling 7 days that D33 confirmed. Units per kind are the `quota_units` of `02-domain-model.md` DOM-070 (OPN-118).
 - Question: default quota values, and unit counting per kind.
 - Phase: P1 (movies, TV); P2/P3 kinds later.
 - Source: design/identity-api-deployment.md §4.3, §6 open questions.
@@ -352,8 +360,8 @@ Each entry below is itself a requirement: the bold line states the default as th
 - Source: design/import.md §6.2 Q3.
 - Used by: 06-import.md.
 
-**OPN-031** (MUST NOT) Audiobookshelf and Stash metadata writers. The initial release of each kind **MUST NOT** depend on Audiobookshelf (`metadata.json`/OPF) or Stash metadata writers; they come in a later phase.
-- Question: are these writers needed, and is a Stash path-scoped scan enough?
+**OPN-031** (MUST NOT) Audiobookshelf metadata writers. The initial release of each kind **MUST NOT** depend on Audiobookshelf (`metadata.json`/OPF) metadata writers; these come in a later phase.
+- Question: are Audiobookshelf writers needed?
 - Phase: later.
 - Source: design/import.md §3.6, §6.2 Q4.
 - Used by: 06-import.md, 14-roadmap.md.
@@ -493,7 +501,7 @@ Status of the P1 writers (IMP-074, IMP-075): the Kodi writer (movie and episode 
 - Source: design/metadata-and-subtitles.md §3.B7, §6.2 Q7.
 - Used by: 09-subtitles.md, 14-roadmap.md.
 
-**OPN-053** (MUST) Metadata change-feed spikes. Spikes verify change-feed semantics for TVDB `/updates`, TMDb `/changes` (14-day window), MusicBrainz merged-MBID redirects, StashDB `updated_at`, ComicVine `date_last_updated` and Hardcover `updated_at`. They are non-blocking: where a feed is missing or unusable, the refresh engine uses age-based refresh policies. **P1 part closed 2026-12-25:** TVDB and TMDb feeds are usable within their documented windows; the default is unchanged. The P2 and P3 feeds stay open.
+**OPN-053** (MUST) Metadata change-feed spikes. Spikes verify change-feed semantics for TVDB `/updates`, TMDb `/changes` (14-day window), MusicBrainz merged-MBID redirects, ComicVine `date_last_updated` and Hardcover `updated_at`. They are non-blocking: where a feed is missing or unusable, the refresh engine uses age-based refresh policies. **P1 part closed 2026-12-25:** TVDB and TMDb feeds are usable within their documented windows; the default is unchanged. The P2 and P3 feeds stay open.
 - Question: which change feeds are usable?
 - Status (2026-12-25, P1 part closed): evidence is `docs/verification/p1-metadata-change-feeds.md` (PR #156): official provider documentation plus Go contract tests against loopback servers (`internal/metadata/tvdb` `TestPaginatedChanges`, `TestUpdateCursorBoundaries`, `TestUpdatesDiscardPartialBatch`; `internal/metadata/tmdb` `TestChangesWindowsAndPagination`, `TestChangeCursorBoundaries`, `TestChangesFollowPageLimit`, `TestChangesDiscardPartialBatch`, `TestChangesOverPageLimitRequireFallback`). TVDB v4 `/updates` takes an inclusive Unix-second `since` strictly within 90 days, paged by `links.next`; TMDb `/movie/changes` and `/tv/changes` take UTC date windows up to 14 days and at most 500 pages and carry no per-ID timestamps. Both clients return a complete batch or an error with an empty batch, and `ErrChangeWindow` signals the local window rejection and TMDb page overflow, so the planner falls back to MET-071/MET-072 age-based refresh. Fixture-only: provider behaviour at the exact retention and date edges, time-zone interpretation and cross-page consistency under concurrent updates are unmeasured against the live services, which needs provider accounts (TVDB licensing is E1.10).
 - Phase: P1 (TVDB, TMDb); P2/P3 for the others.
@@ -664,7 +672,8 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 
 #### 10.2 Downloads
 
-**OPN-106** (MUST) Superseded targets on multi-slot downloads. Supersession is per target: when a new Download takes over a target `(item, slot)` still pending on an older Download in `submitting` or `downloading`, only that target is marked `superseded`; the older Download is abandoned (per OPN-009) only when it has no remaining `pending` targets. Downloads already in `extracting`, `processing` or `importing` are not superseded; the importer's upgrade check decides.
+**OPN-106** (MUST) **Closed 2026-12-29** by the user (D41): the proposed default is adopted. Superseded targets on multi-slot downloads. Supersession is per target: when a new Download takes over a target `(item, slot)` still pending on an older Download in `submitting` or `downloading`, only that target is marked `superseded`; the older Download is abandoned (per OPN-009) only when it has no remaining `pending` targets. Downloads already in `extracting`, `processing` or `importing` are not superseded; the importer's upgrade check decides.
+- Status (2026-12-27): not implemented, for the same reason as OPN-009.
 - Question: is per-target supersession, abandoning only when no pending targets remain, the right rule for multi-slot downloads?
 - Phase: P1.
 - Source: DLD-016 (design/downloads.md §6.2 Q2; D20).
@@ -746,8 +755,8 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 
 #### 10.4 Identity and API
 
-**OPN-118** (MUST) Request quota units per kind. Each user request stores `quota_units` (`02-domain-model.md` DOM-070): TV counts requested seasons (all seasons for a whole-series request), movie counts 1, music counts albums, book counts books, adult counts items (scenes and adult movies), comic counts volumes. Quota usage is the sum of `quota_units` over pending and approved requests in the window (`10-identity-and-access.md` IAM-080, IAM-082); declined and withdrawn requests do not count. **Status:** IAM-080 now defers to DOM-070 (2026-09-28), so the files agree; the default awaits the user's confirmation.
-- Question: the unit per kind for music, books, comics and adult; confirm that withdrawn requests do not count.
+**OPN-118** (MUST) Request quota units per kind. Each user request stores `quota_units` (`02-domain-model.md` DOM-070): TV counts requested seasons (all seasons for a whole-series request), movie counts 1, music counts albums, book counts books, comic counts volumes. Quota usage is the sum of `quota_units` over pending and approved requests in the window (`10-identity-and-access.md` IAM-080, IAM-082); declined and withdrawn requests do not count. **Status:** IAM-080 now defers to DOM-070 (2026-09-28), so the files agree; the default awaits the user's confirmation.
+- Question: the unit per kind for music, books and comics; confirm that withdrawn requests do not count.
 - Phase: P1 (TV, movie); P2/P3 kinds in their phase.
 - Source: DOM-070, IAM-080 (design/identity-api-deployment.md §3.4; O15).
 - Used by: 00-overview.md, 02-domain-model.md, 10-identity-and-access.md.
@@ -806,7 +815,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: DOM-037.
 - Used by: 02-domain-model.md, 08-metadata.md.
 
-**OPN-127** (MUST) Default slot definitions on first boot. First boot creates one default slot per media kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `adult/HD`, `comic/Digital`.
+**OPN-127** (MUST) Default slot definitions on first boot. First boot creates one default slot per media kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `comic/Digital`.
 - Question: are these the right default slots and names?
 - Phase: P1 (TV, movie); other kinds in their phase.
 - Source: DOM-039 (D4; design/library.md §4 examples).
@@ -950,7 +959,8 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 | Cross-file consistency review, needing a decision | OPN-201–209 |
 | Transport decisions, closed | OPN-210, OPN-211 |
 | Download client identity, closed | OPN-212 |
-| Implementation gaps against the specification | OPN-213 |
+| Implementation gaps needing a decision, open | OPN-213, OPN-215–217, OPN-219, OPN-220 |
+| NZBFast integration questions, open | OPN-218 |
 | Preset application, closed | OPN-214 |
 
 ## Review findings needing a decision
@@ -963,7 +973,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: DLD-027, DLD-034; `internal/downloads/deluge/daemon-identity.md`.
 - Used by: 05-downloads.md.
 
-**OPN-213** (MUST) Rename plans triggered by metadata changes. IMP-068's second sentence is not implemented. Its first sentence is: `GET /api/v1/naming/rename-plan` renders every movie and TV file in scope, diffs the result against the current paths, and `POST /api/v1/naming/rename-plan/apply` renames only the changed entries (IMP-073 extras move with their file). The second sentence is not: a metadata change that alters a rendered name (an episode title replacing "TBA", or an upstream renumbering under IMP-096) does not yet trigger a rename plan. The user sees the change only after reopening or refreshing the plan, and applies it by hand. Apply runs synchronously in the request under the library root lock, not as a `lib:title` job (IMP-093).
+**OPN-213** (MUST) **Closed 2026-12-29** by the user (D41): renames are queued and applied automatically when renaming is on. Rename plans triggered by metadata changes. IMP-068's second sentence is not implemented. Its first sentence is: `GET /api/v1/naming/rename-plan` renders every movie and TV file in scope, diffs the result against the current paths, and `POST /api/v1/naming/rename-plan/apply` renames only the changed entries (IMP-073 extras move with their file). The second sentence is not: a metadata change that alters a rendered name (an episode title replacing "TBA", or an upstream renumbering under IMP-096) does not yet trigger a rename plan. The user sees the change only after reopening or refreshing the plan, and applies it by hand. Apply runs synchronously in the request under the library root lock, not as a `lib:title` job (IMP-093).
 - Question: when metadata refresh changes a rendered name and rename is on, should Bonnyread apply the rename automatically, or only raise the plan for the user to apply?
 - Proposed default: queue a per-title rename plan after metadata refresh and apply it automatically when rename is on, matching Sonarr.
 - Phase: P1.
@@ -974,6 +984,48 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: PRF-078, PRF-110.
 - Used by: 07-profiles.md.
+
+**OPN-215** (MUST) **Closed 2026-12-29** by the user (D38): P1 uses TVDB numbering only; TheXEM follows after P1. TheXEM wiring and scene-mapping source for P1. D33 decides against a separate scene-mapping repository for P1 because TheXEM and the runtime-fetched datasets cover it. The TheXEM client (`internal/metadata/xem`) and `ApplyXEMMappings` (`internal/store/tv_scene.go`) are tested, but no job or handler calls them, and the scene-mapping dataset has no default repository. A default install therefore parses and searches with TVDB numbering only.
+- Question: wire TheXEM before P1 exits, or accept TVDB numbering only for P1?
+- Proposed default: wire it, as RDM-005 and MET-022–024 require.
+- Phase: P1.
+- Source: D33; MET-022–024; RDM-005.
+- Used by: 08-metadata.md, 14-roadmap.md.
+
+**OPN-216** (MUST) **Closed 2026-12-29** by the user (D38): all limits close in P1 except IRC, anime and scene-numbered series, which follow after P1. TV acquisition sources. RSS polling and IRC announces are evaluated against monitored movies only. Automatic TV grabs accept candidates from Newznab indexers only (`tvIndexers` in `internal/app/tv_autograb.go`); episode search queries the other drivers, but their results are rejected as `IndexerUnavailable`. Every TV search spends the reserved `interactive` budget class (`searchKind` in `internal/app/backlog_scheduler.go`). Daily, anime and scene-numbered series are never grabbed automatically.
+- Question: which of these limits may remain at the P1 exit?
+- Proposed default: none; ACQ-003, ACQ-066, ACQ-096 and EVL-103 already require them.
+- Phase: P1.
+- Source: ACQ-003, ACQ-066, ACQ-096; EVL-103; status notes in `03-acquisition.md` and `04-evaluation.md`.
+- Used by: 03-acquisition.md, 04-evaluation.md, 14-roadmap.md.
+
+**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38): all of these close before the P1 exit. TV upgrades and season pack parity. A TV slot that already has a file cannot be searched, claimed or attached (`checkTVSlotAcquirable` in `internal/store/tv_acquisition.go`), so TV quality upgrades do not happen. Season packs cannot replace existing files, publish no grab, block or import notifications (so media servers are not refreshed), and skip the content check, the probe-based sample check, the download policies, automatic redownload and startup import recovery.
+- Question: must all of these close before the P1 exit?
+- Proposed default: yes.
+- Phase: P1.
+- Source: IMP-032, IMP-031, IMP-078, IMP-095; EVL-063, EVL-071; DLD-051–063, DLD-088, DLD-089, DLD-122; status notes in `05-downloads.md` and `06-import.md`.
+- Used by: 04-evaluation.md, 05-downloads.md, 06-import.md, 14-roadmap.md.
+
+**OPN-218** (MUST) **Closed 2026-12-29** by the user (D39): the chart, version range and locked downloads change; the rest is confirmed as built. NZBFast integration questions Q1–Q13. `design/nzbfast-integration.md` §16 asks 13 questions that no decision record confirms, although the client has shipped. Its last column records the implemented behaviour. The implementation differs from the recommendation on Q5 (one instance only), Q6 (exactly v1.11.0), Q10 (constant priority), Q11 (attach within one Title only), Q7 and Q12 (not built); it follows Q2, Q3, Q4, Q8 and Q9 in part, and Q1 fully. Q13 (filing upstream requests) cannot be determined from the repository.
+- Question: confirm the shipped behaviour for P1, or require the recommendation, per question.
+- Proposed default: confirm the shipped behaviour for P1 and schedule the differences separately.
+- Phase: P1.
+- Source: D21; design/nzbfast-integration.md §16.
+- Used by: 05-downloads.md, 13-deployment.md.
+
+**OPN-219** (MUST) **Closed 2026-12-29** by the user (D37): restructure now; the default below was rejected. Package structure. ARC-021, ARC-022, ARC-024–026 and ARC-028 specify `platform/`, `domain/` and `kinds/` packages, a module Registrar and a dependency test. The code has one level of packages under `internal/`, and `internal/app` holds the job workers and most TV and movie workflow code. RDM-003 (kinds as modules a build can exclude) depends on the specified structure.
+- Question: restructure before P1 exits, or amend ARC-021–028 and RDM-003?
+- Proposed default: amend the specification to the flat layout for P1, and settle the module boundary before the first P2 kind starts.
+- Phase: P1.
+- Source: ARC-021–028; RDM-003; `01-architecture.md` §4 status note.
+- Used by: 01-architecture.md, 14-roadmap.md.
+
+**OPN-220** (MUST) **Closed 2026-12-29** by the user (D35): bundle it, when package work resumes after P1. `ffprobe` for package installs. D31 makes imports wait when no live node has `ffprobe`, on the premise that images and desktop installers bundle it. Only the container image does; the `.deb`, `.rpm` and Windows packages do not, and there are no desktop installers yet.
+- Question: bundle `ffprobe` in the packages, declare it as a package dependency, or leave it to the user?
+- Proposed default: bundle it, as the image does.
+- Phase: P1.
+- Source: D31; IMP-015; ARC-055; `docs/packaging.md`.
+- Used by: 06-import.md, 13-deployment.md.
 
 These entries were found by the cross-file consistency review of 2026-09-28. Each records a gap or conflict that the review could not resolve mechanically without a product decision. Each gives both positions and a proposed default; the specification currently cites the entry where the gap shows. Mechanical fixes made by the same review are not listed here.
 
@@ -1032,17 +1084,17 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 - Positions: a second signal from evaluation (proposed) versus acquisition waiting for evaluation before emitting `SearchCompleted`, which couples the two areas.
 - Phase: P1.
 - Source: ACQ-090; DLD-118; EVL-103.
-- Status (2026-12-26, partial): the backlog scheduler sets a dispatched SearchIntent's outcome in the search's own completion transaction (`searchCompleted` in `internal/app/backlog_scheduler.go`). Movie automatic searches report the release grabbed in that transaction; interactive movie searches and TV searches report `searched` or `failed` with no grabs, because TV has no automatic grab yet. A separate `SearchEvaluated` signal is not implemented.
+- Status (2026-12-27, partial): the backlog scheduler sets a dispatched SearchIntent's outcome in the search's own completion transaction (`searchCompleted` in `internal/app/backlog_scheduler.go`). A movie search reports at most one Download. A queue-dispatched TV episode search reports every Download it grabbed or joined, including a season pack. Failed searches report `failed`; user-started searches report no grabs, and season searches are not queue intents. Grabs made later by hold-resolution jobs are not added to the outcome. A separate `SearchEvaluated` signal is not implemented.
 - Used by: 03-acquisition.md, 04-evaluation.md, 05-downloads.md.
 
 ## Closed transport decision
 
-**OPN-210** (MUST) **Closed 2026-12-22.** Keep the native Transmission transport in `internal/downloads/transmission` for Transmission 4.0.x (RPC v17) only. It uses the shared outbound HTTP policy, keeps daemon text out of errors and does not retry a write whose outcome is unknown. The real-daemon qualification and synthetic restart test are described in the [README](../../README.md#transmission-qualification).
+**OPN-210** (MUST) **Reopened 2026-12-29** by D40. **Closed 2026-12-22.** Keep the native Transmission transport in `internal/downloads/transmission` for Transmission 4.0.x (RPC v17) only. It uses the shared outbound HTTP policy, keeps daemon text out of errors and does not retry a write whose outcome is unknown. The real-daemon qualification and synthetic restart test are described in the [README](../../README.md#transmission-qualification).
 - Phase: P1.
 - Source: DLD-027.
 - Used by: 05-downloads.md.
 
-**OPN-211** (MUST) **Closed 2026-12-26** by the user (D29). Keep the native Deluge and rTorrent transports: `internal/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC and `internal/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC, both through the shared outbound HTTP policy, without daemon text in errors and without replaying a write whose outcome is unknown. DLD-027 names them. They are qualified against fixture daemons only (`TestTorrentClient*` in `internal/app`); no real-daemon qualification has run. The managed-daemon identity gap in `internal/downloads/deluge/daemon-identity.md` stays open separately.
+**OPN-211** (MUST) **Reopened 2026-12-29** by D40. **Closed 2026-12-26** by the user (D29). Keep the native Deluge and rTorrent transports: `internal/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC and `internal/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC, both through the shared outbound HTTP policy, without daemon text in errors and without replaying a write whose outcome is unknown. DLD-027 names them. They are qualified against fixture daemons only (`TestTorrentClient*` in `internal/app`); no real-daemon qualification has run. The managed-daemon identity gap in `internal/downloads/deluge/daemon-identity.md` stays open separately.
 - Phase: P1.
 - Source: DLD-027.
 - Used by: 05-downloads.md.

@@ -2,7 +2,7 @@
 
 This file specifies how bonnyread obtains, caches, refreshes and identifies metadata for every media kind. It covers the per-kind provider interface and Assemblers, the structure authority for each kind, the runtime-downloaded mapping datasets, the document cache and each source's terms, external-id states with merge and deletion handling, the refresh engine, the shared rate limiter and its lanes, key management, attribution, discovery for requests, and HA placement. It hands canonical documents to the library through one port. The library tables themselves (Entity, Item, ExternalID, AltTitle and so on) are owned by `02-domain-model.md`. Subtitle search is in `09-subtitles.md`.
 
-Phases: **P1** for TV, movies, discovery, the shared machinery and the A17 groundwork. **P2** for music. **P3** for books, adult and comics.
+Phases: **P1** for TV, movies, discovery, the shared machinery and the A17 groundwork. **P2** for music. **P3** for books and comics.
 
 ---
 
@@ -10,10 +10,10 @@ Phases: **P1** for TV, movies, discovery, the shared machinery and the A17 groun
 
 | Term | Definition |
 |---|---|
-| **Source** | One external metadata service (TVDB, TMDb, TheXEM, MusicBrainz, Cover Art Archive, AcoustID, Hardcover, OpenLibrary, Audnexus/AudiobookDB, StashDB, ThePornDB, ComicVine, Metron). Each is a native Go client in the core. |
+| **Source** | One external metadata service (TVDB, TMDb, TheXEM, MusicBrainz, Cover Art Archive, AcoustID, Hardcover, OpenLibrary, Audnexus/AudiobookDB, ComicVine, Metron). Each is a native Go client in the core. |
 | **SourceInfo** | A source's self-description: attribution, rate specification, credential specifications, cache policy (hard max age from its terms, default soft TTL) and whether lookups of merged ids redirect. |
 | **SourceClient** | The wrapper around every outbound call to one source. It enforces the SourceInfo: rate limits, quotas, cooldown, User-Agent, authentication and conditional requests. |
-| **Assembler** | One per media kind (TV, Movie, Music, Book, Adult, Comic). It composes sources into a canonical document and enforces the kind's structure authority. |
+| **Assembler** | One per media kind (TV, Movie, Music, Book, Comic). It composes sources into a canonical document and enforces the kind's structure authority. |
 | **Structure authority** | The single source that may create, delete or renumber an entity's children for a kind. |
 | **Enrichment source** | A source that may only fill named field groups on a document whose structure comes from the authority. |
 | **Canonical document (Doc)** | A normalised, source-independent struct (`SeriesDoc`, `MovieDoc`, `ArtistDoc`, `ReleaseGroupDoc`, `ReleaseDoc`, `AuthorDoc`, `WorkDoc`, `EditionDoc`, `SceneDoc`, `PerformerDoc`, `StudioDoc`, `VolumeDoc`, `IssueDoc`) with an external-id set, localised titles and aliases, status, dates, images, per-source ratings and typed children. |
@@ -24,7 +24,7 @@ Phases: **P1** for TV, movies, discovery, the shared machinery and the A17 groun
 | **Change feed** | A source endpoint listing ids changed since a timestamp. |
 | **Lane** | A traffic class with its own share of a source's rate budget: `interactive`, `add`, `change`, `import`, `refresh`. |
 | **Project credential / user credential** | A key registered by the bonnyread project and shipped in the binary (D3b, D16), or one entered by an administrator. Both live in the credential store [OPN-201]. |
-| **Mapping dataset** | A community dataset downloaded at runtime: scene-name mappings with the daily-series list, and anime id lists. TheXEM is a live source, not a dataset. |
+| **Mapping dataset** | A community dataset downloaded at runtime: scene-name mappings with the daily-series list, and anime id lists (after P1, D38). TheXEM is a live source, not a dataset. |
 | **Catalog** | The metadata-owned part of the domain model (`02-domain-model.md`). |
 
 **Aliases.** The design document's `external_id` table is the domain model's **ExternalID** (`02-domain-model.md` DOM-027–DOM-029), with `state` `active`, `merged` (with `merged_into_value`) or `deleted`; `design/library.md`'s `status current|alias` means `active|merged`. When an id becomes `deleted`, its catalog node gets `catalog_state = tombstoned` (DOM-034); the design's "upstream deletion" flag is that tombstone. "Per-user key" (D3b) means a credential for the operator's own account, set by an administrator for the installation.
@@ -51,7 +51,7 @@ Phases: **P1** for TV, movies, discovery, the shared machinery and the A17 groun
 
 _Source: design/metadata-and-subtitles.md §A3._
 
-**MET-004** (MUST) There **MUST** be exactly one Assembler per media kind: TV, Movie, Music, Book, Adult, Comic. An Assembler **MUST** expose `Assemble(root) → (Doc, Provenance, error)` and `Search(query) → []Candidate`. Search results **MUST** be merged across sources and de-duplicated by external id. _Source: design/metadata-and-subtitles.md §A3._
+**MET-004** (MUST) There **MUST** be exactly one Assembler per media kind: TV, Movie, Music, Book, Comic. An Assembler **MUST** expose `Assemble(root) → (Doc, Provenance, error)` and `Search(query) → []Candidate`. Search results **MUST** be merged across sources and de-duplicated by external id. _Source: design/metadata-and-subtitles.md §A3._
 
 **MET-005** (MUST) Only the kind's structure authority **MAY** create, delete or renumber children in a Doc. An enrichment source **MUST** only fill the field groups the kind's precedence table allows it to fill. _Source: design/metadata-and-subtitles.md §A2, §A4._
 
@@ -61,7 +61,7 @@ _Source: design/metadata-and-subtitles.md §A3._
 
 **MET-008** (MUST) Every Doc **MUST** carry Provenance at field-group granularity. _Source: design/metadata-and-subtitles.md §A3._
 
-**MET-009** (MUST) Interactive search **MUST** accept id prefixes (`tvdb:`, `tmdb:`, `imdb:`, `mbid:`, `stash:`, `tpdb:`, `hardcover:`, `isbn:`, `asin:`, `cv:`) and source URLs, and resolve them to a direct lookup instead of a text search. _Source: design/metadata-and-subtitles.md §1.1 M12._
+**MET-009** (MUST) Interactive search **MUST** accept id prefixes (`tvdb:`, `tmdb:`, `imdb:`, `mbid:`, `hardcover:`, `isbn:`, `asin:`, `cv:`) and source URLs, and resolve them to a direct lookup instead of a text search. _Source: design/metadata-and-subtitles.md §1.1 M12._
 
 **MET-010** (MUST) A hosted cache, if added later, **MUST** be one more `Source` implementation behind the same interfaces. v1 **MUST NOT** depend on any hosted service run by the project. _Source: D3c._
 
@@ -71,11 +71,10 @@ _Source: design/metadata-and-subtitles.md §A3._
 
 | Kind | Phase | Structure authority | Enrichment | Discovery / search | Change feed |
 |---|---|---|---|---|---|
-| TV | P1 | **TVDB v4** (series, seasons, episodes in default order, absolute order, aliases, translations) | TMDb (images, rating, certification, cross-ids); TheXEM (scene numbering, scene names); scene-mapping dataset; anime-id dataset | TVDB search; TMDb discovery for requests (MET-100) | TVDB `/updates?since=`; TMDb `/tv/changes` for enrichment |
-| Movie | P1 | **TMDb** | TMDb translations, collections, credits, IMDb id | TMDb | TMDb `/movie/changes` |
+| TV | P1 | **TVDB v4** (series, seasons, episodes in default order, absolute order, aliases, translations) | TMDb (images, rating, certification, cross-ids); TheXEM and anime-id data after P1 (D38) | TVDB search; TMDb discovery for requests (MET-100) | TVDB `/updates?since=`; TMDb `/tv/changes` for enrichment |
+| Movie | P1 | **TMDb** | TMDb translations, credits and IMDb id; collections after P1 (D41) | TMDb | TMDb `/movie/changes` |
 | Music | P2 | **MusicBrainz** (artist, release group, release, medium, track, recording) | Cover Art Archive (covers); AcoustID (fingerprint → recording ids, import only) | MusicBrainz | none (age-based) |
 | Book | P3 | **Hardcover** | OpenLibrary (ISBN lookup, missing editions, keyless fallback); Audnexus/AudiobookDB (audiobook fields) | Hardcover, then OpenLibrary | Hardcover `updated_at` (to verify, MET-070) |
-| Adult | P3 | **StashDB** (scenes, performers, studios) | ThePornDB; TMDb (full-length movies) | StashDB, ThePornDB | StashDB `updated_at` (to verify) |
 | Comic | P3 | **ComicVine** | Metron (optional) | ComicVine | ComicVine `date_last_updated` (to verify) |
 
 _Source: D3, D3a, D3d; design/metadata-and-subtitles.md §A2._
@@ -106,50 +105,54 @@ and [public-domain notice](https://data.iana.org/time-zones/tzdb-2026f/LICENSE).
 
 **MET-018** (MUST) The project **MUST** apply for TVDB's free/OSS licensed tier before phase 1 ships. If the application is refused, TV **MUST** fall back to **TMDb as the TV structure authority** with an **episode-order mapping layer** that produces TVDB-equivalent season, episode and absolute numbering wherever TheXEM, the scene-mapping dataset or anime numbering need it (sources: TMDb episode groups, TMDb `external_ids.tvdb_id`, XEM's TVDB origin). In that mode, TVDB with a user PIN **MAY** remain an optional structure authority per installation. The mapping layer **MUST** write its numbers into the canonical `EpisodeInfo` fields, and the TMDb episode `air_date` into `EpisodeInfo.air_date`. Naming reads only those fields (`06-import.md` IMP-096, IMP-098), so it does not depend on which source is the structure authority. The design of the mapping layer is an open item. [OPN-131] _Source: D20; open-issues B9; verification/metadata-services.md F2._
 
-**MET-019** (MUST) Episode numbers for parsing and search **MUST** be used in this order: XEM scene numbering if present, else TVDB numbering. Anime series **MUST** also use absolute numbers, scene absolute first. This is Sonarr's `ParsingService` behaviour, kept as-is. Scene numbering **MUST NOT** be used for naming: file names use the canonical default-order numbering (`06-import.md` IMP-096). _Source: design/metadata-and-subtitles.md §A12._
+_Status (2026-12-27):_ the project received a TVDB key on 2026-12-21, so TVDB stays the TV structure authority and the mapping layer is not needed (D20, OPN-131).
+
+**MET-019** (MUST) [P1, D38] Parsing, search and naming **MUST** use TVDB numbering for standard and daily series, with daily releases matched by air date. Scene and anime numbering follow after P1, starting with a TheXEM reliability check. Naming continues to use canonical numbers (IMP-096).
 
 **MET-020** (MUST) Only TVDB's default (aired) order is supported in v1. Per-title alternate TVDB orderings (DVD, absolute, alternate) come after v1. [OPN-044] _Source: open-issues Group C (Library); design/library.md Q7._
 
-**MET-021** (MUST) The series type `anime` **MUST** be suggested, never set silently, when TVDB genres include Anime, or when the original language is ja, zh or ko and a genre is Animation. The user confirms it at add time. The series type `daily` **MUST** come from the daily-series list (MET-030) or the daily heuristic (MET-031). The user's choice is stored on the Title and is never overwritten by refresh. _Source: design/metadata-and-subtitles.md §A12; design/library.md §3.9._
+**MET-021** (MUST) The user's series type **MUST** be stored on the Title and preserved across refresh. The anime suggestion based on TVDB genres or language and Animation genre is after P1 (D38).
 
 ### TheXEM
 
-**MET-022** (MUST) The system **MUST** call TheXEM (`https://thexem.info/map/`) directly, with `origin=tvdb`:
+**MET-022** (MUST) [After P1, D38] The system **MUST** call TheXEM (`https://thexem.info/map/`) directly, with `origin=tvdb`:
 - `havemap?origin=tvdb` once a day, to learn which series have maps;
 - `all?id=<tvdb>&origin=tvdb` on add and on each refresh of a mapped series;
 - `allNames?origin=tvdb&seasonNumbers=1` once a day, for scene names.
 
 _Source: design/metadata-and-subtitles.md §A12; verification/metadata-services.md C18, E14._
 
-**MET-023** (MUST) XEM scene season, episode and absolute numbers **MUST** be stored per episode (`EpisodeInfo.scene_*`, `02-domain-model.md`). Episodes that XEM has not mapped yet **MUST** get extrapolated scene numbers flagged `unverified_scene = true`, following Sonarr's `XemService` extrapolation. Series without a map **MUST** fall back to TVDB numbering. _Source: design/metadata-and-subtitles.md M2._
+**MET-023** (MUST) [After P1, D38] XEM scene season, episode and absolute numbers **MUST** be stored per episode (`EpisodeInfo.scene_*`, `02-domain-model.md`). Episodes that XEM has not mapped yet **MUST** get extrapolated scene numbers flagged `unverified_scene = true`, following Sonarr's `XemService` extrapolation. Series without a map **MUST** fall back to TVDB numbering. _Source: design/metadata-and-subtitles.md M2._
 
-**MET-024** (MUST) XEM scene names **MUST** be projected into `AltTitle(source=xem)` with their season scope. _Source: design/library.md §3.2 (AltTitle)._
+**MET-024** (MUST) [After P1, D38] XEM scene names **MUST** be projected into `AltTitle(source=xem)` with their season scope. _Source: design/library.md §3.2 (AltTitle)._
+
+_Status (2026-12-27):_ TheXEM is not used by the running application yet. The client (`internal/metadata/xem`) and `ApplyXEMMappings` (`internal/store/tv_scene.go`), which writes scene numbers, are tested, but no job or handler calls them. No `havemap` or `allNames` refresh is scheduled, so searches and parsing use TVDB numbering.
 
 ### Mapping datasets (scene mappings, daily series, anime ids)
 
-**MET-025** (MUST) Scene-name mappings **MUST** come from a **community dataset in its own git repository** (`scene-mappings`): JSON records in the shape of Sonarr's `SceneMapping` (`tvdb_id`, `title`, `parse_term`, `search_term`, `season`, `scene_season`, `filter_regex`, `search_mode`), plus a `daily` list of TVDB ids. _Source: D3c; design/metadata-and-subtitles.md §A12._
+**MET-025** (MUST NOT) The P1 TV workflow **MUST NOT** depend on a separate scene mapping repository (D33, D38).
 
 **MET-026** (MUST NOT) The system **MUST NOT** scrape, proxy or copy data from `services.sonarr.tv`. _Source: design/metadata-and-subtitles.md §6.1 item 4._
 
-**MET-027** (MUST) Anime ids (AniDB, MyAnimeList, AniList, TMDb) **MUST** come from the Fribb `anime-lists` and Anime-Lists `anime-list.xml` datasets, loaded into `anime_id_map`. No AniDB HTTP API client is built. _Source: design/metadata-and-subtitles.md §A12._
+**MET-027** (MUST) [After P1, D38] Anime ids (AniDB, MyAnimeList, AniList, TMDb) **MUST** come from the Fribb `anime-lists` and Anime-Lists `anime-list.xml` datasets, loaded into `anime_id_map`. No AniDB HTTP API client is built. _Source: design/metadata-and-subtitles.md §A12._
 
-**MET-028** (MUST) Every mapping dataset **MUST** be **downloaded at runtime**, pinned by git commit, verified by sha256, and stored in the database (A2), never embedded in the binary or shipped in release artefacts. The default refresh interval **MUST** be 6 h. _Source: D5b reasoning; A2; design/metadata-and-subtitles.md §A12._
+**MET-028** (MUST) [After P1, D38] Every mapping dataset **MUST** be **downloaded at runtime**, pinned by git commit, verified by sha256, and stored in the database (A2), never embedded in the binary or shipped in release artefacts. The default refresh interval **MUST** be 6 h. _Source: D5b reasoning; A2; design/metadata-and-subtitles.md §A12._
 
 **MET-029** (MUST) The mapping datasets (scene mappings, anime id lists) **MUST** be in scope of the D5b legal review before the first public release, including the fact that they end up in users' databases and backups. _Source: D20 (legal review scope); open-issues B12; A2._
 
-**MET-030** (MUST) Scene mappings **MUST** be projected into `AltTitle(source=scene_mapping)` with `usage` from `search_mode` and `season_scope` from `season`. The daily list **MUST** set the suggested `series_type=daily`. _Source: design/library.md §3.2._
+**MET-030** (MUST) [After P1 for scene mappings, D38] Scene mappings **MUST** be projected into `AltTitle(source=scene_mapping)` with `usage` from `search_mode` and `season_scope` from `season`. The daily list **MUST** set the suggested `series_type=daily`. _Source: design/library.md §3.2._
 
-**MET-031** (SHOULD) Until the community dataset covers a series, the system **SHOULD** derive seed entries from XEM `allNames`, TVDB aliases, and a daily-type heuristic (TVDB seasons numbered by year with more than 100 episodes). Seeded entries **MUST** be marked with their origin. _Source: design/metadata-and-subtitles.md §A12._
+**MET-031** (SHOULD) [After P1 for scene mappings, D38] Where a configured dataset has no entry for a series, the system **SHOULD** derive seed entries from XEM `allNames`, TVDB aliases, and a daily-type heuristic (TVDB seasons numbered by year with more than 100 episodes). Seeded entries **MUST** be marked with their origin. _Source: design/metadata-and-subtitles.md §A12._
 
-**MET-032** (MUST) Users **MUST** be able to add local mappings, layered above the dataset. The UI **SHOULD** offer a one-click upstream contribution (a pull-request link), mirroring D9a's authoring model. _Source: design/metadata-and-subtitles.md §A12._
+**MET-032** (MUST) [After P1, D38] Users **MUST** be able to add local mappings, layered above the dataset. The UI **SHOULD** offer a one-click upstream contribution (a pull-request link), mirroring D9a's authoring model. _Source: design/metadata-and-subtitles.md §A12._
 
-**MET-033** (MUST) A health issue **MUST** be raised when any mapping dataset is more than 7 days old. _Source: design/metadata-and-subtitles.md §A17._
+**MET-033** (MUST) [After P1, D38] A health issue **MUST** be raised when any mapping dataset is more than 7 days old. _Source: design/metadata-and-subtitles.md §A17._
 
-_Status (2026-12-26):_ MET-025, MET-027, MET-028, MET-030, MET-032 and MET-033 are implemented in `internal/metadata/mappings` and `internal/app/mapping_datasets.go`; tested with fixture GitHub servers and synthetic records on SQLite and PostgreSQL, never against the live repositories. Each dataset is one file of a GitHub repository (`MappingDataset` row): the job resolves the followed ref (or the administrator's pinned commit) through the GitHub API, reads the file's Git blob ID from that commit's tree, downloads the file from `raw.githubusercontent.com` at the commit, checks it against the blob ID and an optional pinned sha256, records its sha256 and stores the records in `scene_mappings` or `anime_id_maps`. It reuses the ref and tree resolution of the Cardigann definition feeds. An unchanged blob only advances `fetched_at`. The hourly system schedule `system:mapping_datasets_follow` queues datasets whose interval (default 6 h) has passed and reprojects scene mappings. Defaults: Fribb `anime-lists` `anime-list-full.json` and Anime-Lists `anime-lists` `anime-list.xml`, both following `master`. The community `scene-mappings` repository does not exist yet, so the scene dataset has no default repository and stays idle until an administrator sets one (`PATCH /api/v1/settings/mapping-datasets/scene_mappings`). Its file is `{"mappings": [SceneMapping records], "daily": [tvdb ids]}`. Projection (MET-030): each mapping becomes `AltTitle(source=scene_mapping, season_scope=season)` with `usage=parse` for `search_mode=title` and `all` otherwise, plus a `usage=search` row for a distinct `search_term`. Projected rows carry `scene_mapping_id` and are reconciled by diff. The daily list sets `SeriesInfo.suggested_series_type=daily` with origin `daily_list`, and withdraws it when the series leaves the list. Local mappings (`/api/v1/settings/scene-mappings`, MET-032) win over dataset rows with the same parse term and season; the response carries a GitHub editor link and the record as JSON for the upstream contribution (the SHOULD). TV episode and season search add projected search titles as extra title queries, and evaluation matches releases by projected parse titles (approved aliases). `mapping_dataset_stale` (more than 7 days since the records were last confirmed) and `mapping_dataset_failing` are raised per enabled dataset. `GET /api/v1/settings/anime-ids` lists the AniDB, MAL, AniList and TMDb ids of a TVDB series. Gaps: `AnimeIDMap` is not yet projected into `ExternalID`; the parse-term index is not yet consulted by the import identifier (IMP-020) or a LibraryIndex (EVL-018), which do not exist yet; the seeds of MET-031 other than the daily heuristic (XEM `allNames`, TVDB aliases) are not derived; `filter_regex` and `scene_season` are stored but not used. MET-029 stays open: the datasets are in scope of the RDM-020 legal review (item 4) and remain network-only. MET-026 holds: no code contacts `services.sonarr.tv`.
+_Status (2026-12-27):_ Support for optional mapping datasets (MET-027, MET-028, MET-030, MET-032 and MET-033) is implemented in `internal/metadata/mappings` and `internal/app/mapping_datasets.go`; tested with fixture GitHub servers and synthetic records on SQLite and PostgreSQL, never against the live repositories. Each dataset is one file of a GitHub repository (`MappingDataset` row): the job resolves the followed ref (or the administrator's pinned commit) through the GitHub API, reads the file's Git blob ID from that commit's tree, downloads the file from `raw.githubusercontent.com` at the commit, checks it against the blob ID and an optional pinned sha256, records its sha256 and stores the records in `scene_mappings` or `anime_id_maps`. It reuses the ref and tree resolution of the Cardigann definition feeds. An unchanged blob only advances `fetched_at`. The hourly system schedule `system:mapping_datasets_follow` queues datasets whose interval (default 6 h) has passed and reprojects scene mappings. Defaults: Fribb `anime-lists` `anime-list-full.json` and Anime-Lists `anime-lists` `anime-list.xml`, both following `master`. The optional scene dataset has no default repository and stays idle until an administrator sets one (`PATCH /api/v1/settings/mapping-datasets/scene_mappings`). Its file is `{"mappings": [SceneMapping records], "daily": [tvdb ids]}`. Projection (MET-030): each mapping becomes `AltTitle(source=scene_mapping, season_scope=season)` with `usage=parse` for `search_mode=title` and `all` otherwise, plus a `usage=search` row for a distinct `search_term`. Projected rows carry `scene_mapping_id` and are reconciled by diff. The daily list sets `SeriesInfo.suggested_series_type=daily` with origin `daily_list`, and withdraws it when the series leaves the list. Local mappings (`/api/v1/settings/scene-mappings`, MET-032) win over dataset rows with the same parse term and season; the response carries a GitHub editor link and the record as JSON for the upstream contribution (the SHOULD). TV episode and season search add projected search titles as extra title queries, and evaluation matches releases by projected parse titles (approved aliases). `mapping_dataset_stale` (more than 7 days since the records were last confirmed) and `mapping_dataset_failing` are raised per enabled dataset. `GET /api/v1/settings/anime-ids` lists the AniDB, MAL, AniList and TMDb ids of a TVDB series. The series refresh copies AniDB, MAL and AniList ids from `anime_id_maps` to `ExternalID` (MET-027). No separate scene-mapping repository is planned for P1 (D33). Gaps: the parse-term index is not yet consulted by the import identifier (IMP-020) or a LibraryIndex (EVL-018), which do not exist yet; the seeds of MET-031 other than the daily heuristic (XEM `allNames`, TVDB aliases) are not derived; `filter_regex` and `scene_season` are stored but not used. MET-029 stays open: the datasets are in scope of the RDM-020 legal review (item 4) and remain network-only. MET-026 holds: no code contacts `services.sonarr.tv`.
 
 ### Movies
 
-**MET-034** (MUST) TMDb **MUST** supply all movie structure and descriptive data. A movie collection **MUST** be a separate `Collection` Doc. _Source: D3; design/metadata-and-subtitles.md §A4._
+**MET-034** (MUST) TMDb **MUST** supply all movie structure and descriptive data. After P1 (D41), a movie collection **MUST** be a separate `Collection` Doc. _Source: D3; design/metadata-and-subtitles.md §A4._
 
 ### Music (P2)
 
@@ -183,13 +186,13 @@ _Status (2026-12-26):_ MET-025, MET-027, MET-028, MET-030, MET-032 and MET-033 a
 
 **MET-048** (MUST) Hardcover's clause that commercial products may not use user-owned data **MUST** be in scope of the D5b legal review. _Source: D20; open-issues B12._
 
-### Adult (P3)
+### Withdrawn requirements
 
-**MET-049** (MUST) StashDB **MUST** be the structure authority for scenes, performers and studios. ThePornDB and TMDb ids **MUST** be linked from the cross-references StashDB carries, or by the user. Full-length movies come from TMDb or ThePornDB. _Source: D10; design/metadata-and-subtitles.md §A4, §A14._
+**MET-049** Withdrawn (D34).
 
-**MET-050** (MUST) Product codes **MUST** be stored as non-unique alternate identifiers (the `ProductCode` table with its non-unique index, `02-domain-model.md` DOM-031), not in the unique ExternalID map. _Source: A14; D10._
+**MET-050** Withdrawn (D34).
 
-**MET-051** (MUST) Without StashDB or ThePornDB keys, the adult kind **MUST** remain usable for manually added TMDb movies, and the UI **MUST** explain how to obtain each key (including StashDB's rotating invite code). _Source: D10; verification/metadata-services.md E11, F6._
+**MET-051** Withdrawn (D34).
 
 ### Comics (P3)
 
@@ -204,7 +207,7 @@ _Status (2026-12-26):_ MET-025, MET-027, MET-028, MET-030, MET-032 and MET-033 a
 **MET-055** (MUST) For each (provider, namespace) at most one ExternalID per node **MUST** be `active` (DOM-028). A superseded id **MUST** be kept as `merged`, with `merged_into_value` set, on the surviving node, so that history rows, tags written into files and indexer results that carry it still resolve. _Source: design/library.md §3.2, O17._
 
 **MET-056** (MUST) Merges **MUST** be detected deterministically:
-- for sources with `Redirects = true` (MusicBrainz, StashDB), a lookup of id X that returns an entity with id Y ≠ X is a merge X → Y;
+- for sources with `Redirects = true` (MusicBrainz), a lookup of id X that returns an entity with id Y ≠ X is a merge X → Y;
 - for TVDB, a series fetch that returns a different series id is a merge;
 - when an authority's child list no longer contains child X, the engine **MUST** look X up directly before concluding anything: a redirect is a merge, `ErrNotFound` is a deletion.
 
@@ -222,6 +225,8 @@ The engine **MUST NOT** infer merges from titles. _Source: design/metadata-and-s
 
 **MET-062** (MUST) Re-linking a tombstoned node to another id **MUST** behave as a merge from the old id to the chosen id (MET-057/058). _Source: design/metadata-and-subtitles.md §A6._
 
+_Status (2026-12-27):_ MET-056–MET-062 are not implemented. The change feed's merge target only marks the local series due for refresh; nothing re-keys, folds or tombstones a node.
+
 ### Document cache and source terms
 
 **MET-063** (MUST) Normalised per-source documents **MUST** be stored in `metadata_doc` with `fetched_at`, `hard_expires_at = fetched_at + SourceInfo.Cache.HardMaxAge`, a content hash, and `etag`/`last_modified` where the source provides them. Raw HTTP bodies **MUST NOT** be stored. _Source: design/metadata-and-subtitles.md §A5._
@@ -235,7 +240,6 @@ The engine **MUST NOT** infer merges from titles. _Source: design/metadata-and-s
 | MusicBrainz, Cover Art Archive | none (CC0 core data) | 30 d artist, 60 d release group |
 | AcoustID | not cached | — |
 | Hardcover, OpenLibrary, Audnexus/AudiobookDB | none found | 30 d |
-| StashDB, ThePornDB | none found | change feed, else 30 d |
 | ComicVine, Metron | none (ComicVine forbids redistributing altered data; a local cache is allowed) | 24 h volume, 30 d issues |
 | TheXEM | unknown | `havemap` daily; per series on refresh |
 | TMDb discovery pages | not persisted | 15 min lists, 6 h detail pages, per-node LRU |
@@ -254,7 +258,7 @@ _Source: design/metadata-and-subtitles.md §A7; verification/metadata-services.m
 
 ### Refresh
 
-**MET-070** (MUST) Refresh **MUST** be change-driven with adaptive age ceilings. For every source with a `ChangeFeed` and an active credential, the planner **MUST** poll `Changes(kind, cursor − 1 h)`, join the ids against current ExternalIDs, mark matching refresh roots due now with priority `change`, and advance the cursor. Where a feed is unavailable, the kind **MUST** fall back to its age-based policy. The change-feed semantics for TVDB `/updates`, the TMDb 14-day `/changes` window, MusicBrainz redirects, StashDB, ComicVine and Hardcover **MUST** be confirmed by a non-blocking spike. [OPN-053] _Source: design/metadata-and-subtitles.md §A8, §6.2 item 8; open-issues Group C._
+**MET-070** (MUST) Refresh **MUST** be change-driven with adaptive age ceilings. For every source with a `ChangeFeed` and an active credential, the planner **MUST** poll `Changes(kind, cursor − 1 h)`, join the ids against current ExternalIDs, mark matching refresh roots due now with priority `change`, and advance the cursor. Where a feed is unavailable, the kind **MUST** fall back to its age-based policy. The change-feed semantics for TVDB `/updates`, the TMDb 14-day `/changes` window, MusicBrainz redirects, ComicVine and Hardcover **MUST** be confirmed by a non-blocking spike. [OPN-053] _Source: design/metadata-and-subtitles.md §A8, §6.2 item 8; open-issues Group C._
 
 **MET-071** (MUST) If the TMDb cursor is older than 14 days, the planner **MUST NOT** page `/changes`. It **MUST** instead mark every TMDb-dependent root due, spread evenly over the next 24 h. _Source: design/metadata-and-subtitles.md §A8._
 
@@ -269,9 +273,8 @@ _Source: design/metadata-and-subtitles.md §A7; verification/metadata-services.m
 | `music_release_group` | only if monitored or needed for identification; 60 d, or 7 d if released less than 30 d ago |
 | `book_author` | 30 d; 2 d if continuing with a book less than 30 d old; 12 h floor |
 | `comic_volume` | 24 h; issues only when `count_of_issues` changes or after 30 d |
-| `adult_followed` | change feed; else 7 d for followed performers and studios, 30 d otherwise |
 
-Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design/metadata-and-subtitles.md §A8 (derived from Sonarr, Radarr, Lidarr, Bookshelf, Kapowarr, Whisparr v3)._
+Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design/metadata-and-subtitles.md §A8 (derived from Sonarr, Radarr, Lidarr, Bookshelf, Kapowarr)._
 
 **MET-073** (MUST) `next_due_at` **MUST** be computed from the policy with ±10 % jitter, and capped at `terms_deadline − 7 d`. _Source: design/metadata-and-subtitles.md §A8._
 
@@ -283,7 +286,7 @@ Every policy **MUST** be capped by the terms deadline (MET-065). _Source: design
 
 **MET-077** (MUST) Refresh **MUST** also be triggered by: Title creation (stub → complete), Follow creation, fulfilment of an Intent with an unknown reference, and manual refresh. Manual refresh uses the `interactive` lane. _Source: design/library.md §3.9._
 
-_Status (2026-12-26):_ MET-070–MET-076 are implemented for TV series roots (TVDB), and MET-077 for series creation and manual refresh. The code is in `internal/metadata/refresh` and `internal/app/metadata_refresh.go`; see `internal/metadata/CONFORMANCE.md` "Refresh planner". Tests use fixture feeds and providers on SQLite and PostgreSQL; nothing has run against the live TVDB or TMDb feeds. Movie roots (`movie` policy) have their interval function but no worker: movies have no TMDb metadata refresh path yet. The music, book, comic and adult policies wait for their phases. Follow creation and Intent fulfilment triggers wait for those features.
+_Status (2026-12-27):_ MET-070–MET-076 are implemented for TV series roots (TVDB), and MET-077 for series creation and manual refresh. The code is in `internal/metadata/refresh` and `internal/app/metadata_refresh.go`; see `internal/metadata/CONFORMANCE.md` "Refresh planner". Tests use fixture feeds and providers on SQLite and PostgreSQL; nothing has run against the live TVDB or TMDb feeds. Movie refresh is P1 (D41), decided, not built yet. Movie roots (`movie` policy) have their interval function but no worker: movies have no TMDb metadata refresh path yet. The music, book and comic policies wait for their phases. Because movies have no refresh path, the TMDb movie change feed is not polled. Follow creation and Intent fulfilment triggers wait for those features. The planner ticks every minute and polls each feed at most every 15 minutes, not every 5 minutes as in MET-104. The P1 part of the change-feed spike is closed (OPN-053).
 
 ### Rate limiting and lanes
 
@@ -307,13 +310,13 @@ _Status (2026-12-26):_ MET-083 is implemented for TVDB and TMDb on the shared ra
 
 **MET-085** (MUST) Credential resolution per source **MUST** be: user credential, then project credential, then none (the source is disabled or degraded). _Source: D3b; design/metadata-and-subtitles.md §A10._
 
-**MET-086** (MUST) Project keys (TVDB, TMDb, AcoustID, the Hardcover OAuth client id, and the subtitle-provider application keys of `09-subtitles.md`) **MUST** be registered by the project, injected at build time into a `projectkeys` package, clearly attributed, and shown in settings as "project key (override)". Every project key **MUST** be user-overridable. _Source: D3b; D16; design/metadata-and-subtitles.md §A10, §6.1 item 2._
+**MET-086** (MUST) Project keys (TVDB, TMDb, AcoustID, the Hardcover OAuth client id, and the subtitle-provider application keys of `09-subtitles.md`) **MUST** be registered by the project, injected at build time into a `projectkeys` package, clearly attributed, and shown in settings as "project key (override)". Every project key **MUST** be user-overridable. Only official release builds receive TMDb and TVDB project keys (D42). _Source: D3b; D16; design/metadata-and-subtitles.md §A10, §6.1 item 2._
 
-**MET-087** (MUST NOT) The binary **MUST NOT** contain keys copied from other applications (Seerr's TMDb, TVDB and Algolia keys; Radarr's and Whisparr v3's TMDb bearer; Lidarr's AcoustID, Last.fm and Headphones keys; Bazarr's OpenSubtitles key and GA4 secret). _Source: D3b; verification/metadata-services.md F9._
+**MET-087** (MUST NOT) The binary **MUST NOT** contain keys copied from other applications (Seerr's TMDb, TVDB and Algolia keys; Radarr's TMDb bearer; Lidarr's AcoustID, Last.fm and Headphones keys; Bazarr's OpenSubtitles key and GA4 secret). _Source: D3b; verification/metadata-services.md F9._
 
 **MET-088** (MUST) Keys **MUST** be held by the host. WASM plug-ins **MUST NOT** contain keys; a plug-in receives the credentials it declared from the host at configure time (`09-subtitles.md`, `12-platform.md`). _Source: D3b extension; design/metadata-and-subtitles.md §6.1 item 2._
 
-**MET-089** (MUST) StashDB, ThePornDB, ComicVine and Metron **MUST** take user keys only. Keys are installation-scoped and set by an administrator (`10-identity-and-access.md` roles), not per request user. _Source: D3b; design/metadata-and-subtitles.md §A10._
+**MET-089** (MUST) ComicVine and Metron **MUST** take user keys only. Keys are installation-scoped and set by an administrator (`10-identity-and-access.md` roles), not per request user. _Source: D3b; design/metadata-and-subtitles.md §A10._
 
 **MET-106** (MUST) An administrator **MUST** be able to test a source's resolved credential on demand (`POST /api/v1/metadata/credentials/{source}/test`, permission `credential:update`). The result is `ok`, `rejected`, `unreachable` or `not_configured`. `ok` and `rejected` **MUST** be stored on the credential row as `status` (`valid`, `invalid`) with `last_validated_at`; `unreachable` stores nothing. Changing a key or PIN **MUST** reset the stored result. The check is audited as `metadata_credential.tested` without values; key and PIN changes are audited as `metadata_credential.updated` and `metadata_credential.deleted`. The events `metadata_credential.changed` and `metadata.credential_tested` notify connected clients. A rejected key raises health issue `metadata.source_degraded` (MET-098), which a later successful test or a key change resolves. _Source: PR #60._
 
@@ -327,7 +330,7 @@ _Status (2026-12-26):_ MET-083 is implemented for TVDB and TMDb on the shared ra
 
 **MET-093** (MUST) `SourceInfo` **MUST** include `Attribution{Name, URL, LogoAsset, Notice, Placement}`. _Source: design/metadata-and-subtitles.md §A11._
 
-**MET-094** (MUST) The UI **MUST** have an "About data sources" page showing the TMDb logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB", plus attribution links for TVDB, MusicBrainz, ComicVine (link-back), StashDB and ThePornDB, and TVMaze if it is ever used. _Source: verification/metadata-services.md E1–E3, E12, F3._
+**MET-094** (MUST) The UI **MUST** have an "About data sources" page showing the TMDb logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB", plus attribution links for TVDB, MusicBrainz, ComicVine (link-back), and TVMaze if it is ever used. _Source: verification/metadata-services.md E1–E3, E12, F3._
 
 **MET-095** (MUST) Item pages **MUST** show a provenance footer naming the sources of their data (for example "Episode data: TheTVDB · Images: TMDB"). _Source: design/metadata-and-subtitles.md §A11._
 
@@ -345,9 +348,11 @@ _Status (2026-12-26):_ MET-083 is implemented for TVDB and TMDb on the shared ra
 
 ### Discovery for requests
 
-**MET-100** (MUST) In phase 1, TMDb **MUST** implement `Discoverer`: trending, popular, upcoming, `/discover/{movie,tv}` with filters, recommendations and similar titles, person and collection pages, and keyword, company and network lookups. This is A17 phase-1 groundwork. _Source: A17; design/metadata-and-subtitles.md §A15, M11._
+**MET-100** (MUST) In phase 1, TMDb **MUST** implement `Discoverer`: trending, popular, upcoming, `/discover/{movie,tv}` with filters, recommendations and similar titles, person pages and, after P1 (D41), collection pages, and keyword, company and network lookups. This is A17 phase-1 groundwork. _Source: A17; design/metadata-and-subtitles.md §A15, M11._
 
-**MET-101** (MUST) Discovery results **MUST** be cached per node in memory (15 min for lists, 6 h for detail pages) and **MUST NOT** be persisted. _Source: design/metadata-and-subtitles.md §A15._
+_Status (2026-12-29):_ The TMDb safeguard is built in `internal/metadata/tmdb/discover.go` and its test.
+
+**MET-101** (MUST) Discovery results **MUST** be cached per node in memory (15 min for lists, 6 h for detail pages) and **MUST NOT** be persisted. The TMDb adult-result filter (`include_adult=false`) **MUST** remain enabled (D34). _Source: design/metadata-and-subtitles.md §A15._
 
 **MET-102** (MUST) Discovery results **MUST** carry TMDb ids, and library status per slot **MUST** be computed by joining them against ExternalID (provider `tmdb`), as defined by the availability query in `02-domain-model.md`. There **MUST NOT** be availability scanners. Library status **MUST** be returned only to principals whose `library:read` for the media kind covers every library group; every other principal **MUST** receive the same answer with status withheld (`libraryStatus: withheld`), so discovery never reveals catalog contents outside their scope (IAM-064). Scoped principals use the request-target operations instead (user decision, 2026-12-26). _Source: design/metadata-and-subtitles.md §A15; design/library.md §3.8._
 
@@ -375,13 +380,13 @@ _Source: A1, A2, A3; D20 (D14 amended); design/metadata-and-subtitles.md §A16._
 
 ## Data model
 
-Shared entities (Entity, Item, EpisodeInfo, SceneInfo, ExternalID, AltTitle, ProductCode, Title) are owned by `02-domain-model.md`. The owner of the credential store for source credentials is an open item [OPN-201]. This file defines only the metadata-owned tables.
+Shared entities (Entity, Item, EpisodeInfo, ExternalID, AltTitle, Title) are owned by `02-domain-model.md`. The owner of the credential store for source credentials is an open item [OPN-201]. This file defines only the metadata-owned tables.
 
 ```go
 // Persistent cache of normalised per-source documents (MET-063).
 MetadataDoc {
   source        enum(tvdb, tmdb, thexem, musicbrainz, caa, hardcover, openlibrary, audnexus,
-                     stashdb, tpdb, comicvine, metron)
+                     comicvine, metron)
   kind          enum(series, episode, movie, collection, person, artist, release_group, release,
                      recording, work, edition, author, scene, performer, studio, volume, issue)
   source_id     string
@@ -401,7 +406,7 @@ MetadataRefresh {
   root_source, root_kind, root_id string
   edges: exactly one of entity -> Entity | item -> Item
   policy        enum(tv_continuing, tv_ended, movie, music_artist, music_release_group,
-                     book_author, comic_volume, adult_followed)
+                     book_author, comic_volume)
   priority      enum(interactive, change, due, background)
   next_due_at, terms_deadline time?
   last_success_at, last_attempt_at time?
@@ -508,8 +513,8 @@ Projections into shared entities: `XemEpisode` → `EpisodeInfo.scene_*` and `un
 
 | Excluded | Reason |
 |---|---|
-| Hosted metadata proxies (SkyHook, RadarrAPI, LidarrAPI, Whisparr API, bookinfo.pro) and any project-run cache in v1 | D3c |
-| `services.sonarr.tv` scene mappings and daily list | No licence; replaced by the community dataset (MET-025, MET-026) |
+| Hosted metadata proxies (SkyHook, RadarrAPI, LidarrAPI, bookinfo.pro) and any project-run cache in v1 | D3c |
+| `services.sonarr.tv` scene mappings and daily list | No licence; excluded by MET-025 and MET-026 |
 | IMDb and Rotten Tomatoes ratings | No legitimate direct source; open item (MET-097) |
 | Full-tree refetch on every refresh | Replaced by change feeds, lazy release-group detail and hash compare (D19) |
 | A general any-field merge engine | Would make structure authority unenforceable (MET-006) |
@@ -530,7 +535,6 @@ Projections into shared entities: `XemEpisode` → `EpisodeInfo.scene_*` and `un
 | Radarr | TMDb as movie authority; `changed?since` delta refresh; 180 d ceiling; deleted-upstream status | Direct TMDb instead of `api.radarr.video`; no hard-coded bearer |
 | Lidarr | Album = release group; one selected release; recordings as track identity; metadata profiles; MBID merge handling (`Old*Ids`) | Direct MusicBrainz with lazy release detail; metadata profiles also filter fetches; one ExternalID table instead of per-table `Old*Ids` |
 | Bookshelf | Per-provider id map (fixes the Goodreads/Hardcover split) | Hardcover via OAuth device grant, OpenLibrary fallback, Audnexus/AudiobookDB |
-| Whisparr v3 | Multi-provider ids; StashDB authority; performer merges | Direct StashDB/ThePornDB/TMDb with user keys; product codes restored as non-unique ids (D10) |
 | Kapowarr | ComicVine per-user key; batched volume fetch; issue refresh only on count change | Shared DB-backed budget across nodes; optional Metron |
 | Seerr | TMDb discovery endpoint set; TMDb → TVDB resolution for TV requests | Availability as an ExternalID join; per-node LRU; no borrowed IMDb/RT ratings |
 | Bazarr | Anime id datasets | One `anime_id_map` shared by all consumers |
