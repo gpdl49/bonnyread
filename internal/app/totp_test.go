@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 )
 
@@ -125,7 +126,7 @@ func TestBackupScheduleKeepsSlotAlignment(t *testing.T) {
 		7 * 24 * time.Hour: "0 0 * * 1", 24 * time.Hour: "0 0 * * *", 6 * time.Hour: "0 */6 * * *",
 		15 * time.Minute: "*/15 * * * *", 7 * time.Minute: "7m0s",
 	} {
-		if def := backupScheduleDef(every); def.Spec != want {
+		if def := backupservice.ScheduleDef(every); def.Spec != want {
 			t.Errorf("backup every %s: spec %q, want %q", every, def.Spec, want)
 		}
 	}

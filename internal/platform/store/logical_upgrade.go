@@ -7,7 +7,7 @@ import (
 	"os"
 	"slices"
 
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 

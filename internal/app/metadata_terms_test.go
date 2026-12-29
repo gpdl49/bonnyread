@@ -7,7 +7,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
-	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -27,7 +26,7 @@ func TestMetadataTermsCheckReportsPurges(t *testing.T) {
 	if err := db.PutMetadataDoc(ctx, input); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := housekeeping.TMDbTermsSweep(ctx, db, nil, now); err != nil {
+	if _, err := tmdb.TMDbTermsSweep(ctx, db, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	issues, err := check.Run(ctx)

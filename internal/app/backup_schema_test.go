@@ -9,7 +9,7 @@ import (
 	"time"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
 )
 
 // A logical export recorded at a newer or unrecognised catalog schema fails
@@ -38,7 +38,7 @@ func TestBackupImportRefusesNewerAndUnknownSchemas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		core.backups.uploadLimit = int64(len(payload))
+		core.backups.SetUploadLimit(int64(len(payload)))
 		id, err := core.QueueBackupImport(principal, bytes.NewReader(payload), int64(len(payload)), false)
 		if err != nil {
 			t.Fatal(err)

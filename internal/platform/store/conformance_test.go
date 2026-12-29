@@ -17,7 +17,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"

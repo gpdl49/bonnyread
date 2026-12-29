@@ -12,7 +12,7 @@ import (
 
 	"entgo.io/ent/dialect"
 
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 

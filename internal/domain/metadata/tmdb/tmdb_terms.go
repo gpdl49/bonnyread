@@ -1,15 +1,15 @@
-package housekeeping
+package tmdb
 
 import (
 	"context"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
-// TMDbTermsTask is the daily TMDb terms sweep (MET-066, MET-104).
-const TMDbTermsTask = "metadata.tmdb_terms"
+// TMDbTermsTaskName is the daily TMDb terms sweep (MET-066, MET-104).
+const TMDbTermsTaskName = "metadata.tmdb_terms"
 
 // CoverEvictor removes TMDb images from the media-cover cache. Nil means no
 // cover cache exists on this node, so there is nothing to evict.
@@ -24,8 +24,8 @@ type CoverEvictor interface {
 // due now; a later full refresh restores the purged fields. Library rows hold
 // no TMDb-derived copies yet (MET-069), so documents and cached images are the
 // whole scope.
-func TMDbTermsSweep(ctx context.Context, db *store.Store, covers CoverEvictor, now time.Time) (Result, error) {
-	purged, err := db.PurgeExpiredMetadataDocs(ctx, string(tmdb.SourceID), now, tmdb.PurgeDocument)
+func TMDbTermsSweep(ctx context.Context, db *store.Store, covers CoverEvictor, now time.Time) (housekeeping.Result, error) {
+	purged, err := db.PurgeExpiredMetadataDocs(ctx, string(SourceID), now, PurgeDocument)
 	if covers != nil {
 		for _, doc := range purged {
 			if len(doc.Images) == 0 {
@@ -36,5 +36,11 @@ func TMDbTermsSweep(ctx context.Context, db *store.Store, covers CoverEvictor, n
 			}
 		}
 	}
-	return Result{Deleted: len(purged)}, err
+	return housekeeping.Result{Deleted: len(purged)}, err
+}
+
+func TMDbTermsTask(db *store.Store, covers CoverEvictor, now func() time.Time) housekeeping.Task {
+	return housekeeping.Task{Name: TMDbTermsTaskName, Timeout: 10 * time.Minute, Run: func(ctx context.Context) (housekeeping.Result, error) {
+		return TMDbTermsSweep(ctx, db, covers, now())
+	}}
 }

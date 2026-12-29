@@ -11,7 +11,7 @@ import (
 func TestSensitiveEntFieldsHaveSanitisationRules(t *testing.T) {
 	// Ent does not carry Sensitive markers into the SQL migration descriptors.
 	// Check source annotations so a new sensitive column fails closed in review.
-	packages, err := parser.ParseDir(token.NewFileSet(), "../platform/store/schema", nil, 0)
+	packages, err := parser.ParseDir(token.NewFileSet(), "../store/schema", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

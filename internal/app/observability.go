@@ -9,7 +9,8 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
+	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
@@ -65,8 +66,10 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 	}
 	checks = append(checks, health.PlatformChecks(health.PlatformOptions{
 		DB: app.store.State.DB, Postgres: app.store.IsPostgres(), Download: app.downloadDir,
-		ListRoots: listRoots, Subscribed: app.store.ListenerSubscribed, ExternalBackup: app.externalBackupAcknowledged,
-		BackupKind: (backupArgs{}).Kind(), IntegrityFailed: app.integrity.Failed(),
+		ListRoots: listRoots, Subscribed: app.store.ListenerSubscribed, ExternalBackup: func(ctx context.Context) (bool, error) {
+			return backupservice.ExternalBackupAcknowledged(ctx, app.store)
+		},
+		BackupKind: (backupservice.Args{}).Kind(), IntegrityFailed: app.integrity.Failed(),
 	})...)
 	checks = append(checks, app.pluginHealthChecks()...)
 	if app.notifications != nil {
@@ -90,7 +93,7 @@ func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Du
 		if dir == "" {
 			dir = backup.BackupsDir(config.StateDir)
 		}
-		checks = append(checks, backupAgeCheck{health.BackupCheck{Dir: dir, MaxAge: config.BackupMaxAge}})
+		checks = append(checks, backupservice.AgeCheck{BackupCheck: health.BackupCheck{Dir: dir, MaxAge: config.BackupMaxAge}})
 	}
 	return checks
 }

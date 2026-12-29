@@ -1,40 +1,41 @@
-package app
+package service
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
-	"io/fs"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
-const backupPermission = "system:manage"
-
-type backupService struct {
+type Service struct {
 	mu          sync.Mutex
+	uploadLimit atomic.Int64
+	config      *Config
+	store       *store.Store
+	stateDir    func() string
+	checkWrite  func(context.Context, string) error
+}
+
+type Config struct {
 	directory   string
 	interval    time.Duration
 	passphrase  string
 	node        string
 	uploadLimit int64
+	version     string
 }
 
-func setupBackups(ctx context.Context, config Config) (*backupService, error) {
-	service := &backupService{
-		directory: config.BackupDir, interval: config.BackupInterval,
-		passphrase: config.BackupPassphrase, node: config.NodeID, uploadLimit: config.BackupUploadMaxBytes,
-	}
+// Prepare validates backup settings before the store applies migrations.
+func Prepare(ctx context.Context, stateDir, directory, passphrase, node, version string, interval time.Duration, uploadLimit int64, checkDirectory func(context.Context, string) error) (*Config, error) {
+	service := &Config{directory: directory, interval: interval, passphrase: passphrase, node: node, version: version, uploadLimit: uploadLimit}
 	if service.interval == 0 {
 		service.interval = backup.DefaultInterval
 	}
@@ -51,60 +52,46 @@ func setupBackups(ctx context.Context, config Config) (*backupService, error) {
 		service.node = "local"
 	}
 	if service.directory == "" {
-		service.directory = backup.BackupsDir(config.StateDir)
+		service.directory = backup.BackupsDir(stateDir)
 	}
 	directory, err := filepath.Abs(service.directory)
 	if err != nil {
 		return nil, err
 	}
 	service.directory = directory
-	var roots []string
-	for _, path := range config.AdoptionRoots {
-		if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
-			roots = append(roots, path)
-		}
-	}
-	adoption, err := libraryadoption.Open(ctx, roots, config.StateDir)
-	if err != nil {
+	if err := checkDirectory(ctx, directory); err != nil {
 		return nil, err
-	}
-	if err := adoption.CheckWrite(ctx, directory); err != nil {
-		return nil, fmt.Errorf("backup directory: %w", err)
 	}
 	return service, nil
 }
 
-func (service *backupService) storeOptions() store.BackupOptions {
+func New(config *Config, db *store.Store, stateDir func() string, checkWrite func(context.Context, string) error) *Service {
+	service := &Service{config: config, store: db, stateDir: stateDir, checkWrite: checkWrite}
+	service.uploadLimit.Store(config.uploadLimit)
+	return service
+}
+
+func (service *Config) StoreOptions() store.BackupOptions {
 	return store.BackupOptions{
-		Directory: service.directory, AppVersion: BuildVersion, Node: service.node, Passphrase: service.passphrase,
+		Directory: service.directory, AppVersion: service.version, Node: service.node, Passphrase: service.passphrase,
 	}
 }
 
-func checkBackupPermission(ctx context.Context) error {
-	return httpapi.Authorize(requestPrincipal(ctx), backupPermission, nil)
+func (service *Service) List() ([]backup.Entry, error) {
+	return backup.List(service.config.directory)
 }
 
-func (app *App) ListBackups(ctx context.Context) ([]backup.Entry, error) {
-	if err := checkBackupPermission(ctx); err != nil {
-		return nil, err
-	}
-	return backup.List(app.backups.directory)
-}
-
-func (app *App) OpenBackup(ctx context.Context, name string) (*os.File, error) {
-	if err := checkBackupPermission(ctx); err != nil {
-		return nil, err
-	}
-	root, err := os.OpenRoot(app.backups.directory)
+func (service *Service) Open(name string) (*os.File, error) {
+	root, err := os.OpenRoot(service.config.directory)
 	if err != nil {
-		return nil, backupProblem(err)
+		return nil, err
 	}
 	defer root.Close()
 	if err := checkBackupFile(root, name); err != nil {
-		return nil, backupProblem(err)
+		return nil, err
 	}
 	file, err := root.Open(name)
-	return file, backupProblem(err)
+	return file, err
 }
 
 func checkBackupFile(root *os.Root, name string) error {
@@ -121,91 +108,58 @@ func checkBackupFile(root *os.Root, name string) error {
 	return nil
 }
 
-func (app *App) DeleteBackup(ctx context.Context, name string) error {
-	if err := checkBackupPermission(ctx); err != nil {
-		return err
-	}
-	app.backups.mu.Lock()
-	defer app.backups.mu.Unlock()
-	root, err := os.OpenRoot(app.backups.directory)
+func (service *Service) Delete(name string) error {
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	root, err := os.OpenRoot(service.config.directory)
 	if err != nil {
-		return backupProblem(err)
+		return err
 	}
 	defer root.Close()
 	if err := checkBackupFile(root, name); err != nil {
-		return backupProblem(err)
+		return err
 	}
-	return backupProblem(root.Remove(name))
+	return root.Remove(name)
 }
 
-func (app *App) StageBackup(ctx context.Context, name, passphrase string) error {
-	if err := checkBackupPermission(ctx); err != nil {
-		return err
+func (service *Service) Stage(ctx context.Context, name, passphrase string) error {
+	if service.store.IsPostgres() {
+		return store.ErrExternalBackup
 	}
-	if app.store.IsPostgres() {
-		return backupProblem(store.ErrExternalBackup)
-	}
-	app.backups.mu.Lock()
-	defer app.backups.mu.Unlock()
-	root, err := os.OpenRoot(app.backups.directory)
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	root, err := os.OpenRoot(service.config.directory)
 	if err != nil {
-		return backupProblem(err)
+		return err
 	}
 	defer root.Close()
 	if err := checkBackupFile(root, name); err != nil {
-		return backupProblem(err)
+		return err
 	}
 	if passphrase == "" {
-		passphrase = app.backups.passphrase
+		passphrase = service.config.passphrase
 	}
 	versions, err := store.SchemaVersions()
 	if err != nil {
 		return err
 	}
 	_, err = backup.StageRestoreWhileOpen(ctx, backup.StageOptions{
-		StateDir: app.stateDir, Archive: filepath.Join(app.backups.directory, name), Passphrase: passphrase, SchemaVersions: versions,
+		StateDir: service.stateDir(), Archive: filepath.Join(service.config.directory, name), Passphrase: passphrase, SchemaVersions: versions,
 	})
-	return backupProblem(err)
+	return err
 }
 
-func backupProblem(err error) error {
-	if errors.Is(err, store.ErrExternalBackup) {
-		return problem(http.StatusConflict, "postgres_external_backup", err.Error())
+// QueueImport stages the upload and returns its durable River job ID.
+func (service *Service) QueueImport(ctx context.Context, source io.Reader, length int64, confirm bool) (int64, error) {
+	if service.store.IsPostgres() {
+		return 0, store.ErrExternalBackup
 	}
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return problem(http.StatusNotFound, "not_found", "Backup archive not found.")
-	case errors.Is(err, backup.ErrEncryptedArchive):
-		return problem(422, "validation_failed", "The archive requires a valid passphrase.")
-	case errors.Is(err, backup.ErrSanitisedConfirmation):
-		return problem(422, "validation_failed", "Confirm that credentials must be re-entered after import.")
-	case errors.Is(err, backup.ErrRestorePending):
-		return problem(409, "conflict", "A database restore or import is already staged. Restart Bonnyread to apply it.")
-	case errors.Is(err, backup.ErrSchemaTooNew):
-		return problem(422, "schema_too_new", "The archive was created by a newer Bonnyread schema. Upgrade Bonnyread before importing it.")
-	case errors.Is(err, backup.ErrSchemaUnknown):
-		return problem(422, "schema_unknown", "The archive's schema version is not one this build recognises.")
-	case errors.Is(err, backup.ErrLogicalUpgradeDialect), errors.Is(err, backup.ErrDialectMismatch), errors.Is(err, backup.ErrUnsupportedManifest), errors.Is(err, backup.ErrCorruptArchive),
-		errors.Is(err, backup.ErrIntegrity), errors.Is(err, backup.ErrUnsafeMember), errors.Is(err, backup.ErrArchiveLimit):
-		return problem(422, "validation_failed", "The archive is invalid or incompatible with this build.")
-	default:
-		return err
-	}
-}
-
-// QueueBackupImport stages the upload and returns its durable River job ID.
-func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length int64, confirm bool) (int64, error) {
-	if err := checkBackupPermission(ctx); err != nil {
-		return 0, err
-	}
-	if app.store.IsPostgres() {
-		return 0, backupProblem(store.ErrExternalBackup)
-	}
-	if length > app.backups.uploadLimit {
-		return 0, backupUploadTooLarge()
+	uploadLimit := service.uploadLimit.Load()
+	if length > uploadLimit {
+		return 0, ErrUploadTooLarge
 	}
 	// The upload lives alongside the catalog until River consumes it.
-	file, err := os.CreateTemp(app.stateDir, ".backup-upload-*")
+	file, err := os.CreateTemp(service.stateDir(), ".backup-upload-*")
 	if err != nil {
 		return 0, err
 	}
@@ -216,15 +170,15 @@ func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length 
 			_ = os.Remove(file.Name())
 		}
 	}()
-	size, err := io.Copy(file, io.LimitReader(source, app.backups.uploadLimit+1))
+	size, err := io.Copy(file, io.LimitReader(source, uploadLimit+1))
 	if err != nil {
-		return 0, problem(400, "validation_failed", "The archive upload did not complete.")
+		return 0, ErrUploadIncomplete
 	}
-	if size > app.backups.uploadLimit {
-		return 0, backupUploadTooLarge()
+	if size > uploadLimit {
+		return 0, ErrUploadTooLarge
 	}
 	if size == 0 {
-		return 0, problem(422, "validation_failed", "Select a logical export archive to import.")
+		return 0, ErrUploadEmpty
 	}
 	if err := file.Sync(); err != nil {
 		return 0, err
@@ -232,14 +186,23 @@ func (app *App) QueueBackupImport(ctx context.Context, source io.Reader, length 
 	if err := file.Close(); err != nil {
 		return 0, err
 	}
-	if err := storage.SyncDir(app.stateDir); err != nil {
+	if err := storage.SyncDir(service.stateDir()); err != nil {
 		return 0, err
 	}
-	id, err := app.enqueueBackup(ctx, backupArgs{Action: "import", Upload: filepath.Base(file.Name()), ConfirmSanitised: confirm})
+	id, err := service.Enqueue(ctx, Args{Action: "import", Upload: filepath.Base(file.Name()), ConfirmSanitised: confirm})
 	queued = err == nil
 	return id, err
 }
 
-func backupUploadTooLarge() error {
-	return problem(http.StatusRequestEntityTooLarge, "validation_failed", "The archive exceeds the configured import size limit.")
+var (
+	ErrUploadTooLarge   = errors.New("The archive exceeds the configured import size limit.")
+	ErrUploadIncomplete = errors.New("The archive upload did not complete.")
+	ErrUploadEmpty      = errors.New("Select a logical export archive to import.")
+	ErrJobNotFound      = errors.New("Backup job not found.")
+)
+
+func (service *Service) Directory() string { return service.config.directory }
+
+func (service *Service) SetUploadLimit(limit int64) {
+	service.uploadLimit.Store(limit)
 }

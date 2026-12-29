@@ -7,7 +7,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	healthregistration "github.com/gpdl49/bonnyread/internal/platform/health/registration"
-	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	metricsregistration "github.com/gpdl49/bonnyread/internal/platform/metrics/registration"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
@@ -62,15 +61,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			},
 			func() *health.Service { return app.observability.health },
 		),
-		appModule{"housekeeping", func(r *registry.Registrar) error {
-			if err := app.registerHousekeepers(r, housekeeping.Retention{}); err != nil {
-				return err
-			}
-			return errors.Join(
-				registry.Job(r, app.housekeeping.ParentWorker(), scheduledOptions(housekeeping.ParentKind)),
-				registry.Job(r, app.housekeeping.TaskWorker(), unscheduled),
-			)
-		}},
+		app.housekeepingModule(),
 		appModule{"identity", func(r *registry.Registrar) error {
 			return errors.Join(
 				registry.Job(r, &auditPruneWorker{app: app}, scheduledJob(auditPruneArgs{})),
@@ -121,9 +112,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				registry.Job(r, &pcdExtensionWorker{app: app}, unscheduled),
 			)
 		}},
-		appModule{"backup", func(r *registry.Registrar) error {
-			return registry.Job(r, &backupWorker{app: app}, scheduledJob(backupArgs{}))
-		}},
+		app.backups,
 		appModule{"library", func(r *registry.Registrar) error {
 			return errors.Join(
 				registry.Job(r, &importListSyncWorker{app: app}, scheduledJob(importListSyncArgs{})),

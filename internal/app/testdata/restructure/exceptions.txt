@@ -2,8 +2,6 @@ internal/domain/settingspreview internal/api/gen production
 internal/domain/settingspreview internal/api/gen test
 internal/platform/credentials internal/domain/metadata/tvdb test
 internal/platform/health internal/domain/downloads/nzbfast test
-internal/platform/housekeeping internal/domain/metadata/tmdb production
-internal/platform/housekeeping internal/domain/metadata/tmdb test
 internal/platform/httpx/settings internal/domain/acquisition test
 internal/platform/store internal/api test
 internal/platform/store internal/api/gen test

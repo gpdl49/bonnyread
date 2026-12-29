@@ -1,17 +1,17 @@
-package app
+package service
 
 import (
 	"context"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 )
 
-// backupAgeCheck keeps the existing health check schedule and issue contract.
-type backupAgeCheck struct{ health.BackupCheck }
+// AgeCheck keeps the existing health check schedule and issue contract.
+type AgeCheck struct{ health.BackupCheck }
 
-func (check backupAgeCheck) Run(ctx context.Context) ([]health.Issue, error) {
+func (check AgeCheck) Run(ctx context.Context) ([]health.Issue, error) {
 	latest, err := backup.NewestPhysical(check.Dir)
 	if err != nil {
 		return check.BackupCheck.Run(ctx)

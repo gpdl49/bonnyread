@@ -1,82 +1,75 @@
-package app
+package service
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
-type backupArgs struct {
+type JobStatus struct {
+	ID           int64
+	State        rivertype.JobState
+	Code, Detail string
+}
+
+type Args struct {
 	Action           string `json:"action"`
 	Sanitised        bool   `json:"sanitised,omitempty"`
 	ConfirmSanitised bool   `json:"confirm_sanitised,omitempty"`
 	Upload           string `json:"upload,omitempty"`
 }
 
-func (backupArgs) Kind() string { return "backup_archive" }
+func (Args) Kind() string { return "backup_archive" }
 
 type backupWorker struct {
-	river.WorkerDefaults[backupArgs]
-	app *App
+	river.WorkerDefaults[Args]
+	service *Service
 }
 
-func (backupWorker) Timeout(*river.Job[backupArgs]) time.Duration { return 30 * time.Minute }
+func (backupWorker) Timeout(*river.Job[Args]) time.Duration { return 30 * time.Minute }
 
-func (app *App) QueueBackup(ctx context.Context, export, sanitised bool) (int64, error) {
-	if !export && app.store.IsPostgres() {
-		if err := checkBackupPermission(ctx); err != nil {
-			return 0, err
-		}
-		return 0, backupProblem(store.ErrExternalBackup)
-	}
-	if err := checkBackupPermission(ctx); err != nil {
-		return 0, err
+func (service *Service) Queue(ctx context.Context, export, sanitised bool) (int64, error) {
+	if !export && service.store.IsPostgres() {
+		return 0, store.ErrExternalBackup
 	}
 	if export {
-		return app.enqueueBackup(ctx, backupArgs{Action: "export", Sanitised: sanitised})
+		return service.Enqueue(ctx, Args{Action: "export", Sanitised: sanitised})
 	}
-	return app.enqueueBackup(ctx, backupArgs{Action: "manual"})
+	return service.Enqueue(ctx, Args{Action: "manual"})
 }
 
-func (app *App) enqueueBackup(ctx context.Context, args backupArgs) (int64, error) {
-	result, err := app.store.Queue.Insert(ctx, args, nil)
+func (service *Service) Enqueue(ctx context.Context, args Args) (int64, error) {
+	result, err := service.store.Queue.Insert(ctx, args, nil)
 	if err != nil {
 		return 0, err
 	}
 	return result.Job.ID, nil
 }
 
-func (app *App) BackupJob(ctx context.Context, id int64) (httpapi.BackupJobStatus, error) {
-	if err := checkBackupPermission(ctx); err != nil {
-		return httpapi.BackupJobStatus{}, err
-	}
-	job, err := app.store.Queue.JobGet(ctx, id)
-	if errors.Is(err, rivertype.ErrNotFound) || (err == nil && job.Kind != (backupArgs{}).Kind()) {
-		return httpapi.BackupJobStatus{}, problem(404, "not_found", "Backup job not found.")
+func (service *Service) Job(ctx context.Context, id int64) (JobStatus, error) {
+	job, err := service.store.Queue.JobGet(ctx, id)
+	if errors.Is(err, rivertype.ErrNotFound) || (err == nil && job.Kind != (Args{}).Kind()) {
+		return JobStatus{}, ErrJobNotFound
 	}
 	if err != nil {
-		return httpapi.BackupJobStatus{}, err
+		return JobStatus{}, err
 	}
-	status := httpapi.BackupJobStatus{ID: strconv.FormatInt(id, 10), State: appJobState(job.State)}
-	if (status.State == "failed" || status.State == "cancelled") && len(job.Errors) > 0 {
+	status := JobStatus{ID: id, State: job.State}
+	if (status.State == rivertype.JobStateDiscarded || status.State == rivertype.JobStateCancelled) && len(job.Errors) > 0 {
 		last := job.Errors[len(job.Errors)-1].Error
 		for _, candidate := range []error{backup.ErrSanitisedConfirmation, backup.ErrEncryptedArchive, backup.ErrRestorePending,
 			backup.ErrCorruptArchive, backup.ErrSchemaTooNew, backup.ErrSchemaUnknown} {
-			p := backupProblem(candidate).(*httpapi.Problem)
+			p, _ := ArchiveFailureOf(candidate)
 			if strings.Contains(last, p.Detail) {
 				status.Detail, status.Code = p.Detail, p.Code
 				break
@@ -86,25 +79,23 @@ func (app *App) BackupJob(ctx context.Context, id int64) (httpapi.BackupJobStatu
 	return status, nil
 }
 
-func (worker *backupWorker) Work(ctx context.Context, job *river.Job[backupArgs]) error {
-	app := worker.app
-	app.backups.mu.Lock()
-	defer app.backups.mu.Unlock()
-	if app.store.IsPostgres() && job.Args.Action != "export" {
+func (worker *backupWorker) Work(ctx context.Context, job *river.Job[Args]) error {
+	service := worker.service
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	if service.store.IsPostgres() && job.Args.Action != "export" {
 		return river.JobCancel(store.ErrExternalBackup)
 	}
 	if job.Args.Action == "import" {
-		return app.runBackupImport(ctx, job.Args)
+		return service.runBackupImport(ctx, job.Args)
 	}
-	meta, err := app.backupMeta(ctx, job.CreatedAt)
+	meta, err := service.backupMeta(ctx, job.CreatedAt)
 	if err != nil {
 		return err
 	}
-	name := backupJobFilename(job.Args, job.ID, job.CreatedAt, app.backups.interval, meta.Passphrase != "")
-	destination := filepath.Join(app.backups.directory, name)
-	app.rootMu.RLock()
-	err = app.adoption.CheckWrite(ctx, destination)
-	app.rootMu.RUnlock()
+	name := backupJobFilename(job.Args, job.ID, job.CreatedAt, service.config.interval, meta.Passphrase != "", service.config.version)
+	destination := filepath.Join(service.config.directory, name)
+	err = service.checkWrite(ctx, destination)
 	if err != nil {
 		return err
 	}
@@ -112,24 +103,24 @@ func (worker *backupWorker) Work(ctx context.Context, job *river.Job[backupArgs]
 	case "scheduled", "manual":
 		meta.Kind = backup.Kind(job.Args.Action)
 		if job.Args.Action == "scheduled" {
-			previous, err := backup.List(app.backups.directory)
+			previous, err := backup.List(service.config.directory)
 			if err != nil {
 				return err
 			}
-			slot := backup.BackupSlot(job.CreatedAt, app.backups.interval)
+			slot := backup.BackupSlot(job.CreatedAt, service.config.interval)
 			for _, entry := range previous {
 				if entry.Kind == backup.KindScheduled && entry.CreatedAt.Equal(slot) {
-					return backup.Prune(app.backups.directory, backup.KindScheduled, backup.ScheduledRetention)
+					return backup.Prune(service.config.directory, backup.KindScheduled, backup.ScheduledRetention)
 				}
 			}
 		}
-		err = backup.CreatePhysicalSQLite(ctx, app.store.State.DB, destination, meta)
+		err = backup.CreatePhysicalSQLite(ctx, service.store.State.DB, destination, meta)
 	case "export":
 		engine := backup.DialectSQLite
-		if app.store.IsPostgres() {
+		if service.store.IsPostgres() {
 			engine = backup.DialectPostgres
 		}
-		_, err = backup.ExportLogical(ctx, app.store.State.DB, destination, backup.LogicalOptions{
+		_, err = backup.ExportLogical(ctx, service.store.State.DB, destination, backup.LogicalOptions{
 			Meta: meta, Dialect: engine, Sanitised: job.Args.Sanitised,
 		})
 	default:
@@ -139,12 +130,12 @@ func (worker *backupWorker) Work(ctx context.Context, job *river.Job[backupArgs]
 		return err
 	}
 	if job.Args.Action == "scheduled" {
-		return backup.Prune(app.backups.directory, backup.KindScheduled, backup.ScheduledRetention)
+		return backup.Prune(service.config.directory, backup.KindScheduled, backup.ScheduledRetention)
 	}
 	return nil
 }
 
-func backupJobFilename(args backupArgs, id int64, at time.Time, interval time.Duration, encrypted bool) string {
+func backupJobFilename(args Args, id int64, at time.Time, interval time.Duration, encrypted bool, version string) string {
 	nonce := fmt.Sprintf("%016x", id)
 	switch args.Action {
 	case "scheduled":
@@ -156,24 +147,24 @@ func backupJobFilename(args backupArgs, id int64, at time.Time, interval time.Du
 		}
 		return backup.ManagedFilename(prefix, at, nonce, encrypted)
 	default:
-		return backup.ManagedFilename("bonnyread-"+BuildVersion, at, nonce, encrypted)
+		return backup.ManagedFilename("bonnyread-"+version, at, nonce, encrypted)
 	}
 }
 
-func (app *App) backupMeta(ctx context.Context, now time.Time) (backup.Meta, error) {
-	version, err := backup.CurrentSchemaVersion(ctx, app.store.State.DB)
+func (service *Service) backupMeta(ctx context.Context, now time.Time) (backup.Meta, error) {
+	version, err := backup.CurrentSchemaVersion(ctx, service.store.State.DB)
 	return backup.Meta{
-		SchemaVersion: version, AppVersion: BuildVersion, Node: app.backups.node,
-		Passphrase: app.backups.passphrase, CreatedAt: now,
+		SchemaVersion: version, AppVersion: service.config.version, Node: service.config.node,
+		Passphrase: service.config.passphrase, CreatedAt: now,
 	}, err
 }
 
-func (app *App) runBackupImport(ctx context.Context, args backupArgs) error {
+func (service *Service) runBackupImport(ctx context.Context, args Args) error {
 	if filepath.Base(args.Upload) != args.Upload || !strings.HasPrefix(args.Upload, ".backup-upload-") {
 		return river.JobCancel(errors.New("invalid upload reference"))
 	}
-	path := filepath.Join(app.stateDir, args.Upload)
-	if backup.RestorePendingFrom(app.stateDir, args.Upload) {
+	path := filepath.Join(service.stateDir(), args.Upload)
+	if backup.RestorePendingFrom(service.stateDir(), args.Upload) {
 		_ = os.Remove(path)
 		return nil
 	}
@@ -185,10 +176,9 @@ func (app *App) runBackupImport(ctx context.Context, args backupArgs) error {
 		return err
 	}
 	defer file.Close()
-	options := backup.LogicalOptions{Meta: backup.Meta{AppVersion: BuildVersion, Node: app.backups.node, Passphrase: app.backups.passphrase}, ConfirmSanitised: args.ConfirmSanitised}
-	if _, _, err := store.StageLogicalImport(ctx, app.stateDir, file, options, true, args.Upload); err != nil {
-		var p *httpapi.Problem
-		if errors.As(backupProblem(err), &p) {
+	options := backup.LogicalOptions{Meta: backup.Meta{AppVersion: service.config.version, Node: service.config.node, Passphrase: service.config.passphrase}, ConfirmSanitised: args.ConfirmSanitised}
+	if _, _, err := store.StageLogicalImport(ctx, service.stateDir(), file, options, true, args.Upload); err != nil {
+		if p, ok := ArchiveFailureOf(err); ok {
 			_ = os.Remove(path)
 			return river.JobCancel(errors.New(p.Detail))
 		}
@@ -197,16 +187,16 @@ func (app *App) runBackupImport(ctx context.Context, args backupArgs) error {
 	return os.Remove(path)
 }
 
-// cleanBackupSpools runs under the state-directory writer lock before workers
+// CleanSpools runs under the state-directory writer lock before workers
 // start. Keep uploads still referenced by durable import jobs after a crash.
-func (app *App) cleanBackupSpools(ctx context.Context) error {
-	entries, err := os.ReadDir(app.stateDir)
+func (service *Service) CleanSpools(ctx context.Context) error {
+	entries, err := os.ReadDir(service.stateDir())
 	if err != nil {
 		return err
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		path := filepath.Join(app.stateDir, name)
+		path := filepath.Join(service.stateDir(), name)
 		switch {
 		case strings.HasPrefix(name, ".logical-import-"):
 			if err := os.RemoveAll(path); err != nil {
@@ -216,11 +206,11 @@ func (app *App) cleanBackupSpools(ctx context.Context) error {
 			var queued bool
 			query := `SELECT EXISTS(SELECT 1 FROM river_job WHERE kind=? AND json_extract(args,'$.upload')=?
 				AND state NOT IN ('completed', 'cancelled', 'discarded'))`
-			if app.store.IsPostgres() {
+			if service.store.IsPostgres() {
 				query = `SELECT EXISTS(SELECT 1 FROM river_job WHERE kind=$1 AND args->>'upload'=$2
 					AND state NOT IN ('completed', 'cancelled', 'discarded'))`
 			}
-			if err := app.store.State.DB.QueryRowContext(ctx, query, (backupArgs{}).Kind(), name).Scan(&queued); err != nil {
+			if err := service.store.State.DB.QueryRowContext(ctx, query, (Args{}).Kind(), name).Scan(&queued); err != nil {
 				return err
 			}
 			if !queued {
@@ -231,49 +221,4 @@ func (app *App) cleanBackupSpools(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-// recoverSanitisedOwner re-enters one existing Owner credential from the
-// local bootstrap file. The empty legacy byte fields mark a sanitised catalog.
-func (app *App) recoverSanitisedOwner(ctx context.Context, name, passwordFile string) error {
-	server, err := app.store.Catalog.Server.Query().Only(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil
-		}
-		return err
-	}
-	if len(server.OwnerHash) != 0 || len(server.OwnerSalt) != 0 {
-		return nil
-	}
-	if name == "" || passwordFile == "" {
-		return errors.New("sanitised import requires the username of an enabled Owner and BOOTSTRAP_OWNER_PASSWORD_FILE")
-	}
-	data, err := os.ReadFile(passwordFile)
-	if err != nil {
-		return errors.New("could not read the Owner password file for the sanitised import")
-	}
-	password := strings.TrimRight(string(data), "\r\n")
-	if err := checkOfflinePasswordPolicy(password); err != nil {
-		return fmt.Errorf("sanitised import: %w", err)
-	}
-	var salt [16]byte
-	if _, err := rand.Read(salt[:]); err != nil {
-		return err
-	}
-	hash := hashPassword(password, salt[:])
-	phc := encodePHC(salt[:], hash, argonMemory, argonTime, argonThreads)
-	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		var owner string
-		err := tx.SQL.QueryRowContext(ctx, store.Bind(tx.IsPostgres(), `SELECT u.id FROM users u JOIN role_assignments r ON r.user_id=u.id
-			WHERE u.username_folded=? AND u.kind='human' AND NOT u.disabled AND r.role='owner'`), foldUsername(name)).Scan(&owner)
-		if err != nil {
-			return fmt.Errorf("sanitised import requires the username of an enabled Owner: %w", err)
-		}
-		if _, err := tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "UPDATE users SET password_hash=?, principal_version=principal_version+1 WHERE id=?"), phc, owner); err != nil {
-			return err
-		}
-		_, err = tx.SQL.ExecContext(ctx, store.Bind(tx.IsPostgres(), "UPDATE servers SET owner_salt=?, owner_hash=? WHERE id=?"), salt[:], hash, server.ID)
-		return err
-	})
 }

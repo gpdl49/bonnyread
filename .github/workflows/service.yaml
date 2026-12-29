@@ -8,7 +8,7 @@ on:
       - internal/platform/service/**
       - internal/platform/localpeer/**
       - internal/platform/storage/**
-      - internal/backup/**
+      - internal/platform/backup/**
       - go.mod
       - go.sum
   # Pull-request runs are paused while PRs merge without waiting for CI;
