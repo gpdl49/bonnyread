@@ -26,13 +26,13 @@ import (
 // wantedQueries returns the derived library queries over the catalog, with
 // per-file cutoff evaluation against each title slot's profile (DOM-088).
 func (app *App) wantedQueries(client *ent.Client) *wanted.Queries {
-	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: newCutoffFunc(client)}
+	return &wanted.Queries{Client: client, Now: app.clock, Cutoff: app.newCutoffFunc(client)}
 }
 
 // newCutoffFunc evaluates a covered (item, slot) pair's present files
 // against its title slot's quality profile (EVL-065), compiling each profile
 // once per list. A pair whose profile is missing has no cutoff.
-func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
+func (app *App) newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 	type key struct {
 		profile int64
 		domain  string
