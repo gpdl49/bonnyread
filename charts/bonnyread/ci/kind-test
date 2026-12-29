@@ -136,7 +136,8 @@ check_client_pod() {
   local release=$1
   local pod
   pod=$(kubectl get pod -l "app.kubernetes.io/instance=$release,app.kubernetes.io/name=bonnyread" \
-    --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+    --field-selector=status.phase=Running -o json |
+    jq -er 'first(.items[] | select(.metadata.deletionTimestamp == null)) | .metadata.name')
   kubectl get pod "$pod" -o json | jq --arg image "$nzbfast_image" '
     .spec as $spec | ($spec.containers[] | select(.name == "bonnyread")) as $core |
     {spec: {ephemeralContainers: [{
@@ -233,21 +234,37 @@ postgres -d postgres -c 'CREATE DATABASE external_bonnyread OWNER bonnyread'
 kubectl get secret bonnyread-db-app -o json |
   jq -r '.data.uri | @base64d | sub("/bonnyread(?=[?]|$)"; "/external_bonnyread")' >"$work/dsn"
 kubectl create secret generic external-db --from-file="$work/dsn"
-cat >"$work/external.yaml" <<'YAML'
+cat >"$work/external.yaml" <<YAML
+image:
+  tag: sha-$baseline
 database:
-  cnpg:
-    enabled: false
+  driver: postgres
   existingSecret: external-db
+indexer:
+  url: http://fixture:8080
 nzbfast:
-  bundled:
-    enabled: false
   url: http://bonnyread-nzbfast:6789
+auth:
+  bootstrapOwner:
+    username: owner
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+  library: /media/movies
+  tvLibrary: /media/tv
+media:
+  volumes:
+    - name: shared
+      existingClaim: shared
+      mountPath: /media
 YAML
-helm install external "$chart" -f "$bundled_values" -f "$work/external.yaml" --wait=legacy --timeout=5m
+helm install external "$work/legacy/charts/bonnyread" -f "$work/external.yaml" --wait=legacy --timeout=5m
+helm upgrade external "$chart" --reuse-values --wait=legacy --timeout=5m
 kubectl rollout status deployment/external-bonnyread --timeout=120s
 check_client_pod external >/dev/null
 test "$(postgres -d external_bonnyread -Atc 'SELECT 1')" = 1
-echo 'Installed with both external dependencies and verified the authenticated NZBFast configuration'
+echo 'Upgraded a release with both external dependencies and verified the authenticated NZBFast configuration'
 
 # Install the unmodified 0.1 chart without a driver, then exercise the unsafe
 # config paths against the real release and its SQLite PVC.
@@ -273,7 +290,7 @@ expect_upgrade_failure() {
   fi
 }
 expect_upgrade_failure 'This release uses SQLite' -f "$bundled_values"
-expect_upgrade_failure 'This release uses SQLite' -f "$bundled_values" -f "$work/external.yaml"
+expect_upgrade_failure 'This release uses SQLite' -f "$work/external.yaml"
 expect_upgrade_failure 'SQLite is for tests only' --reuse-values
 legacy_claim_uid=$(kubectl get pvc legacy-bonnyread-data -o jsonpath='{.metadata.uid}')
 helm upgrade legacy "$chart" -f "$bundled_values" -f "$legacy_values" \

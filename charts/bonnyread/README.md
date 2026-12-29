@@ -36,6 +36,7 @@ For hardlinks into a library, keep the download and library trees on the same fi
 ## Upgrade from 0.1.x
 
 - Check the release’s current database and take a backup before upgrading. Existing PostgreSQL installs must keep the same database or CloudNativePG cluster and Secret configuration.
+- To enable bundling on an existing release, pass an updated values file or use `--reset-then-reuse-values` so Helm loads the new bundled defaults along with your saved settings.
 - An existing SQLite release blocks an attempted upgrade to PostgreSQL, including when PostgreSQL comes from the new defaults. To keep a SQLite test install, explicitly pass `database.driver=sqlite` and `database.sqliteForTests=true` and retain its existing `persistence.data` settings and release name. This also applies when using `--reuse-values`.
 - To move a SQLite database to PostgreSQL, stop writes, back up the SQLite data, migrate with the applicable Bonnyread data tooling, and verify the destination before installing a new release pointing at it. Retain the original claim until the migrated data is verified.
 - The upgrade checks the existing Deployment before running migration hooks. Keep the release name, namespace and name overrides, and use `helm upgrade --dry-run=server --hide-secret` to preview an upgrade with access to the existing Deployment.

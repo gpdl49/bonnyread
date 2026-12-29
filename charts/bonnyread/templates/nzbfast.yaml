@@ -1,4 +1,4 @@
-{{- if .Values.nzbfast.bundled.enabled }}
+{{- if (.Values.nzbfast.bundled | default dict).enabled }}
 {{- $name := include "bonnyread.nzbfastName" . }}
 {{- $download := include "bonnyread.nzbfastDownloadVolume" . | fromJson }}
 {{- $stateClaim := default (printf "%s-state" $name) .Values.nzbfast.bundled.state.existingClaim }}

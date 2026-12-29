@@ -79,7 +79,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if and .Values.database.cnpg.enabled (or .Values.database.existingSecret .Values.database.listenDsnKey) }}
 {{- fail "Choose either database.cnpg.enabled or an external database.existingSecret and optional database.listenDsnKey." }}
 {{- end }}
-{{- if .Values.nzbfast.bundled.enabled }}
+{{- if (.Values.nzbfast.bundled | default dict).enabled }}
 {{- if .Values.nzbfast.url }}
 {{- fail "Choose either nzbfast.url or nzbfast.bundled.enabled." }}
 {{- end }}
@@ -111,7 +111,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- define "bonnyread.nzbfastURL" -}}
-{{- if .Values.nzbfast.bundled.enabled }}
+{{- if (.Values.nzbfast.bundled | default dict).enabled }}
 {{- printf "http://%s:6789" (include "bonnyread.nzbfastName" .) }}
 {{- else }}
 {{- required "set nzbfast.url or enable nzbfast.bundled.enabled" .Values.nzbfast.url }}
