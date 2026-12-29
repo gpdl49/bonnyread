@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/lease"
 	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
@@ -159,7 +161,7 @@ func TestPostgresMultiProcessCluster(t *testing.T) {
 	jobs := func() int {
 		var n int
 		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM river_job WHERE kind = $1 AND metadata->>'schedule' = $2`,
-			loginThrottlePruneArgs{}.Kind(), clusterSchedule).Scan(&n); err != nil {
+			identity.LoginThrottleScheduleKind().Name, clusterSchedule).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -181,7 +183,7 @@ func TestPostgresMultiProcessCluster(t *testing.T) {
 		waitUntil(t, ctx, func() bool {
 			var state string
 			err := db.QueryRowContext(ctx, `SELECT state FROM river_job WHERE kind = $1 AND metadata->>'schedule' = $2
-				ORDER BY id DESC LIMIT 1`, loginThrottlePruneArgs{}.Kind(), clusterSchedule).Scan(&state)
+				ORDER BY id DESC LIMIT 1`, identity.LoginThrottleScheduleKind().Name, clusterSchedule).Scan(&state)
 			return err == nil && state == "completed"
 		})
 	}

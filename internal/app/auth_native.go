@@ -44,7 +44,7 @@ func (app *App) NativeDevice(ctx context.Context, sessionToken, device, method s
 	var credential string
 	refused := false
 	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		row, err := tx.Catalog.Session.Get(ctx, tokenHash(sessionToken))
+		row, err := tx.Catalog.Session.Get(ctx, identity.TokenHash(sessionToken))
 		if ent.IsNotFound(err) {
 			refused = true
 			return nil
@@ -137,13 +137,13 @@ func (app *App) NativeExchangeCode(ctx context.Context, sessionToken, codeChalle
 // NativeExchange completes a native OIDC sign-in. Every failure counts
 // against the caller's IP in the sign-in limiter (IAM-058).
 func (app *App) NativeExchange(ctx context.Context, code, verifier, device string) (string, error) {
-	keys := ipThrottleKeys(httpapi.RequestMetaFrom(ctx).IP)
-	retry, err := throttleRetry(ctx, app.store.Catalog, keys, app.now().UTC())
+	keys := identity.IpThrottleKeys(httpapi.RequestMetaFrom(ctx).IP)
+	retry, err := identity.ThrottleRetry(ctx, app.store.Catalog, keys, app.now().UTC())
 	if err != nil {
 		return "", err
 	}
 	if retry > 0 {
-		return "", throttled(retry)
+		return "", httpapi.Throttled(retry)
 	}
 	exchange, ok, err := app.openNativeExchange(ctx, code)
 	if err != nil {
@@ -152,12 +152,12 @@ func (app *App) NativeExchange(ctx context.Context, code, verifier, device strin
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
 	if !ok || subtle.ConstantTimeCompare([]byte(challenge), []byte(exchange.Challenge)) != 1 {
-		return "", app.loginDenied(ctx, nil, "oidc_native", keys, 1)
+		return "", httpapi.IdentityProblem(app.credentials.LoginDenied(ctx, nil, "oidc_native", keys, 1))
 	}
 	credential, err := app.NativeDevice(ctx, exchange.Token, device, "oidc")
 	var p *httpapi.Problem
 	if errors.As(err, &p) && p.Status == 401 {
-		return "", app.loginDenied(ctx, nil, "oidc_native", keys, 1)
+		return "", httpapi.IdentityProblem(app.credentials.LoginDenied(ctx, nil, "oidc_native", keys, 1))
 	}
 	return credential, err
 }

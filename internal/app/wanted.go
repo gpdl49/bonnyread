@@ -257,3 +257,10 @@ func (app *App) GetLibraryAvailability(ctx context.Context, params gen.GetLibrar
 	return gen.Availability{Total: result.Total, Released: result.Released, Covered: result.Covered,
 		Status: gen.AvailabilityStatus(result.Status)}, nil
 }
+
+func deref(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}

@@ -4,7 +4,8 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
@@ -12,22 +13,6 @@ import (
 )
 
 // Login steps beyond the password (F1 steps 3 and 4).
-const (
-	LoginStepTOTP      = "totp"
-	LoginStepEnrolTOTP = "enrol-totp"
-)
-
-// LoginSession is the result of a sign-in step. Token is a session cookie
-// value; with Step LoginStepTOTP there is no token and Challenge must be
-// completed at LoginTOTP. With LoginStepEnrolTOTP the session is limited until
-// TOTP is enrolled.
-type LoginSession struct {
-	Token     string
-	ExpiresAt time.Time
-	Step      string
-	Challenge string
-}
-
 type Call struct {
 	Operation      string
 	Adoption       *gen.LibraryAdoptionConfirmation
@@ -127,10 +112,10 @@ type EphemeralSource interface {
 }
 
 type Backend interface {
-	Login(context.Context, string, string) (LoginSession, error)
+	Login(context.Context, string, string) (identity.LoginSession, error)
 	// LoginTOTP completes a TOTP challenge with a code or a recovery code.
 	// Invalid input returns a 401 Problem.
-	LoginTOTP(ctx context.Context, challenge, code, recoveryCode string) (LoginSession, error)
+	LoginTOTP(ctx context.Context, challenge, code, recoveryCode string) (identity.LoginSession, error)
 	// Authenticate resolves a credential of the given kind. An unknown
 	// credential returns a zero Principal; a revoked or expired one may return
 	// a 401 Problem with credential_revoked or credential_expired.

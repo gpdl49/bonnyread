@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -16,7 +18,7 @@ type MediaServerBackend interface {
 	// password and signs the user in. Refusals are problems with codes
 	// not_found, no_server_access, not_provisioned, disabled,
 	// invalid_credentials or provider_unavailable.
-	SignInWithMediaServer(ctx context.Context, serverID string, input gen.MediaServerSignIn) (LoginSession, error)
+	SignInWithMediaServer(ctx context.Context, serverID string, input gen.MediaServerSignIn) (identity.LoginSession, error)
 	// LinkMediaServer links the verified media-server identity to the
 	// signed-in user (IAM-011).
 	LinkMediaServer(ctx context.Context, serverID string, input gen.MediaServerSignIn) error
@@ -55,14 +57,14 @@ func (s *server) SignInWithMediaServer(ctx context.Context, req gen.SignInWithMe
 	if err != nil {
 		return nil, err
 	}
-	if session.Step == LoginStepTOTP {
+	if session.Step == identity.LoginStepTOTP {
 		return nil, errors.New("backend returned a TOTP challenge for a media-server sign-in")
 	}
 	value, err := s.sessionCookie(ctx, session)
 	if err != nil {
 		return nil, err
 	}
-	if session.Step == LoginStepEnrolTOTP {
+	if session.Step == identity.LoginStepEnrolTOTP {
 		return gen.SignInWithMediaServer200JSONResponse{Body: gen.LoginStep{Step: gen.LoginStepStepEnrolTotp},
 			Headers: gen.SignInWithMediaServer200ResponseHeaders{SetCookie: &value}}, nil
 	}

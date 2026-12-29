@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -25,7 +27,7 @@ func TestCreationUsesStoredRequestPolicy(t *testing.T) {
 		c.LibraryGroupMember.Create().SetRootFolderID(tvMonitoringRootID).SetLibraryGroupID("tv").ExecX(ctx)
 		c.RoleAssignment.Create().SetUserID("alice").SetRole("requester").SetSource("manual").SetLibraryGroups([]string{"tv"}).ExecX(ctx)
 		// scoped is alice as signed in: limited to one library group.
-		rows, err := loadAssignments(ctx, c, "alice")
+		rows, err := identity.LoadAssignments(ctx, c, "alice")
 		h.must(err)
 		assignments, grants := access.ScopedAssignments(c.User.GetX(ctx, "alice"), rows)
 		scoped := h.alice

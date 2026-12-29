@@ -112,7 +112,7 @@ func (app *App) BeginLocalPair(ctx context.Context, device httpapi.LocalDevice) 
 		if peer.Privileged {
 			return nil
 		}
-		link, err := tx.Catalog.LocalOSIdentity.Get(ctx, tokenHash(peer.Subject))
+		link, err := tx.Catalog.LocalOSIdentity.Get(ctx, identity.TokenHash(peer.Subject))
 		if ent.IsNotFound(err) {
 			return nil
 		}
@@ -130,12 +130,12 @@ func (app *App) BeginLocalPair(ctx context.Context, device httpapi.LocalDevice) 
 			return nil
 		}
 		if app.totpRequired(u) {
-			enrolled, err := totpEnrolled(ctx, tx.Catalog, u.ID)
+			enrolled, err := identity.TotpEnrolled(ctx, tx.Catalog, u.ID)
 			if err != nil || !enrolled {
 				return err
 			}
 		}
-		u, err = bumpRights(ctx, log, u)
+		u, err = identity.BumpRights(ctx, log, u)
 		if err != nil {
 			return err
 		}
@@ -158,23 +158,23 @@ func (s *localPairingState) begin(subject string, device httpapi.LocalDevice, no
 		}
 	}
 	if len(s.pending) >= 128 {
-		return httpapi.LocalPairResult{}, throttled(time.Minute)
+		return httpapi.LocalPairResult{}, httpapi.Throttled(time.Minute)
 	}
-	id, err := randomToken()
+	id, err := identity.RandomToken()
 	if err != nil {
 		return httpapi.LocalPairResult{}, err
 	}
 	if s.pending == nil {
 		s.pending = make(map[string]localPairingAuthorization)
 	}
-	s.pending[tokenHash(id)] = localPairingAuthorization{subject: subject, device: device, expires: now.Add(localPairingLifetime)}
+	s.pending[identity.TokenHash(id)] = localPairingAuthorization{subject: subject, device: device, expires: now.Add(localPairingLifetime)}
 	return httpapi.LocalPairResult{Step: "create-owner", PairingID: id}, nil
 }
 
 func (s *localPairingState) claim(id, subject string, device httpapi.LocalDevice, now time.Time) (time.Time, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	hash := tokenHash(id)
+	hash := identity.TokenHash(id)
 	auth, ok := s.pending[hash]
 	if !ok || auth.subject != subject || auth.device != device || !now.Before(auth.expires) {
 		return time.Time{}, problem(401, "invalid_credentials", "The pairing authorization is invalid or expired.")
@@ -191,10 +191,10 @@ func (app *App) CompleteLocalPair(ctx context.Context, input httpapi.LocalPairCo
 	if !validLocalDevice(input.Device) {
 		return httpapi.LocalPairResult{}, problem(422, "validation_failed", "Provide a device name of 1 to 64 bytes.")
 	}
-	if err := validUsername(input.Username); err != nil {
+	if err := identity.ValidUsername(input.Username); err != nil {
 		return httpapi.LocalPairResult{}, err
 	}
-	if err := checkOfflinePasswordPolicy(input.Password); err != nil {
+	if err := identity.CheckOfflinePasswordPolicy(input.Password); err != nil {
 		return httpapi.LocalPairResult{}, problem(422, "validation_failed", err.Error())
 	}
 	if input.TOTP == nil && !app.serverLoopbackOnly() {
@@ -207,13 +207,7 @@ func (app *App) CompleteLocalPair(ctx context.Context, input httpapi.LocalPairCo
 
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	select {
-	case hashSlots <- struct{}{}:
-	case <-ctx.Done():
-		return httpapi.LocalPairResult{}, ctx.Err()
-	}
-	phc, err := newPasswordHash(input.Password)
-	<-hashSlots
+	phc, err := identity.NewBoundPasswordHash(ctx, input.Password)
 	if err != nil {
 		return httpapi.LocalPairResult{}, err
 	}
@@ -236,7 +230,7 @@ func (app *App) CompleteLocalPair(ctx context.Context, input httpapi.LocalPairCo
 			return err
 		}
 		if !peer.Privileged {
-			if err := tx.Catalog.LocalOSIdentity.Create().SetID(tokenHash(peer.Subject)).SetUserID(owner.ID).Exec(ctx); err != nil {
+			if err := tx.Catalog.LocalOSIdentity.Create().SetID(identity.TokenHash(peer.Subject)).SetUserID(owner.ID).Exec(ctx); err != nil {
 				return err
 			}
 		}

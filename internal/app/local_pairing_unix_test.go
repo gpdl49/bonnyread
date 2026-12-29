@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -198,8 +200,8 @@ func TestLocalPairingConcurrentFirstOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 		row, err := first.store.Catalog.DeviceCredential.Query().Only(t.Context())
-		_, secret, valid := parseBearer(token, devicePrefix)
-		if err != nil || !valid || row.UserID != owner.ID || !bytes.Equal(row.SecretHash, bearerSecretHash(secret)) {
+		_, secret, valid := identity.ParseBearer(token, devicePrefix)
+		if err != nil || !valid || row.UserID != owner.ID || !bytes.Equal(row.SecretHash, identity.BearerSecretHash(secret)) {
 			t.Fatalf("device credential verifier or ownership did not persist: %v", err)
 		}
 		assignment, err := first.store.Catalog.RoleAssignment.Query().Only(t.Context())

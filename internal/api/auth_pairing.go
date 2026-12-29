@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -22,7 +24,7 @@ type SetupBackend interface {
 	// that authorises CompleteSetup until expires.
 	ClaimSetup(ctx context.Context, secret string) (token string, expires time.Time, err error)
 	// CompleteSetup creates the first Owner and signs it in.
-	CompleteSetup(ctx context.Context, token, username, password string) (LoginSession, error)
+	CompleteSetup(ctx context.Context, token, username, password string) (identity.LoginSession, error)
 }
 
 // PairingBackend serves remote device pairing (API-099).
@@ -85,7 +87,7 @@ func (s *server) CompleteSetup(ctx context.Context, req gen.CompleteSetupRequest
 	if err != nil {
 		return nil, err
 	}
-	body := gen.SetupCompleted{TotpEnrolmentRequired: session.Step == LoginStepEnrolTOTP}
+	body := gen.SetupCompleted{TotpEnrolmentRequired: session.Step == identity.LoginStepEnrolTOTP}
 	return gen.CompleteSetup200JSONResponse{Body: body, Headers: gen.CompleteSetup200ResponseHeaders{SetCookie: &value}}, nil
 }
 

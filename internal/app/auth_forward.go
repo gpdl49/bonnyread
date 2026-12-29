@@ -151,7 +151,7 @@ func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.F
 			return access.Principal{}, err
 		}
 		if err == nil && !u.Disabled && u.PrincipalVersion == cached.version && u.Role != user.RoleOwner {
-			return app.principalFor(ctx, u, httpapi.CredentialForwardAuth, "")
+			return app.credentials.PrincipalFor(ctx, u, httpapi.CredentialForwardAuth, "")
 		}
 	}
 	var u *ent.User
@@ -180,7 +180,7 @@ func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.F
 	}
 	app.forward.resolved[key] = forwardResolution{userID: u.ID, version: u.PrincipalVersion, expires: now.Add(forwardAuthRefresh)}
 	app.forward.mu.Unlock()
-	return app.principalFor(ctx, u, httpapi.CredentialForwardAuth, "")
+	return app.credentials.PrincipalFor(ctx, u, httpapi.CredentialForwardAuth, "")
 }
 
 // forwardRefused audits a refused assertion at most once a day per subject
@@ -203,7 +203,7 @@ func (app *App) forwardRefused(ctx context.Context, subject string, u *ent.User,
 	return app.auditTransact(ctx, func(_ *store.Tx, log *identityservice.AuditSink) error {
 		record := identityservice.AuditRecord{TargetType: "user"}
 		if u != nil {
-			record = userTarget(u)
+			record = identityservice.UserTarget(u)
 		}
 		record.Action, record.Outcome = "auth.login", auditevent.OutcomeDenied
 		record.Diff = map[string]any{"method": "forward_auth", "reason": reason}
@@ -235,7 +235,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 			return nil, err
 		}
 	case settings.MatchByUsername:
-		u, err = client.User.Query().Where(user.UsernameFoldedEQ(foldUsername(a.User)), user.KindEQ(user.KindHuman)).Only(ctx)
+		u, err = client.User.Query().Where(user.UsernameFoldedEQ(identityservice.FoldUsername(a.User)), user.KindEQ(user.KindHuman)).Only(ctx)
 		if ent.IsNotFound(err) && settings.Jit {
 			break
 		}
@@ -273,7 +273,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 			SetSubject(a.User).SetClaims(forwardClaims(a)).SetCreatedAt(now).Save(ctx); err != nil {
 			return nil, err
 		}
-		record := userTarget(u)
+		record := identityservice.UserTarget(u)
 		record.Action, record.Outcome, record.System = "identity.linked", auditevent.OutcomeOk, forwardAuthProvider
 		record.Diff = map[string]any{"provider": forwardAuthProvider}
 		if err := log.Record(record); err != nil {
@@ -291,7 +291,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 		return nil, err
 	}
 	if changed || created {
-		if u, err = app.changedPrincipal(ctx, log, u); err != nil {
+		if u, err = app.credentials.ChangedPrincipal(ctx, log, u); err != nil {
 			return nil, err
 		}
 	}
@@ -314,7 +314,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 		if err := client.User.UpdateOne(u).SetLastLoginAt(now).Exec(ctx); err != nil {
 			return nil, err
 		}
-		record := userTarget(u)
+		record := identityservice.UserTarget(u)
 		record.Action, record.Outcome = "auth.login", auditevent.OutcomeOk
 		record.Diff = map[string]any{"method": forwardAuthProvider}
 		record.ActorUser = u
@@ -326,7 +326,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 }
 
 func forwardClaims(a httpapi.ForwardAuthAssertion) map[string]any {
-	claims := map[string]any{"user": a.User, "groups": nonNil(a.Groups)}
+	claims := map[string]any{"user": a.User, "groups": identityservice.NonNil(a.Groups)}
 	if a.Email != "" {
 		claims["email"] = a.Email
 	}

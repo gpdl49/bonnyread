@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/riverqueue/river/rivertype"
@@ -46,7 +48,7 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if err != nil {
 		return false, err
 	}
-	rows, err := loadAssignments(ctx, catalog, owner)
+	rows, err := identity.LoadAssignments(ctx, catalog, owner)
 	if err != nil {
 		return false, err
 	}

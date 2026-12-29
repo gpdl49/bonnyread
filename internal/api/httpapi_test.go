@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 )
 
@@ -22,7 +24,7 @@ const searchID = "123e4567-e89b-12d3-a456-426614174000"
 
 type fakeBackend struct {
 	execute  func(context.Context, Call) (Reply, error)
-	login    func(context.Context, string, string) (LoginSession, error)
+	login    func(context.Context, string, string) (identity.LoginSession, error)
 	logout   func(context.Context, string) error
 	readyErr error
 	mu       sync.Mutex
@@ -38,11 +40,11 @@ func (b *fakeBackend) Authenticate(_ context.Context, kind access.CredentialKind
 		CredentialKind: access.CredentialSession, CredentialID: "session"}, nil
 }
 
-func (b *fakeBackend) LoginTOTP(context.Context, string, string, string) (LoginSession, error) {
-	return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
+func (b *fakeBackend) LoginTOTP(context.Context, string, string, string) (identity.LoginSession, error) {
+	return identity.LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "invalid"}
 }
 
-func (b *fakeBackend) Login(ctx context.Context, user, password string) (LoginSession, error) {
+func (b *fakeBackend) Login(ctx context.Context, user, password string) (identity.LoginSession, error) {
 	return b.login(ctx, user, password)
 }
 
@@ -252,15 +254,15 @@ func TestQueryCredentialsRejectedAcrossHTTPEntryPoints(t *testing.T) {
 // login_throttled with Retry-After, while failures leak nothing.
 func TestLoginAndThrottle(t *testing.T) {
 	var attempts int
-	h := handlerFor(t, &fakeBackend{login: func(_ context.Context, user, password string) (LoginSession, error) {
+	h := handlerFor(t, &fakeBackend{login: func(_ context.Context, user, password string) (identity.LoginSession, error) {
 		attempts++
 		if attempts > 30 {
-			return LoginSession{}, Throttled(1500 * time.Millisecond)
+			return identity.LoginSession{}, Throttled(1500 * time.Millisecond)
 		}
 		if user != "owner" || password != "correct" {
-			return LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "private login detail"}
+			return identity.LoginSession{}, &Problem{Status: 401, Code: "invalid_credentials", Detail: "private login detail"}
 		}
-		return LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return identity.LoginSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
 	}})
 	login := func(password string) *httptest.ResponseRecorder {
 		r := request("POST", "/api/v1/auth/login", `{"username":"owner","password":"`+password+`"}`)

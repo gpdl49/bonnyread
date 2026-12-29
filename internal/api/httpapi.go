@@ -351,6 +351,7 @@ func writeValidation(w http.ResponseWriter, ctx context.Context, pointer, detail
 }
 
 func writeError(w http.ResponseWriter, ctx context.Context, err error) {
+	err = IdentityProblem(err)
 	var throttled *throttledError
 	if errors.As(err, &throttled) {
 		_ = loginThrottled{ctx: ctx, retry: throttled.retry}.VisitLoginResponse(w)

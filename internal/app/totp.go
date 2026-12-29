@@ -97,7 +97,7 @@ func normalizeRecoveryCode(code string) string {
 	return strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(code)))
 }
 
-func recoveryCodeHash(code string) string { return tokenHash(normalizeRecoveryCode(code)) }
+func recoveryCodeHash(code string) string { return identity.TokenHash(normalizeRecoveryCode(code)) }
 
 // useTOTP verifies a code against the user's confirmed secret and records its
 // step, so the same code (or an earlier step's) is refused afterwards
@@ -146,38 +146,17 @@ func replaceRecoveryCodes(ctx context.Context, client *ent.Client, userID string
 	return codes, client.TotpRecoveryCode.CreateBulk(creates...).Exec(ctx)
 }
 
-func totpEnrolled(ctx context.Context, client *ent.Client, userID string) (bool, error) {
-	return client.TotpSecret.Query().Where(totpsecret.UserIDEQ(userID), totpsecret.ConfirmedAtNotNil()).Exist(ctx)
-}
-
 // totpRequired applies IAM-024: Owners and Admins need TOTP unless the server
 // is loopback-only.
 func (app *App) totpRequired(u *ent.User) bool {
 	return !app.serverLoopbackOnly() && u.Kind == user.KindHuman && (u.Role == user.RoleOwner || u.Role == user.RoleAdmin)
 }
 
-// currentUser loads the request principal's user inside a transaction.
-func currentUser(ctx context.Context, client *ent.Client) (*ent.User, error) {
-	principal := httpapi.RequestMetaFrom(ctx).Principal
-	if !principal.Authenticated() {
-		return nil, problem(401, "unauthenticated", "A valid session is required.")
-	}
-	u, err := client.User.Get(ctx, principal.UserID)
-	if ent.IsNotFound(err) {
-		return nil, problem(401, "unauthenticated", "A valid session is required.")
-	}
-	return u, err
-}
-
-func userTarget(u *ent.User) identity.AuditRecord {
-	return identity.AuditRecord{TargetType: "user", TargetID: u.ID, TargetName: u.Username}
-}
-
 // StartTOTPEnrolment creates or replaces the caller's pending TOTP secret.
 func (app *App) StartTOTPEnrolment(ctx context.Context) (gen.TotpEnrolment, error) {
 	var enrolment gen.TotpEnrolment
 	err := app.auditTransact(ctx, func(tx *store.Tx, _ *identity.AuditSink) error {
-		u, err := currentUser(ctx, tx.Catalog)
+		u, err := app.credentials.CurrentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -217,7 +196,7 @@ func (app *App) StartTOTPEnrolment(ctx context.Context) (gen.TotpEnrolment, erro
 func (app *App) ConfirmTOTPEnrolment(ctx context.Context, code string) ([]string, error) {
 	var codes []string
 	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		u, err := currentUser(ctx, tx.Catalog)
+		u, err := app.credentials.CurrentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -242,10 +221,10 @@ func (app *App) ConfirmTOTPEnrolment(ctx context.Context, code string) ([]string
 		if codes, err = replaceRecoveryCodes(ctx, tx.Catalog, u.ID); err != nil {
 			return err
 		}
-		if _, err := bumpPrincipal(ctx, log, u); err != nil {
+		if _, err := app.credentials.BumpPrincipal(ctx, log, u); err != nil {
 			return err
 		}
-		record := userTarget(u)
+		record := identity.UserTarget(u)
 		record.Action, record.Outcome = "auth.totp.enrolled", auditevent.OutcomeOk
 		return log.Record(record)
 	})
@@ -260,11 +239,11 @@ func codeRejected() error {
 // recovery code, unless TOTP is mandatory for the caller (IAM-024).
 func (app *App) DisableTOTP(ctx context.Context, code, recoveryCode string) error {
 	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		u, err := currentUser(ctx, tx.Catalog)
+		u, err := app.credentials.CurrentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
-		enrolled, err := totpEnrolled(ctx, tx.Catalog, u.ID)
+		enrolled, err := identity.TotpEnrolled(ctx, tx.Catalog, u.ID)
 		if err != nil {
 			return err
 		}
@@ -293,17 +272,17 @@ func (app *App) DisableTOTP(ctx context.Context, code, recoveryCode string) erro
 		if _, err := tx.Catalog.TotpRecoveryCode.Delete().Where(totprecoverycode.UserIDEQ(u.ID)).Exec(ctx); err != nil {
 			return err
 		}
-		if _, err := bumpPrincipal(ctx, log, u); err != nil {
+		if _, err := app.credentials.BumpPrincipal(ctx, log, u); err != nil {
 			return err
 		}
 		if recoveryCode != "" {
-			used := userTarget(u)
+			used := identity.UserTarget(u)
 			used.Action, used.Outcome, used.Diff = "auth.recovery_code.used", auditevent.OutcomeOk, map[string]any{"purpose": "totp_disable"}
 			if err := log.Record(used); err != nil {
 				return err
 			}
 		}
-		record := userTarget(u)
+		record := identity.UserTarget(u)
 		record.Action, record.Outcome = "auth.totp.disabled", auditevent.OutcomeOk
 		return log.Record(record)
 	})
@@ -313,7 +292,7 @@ func (app *App) DisableTOTP(ctx context.Context, code, recoveryCode string) erro
 func (app *App) RegenerateRecoveryCodes(ctx context.Context, code string) ([]string, error) {
 	var codes []string
 	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		u, err := currentUser(ctx, tx.Catalog)
+		u, err := app.credentials.CurrentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -327,7 +306,7 @@ func (app *App) RegenerateRecoveryCodes(ctx context.Context, code string) ([]str
 		if codes, err = replaceRecoveryCodes(ctx, tx.Catalog, u.ID); err != nil {
 			return err
 		}
-		record := userTarget(u)
+		record := identity.UserTarget(u)
 		record.Action, record.Outcome = "auth.recovery_codes.regenerated", auditevent.OutcomeOk
 		return log.Record(record)
 	})

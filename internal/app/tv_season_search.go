@@ -282,7 +282,7 @@ func (work attempt) searchTVSeason(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	principal, err := work.app.principalFor(ctx, requester, "", "")
+	principal, err := work.app.credentials.PrincipalFor(ctx, requester, "", "")
 	if err != nil {
 		return err
 	}

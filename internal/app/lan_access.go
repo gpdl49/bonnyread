@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strconv"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -70,13 +72,13 @@ func (app *App) ReplaceLanAccess(ctx context.Context, input gen.LanAccessInput) 
 	}
 	var result lan.Status
 	var swapped bool
-	err := app.userChange(ctx, "system:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
+	err := app.credentials.UserChange(ctx, "system:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		if actor.Role != user.RoleOwner {
-			return &deniedError{detail: "Only an Owner may allow access from other devices."}
+			return &identity.DeniedError{Detail: "Only an Owner may allow access from other devices."}
 		}
 		before := app.lan.Status().Enabled
 		if input.Enabled && !before {
-			enrolled, err := totpEnrolled(ctx, tx.Catalog, actor.ID)
+			enrolled, err := identity.TotpEnrolled(ctx, tx.Catalog, actor.ID)
 			if err != nil {
 				return err
 			}
@@ -116,7 +118,7 @@ func (app *App) ReplaceLanAccess(ctx context.Context, input gen.LanAccessInput) 
 				err = errors.Join(err, revertErr)
 			}
 		}
-		return gen.LanAccess{}, err
+		return gen.LanAccess{}, httpapi.IdentityProblem(err)
 	}
 	return lanAccessBody(result), nil
 }

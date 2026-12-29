@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -9,13 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gpdl49/bonnyread/internal/domain/identity"
-
 	"github.com/google/uuid"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -36,16 +31,16 @@ func validGroupName(name string) error {
 	return nil
 }
 
-func libraryGroupBody(g *ent.LibraryGroup, roots []string) (gen.LibraryGroup, error) {
+func libraryGroupBody(g *ent.LibraryGroup, roots []string) (LibraryGroup, error) {
 	id, err := uuid.Parse(g.ID)
 	if err != nil {
-		return gen.LibraryGroup{}, err
+		return LibraryGroup{}, err
 	}
 	if roots == nil {
 		roots = []string{}
 	}
-	return gen.LibraryGroup{
-		Id: openapi_types.UUID(id), Name: g.Name, RootFolderIds: roots, Version: g.Version,
+	return LibraryGroup{
+		Id: uuid.UUID(id), Name: g.Name, RootFolderIds: roots, Version: g.Version,
 		CreatedAt: g.CreatedAt.UTC(), UpdatedAt: g.UpdatedAt.UTC(),
 	}, nil
 }
@@ -68,8 +63,8 @@ func loadLibraryGroup(ctx context.Context, client *ent.Client, id string) (*ent.
 	return g, err
 }
 
-func checkGroupVersion(g *ent.LibraryGroup, tag string) error {
-	if tag != httpapi.NamingETag(g.Version) {
+func checkGroupVersion(g *ent.LibraryGroup, matchesVersion func(int) bool) error {
+	if !matchesVersion(g.Version) {
 		return problem(http.StatusPreconditionFailed, "precondition_failed", "If-Match does not match the current library group version.")
 	}
 	return nil
@@ -77,19 +72,19 @@ func checkGroupVersion(g *ent.LibraryGroup, tag string) error {
 
 // checkGroupInput validates the name's uniqueness after folding and that the
 // root folders exist.
-func checkGroupInput(ctx context.Context, client *ent.Client, input gen.LibraryGroupInput, self string) ([]string, error) {
+func checkGroupInput(ctx context.Context, client *ent.Client, input LibraryGroupInput, self string) ([]string, error) {
 	if err := validGroupName(input.Name); err != nil {
 		return nil, err
 	}
 	taken, err := client.LibraryGroup.Query().
-		Where(librarygroup.NameFoldedEQ(foldUsername(input.Name)), librarygroup.IDNEQ(self)).Exist(ctx)
+		Where(librarygroup.NameFoldedEQ(FoldUsername(input.Name)), librarygroup.IDNEQ(self)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if taken {
 		return nil, problem(http.StatusConflict, "conflict", "A library group with this name already exists.")
 	}
-	roots := sortedSet(input.RootFolderIds)
+	roots := SortedSet(input.RootFolderIds)
 	if len(roots) > 0 {
 		found, err := client.RootFolder.Query().Where(rootfolder.IDIn(roots...)).Count(ctx)
 		if err != nil {
@@ -114,12 +109,12 @@ func setGroupMembers(ctx context.Context, client *ent.Client, id string, roots [
 	return nil
 }
 
-func groupTarget(g *ent.LibraryGroup) identity.AuditRecord {
-	return identity.AuditRecord{TargetType: "library_group", TargetID: g.ID, TargetName: g.Name}
+func groupTarget(g *ent.LibraryGroup) AuditRecord {
+	return AuditRecord{TargetType: "library_group", TargetID: g.ID, TargetName: g.Name}
 }
 
 // ListLibraryGroups lists groups by folded name.
-func (app *App) ListLibraryGroups(ctx context.Context) ([]gen.LibraryGroup, error) {
+func (app *Service) ListLibraryGroups(ctx context.Context) ([]LibraryGroup, error) {
 	groups, err := app.store.Catalog.LibraryGroup.Query().Order(ent.Asc(librarygroup.FieldNameFolded)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -132,7 +127,7 @@ func (app *App) ListLibraryGroups(ctx context.Context) ([]gen.LibraryGroup, erro
 	if err != nil {
 		return nil, err
 	}
-	items := make([]gen.LibraryGroup, 0, len(groups))
+	items := make([]LibraryGroup, 0, len(groups))
 	for _, g := range groups {
 		body, err := libraryGroupBody(g, members[g.ID])
 		if err != nil {
@@ -143,21 +138,21 @@ func (app *App) ListLibraryGroups(ctx context.Context) ([]gen.LibraryGroup, erro
 	return items, nil
 }
 
-func (app *App) GetLibraryGroup(ctx context.Context, id string) (gen.LibraryGroup, error) {
+func (app *Service) GetLibraryGroup(ctx context.Context, id string) (LibraryGroup, error) {
 	g, err := loadLibraryGroup(ctx, app.store.Catalog, id)
 	if err != nil {
-		return gen.LibraryGroup{}, err
+		return LibraryGroup{}, err
 	}
 	members, err := groupMembers(ctx, app.store.Catalog, g.ID)
 	if err != nil {
-		return gen.LibraryGroup{}, err
+		return LibraryGroup{}, err
 	}
 	return libraryGroupBody(g, members[g.ID])
 }
 
-func (app *App) CreateLibraryGroup(ctx context.Context, input gen.LibraryGroupInput) (gen.LibraryGroup, error) {
-	var result gen.LibraryGroup
-	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
+func (app *Service) CreateLibraryGroup(ctx context.Context, input LibraryGroupInput) (LibraryGroup, error) {
+	var result LibraryGroup
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *AuditSink) error {
 		roots, err := checkGroupInput(ctx, tx.Catalog, input, "")
 		if err != nil {
 			return err
@@ -168,7 +163,7 @@ func (app *App) CreateLibraryGroup(ctx context.Context, input gen.LibraryGroupIn
 		}
 		now := time.Now().UTC()
 		g, err := tx.Catalog.LibraryGroup.Create().SetID(id.String()).SetName(input.Name).
-			SetNameFolded(foldUsername(input.Name)).SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
+			SetNameFolded(FoldUsername(input.Name)).SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
 		if ent.IsConstraintError(err) {
 			return problem(http.StatusConflict, "conflict", "A library group with this name already exists.")
 		}
@@ -180,7 +175,7 @@ func (app *App) CreateLibraryGroup(ctx context.Context, input gen.LibraryGroupIn
 		}
 		record := groupTarget(g)
 		record.Action, record.Outcome = "library_group.created", auditevent.OutcomeOk
-		record.Diff = map[string]any{"after": map[string]any{"name": g.Name, "rootFolderIds": nonNil(roots)}}
+		record.Diff = map[string]any{"after": map[string]any{"name": g.Name, "rootFolderIds": NonNil(roots)}}
 		if err := log.Record(record); err != nil {
 			return err
 		}
@@ -190,14 +185,14 @@ func (app *App) CreateLibraryGroup(ctx context.Context, input gen.LibraryGroupIn
 	return result, err
 }
 
-func (app *App) ReplaceLibraryGroup(ctx context.Context, id, ifMatch string, input gen.LibraryGroupInput) (gen.LibraryGroup, error) {
-	var result gen.LibraryGroup
-	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
+func (app *Service) ReplaceLibraryGroup(ctx context.Context, id string, matchesVersion func(int) bool, input LibraryGroupInput) (LibraryGroup, error) {
+	var result LibraryGroup
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *AuditSink) error {
 		g, err := loadLibraryGroup(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
 		}
-		if err := checkGroupVersion(g, ifMatch); err != nil {
+		if err := checkGroupVersion(g, matchesVersion); err != nil {
 			return err
 		}
 		roots, err := checkGroupInput(ctx, tx.Catalog, input, g.ID)
@@ -208,8 +203,8 @@ func (app *App) ReplaceLibraryGroup(ctx context.Context, id, ifMatch string, inp
 		if err != nil {
 			return err
 		}
-		before := map[string]any{"name": g.Name, "rootFolderIds": nonNil(members[g.ID])}
-		updated, err := tx.Catalog.LibraryGroup.UpdateOne(g).SetName(input.Name).SetNameFolded(foldUsername(input.Name)).
+		before := map[string]any{"name": g.Name, "rootFolderIds": NonNil(members[g.ID])}
+		updated, err := tx.Catalog.LibraryGroup.UpdateOne(g).SetName(input.Name).SetNameFolded(FoldUsername(input.Name)).
 			AddVersion(1).SetUpdatedAt(time.Now().UTC()).Save(ctx)
 		if ent.IsConstraintError(err) {
 			return problem(http.StatusConflict, "conflict", "A library group with this name already exists.")
@@ -222,7 +217,7 @@ func (app *App) ReplaceLibraryGroup(ctx context.Context, id, ifMatch string, inp
 		}
 		record := groupTarget(updated)
 		record.Action, record.Outcome = "library_group.updated", auditevent.OutcomeOk
-		record.Diff = map[string]any{"before": before, "after": map[string]any{"name": updated.Name, "rootFolderIds": nonNil(roots)}}
+		record.Diff = map[string]any{"before": before, "after": map[string]any{"name": updated.Name, "rootFolderIds": NonNil(roots)}}
 		if err := log.Record(record); err != nil {
 			return err
 		}
@@ -235,13 +230,13 @@ func (app *App) ReplaceLibraryGroup(ctx context.Context, id, ifMatch string, inp
 // DeleteLibraryGroup refuses a group named by an assignment: dropping the id
 // from the assignment could leave it with no groups, which means every
 // group.
-func (app *App) DeleteLibraryGroup(ctx context.Context, id, ifMatch string) error {
-	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
+func (app *Service) DeleteLibraryGroup(ctx context.Context, id string, matchesVersion func(int) bool) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *AuditSink) error {
 		g, err := loadLibraryGroup(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
 		}
-		if err := checkGroupVersion(g, ifMatch); err != nil {
+		if err := checkGroupVersion(g, matchesVersion); err != nil {
 			return err
 		}
 		assignments, err := tx.Catalog.RoleAssignment.Query().All(ctx)

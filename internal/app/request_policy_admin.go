@@ -68,7 +68,7 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 	t := requestQuotaTarget(target)
 	var body gen.ConfiguredRequestQuota
 	const permission = "user:update"
-	err := app.userChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
+	err := app.credentials.UserChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		if err := authorizeQuotaSetting(ctx, permission, t); err != nil {
 			return err
 		}
@@ -78,11 +78,11 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 			return err
 		}
 		if target != nil {
-			if err := checkActsOn(actor, target); err != nil {
+			if err := identity.CheckActsOn(actor, target); err != nil {
 				return err
 			}
 		} else if t.Subject == string(user.RoleOwner) && actor.Role != user.RoleOwner {
-			return &deniedError{detail: "Only an Owner may change the Owner role's quota."}
+			return &identity.DeniedError{Detail: "Only an Owner may change the Owner role's quota."}
 		}
 		before, err := t.query(c).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
@@ -119,7 +119,7 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.
 			Diff: map[string]any{"kind": t.Kind, "before": quotaSettingBody(before), "after": body},
 		})
 	})
-	return body, app.recordScopeDenied(ctx, err)
+	return body, app.recordScopeDenied(ctx, httpapi.IdentityProblem(err))
 }
 
 func authorizeQuotaSetting(ctx context.Context, permission string, t requestQuotaTarget) error {
@@ -222,7 +222,7 @@ func (app *App) ReadSlotRequestRights(ctx context.Context, id string) (gen.SlotR
 func (app *App) WriteSlotRequestRights(ctx context.Context, id string, setting gen.SlotRequestRightsSetting) (gen.SlotRequestRights, error) {
 	var body gen.SlotRequestRights
 	const permission = "library:update"
-	err := app.userChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, _ *ent.User) error {
+	err := app.credentials.UserChange(ctx, permission, func(tx *store.Tx, log *identity.AuditSink, _ *ent.User) error {
 		slot, err := authorizedRequestSlot(ctx, tx.Catalog, permission, id)
 		if err != nil {
 			return err

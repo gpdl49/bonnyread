@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
@@ -20,11 +22,11 @@ func TestProvisionServiceAccountKey(t *testing.T) {
 			})
 			ctx := t.Context()
 			supplied := "brk_abcdefghij234567_" + strings.Repeat("A", 43)
-			first, err := ProvisionServiceAccountKey(ctx, h.core.store, "Metrics scraper", "metrics", supplied)
+			first, err := identity.ProvisionServiceAccountKey(ctx, h.core.auditTransact, "Metrics scraper", "metrics", supplied)
 			if err != nil || !first.Created || first.Secret != supplied {
 				t.Fatalf("first registration: %+v, %v", first, err)
 			}
-			again, err := ProvisionServiceAccountKey(ctx, h.core.store, "Metrics scraper", "metrics", supplied)
+			again, err := identity.ProvisionServiceAccountKey(ctx, h.core.auditTransact, "Metrics scraper", "metrics", supplied)
 			if err != nil || again.Created {
 				t.Fatalf("repeated registration must be a no-op: %+v, %v", again, err)
 			}
@@ -37,20 +39,20 @@ func TestProvisionServiceAccountKey(t *testing.T) {
 			h.expect(h.send("GET", "/api/v1/users", "", bearer(supplied)), 403, "forbidden")
 
 			other := "brk_abcdefghij234567_" + strings.Repeat("B", 43)
-			if _, err := ProvisionServiceAccountKey(ctx, h.core.store, "Metrics scraper", "metrics", other); err == nil {
+			if _, err := identity.ProvisionServiceAccountKey(ctx, h.core.auditTransact, "Metrics scraper", "metrics", other); err == nil {
 				t.Fatal("accepted a different secret for an existing key ID")
 			}
-			generated, err := ProvisionServiceAccountKey(ctx, h.core.store, "Metrics scraper", "metrics", "")
+			generated, err := identity.ProvisionServiceAccountKey(ctx, h.core.auditTransact, "Metrics scraper", "metrics", "")
 			if err != nil || !generated.Created || !strings.HasPrefix(generated.Secret, "brk_") {
 				t.Fatalf("generated key: %+v, %v", generated, err)
 			}
 			if w := h.send("GET", "/metrics", "", bearer(generated.Secret)); w.Code != 200 {
 				t.Fatalf("GET /metrics with a generated key = %d", w.Code)
 			}
-			if _, err := ProvisionServiceAccountKey(ctx, h.core.store, "fixture-owner", "metrics", ""); err == nil {
+			if _, err := identity.ProvisionServiceAccountKey(ctx, h.core.auditTransact, "fixture-owner", "metrics", ""); err == nil {
 				t.Fatal("reused a human account as a service account")
 			}
-			if _, err := ProvisionServiceAccountKey(ctx, h.core.store, "Automation", "nope", ""); err == nil {
+			if _, err := identity.ProvisionServiceAccountKey(ctx, h.core.auditTransact, "Automation", "nope", ""); err == nil {
 				t.Fatal("accepted an unknown preset")
 			}
 		})

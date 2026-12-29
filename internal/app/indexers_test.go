@@ -397,7 +397,7 @@ func checkIndexerBudgetAcrossConnectionsAndRestart(t *testing.T, database store.
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, auditMetadata)}
+	app := &App{store: db, auditTransact: identity.NewAuditTransaction(db, httpapi.AuditMetadata)}
 	t.Cleanup(func() { _ = app.Close() })
 	row, _, err := app.CreateIndexer(ctx, gen.IndexerCreate{Name: "Limiter fixture", Driver: "newznab",
 		BaseUrl: "http://127.0.0.1:1", Limits: &gen.IndexerLimits{

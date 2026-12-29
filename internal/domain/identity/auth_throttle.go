@@ -1,13 +1,16 @@
-package app
+package identity
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
+
 	"github.com/riverqueue/river"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/loginthrottle"
@@ -34,36 +37,36 @@ const (
 
 // suspiciousNames are usernames that guessing attacks try first. A failure
 // against one of them that is not an existing user counts three times.
-var suspiciousNames = map[string]bool{
+var SuspiciousNames = map[string]bool{
 	"admin": true, "administrator": true, "root": true, "test": true, "user": true, "guest": true,
 	"sa": true, "sysadmin": true, "superuser": true, "support": true, "demo": true, "default": true,
 	"operator": true, "manager": true, "owner": true, "info": true, "webmaster": true, "postgres": true,
 	"mysql": true, "oracle": true, "ftp": true, "pi": true, "ubuntu": true, "bonnyread": true,
 }
 
-type throttleKey struct {
+type ThrottleKey struct {
 	id string
 	ip bool
 }
 
 // throttleKeys returns the IP, username and (IP, username) keys. Keys are
 // stored as SHA-256 hashes; the separator cannot occur in an address.
-func throttleKeys(ip, username string) []throttleKey {
-	folded := foldUsername(username)
-	return []throttleKey{
-		{id: tokenHash("ip:" + ip), ip: true},
-		{id: tokenHash("user:" + folded)},
-		{id: tokenHash("ipuser:" + ip + "\n" + folded)},
+func ThrottleKeys(ip, username string) []ThrottleKey {
+	folded := FoldUsername(username)
+	return []ThrottleKey{
+		{id: TokenHash("ip:" + ip), ip: true},
+		{id: TokenHash("user:" + folded)},
+		{id: TokenHash("ipuser:" + ip + "\n" + folded)},
 	}
 }
 
-func ipThrottleKeys(ip string) []throttleKey {
-	return []throttleKey{{id: tokenHash("ip:" + ip), ip: true}}
+func IpThrottleKeys(ip string) []ThrottleKey {
+	return []ThrottleKey{{id: TokenHash("ip:" + ip), ip: true}}
 }
 
 // throttleRetry returns how long the caller must wait before the next
 // credential check for any of keys, or zero.
-func throttleRetry(ctx context.Context, client *ent.Client, keys []throttleKey, now time.Time) (time.Duration, error) {
+func ThrottleRetry(ctx context.Context, client *ent.Client, keys []ThrottleKey, now time.Time) (time.Duration, error) {
 	ids := make([]string, 0, len(keys))
 	for _, key := range keys {
 		ids = append(ids, key.id)
@@ -82,7 +85,7 @@ func throttleRetry(ctx context.Context, client *ent.Client, keys []throttleKey, 
 
 // throttleFail adds weight failures to every key in one transaction and sets
 // the block that the new count reaches.
-func throttleFail(ctx context.Context, client *ent.Client, keys []throttleKey, weight int, now time.Time) error {
+func ThrottleFail(ctx context.Context, client *ent.Client, keys []ThrottleKey, weight int, now time.Time) error {
 	for _, key := range keys {
 		row, err := client.LoginThrottle.Get(ctx, key.id)
 		if err != nil && !ent.IsNotFound(err) {
@@ -119,7 +122,7 @@ func throttleFail(ctx context.Context, client *ent.Client, keys []throttleKey, w
 }
 
 // throttleBlock applies the IAM-058 table to a failure count.
-func throttleBlock(key throttleKey, failures int, now time.Time) (time.Time, bool) {
+func throttleBlock(key ThrottleKey, failures int, now time.Time) (time.Time, bool) {
 	if key.ip {
 		return now.Add(throttleIPBlock), failures >= throttleIPThreshold
 	}
@@ -134,7 +137,7 @@ func throttleBlock(key throttleKey, failures int, now time.Time) (time.Time, boo
 }
 
 // throttleClear forgets the username keys after a full sign-in.
-func throttleClear(ctx context.Context, client *ent.Client, keys []throttleKey) error {
+func ThrottleClear(ctx context.Context, client *ent.Client, keys []ThrottleKey) error {
 	ids := []string{}
 	for _, key := range keys {
 		if !key.ip {
@@ -145,29 +148,27 @@ func throttleClear(ctx context.Context, client *ent.Client, keys []throttleKey) 
 	return err
 }
 
-func throttled(retry time.Duration) error { return httpapi.Throttled(retry) }
-
 // ThrottleCodeCheck applies the sign-in limiter to TOTP and recovery code
 // checks by the signed-in caller (IAM-058).
-func (app *App) ThrottleCodeCheck(ctx context.Context) error {
-	meta := httpapi.RequestMetaFrom(ctx)
-	retry, err := throttleRetry(ctx, app.store.Catalog, throttleKeys(meta.IP, meta.Principal.Username), app.now().UTC())
+func (app *Service) ThrottleCodeCheck(ctx context.Context) error {
+	meta := app.metadata(ctx)
+	retry, err := ThrottleRetry(ctx, app.store.Catalog, ThrottleKeys(meta.IP, meta.Principal.Username), app.now().UTC())
 	if err != nil || retry <= 0 {
 		return err
 	}
-	return throttled(retry)
+	return Throttled(retry)
 }
 
 // CodeCheckFailed counts a rejected TOTP or recovery code of the caller.
-func (app *App) CodeCheckFailed(ctx context.Context) error {
-	meta := httpapi.RequestMetaFrom(ctx)
+func (app *Service) CodeCheckFailed(ctx context.Context) error {
+	meta := app.metadata(ctx)
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		return throttleFail(ctx, tx.Catalog, throttleKeys(meta.IP, meta.Principal.Username), 1, app.now().UTC())
+		return ThrottleFail(ctx, tx.Catalog, ThrottleKeys(meta.IP, meta.Principal.Username), 1, app.now().UTC())
 	})
 }
 
 // pruneLoginThrottles deletes rows whose window and block have both ended.
-func (app *App) pruneLoginThrottles(ctx context.Context, now time.Time) (int, error) {
+func (app *Service) PruneLoginThrottles(ctx context.Context, now time.Time) (int, error) {
 	now = now.UTC()
 	return app.store.Catalog.LoginThrottle.Delete().Where(
 		loginthrottle.WindowStartLT(now.Add(-throttleWindow)),
@@ -181,13 +182,38 @@ func (loginThrottlePruneArgs) Kind() string { return "login_throttle_prune" }
 
 type loginThrottlePruneWorker struct {
 	river.WorkerDefaults[loginThrottlePruneArgs]
-	app *App
+	app *Service
 }
 
 func (w *loginThrottlePruneWorker) Work(ctx context.Context, _ *river.Job[loginThrottlePruneArgs]) error {
-	deleted, err := w.app.pruneLoginThrottles(ctx, w.app.now())
+	deleted, err := w.app.PruneLoginThrottles(ctx, w.app.now())
 	if err == nil && deleted > 0 {
 		slog.DebugContext(ctx, "Pruned login throttle counters", "deleted", deleted)
 	}
 	return err
+}
+
+// Module contributes the identity jobs in scheduler registration order.
+type Module struct {
+	audit       *AuditModule
+	credentials *Service
+}
+
+func NewModule(transact AuditTransaction, retention int, credentials *Service) *Module {
+	return &Module{audit: NewAuditModule(transact, retention), credentials: credentials}
+}
+
+func (m *Module) Name() string { return "identity" }
+
+func (m *Module) Register(r *registry.Registrar) error {
+	kind := LoginThrottleScheduleKind()
+	return errors.Join(m.audit.Register(r), registry.Job(r, &loginThrottlePruneWorker{app: m.credentials}, registry.JobOptions{Schedule: &kind}))
+}
+
+func LoginThrottleScheduleKind() schedule.Kind {
+	return schedule.Kind{Name: loginThrottlePruneArgs{}.Kind(), Priority: schedule.PriorityBackground}
+}
+
+func LoginThrottleSchedule() schedule.Def {
+	return schedule.Def{Key: "system:login_throttle.prune", Kind: loginThrottlePruneArgs{}.Kind(), SpecKind: schedule.Interval, Spec: time.Hour.String(), Overlap: schedule.Skip}
 }
