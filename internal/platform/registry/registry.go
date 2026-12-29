@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/health"
@@ -42,8 +43,8 @@ type Registrar struct {
 	checks        []health.Check
 	tasks         []housekeeping.Task
 	events        map[string]contract.EventType
-	settings      map[string]SettingsDescriptor
-	providers     map[string]any
+	metricEntries []metricBinding
+	metrics       map[MetricScope]*prometheus.Registry
 	families      []scheduleFamily
 	reconcile     []ReconcileFunc
 	reconcileBoot []func(context.Context) error
@@ -51,10 +52,8 @@ type Registrar struct {
 
 func Collect(modules ...Module) (*Registrar, error) {
 	r := &Registrar{
-		seen:      make(map[[2]string]entry),
-		events:    make(map[string]contract.EventType),
-		settings:  make(map[string]SettingsDescriptor),
-		providers: make(map[string]any),
+		seen:   make(map[[2]string]entry),
+		events: make(map[string]contract.EventType),
 	}
 	for _, module := range modules {
 		r.module = module.Name()
@@ -137,47 +136,6 @@ func Job[T river.JobArgs](r *Registrar, worker river.Worker[T], opts JobOptions)
 	r.queues = append(r.queues, opts.Queues...)
 	r.jobs = append(r.jobs, jobBinding{entry: e, timeout: opts.Timeout, bind: func(workers *river.Workers) error {
 		return river.AddWorkerSafely(workers, worker)
-	}})
-	return nil
-}
-
-// LegacyJobGroup keeps the platform services' private worker builders in use
-// until those packages can expose their typed workers to composition.
-func (r *Registrar) LegacyJobGroup(names []string, kinds []schedule.Kind, queues []string, bind func(*river.Workers)) error {
-	if len(names) == 0 {
-		return r.fail(fmt.Errorf("module %q: missing job names", r.module))
-	}
-	var first entry
-	for i, name := range names {
-		e, err := r.add("job", name)
-		if err != nil {
-			return err
-		}
-		if i == 0 {
-			first = e
-		}
-	}
-	for _, kind := range kinds {
-		if !slices.Contains(names, kind.Name) {
-			return r.fail(fmt.Errorf("%s: scheduler kind %q has no worker in this group", first, kind.Name))
-		}
-		r.addKind(kind)
-	}
-	r.queues = append(r.queues, queues...)
-	r.jobs = append(r.jobs, jobBinding{entry: first, bind: func(workers *river.Workers) (err error) {
-		// River's legacy AddWorker wrapper panics with the error returned
-		// by AddWorkerSafely. Translate that into a startup error.
-		defer func() {
-			if failure := recover(); failure != nil {
-				if bindingError, ok := failure.(error); ok {
-					err = bindingError
-				} else {
-					panic(failure)
-				}
-			}
-		}()
-		bind(workers)
-		return nil
 	}})
 	return nil
 }
@@ -285,6 +243,9 @@ func (r *Registrar) freeze() error {
 		if !slices.ContainsFunc(r.kinds, func(kind schedule.Kind) bool { return kind.Name == family.kind }) {
 			return fmt.Errorf("%s: missing scheduler kind %q", family.entry, family.kind)
 		}
+	}
+	if err := r.bindMetrics(); err != nil {
+		return err
 	}
 	r.frozen = true
 	return nil

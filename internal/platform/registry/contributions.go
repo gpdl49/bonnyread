@@ -55,25 +55,6 @@ func (r *Registrar) LookupEvent(id string) (contract.EventType, bool) {
 	return event, ok
 }
 
-// Settings registers the existing typed reader and endpoint for a namespace.
-// These descriptors are metadata for composition; requests keep their direct calls.
-type SettingsDescriptor struct {
-	Reader   any
-	Endpoint any
-}
-
-func (r *Registrar) Settings(namespace string, descriptor SettingsDescriptor) error {
-	e, err := r.add("settings", namespace)
-	if err != nil {
-		return err
-	}
-	if descriptor.Reader == nil || descriptor.Endpoint == nil {
-		return r.fail(fmt.Errorf("%s: missing reader or endpoint", e))
-	}
-	r.settings[namespace] = descriptor
-	return nil
-}
-
 type ReconcileFunc func(context.Context, *store.Tx) error
 
 func (r *Registrar) ScheduleFamily(prefix, kind string, run ReconcileFunc) error {
@@ -124,20 +105,5 @@ func (r *Registrar) ReconcileSchedules(ctx context.Context, tx *store.Tx) error 
 			return err
 		}
 	}
-	return nil
-}
-
-// Provider records a factory already typed at the composition site. Consumers
-// receive their concrete constructor dependencies directly.
-func (r *Registrar) Provider(category, implementation string, factory any) error {
-	key := category + "/" + implementation
-	e, err := r.add("provider", key)
-	if err != nil {
-		return err
-	}
-	if category == "" || implementation == "" || factory == nil {
-		return r.fail(fmt.Errorf("%s: missing category, implementation or factory", e))
-	}
-	r.providers[key] = factory
 	return nil
 }

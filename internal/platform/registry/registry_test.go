@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/schedule"
@@ -100,6 +101,11 @@ func TestRegistrarBindsFrozenDefinitions(t *testing.T) {
 				SpecKind: schedule.Interval, Spec: "1m", Args: fixtureArgs{}})
 		}},
 		fixtureModule{"workers", addFixtureJob},
+		fixtureModule{"metrics", func(r *Registrar) error {
+			gauge := prometheus.NewGauge(prometheus.GaugeOpts{Name: "fixture_gauge", Help: "Fixture."})
+			gauge.Set(2)
+			return r.Metrics(ClusterMetrics, "fixture", gauge)
+		}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +115,15 @@ func TestRegistrarBindsFrozenDefinitions(t *testing.T) {
 	}
 	if got := reg.Queues(); len(got) != 1 || got[0] != "fixture_queue" {
 		t.Fatalf("queues: %v", got)
+	}
+	gatherer, err := reg.Gatherer(ClusterMetrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	families, err := gatherer.Gather()
+	if err != nil || len(families) != 1 || families[0].GetName() != "fixture_gauge" ||
+		families[0].GetMetric()[0].GetGauge().GetValue() != 2 {
+		t.Fatalf("cluster metrics: %v, %v", families, err)
 	}
 	var scheduler schedule.Scheduler
 	if err := reg.BindScheduler(&scheduler); err != nil {
