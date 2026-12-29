@@ -419,7 +419,7 @@ NZBFast is one stateful daemon per data directory, guarded by `.spool/serve.lock
 
 ### 9.2 Topologies (Q4)
 
-_2026-12-29._ D35 selects Kubernetes with PostgreSQL for P1. D39 adds chart-managed, preconfigured NZBFast alongside the external option. The chart must reconcile the default UIDs 65534 and 65532 on shared paths. This is decided, not built yet.
+_2026-12-29._ D35 selects Kubernetes with PostgreSQL for P1. D39 adds chart-managed, preconfigured NZBFast alongside the external option. The chart must reconcile the default UIDs 65534 and 65532 on shared paths. This is built ([#390](https://github.com/gpdl49/bonnyread/pull/390)): bundled NZBFast runs as 65532, like Bonnyread.
 
 | Topology (DEP-001) | NZBFast placement |
 |---|---|
@@ -602,7 +602,7 @@ From the media review (lower priority): a separate "repair obfuscated names only
 
 ## 16. Open questions
 
-_2026-12-29._ D39 resolves this table. Q4, Q6 and Q9 change to chart deployment, a qualified range and failure with blocklist/redownload, respectively. Those changes are decided, not built yet. Q5 is one instance for P1 and moves multi-instance support to P2 (D36). D39 confirms the other P1 outcomes in the “Implemented (2026-12-27)” column.
+_2026-12-29._ D39 resolves this table. Q4, Q6 and Q9 change to chart deployment, a qualified range and failure with blocklist/redownload, respectively. Q4 and Q6 are built (#390, #389); Q9 is not (delivery-plan task P7). Q5 is one instance for P1 and moves multi-instance support to P2 (D36). D39 confirms the other P1 outcomes in the “Implemented (2026-12-27)” column.
 
 Each is **Proposed — awaiting user decision**: no decision record confirms any of them. The last column says what the code does as of 2026-12-27; it is not a decision. OPN-139 onward now track unrelated items, so a question that stays open needs a new, unused OPN number.
 
@@ -613,7 +613,7 @@ Each is **Proposed — awaiting user decision**: no decision record confirms any
 | Q3 | Should bonnyread change NZBFast settings? | `enforce`, `verify`, off | **`verify` by default, with one-click apply; `enforce` for managed instances.** Safety drift blocks submission in both modes. No "off". *Proposed — awaiting user decision.* | Verify only. Settings drift blocks submission and raises a health issue. No one-click apply and no `enforce`. |
 | Q4 | Who runs NZBFast? | (a) always user-installed; (b) optional managed mode (desktop supervision, Helm); (c) mandatory managed mode | **(a) for P1, plus an optional Helm values block (C).** Desktop supervision waits on the Windows service gap, GPL distribution duties and release cadence. *Proposed — awaiting user decision.* | User-installed only. The Helm chart requires an external `nzbfast.url`; it has no block that deploys NZBFast. |
 | Q5 | Multiple NZBFast instances | N rows, or exactly one | **Allow N** (refs are scoped per row); document one as the norm. *Proposed — awaiting user decision.* | Exactly one instance, from environment variables. |
-| Q6 | Version pinning | hard floor, tested range, none | **Hard floor (1.7.1) plus a tested ceiling that warns**, with fixtures per release and a nightly job against latest. *Proposed — awaiting user decision.* | Exact match with 1.11.0; any other version fails the check. |
+| Q6 | Version pinning | hard floor, tested range, none | **Hard floor (1.7.1) plus a tested ceiling that warns**, with fixtures per release and a nightly job against latest. *Proposed — awaiting user decision.* | Qualified releases 1.7.1 to 1.11.0 are accepted, a newer stable release warns, and an older or unreadable version blocks (#389). |
 | Q7 | Pre-grab availability check (`nzb_preview`) | none; at submit; in interactive search | **At submit, opt-in, top candidate only, bounded; unknown means proceed.** Never in evaluation. An interactive-search "check availability" button can come later. *Proposed — awaiting user decision.* | Not implemented. |
 | Q8 | Who owns the automatic retry? | NZBFast (`auto_retry_mins > 0`, bonnyread models `RetryPending`); bonnyread (`auto_retry_mins=0` plus `Retrier`) | **NZBFast owns its single transient retry** (keeps the default, journal resume, covers propagation delay); **bonnyread owns every further retry** through `Retrier` (§5.4). Note: the *arr and ecosystem reviews recommended `0`; this design prefers fewer forced settings and one fewer race with removal, which `RetryPending` already handles. *Proposed — awaiting user decision.* | NZBFast's pending retry is modelled as `downloading`; `auto_retry_mins` is not checked. No `Retrier`: a final failure fails the Download, and an automatic grab may search again. |
 | Q9 | Password-locked Usenet downloads | fail and blocklist (the *arr "encrypted" behaviour), or `import_blocked` with a supply-password action | **`import_blocked(extract_password_required)` plus `PasswordSetter`, with `fail_after_seconds` turning it into fail + blocklist; adult defaults to immediate fail + blocklist + search.** *Proposed — awaiting user decision.* | `import_blocked` with detail `password_required`. No `PasswordSetter`, `fail_after_seconds` or adult default. |
