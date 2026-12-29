@@ -1,4 +1,4 @@
-package requestapi_test
+package app_test
 
 import (
 	"bytes"

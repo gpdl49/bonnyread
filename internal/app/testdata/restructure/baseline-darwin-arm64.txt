@@ -340,6 +340,7 @@
   TestDependencyGraphDirections
   TestDependencyGraphPackageMetadata
   TestDisableRevokesCredentialsAndBumpsVersion
+  TestDiscoveryListsOverHTTP
   TestDownloadContentCheckpoint
   TestDownloadMagnetContentAfterMetadata
   TestDownloadOrphanCleanup
@@ -389,6 +390,7 @@
   TestIndexerQueryMemo
   TestIndexerRateBudgetsKeepUsageAndPrune
   TestIndexerRequestMetric
+  TestIssuesOverHTTP
   TestLANAccess
   TestLibraryActionsUseIOQueue
   TestLibraryAdoptionOverHTTP
@@ -428,6 +430,8 @@
   TestMovieEvaluationReadsTheTitleSlot
   TestMovieImportNamingAndConflicts
   TestMovieImportRejectsSample
+  TestMovieRequestsOverHTTP
+  TestMyRequestSlotsOverHTTP
   TestNZBFastCleanupKeepsSourceIfExtraPlacementMissing
   TestNZBFastKeepsDataWithoutVerifiedImport
   TestNZBFastPackCleanupVerifiesPlacements
@@ -515,6 +519,7 @@
   TestPromoteFallbackNeedsAnUnexpiredHold
   TestProvisionServiceAccountKey
   TestPublishedNamingPresetsRoundTrip
+  TestPublishedRequestSurfaceOverHTTP
   TestQualitySizeSettingsOverHTTP
   TestRSSIndexerPollAndGrab
   TestRSSReleaseKeyUsesTrackerTorrentID
@@ -531,11 +536,15 @@
   TestRemotePairingThrottle
   TestRenamePlanApplyMovie
   TestRenamePlanApplyTV
+  TestRequestDiscoveryOverHTTP
   TestRequestFulfilmentNotification
+  TestRequestNotificationsOverHTTP
+  TestRequestPolicyAdministrationOverHTTP
   TestRequestQuotaContract
   TestRequestRetry
   TestRequestTVSearchDeferred
   TestRequestTVSearchImmediate
+  TestRequestWorkflowOverHTTP
   TestRescueHonorsTVFileTimeout
   TestResolveRequestQuota
   TestResolveRequestSlotRights
@@ -562,6 +571,7 @@
   TestSeedingRuleRemovesUnlinkedPublicTorrent
   TestSeedingRuleStopsAtGoal
   TestSeedingRulesSettings
+  TestServerContainsTheRequestAPI
   TestServiceAccountKeyExpiryHealthIssue
   TestServiceAccountScopeWithinCreator
   TestSessionAuthenticationDuringOwnerDemotion
@@ -580,6 +590,7 @@
   TestStagedRequestCreationAndFulfilment
   TestStagedRequestDenials
   TestStagedRequestHandlers
+  TestStagedRequestNotificationTemplates
   TestStartRunsHealthSchedules
   TestTOTPCodeChecksAreThrottled
   TestTOTPEnrolmentSecondStepReplayAndRecoveryCodes
@@ -661,6 +672,7 @@
   TestTVPackWorkerRiverScheduling
   TestTVPayloadClaims
   TestTVPayloadDailyClaims
+  TestTVProviderRequestsOverHTTP
   TestTVQueueSearchAutograbs
   TestTVRequestPlan
   TestTVRequestSlotBackfill
@@ -1744,18 +1756,6 @@
   TestSeasonSets
   TestValidation
 [internal/requestapi]
-  TestDiscoveryListsOverHTTP
-  TestIssuesOverHTTP
-  TestMovieRequestsOverHTTP
-  TestMyRequestSlotsOverHTTP
-  TestPublishedRequestSurfaceOverHTTP
-  TestRequestDiscoveryOverHTTP
-  TestRequestNotificationsOverHTTP
-  TestRequestPolicyAdministrationOverHTTP
-  TestRequestWorkflowOverHTTP
-  TestServerContainsTheRequestAPI
-  TestStagedRequestNotificationTemplates
-  TestTVProviderRequestsOverHTTP
 [internal/schedule]
   TestPlatformScheduler
   TestPlatformSchedulerConcurrentNodes

@@ -1,5 +1,3 @@
-internal/api/requestadapter internal/app production
-internal/api/requestadapter internal/app test
 internal/domain/settingspreview internal/api/gen production
 internal/domain/settingspreview internal/api/gen test
 internal/platform/credentials internal/domain/metadata/tvdb test
