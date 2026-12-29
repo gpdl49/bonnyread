@@ -37,7 +37,9 @@ func (s *Scheduler) EnsureStartup(ctx context.Context, defs []Def, boot func(con
 	if err := boot(ctx); err != nil {
 		return err
 	}
-	return s.Store.Transact(ctx, reconcile)
+	return s.Store.Transact(ctx, func(tx *store.Tx) error {
+		return reconcile(ctx, tx)
+	})
 }
 
 // Start runs the scheduler loop on a worker node (PLT-047).
