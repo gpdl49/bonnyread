@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the first-live workflow against a local NZBFast v1.11.0 binary."""
+"""Exercise the first-live workflow against a specified NZBFast release."""
 
 import argparse
 import contextlib
@@ -8,6 +8,7 @@ import http.cookiejar
 import http.server
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -19,6 +20,22 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+
+MANIFEST = Path(__file__).resolve().parents[1] / "internal/nzbfast/qualification.json"
+RELEASE = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+IMAGE = re.compile(rf"nzbfast/nzbfast:({RELEASE})@sha256:[0-9a-f]{{64}}")
+
+
+def qualification_images():
+    images = json.loads(MANIFEST.read_text())["images"]
+    matches = [IMAGE.fullmatch(image) for image in images]
+    if not matches or not all(matches):
+        raise ValueError("invalid NZBFast qualification images")
+    versions = [tuple(map(int, match[1].split("."))) for match in matches]
+    if versions != sorted(set(versions), reverse=True):
+        raise ValueError("NZBFast qualification images must be newest first")
+    return images
 
 
 def free_port():
@@ -52,9 +69,9 @@ def request(url, *, opener=urllib.request, data=None, method=None, headers=None,
         return None if not body else json.loads(body)
 
 
-def launch(stack, args, options, log_path):
+def launch(stack, args, options, log_path, *, cwd=None):
     log = stack.enter_context(log_path.open("wb"))
-    process = subprocess.Popen(args, env=options, stdout=log, stderr=log)
+    process = subprocess.Popen(args, env=options, stdout=log, stderr=log, cwd=cwd)
     stack.callback(stop, process)
     return process
 
@@ -146,8 +163,8 @@ def run(args, root):
     fixture = f"http://127.0.0.1:{fixture_port}"
     nzb = f"http://127.0.0.1:{nzb_port}"
     version = subprocess.run([args.nzbfast, "--version"], capture_output=True, text=True, check=True)
-    if version.stdout.strip() != "nzbfast 1.11.0":
-        raise RuntimeError("qualifier requires the published NZBFast v1.11.0 binary")
+    if version.stdout.strip() != f"nzbfast {args.version}":
+        raise RuntimeError(f"qualifier requires the NZBFast v{args.version} binary")
 
     (config / "config.json").write_text(json.dumps({"servers": [{
         "host": "127.0.0.1", "port": nntp_port, "tls": False, "enabled": True,
@@ -164,7 +181,7 @@ def run(args, root):
         history_keep_count=0, history_keep_secs=0, apikey=nzb_key)
     (config / "settings.json").write_text(json.dumps(settings))
     clean = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(root),
         "XDG_CONFIG_HOME": str(config), "XDG_DATA_HOME": str(state),
         "XDG_STATE_HOME": str(state), "XDG_CACHE_HOME": str(spool), "TMPDIR": str(spool),
     }
@@ -181,12 +198,12 @@ def run(args, root):
             with urllib.request.urlopen(fixture + "/livez", timeout=2) as response:
                 return response.status == 204
         eventually(fixture_up)
-        daemon = launch(stack, command, nzenv, root / "nzbfast.log")
+        daemon = launch(stack, command, nzenv, root / "nzbfast.log", cwd=config)
         def native(mode, **parameters):
             query = urllib.parse.urlencode(dict(mode=mode, output="json", **parameters))
             return request(nzb + "/api?" + query, headers={"X-Api-Key": nzb_key})
         def nzb_up():
-            return native("version").get("nzbfast") == "1.11.0"
+            return native("version").get("nzbfast") == args.version
         eventually(nzb_up)
         live = native("get_config")["config"]["nzbfast"]
         if live["out_dir"] != str(downloads) or live["servers"][0]["host"] != "127.0.0.1":
@@ -245,7 +262,7 @@ def run(args, root):
             raise RuntimeError("unexpected imported movie content or placement count")
         before = placed[0].stat()
         stop(daemon)
-        daemon = launch(stack, command, nzenv, root / "nzbfast-restart.log")
+        daemon = launch(stack, command, nzenv, root / "nzbfast-restart.log", cwd=config)
         eventually(nzb_up)
         history = native("history", nzo_ids=imported["clientId"])["history"]["slots"]
         if len(history) != 1 or history[0]["status"] != "Completed" or history[0]["name"] != marker:
@@ -266,17 +283,31 @@ def run(args, root):
             raise RuntimeError("reindex or reconciliation rewrote a media file")
         if sidecar.read_text() != "unchanged test sidecar":
             raise RuntimeError("reindex rewrote the synthetic sidecar")
-        print("Qualified authenticated workflow, native add and lost reply, Bonnyread SIGKILL/restart, exact association, one placement, NZBFast graceful restart, and in-place reindex.")
+        print(f"Qualified NZBFast v{args.version}: authenticated workflow, native add and lost reply, Bonnyread SIGKILL/restart, exact association, one placement, NZBFast graceful restart, and in-place reindex.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--nzbfast", required=True)
-    parser.add_argument("--bonnyread", required=True)
-    parser.add_argument("--fixture", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--list-images", action="store_true", help="Print the digest-pinned images in the qualification manifest")
+    mode.add_argument("--version", help="Expected NZBFast release (for example, 1.2.3)")
+    parser.add_argument("--nzbfast", type=Path)
+    parser.add_argument("--bonnyread", type=Path)
+    parser.add_argument("--fixture", type=Path)
     parser.add_argument("--media", default="internal/fixture/lantern-harbor.mp4")
     parser.add_argument("--evidence-dir", type=Path, help="Use an empty new directory to retain process logs and fixture files")
     opts = parser.parse_args()
+    if opts.list_images:
+        print(*qualification_images(), sep="\n")
+        parser.exit()
+    opts.version = opts.version.removeprefix("v")
+    if not re.fullmatch(RELEASE, opts.version):
+        parser.error("--version must be a stable NZBFast release")
+    for binary in ("nzbfast", "bonnyread", "fixture"):
+        path = getattr(opts, binary)
+        if path is None:
+            parser.error(f"--{binary} is required with --version")
+        setattr(opts, binary, path.resolve())
     if opts.evidence_dir:
         opts.evidence_dir.mkdir(mode=0o700)
         run(opts, opts.evidence_dir)

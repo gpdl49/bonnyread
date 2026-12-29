@@ -2,6 +2,7 @@ package nzbfast
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -15,6 +16,8 @@ func TestVerifyForCategory(t *testing.T) {
 	)
 	for _, test := range []struct {
 		name, categories, autoRename, movieError, tvError string
+		version, warning                                  string
+		blocksBeforeSettings                              bool
 	}{
 		{name: "both healthy", categories: movie + "," + tv, autoRename: "false"},
 		{name: "movies only", categories: movie, autoRename: "false", tvError: "NZBFast settings drift: cat_meta.bonnyread-tv"},
@@ -38,13 +41,38 @@ func TestVerifyForCategory(t *testing.T) {
 			name: "global rename drift", categories: movie + "," + tv, autoRename: "true",
 			movieError: "NZBFast settings drift: auto_rename", tvError: "NZBFast settings drift: auto_rename",
 		},
+		{
+			name: "newer with safe settings", version: "99999.0.0", categories: movie + "," + tv, autoRename: "false",
+			warning: "NZBFast v99999.0.0 is newer than the latest qualified release v" + Version,
+		},
+		{
+			name: "newer with unsafe settings", version: "99999.0.0", categories: movie + "," + tv, autoRename: "true",
+			warning:    "NZBFast v99999.0.0 is newer than the latest qualified release v" + Version,
+			movieError: "NZBFast settings drift: auto_rename", tvError: "NZBFast settings drift: auto_rename",
+		},
+		{
+			name: "older", version: "0.0.0", blocksBeforeSettings: true,
+			movieError: "NZBFast v0.0.0 is outside the qualified releases (v" + qualifiedVersions[len(qualifiedVersions)-1] + " through v" + Version + ")",
+			tvError:    "NZBFast v0.0.0 is outside the qualified releases (v" + qualifiedVersions[len(qualifiedVersions)-1] + " through v" + Version + ")",
+		},
+		{
+			name: "unreadable", version: "unexpected", blocksBeforeSettings: true,
+			movieError: "unreadable NZBFast version", tvError: "unreadable NZBFast version",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			release := test.version
+			if release == "" {
+				release = Version
+			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Query().Get("mode") {
 				case "version":
-					_, _ = w.Write([]byte(`{"nzbfast":"1.11.0"}`))
+					fmt.Fprintf(w, `{"nzbfast":%q}`, release)
 				case "get_config":
+					if test.blocksBeforeSettings {
+						t.Error("requested settings after refusing the version")
+					}
 					_, _ = w.Write([]byte(`{"config":{"nzbfast":{
 						"out_dir":"` + downloadRoot + `","auto_rename":` + test.autoRename + `,
 						"rename_junk":false,"rename_media_only":false,"rename_from_nzb":false,
@@ -67,6 +95,10 @@ func TestVerifyForCategory(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx := context.Background()
+			warning, err := client.CheckVersionCompatibility(ctx)
+			if warning != test.warning || (err != nil) != test.blocksBeforeSettings {
+				t.Errorf("version compatibility returned warning %q, error %v", warning, err)
+			}
 			checkVerification(t, MovieCategory, client.Verify(ctx, downloadRoot), test.movieError)
 			checkVerification(t, TVCategory, client.VerifyForCategory(ctx, TVCategory, downloadRoot), test.tvError)
 		})

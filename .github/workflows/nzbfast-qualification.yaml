@@ -1,0 +1,47 @@
+name: NZBFast qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - internal/nzbfast/qualification.json
+      - scripts/qualify-nzbfast.py
+      - .github/workflows/nzbfast-qualification.yaml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build Bonnyread and the synthetic indexer and NNTP fixture
+        run: |
+          go build -o "$RUNNER_TEMP/bonnyread" ./cmd/bonnyread
+          go build -o "$RUNNER_TEMP/fixture" ./cmd/fixture
+      - name: Install ffprobe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Qualify the recorded NZBFast releases
+        run: |
+          set -euo pipefail
+          images=$(python3 scripts/qualify-nzbfast.py --list-images)
+          while IFS= read -r image; do
+            release=${image#*:}
+            release=${release%@*}
+            docker run --rm --network none --cap-drop ALL --entrypoint /bin/cat \
+              "$image" /usr/local/bin/nzbfast > "$RUNNER_TEMP/nzbfast"
+            chmod +x "$RUNNER_TEMP/nzbfast"
+            python3 scripts/qualify-nzbfast.py --version "$release" \
+              --nzbfast "$RUNNER_TEMP/nzbfast" --bonnyread "$RUNNER_TEMP/bonnyread" \
+              --fixture "$RUNNER_TEMP/fixture"
+          done <<< "$images"
