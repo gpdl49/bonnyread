@@ -315,7 +315,7 @@ func assertNamingFailure(t *testing.T, err error, status int, code string) {
 func TestPublishedNamingPresetsRoundTrip(t *testing.T) {
 	core, config := openNamingTestApp(t, SettingsPreviewSource{}, false)
 	send := namingRequest(t, core, config)
-	raw, err := os.ReadFile("../naming/testdata/presets.json")
+	raw, err := os.ReadFile("../domain/naming/testdata/presets.json")
 	if err != nil {
 		t.Fatal(err)
 	}
