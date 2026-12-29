@@ -13,8 +13,10 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
@@ -103,6 +105,14 @@ func TestPlatformConcurrentWorkflowDedupe(t *testing.T) {
 	})
 }
 
+// indexerCoordinationApp wires the audited indexer API without starting an app.
+func indexerCoordinationApp(db *store.Store) *App {
+	transact := identity.NewAuditTransaction(db, func(ctx context.Context) identity.AuditMeta {
+		return identity.AuditMeta(httpapi.RequestMetaFrom(ctx))
+	})
+	return &App{store: db, auditTransact: transact}
+}
+
 // TestPlatformIndexerScheduleHandover checks that indexer RSS polls run from
 // the platform scheduler: an overdue schedule coalesces into one job, a peer
 // leaves a future schedule alone, and a pending job absorbs a due run while
@@ -112,11 +122,11 @@ func TestPlatformIndexerScheduleHandover(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
 		dir := t.TempDir()
-		one := &App{store: openPlatformStore(t, ctx, dir, config)}
+		one := indexerCoordinationApp(openPlatformStore(t, ctx, dir, config))
 		two := one
 		nodes := []*App{one}
 		if config.IsPostgres() {
-			two = &App{store: openPlatformPeer(t, ctx, dir, config)}
+			two = indexerCoordinationApp(openPlatformPeer(t, ctx, dir, config))
 			nodes = append(nodes, two)
 		}
 		for i, node := range nodes {
@@ -207,7 +217,7 @@ func TestPlatformIndexerCooldownAndReservedQuota(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
 		dir := t.TempDir()
-		one := &App{store: openPlatformStore(t, ctx, dir, config)}
+		one := indexerCoordinationApp(openPlatformStore(t, ctx, dir, config))
 		two := &App{store: openPlatformPeer(t, ctx, dir, config)}
 		enabled, interval := true, 60
 		row, _, err := one.CreateIndexer(ctx, gen.IndexerCreate{
