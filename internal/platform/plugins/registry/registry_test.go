@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/plugins"
-	"github.com/gpdl49/bonnyread/internal/plugins/approval"
-	"github.com/gpdl49/bonnyread/internal/plugins/plugintest"
-	"github.com/gpdl49/bonnyread/internal/plugins/trust"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/approval"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/plugintest"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )

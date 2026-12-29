@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/approval"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
-	"github.com/gpdl49/bonnyread/internal/plugins"
-	"github.com/gpdl49/bonnyread/internal/plugins/approval"
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
 )
 
 // RateLimiter is the shared limiter of internal/platform/ratelimit (PLT-126 to

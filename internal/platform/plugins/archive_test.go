@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 )
 
 const fixtureSubtitle = "1\n00:00:01,000 --> 00:00:02,000\nhi\n"

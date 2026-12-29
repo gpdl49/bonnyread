@@ -12,7 +12,7 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 )
 
 // HostModule is the import module that holds every host function (PLT-141).

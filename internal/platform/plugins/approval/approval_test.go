@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 )
 
 func syntheticManifest() bundle.Manifest {

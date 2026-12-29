@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/health"
-	"github.com/gpdl49/bonnyread/internal/plugins/registry"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
 )
 
 // Health codes of PLT-094.

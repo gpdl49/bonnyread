@@ -13,8 +13,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
-	"github.com/gpdl49/bonnyread/internal/plugins/plugintest"
-	"github.com/gpdl49/bonnyread/internal/plugins/registry"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/plugintest"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
 )
 
 // The solver path of http_do detects the challenge, solves through the

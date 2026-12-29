@@ -9,7 +9,7 @@ import (
 // TestFirstPartyPlugins replays the kit of every first-party plug-in under
 // plugins/ (PLT-153).
 func TestFirstPartyPlugins(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "plugins")
+	root := filepath.Join("..", "..", "..", "..", "plugins")
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatal(err)

@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 )
 
 const (

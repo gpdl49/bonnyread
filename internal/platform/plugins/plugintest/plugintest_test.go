@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 )
 
 func TestPackageIsValid(t *testing.T) {

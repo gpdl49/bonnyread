@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/plugins"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"

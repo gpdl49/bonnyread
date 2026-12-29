@@ -23,8 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/plugins"
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 )
 
 // Kit is conformance/kit.json.

@@ -21,7 +21,7 @@ GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o plugin.wasm .
 `conformance/kit.json` lists cases. Each case gives the export, the input,
 the HTTP exchanges in order (the request the plug-in must send and the
 recorded response), and either the expected JSON output or the expected
-error. `internal/plugins/conformance` builds this module and replays the
+error. `internal/platform/plugins/conformance` builds this module and replays the
 kit. The replay fails on an unexpected request, a missing request, an output
 that differs from the expected one, or a request to a host outside the
 manifest's allow-list. CI runs it as part of `go test ./...`.

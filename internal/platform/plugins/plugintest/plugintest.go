@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/plugins/trust"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
 )
 
 // MinimalWASM is an empty WASM v1 module. It passes package validation but

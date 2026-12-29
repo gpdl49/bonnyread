@@ -21,7 +21,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 )
 
 // QuotaSettings contains positive, effective values for limit_from_setting
