@@ -2,23 +2,19 @@ package app
 
 import (
 	"context"
-	"encoding/json"
-	"strconv"
 	"sync/atomic"
 	"time"
 
 	dto "github.com/prometheus/client_model/go"
-	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
-	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 var (
@@ -26,21 +22,14 @@ var (
 	_ httpapi.ClusterMetricsBackend = (*App)(nil)
 )
 
-// triggerPoll is how often the health service reads new durable events.
-// The 5-second trigger debounce dominates the delay a check sees.
-const triggerPoll = time.Second
-
-// observability holds the health checks, the cluster gauge cache and the
-// trigger watcher's lifecycle.
+// observability binds the health service and cluster metrics at composition.
 type observability struct {
 	health  *health.Service
 	cluster *metrics.Cluster
-	stop    context.CancelFunc
-	done    chan struct{}
 }
 
-// registerHealth contributes the built-in checks in their existing order.
-func (app *App) registerHealth(config Config, reg *registry.Registrar) error {
+// healthChecks contributes the built-in checks in their existing order.
+func (app *App) healthChecks(config Config, timeout func(string, []byte) time.Duration) []health.Check {
 	metrics.Secrets.Add(config.IndexerKey, config.NZBFastKey, config.RadarrPreview.Key, config.SonarrPreview.Key)
 	roots := []health.Root{{Name: "download", Path: app.downloadDir, Writable: true}}
 	listRoots := func(ctx context.Context) ([]health.Root, error) {
@@ -57,7 +46,7 @@ func (app *App) registerHealth(config Config, reg *registry.Registrar) error {
 	checks := []health.Check{
 		health.StateCheck{Dir: config.StateDir, DB: app.store.State.DB},
 		health.RootsCheck{Roots: roots, List: listRoots},
-		health.JobsCheck{DB: app.store.State.DB, Timeout: reg.JobTimeout},
+		health.JobsCheck{DB: app.store.State.DB, Timeout: timeout},
 		health.CredentialExpiryCheck{List: app.expiringServiceKeys},
 		indexerHealthCheck{app: app},
 		ircHealthCheck{app: app},
@@ -70,11 +59,15 @@ func (app *App) registerHealth(config Config, reg *registry.Registrar) error {
 		metadataTermsCheck{app: app},
 		tvRootCheck{app: app, logged: new(atomic.Value)},
 		tvClientCheck{app: app},
-		eventLogLagCheck{app: app},
+		health.EventLogLagCheck{Read: app.store.ChangeLogLag},
 		node.MixedVersionsCheck{DB: app.store.State.DB},
 		node.ToolMissingCheck{DB: app.store.State.DB, Extra: app.probeWaitingImports},
 	}
-	checks = append(checks, app.platformChecks(config, listRoots)...)
+	checks = append(checks, health.PlatformChecks(health.PlatformOptions{
+		DB: app.store.State.DB, Postgres: app.store.IsPostgres(), Download: app.downloadDir,
+		ListRoots: listRoots, Subscribed: app.store.ListenerSubscribed, ExternalBackup: app.externalBackupAcknowledged,
+		BackupKind: (backupArgs{}).Kind(), IntegrityFailed: app.integrity.Failed(),
+	})...)
 	checks = append(checks, app.pluginHealthChecks()...)
 	if app.notifications != nil {
 		checks = append(checks, notify.ScriptCheck{Service: app.notifications})
@@ -99,12 +92,7 @@ func (app *App) registerHealth(config Config, reg *registry.Registrar) error {
 		}
 		checks = append(checks, backupAgeCheck{health.BackupCheck{Dir: dir, MaxAge: config.BackupMaxAge}})
 	}
-	for _, check := range checks {
-		if err := reg.Health(check); err != nil {
-			return err
-		}
-	}
-	return nil
+	return checks
 }
 
 func (app *App) setupHealth(config Config, reg *registry.Registrar, cluster *metrics.Cluster) error {
@@ -119,20 +107,6 @@ func (app *App) setupHealth(config Config, reg *registry.Registrar, cluster *met
 	cluster.Checks = service.CheckIDs()
 	app.observability = &observability{health: service, cluster: cluster}
 	return nil
-}
-
-func (app *App) clusterMetrics() *metrics.Cluster {
-	return &metrics.Cluster{
-		Queues: []string{river.QueueDefault, tvQueue, ioQueue},
-		Load: func(ctx context.Context) (metrics.Snapshot, error) {
-			snapshot, err := metrics.LoadSnapshot(ctx, app.store.Catalog, app.store.State.DB, time.Now())
-			if err != nil {
-				return snapshot, err
-			}
-			snapshot.Budgets, err = app.indexerBudgets(ctx)
-			return snapshot, err
-		},
-	}
 }
 
 // nzbfastDownloadHealthCheck adds the instance-wide version warning to the
@@ -159,73 +133,11 @@ func (check nzbfastDownloadHealthCheck) Run(ctx context.Context) ([]health.Issue
 	return issues, err
 }
 
-// platformChecks are the PLT-094 checks that depend on the database dialect.
-func (app *App) platformChecks(config Config, listRoots func(context.Context) ([]health.Root, error)) []health.Check {
-	// No extraction staging directory is configurable yet (ARC-058).
-	checks := []health.Check{health.ColocationCheck{List: listRoots, Download: app.downloadDir}}
-	if app.store.IsPostgres() {
-		return append(checks,
-			health.ClockSkewCheck{DB: app.store.State.DB},
-			health.ListenerCheck{Subscribed: app.store.ListenerSubscribed, Since: time.Now()},
-			health.ExternalBackupCheck{Acknowledged: app.externalBackupAcknowledged},
-		)
-	}
-	return append(checks,
-		health.ScheduledBackupCheck{DB: app.store.State.DB, Kind: (backupArgs{}).Kind()},
-		health.IntegrityCheck{Failed: app.integrity.Failed(), Database: storage.DatabaseName},
-	)
-}
-
-// startHealth runs the trigger watcher until stopHealth or ctx ends.
-func (app *App) startHealth(ctx context.Context) {
-	obs := app.observability
-	if obs == nil || obs.stop != nil {
-		return
-	}
-	ctx, obs.stop = context.WithCancel(ctx)
-	obs.done = make(chan struct{})
-	go func() {
-		defer close(obs.done)
-		_ = obs.health.WatchEvents(ctx, triggerPoll)
-	}()
-}
-
-func (app *App) stopHealth() {
-	if obs := app.observability; obs != nil && obs.stop != nil {
-		obs.stop()
-		<-obs.done
-	}
-}
-
 func (app *App) ListHealthIssues(ctx context.Context) (gen.HealthIssueList, error) {
-	list := gen.HealthIssueList{Issues: []gen.HealthIssue{}}
 	if app.observability == nil {
-		return list, nil
+		return httpapi.ListHealthIssues(ctx, nil)
 	}
-	rows, err := app.observability.health.ListActive(ctx)
-	if err != nil {
-		return list, err
-	}
-	for _, row := range rows {
-		issue := gen.HealthIssue{
-			Id: strconv.Itoa(row.ID), CheckId: row.CheckID, Code: row.Code, Subject: row.Subject,
-			Severity: gen.HealthSeverity(row.Severity), Args: map[string]any{},
-			FirstSeen: row.FirstSeen.UTC(), LastSeen: row.LastSeen.UTC(),
-		}
-		if row.NodeID != "" {
-			issue.NodeId = &row.NodeID
-		}
-		if row.DocsURL != "" {
-			issue.DocsUrl = &row.DocsURL
-		}
-		if len(row.Args) > 0 {
-			if err := json.Unmarshal(row.Args, &issue.Args); err != nil {
-				return list, err
-			}
-		}
-		list.Issues = append(list.Issues, issue)
-	}
-	return list, nil
+	return httpapi.ListHealthIssues(ctx, app.observability.health.ListActive)
 }
 
 func (app *App) ClusterMetrics(ctx context.Context) ([]*dto.MetricFamily, error) {

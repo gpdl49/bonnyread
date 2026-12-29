@@ -1,4 +1,3 @@
 internal/backup internal/platform/backup
-internal/metrics internal/platform/metrics
 internal/tvimportplan internal/kinds/tv/importplan
 scripts/migration-lint cmd/migration-lint

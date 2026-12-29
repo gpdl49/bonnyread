@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 const (
@@ -195,4 +197,62 @@ func (c IntegrityCheck) Run(context.Context) ([]Issue, error) {
 	}
 	return []Issue{{Code: CodeSQLiteIntegrity, Severity: SeverityError, Subject: "sqlite",
 		Args: map[string]any{"database": c.Database}}}, nil
+}
+
+// PlatformOptions supplies the facts needed by checks shared across areas.
+type PlatformOptions struct {
+	DB              *sql.DB
+	Postgres        bool
+	Download        string
+	ListRoots       func(context.Context) ([]Root, error)
+	Subscribed      func() bool
+	ExternalBackup  func(context.Context) (bool, error)
+	BackupKind      string
+	IntegrityFailed bool
+}
+
+// PlatformChecks constructs the PLT-094 checks that depend on the database dialect.
+func PlatformChecks(opts PlatformOptions) []Check {
+	// No extraction staging directory is configurable yet (ARC-058).
+	checks := []Check{ColocationCheck{List: opts.ListRoots, Download: opts.Download}}
+	if opts.Postgres {
+		return append(checks,
+			ClockSkewCheck{DB: opts.DB},
+			ListenerCheck{Subscribed: opts.Subscribed, Since: time.Now()},
+			ExternalBackupCheck{Acknowledged: opts.ExternalBackup},
+		)
+	}
+	return append(checks,
+		ScheduledBackupCheck{DB: opts.DB, Kind: opts.BackupKind},
+		IntegrityCheck{Failed: opts.IntegrityFailed, Database: storage.DatabaseName},
+	)
+}
+
+// eventLogLagLimit raises platform.event_log_lag (PLT-069, PLT-094).
+const eventLogLagLimit = 30 * time.Second
+
+// EventLogLagCheck raises platform.event_log_lag while committed changes
+// wait behind an open transaction for longer than 30 s (PLT-069, PLT-094).
+type EventLogLagCheck struct {
+	Read  func(context.Context) (time.Duration, error)
+	Limit time.Duration
+}
+
+func (EventLogLagCheck) ID() string              { return "event_log_lag" }
+func (EventLogLagCheck) Scope() Scope            { return ScopeCluster }
+func (EventLogLagCheck) Triggers() []string      { return nil }
+func (EventLogLagCheck) Interval() time.Duration { return time.Minute }
+func (check EventLogLagCheck) Run(ctx context.Context) ([]Issue, error) {
+	limit := check.Limit
+	if limit <= 0 {
+		limit = eventLogLagLimit
+	}
+	lag, err := check.Read(ctx)
+	if err != nil || lag <= limit {
+		return nil, err
+	}
+	return []Issue{{
+		Code: "platform.event_log_lag", Severity: SeverityWarning, Subject: "event_log",
+		Args: map[string]any{"lagSeconds": int64(lag / time.Second), "limitSeconds": int64(limit / time.Second)},
+	}}, nil
 }

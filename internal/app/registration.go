@@ -1,12 +1,15 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	healthregistration "github.com/gpdl49/bonnyread/internal/platform/health/registration"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
+	metricsregistration "github.com/gpdl49/bonnyread/internal/platform/metrics/registration"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
@@ -53,16 +56,12 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 				registry.Job(r, app.notifications.AlertsWorker(), scheduledOptions(notify.AlertsKind)),
 			)
 		}},
-		appModule{"health", func(r *registry.Registrar) error {
-			if err := app.registerHealth(config, r); err != nil {
-				return err
-			}
-			service := func() *health.Service { return app.observability.health }
-			return errors.Join(
-				registry.Job(r, health.RunWorker(service), scheduledOptions(health.RunKind)),
-				registry.Job(r, health.PruneWorker(service), unscheduled),
-			)
-		}},
+		healthregistration.New(
+			func(timeout func(string, []byte) time.Duration) []health.Check {
+				return app.healthChecks(config, timeout)
+			},
+			func() *health.Service { return app.observability.health },
+		),
 		appModule{"housekeeping", func(r *registry.Registrar) error {
 			if err := app.registerHousekeepers(r, housekeeping.Retention{}); err != nil {
 				return err
@@ -135,17 +134,14 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 			return registry.Job(r, &requestFulfilWorker{app: app}, unscheduled)
 		}},
 		registry.NewScheduleModule(app.systemScheduleDefaults(config.ProfileDatabaseDefaults),
-			registry.BootSchedule{Prefix: "health:", Kind: health.RunKind, Reconcile: app.healthSchedules},
+			registry.BootSchedule{Prefix: "health:", Kind: health.RunKind, Reconcile: func(ctx context.Context) error {
+				return app.observability.health.ReconcileSchedules(ctx, app.schedules())
+			}},
 			registry.ScheduleFamily{Prefix: "dlclient.poll:", Kind: (downloadClientPollArgs{}).Kind(), Reconcile: app.syncDownloadClientPoll},
 			registry.ScheduleFamily{Prefix: "backlog:rule:", Kind: (backlogRuleArgs{}).Kind(), Reconcile: app.reconcileBacklogSchedules},
 			registry.ScheduleFamily{Prefix: "rss:indexer:", Kind: (indexerRSSArgs{}).Kind(), Reconcile: app.reconcileRSSSchedules},
 		),
-		appModule{"metrics", func(r *registry.Registrar) error {
-			return errors.Join(
-				r.Metrics(registry.ProcessMetrics, "process collectors", metrics.Default.Collector()),
-				r.Metrics(registry.ClusterMetrics, "cluster gauges", cluster.Collector()),
-			)
-		}},
+		metricsregistration.New(metrics.Default, cluster),
 	}
 }
 

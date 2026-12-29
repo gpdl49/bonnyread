@@ -9,8 +9,8 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 // HealthBackend lists unresolved health issues for GET /api/v1/health.

@@ -7,7 +7,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )

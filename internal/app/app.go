@@ -4,6 +4,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -35,8 +37,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/domain/settingspreview"
-	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
@@ -44,7 +46,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 )
 
 const (
@@ -185,6 +186,7 @@ type App struct {
 	tvAssembler        *tvassemble.Assembler
 	metadataValidators map[projectkeys.Source]metadataValidator
 	tailer             *store.ChangeTailer
+	events             *httpapi.EventLog
 	node               *node.Service
 
 	draining atomic.Bool
@@ -342,7 +344,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	}
 	tasks := housekeeping.NewRegistry()
 	app.housekeeping = housekeeping.NewService(app.store, tasks)
-	cluster := app.clusterMetrics()
+	cluster := metrics.NewCluster(app.store, []string{river.QueueDefault, tvQueue, ioQueue}, app.indexerBudgets)
 	reg, err := registry.Collect(app.modules(config, cluster)...)
 	if err != nil {
 		return err
@@ -389,7 +391,12 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		}
 		return app.notifications.OnPublish(ctx, tx, row)
 	}
-	app.setupChangeLog(config)
+	app.store.NodeID = config.NodeID
+	app.store.Audience = func(_ string, kind string, payload json.RawMessage) *store.Audience {
+		return httpapi.ChangeAudience(isScanEvent, kind, payload)
+	}
+	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.pluginChanges)
+	app.events = httpapi.NewEventLog(app.store, app.tailer.Changed)
 	app.profileDefaults = config.ProfileDatabaseDefaults
 	return app.scheduler.EnsureStartup(ctx, app.systemSchedules(), reg.ReconcileBootSchedules, reg.ReconcileSchedules)
 }
@@ -412,7 +419,9 @@ func (app *App) Start(ctx context.Context) error {
 		}
 	}
 	app.tailer.Start(ctx)
-	app.startHealth(ctx)
+	if app.observability != nil {
+		app.observability.health.Start(ctx)
+	}
 	app.startPlugins(ctx)
 	if app.isWorker() {
 		app.startScans(ctx)
@@ -424,7 +433,9 @@ func (app *App) Start(ctx context.Context) error {
 
 func (app *App) Stop(ctx context.Context) error {
 	app.stopSetupURL()
-	app.stopHealth()
+	if app.observability != nil {
+		app.observability.health.Stop()
+	}
 	app.tailer.Stop()
 	app.stopScans()
 	app.stopIRC()
@@ -491,24 +502,6 @@ func (app *App) Backup(ctx context.Context, path string) error {
 		return err
 	}
 	return app.store.State.Backup(ctx, path)
-}
-
-func (app *App) EventsAfter(ctx context.Context, after int64, limit int) ([]httpapi.Event, error) {
-	values, err := app.store.Catalog.Event.Query().Where(event.IDGT(int(after))).Order(ent.Asc("id")).Limit(limit).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	events := make([]httpapi.Event, 0, len(values))
-	for _, value := range values {
-		events = append(events, httpapi.Event{ID: int64(value.ID), Type: value.Type, Topic: value.Topic, Data: value.Data})
-	}
-	return events, nil
-}
-
-func (app *App) EventBounds(ctx context.Context) (int64, int64, error) {
-	var oldest, newest int64
-	err := app.store.State.DB.QueryRowContext(ctx, "SELECT coalesce(MIN(id),0), coalesce(MAX(id),0) FROM events").Scan(&oldest, &newest)
-	return oldest, newest, err
 }
 
 func problem(status int, code, detail string) error {

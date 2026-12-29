@@ -13,7 +13,7 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
-	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 func definitionIssues(ctx context.Context, t *testing.T, app *App) []string {

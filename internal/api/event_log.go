@@ -1,28 +1,22 @@
-package app
+package api
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
+	"strconv"
 	"strings"
 	"sync"
-	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/metrics"
-	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
-// eventLogLagLimit raises platform.event_log_lag (PLT-069, PLT-094).
-const eventLogLagLimit = 30 * time.Second
-
-// changeAudience records the ACL metadata of a change (PLT-067). It names
+// ChangeAudience records the ACL metadata of a change (PLT-067). It names
 // the permission a principal needs in at least one scope; EventVisible still
 // applies row scopes before a stream sends the change.
-func changeAudience(_ string, kind string, payload json.RawMessage) *store.Audience {
+func ChangeAudience(isScanEvent func(string) bool, kind string, payload json.RawMessage) *store.Audience {
 	if isScanEvent(kind) {
-		return &store.Audience{Permission: "library:read", Kind: httpapi.KindMovie}
+		return &store.Audience{Permission: "library:read", Kind: KindMovie}
 	}
 	if kind == registry.EventChanged {
 		return &store.Audience{Permission: "system:manage"}
@@ -30,7 +24,7 @@ func changeAudience(_ string, kind string, payload json.RawMessage) *store.Audie
 	if strings.HasPrefix(kind, "profile.") {
 		return &store.Audience{Permission: "profile:read"}
 	}
-	if kind != "resource.changed" && kind != downloadProgressKind {
+	if kind != "resource.changed" && kind != store.DownloadProgressKind {
 		return nil
 	}
 	var change struct {
@@ -41,18 +35,30 @@ func changeAudience(_ string, kind string, payload json.RawMessage) *store.Audie
 	}
 	switch change.Resource {
 	case "download":
-		return &store.Audience{Permission: "activity:read", Kind: httpapi.KindMovie}
+		return &store.Audience{Permission: "activity:read", Kind: KindMovie}
 	case "tv_download":
-		return &store.Audience{Permission: "activity:read", Kind: httpapi.KindTV}
+		return &store.Audience{Permission: "activity:read", Kind: KindTV}
 	case "item":
-		return &store.Audience{Permission: "library:read", Kind: httpapi.KindMovie}
+		return &store.Audience{Permission: "library:read", Kind: KindMovie}
 	}
 	return nil
 }
 
+// EventLog adapts the store's durable and ephemeral changes for event streams.
+type EventLog struct {
+	store   *store.Store
+	changed func() <-chan struct{}
+}
+
+func NewEventLog(db *store.Store, changed func() <-chan struct{}) *EventLog {
+	return &EventLog{store: db, changed: changed}
+}
+
+func (log *EventLog) EventsChanged() <-chan struct{} { return log.changed() }
+
 // EventStart returns a stream's starting cursor (PLT-068, PLT-070).
-func (app *App) EventStart(ctx context.Context, lastEventID string) (string, bool, error) {
-	oldest, newest, err := store.ChangeLogBounds(ctx, app.store.State.DB)
+func (log *EventLog) EventStart(ctx context.Context, lastEventID string) (string, bool, error) {
+	oldest, newest, err := store.ChangeLogBounds(ctx, log.store.State.DB)
 	if err != nil {
 		return "", false, err
 	}
@@ -61,7 +67,7 @@ func (app *App) EventStart(ctx context.Context, lastEventID string) (string, boo
 	}
 	cursor, err := store.ParseChangeCursor(lastEventID)
 	if err == nil {
-		cursor, err = store.ResolveChangeCursor(ctx, app.store.State.DB, cursor)
+		cursor, err = store.ResolveChangeCursor(ctx, log.store.State.DB, cursor)
 	}
 	// A bare sequence that names no row on PostgreSQL resolves to a zero
 	// transaction ID; one past the newest row is not from this log.
@@ -73,18 +79,18 @@ func (app *App) EventStart(ctx context.Context, lastEventID string) (string, boo
 }
 
 // EventsAfterCursor returns deliverable changes after the cursor.
-func (app *App) EventsAfterCursor(ctx context.Context, after string, limit int) ([]httpapi.Event, error) {
+func (log *EventLog) EventsAfterCursor(ctx context.Context, after string, limit int) ([]Event, error) {
 	cursor, err := store.ParseChangeCursor(after)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := store.ReadChangeLog(ctx, app.store.State.DB, cursor, limit)
+	rows, err := store.ReadChangeLog(ctx, log.store.State.DB, cursor, limit)
 	if err != nil {
 		return nil, err
 	}
-	events := make([]httpapi.Event, 0, len(rows))
+	events := make([]Event, 0, len(rows))
 	for _, row := range rows {
-		event := httpapi.Event{ID: row.Cursor.Seq, Cursor: row.Cursor.String(), Type: row.Type, Topic: row.Topic, Data: row.Data}
+		event := Event{ID: row.Cursor.Seq, Cursor: row.Cursor.String(), Type: row.Type, Topic: row.Topic, Data: row.Data}
 		if row.Audience != nil {
 			event.Permission = row.Audience.Permission
 		}
@@ -93,16 +99,11 @@ func (app *App) EventsAfterCursor(ctx context.Context, after string, limit int) 
 	return events, nil
 }
 
-// EventsChanged is closed when this node's tailer reads new changes.
-// downloadProgressKind is the ephemeral download activity change
-// (PLT-071). Its payload names the resource like resource.changed.
-const downloadProgressKind = "download.progress"
-
 // SubscribeEphemeral streams this node's ephemeral changes to an SSE stream
 // (PLT-071). A resync notice carries only its topic.
-func (app *App) SubscribeEphemeral() (<-chan httpapi.Event, func()) {
-	changes, stop := app.store.SubscribeEphemeral(64)
-	out := make(chan httpapi.Event, 64)
+func (log *EventLog) SubscribeEphemeral() (<-chan Event, func()) {
+	changes, stop := log.store.SubscribeEphemeral(64)
+	out := make(chan Event, 64)
 	done := make(chan struct{})
 	go func() {
 		defer close(out)
@@ -111,7 +112,7 @@ func (app *App) SubscribeEphemeral() (<-chan httpapi.Event, func()) {
 			case <-done:
 				return
 			case change := <-changes:
-				event := httpapi.Event{Type: change.Kind, Topic: change.Topic, Data: change.Payload}
+				event := Event{Type: change.Kind, Topic: change.Topic, Data: change.Payload}
 				if change.Resync {
 					event.Type = "resync"
 					event.Data, _ = json.Marshal(map[string]string{"type": "resync", "topic": change.Topic})
@@ -137,41 +138,57 @@ func (app *App) SubscribeEphemeral() (<-chan httpapi.Event, func()) {
 	}
 }
 
-func (app *App) EventsChanged() <-chan struct{} {
-	if app.tailer == nil {
-		return nil
-	}
-	return app.tailer.Changed()
-}
-
-func (app *App) setupChangeLog(config Config) {
-	app.store.NodeID = config.NodeID
-	app.store.Audience = changeAudience
-	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.pluginChanges)
-}
-
-// eventLogLagCheck raises platform.event_log_lag while committed changes
-// wait behind an open transaction for longer than 30 s (PLT-069, PLT-094).
-type eventLogLagCheck struct {
-	app   *App
-	limit time.Duration // tests shorten eventLogLagLimit
-}
-
-func (eventLogLagCheck) ID() string              { return "event_log_lag" }
-func (eventLogLagCheck) Scope() health.Scope     { return health.ScopeCluster }
-func (eventLogLagCheck) Triggers() []string      { return nil }
-func (eventLogLagCheck) Interval() time.Duration { return time.Minute }
-func (check eventLogLagCheck) Run(ctx context.Context) ([]health.Issue, error) {
-	limit := check.limit
-	if limit <= 0 {
-		limit = eventLogLagLimit
-	}
-	lag, err := store.ChangeLogLag(ctx, check.app.store.State.DB)
-	if err != nil || lag <= limit {
+func (log *EventLog) EventsAfter(ctx context.Context, after int64, limit int) ([]Event, error) {
+	values, err := log.store.ReadEvents(ctx, after, limit)
+	if err != nil {
 		return nil, err
 	}
-	return []health.Issue{{
-		Code: "platform.event_log_lag", Severity: health.SeverityWarning, Subject: "event_log",
-		Args: map[string]any{"lagSeconds": int64(lag / time.Second), "limitSeconds": int64(limit / time.Second)},
-	}}, nil
+	events := make([]Event, 0, len(values))
+	for _, value := range values {
+		events = append(events, Event{ID: int64(value.ID), Type: value.Type, Topic: value.Topic, Data: value.Data})
+	}
+	return events, nil
+}
+
+func (log *EventLog) EventBounds(ctx context.Context) (int64, int64, error) {
+	return log.store.EventBounds(ctx)
+}
+
+// EventVisible hides `resource.changed` events about movies, downloads and TV
+// downloads outside the stream principal's scope (IAM-064, IAM-067). Other
+// events are not about scoped rows.
+func EventVisible(ctx context.Context, principal Principal, event Event, isScanEvent func(string) bool, scanVisible func(context.Context, Principal, Event) (bool, error), movieTarget func(context.Context, int64) (Target, bool, error)) (bool, error) {
+	if isScanEvent(event.Type) {
+		return scanVisible(ctx, principal, event)
+	}
+	if event.Type != "resource.changed" && event.Type != store.DownloadProgressKind {
+		return true, nil
+	}
+	var change struct {
+		Resource string `json:"resource"`
+		ID       string `json:"id"`
+	}
+	if err := json.Unmarshal(event.Data, &change); err != nil {
+		return false, nil
+	}
+	switch change.Resource {
+	case "download":
+		all, _ := ScopeFilter(principal, "activity:read").LibraryGroups(KindMovie)
+		return all, nil
+	case "tv_download":
+		// The same scope as listTVDownloads.
+		return ScopeFilter(principal, "activity:read").Contains(Target{Kind: KindTV}), nil
+	case "item":
+		scope := ScopeFilter(principal, "library:read")
+		if all, _ := scope.LibraryGroups(KindMovie); all {
+			return true, nil
+		}
+		id, err := strconv.ParseInt(change.ID, 10, 64)
+		if err != nil {
+			return false, nil
+		}
+		target, found, err := movieTarget(ctx, id)
+		return err == nil && found && scope.Contains(target), err
+	}
+	return true, nil
 }

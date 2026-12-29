@@ -184,6 +184,11 @@ func ResolveChangeCursor(ctx context.Context, db *sql.DB, cursor ChangeCursor) (
 	return cursor, err
 }
 
+// ChangeLogLag measures the delivery lag of this store.
+func (s *Store) ChangeLogLag(ctx context.Context) (time.Duration, error) {
+	return ChangeLogLag(ctx, s.State.DB)
+}
+
 // ChangeLogLag returns the age of the oldest committed change-log row that
 // readers cannot deliver yet because an older transaction is still open
 // (PLT-069). SQLite has a single writer and no such rows.
@@ -218,4 +223,16 @@ func PruneChangeLog(ctx context.Context, catalog *ent.Client, db *sql.DB, now ti
 	return catalog.Event.Delete().
 		Where(event.IDLTE(int(cutoffID)), event.CreatedAtLT(before)).
 		Exec(ctx)
+}
+
+// ReadEvents returns rows for the legacy integer sequence stream.
+func (s *Store) ReadEvents(ctx context.Context, after int64, limit int) ([]*ent.Event, error) {
+	return s.Catalog.Event.Query().Where(event.IDGT(int(after))).Order(ent.Asc("id")).Limit(limit).All(ctx)
+}
+
+// EventBounds returns the legacy integer sequence bounds.
+func (s *Store) EventBounds(ctx context.Context) (int64, int64, error) {
+	var oldest, newest int64
+	err := s.State.DB.QueryRowContext(ctx, "SELECT coalesce(MIN(id),0), coalesce(MAX(id),0) FROM events").Scan(&oldest, &newest)
+	return oldest, newest, err
 }

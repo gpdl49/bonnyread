@@ -103,7 +103,7 @@ func TestPluginAdminAPI(t *testing.T) {
 
 // Only administrators' event streams carry plugin.changed (PLT-152).
 func TestPluginChangedAudience(t *testing.T) {
-	if a := changeAudience("plugins", "plugin.changed", nil); a == nil || a.Permission != "system:manage" {
+	if a := httpapi.ChangeAudience(isScanEvent, "plugin.changed", nil); a == nil || a.Permission != "system:manage" {
 		t.Fatalf("audience %+v", a)
 	}
 }

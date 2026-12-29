@@ -60,7 +60,7 @@ func scheduledJobKinds() []schedule.Kind {
 		{Name: indexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute},
 		{Name: housekeeping.ParentKind, Priority: schedule.PriorityBackground},
 		{Name: notify.AlertsKind, Queue: notify.Queue, UniqueOpts: notify.AlertsUnique()},
-		{Name: health.RunKind, UniqueOpts: health.RunUnique()},
+		health.ScheduleKind(),
 		{Name: indexerDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		{Name: indexerAutomaticArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		schedule.KindOf(tvImportRecoveryArgs{}),
@@ -166,25 +166,6 @@ func backupScheduleDef(every time.Duration) schedule.Def {
 		def.SpecKind, def.Spec = schedule.Interval, every.String()
 	}
 	return def
-}
-
-// healthSchedules runs each health check at its interval, and at boot.
-func (app *App) healthSchedules(ctx context.Context) error {
-	var checks []health.CheckSchedule
-	if app.observability != nil {
-		checks = app.observability.health.Schedules()
-	}
-	keep := make([]string, 0, len(checks))
-	for _, check := range checks {
-		key := "health:" + check.CheckID
-		keep = append(keep, key)
-		if err := app.schedules().EnsureSystem(ctx, schedule.Def{Key: key, Kind: health.RunKind,
-			Args: health.RunArgs{CheckID: check.CheckID}, SpecKind: schedule.Interval, Spec: check.Interval.String(),
-			Overlap: schedule.Skip, RunOnStart: true}); err != nil {
-			return fmt.Errorf("health schedule %s: %w", check.CheckID, err)
-		}
-	}
-	return app.schedules().PruneSystem(ctx, "health:", keep)
 }
 
 // schedules returns the configured scheduler. App literals in smaller tests

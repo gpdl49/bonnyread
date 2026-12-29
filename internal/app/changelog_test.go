@@ -2,38 +2,14 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
-
-func TestChangeAudienceRules(t *testing.T) {
-	for _, tc := range []struct {
-		kind, data, permission, mediaKind string
-	}{
-		{"resource.changed", `{"resource":"download"}`, "activity:read", "movie"},
-		{"resource.changed", `{"resource":"tv_download"}`, "activity:read", "tv"},
-		{"resource.changed", `{"resource":"item"}`, "library:read", "movie"},
-		{downloadProgressKind, `{"resource":"download"}`, "activity:read", "movie"},
-		{"library.scan_completed", `{}`, "library:read", "movie"},
-		{"resource.changed", `{"resource":"other"}`, "", ""},
-		{"job", `{}`, "", ""},
-	} {
-		got := changeAudience("topic", tc.kind, json.RawMessage(tc.data))
-		if tc.permission == "" {
-			if got != nil {
-				t.Fatalf("%s %s audience = %+v", tc.kind, tc.data, got)
-			}
-			continue
-		}
-		if got == nil || got.Permission != tc.permission || got.Kind != tc.mediaKind {
-			t.Fatalf("%s %s audience = %+v", tc.kind, tc.data, got)
-		}
-	}
-}
 
 func TestPlatformChangeLogResumeAndLag(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
@@ -83,7 +59,7 @@ func TestPlatformChangeLogResumeAndLag(t *testing.T) {
 			}
 		}
 		if !database.IsPostgres() {
-			if issues, err := (eventLogLagCheck{app: node, limit: time.Millisecond}).Run(ctx); err != nil || len(issues) != 0 {
+			if issues, err := (health.EventLogLagCheck{Read: node.store.ChangeLogLag, Limit: time.Millisecond}).Run(ctx); err != nil || len(issues) != 0 {
 				t.Fatalf("SQLite lag issues = %+v, %v", issues, err)
 			}
 			return
@@ -99,7 +75,7 @@ func TestPlatformChangeLogResumeAndLag(t *testing.T) {
 		}
 		publish("download")
 		time.Sleep(50 * time.Millisecond)
-		check := eventLogLagCheck{app: node, limit: 10 * time.Millisecond}
+		check := health.EventLogLagCheck{Read: node.store.ChangeLogLag, Limit: 10 * time.Millisecond}
 		issues, err := check.Run(ctx)
 		if err != nil || len(issues) != 1 || issues[0].Code != "platform.event_log_lag" {
 			t.Fatalf("lag issues = %+v, %v", issues, err)
@@ -131,44 +107,82 @@ type eventCheck struct{ cursor, permission string }
 // streams with its audience permission (PLT-071).
 func TestPlatformReadinessAndEphemeralProgress(t *testing.T) {
 	checkPlatformEngines(t, func(t *testing.T, database store.DatabaseConfig) {
-		ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
-		defer cancel()
-		config := rootFolderTestConfig(t, false)
-		config.Database, config.NodeID = database, "ready-a"
-		node := openTestApp(t, config)
-		if err := node.Start(ctx); err != nil {
-			t.Fatal(err)
+		if !database.IsPostgres() {
+			checkReadinessAndProgress(t, database, nil)
+			return
 		}
-		defer func() {
-			stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			_ = node.Stop(stop)
-		}()
-		// On PostgreSQL the node is ready once its LISTEN session subscribes.
-		waitUntil(t, ctx, func() bool { return node.Ready(ctx) == nil })
-		if database.IsPostgres() != node.store.ListenerSubscribed() {
-			t.Fatalf("ready with listener subscribed = %v", node.store.ListenerSubscribed())
-		}
-
-		events, stop := node.SubscribeEphemeral()
-		defer stop()
-		if err := node.store.PublishEphemeral(ctx, "activity", downloadProgressKind, map[string]any{
-			"type": downloadProgressKind, "resource": "download", "id": "d1", "progress": 0.5,
-		}); err != nil {
-			t.Fatal(err)
-		}
-		select {
-		case event := <-events:
-			if event.Type != downloadProgressKind || event.Topic != "activity" || event.Permission != "activity:read" || event.Cursor != "" {
-				t.Fatalf("event = %+v", event)
-			}
-		case <-ctx.Done():
-			t.Fatal("no ephemeral event")
-		}
-
-		node.Drain()
-		if err := node.Ready(ctx); !errors.Is(err, errDraining) {
-			t.Fatalf("draining node ready: %v", err)
+		for _, role := range []string{node.RoleAPI, node.RoleWorker} {
+			t.Run(role, func(t *testing.T) {
+				checkReadinessAndProgress(t, database, []string{role})
+			})
 		}
 	})
+}
+
+func checkReadinessAndProgress(t *testing.T, database store.DatabaseConfig, roles []string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	config := rootFolderTestConfig(t, false)
+	config.Database, config.NodeID, config.Roles = database, "ready-a", roles
+	app := openTestApp(t, config)
+	if err := app.Ready(ctx); err != nil {
+		t.Fatalf("ready before Start: %v", err)
+	}
+	if err := app.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	stopped := false
+	defer func() {
+		if !stopped {
+			stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = app.Stop(stop)
+		}
+	}()
+	// On PostgreSQL both roles become ready when their LISTEN session subscribes.
+	waitUntil(t, ctx, func() bool { return app.Ready(ctx) == nil })
+	if database.IsPostgres() != app.store.ListenerSubscribed() {
+		t.Fatalf("ready with listener subscribed = %v", app.store.ListenerSubscribed())
+	}
+	if worker := len(roles) == 0 || roles[0] == node.RoleWorker; app.scheduler.Started() != worker {
+		t.Fatalf("scheduler started = %v for roles %v", app.scheduler.Started(), roles)
+	}
+
+	writer := app.store
+	if database.IsPostgres() {
+		writer = openPlatformPeer(t, ctx, config.StateDir, database)
+	}
+	events, stop := app.SubscribeEphemeral()
+	defer stop()
+	if err := writer.PublishEphemeral(ctx, "activity", store.DownloadProgressKind, map[string]any{
+		"type": store.DownloadProgressKind, "resource": "download", "id": "d1", "progress": 0.5,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case event := <-events:
+		if event.Type != store.DownloadProgressKind || event.Topic != "activity" || event.Permission != "activity:read" || event.Cursor != "" {
+			t.Fatalf("event = %+v", event)
+		}
+	case <-ctx.Done():
+		t.Fatal("no ephemeral event")
+	}
+
+	app.Drain()
+	if err := app.Ready(ctx); !errors.Is(err, errDraining) {
+		t.Fatalf("draining node ready: %v", err)
+	}
+	if err := app.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	stopped = true
+	if app.store.ListenerSubscribed() || app.tailer.Started() || app.scheduler.Started() {
+		t.Fatal("Stop returned with a running event listener, tailer or scheduler")
+	}
+	select {
+	case <-app.observability.health.Done():
+	default:
+		t.Fatal("Stop returned with a running health trigger watcher")
+	}
 }

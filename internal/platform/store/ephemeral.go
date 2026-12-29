@@ -8,6 +8,10 @@ import (
 	"sync"
 )
 
+// DownloadProgressKind is the ephemeral download activity change (PLT-071).
+// Its payload names the resource like resource.changed.
+const DownloadProgressKind = "download.progress"
+
 // EphemeralLimit bounds a NOTIFY payload (PostgreSQL allows 8,000 bytes).
 // Larger changes go out as a resync notice for their topic (PLT-071).
 const EphemeralLimit = 7500

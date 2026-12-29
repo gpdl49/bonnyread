@@ -22,6 +22,21 @@ import (
 // ClusterTTL is how long /metrics/cluster reuses one snapshot (PLT-097).
 const ClusterTTL = 30 * time.Second
 
+// NewCluster prepares the cluster gauges with the node's live budget source.
+func NewCluster(db *store.Store, queues []string, budgets func(context.Context) (map[BudgetKey]int, error)) *Cluster {
+	return &Cluster{
+		Queues: queues,
+		Load: func(ctx context.Context) (Snapshot, error) {
+			snapshot, err := LoadSnapshot(ctx, db.Catalog, db.State.DB, time.Now())
+			if err != nil {
+				return snapshot, err
+			}
+			snapshot.Budgets, err = budgets(ctx)
+			return snapshot, err
+		},
+	}
+}
+
 // Snapshot is one reading of the database-derived gauges.
 type Snapshot struct {
 	Movies     int
