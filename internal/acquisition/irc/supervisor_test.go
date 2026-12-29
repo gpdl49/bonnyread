@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/irc/ircfake"
-	"github.com/gpdl49/bonnyread/internal/lease"
+	"github.com/gpdl49/bonnyread/internal/platform/lease"
 )
 
 // soloLeaser grants every lease at once with an increasing token.

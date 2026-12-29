@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 )
 
 func TestLateRegistrationPreventsAppStart(t *testing.T) {

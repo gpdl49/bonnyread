@@ -5,7 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/store/ent/indexerstate"
 	"log/slog"
 	stdmaps "maps"

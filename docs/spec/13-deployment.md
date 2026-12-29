@@ -235,7 +235,7 @@ Fetched indexer definitions, PCD data and plug-ins are in the database, not in t
 
 **DEP-084** (MUST) On PostgreSQL the operator's tooling (PITR, `pg_dump`, CloudNativePG backups) is responsible, and the P1 operator guide covers backup and restore. A health issue is raised until an admin sets the "external backups configured" acknowledgement.
 
-The P1 operator guide **MUST** cover PostgreSQL backup and restore and be rehearsed on a throwaway cluster (D35). This guide is decided, not built yet. See delivery-plan task P12.
+The P1 operator guide **MUST** cover PostgreSQL backup and restore and be rehearsed on a throwaway cluster (D35). _Status (2026-12-29):_ built and rehearsed ([#404](https://github.com/gpdl49/bonnyread/pull/404)); see the [operator guide](../operations.md).
 
 **DEP-085** (MUST) `bonnyread db export` / `db import` (also available as a job and API action) stream all entities in dependency order as NDJSON inside the same archive format, for any dialect. `db copy` (DEP-020) uses the same code.
 

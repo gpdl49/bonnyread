@@ -845,19 +845,6 @@
   TestStageRestoreRejectsOversizedDatabase
   TestStageRestoreRejectsTruncatedAndEncrypted
   TestValidateRejectsNewerSchema
-[internal/claim]
-  TestRowClaimDeadlineAndCancelledHolderRelease
-  TestRowClaimExpiryTakeoverAndStaleRelease
-  TestRowClaimGuardAndSetColumns
-  TestRowClaimRereadsAfterClaiming
-  TestRowClaimSingleFlightAcrossNodes
-  TestRowClaimSkipsWorkAnotherNodeCompleted
-[internal/credentials]
-  TestConformancePostgres
-  TestConformanceSQLite
-  TestResolvedValuesAreRedacted
-  TestTVDBClientFollowsCredentialChanges
-  TestValuesNeverFormat
 [internal/downloads/blackhole]
   TestManagedAbsenceClearsSettleAcrossClockRollback
   TestManagedPinsOpenRootsAcrossPathReplacement
@@ -1117,34 +1104,6 @@
   TestRunRanksAndCompares
 [internal/fileclass]
   TestOf
-[internal/health]
-  TestBackupCheck
-  TestClockSkewCheck
-  TestColocationCheck
-  TestCredentialExpiryCheck
-  TestDownloadClientCheck
-  TestExternalBackupAndIntegrityChecks
-  TestIssueTransitions
-  TestIssuesAreScopedByCheckAndNode
-  TestJobsCheck
-  TestListActiveOrdersBySeverity
-  TestListenerCheck
-  TestNewServiceRejectsBadRegistrations
-  TestPostgresClockAndListener
-  TestPruneResolved
-  TestRootsCheck
-  TestRootsCheckListsCatalogRootsAtRunTime
-  TestRunCheckRecordsFailuresAndScrubsArgs
-  TestSameFilesystem
-  TestScheduledBackupCheck
-  TestStateCheck
-  TestTriggerEventsEnqueueDebouncedRuns
-  TestWorkersRunChecksThroughRiver
-[internal/housekeeping]
-  TestChildFailuresDoNotBlockSiblings
-  TestResolvedHealthHousekeeper
-  TestScratchCleanupRemovesOnlyStaleImportScratch
-  TestTMDbTermsSweep
 [internal/identity/breached/gen]
 [internal/identity/breached]
   TestBundledHitAndMiss
@@ -1176,16 +1135,6 @@
   TestRequestHelpers
   TestTransientDelaySchedule
   TestUpgradeRejectionComparesQualityRevisionScore
-[internal/jobkey]
-  TestRing
-  TestRootKeyLimit
-  TestTitleKeySerializes
-[internal/lease]
-  TestLeaseHeldMetric
-  TestLeaseHoldStopsWithoutRenewal
-  TestLeaseProtocol
-  TestLeasePruneExpired
-  TestLeaseSpreadRule
 [internal/library]
   TestCustomJSONFetch
   TestCustomJSONValidate
@@ -1373,12 +1322,6 @@
   TestValidateTVSlots
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
-[internal/node]
-  TestCapabilityQueues
-  TestDetectTools
-  TestParseRoles
-  TestPlatformCapabilityRouting
-  TestPlatformNodeRegistry
 [internal/notify/contract]
 [internal/notify]
   TestDefaultTemplatesRenderForEveryEventType
@@ -1471,6 +1414,19 @@
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+[internal/platform/claim]
+  TestRowClaimDeadlineAndCancelledHolderRelease
+  TestRowClaimExpiryTakeoverAndStaleRelease
+  TestRowClaimGuardAndSetColumns
+  TestRowClaimRereadsAfterClaiming
+  TestRowClaimSingleFlightAcrossNodes
+  TestRowClaimSkipsWorkAnotherNodeCompleted
+[internal/platform/credentials]
+  TestConformancePostgres
+  TestConformanceSQLite
+  TestResolvedValuesAreRedacted
+  TestTVDBClientFollowsCredentialChanges
+  TestValuesNeverFormat
 [internal/platform/dotnetregex]
   FuzzPrefilter
   TestCacheIsContentAddressedAndBounded
@@ -1484,6 +1440,34 @@
 [internal/platform/fixture]
   TestNNTPFixtureDeliversSyntheticMovie
   TestNewznabFixture
+[internal/platform/health]
+  TestBackupCheck
+  TestClockSkewCheck
+  TestColocationCheck
+  TestCredentialExpiryCheck
+  TestDownloadClientCheck
+  TestExternalBackupAndIntegrityChecks
+  TestIssueTransitions
+  TestIssuesAreScopedByCheckAndNode
+  TestJobsCheck
+  TestListActiveOrdersBySeverity
+  TestListenerCheck
+  TestNewServiceRejectsBadRegistrations
+  TestPostgresClockAndListener
+  TestPruneResolved
+  TestRootsCheck
+  TestRootsCheckListsCatalogRootsAtRunTime
+  TestRunCheckRecordsFailuresAndScrubsArgs
+  TestSameFilesystem
+  TestScheduledBackupCheck
+  TestStateCheck
+  TestTriggerEventsEnqueueDebouncedRuns
+  TestWorkersRunChecksThroughRiver
+[internal/platform/housekeeping]
+  TestChildFailuresDoNotBlockSiblings
+  TestResolvedHealthHousekeeper
+  TestScratchCleanupRemovesOnlyStaleImportScratch
+  TestTMDbTermsSweep
 [internal/platform/httpx/settings]
   TestClearanceClaimSerializesHostAndRespectsSolverCapacity
   TestIndexerSolverReplayAndPersistedReuse
@@ -1499,6 +1483,10 @@
   TestSafeDiagnosticsAndOutboundMetrics
   TestTLSVerificationAndPin
   TestUntrustedLoopbackAndRequestTimeout
+[internal/platform/jobkey]
+  TestRing
+  TestRootKeyLimit
+  TestTitleKeySerializes
 [internal/platform/lan]
   TestAdvertiseIsBrowsable
   TestFileCertificateReloads
@@ -1507,6 +1495,12 @@
   TestManagerRefusesWhenNotToggleable
   TestManagerSwitchesLANAccess
   TestSelfSignedCertificateIsStable
+[internal/platform/lease]
+  TestLeaseHeldMetric
+  TestLeaseHoldStopsWithoutRenewal
+  TestLeaseProtocol
+  TestLeasePruneExpired
+  TestLeaseSpreadRule
 [internal/platform/localpeer]
   TestDarwinInstallationNamespace
   TestDarwinRefusesPrincipalGrantsBeforeTouchingFilesystem
@@ -1517,16 +1511,48 @@
   TestPeerIdentificationFailsClosed
 [internal/platform/metrics/series/seriestest]
 [internal/platform/metrics/series]
+[internal/platform/node]
+  TestCapabilityQueues
+  TestDetectTools
+  TestParseRoles
+  TestPlatformCapabilityRouting
+  TestPlatformNodeRegistry
 [internal/platform/projectkeys]
   TestBuildLdflagsInjectsKeys
   TestBuildLdflagsRequiresBothReleaseKeys
   TestDefaultBuildHasNoProjectKeys
   TestKeyReadsTheLinkerValue
   TestOnlyTheResolverReadsKeys
+[internal/platform/ratelimit]
+  TestRateLimitAdmission
+  TestRateLimitAvailableAndUnlanedQuota
+  TestRateLimitCooldown
+  TestRateLimitCooldownStopsQueuedCaller
+  TestRateLimitDailyReset
+  TestRateLimitDeadlineConsumesNothing
+  TestRateLimitDeletingKeyCascades
+  TestRateLimitLanes
+  TestRateLimitLongWindowBuckets
+  TestRateLimitLongWindowRelease
+  TestRateLimitMetrics
+  TestRateLimitPerNodeIsIsolated
+  TestRateLimitQuotaAcrossNodesAndReopen
+  TestRateLimitRegisterValidates
+  TestRateLimitResponseCooldown
+  TestRateLimitRetryAtFirstExpiringBucket
+  TestRateLimitSelectedAndCountOnlyQuotas
+  TestRateLimitSelectedQuotaKeepsLongUsage
+  TestRateLimitSpacingSerializesSlots
 [internal/platform/registry]
   TestRegistrarBindsFrozenDefinitions
   TestRegistrarRejectsInvalidRegistration
   TestRegistrarRejectsLateRegistration
+[internal/platform/schedule]
+  TestPlatformScheduler
+  TestPlatformSchedulerConcurrentNodes
+  TestPlatformSchedulerLoop
+  TestPlatformSchedulerSystemSchedules
+  TestSpecAndJitter
 [internal/platform/service]
   TestControlConfig
   TestLaunchAgentLogs
@@ -1663,26 +1689,6 @@
   TestRegexBoundsAndCompile
   TestUnknownPathIsAProblem
   TestValidAggregates
-[internal/ratelimit]
-  TestRateLimitAdmission
-  TestRateLimitAvailableAndUnlanedQuota
-  TestRateLimitCooldown
-  TestRateLimitCooldownStopsQueuedCaller
-  TestRateLimitDailyReset
-  TestRateLimitDeadlineConsumesNothing
-  TestRateLimitDeletingKeyCascades
-  TestRateLimitLanes
-  TestRateLimitLongWindowBuckets
-  TestRateLimitLongWindowRelease
-  TestRateLimitMetrics
-  TestRateLimitPerNodeIsIsolated
-  TestRateLimitQuotaAcrossNodesAndReopen
-  TestRateLimitRegisterValidates
-  TestRateLimitResponseCooldown
-  TestRateLimitRetryAtFirstExpiringBucket
-  TestRateLimitSelectedAndCountOnlyQuotas
-  TestRateLimitSelectedQuotaKeepsLongUsage
-  TestRateLimitSpacingSerializesSlots
 [internal/recycle]
   TestPlanAndMoveToReplay
   TestRetireCopiesAcrossFilesystems
@@ -1779,12 +1785,6 @@
   TestQuotaMeasure
   TestSeasonSets
   TestValidation
-[internal/schedule]
-  TestPlatformScheduler
-  TestPlatformSchedulerConcurrentNodes
-  TestPlatformSchedulerLoop
-  TestPlatformSchedulerSystemSchedules
-  TestSpecAndJitter
 [internal/settingspreview]
   TestCanceledContext
   TestDeadlineKeepsCompletedFields

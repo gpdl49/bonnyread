@@ -17,7 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/backlog"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"

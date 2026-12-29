@@ -14,7 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/metrics"
-	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 )

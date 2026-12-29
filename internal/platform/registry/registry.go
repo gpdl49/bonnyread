@@ -12,10 +12,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/health"
-	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 )
 
 type Module interface {

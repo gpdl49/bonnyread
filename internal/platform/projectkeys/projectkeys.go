@@ -4,7 +4,7 @@
 // The keys are injected only at build time with -ldflags -X (see
 // scripts/build-ldflags); a source build without them has none, and the
 // operator supplies their own key instead (MET-085). The package never logs,
-// formats or serves a key. Callers outside internal/credentials use Has and
+// formats or serves a key. Callers outside internal/platform/credentials use Has and
 // Attribution; only the credential resolver reads a key with Key.
 package projectkeys
 
@@ -64,7 +64,7 @@ func AttributionFor(source Source) (Attribution, bool) {
 }
 
 // Key returns the project key for source, and false when this build has
-// none. Only internal/credentials may call it (enforced by a test): every
+// none. Only internal/platform/credentials may call it (enforced by a test): every
 // other caller asks the credential resolver, which applies user overrides.
 func Key(source Source) (string, bool) {
 	key := value(source)

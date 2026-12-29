@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 )
 
 func TestNZBFastUntestedVersionHealth(t *testing.T) {

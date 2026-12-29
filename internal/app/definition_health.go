@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
-	"github.com/gpdl49/bonnyread/internal/health"
+	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"

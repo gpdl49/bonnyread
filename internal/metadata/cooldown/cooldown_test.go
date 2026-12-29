@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
-	"github.com/gpdl49/bonnyread/internal/ratelimit"
+	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/storetest"
 )

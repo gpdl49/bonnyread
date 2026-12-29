@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/lease"
+	"github.com/gpdl49/bonnyread/internal/platform/lease"
 )
 
 // The watcher is a client of the platform lease API (PLT-055–061).
