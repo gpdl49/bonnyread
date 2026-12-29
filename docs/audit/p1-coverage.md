@@ -2,6 +2,8 @@
 
 ## Summary
 
+**Outcome (2026-12-29).** The user approved the split of these gaps into new tasks, additions to existing tasks, and work after P1. The [delivery plan](../delivery-plan.md#p1-gaps-from-the-coverage-audit) has it and wins over the proposals below.
+
 Audited commit `0b02dcd05c363bfc82e22f13fa90b09ac58e2735`, the starting head of [PR #387](https://github.com/gpdl49/bonnyread/pull/387). Scope is the fifteen numbered area specs, the [delivery plan](../delivery-plan.md), and [D34–D42](../decisions.md#d34-adult-content-removed-from-scope). The operating case is one Bonnyread replica on Kubernetes with PostgreSQL and separate download and library paths.
 
 **1,237 requirement IDs** are classified below, including requirements moved or withdrawn by decision. **199** have uncovered behavior or evidence gaps. Source and fixture coverage do not establish P1 exit readiness.
