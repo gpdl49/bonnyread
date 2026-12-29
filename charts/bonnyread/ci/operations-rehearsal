@@ -359,8 +359,11 @@ YAML
   fi
   api /items | jq -e --arg id "$item" '
     .items[] | select(.id == $id) | .files |
-      length == 1 and .[0].source == "import" and .[0].transfer == "copy"
-  ' >/dev/null || { echo 'Expected a single library file with transfer method copy' >&2; return 1; }
+      length == 1 and .[0].source == "import"
+  ' >/dev/null || { echo 'Expected a single imported file for the monitored item' >&2; return 1; }
+  # The monitored-movie API omits transfer even when placement records it.
+  test "$(postgres -d operations_restored -Atc 'SELECT transfer FROM catalog_files')" = copy ||
+    { echo 'Expected one catalog file with transfer method copy' >&2; return 1; }
   ops_pod=$(check_client_pod "$release")
   copy_volume 'find /copy/movies -type f -name "*.mp4" -exec cat {} +' >"$work/imported.mp4"
   cmp "$work/retained.mp4" "$work/imported.mp4"
