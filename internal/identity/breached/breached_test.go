@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 // tableSHA256 is the generator's output for the pinned source.

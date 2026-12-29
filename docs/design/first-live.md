@@ -13,7 +13,7 @@ This contract applies to the isolated Centerpoint milestone in the [implementati
 | Acquisition | Metadata, Newznab, release evaluation | Plain fixture metadata, Newznab movie search by title/year, original local profile. A stored verdict names the rules that accepted or rejected a Release. Only a stored accepted verdict can schedule a grab. |
 | Download client | Native NZBFast HTTP | One dedicated v1.11.0 client. API key is sent only to its configured origin. The adapter preserves the difference between omitted fields and safe false/empty values. Workflow owns Download state and decisions. |
 | Import | Root-scoped source and destination, file placement, replay | An import effect is planned and committed before use. Reindex walks the configured library root and only writes catalog records. |
-| Fixtures | `cmd/fixture`, `internal/fixture`, `testdata/first-live` | The provider serves an original synthetic movie, Newznab XML/NZB and an authenticated NNTP article. Version-specific synthetic wire examples are separate from recorded live evidence. |
+| Fixtures | `cmd/fixture`, `internal/platform/fixture`, `testdata/first-live` | The provider serves an original synthetic movie, Newznab XML/NZB and an authenticated NNTP article. Version-specific synthetic wire examples are separate from recorded live evidence. |
 
 ## Durable workflow
 

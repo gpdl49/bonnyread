@@ -14,7 +14,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/fixture"
+	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 )
 
 // Adopting a real copy of a movie beside the monitored metadata fixture
@@ -32,7 +32,7 @@ func TestAdoptBesideTheMonitoredFixtureMovie(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	video, err := os.ReadFile("../fixture/lantern-harbor.mp4")
+	video, err := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
 	if err != nil {
 		t.Fatal(err)
 	}

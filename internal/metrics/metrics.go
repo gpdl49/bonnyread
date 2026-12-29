@@ -18,7 +18,7 @@ import (
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 )
 
 // ContentType is the Prometheus text exposition format 0.0.4.

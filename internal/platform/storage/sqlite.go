@@ -13,7 +13,7 @@ import (
 
 	"modernc.org/sqlite"
 
-	"github.com/gpdl49/bonnyread/internal/telemetry"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
 const DatabaseName = "bonnyread.sqlite3"

@@ -21,7 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )

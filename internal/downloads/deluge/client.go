@@ -20,7 +20,7 @@ import (
 	"unicode"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
-	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 var (

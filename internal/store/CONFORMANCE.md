@@ -61,7 +61,7 @@ whose user can create schemas. The PostgreSQL cases skip when it is unset.
 
 ```sh
 go test -race -count=1 ./internal/store ./internal/app ./internal/libraryscan \
-  ./internal/claim ./internal/httpx/settings ./internal/node ./internal/lease ./internal/jobkey \
+  ./internal/claim ./internal/platform/httpx/settings ./internal/node ./internal/lease ./internal/jobkey \
   ./internal/schedule ./internal/ratelimit ./internal/api \
   -run 'TestRowClaim|TestRateLimit|Test(PostgresClearance|ClearanceClaim|SQLiteConformanceHardRestart|PostgresConformancePeerRescue|LeaseProtocol|PostgresWatcherLeasesSpreadAndWake|IndexerBudgetAcross|PostgresChange|ChangeLog|Lease|SpecAndJitter|Ephemeral|PostgresEphemeral|EventStream|IndexerTablesDrop|IndexerNextSlotDrop|IndexerBudgetClasses|IndexerQueryMemo|IndexerIRCStretchesRSS|DefaultNodeIDPersists|TitleKeySerializes|RootKeyLimit|Ring|LibraryActionsUseIOQueue)|TestPlatform(Library|Store|Concurrent|Workflow|Indexer|ChangeLog|Node|Capability|Scheduler|Readiness)|TestPostgresMultiProcessCluster'
 ```

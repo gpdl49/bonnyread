@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
-	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
 )
 
 func ptr(v float64) *float64 { return &v }

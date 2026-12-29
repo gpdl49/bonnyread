@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/lan"
+	"github.com/gpdl49/bonnyread/internal/platform/lan"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 

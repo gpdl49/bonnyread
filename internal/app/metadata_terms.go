@@ -7,7 +7,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/credentials"
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/projectkeys"
+	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 )
 
 // TMDb 180-day rule health (MET-066, MET-098).

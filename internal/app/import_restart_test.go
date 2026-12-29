@@ -17,9 +17,9 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/fixture"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/store/ent/item"
@@ -94,7 +94,7 @@ func testImportRestart(t *testing.T, afterPublication bool) {
 			t.Fatal(err)
 		}
 	}
-	payload, err := os.ReadFile("../fixture/lantern-harbor.mp4")
+	payload, err := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
 	if err != nil {
 		t.Fatal(err)
 	}

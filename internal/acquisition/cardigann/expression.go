@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 var scalarName = regexp.MustCompile(`^\.(Query|Config|Result)\.([A-Za-z0-9_][A-Za-z0-9_-]*)$`)

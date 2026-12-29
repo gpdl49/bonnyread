@@ -70,7 +70,7 @@ type ListEntry struct {
 var ErrProviderUnavailable = errors.New("import list provider is not available in this build")
 
 // HTTPDoer is the outbound client a provider fetches through: the shared
-// egress policy client (internal/httpx) in production.
+// egress policy client (internal/platform/httpx) in production.
 type HTTPDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
