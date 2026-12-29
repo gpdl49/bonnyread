@@ -132,7 +132,7 @@ Identity bootstrap keys (bootstrap owner, OIDC seed, argon2 parameters) are spec
 | `Provider(kind, impl, factory)` | an indexer, download client, notification target, metadata source, subtitle provider, … |
 | `Metrics(collector)` | a Prometheus collector |
 
-Duplicate names **MUST** fail startup. _Source: design/runtime.md §3.1._
+Duplicate names **MUST** fail startup. The [restructure contract](../design/restructure.md#registrar-and-module-interface) defines the exact Go API: job registration is a typed package function, a schedule is registered separately from its job, a settings namespace may point to an existing typed store, and approved plug-in instances may be reloaded while the registered definitions stay fixed. _Source: design/runtime.md §3.1; D37._
 
 **PLT-024** (MUST) Startup **MUST** run these steps in order, each blocking the next:
 1. **Config:** parse and validate bootstrap configuration; derive `node_id`.
@@ -145,6 +145,8 @@ Duplicate names **MUST** fail startup. _Source: design/runtime.md §3.1._
 8. **Ready:** create the unclean-shutdown marker; `/readyz` turns true only after the HTTP listener is up and, on PostgreSQL, the listener connection is subscribed.
 
 _Source: design/runtime.md §3.2, §4.3._
+
+_Status (2026-12-29):_ the current startup order differs. The restructure keeps the order as it is; changing it is a separate task ([restructure contract](../design/restructure.md#risks-and-coordination)).
 
 **PLT-025** (MUST) Each node **MUST** upsert its `node` row (hostname, version, schema version, roles, advertised tools, `started_at`) and heartbeat it every 10 s. A node is **live** when `heartbeat_at` is within 30 s of `now()`. _Source: design/runtime.md §3.5; open-issues A6._
 
