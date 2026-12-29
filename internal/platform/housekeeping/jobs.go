@@ -9,7 +9,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/gpdl49/bonnyread/internal/metrics"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 const (

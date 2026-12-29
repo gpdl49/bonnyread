@@ -13,9 +13,9 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 )
 
 const (

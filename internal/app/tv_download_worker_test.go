@@ -23,11 +23,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const tvAbsent, tvQueued, tvFinished, tvHeld, tvAmbiguous = "absent", "queued", "finished", "held", "ambiguous"

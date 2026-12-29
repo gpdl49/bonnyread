@@ -8,12 +8,12 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 )
 
 // The TVSearch row pins the episode and slot. Keep the approved placement and

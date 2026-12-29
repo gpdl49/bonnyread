@@ -10,13 +10,13 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mediasettings"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mediasettings"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
 
 // Per-kind media settings (07-profiles MediaSettingsPreset) and TV slot

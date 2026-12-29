@@ -16,7 +16,7 @@ import (
 	"entgo.io/ent/dialect/sql/schema"
 	"github.com/klauspost/compress/zstd"
 
-	catalogschema "github.com/gpdl49/bonnyread/internal/store/ent/migrate"
+	catalogschema "github.com/gpdl49/bonnyread/internal/platform/store/ent/migrate"
 )
 
 var (

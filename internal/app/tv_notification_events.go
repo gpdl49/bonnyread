@@ -9,10 +9,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 )
 
 func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, kind contract.EventType, source contract.Source) (bool, error) {

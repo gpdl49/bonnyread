@@ -18,11 +18,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	trtest "github.com/gpdl49/bonnyread/internal/downloads/transmission/transmissiontest"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const otherHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

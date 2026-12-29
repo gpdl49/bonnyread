@@ -10,9 +10,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/extract"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // tvTorrentCompleted drives a TV torrent to a settled completion whose

@@ -11,11 +11,11 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/fixture"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
-	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func TestGrabSpaceAndDecisionHistory(t *testing.T) {

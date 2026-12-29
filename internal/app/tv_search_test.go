@@ -18,9 +18,9 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 )
 
 func TestTVEpisodeSearchHTTP(t *testing.T) {

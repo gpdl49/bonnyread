@@ -23,12 +23,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfileextra"
-	"github.com/gpdl49/bonnyread/internal/store/ent/event"
-	scanrow "github.com/gpdl49/bonnyread/internal/store/ent/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfileextra"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
+	scanrow "github.com/gpdl49/bonnyread/internal/platform/store/ent/libraryscan"
 )
 
 func writeTree(t *testing.T, root string, files map[string]string) {

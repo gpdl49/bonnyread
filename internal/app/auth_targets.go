@@ -8,12 +8,12 @@ import (
 	"strconv"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/item"
-	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroupmember"
-	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/librarygroupmember"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 )
 
 var _ httpapi.EventScope = (*App)(nil)

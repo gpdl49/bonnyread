@@ -15,12 +15,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexersearch"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvpackdownload"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexersearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvpackdownload"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 var (

@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/placement"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 )
 
 type pausedPackIO struct {

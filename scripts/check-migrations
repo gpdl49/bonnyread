@@ -10,17 +10,17 @@ release=$(./scripts/p1-release-tag)
 # otherwise land two migrations on one version.
 check_versions() {
     status=0
-    for dir in internal/store/migrations internal/store/migrations_postgres; do
+    for dir in internal/platform/store/migrations internal/platform/store/migrations_postgres; do
         dups=$(find "$dir" -maxdepth 1 -name '*.sql' -exec basename {} \; | sed 's/_.*//' | sort | uniq -d)
         for v in $dups; do
             echo "duplicate migration version $v in $dir:" $(cd "$dir" && ls -- "$v"_*.sql) >&2
             status=1
         done
     done
-    for f in internal/store/migrations/*.sql; do
+    for f in internal/platform/store/migrations/*.sql; do
         name=$(basename "$f")
         v=${name%%_*}
-        for g in internal/store/migrations_postgres/"$v"_*.sql; do
+        for g in internal/platform/store/migrations_postgres/"$v"_*.sql; do
             [ -e "$g" ] || continue
             if [ "$(basename "$g")" != "$name" ]; then
                 echo "migration version $v names different migrations: $f and $g" >&2
@@ -33,8 +33,16 @@ check_versions() {
 check_versions
 files=$(mktemp)
 trap 'rm -f -- "$files"' EXIT
-git diff --name-only -z --no-renames "$baseline" -- 'internal/store/migrations/*.sql' 'internal/store/migrations_postgres/*.sql' > "$files"
-git ls-files --others --exclude-standard -z -- 'internal/store/migrations/*.sql' 'internal/store/migrations_postgres/*.sql' >> "$files"
+if git cat-file -e "$baseline:internal/store/migrations" 2>/dev/null; then
+    # When comparing across the store move, lint added or edited migrations.
+    # An exact rename is an existing migration with the same SQL.
+    git diff --name-only -z --diff-filter=AM --find-renames=100% -l0 "$baseline" -- \
+        'internal/store/migrations/*.sql' 'internal/store/migrations_postgres/*.sql' \
+        'internal/platform/store/migrations/*.sql' 'internal/platform/store/migrations_postgres/*.sql' > "$files"
+else
+    git diff --name-only -z --no-renames "$baseline" -- 'internal/platform/store/migrations/*.sql' 'internal/platform/store/migrations_postgres/*.sql' > "$files"
+fi
+git ls-files --others --exclude-standard -z -- 'internal/platform/store/migrations/*.sql' 'internal/platform/store/migrations_postgres/*.sql' >> "$files"
 if [ -s "$files" ]; then
     if [ -z "$release" ]; then
         set -- -pre-release

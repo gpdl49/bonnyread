@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 type serverDoer struct {

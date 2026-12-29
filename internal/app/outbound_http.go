@@ -12,13 +12,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
-	"github.com/gpdl49/bonnyread/internal/store/ent/solver"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/egressproxy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/solver"
 )
 
 var _ httpapi.OutboundSettingsBackend = (*App)(nil)

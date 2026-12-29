@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 )
 
 // The download lifecycle's side of an import refusal (05-downloads.md

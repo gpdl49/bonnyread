@@ -12,15 +12,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
-	"github.com/gpdl49/bonnyread/internal/store/ent/item"
-	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
 // Reason says why an (item, slot) pair is wanted.

@@ -10,9 +10,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/pathmap"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpathmapping"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpathmapping"
 )
 
 // Remote path mappings (DLD-024) are stored per client in the shared

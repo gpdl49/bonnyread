@@ -3,7 +3,7 @@ package seeding
 import (
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func f64(v float64) *float64 { return &v }

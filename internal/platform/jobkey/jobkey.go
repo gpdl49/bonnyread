@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // TTL is how long a slot stays held without a renewal. Holders renew every

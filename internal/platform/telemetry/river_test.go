@@ -17,8 +17,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
-	"github.com/gpdl49/bonnyread/internal/store"
 )
 
 type traceJob struct {

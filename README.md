@@ -344,11 +344,11 @@ Generate an ent/Atlas migration for each dialect after changing the catalog
 schema. PostgreSQL generation uses the same disposable test DSN.
 
 ```fish
-go generate ./internal/store
-go run ./internal/store/migrationgen -name change_name
-go run ./internal/store/migrationgen -dialect postgres -name change_name
-go run ./internal/store/migrationgen -check
-go run ./internal/store/migrationgen -dialect postgres -check
+go generate ./internal/platform/store
+go run ./internal/platform/store/migrationgen -name change_name
+go run ./internal/platform/store/migrationgen -dialect postgres -name change_name
+go run ./internal/platform/store/migrationgen -check
+go run ./internal/platform/store/migrationgen -dialect postgres -check
 ```
 
 To test a SQLite-to-PostgreSQL move, stop SQLite and use an empty PostgreSQL

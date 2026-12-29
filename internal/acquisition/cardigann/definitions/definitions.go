@@ -21,11 +21,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionset"
 )
 
 // ProwlarrFeed is the primary Cardigann feed (ACQ-042, OPN-001).

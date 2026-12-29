@@ -12,12 +12,12 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/identity/oidc/oidctest"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/identity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 const oidcClientID, oidcClientSecret = "bonnyread-fixture", "fixture-client-secret"

@@ -21,10 +21,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/transmission"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/torrentclient"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/torrentclient"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const movieTorrentClientID = "movie"

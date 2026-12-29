@@ -12,7 +12,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // TVDBClient is the part of the native TVDB client that supplies TV structure.

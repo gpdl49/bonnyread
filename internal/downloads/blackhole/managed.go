@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-type FileID struct{ Device, Inode uint64 }
+type FileID = model.BlackholeFileID
 
 func rootID(root *os.Root) (FileID, error) {
 	if root == nil {
@@ -28,7 +30,7 @@ func rootID(root *os.Root) (FileID, error) {
 }
 
 type Roots struct{ Watch, Completed *os.Root }
-type RootIDs struct{ Watch, Completed FileID }
+type RootIDs = model.RootIDs
 
 func (roots Roots) identify() (RootIDs, error) {
 	if !platformSupported {
@@ -45,7 +47,7 @@ func (roots Roots) identify() (RootIDs, error) {
 	if w == c {
 		return RootIDs{}, errors.New("watch and completed roots coincide")
 	}
-	return RootIDs{w, c}, nil
+	return RootIDs{Watch: w, Completed: c}, nil
 }
 
 type SubmitPhase string
@@ -68,10 +70,7 @@ type Record struct {
 	Baseline      Baseline
 }
 
-type Baseline struct {
-	Tree        [sha256.Size]byte
-	Since, Last time.Time
-}
+type Baseline = model.Baseline
 
 // IntentStore returns nil only to the winner of a durably committed, unique
 // insert keyed by Download UUID. Existing rows (including identical rows),

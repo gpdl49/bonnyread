@@ -126,7 +126,7 @@ _Source: design/metadata-and-subtitles.md §A12; verification/metadata-services.
 
 **MET-024** (MUST) [After P1, D38] XEM scene names **MUST** be projected into `AltTitle(source=xem)` with their season scope. _Source: design/library.md §3.2 (AltTitle)._
 
-_Status (2026-12-27):_ TheXEM is not used by the running application yet. The client (`internal/metadata/xem`) and `ApplyXEMMappings` (`internal/store/tv_scene.go`), which writes scene numbers, are tested, but no job or handler calls them. No `havemap` or `allNames` refresh is scheduled, so searches and parsing use TVDB numbering.
+_Status (2026-12-27):_ TheXEM is not used by the running application yet. The client (`internal/metadata/xem`) and `ApplyXEMMappings` (`internal/platform/store/tv_scene.go`), which writes scene numbers, are tested, but no job or handler calls them. No `havemap` or `allNames` refresh is scheduled, so searches and parsing use TVDB numbering.
 
 ### Mapping datasets (scene mappings, daily series, anime ids)
 

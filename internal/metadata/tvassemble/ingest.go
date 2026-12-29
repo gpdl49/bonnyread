@@ -7,8 +7,8 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
 // Ingest adds a TVDB snapshot to the catalog; see store.IngestTVSeries. The

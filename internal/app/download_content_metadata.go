@@ -7,11 +7,11 @@ import (
 
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadfile"
 )
 
 // contentAppliedEvent records that checkpoint 2 ran for a torrent: its

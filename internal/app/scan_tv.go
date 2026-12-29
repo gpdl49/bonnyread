@@ -12,13 +12,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfilelink"
-	"github.com/gpdl49/bonnyread/internal/store/ent/episodeinfo"
-	"github.com/gpdl49/bonnyread/internal/store/ent/item"
-	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfilelink"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/episodeinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 )
 
 // linkTVFile records a new TV file a scan auto-accepted for episodes of a

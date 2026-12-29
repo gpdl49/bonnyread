@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/request"
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 )
 
 func TestResolveRequestQuota(t *testing.T) {

@@ -8,10 +8,10 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
-	"github.com/gpdl49/bonnyread/internal/store/ent/delayprofile"
-	"github.com/gpdl49/bonnyread/internal/store/ent/delayslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
-	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 )
 
 // A first publish of delay settings declares the extension schema, the pull

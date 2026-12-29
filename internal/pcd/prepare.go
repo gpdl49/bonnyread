@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/profiles/pcdcodec"
-	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 // The prepare phase of a pull (07-profiles §5.1 steps 1 to 6): fetch,

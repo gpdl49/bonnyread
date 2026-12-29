@@ -22,7 +22,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Doer sends one HTTP request through the indexer's tracker HTTP client, so

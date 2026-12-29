@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/health"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // ToolWait is how long capability-routed jobs may wait for a node with

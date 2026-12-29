@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // targetMovie gives a fixture Download its one target: the movie in its

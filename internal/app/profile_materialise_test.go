@@ -11,9 +11,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
-	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 )
 
 // TestMaterialisedProfileIsEvaluated pulls a PCD database and checks that

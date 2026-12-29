@@ -25,7 +25,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 type movie struct {
@@ -397,7 +397,7 @@ func TestRestoreOlderSchemaTakesPreMigrationBackup(t *testing.T) {
 func applyFirstMigration(t *testing.T, db *sql.DB, version string) {
 	t.Helper()
 	ctx := context.Background()
-	matches, err := filepath.Glob(filepath.Join("..", "store", "migrations", version+"_*.sql"))
+	matches, err := filepath.Glob(filepath.Join("..", "platform", "store", "migrations", version+"_*.sql"))
 	if err != nil || len(matches) != 1 {
 		t.Fatalf("migration file for %s: %v %v", version, matches, err)
 	}

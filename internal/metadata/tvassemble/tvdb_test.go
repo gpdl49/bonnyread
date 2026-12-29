@@ -16,7 +16,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // All fixtures are invented records shaped like the TVDB v4 documentation.

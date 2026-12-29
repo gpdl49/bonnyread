@@ -12,13 +12,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/policy"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicysettings"
-	"github.com/gpdl49/bonnyread/internal/store/ent/filecontentpolicy"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicysettings"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/filecontentpolicy"
 )
 
 // Download policy settings (05-downloads §8, §9): the DownloadPolicy rows,

@@ -21,7 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const sandpiperDefinition = `id: sandpiper

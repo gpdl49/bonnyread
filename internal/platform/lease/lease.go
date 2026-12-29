@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // ErrLost is returned by Fence when the holder no longer owns the lease

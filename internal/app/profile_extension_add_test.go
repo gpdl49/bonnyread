@@ -9,10 +9,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/pcd"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcddatabase"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 // TestProfileDatabaseAddExtension adds the extension schema to a served git

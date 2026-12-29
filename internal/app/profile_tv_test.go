@@ -6,8 +6,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpull"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
 )
 
 // TestMaterialisedProfileBindsTVSlot checks that a PCD profile materialises

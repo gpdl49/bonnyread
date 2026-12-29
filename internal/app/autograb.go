@@ -14,13 +14,13 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/grabdecision"
-	"github.com/gpdl49/bonnyread/internal/store/ent/grabslot"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pendinggrab"
-	"github.com/gpdl49/bonnyread/internal/store/ent/releasedecision"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabdecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/grabslot"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pendinggrab"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/releasedecision"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Automatic grabbing for movies (04-evaluation §3.12–3.17, §5.1, §5.3).

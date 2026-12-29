@@ -14,10 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 const (
@@ -37,17 +36,7 @@ const (
 	TorrentClientUnavailable = "torrent_client_unavailable"
 )
 
-type Limits struct {
-	QueryLimit         int    `json:"queryLimit"`
-	GrabLimit          int    `json:"grabLimit"`
-	QueryWindow        string `json:"queryWindow"`
-	GrabWindow         string `json:"grabWindow"`
-	MinIntervalSeconds int    `json:"minIntervalSeconds"`
-	// BacklogSharePercent caps the backlog class at this share of the query
-	// budget left after the RSS and interactive reserves (ACQ-066). Zero
-	// means DefaultBacklogSharePercent.
-	BacklogSharePercent int `json:"backlogSharePercent,omitempty"`
-}
+type Limits = model.Limits
 
 // Indexer budget defaults (OPN-004). The interactive reserve is not sized
 // for indexers by the spec; it takes the 25 % that MET-082 reserves for
@@ -57,22 +46,8 @@ const (
 	DefaultInteractiveReservePercent = 25
 )
 
-type FacetState struct {
-	State        string    `json:"state"`
-	Class        string    `json:"class,omitempty"`
-	Escalation   int       `json:"escalation,omitempty"`
-	Until        time.Time `json:"until,omitzero"`
-	LastSuccess  time.Time `json:"lastSuccess,omitzero"`
-	FailingSince time.Time `json:"failingSince,omitzero"`
-}
-
-type Outcome struct {
-	Outcome string    `json:"outcome"`
-	Count   int       `json:"count"`
-	Reason  string    `json:"reason,omitempty"`
-	Class   string    `json:"errorClass,omitempty"`
-	RetryAt time.Time `json:"retryAt,omitzero"`
-}
+type FacetState = model.FacetState
+type Outcome = model.Outcome
 
 type RequestError struct {
 	Class   string
@@ -81,34 +56,9 @@ type RequestError struct {
 
 func (e *RequestError) Error() string { return "indexer request: " + e.Class }
 
-type Category struct {
-	ID       int        `xml:"id,attr" json:"id"`
-	Name     string     `xml:"name,attr" json:"name"`
-	Children []Category `xml:"subcat" json:"children,omitempty"`
-}
-
-type Caps struct {
-	Modes      map[string][]string `json:"modes"`
-	Categories []Category          `json:"categories"`
-	MaxPage    int                 `json:"maxPage"`
-}
-
-type Release struct {
-	Protocol    model.ReleaseProtocol `json:"protocol,omitempty"`
-	GUID        string                `json:"guid"`
-	Key         string                `json:"key"`
-	Title       string                `json:"title"`
-	Size        int64                 `json:"size,omitempty"`
-	PublishedAt time.Time             `json:"publishedAt,omitzero"`
-	Categories  []int                 `json:"categories,omitempty"`
-	Attributes  map[string]string     `json:"attributes,omitempty"`
-	Priority    int                   `json:"priority"`
-	Download    string                `json:"download,omitempty"`
-	// LinkGroups is a DDL release's download (ACQ-153), resolved at grab time
-	// by ResolveRelease. Links carry secret URLs, so the field is never
-	// serialised. No P1 driver sets it.
-	LinkGroups []payload.LinkGroup `json:"-"`
-}
+type Category = model.Category
+type Caps = model.Caps
+type Release = model.IndexerRelease
 
 type IndexerClient struct {
 	base         *url.URL

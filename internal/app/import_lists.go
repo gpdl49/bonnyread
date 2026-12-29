@@ -12,15 +12,15 @@ import (
 	"github.com/gpdl49/bonnyread/internal/library"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/request"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/intent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/store/ent/titleslot"
 )
 
 // importListSyncInterval is how often the schedule checks for due lists.

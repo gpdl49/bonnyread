@@ -10,8 +10,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/plugintest"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // eachDialect runs a test on SQLite and, when configured, PostgreSQL.

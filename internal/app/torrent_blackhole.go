@@ -19,10 +19,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/downloadpolicy"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadpolicy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // blackholeMode selects the torrent blackhole (DLD-030): Bonnyread writes

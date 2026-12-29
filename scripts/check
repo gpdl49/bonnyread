@@ -51,8 +51,8 @@ PACKAGE_SECONDS = {
     "internal/platform/plugins/manager": (71, 99),
     "internal/platform/ratelimit": (22, 119),
     "internal/api/requestadapter": (217, 386),
-    "internal/store": (808, 1510),
-    "internal/store/migrationgen": (49, 82),
+    "internal/platform/store": (808, 1510),
+    "internal/platform/store/migrationgen": (49, 82),
 }
 
 

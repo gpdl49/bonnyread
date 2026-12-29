@@ -13,12 +13,12 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/librarygroup"
-	"github.com/gpdl49/bonnyread/internal/store/ent/roleassignment"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/librarygroup"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 var _ httpapi.ScopeBackend = (*App)(nil)

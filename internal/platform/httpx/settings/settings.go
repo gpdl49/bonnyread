@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/egressproxy"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/egressproxy"
 )
 
 func Proxy(ctx context.Context, catalog *ent.Client, id *string) (*httpx.Proxy, string, error) {

@@ -16,7 +16,7 @@ import (
 	"entgo.io/ent/schema/field"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // olderSchema precedes the evaluation gates (movies.runtime_minutes), autograb

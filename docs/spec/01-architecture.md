@@ -131,7 +131,7 @@ _Status (2026-12-29), ARC-021, ARC-024 to ARC-026, ARC-028:_ in progress. The tr
 - domain: `acquisition`, `backlog`, `downloads`, `evaluation`, `fileclass`, `identity`, `importpipeline`, `library`, `libraryadoption`, `libraryscan`, `metadata`, `metadatawriter`, `naming`, `nzbfast`, `pcd`, `placement`, `profiles`, `recycle`, `releaseparser`, `request`, `settingspreview`, `tvimportplan`, `wanted`;
 - `app` is the composition root (ARC-020) and also holds the job workers and most TV and movie workflow code.
 
-Startup builds one explicit module list through the registrar ([#405](https://github.com/gpdl49/bonnyread/pull/405), [#406](https://github.com/gpdl49/bonnyread/pull/406)). There is no kind module or build tag for phase-3 kinds yet. The ent schema is in `internal/store/ent/schema`.
+Startup builds one explicit module list through the registrar ([#405](https://github.com/gpdl49/bonnyread/pull/405), [#406](https://github.com/gpdl49/bonnyread/pull/406)). There is no kind module or build tag for phase-3 kinds yet. The ent schema is in `internal/platform/store/schema`.
 
 ```
 cmd/bonnyread/            main: flags → config → app.Run; subcommands

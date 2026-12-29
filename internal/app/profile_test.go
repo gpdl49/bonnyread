@@ -20,11 +20,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/fixture"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/download"
-	"github.com/gpdl49/bonnyread/internal/store/ent/search"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // rankedItem is a listed search result with its evaluation.

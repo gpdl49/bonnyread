@@ -14,11 +14,11 @@ import (
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/blocklist"
-	"github.com/gpdl49/bonnyread/internal/store/ent/blocklistexpiry"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklist"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/blocklistexpiry"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Blocklist (EVL-058, DLD-090, 07-profiles §3.8.1). A failed grab

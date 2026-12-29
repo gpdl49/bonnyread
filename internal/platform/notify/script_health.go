@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/health"
-	"github.com/gpdl49/bonnyread/internal/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
 )
 
 // scriptCheckID runs PLT-094's platform.script_missing: an enabled script

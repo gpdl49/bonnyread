@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
 // Query memo bounds (ACQ-085, OPN-004).

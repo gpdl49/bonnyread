@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // Issues on library Titles (DOM-112 to DOM-116): scope by media kind and

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store/ent/user"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 )
 
 func TestDelayProfileCRUDOverHTTP(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
 	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 // pluginResync bounds how stale a node's view of enabled plug-ins can get if

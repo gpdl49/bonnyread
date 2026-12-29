@@ -7,9 +7,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/profiles/validate"
-	"github.com/gpdl49/bonnyread/internal/store/model"
 )
 
 const presetOps = `

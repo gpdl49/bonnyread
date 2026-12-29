@@ -745,7 +745,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: EVL-091 (D20; ACQ-133).
 - Used by: 04-evaluation.md.
-- Status (2026-12-27): implemented with this default. Automatic and interactive TV episode grabs (`AttachTVGrab`) and movie grabs (`startGrab`) attach the slot as a pending target of a Download of the same release for the same Title while it is `submitting`, `downloading` or `extracting`; the slot must be free, no submit job is enqueued, and a `target_attached` change and a Grabbed notification are published. Import places a file for the attached target too (EVL-090, `internal/app/import_targets.go`). Code: `internal/store/downloads.go`, `internal/store/tv_acquisition.go`, `internal/app/tv_autograb.go`, `internal/app/commands.go`.
+- Status (2026-12-27): implemented with this default. Automatic and interactive TV episode grabs (`AttachTVGrab`) and movie grabs (`startGrab`) attach the slot as a pending target of a Download of the same release for the same Title while it is `submitting`, `downloading` or `extracting`; the slot must be free, no submit job is enqueued, and a `target_attached` change and a Grabbed notification are published. Import places a file for the attached target too (EVL-090, `internal/app/import_targets.go`). Code: `internal/platform/store/downloads.go`, `internal/platform/store/tv_acquisition.go`, `internal/app/tv_autograb.go`, `internal/app/commands.go`.
 
 **OPN-117** (MUST) Snapshot staleness bound. Each evaluating node compares its snapshot generations with the database at most every 5 s and reloads what is behind, in addition to event-driven updates.
 - Question: is 5 s the right bound?
@@ -985,7 +985,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: PRF-078, PRF-110.
 - Used by: 07-profiles.md.
 
-**OPN-215** (MUST) **Closed 2026-12-29** by the user (D38): P1 uses TVDB numbering only; TheXEM follows after P1. TheXEM wiring and scene-mapping source for P1. D33 decides against a separate scene-mapping repository for P1 because TheXEM and the runtime-fetched datasets cover it. The TheXEM client (`internal/metadata/xem`) and `ApplyXEMMappings` (`internal/store/tv_scene.go`) are tested, but no job or handler calls them, and the scene-mapping dataset has no default repository. A default install therefore parses and searches with TVDB numbering only.
+**OPN-215** (MUST) **Closed 2026-12-29** by the user (D38): P1 uses TVDB numbering only; TheXEM follows after P1. TheXEM wiring and scene-mapping source for P1. D33 decides against a separate scene-mapping repository for P1 because TheXEM and the runtime-fetched datasets cover it. The TheXEM client (`internal/metadata/xem`) and `ApplyXEMMappings` (`internal/platform/store/tv_scene.go`) are tested, but no job or handler calls them, and the scene-mapping dataset has no default repository. A default install therefore parses and searches with TVDB numbering only.
 - Question: wire TheXEM before P1 exits, or accept TVDB numbering only for P1?
 - Proposed default: wire it, as RDM-005 and MET-022–024 require.
 - Phase: P1.
@@ -999,7 +999,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Source: ACQ-003, ACQ-066, ACQ-096; EVL-103; status notes in `03-acquisition.md` and `04-evaluation.md`.
 - Used by: 03-acquisition.md, 04-evaluation.md, 14-roadmap.md.
 
-**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38): all of these close before the P1 exit. TV upgrades and season pack parity. A TV slot that already has a file cannot be searched, claimed or attached (`checkTVSlotAcquirable` in `internal/store/tv_acquisition.go`), so TV quality upgrades do not happen. Season packs cannot replace existing files, publish no grab, block or import notifications (so media servers are not refreshed), and skip the content check, the probe-based sample check, the download policies, automatic redownload and startup import recovery.
+**OPN-217** (MUST) **Closed 2026-12-29** by the user (D38): all of these close before the P1 exit. TV upgrades and season pack parity. A TV slot that already has a file cannot be searched, claimed or attached (`checkTVSlotAcquirable` in `internal/platform/store/tv_acquisition.go`), so TV quality upgrades do not happen. Season packs cannot replace existing files, publish no grab, block or import notifications (so media servers are not refreshed), and skip the content check, the probe-based sample check, the download policies, automatic redownload and startup import recovery.
 - Question: must all of these close before the P1 exit?
 - Proposed default: yes.
 - Phase: P1.

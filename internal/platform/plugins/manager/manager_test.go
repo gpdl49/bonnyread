@@ -17,7 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/plugintest"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
-	"github.com/gpdl49/bonnyread/internal/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
 var guestWASM struct {

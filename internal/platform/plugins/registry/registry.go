@@ -25,10 +25,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/approval"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	entplugin "github.com/gpdl49/bonnyread/internal/store/ent/plugin"
-	"github.com/gpdl49/bonnyread/internal/store/ent/plugintrustkey"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	entplugin "github.com/gpdl49/bonnyread/internal/platform/store/ent/plugin"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/plugintrustkey"
 )
 
 // EventTopic and the event types this package publishes.

@@ -8,12 +8,12 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definition"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionfeed"
-	"github.com/gpdl49/bonnyread/internal/store/ent/definitionset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definition"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionfeed"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/definitionset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 )
 
 // rewriteIndexers applies the activated set's replaces and legacylinks to the

@@ -14,13 +14,13 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/indexer"
-	entschedule "github.com/gpdl49/bonnyread/internal/store/ent/schedule"
-	"github.com/gpdl49/bonnyread/internal/store/ent/searchintent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/searchledger"
-	"github.com/gpdl49/bonnyread/internal/store/ent/tvsearch"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
+	entschedule "github.com/gpdl49/bonnyread/internal/platform/store/ent/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchintent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchledger"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 )
 
 func TestBacklogRulesAPI(t *testing.T) {

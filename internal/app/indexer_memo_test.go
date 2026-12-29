@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 )
 
 // TestIndexerQueryMemo checks ACQ-085: identical queries in flight run once,

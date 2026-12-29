@@ -11,9 +11,9 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/credential"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // Synthetic values only; none is a real key.

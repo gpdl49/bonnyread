@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/proberesult"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
 )
 
 // errNoProber reports that this node has no ffprobe.

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/store/ent/session"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/session"
 )
 
 func TestLogoutRevokesOnlyItsSession(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // Seeding rules (DLD-097, DLD-098, DLD-101): the first enabled rule by

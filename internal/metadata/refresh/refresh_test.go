@@ -10,12 +10,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/metadatarefresh"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mappingdataset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/metadatarefresh"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // stores runs a test on SQLite and on PostgreSQL.

@@ -14,12 +14,12 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/recyclebinsettings"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/recycleentry"
 	"github.com/gpdl49/bonnyread/internal/recycle"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/recyclebinsettings"
-	"github.com/gpdl49/bonnyread/internal/store/ent/recycleentry"
 )
 
 // globalRecycleBin is the RecycleBinSettings row that applies to roots

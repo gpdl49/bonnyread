@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/proberesult"
-	"github.com/gpdl49/bonnyread/internal/store/storetest"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/proberesult"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 // TestProbeCache checks the database probe cache (IMP-010–012): a file is

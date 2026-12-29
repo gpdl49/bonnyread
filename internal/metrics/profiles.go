@@ -6,9 +6,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdentity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpatch"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdpatch"
 )
 
 // Profile metrics (07-profiles PRF-109). Pulls are counted by the process

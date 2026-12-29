@@ -10,9 +10,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition/rssfeed"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/model"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 // rssIndexer adapts the generic RSS driver (03-acquisition §2.5, ACQ-021) to

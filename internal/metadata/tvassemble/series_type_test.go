@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
-	"github.com/gpdl49/bonnyread/internal/store/ent/title"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 )
 
 // dailyFixtures is an invented year-numbered TVDB series shaped like the v4

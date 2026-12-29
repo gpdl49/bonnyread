@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/platform/plugins"
-	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/pluginkv"
-	"github.com/gpdl49/bonnyread/internal/store/ent/predicate"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pluginkv"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 )
 
 // reservedPrefix keys are host state (the cookie jar) and are not charged to

@@ -19,9 +19,9 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/migrate"
-	entschedule "github.com/gpdl49/bonnyread/internal/store/ent/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/migrate"
+	entschedule "github.com/gpdl49/bonnyread/internal/platform/store/ent/schedule"
 )
 
 // TestRestructureSnapshot runs in its own process via scripts/snapshot-restructure.

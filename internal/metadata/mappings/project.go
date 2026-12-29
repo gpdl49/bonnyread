@@ -13,14 +13,14 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/store/ent"
-	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
-	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
-	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
-	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
-	"github.com/gpdl49/bonnyread/internal/store/ent/mappingdataset"
-	"github.com/gpdl49/bonnyread/internal/store/ent/scenemapping"
-	"github.com/gpdl49/bonnyread/internal/store/ent/seriesinfo"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/animeidmap"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/mappingdataset"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/scenemapping"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/seriesinfo"
 )
 
 // Layer precedence (MET-032): user mappings above the dataset, the dataset
