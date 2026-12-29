@@ -21,7 +21,7 @@ import (
 )
 
 // nativeIndexer adapts a native tracker driver (03-acquisition §2.3) to
-// indexerDriver. Requests go through the indexer's tracker HTTP client, so the
+// acquisition.IndexerDriver. Requests go through the indexer's tracker HTTP client, so the
 // shared egress proxy, solver and rate slot apply (ACQ-114).
 type nativeIndexer struct {
 	driver  *native.Driver
@@ -31,7 +31,7 @@ type nativeIndexer struct {
 	redact  func(string) string
 }
 
-var _ indexerDriver = (*nativeIndexer)(nil)
+var _ acquisition.IndexerDriver = (*nativeIndexer)(nil)
 
 func (app *App) nativeIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*nativeIndexer, error) {
 	driver, ok := drivers.Lookup(row.DefinitionID)

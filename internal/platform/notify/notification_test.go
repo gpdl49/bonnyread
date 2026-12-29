@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationdelivery"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/notificationtarget"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 )
@@ -33,7 +35,12 @@ func requireOK(t *testing.T, err error) {
 
 func openNotificationStore(t *testing.T, dir string, options Options) (*store.Store, *Service, func()) {
 	t.Helper()
-	db, err := store.Open(t.Context(), dir)
+	return openNotificationStoreConfigured(t, dir, options, store.DatabaseConfig{})
+}
+
+func openNotificationStoreConfigured(t *testing.T, dir string, options Options, database store.DatabaseConfig) (*store.Store, *Service, func()) {
+	t.Helper()
+	db, err := store.OpenConfigured(t.Context(), dir, database, store.BackupOptions{})
 	requireOK(t, err)
 	service := New(db, options)
 	workers := river.NewWorkers()
@@ -111,7 +118,11 @@ func TestNotificationWebhookRetryAndRestart(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	options := Options{Instance: contract.Instance{Name: "local", URL: "http://localhost"}}
-	db, _, stop := openNotificationStore(t, dir, options)
+	var database store.DatabaseConfig
+	if os.Getenv("BONNYREAD_TEST_POSTGRES_DSN") != "" {
+		database = store.PostgreSQL(storetest.PostgresDSN(t))
+	}
+	db, _, stop := openNotificationStoreConfigured(t, dir, options, database)
 	createWebhook(t, db, "fixture", receiver.URL, secret, "file.*", contract.FileImported)
 
 	// A rolled back publisher must leave neither an SSE event nor a route job.
@@ -161,7 +172,7 @@ func TestNotificationWebhookRetryAndRestart(t *testing.T) {
 
 	// Reopen the same database. Advance the target clock past the persisted
 	// backoff and make River's scheduled retry runnable without a one-minute sleep.
-	db, restarted, stop := openNotificationStore(t, dir, options)
+	db, restarted, stop := openNotificationStoreConfigured(t, dir, options, database)
 	restarted.now = func() time.Time { return time.Now().Add(61 * time.Second) }
 	_, err = db.Queue.JobRetry(ctx, jobID)
 	requireOK(t, err)
@@ -193,7 +204,7 @@ func TestNotificationWebhookRetryAndRestart(t *testing.T) {
 		t.Fatalf("unexpected envelope: %+v", envelope)
 	}
 
-	db, _, _ = openNotificationStore(t, dir, options)
+	db, _, _ = openNotificationStoreConfigured(t, dir, options, database)
 	route, err := db.Queue.Insert(ctx, args.Route, &river.InsertOpts{Queue: Queue})
 	requireOK(t, err)
 	replay, err := db.Queue.Insert(ctx, args, &river.InsertOpts{Queue: Queue})

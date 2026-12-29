@@ -40,9 +40,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
+	pluginservice "github.com/gpdl49/bonnyread/internal/platform/plugins/service"
 	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
@@ -159,7 +161,8 @@ type App struct {
 	integrity       *store.Integrity
 	housekeeping    *housekeeping.Service
 	notifications   *notify.Service
-	plugins         *pluginService
+	plugins         *pluginservice.Service
+	outbound        *settings.Service
 	// profileDefaults enables the first-boot profile database seed
 	// (Config.ProfileDatabaseDefaults).
 	profileDefaults bool
@@ -255,6 +258,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		return nil, err
 	}
 	app := &App{releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
+	app.outbound = settings.New(db, app.nodeID)
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()
 		defer app.rootMu.RUnlock()
@@ -349,7 +353,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return err
 	}
 	app.setupNotifications(config)
-	if err := app.setupPlugins(config); err != nil {
+	if app.plugins, err = pluginservice.New(app.store, app.stateDir, config.PluginsAllow, config.PluginMaxMemoryMiB, app.pluginOutbound, app.pluginParseRelease); err != nil {
 		return err
 	}
 	tasks := housekeeping.NewRegistry()
@@ -405,7 +409,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.store.Audience = func(_ string, kind string, payload json.RawMessage) *store.Audience {
 		return httpapi.ChangeAudience(isScanEvent, kind, payload)
 	}
-	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.pluginChanges)
+	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.plugins.OnChanges)
 	app.events = httpapi.NewStoreEventLog(app.store, app.tailer.Changed)
 	app.profileDefaults = config.ProfileDatabaseDefaults
 	return app.setupSchedules(ctx)
@@ -432,7 +436,7 @@ func (app *App) Start(ctx context.Context) error {
 	if app.observability != nil {
 		app.observability.health.Start(ctx)
 	}
-	app.startPlugins(ctx)
+	app.plugins.Start(ctx)
 	if app.isWorker() {
 		app.startScans(ctx)
 		app.startIRC(ctx)
@@ -451,7 +455,7 @@ func (app *App) Stop(ctx context.Context) error {
 	app.stopIRC()
 	app.scheduler.Stop(ctx, true)
 	defer app.node.Stop()
-	app.stopPlugins()
+	app.plugins.Stop()
 	if !app.isWorker() {
 		return nil
 	}
@@ -462,7 +466,7 @@ func (app *App) Close() error {
 	app.stopScans()
 	app.stopIRC()
 	app.scheduler.Stop(context.Background(), false)
-	app.closePlugins()
+	app.plugins.Close()
 	app.tailer.Stop()
 	app.node.Stop()
 	app.closeOutboundHTTP()

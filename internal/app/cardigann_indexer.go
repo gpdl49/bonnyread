@@ -16,19 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 )
 
-// indexerDriver is what search, RSS and grab need from an indexer
-// (03-acquisition §2). Newznab/Torznab and Cardigann implement it.
-type indexerDriver interface {
-	Capabilities(context.Context) (acquisition.Caps, error)
-	Query(context.Context, url.Values, int, int) (acquisition.Page, error)
-	FetchTorrent(context.Context, string) ([]byte, error)
-	FetchNZB(context.Context, string) ([]byte, error)
-	CloseIdleConnections()
-}
-
-var _ indexerDriver = (*acquisition.IndexerClient)(nil)
-
-// cardigannIndexer adapts the Cardigann engine client to indexerDriver.
+// cardigannIndexer adapts the Cardigann engine client to acquisition.IndexerDriver.
 type cardigannIndexer struct {
 	client  *engine.Client
 	http    *httpx.Client

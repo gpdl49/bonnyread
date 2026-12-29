@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 func TestNotificationEmailTargetsAndTemplates(t *testing.T) {
@@ -16,7 +19,9 @@ func TestNotificationEmailTargetsAndTemplates(t *testing.T) {
 		username = "synthetic-smtp-login"
 		password = "synthetic-smtp-secret-value"
 	)
-	h := openIdentityApp(t, nil)
+	h := openIdentityApp(t, func(config *Config) {
+		config.Database = notificationTestDatabase(t)
+	})
 	owner := cookieCredential(h.login())
 	secretFree := func(w *httptest.ResponseRecorder) {
 		t.Helper()
@@ -132,4 +137,14 @@ func TestNotificationEmailTargetsAndTemplates(t *testing.T) {
 	if w := h.send("DELETE", path, "", owner); w.Code != http.StatusPreconditionRequired {
 		t.Fatalf("delete without If-Match = %d", w.Code)
 	}
+}
+
+// notificationTestDatabase lets the existing CI lanes exercise the same API
+// fixtures on SQLite and on an isolated PostgreSQL schema.
+func notificationTestDatabase(t *testing.T) store.DatabaseConfig {
+	t.Helper()
+	if os.Getenv("BONNYREAD_TEST_POSTGRES_DSN") == "" {
+		return store.DatabaseConfig{}
+	}
+	return store.PostgreSQL(storetest.PostgresDSN(t))
 }

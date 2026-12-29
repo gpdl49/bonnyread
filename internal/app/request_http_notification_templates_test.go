@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
+	"github.com/gpdl49/bonnyread/internal/platform/store/storetest"
 )
 
 const (
@@ -21,7 +23,11 @@ const (
 )
 
 func TestStagedRequestNotificationTemplates(t *testing.T) {
-	s := newRequestServer(t, store.DatabaseConfig{})
+	var database store.DatabaseConfig
+	if os.Getenv("BONNYREAD_TEST_POSTGRES_DSN") != "" {
+		database = store.PostgreSQL(storetest.PostgresDSN(t))
+	}
+	s := newRequestServer(t, database)
 	owner := s.login("owner")
 	readOnly := s.apiKey(owner, `"notification:read"`)
 	template := `{"eventType":"` + contract.RequestFulfilmentFailed + `","subject":"Request {{data.requestId}}\r\n{{data.state}}","text":"{{subject.slot}}: {{data.reason}}","html":"<b>{{{data.reason}}}</b>"}`

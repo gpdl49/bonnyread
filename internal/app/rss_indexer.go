@@ -16,7 +16,7 @@ import (
 )
 
 // rssIndexer adapts the generic RSS driver (03-acquisition §2.5, ACQ-021) to
-// indexerDriver. Requests go through the indexer's tracker HTTP client, so
+// acquisition.IndexerDriver. Requests go through the indexer's tracker HTTP client, so
 // the egress proxy, solver and rate slot apply (ACQ-114).
 type rssIndexer struct {
 	client *rssfeed.Client
@@ -24,7 +24,7 @@ type rssIndexer struct {
 	solver *httpx.Solver
 }
 
-var _ indexerDriver = (*rssIndexer)(nil)
+var _ acquisition.IndexerDriver = (*rssIndexer)(nil)
 
 func newRSSIndexer(row *ent.Indexer, proxy *httpx.Proxy, solver *httpx.Solver, beforeReplay func(context.Context) error) (*rssIndexer, error) {
 	base, err := url.Parse(row.BaseURL)

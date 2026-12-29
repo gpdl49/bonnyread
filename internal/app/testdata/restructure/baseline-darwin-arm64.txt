@@ -276,6 +276,7 @@
 [internal/domain/acquisition]
   TestIndexerClassifiesErrorsWithoutCredentials
   TestIndexerProtocols
+  TestIndexerSolverReplayAndPersistedReuse
   TestReleaseLinkGroupsResolveAtGrabTimeOnly
   TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB
   TestTVEpisodeQueries
@@ -1440,7 +1441,6 @@
   TestScratchCleanupRemovesOnlyStaleImportScratch
 [internal/platform/httpx/settings]
   TestClearanceClaimSerializesHostAndRespectsSolverCapacity
-  TestIndexerSolverReplayAndPersistedReuse
   TestPostgresClearanceClaimAcrossNodes
 [internal/platform/httpx]
   TestHTTPConnectProxy

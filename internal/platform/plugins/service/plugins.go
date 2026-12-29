@@ -1,4 +1,4 @@
-package app
+package service
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
-	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/manager"
@@ -22,8 +21,9 @@ import (
 // it misses a plugin.changed event (PLT-152).
 const pluginResync = time.Minute
 
-// pluginService is the WASM plug-in host of this node (PLT-139 to PLT-152).
-type pluginService struct {
+// Service is the WASM plug-in host of this node (PLT-139 to PLT-152).
+type Service struct {
+	stateDir string
 	host     *plugins.Host
 	registry *registry.Registry
 	manager  *manager.Manager
@@ -31,19 +31,19 @@ type pluginService struct {
 	done     chan struct{}
 }
 
-func (app *App) setupPlugins(config Config) error {
-	policy, err := trust.ParsePolicy(config.PluginsAllow)
+func New(db *store.Store, stateDir, allow string, maxMemoryMiB uint32, outbound func(context.Context, manager.ConfigRef) (*httpx.Proxy, *httpx.Solver, error), parseRelease func(string, string) (any, error)) (*Service, error) {
+	policy, err := trust.ParsePolicy(allow)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if config.PluginMaxMemoryMiB > 256 {
-		return errors.New("plug-in memory cap must be at most 256 MiB")
+	if maxMemoryMiB > 256 {
+		return nil, errors.New("plug-in memory cap must be at most 256 MiB")
 	}
-	host, err := plugins.NewHost(app.stateDir)
+	host, err := plugins.NewHost(stateDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	reg := &registry.Registry{Store: app.store, Policy: policy}
+	reg := &registry.Registry{Store: db, Policy: policy}
 	reg.Validate = func(ctx context.Context, wasm []byte, _ bundle.Manifest) error {
 		p, err := host.Load(ctx, wasm, plugins.Config{})
 		if err != nil {
@@ -51,63 +51,46 @@ func (app *App) setupPlugins(config Config) error {
 		}
 		return p.Close(context.WithoutCancel(ctx))
 	}
-	app.plugins = &pluginService{
+	return &Service{
+		stateDir: stateDir,
 		host:     host,
 		registry: reg,
 		manager: &manager.Manager{
-			Host: host, Registry: reg, MaxMemoryMiB: config.PluginMaxMemoryMiB,
-			Services: manager.Services{Cache: plugins.NewNodeCache(0), Outbound: app.pluginOutbound, ParseRelease: app.pluginParseRelease},
+			Host: host, Registry: reg, MaxMemoryMiB: maxMemoryMiB,
+			Services: manager.Services{Cache: plugins.NewNodeCache(0), Outbound: outbound, ParseRelease: parseRelease},
 			// Plug-in rate keys are named plugin:<owner>:<id> and used only
 			// here, so this limiter's in-memory state is not shared.
-			RateLimiter: ratelimit.New(app.store.State.DB),
+			RateLimiter: ratelimit.New(db.State.DB),
 		},
-	}
-	return nil
+	}, nil
 }
 
-func (app *App) pluginHealthChecks() []health.Check {
-	if app.plugins == nil {
+func (p *Service) HealthChecks() []health.Check {
+	if p == nil {
 		return nil
 	}
 	return []health.Check{
-		manager.CacheCheck{StateDir: app.stateDir},
-		manager.DisabledCheck{Registry: app.plugins.registry},
+		manager.CacheCheck{StateDir: p.stateDir},
+		manager.DisabledCheck{Registry: p.registry},
 	}
 }
 
-// pluginOutbound resolves a plug-in configuration's egress (the default
-// egress unless the area selected one) and challenge solver (PLT-121,
-// PLT-123), as for indexers.
-func (app *App) pluginOutbound(ctx context.Context, cfg manager.ConfigRef) (*httpx.Proxy, *httpx.Solver, error) {
-	proxy, egress, err := settings.Proxy(ctx, app.store.Catalog, cfg.ProxyID)
-	if err != nil || cfg.SolverID == nil {
-		return proxy, nil, err
-	}
-	row, err := app.store.Catalog.Solver.Get(ctx, *cfg.SolverID)
-	if err != nil {
-		return nil, nil, err
-	}
-	solver, err := httpx.NewSolver(settings.Solver(row), proxy, egress, settings.ClearanceStore{DB: app.store.State.DB, Node: app.nodeID})
-	return proxy, solver, err
-}
-
-// pluginChanges wakes the plug-in watcher when the change-log tailer reads
+// OnChanges wakes the plug-in watcher when the change-log tailer reads
 // plugin.changed from any node (PLT-152).
-func (app *App) pluginChanges(rows []store.ChangeRow) {
-	if app.plugins == nil {
+func (p *Service) OnChanges(rows []store.ChangeRow) {
+	if p == nil {
 		return
 	}
 	for _, row := range rows {
 		if row.Topic == registry.EventTopic && row.Type == registry.EventChanged {
-			app.plugins.manager.Notify()
+			p.manager.Notify()
 			return
 		}
 	}
 }
 
-// startPlugins follows plugin.changed from every node until stopPlugins.
-func (app *App) startPlugins(ctx context.Context) {
-	p := app.plugins
+// Start follows plugin.changed from every node until Stop.
+func (p *Service) Start(ctx context.Context) {
 	if p == nil || p.stop != nil {
 		return
 	}
@@ -121,38 +104,18 @@ func (app *App) startPlugins(ctx context.Context) {
 	}()
 }
 
-func (app *App) stopPlugins() {
-	if p := app.plugins; p != nil && p.stop != nil {
+func (p *Service) Stop() {
+	if p != nil && p.stop != nil {
 		p.stop()
 		<-p.done
 		p.stop = nil
 	}
 }
 
-func (app *App) closePlugins() {
-	if p := app.plugins; p != nil {
-		app.stopPlugins()
+func (p *Service) Close() {
+	if p != nil {
+		p.Stop()
 		p.manager.Close()
 		_ = p.host.Close(context.Background())
-	}
-}
-
-// pluginParseRelease implements the parse_release wire selection.
-func (app *App) pluginParseRelease(kind, title string) (any, error) {
-	switch kind {
-	case "tv", "":
-		release, err := app.releaseParser.ParseTV(title)
-		if err != nil {
-			return nil, err
-		}
-		return release, nil
-	case "movie":
-		release, err := app.releaseParser.ParseMovie(title)
-		if err != nil {
-			return nil, err
-		}
-		return release, nil
-	default:
-		return nil, errors.New("kind must be tv or movie")
 	}
 }

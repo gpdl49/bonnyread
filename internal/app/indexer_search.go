@@ -277,7 +277,7 @@ func (app *App) searchIndexer(ctx context.Context, row *ent.Indexer, criteria ac
 	return result
 }
 
-func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client indexerDriver, purpose string,
+func (app *App) indexerPages(ctx context.Context, row *ent.Indexer, client acquisition.IndexerDriver, purpose string,
 	caps acquisition.Caps, query url.Values, categories []int, stop func(acquisition.Release) bool) ([]acquisition.Release, bool, error) {
 	var releases []acquisition.Release
 	seen := map[string]bool{}
