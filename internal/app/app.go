@@ -186,7 +186,7 @@ type App struct {
 	tvAssembler        *tvassemble.Assembler
 	metadataValidators map[projectkeys.Source]metadataValidator
 	tailer             *store.ChangeTailer
-	events             *httpapi.EventLog
+	events             *httpapi.StoreEventLog
 	node               *node.Service
 
 	draining atomic.Bool
@@ -396,7 +396,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 		return httpapi.ChangeAudience(isScanEvent, kind, payload)
 	}
 	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.pluginChanges)
-	app.events = httpapi.NewEventLog(app.store, app.tailer.Changed)
+	app.events = httpapi.NewStoreEventLog(app.store, app.tailer.Changed)
 	app.profileDefaults = config.ProfileDatabaseDefaults
 	return app.scheduler.EnsureStartup(ctx, app.systemSchedules(), reg.ReconcileBootSchedules, reg.ReconcileSchedules)
 }

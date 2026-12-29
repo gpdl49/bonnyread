@@ -44,20 +44,22 @@ func ChangeAudience(isScanEvent func(string) bool, kind string, payload json.Raw
 	return nil
 }
 
-// EventLog adapts the store's durable and ephemeral changes for event streams.
-type EventLog struct {
+var _ EventLog = (*StoreEventLog)(nil)
+
+// StoreEventLog adapts the store's durable and ephemeral changes for event streams.
+type StoreEventLog struct {
 	store   *store.Store
 	changed func() <-chan struct{}
 }
 
-func NewEventLog(db *store.Store, changed func() <-chan struct{}) *EventLog {
-	return &EventLog{store: db, changed: changed}
+func NewStoreEventLog(db *store.Store, changed func() <-chan struct{}) *StoreEventLog {
+	return &StoreEventLog{store: db, changed: changed}
 }
 
-func (log *EventLog) EventsChanged() <-chan struct{} { return log.changed() }
+func (log *StoreEventLog) EventsChanged() <-chan struct{} { return log.changed() }
 
 // EventStart returns a stream's starting cursor (PLT-068, PLT-070).
-func (log *EventLog) EventStart(ctx context.Context, lastEventID string) (string, bool, error) {
+func (log *StoreEventLog) EventStart(ctx context.Context, lastEventID string) (string, bool, error) {
 	oldest, newest, err := store.ChangeLogBounds(ctx, log.store.State.DB)
 	if err != nil {
 		return "", false, err
@@ -79,7 +81,7 @@ func (log *EventLog) EventStart(ctx context.Context, lastEventID string) (string
 }
 
 // EventsAfterCursor returns deliverable changes after the cursor.
-func (log *EventLog) EventsAfterCursor(ctx context.Context, after string, limit int) ([]Event, error) {
+func (log *StoreEventLog) EventsAfterCursor(ctx context.Context, after string, limit int) ([]Event, error) {
 	cursor, err := store.ParseChangeCursor(after)
 	if err != nil {
 		return nil, err
@@ -101,7 +103,7 @@ func (log *EventLog) EventsAfterCursor(ctx context.Context, after string, limit 
 
 // SubscribeEphemeral streams this node's ephemeral changes to an SSE stream
 // (PLT-071). A resync notice carries only its topic.
-func (log *EventLog) SubscribeEphemeral() (<-chan Event, func()) {
+func (log *StoreEventLog) SubscribeEphemeral() (<-chan Event, func()) {
 	changes, stop := log.store.SubscribeEphemeral(64)
 	out := make(chan Event, 64)
 	done := make(chan struct{})
@@ -138,7 +140,7 @@ func (log *EventLog) SubscribeEphemeral() (<-chan Event, func()) {
 	}
 }
 
-func (log *EventLog) EventsAfter(ctx context.Context, after int64, limit int) ([]Event, error) {
+func (log *StoreEventLog) EventsAfter(ctx context.Context, after int64, limit int) ([]Event, error) {
 	values, err := log.store.ReadEvents(ctx, after, limit)
 	if err != nil {
 		return nil, err
@@ -150,7 +152,7 @@ func (log *EventLog) EventsAfter(ctx context.Context, after int64, limit int) ([
 	return events, nil
 }
 
-func (log *EventLog) EventBounds(ctx context.Context) (int64, int64, error) {
+func (log *StoreEventLog) EventBounds(ctx context.Context) (int64, int64, error) {
 	return log.store.EventBounds(ctx)
 }
 
