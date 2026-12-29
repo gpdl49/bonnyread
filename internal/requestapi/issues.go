@@ -3,13 +3,12 @@ package requestapi
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
 
 // issues adapts the issue operations.
-type issues struct{ core *app.App }
+type issues struct{ core IssuesBackend }
 
 func (api issues) CreateIssue(ctx context.Context, req gen.CreateIssueRequestObject) (gen.CreateIssueResponseObject, error) {
 	issue, err := api.core.CreateIssue(ctx, req.Params, *req.Body)

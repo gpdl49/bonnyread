@@ -11,21 +11,23 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 )
 
-// Served stands in for the operations that httpapi implements itself. A type
-// that implements the other operations of the contract (internal/requestapi)
-// embeds it to satisfy gen.StrictServerInterface; its methods are never called.
-type Served struct{ gen.StrictServerInterface }
+// LiveOperations exposes the methods implemented by the first-live API for
+// embedding in a server that also implements the remaining operations.
+type LiveOperations struct{ *server }
 
-// NewWithOperations is New with the operations of the contract that httpapi
-// does not implement itself: ops serves them, with the same validation,
-// credentials, origin check, authorization, metrics and problem documents as
-// the rest. cmd/bonnyread serves the request operations this way
-// (internal/requestapi).
-func NewWithOperations(backend Backend, publicOrigin string, ops gen.StrictServerInterface) (http.Handler, error) {
-	if ops == nil {
+// NewWithOperations serves the full contract. compose combines the first-live
+// handlers with the remaining operations before the routes are bound.
+func NewWithOperations(backend Backend, publicOrigin string, notifications NotificationBackend, compose func(LiveOperations) gen.StrictServerInterface) (http.Handler, error) {
+	if compose == nil {
 		return nil, errors.New("httpapi: operations are required")
 	}
+	ops := &operationOverrides{compose: compose, notifications: notifications}
 	return newHandler(backend, publicOrigin, 500*time.Millisecond, 15*time.Second, ops)
+}
+
+type operationOverrides struct {
+	compose       func(LiveOperations) gen.StrictServerInterface
+	notifications NotificationBackend
 }
 
 // ServesOperation reports whether httpapi implements the operation with the
@@ -40,14 +42,14 @@ func servesOperationID(id string) bool {
 	return id != "" && ServesOperation(strings.ToUpper(id[:1])+id[1:])
 }
 
-// operations is every operation: the server's own and, one level deeper, the
-// others, so that the server's methods take precedence.
-type operations struct {
+// firstLiveOperations satisfies the bindings for the subset served by New.
+// The mux does not register routes for the embedded interface's methods.
+type firstLiveOperations struct {
 	*server
-	others
+	unregisteredOperations
 }
 
-type others struct{ gen.StrictServerInterface }
+type unregisteredOperations struct{ gen.StrictServerInterface }
 
 // WriteError writes err as a problem document. Bindings use it for errors that
 // also carry headers.
@@ -56,4 +58,4 @@ func WriteError(w http.ResponseWriter, ctx context.Context, err error) { writeEr
 // MountPath is the public path prefix of a request, for Location headers.
 func MountPath(ctx context.Context) string { return mountPath(ctx) }
 
-var _ gen.StrictServerInterface = operations{}
+var _ gen.StrictServerInterface = firstLiveOperations{}

@@ -1,4 +1,4 @@
-package requestapi_test
+package app_test
 
 import (
 	"bytes"
@@ -116,7 +116,7 @@ func newRequestServer(t *testing.T, database store.DatabaseConfig, configure ...
 	s.core, err = app.Open(ctx, config)
 	s.must(err)
 	t.Cleanup(func() { _ = s.core.Close() })
-	api, err := requestapi.New(s.core, "http://"+address)
+	api, err := requestapi.New(s.core, "http://"+address, s.core.RequestAPI(), s.core, s.core, s.core, s.core, s.core)
 	s.must(err)
 	s.http.Config.Handler = mounted(api)
 	s.http.Start()
