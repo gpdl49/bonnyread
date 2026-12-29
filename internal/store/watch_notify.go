@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 )
 
 const (

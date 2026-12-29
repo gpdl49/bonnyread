@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/gpdl49/bonnyread/internal/localpeer"
+	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
 )
 
 type LocalDevice struct {

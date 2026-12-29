@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/gpdl49/bonnyread/internal/projectkeys"
+	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 )
 
 func main() {

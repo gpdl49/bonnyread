@@ -6,14 +6,14 @@ import (
 	"strconv"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/lan"
+	"github.com/gpdl49/bonnyread/internal/platform/lan"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
-// LANController is the main listener (internal/lan.Manager).
+// LANController is the main listener (internal/platform/lan.Manager).
 type LANController interface {
 	Status() lan.Status
 	SetLAN(enabled bool) (lan.Status, error)

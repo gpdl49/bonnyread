@@ -17,10 +17,10 @@ import (
 	"gopkg.in/yaml.v3"
 	_ "modernc.org/sqlite"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 // Pins of scripts/dictionarry-manifest.json. The test refuses data fetched

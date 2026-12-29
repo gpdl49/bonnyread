@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gpdl49/bonnyread/internal/lan"
+	"github.com/gpdl49/bonnyread/internal/platform/lan"
 )
 
 // runFirewallCommand is the elevated helper of DEP-003: the desktop app runs

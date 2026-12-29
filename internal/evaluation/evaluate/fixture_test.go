@@ -8,7 +8,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
-	"github.com/gpdl49/bonnyread/internal/fixture"
+	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 

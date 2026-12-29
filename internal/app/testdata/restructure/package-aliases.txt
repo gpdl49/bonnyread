@@ -22,7 +22,6 @@ internal/backlog internal/domain/acquisition/backlog
 internal/backup internal/platform/backup
 internal/claim internal/platform/claim
 internal/credentials internal/platform/credentials
-internal/dotnetregex internal/platform/dotnetregex
 internal/downloads/blackhole internal/domain/downloads/blackhole
 internal/downloads/client internal/domain/downloads/client
 internal/downloads/deluge internal/domain/downloads/deluge
@@ -51,11 +50,8 @@ internal/evaluation/quality internal/domain/evaluation/quality
 internal/evaluation/rank internal/domain/evaluation/rank
 internal/evaluation/simulate internal/domain/evaluation/simulate
 internal/fileclass internal/domain/importing/fileclass
-internal/fixture internal/platform/fixture
 internal/health internal/platform/health
 internal/housekeeping internal/platform/housekeeping
-internal/httpx internal/platform/httpx
-internal/httpx/settings internal/platform/httpx/settings
 internal/identity/breached internal/domain/identity/breached
 internal/identity/breached/gen internal/domain/identity/breached/gen
 internal/identity/mediaserver internal/domain/identity/mediaserver
@@ -64,12 +60,10 @@ internal/identity/oidc internal/domain/identity/oidc
 internal/identity/oidc/oidctest internal/domain/identity/oidc/oidctest
 internal/importpipeline internal/domain/importing/pipeline
 internal/jobkey internal/platform/jobkey
-internal/lan internal/platform/lan
 internal/lease internal/platform/lease
 internal/library internal/domain/library
 internal/libraryadoption internal/domain/library/adoption
 internal/libraryscan internal/domain/library/scan
-internal/localpeer internal/platform/localpeer
 internal/metadata internal/domain/metadata
 internal/metadata/cooldown internal/domain/metadata/cooldown
 internal/metadata/mappings internal/domain/metadata/mappings
@@ -81,8 +75,6 @@ internal/metadata/tvresolve internal/domain/metadata/tvresolve
 internal/metadata/xem internal/domain/metadata/xem
 internal/metadatawriter internal/domain/importing/metadatawriter
 internal/metrics internal/platform/metrics
-internal/metrics/series internal/platform/metrics/series
-internal/metrics/series/seriestest internal/platform/metrics/series/seriestest
 internal/naming internal/domain/naming
 internal/node internal/platform/node
 internal/notify internal/platform/notify
@@ -103,7 +95,6 @@ internal/plugins/trust internal/platform/plugins/trust
 internal/profiles/merge internal/domain/profiles/merge
 internal/profiles/pcdcodec internal/domain/profiles/pcdcodec
 internal/profiles/validate internal/domain/profiles/validate
-internal/projectkeys internal/platform/projectkeys
 internal/ratelimit internal/platform/ratelimit
 internal/recycle internal/domain/importing/recycle
 internal/releaseparser internal/domain/releaseparser
@@ -112,9 +103,7 @@ internal/releaseparser/movie internal/domain/releaseparser/arr/movie
 internal/releaseparser/tv internal/domain/releaseparser/arr/tv
 internal/request internal/domain/request
 internal/schedule internal/platform/schedule
-internal/service internal/platform/service
 internal/settingspreview internal/domain/settingspreview
-internal/storage internal/platform/storage
 internal/store internal/platform/store
 internal/store/ent internal/platform/store/ent
 internal/store/ent/alttitle internal/platform/store/ent/alttitle
@@ -267,7 +256,6 @@ internal/store/ent/watchernode internal/platform/store/ent/watchernode
 internal/store/migrationgen internal/platform/store/migrationgen
 internal/store/model internal/platform/store/model
 internal/store/storetest internal/platform/store/storetest
-internal/telemetry internal/platform/telemetry
 internal/tvimportplan internal/kinds/tv/importplan
 internal/wanted internal/domain/library/wanted
 scripts/migration-lint cmd/migration-lint

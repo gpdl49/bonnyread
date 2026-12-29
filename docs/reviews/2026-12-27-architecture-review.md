@@ -55,7 +55,7 @@ RSS and IRC are evaluated for movies only. Automatic TV grabs accept Newznab res
 
 **Proxy support.** This is largely built: HTTP and SOCKS5 proxies, a default proxy, a proxy per indexer and per IRC network, and FlareSolverr-compatible solvers, with settings pages. What remains is to test search, download and solver traffic through a real proxy, and to confirm that nothing bypasses it.
 
-- **Evidence:** *Code*: `internal/app/tv_autograb.go:371`, `internal/app/indexer_jobs.go:128`, `internal/app/backlog_scheduler.go:391`, `web/src/lib/indexers/Indexers.svelte:316`, `/api/v1/settings/proxies` in `api/openapi.yaml`, `internal/httpx/dialer.go`. [OPN-216](../spec/15-open-items.md).
+- **Evidence:** *Code*: `internal/app/tv_autograb.go:371`, `internal/app/indexer_jobs.go:128`, `internal/app/backlog_scheduler.go:391`, `web/src/lib/indexers/Indexers.svelte:316`, `/api/v1/settings/proxies` in `api/openapi.yaml`, `internal/platform/httpx/dialer.go`. [OPN-216](../spec/15-open-items.md).
 
 ### A2. TV files are never upgraded
 
@@ -293,7 +293,7 @@ Safeguards:
 - PostgreSQL backups are the operator's job in the current design. The deployment guide has to show how to do this.
 - The desktop app was designed around SQLite. That is decided when desktop work resumes.
 
-- **Evidence:** *Code*: `internal/storage/sqlite.go:60`, `charts/bonnyread/values.yaml`.
+- **Evidence:** *Code*: `internal/platform/storage/sqlite.go:60`, `charts/bonnyread/values.yaml`.
 
 ### D-4. Configuration through environment variables only
 

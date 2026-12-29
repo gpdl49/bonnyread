@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 )
 
 const eventBatch = 100

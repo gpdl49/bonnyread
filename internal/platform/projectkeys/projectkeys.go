@@ -10,7 +10,7 @@ package projectkeys
 
 // Build-time values. Set only by the linker, for example
 //
-//	-X github.com/gpdl49/bonnyread/internal/projectkeys.tvdb=…
+//	-X github.com/gpdl49/bonnyread/internal/platform/projectkeys.tvdb=…
 //
 // Keep them unexported so no other package can read or overwrite them.
 var (

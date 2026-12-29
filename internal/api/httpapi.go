@@ -20,7 +20,7 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/gpdl49/bonnyread/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/telemetry"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
 const maxBody = 16 << 10

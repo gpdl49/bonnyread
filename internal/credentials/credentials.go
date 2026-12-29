@@ -3,7 +3,7 @@
 // (MET-016), in the catalog's credential table.
 //
 // Resolution per source is: the user credential, then the project key
-// compiled into internal/projectkeys, then none. Secrets never appear in
+// compiled into internal/platform/projectkeys, then none. Secrets never appear in
 // errors, logs or formatted values from this package; every value it hands
 // out is also added to the process redaction set (metrics.Secrets).
 package credentials
@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/metrics"
-	"github.com/gpdl49/bonnyread/internal/projectkeys"
+	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/credential"
 )

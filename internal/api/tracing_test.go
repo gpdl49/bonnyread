@@ -12,7 +12,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/gpdl49/bonnyread/internal/telemetry"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
 func TestServerTrace(t *testing.T) {

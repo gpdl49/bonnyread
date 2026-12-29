@@ -857,16 +857,6 @@
   TestResolvedValuesAreRedacted
   TestTVDBClientFollowsCredentialChanges
   TestValuesNeverFormat
-[internal/dotnetregex]
-  FuzzPrefilter
-  TestCacheIsContentAddressedAndBounded
-  TestCompileErrorOmitsPattern
-  TestDotNetSemantics
-  TestMandatoryLiteral
-  TestMatchGroups
-  TestMatchTimeout
-  TestNormalizeUnicodeBlocks
-  TestPrefilterPosixBracketInClass
 [internal/downloads/blackhole]
   TestManagedAbsenceClearsSettleAcrossClockRollback
   TestManagedPinsOpenRootsAcrossPathReplacement
@@ -1125,9 +1115,6 @@
   TestRunRanksAndCompares
 [internal/fileclass]
   TestOf
-[internal/fixture]
-  TestNNTPFixtureDeliversSyntheticMovie
-  TestNewznabFixture
 [internal/health]
   TestBackupCheck
   TestClockSkewCheck
@@ -1156,21 +1143,6 @@
   TestResolvedHealthHousekeeper
   TestScratchCleanupRemovesOnlyStaleImportScratch
   TestTMDbTermsSweep
-[internal/httpx/settings]
-  TestClearanceClaimSerializesHostAndRespectsSolverCapacity
-  TestIndexerSolverReplayAndPersistedReuse
-  TestPostgresClearanceClaimAcrossNodes
-[internal/httpx]
-  TestHTTPConnectProxy
-  TestIsChallengeKeepsBody
-  TestOutboundTracing
-  TestRedirectPolicy
-  TestResponseSizeLimitAfterDecompression
-  TestRetryReservesEveryAttemptAndLeavesPOSTAlone
-  TestSOCKS5Proxy
-  TestSafeDiagnosticsAndOutboundMetrics
-  TestTLSVerificationAndPin
-  TestUntrustedLoopbackAndRequestTimeout
 [internal/identity/breached/gen]
 [internal/identity/breached]
   TestBundledHitAndMiss
@@ -1206,14 +1178,6 @@
   TestRing
   TestRootKeyLimit
   TestTitleKeySerializes
-[internal/lan]
-  TestAdvertiseIsBrowsable
-  TestFileCertificateReloads
-  TestGuardRejectsRebindingHosts
-  TestManagerKeepsLoopbackWhenWildcardBusy
-  TestManagerRefusesWhenNotToggleable
-  TestManagerSwitchesLANAccess
-  TestSelfSignedCertificateIsStable
 [internal/lease]
   TestLeaseHeldMetric
   TestLeaseHoldStopsWithoutRenewal
@@ -1265,14 +1229,6 @@
   TestWatcherDebouncesBurstIntoOneTargetedScan
   TestWatcherIgnoresImportWrites
   TestWatcherMaxDelayAndSuppression
-[internal/localpeer]
-  TestDarwinInstallationNamespace
-  TestDarwinRefusesPrincipalGrantsBeforeTouchingFilesystem
-  TestDarwinRejectsMalformedKernelCredentials
-  TestEndpointCarriesKernelPeerIntoRequests
-  TestKernelPeerAndSocketPermissions
-  TestListenRefusesUnsafeEndpointDirectories
-  TestPeerIdentificationFailsClosed
 [internal/metadata/cooldown]
   TestGateHonoursLane
   TestGateSharesCooldown
@@ -1369,8 +1325,6 @@
   TestNoDescriptionsRatingsOrImages
   TestNoFolderSidecarWithoutOwnFolder
   TestWrite
-[internal/metrics/series/seriestest]
-[internal/metrics/series]
 [internal/metrics]
   TestCardigannTimeoutMetric
   TestClusterAreaGauges
@@ -1515,10 +1469,84 @@
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+[internal/platform/dotnetregex]
+  FuzzPrefilter
+  TestCacheIsContentAddressedAndBounded
+  TestCompileErrorOmitsPattern
+  TestDotNetSemantics
+  TestMandatoryLiteral
+  TestMatchGroups
+  TestMatchTimeout
+  TestNormalizeUnicodeBlocks
+  TestPrefilterPosixBracketInClass
+[internal/platform/fixture]
+  TestNNTPFixtureDeliversSyntheticMovie
+  TestNewznabFixture
+[internal/platform/httpx/settings]
+  TestClearanceClaimSerializesHostAndRespectsSolverCapacity
+  TestIndexerSolverReplayAndPersistedReuse
+  TestPostgresClearanceClaimAcrossNodes
+[internal/platform/httpx]
+  TestHTTPConnectProxy
+  TestIsChallengeKeepsBody
+  TestOutboundTracing
+  TestRedirectPolicy
+  TestResponseSizeLimitAfterDecompression
+  TestRetryReservesEveryAttemptAndLeavesPOSTAlone
+  TestSOCKS5Proxy
+  TestSafeDiagnosticsAndOutboundMetrics
+  TestTLSVerificationAndPin
+  TestUntrustedLoopbackAndRequestTimeout
+[internal/platform/lan]
+  TestAdvertiseIsBrowsable
+  TestFileCertificateReloads
+  TestGuardRejectsRebindingHosts
+  TestManagerKeepsLoopbackWhenWildcardBusy
+  TestManagerRefusesWhenNotToggleable
+  TestManagerSwitchesLANAccess
+  TestSelfSignedCertificateIsStable
+[internal/platform/localpeer]
+  TestDarwinInstallationNamespace
+  TestDarwinRefusesPrincipalGrantsBeforeTouchingFilesystem
+  TestDarwinRejectsMalformedKernelCredentials
+  TestEndpointCarriesKernelPeerIntoRequests
+  TestKernelPeerAndSocketPermissions
+  TestListenRefusesUnsafeEndpointDirectories
+  TestPeerIdentificationFailsClosed
+[internal/platform/metrics/series/seriestest]
+[internal/platform/metrics/series]
+[internal/platform/projectkeys]
+  TestBuildLdflagsInjectsKeys
+  TestBuildLdflagsRequiresBothReleaseKeys
+  TestDefaultBuildHasNoProjectKeys
+  TestKeyReadsTheLinkerValue
+  TestOnlyTheResolverReadsKeys
 [internal/platform/registry]
   TestRegistrarBindsFrozenDefinitions
   TestRegistrarRejectsInvalidRegistration
   TestRegistrarRejectsLateRegistration
+[internal/platform/service]
+  TestControlConfig
+  TestLaunchAgentLogs
+  TestLaunchDaemonLogs
+  TestNewPlanDefaults
+  TestNewPlanOptions
+  TestNewPlanRejects
+  TestSystemdUnitHardening
+  TestWindowsGrantPairing
+[internal/platform/storage]
+  TestBackupPublishesDurablyWithoutReplacing
+  TestPublishAndSyncDir
+  TestSQLiteConformanceWriterLockAndBusy
+  TestSQLiteWriterLockAndRestore
+[internal/platform/telemetry]
+  TestConfigureOTLP
+  TestDatabaseTraces
+  TestRiverAbandonedHook
+  TestRiverJobMetrics
+  TestRiverTrace
+  TestStatementShape
+  TestTracingOffByDefault
 [internal/plugins/approval]
   TestApprovalEvidence
   TestApprovalExpansions
@@ -1633,12 +1661,6 @@
   TestRegexBoundsAndCompile
   TestUnknownPathIsAProblem
   TestValidAggregates
-[internal/projectkeys]
-  TestBuildLdflagsInjectsKeys
-  TestBuildLdflagsRequiresBothReleaseKeys
-  TestDefaultBuildHasNoProjectKeys
-  TestKeyReadsTheLinkerValue
-  TestOnlyTheResolverReadsKeys
 [internal/ratelimit]
   TestRateLimitAdmission
   TestRateLimitAvailableAndUnlanedQuota
@@ -1761,15 +1783,6 @@
   TestPlatformSchedulerLoop
   TestPlatformSchedulerSystemSchedules
   TestSpecAndJitter
-[internal/service]
-  TestControlConfig
-  TestLaunchAgentLogs
-  TestLaunchDaemonLogs
-  TestNewPlanDefaults
-  TestNewPlanOptions
-  TestNewPlanRejects
-  TestSystemdUnitHardening
-  TestWindowsGrantPairing
 [internal/settingspreview]
   TestCanceledContext
   TestDeadlineKeepsCompletedFields
@@ -1791,11 +1804,6 @@
   TestUnknownSource
   TestUnreachableOrigin
   TestUnsupportedFieldsCarryNoValueOrTarget
-[internal/storage]
-  TestBackupPublishesDurablyWithoutReplacing
-  TestPublishAndSyncDir
-  TestSQLiteConformanceWriterLockAndBusy
-  TestSQLiteWriterLockAndRestore
 [internal/store/ent/alttitle]
 [internal/store/ent/animeidmap]
 [internal/store/ent/apikey]
@@ -2138,14 +2146,6 @@
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
   TestXEMRejectsMappingAcrossSceneUpdate
-[internal/telemetry]
-  TestConfigureOTLP
-  TestDatabaseTraces
-  TestRiverAbandonedHook
-  TestRiverJobMetrics
-  TestRiverTrace
-  TestStatementShape
-  TestTracingOffByDefault
 [internal/tvimportplan]
   TestBuildDestinationConflicts
   TestBuildDestinationUnicodeAlias

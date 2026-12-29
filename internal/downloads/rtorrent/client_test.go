@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 // Synthetic wire fixtures for rakshasa/rtorrent v0.9.8:

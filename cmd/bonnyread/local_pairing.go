@@ -9,8 +9,8 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/localpeer"
-	"github.com/gpdl49/bonnyread/internal/service"
+	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
+	"github.com/gpdl49/bonnyread/internal/platform/service"
 )
 
 func localPairingConfig() (string, []string, error) {

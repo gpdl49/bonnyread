@@ -46,8 +46,8 @@ func TestKeyReadsTheLinkerValue(t *testing.T) {
 // in practice: any other package must go through internal/credentials so
 // user overrides apply (MET-085) and keys stay in one place.
 func TestOnlyTheResolverReadsKeys(t *testing.T) {
-	root := filepath.Join("..", "..")
-	allowed := map[string]bool{filepath.Join("internal", "credentials"): true, filepath.Join("internal", "projectkeys"): true}
+	root := filepath.Join("..", "..", "..")
+	allowed := map[string]bool{filepath.Join("internal", "credentials"): true, filepath.Join("internal", "platform", "projectkeys"): true}
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -69,7 +69,7 @@ func TestOnlyTheResolverReadsKeys(t *testing.T) {
 		}
 		name := ""
 		for _, spec := range file.Imports {
-			if strings.Trim(spec.Path.Value, `"`) == "github.com/gpdl49/bonnyread/internal/projectkeys" {
+			if strings.Trim(spec.Path.Value, `"`) == "github.com/gpdl49/bonnyread/internal/platform/projectkeys" {
 				name = "projectkeys"
 				if spec.Name != nil {
 					name = spec.Name.Name
@@ -100,7 +100,7 @@ func TestBuildLdflagsInjectsKeys(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a binary")
 	}
-	root, err := filepath.Abs(filepath.Join("..", ".."))
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestBuildLdflagsInjectsKeys(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			binary := filepath.Join(t.TempDir(), "probe")
-			build := exec.Command("go", "build", "-ldflags", flags(tc.env...), "-o", binary, "./internal/projectkeys/testdata/probe")
+			build := exec.Command("go", "build", "-ldflags", flags(tc.env...), "-o", binary, "./internal/platform/projectkeys/testdata/probe")
 			build.Dir = root
 			build.Env = withoutKeys(os.Environ())
 			if output, err := build.CombinedOutput(); err != nil {
@@ -165,7 +165,7 @@ func TestBuildLdflagsRequiresBothReleaseKeys(t *testing.T) {
 		{missing: "BONNYREAD_TMDB_API_KEY", present: "BONNYREAD_TVDB_API_KEY"},
 	} {
 		t.Run(tc.missing, func(t *testing.T) {
-			command := exec.Command("sh", "../../scripts/build-ldflags")
+			command := exec.Command("sh", "../../../scripts/build-ldflags")
 			command.Env = append(withoutKeys(os.Environ()), "BONNYREAD_REQUIRE_PROJECT_KEYS=1", tc.present+"=synthetic-key", tc.missing+"=")
 			output, err := command.CombinedOutput()
 			want := "build-ldflags: " + tc.missing + " is required for a release build\n"

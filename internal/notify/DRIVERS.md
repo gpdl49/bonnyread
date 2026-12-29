@@ -7,7 +7,7 @@ All of them:
 
 - render the event with the target's template (the default, or a per-event override; PLT-154) except Kavita, which
   sends no message;
-- go through `internal/httpx` with the notification policy (10 s timeout, optional outbound proxy) and never store or
+- go through `internal/platform/httpx` with the notification policy (10 s timeout, optional outbound proxy) and never store or
   log response bodies;
 - treat a 2xx reply as sent and retry anything else, including an unreachable server, under the target backoff
   (PLT-078), the same as webhooks;

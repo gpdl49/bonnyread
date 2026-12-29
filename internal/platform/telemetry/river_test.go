@@ -15,10 +15,10 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
-	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/telemetry"
 )
 
 type traceJob struct {

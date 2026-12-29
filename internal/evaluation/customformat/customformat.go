@@ -11,9 +11,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 )
 
 // Format is a named set of conditions.

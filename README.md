@@ -211,7 +211,7 @@ previous build must already contain this startup check for a rolling upgrade.
 
 Metadata sources can use API keys that the project registered (MET-086).
 A build includes them only when the keys are supplied at build time, through
-`-ldflags -X` into `internal/projectkeys`. Source builds, CI builds and the
+`-ldflags -X` into `internal/platform/projectkeys`. Source builds, CI builds and the
 e2e suite have no project keys. Admins can then set their own key under
 **Metadata sources**. Credential resolution uses the Admin's key first, then
 the project key, and otherwise disables the source (MET-085). Keys and TheTVDB's

@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/backup"
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 )
 
 // OpenCatalogAt opens the SQLite catalog in directory and applies the embedded
