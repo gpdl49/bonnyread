@@ -137,6 +137,7 @@ func (c *Cluster) render(s Snapshot) ([]*dto.MetricFamily, error) {
 		return source.Gather()
 	}
 	c.scrape.Store(source)
+	defer c.scrape.Store(nil)
 	return c.gatherer.Gather()
 }
 
