@@ -38,6 +38,23 @@ def qualification_images():
     return images
 
 
+def prepare_fixture(directory):
+    # The embedded smoke clip is a one-second sample. Generate a sparse,
+    # feature-length video so qualification exercises the production sample gate.
+    directory = directory.resolve()
+    directory.mkdir()
+    media = directory / "lantern-harbor.mp4"
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi",
+        "-i", "color=black:s=160x90:r=1/60", "-t", "7200",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(media),
+    ], check=True)
+    embedded = MANIFEST.parents[1] / "fixture/lantern-harbor.mp4"
+    overlay = directory / "overlay.json"
+    overlay.write_text(json.dumps({"Replace": {str(embedded): str(media)}}))
+
+
+
 def free_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -215,6 +232,8 @@ def run(args, root):
                 BONNYREAD_INDEXER_KEY_FILE=str(root / "indexer-key"),
                 BONNYREAD_NZBFAST_URL=f"http://127.0.0.1:{proxy.server_port}",
                 BONNYREAD_NZBFAST_KEY_FILE=str(root / "nzb-key"),
+                # This test checks retained history after restarting NZBFast.
+                BONNYREAD_NZBFAST_REMOVE_COMPLETED="false",
                 BOOTSTRAP_OWNER_USERNAME="owner", BOOTSTRAP_OWNER_PASSWORD_FILE=str(root / "owner-password"),
                 BONNYREAD_PUBLIC_ORIGIN=origin, BONNYREAD_LISTEN=f"127.0.0.1:{br_port}")
         app = launch(stack, [args.bonnyread], benv, root / "bonnyread.log")
@@ -290,24 +309,29 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--list-images", action="store_true", help="Print the digest-pinned images in the qualification manifest")
+    mode.add_argument("--prepare-fixture", type=Path, metavar="DIR",
+                      help="Generate synthetic media and a Go overlay for building cmd/fixture")
     mode.add_argument("--version", help="Expected NZBFast release (for example, 1.2.3)")
     parser.add_argument("--nzbfast", type=Path)
     parser.add_argument("--bonnyread", type=Path)
     parser.add_argument("--fixture", type=Path)
-    parser.add_argument("--media", default="internal/fixture/lantern-harbor.mp4")
+    parser.add_argument("--media", type=Path, help="The media embedded in the fixture with the Go overlay")
     parser.add_argument("--evidence-dir", type=Path, help="Use an empty new directory to retain process logs and fixture files")
     opts = parser.parse_args()
     if opts.list_images:
         print(*qualification_images(), sep="\n")
         parser.exit()
+    if opts.prepare_fixture:
+        prepare_fixture(opts.prepare_fixture)
+        parser.exit()
     opts.version = opts.version.removeprefix("v")
     if not re.fullmatch(RELEASE, opts.version):
         parser.error("--version must be a stable NZBFast release")
-    for binary in ("nzbfast", "bonnyread", "fixture"):
-        path = getattr(opts, binary)
+    for name in ("nzbfast", "bonnyread", "fixture", "media"):
+        path = getattr(opts, name)
         if path is None:
-            parser.error(f"--{binary} is required with --version")
-        setattr(opts, binary, path.resolve())
+            parser.error(f"--{name} is required with --version")
+        setattr(opts, name, path.resolve())
     if opts.evidence_dir:
         opts.evidence_dir.mkdir(mode=0o700)
         run(opts, opts.evidence_dir)

@@ -23,14 +23,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Build Bonnyread and the synthetic indexer and NNTP fixture
-        run: |
-          go build -o "$RUNNER_TEMP/bonnyread" ./cmd/bonnyread
-          go build -o "$RUNNER_TEMP/fixture" ./cmd/fixture
-      - name: Install ffprobe
+      - name: Install FFmpeg and ffprobe
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Build Bonnyread and the synthetic indexer and NNTP fixture
+        run: |
+          python3 scripts/qualify-nzbfast.py --prepare-fixture "$RUNNER_TEMP/media"
+          go build -o "$RUNNER_TEMP/bonnyread" ./cmd/bonnyread
+          go build -overlay "$RUNNER_TEMP/media/overlay.json" -o "$RUNNER_TEMP/fixture" ./cmd/fixture
       - name: Qualify the recorded NZBFast releases
         run: |
           set -euo pipefail
@@ -43,5 +44,5 @@ jobs:
             chmod +x "$RUNNER_TEMP/nzbfast"
             python3 scripts/qualify-nzbfast.py --version "$release" \
               --nzbfast "$RUNNER_TEMP/nzbfast" --bonnyread "$RUNNER_TEMP/bonnyread" \
-              --fixture "$RUNNER_TEMP/fixture"
+              --fixture "$RUNNER_TEMP/fixture" --media "$RUNNER_TEMP/media/lantern-harbor.mp4"
           done <<< "$images"
