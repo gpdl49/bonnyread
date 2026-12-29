@@ -5,8 +5,8 @@ import (
 	"net/http"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
 )
 
 // maxUnmanagedItems bounds the unmanaged listing.

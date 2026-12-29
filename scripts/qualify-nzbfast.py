@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 
 
-MANIFEST = Path(__file__).resolve().parents[1] / "internal/nzbfast/qualification.json"
+MANIFEST = Path(__file__).resolve().parents[1] / "internal/domain/downloads/nzbfast/qualification.json"
 RELEASE = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 IMAGE = re.compile(rf"nzbfast/nzbfast:({RELEASE})@sha256:[0-9a-f]{{64}}")
 

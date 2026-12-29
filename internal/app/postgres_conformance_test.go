@@ -15,7 +15,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/search"

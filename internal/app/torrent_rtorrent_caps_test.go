@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/rtorrent/rtorrenttest"
-	"github.com/gpdl49/bonnyread/internal/downloads/tracker"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/rtorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/rtorrent/rtorrenttest"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/tracker"
 )
 
 // Messages as rTorrent 0.9.8 writes them to d.message (DLD-005).

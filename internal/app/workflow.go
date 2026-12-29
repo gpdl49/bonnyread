@@ -16,11 +16,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/libraryadoption"
-	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/jobkey"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"

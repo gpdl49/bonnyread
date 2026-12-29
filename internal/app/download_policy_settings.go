@@ -10,8 +10,8 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/downloads/policy"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"

@@ -154,7 +154,7 @@ It polls the Arr queues every 2 min and keys items **by title**. It extracts int
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Package layout: `internal/downloads/{client, client/qbittorrent, …, grab, monitor, policy, extract, failure, seeding, housekeeping, backlog, contentpolicy}`.
+Package layout: `internal/domain/downloads/{client, client/qbittorrent, …, grab, monitor, policy, extract, failure, seeding, housekeeping, backlog, contentpolicy}`.
 
 ### 3.3 Download-client abstraction
 

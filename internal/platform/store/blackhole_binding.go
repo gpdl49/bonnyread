@@ -3,7 +3,7 @@ package store
 import (
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/blackhole"
 )
 
 // BlackholeOwner is a node's locally provisioned blackhole identity. Both

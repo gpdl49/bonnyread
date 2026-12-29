@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/downloads/payload"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
-	"github.com/gpdl49/bonnyread/internal/nzbfast"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/payload"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 )
 
 // TestTorrentAddUsesTypedPayloads crosses the add boundary: fetched bytes

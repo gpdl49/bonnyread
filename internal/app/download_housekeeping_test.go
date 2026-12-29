@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	dlhousekeeping "github.com/gpdl49/bonnyread/internal/downloads/housekeeping"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
+	dlhousekeeping "github.com/gpdl49/bonnyread/internal/domain/downloads/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent/qbtest"
 )
 
 func TestDownloadOrphanCleanup(t *testing.T) {

@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - charts/bonnyread/values.yaml
-      - internal/nzbfast/qualification.json
+      - internal/domain/downloads/nzbfast/qualification.json
       - renovate.json
       - scripts/qualify-nzbfast.py
       - .github/workflows/nzbfast-qualification.yaml

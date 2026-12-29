@@ -10,7 +10,7 @@ import (
 // SeedingRule is one rule of the seeding manager (05-downloads.md §14,
 // DLD-097, DLD-098, DLD-101). The first enabled rule by priority whose scope
 // matches a seeding Download decides when it is stopped or removed. scope
-// holds internal/downloads/seeding's Scope; the app validates it.
+// holds internal/domain/downloads/seeding's Scope; the app validates it.
 type SeedingRule struct{ ent.Schema }
 
 func (SeedingRule) Fields() []ent.Field {

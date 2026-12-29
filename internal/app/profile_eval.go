@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/downloads/seeding"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/seeding"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	cfeval "github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"

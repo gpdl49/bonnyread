@@ -6,7 +6,7 @@
     {
       "customType": "regex",
       "description": "Update the newest qualified NZBFast image and retain the previous pin",
-      "managerFilePatterns": ["/^internal/nzbfast/qualification[.]json$/"],
+      "managerFilePatterns": ["/^internal/domain/downloads/nzbfast/qualification[.]json$/"],
       "matchStrings": [
         "\"images\": \\[\n    \"nzbfast/nzbfast:(?<currentValue>\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
       ],

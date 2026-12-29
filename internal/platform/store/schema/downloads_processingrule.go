@@ -12,7 +12,7 @@ import (
 
 // ProcessingRule holds matching downloads for an external tool before import
 // (05-downloads.md §11, D20, DLD-075). No rule exists by default. The scope
-// column holds internal/downloads/processing's Scope; the app validates it.
+// column holds internal/domain/downloads/processing's Scope; the app validates it.
 type ProcessingRule struct{ ent.Schema }
 
 func (ProcessingRule) Fields() []ent.Field {

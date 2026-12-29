@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/downloads/deluge"
-	"github.com/gpdl49/bonnyread/internal/downloads/deluge/delugetest"
-	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
-	"github.com/gpdl49/bonnyread/internal/downloads/tracker"
+	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/deluge"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/deluge/delugetest"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/qbittorrent"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/tracker"
 )
 
 func TestDelugeETA(t *testing.T) {

@@ -3,7 +3,7 @@ package acquisition
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/downloads/payload"
+	"github.com/gpdl49/bonnyread/internal/domain/downloads/payload"
 )
 
 // LinkResolver is the optional DDL driver capability of ACQ-010: at grab time,
