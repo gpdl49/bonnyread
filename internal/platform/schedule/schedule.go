@@ -91,6 +91,9 @@ type Scheduler struct {
 	Batch     int
 	MaxSleep  time.Duration
 
+	stop context.CancelFunc
+	done chan struct{}
+
 	mu    sync.RWMutex
 	kinds map[string]Kind
 }

@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -47,7 +46,7 @@ func rssSchedule(row *ent.Indexer, ircOK bool) schedule.Def {
 // newScheduler registers the job kinds this build schedules, with their
 // bounds (PLT-053).
 func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
-	s := &schedule.Scheduler{Store: db, Node: nodeID, NodeQueue: node.NodeQueue}
+	s := schedule.New(db, nodeID, node.NodeQueue)
 	for _, kind := range scheduledJobKinds() {
 		if err := s.RegisterKind(kind); err != nil {
 			panic(err)
@@ -64,15 +63,15 @@ func scheduledJobKinds() []schedule.Kind {
 		{Name: health.RunKind, UniqueOpts: health.RunUnique()},
 		{Name: indexerDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		{Name: indexerAutomaticArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
-		kindOf(tvImportRecoveryArgs{}),
-		kindOf(backupArgs{}),
-		kindOf(scanArgs{}),
+		schedule.KindOf(tvImportRecoveryArgs{}),
+		schedule.KindOf(backupArgs{}),
+		schedule.KindOf(scanArgs{}),
 		{Name: auditPruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: loginThrottlePruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: pcdScheduleArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
 		{Name: pcdDefaultsArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
 		{Name: definitionsUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
-		kindOf(importListSyncArgs{}),
+		schedule.KindOf(importListSyncArgs{}),
 		{Name: definitionsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: mappingUpdateArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
 		{Name: mappingsFollowArgs{}.Kind(), Priority: schedule.PriorityBackground},
@@ -95,17 +94,6 @@ func scheduledOptions(name string) registry.JobOptions {
 		}
 	}
 	return registry.JobOptions{Schedule: &schedule.Kind{}}
-}
-
-// kindOf takes a kind's queue, attempts and uniqueness from its args'
-// InsertOpts.
-func kindOf(args river.JobArgs) schedule.Kind {
-	kind := schedule.Kind{Name: args.Kind()}
-	if withOpts, ok := args.(river.JobArgsWithInsertOpts); ok {
-		opts := withOpts.InsertOpts()
-		kind.Queue, kind.MaxAttempts, kind.UniqueOpts = opts.Queue, opts.MaxAttempts, opts.UniqueOpts
-	}
-	return kind
 }
 
 // systemSchedules are the platform's fixed periodic jobs (PLT-046). Those
@@ -199,36 +187,13 @@ func (app *App) healthSchedules(ctx context.Context) error {
 	return app.schedules().PruneSystem(ctx, "health:", keep)
 }
 
-// schedules returns the node's scheduler. Tests that build an App by hand
-// get one bound to the default node.
+// schedules returns the configured scheduler. App literals in smaller tests
+// use a scheduler with the default node and the same enrolled kinds.
 func (app *App) schedules() *schedule.Scheduler {
-	app.schedulerOnce.Do(func() {
-		if app.scheduler == nil {
-			id := "local"
-			if app.node != nil {
-				id = app.nodeID
-			}
-			app.scheduler = newScheduler(app.store, id)
-		}
-	})
-	return app.scheduler
-}
-
-// setupSchedules upserts the system schedules and each indexer's RSS
-// schedule (PLT-046).
-func (app *App) setupSchedules(ctx context.Context) error {
-	s := app.schedules()
-	for _, def := range app.systemSchedules() {
-		if err := s.EnsureSystem(ctx, def); err != nil {
-			return fmt.Errorf("schedule %s: %w", def.Key, err)
-		}
+	if app.scheduler != nil {
+		return app.scheduler
 	}
-	if err := app.registrar.ReconcileBootSchedules(ctx); err != nil {
-		return err
-	}
-	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		return app.registrar.ReconcileSchedules(ctx, tx)
-	})
+	return newScheduler(app.store, "local")
 }
 
 func (app *App) reconcileBacklogSchedules(ctx context.Context, tx *store.Tx) error {
@@ -260,34 +225,4 @@ func (app *App) reconcileRSSSchedules(ctx context.Context, tx *store.Tx) error {
 		}
 	}
 	return nil
-}
-
-// startScheduler runs the scheduler loop on a worker node (PLT-047).
-func (app *App) startScheduler(ctx context.Context) {
-	if app.schedulerStop != nil {
-		return
-	}
-	ctx, app.schedulerStop = context.WithCancel(context.WithoutCancel(ctx))
-	app.schedulerDone = make(chan struct{})
-	go func() {
-		defer close(app.schedulerDone)
-		app.schedules().Run(ctx)
-	}()
-}
-
-// stopScheduler stops the loop and removes this node's per-node schedules
-// on a clean shutdown (PLT-026 step 5, PLT-054).
-func (app *App) stopScheduler(ctx context.Context, clean bool) {
-	if app.schedulerStop == nil {
-		return
-	}
-	app.schedulerStop()
-	<-app.schedulerDone
-	app.schedulerStop, app.schedulerDone = nil, nil
-	if !clean {
-		return
-	}
-	if err := app.schedules().DeleteNodeSchedules(ctx); err != nil {
-		slog.Warn("Could not delete per-node schedules", "error", err)
-	}
 }
