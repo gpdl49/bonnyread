@@ -16,18 +16,28 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
-    # Allow four sequential 40-minute test runs plus setup, vet and build.
-    timeout-minutes: 180
-    env:
-      BONNYREAD_CHECK_GO_TIMEOUT: 40m
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Test offline Kubernetes rehearsal preflight
         run: python3 scripts/test_preflight_kubernetes_rehearsal.py
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+      - &uncached-go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        id: go
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
+          cache: false
+      # Only this job can populate the cache. Test shards restore it read-only.
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with: &race-cache
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: check-race-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum', 'sdk/guest/go.sum') }}
       - name: Test app race batch coverage
         run: sh scripts/test-check-app-batches
       - name: Check Go guest SDK
@@ -37,7 +47,64 @@ jobs:
           go test -race -count=1 ./...
           GOOS=wasip1 GOARCH=wasm go vet ./...
           GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$RUNNER_TEMP/synthetic.wasm" ./examples/synthetic
-      - run: ./scripts/check --split-app-race
+      - run: ./scripts/check --static
+      - name: List and partition the Go race suites
+        id: plan
+        run: |
+          matrix=$(./scripts/check --plan-race-shards "$RUNNER_TEMP/race-plan" 4 6)
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: race-plan
+          path: ${{ runner.temp }}/race-plan
+          if-no-files-found: error
+          retention-days: 7
+  race:
+    name: Race (${{ matrix.shard }})
+    needs: go
+    runs-on: ubuntu-latest
+    # Target 15 minutes measured wall time. Allow for a slow runner or cold
+    # cache so the test output is available if a shard exceeds that target.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.go.outputs.matrix) }}
+    services:
+      postgres:
+        image: ${{ matrix.postgres && 'postgres:15@sha256:02a881146a11991876f2cdabee286fab4bacdea14250daab39a0da1aa8462ae1' || '' }} # 15.20
+        env:
+          POSTGRES_DB: bonnyread_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: bonnyread_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d bonnyread_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - *uncached-go
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with: *race-cache
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: race-plan
+          path: ${{ runner.temp }}/race-plan
+      - name: Run assigned Go race tests
+        run: |
+          if [ "$POSTGRES" = true ]; then
+            export BONNYREAD_TEST_POSTGRES_DSN="postgres://postgres:bonnyread_test@127.0.0.1:$POSTGRES_PORT/bonnyread_test?sslmode=disable"
+          fi
+          ./scripts/check --run-race-shard "$RUNNER_TEMP/race-plan" "$SHARD"
+        env:
+          BONNYREAD_CHECK_GO_TIMEOUT: 40m
+          SHARD: ${{ matrix.shard }}
+          POSTGRES: ${{ matrix.postgres }}
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
   api:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -207,37 +274,6 @@ jobs:
             echo 'Parser floor or attribute agreement check failed; rerun locally with a private export (see testdata/release-parser/attribute-agreement.md).'
           fi
           exit "$status"
-  postgres:
-    runs-on: ubuntu-latest
-    # Allow four sequential 40-minute test runs plus setup, vet and build.
-    timeout-minutes: 180
-    env:
-      BONNYREAD_CHECK_GO_TIMEOUT: 40m
-    services:
-      postgres:
-        image: postgres:15@sha256:02a881146a11991876f2cdabee286fab4bacdea14250daab39a0da1aa8462ae1 # 15.20
-        env:
-          POSTGRES_DB: bonnyread_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: bonnyread_test
-        ports:
-          - 5432/tcp
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d bonnyread_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - run: ./scripts/check --split-app-race
-        env:
-          BONNYREAD_TEST_POSTGRES_DSN: postgres://postgres:bonnyread_test@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/bonnyread_test?sslmode=disable
   expand-only:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -265,3 +301,15 @@ jobs:
       - run: ./scripts/check-api-compatibility "$BASE_REF"
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+  check:
+    if: always()
+    needs: [go, race, api, web, fuzz, web-e2e, sonarr-naming, dictionarry, cardigann-golden, parser-floor, expand-only, api-compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every Check job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e 'to_entries | map(select(.value.result != "success") | .key) |
+            if length == 0 then true else error("Unsuccessful jobs: " + join(", ")) end' <<< "$RESULTS"
