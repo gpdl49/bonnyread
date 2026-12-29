@@ -172,14 +172,10 @@ func (f *netFormat) parse(input string, now clock) (time.Time, bool, error) {
 			}
 		case 't':
 			switch {
-			case strings.HasPrefix(s, "AM"):
+			case len(s) >= 2 && strings.EqualFold(s[:2], "AM"):
 				p.ampm, s, ok = 1, s[2:], true
-			case strings.HasPrefix(s, "PM"):
+			case len(s) >= 2 && strings.EqualFold(s[:2], "PM"):
 				p.ampm, s, ok = 2, s[2:], true
-			case len(s) >= 2 && (strings.EqualFold(s[:2], "AM") || strings.EqualFold(s[:2], "PM")):
-				// .NET compares the designator ignoring case; keep the
-				// subset to the invariant spelling.
-				return time.Time{}, false, errDateUnsupported
 			}
 		case 'z':
 			var offset time.Duration

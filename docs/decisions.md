@@ -1,6 +1,6 @@
 # Architecture Decisions
 
-Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope. D22 records the framework and job-queue choices.
+Decisions that inform architecture planning. Each entry records the decision or proposal first, followed by the analysis. D1–D20 were settled with the user on 2026-09-27/28. D21 records the confirmed Usenet scope and D22 the framework and job-queue choices (2026-12-12). D23–D33 were recorded between 2026-12-14 and 2026-12-27, as implementation raised them. D34–D42 record the user's answers to the [architecture review](reviews/2026-12-27-architecture-review.md) (approved 2026-12-29). Where they conflict with an earlier decision, they win.
 
 Background: [analysis/comparison.md](analysis/comparison.md). Section references (§) point there unless noted.
 
@@ -9,30 +9,47 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | # | Decision | Status |
 |---|---|---|
 | D1 | Regex engine | **Decided** |
-| D2 | Scope and phasing | **Decided** |
+| D2 | Scope and phasing | **Decided**, amended by D34–D36 |
 | D3 | Metadata sources and hosted services | **Decided** |
 | D4 | Multiple files (versions) per item | **Decided** |
 | D5 | License | **Decided** |
 | D6 | Frontend stack | **Decided** |
 | D7 | External API compatibility | **Decided** |
-| D8 | Release parser foundation | **Decided** (spike, then choose) |
+| D8 | Release parser foundation | **Decided** (spike, then choose); amended by D37 |
 | D9 | Community profile data | **Decided** |
-| D10 | Adult model: Whisparr v2 or v3 | **Decided** |
+| D10 | Adult model: Whisparr v2 or v3 | **Withdrawn** by D34 |
 | D11 | Direct-download (DDL) acquisition | **Decided** |
 | D12 | Client–server architecture | **Decided** |
-| D13 | Database and ORM | **Decided** |
-| D14 | High availability | **Decided** |
+| D13 | Database and ORM | **Decided**, amended by D35 |
+| D14 | High availability | **Decided**, phase changed by D36 |
 | D15 | Plug-in boundary | **Decided** |
 | D16 | Secrets, racing mode, self-updater | **Decided** |
 | D17 | Authentication and authorisation | **Decided** |
-| D18 | Deployment range | **Decided** |
+| D18 | Deployment range | **Decided**, P1 narrowed by D35 |
 | D19 | Porting principle: redesign, don't replicate | **Decided** |
 | D20 | Design-review outcomes (amends D3, D4, D9, D12, D13, D14, D16) | **Decided** |
-| D21 | Usenet download client: NZBFast only | **Scope decided** (integration details under review) |
+| D21 | Usenet download client: NZBFast only | **Decided**, amended by D36 and D39 |
 | D22 | Go, static client with Vite 8/Rolldown, and River | **Decided** |
+| D23 | Naming `:-N` keeps the end | **Decided** |
+| D24 | Arr test fixtures: fetched by pin, not committed | **Accepted** (legal review in RDM-020) |
 | D25 | Pre-release schema drops, rebuilds and column drops | **Decided**, amended 2026-12-26 |
+| D26 | Notification templates: logic-less Mustache; email first | **Decided** |
 | D27 | Plug-in ABI: custom on wazero, Go guests in P1 | **Decided** |
-| D29 | Deluge and rTorrent: native transports | **Decided** |
+| D28 | PCD publishing pushes from the depth-1 clone | **Decided** |
+| D29 | Deluge and rTorrent: native transports | **Decided**, confirmed by D40 |
+| D30 | TV season packs onto Downloads | **Decided** |
+| D31 | Sample detection and missing probe tools | **Decided** |
+| D32 | P1 release, signing, keys and images | **Decided**, amended by D42 |
+| D33 | P1 policy defaults confirmed | **Decided**, amended by D38 and D41 |
+| D34 | Adult content removed from scope | **Decided** |
+| D35 | P1 runs on Kubernetes with PostgreSQL | **Decided** |
+| D36 | High availability completed in P2 | **Decided** |
+| D37 | Restructure now; one parser interface | **Decided** |
+| D38 | P1 TV scope and public trackers | **Decided** |
+| D39 | NZBFast in the chart; integration questions | **Decided** |
+| D40 | Torrent clients: evaluate libraries | **Decided**: keep the native clients |
+| D41 | P1 behaviour and policy defaults | **Decided** |
+| D42 | Releases, merges and legal review | **Decided** |
 
 ---
 
@@ -137,7 +154,7 @@ The data model and pipeline are designed for all kinds from day one, including p
 **Decision:**
 - **D3a, TV:** **TVDB v4 is the canonical TV source** (episode ordering for scene/XEM/anime), using a project key; users may add a TVDB subscriber PIN. TMDb supplies images, ratings and cross-ids.
 - **D3b, keys:** the binary **may ship project-registered keys**, clearly attributed, and **every key is user-overridable** in settings. Never ship keys copied from other apps. Sources that issue per-user keys (StashDB, ThePornDB, ComicVine) take user keys.
-- **D3c, hosting:** **no hosted infrastructure in v1.** All sources are called directly behind a per-kind provider interface with a persistent cache that respects each source's terms. Scene mappings ship as bundled/community data. A hosted cache can be added later behind the same interface.
+- **D3c, hosting:** **no hosted infrastructure in v1.** All sources are called directly behind a per-kind provider interface with a persistent cache that respects each source's terms. Scene mappings ship as bundled/community data (_superseded: they are fetched at runtime and never embedded; `08-metadata.md` MET-028, D33_). A hosted cache can be added later behind the same interface.
 - **D3d, books (phase 3):** **Hardcover** (OAuth device flow) as primary, **OpenLibrary** as keyless fallback and ISBN lookup, **Audnexus/AudiobookDB** for audiobooks. Store a per-provider external-id map.
 - **Other kinds** follow the recommendation below: TMDb for movies, MusicBrainz (+ Cover Art Archive, AcoustID) for music, StashDB/ThePornDB for adult, ComicVine for comics.
 
@@ -536,7 +553,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Status:** **Decided** (2026-09-28). Source: [design/open-issues.md](design/open-issues.md), which also lists the 20 accepted cross-design resolutions (group A).
 
-**TVDB application (2026-12-21):** The project owner confirmed that they submitted the application and received a TVDB key. The TVDB and TMDb keys are stored in GitHub Actions secrets. The current image workflow builds without project keys. Distribution rights and attribution requirements remain part of the release review in RDM-020 and RDM-025–026.
+**TVDB application (2026-12-21):** The project owner confirmed that they submitted the application and received a TVDB key. The TVDB and TMDb keys are stored in GitHub Actions secrets. D32 (2026-12-27) decides that official builds inject them. Distribution rights and attribution requirements remain part of the release review in RDM-020 and RDM-025–026.
 
 **Decision:**
 - **D4 amended:** one download can feed **every slot that wants it**; each slot gets its own library file (hardlink/reflink where possible, else copy) and upgrades independently. Slot definitions are global per media kind, configured per title, monitored per item; preferred edition and monitored release belong to the slot.
@@ -691,7 +708,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Status:** **Decided** (2026-12-27) by the user, on the root thread's recommendation.
 
-- When no live node has `ffprobe`, imports wait rather than skip the sample check: a health issue is raised and the import gets a transient `ProbeFailed` with `tool_missing`, as IMP-015 already requires. Images and desktop installers bundle `ffprobe`, so this affects only hand-built installs.
+- When no live node has `ffprobe`, imports wait rather than skip the sample check: a health issue is raised and the import gets a transient `ProbeFailed` with `tool_missing`, as IMP-015 already requires. Images and desktop installers bundle `ffprobe`, so this affects only hand-built installs. _Implementation note (2026-12-27): today only the container image bundles it. There are no desktop installers yet, and the `.deb`, `.rpm` and Windows packages do not include it, so imports wait on those installs until the user adds `ffprobe` (OPN-220)._
 - When an item has no expected runtime (missing metadata), sample detection uses Sonarr's fallback runtimes instead of blocking.
 
 ## D32. P1 release, signing, keys and images
@@ -712,5 +729,96 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 - OPN-021: the Requester quota default of 10 movies and 10 seasons per rolling 7 days is confirmed.
 - OPN-120: the `local_os` link with `allowLocalPairing` on by default is confirmed.
-- No separate scene-mapping repository for P1: TheXEM and the runtime-fetched mapping datasets (#283) cover it.
+- No separate scene-mapping repository for P1: TheXEM and the runtime-fetched mapping datasets (#283) cover it. _Implementation note (2026-12-27): this premise does not hold yet. The TheXEM client exists but nothing in the running application calls it, and the scene-mapping dataset has no default repository, so a default install has no scene mappings (`08-metadata.md` status notes, OPN-215)._
 - IAM-074/075 presets keep the phase the identity spec gives them (MUST, P1).
+
+## D34. Adult content removed from scope
+
+**Status:** **Decided** (2026-12-29) by the user. Withdraws D10; amends D1, D2, D3 and D20.
+
+- Adult content is not a media kind in any phase. The `adult` media kind, the adult access setting on role assignments, the planned StashDB and ThePornDB sources and the Whisparr pattern work are removed from the specification, schema, API and UI.
+- The filter that hides adult results from TMDb stays. It is a safeguard, not a feature.
+- D25 allows the destructive schema change before the first release.
+- P3 is books and comics. The ambiguity rejection first described in D10 stays where other kinds use it.
+
+## D35. P1 runs on Kubernetes with PostgreSQL
+
+**Status:** **Decided** (2026-12-29) by the user. Amends D12, D13, D18, D20, D22 and D31.
+
+- P1 supports deployment by Helm chart on Kubernetes only. The desktop app, native packages and service installers stay in the design at low priority. They block no P1 merge or exit.
+- PostgreSQL is the only supported database for real use, and the chart defaults to it. SQLite stays for tests and development.
+- The SQLite read pool (PLT-005), SQLite backup work and `db copy` (E1.6) are no longer P1 requirements. PostgreSQL backups are the operator's task, and the deployment guide shows how.
+- `ffprobe` will be bundled in the packages (OPN-220) when package work resumes. The container image already has it.
+- The desktop app's database is decided when desktop work resumes.
+
+## D36. High availability completed in P2
+
+**Status:** **Decided** (2026-12-29) by the user. Amends the phase of D14, and D21.
+
+- P1 runs one replica. The architecture stays ready for several: the two-process PostgreSQL tests stay in CI and new code must not assume one node.
+- P2 delivers several replicas, configurable worker pools, rolling upgrades, failover tests and a node-safe IRC grab. E1.4's exit claim and E1.5 move to P2.
+- P2 supports several NZBFast instances and chooses between them. Its design must say what happens to a download on a failed instance. NZBFast stays the only Usenet client.
+
+## D37. Restructure now; one parser interface
+
+**Status:** **Decided** (2026-12-29) by the user, closing OPN-219. Amends D8.
+
+- The code moves to the `platform/`, `domain/` and `kinds/` structure of ARC-021–028 before the TV work, in steps that do not change behaviour. The registrar and dependency test come first. Adult content is removed before anything moves.
+- The release parser goes behind one interface. The ported Arr parsers stay for now, and a Bonnyread engine may replace them later. Matching Sonarr and Radarr is the starting point: a later engine may differ where the difference is deliberate and listed.
+- Parsing time is measured on a full RSS page during P1.
+
+## D38. P1 TV scope and public trackers
+
+**Status:** **Decided** (2026-12-29) by the user, closing OPN-215, OPN-216 and OPN-217. Amends D33.
+
+- P1 grabs standard and daily series automatically from Newznab and from every indexer type that supports public trackers, including from RSS, and spends the correct budget class.
+- TV quality upgrades and season pack parity with single episodes are P1 work. Pack order: content check and sample detection; startup recovery and download policies; notifications and media server refresh; upgrades and automatic redownload.
+- P1 has a searchable catalogue of public trackers that can be added in one step. It comes from the Prowlarr definitions fetched at run time, which are still never embedded (D5). Trackers Bonnyread cannot run are shown as unsupported. Templated selectors are added to the engine.
+- Search, download and solver traffic is tested end to end through a proxy.
+- After P1: TheXEM, anime and scene-numbered series, IRC for TV, and live checks of private tracker drivers. D33's reason for having no scene-mapping repository was wrong, because nothing calls the TheXEM client; its result stands. P1 uses TVDB numbering only.
+
+## D39. NZBFast in the chart; integration questions
+
+**Status:** **Decided** (2026-12-29) by the user, closing OPN-218. Amends D21.
+
+- The Helm chart can deploy NZBFast at a supported version, preconfigured, by reference to NZBFast's own published image or chart. An external instance stays possible. The chart resolves the different default user IDs (65534 and 65532).
+- Renovate proposes each new NZBFast version, and its pull request runs the qualification tests. Bonnyread accepts the range of versions that passed. A newer version raises a warning and does not stop downloads. Settings drift that threatens imports still blocks.
+- Password-locked downloads fail, are blocklisted and trigger a search for another release. There is no password prompt.
+- The other questions in `design/nzbfast-integration.md` §16 are confirmed as built for P1.
+
+## D40. Torrent clients: evaluate libraries
+
+**Status:** **Decided** (2026-12-29): Bonnyread keeps its own client for all four. Confirms D29 and closes OPN-210 and OPN-211 again.
+
+- Evaluate `autobrr/go-qbittorrent`, `autobrr/go-rtorrent`, `autobrr/go-deluge` and `hekmon/transmissionrpc` against Bonnyread's own clients, using real clients in containers. qBittorrent comes first. The result may differ per client.
+- A library is adopted if it works through Bonnyread's proxy and HTTP rules, never silently repeats an uncertain add, keeps secrets out of errors, and passes the same tests. Its licence must be compatible with AGPL-3.0.
+- **Result:** none of the four libraries meets these conditions as it is. The evaluation and its container tests are in [#395](https://github.com/gpdl49/bonnyread/pull/395).
+  - `go-qbittorrent` came closest. It would still need a wrapper for strict add confirmation, repeated sign-in, unknown privacy and error redaction, which is most of what the native client already does.
+  - `transmissionrpc` loses the difference between a duplicate and a new torrent, and returns raw daemon errors.
+  - `go-deluge` speaks only the direct daemon protocol, so it cannot use the Web UI or Bonnyread's proxy rules, and it does not verify TLS.
+  - `go-rtorrent` lacks several operations Bonnyread needs and puts raw server text in errors.
+- The evaluation also found faults in the native qBittorrent and rTorrent clients. [#399](https://github.com/gpdl49/bonnyread/pull/399) fixes them.
+
+## D41. P1 behaviour and policy defaults
+
+**Status:** **Decided** (2026-12-29) by the user, closing OPN-009, OPN-106 and OPN-213. Amends D17 and D33.
+
+- **Request limits** are off by default (OPN-021). An administrator can set them for everyone or per user.
+- **Renames:** when renaming is on, a metadata change that alters a rendered name queues a rename for that title. The job skips a library file that is itself seeding, and refreshes the media server.
+- **Supersession:** a better release replaces a running download, per target, as OPN-009 and OPN-106 propose.
+- **NZBFast data** is deleted after a successful import, by default. An uncertain submission is never repeated; a download that stays unresolved raises an alert (DLD-046).
+- **Notifications:** requesters are told when a request becomes available. Live updates for requesters are P2.
+- **Configuration** is by environment variables only in P1, with one naming scheme. The configuration file, command-line overrides and pinning are dropped from P1. PLT-009 describes migration markers as built.
+- **Accounts:** the Owner password reset command is P1. Reset by e-mail, device and session revocation, and custom roles are after P1.
+- **Also P1:** movie metadata refresh, movie release dates and minimum availability, structured logs with secrets removed, and job listing and cancellation.
+- **After P1:** tags and automatic tagging, movie collections, more import list types, the log viewer, custom indexer definitions and automatic IRC definition updates.
+
+## D42. Releases, merges and legal review
+
+**Status:** **Decided** (2026-12-29) by the user. Amends D32 and the timing in D24.
+
+- Tags are optional markers with no deadline. `scripts/p1-release-tag` stays as it is, and API compatibility is enforced from the first stable release.
+- Only official release builds receive the TMDb and TVDB project keys. Images built from `main` do not.
+- Development images stay public and are not treated as a public release. The legal review takes place after P1 and before the first public release. Until then those images carry no project keys, Dictionarry snapshot or Arr test data.
+- A completed `Check` run is required before the next dependent merge. A cancelled run does not count.
+- A supervised trial on the user's cluster, with a separate test library and separate download clients, precedes any use on the real library.

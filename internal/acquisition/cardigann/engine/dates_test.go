@@ -354,7 +354,7 @@ func TestNetFormatParse(t *testing.T) {
 		{"yyyy-MM-dd hh:mm tt", "2026-12-24 12:30 AM", "2026-12-24T00:30:00Z", nil},
 		{"yyyy-MM-dd hh:mm tt", "2026-12-24 01:30 PM", "2026-12-24T13:30:00Z", nil},
 		{"yyyy-MM-dd hh:mm tt", "2026-12-24 13:30 AM", "", nil},
-		{"yyyy-MM-dd hh:mm tt", "2026-12-24 01:30 pm", "", errDateUnsupported},
+		{"yyyy-MM-dd hh:mm tt", "2026-12-24 01:30 pm", "2026-12-24T13:30:00Z", nil},
 		{"yyyy-MM-dd HH:mm:ss.fff", "2026-12-24 10:11:12.345", "2026-12-24T10:11:12.345Z", nil},
 		{"yyyy-MM-dd HH:mm:ss.fff", "2026-12-24 10:11:12.34", "", nil},
 		{"yyyy-MM-ddTHH:mm:sszzz", "2026-12-24T10:00:00+05:30", "2026-12-24T04:30:00Z", nil},
@@ -436,6 +436,9 @@ func TestDateFilters(t *testing.T) {
 		{"[{name: timeago}]", "2 days ago", "Tue, 22 Dec 2026 12:00:00 +0"},
 		{"[{name: reltime, args: ignored}]", "90 min", "Thu, 24 Dec 2026 10:30:00 +0"},
 		{"[{name: fuzzytime}]", "yesterday 10:00", "Wed, 23 Dec 2026 10:00:00 +0"},
+		{"[{name: fuzzytime}]", "12:25am", "Thu, 24 Dec 2026 00:25:00 +0"},
+		{"[{name: fuzzytime}]", "3:45 pM", "Thu, 24 Dec 2026 15:45:00 +0"},
+		{"[{name: dateparse, args: 'htt MMM. d'}]", "7am Sep. 14", "Mon, 14 Sep 2026 07:00:00 +0"},
 		{"[{name: re_replace, args: ['^Added ', '']}, {name: fuzzytime}]", "Added 2026-12-01", "Tue, 01 Dec 2026 00:00:00 +0"},
 	} {
 		got, err := applyReleaseFilters(compile(tc.filters), tc.in, deadline, now)

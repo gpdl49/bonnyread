@@ -1,5 +1,7 @@
 # Design: metadata providers and subtitles
 
+> **Note (2026-12-27):** this is dated design rationale. Where it differs from [`../spec/08-metadata.md`](../spec/08-metadata.md), [`../spec/09-subtitles.md`](../spec/09-subtitles.md) or [`../decisions.md`](../decisions.md), those win. Mapping datasets are stored in the database, not in the data directory (MET-028), and no separate scene-mapping repository is planned for P1 (D33).
+
 Status: draft for review (2026-09-28). Scope: **A.** metadata providers (D3), all media kinds; **B.** subtitles (phase 2, D2).
 
 Paths without a prefix are relative to `submodules/`. "§" references point to the section in this document unless another doc is named. Binding decisions are in [../decisions.md](../decisions.md); verified facts about external services are in [../verification/metadata-services.md](../verification/metadata-services.md) (cited as *MS C1…E17, F1…F9*).
@@ -123,6 +125,8 @@ D19: the reference apps define outcomes. These are the outcomes and correctness 
 Metadata sources are **native Go** in the core, not WASM plug-ins: they are few, first-party, and on the critical path of the data model. D15's boundary is for long-tail extension points (subtitle providers, indexers, DDL hosts, notifications). A hosted cache can later be one more `Source` implementation (D3c).
 
 #### A2. Sources and their roles
+
+_2026-12-29._ D34 withdraws StashDB, ThePornDB and adult metadata support. The TMDb adult-result safeguard stays.
 
 | Kind | Structure authority (ids, ordering, children) | Enrichment | Discovery / search | Change feed |
 |---|---|---|---|---|
@@ -298,6 +302,8 @@ Library entities carry denormalised display fields (title, overview, dates…) p
 
 #### A8. Refresh algorithm
 
+_2026-12-29._ D41 includes TMDb change-driven movie refresh in P1. Movie refresh is decided, not built yet.
+
 Replace "refetch every stale tree on a timer" with **change-driven refresh plus adaptive ceilings**.
 
 ```
@@ -347,6 +353,8 @@ Policies (floors and ceilings are the references' values; change feeds let the c
 
 #### A10. Keys and credentials (D3b, D16)
 
+_2026-12-29._ D42 limits TMDb and TVDB project keys to official release builds.
+
 Resolution order per source: **user credential → project credential → none** (source disabled or degraded).
 - Project keys (TVDB, TMDb, AcoustID, the Hardcover OAuth client id) are registered by the project and injected at build time (`-ldflags` into a `projectkeys` package), clearly attributed, and shown in settings as "project key (override)". Nothing is copied from other apps (MS F9).
 - TVDB: project key plus an optional user **PIN** (`/login {apikey, pin}`); the bearer token (valid ~1 month) is cached in `credential.secret` and refreshed on 401 (MS E1, F1).
@@ -362,6 +370,8 @@ Resolution order per source: **user credential → project credential → none**
 - a per-item provenance footer ("Episode data: TheTVDB · Images: TMDB").
 
 #### A12. TV specifics
+
+_2026-12-29._ D38 uses TVDB numbering in P1, with standard and daily series. TheXEM starts after P1 with a reliability check; anime and scene numbering follow. The separate scene repository remains out of scope.
 
 - **Episode orders.** Store TVDB default numbering as canonical. Also store TVDB absolute numbers (TVDB "absolute" season type), then XEM scene numbering. Parsing and search use: scene numbering if present, else TVDB; anime additionally uses absolute (scene absolute first). This is Sonarr's `ParsingService` behaviour (sonarr.md §3), kept as-is.
 - **XEM** (`https://thexem.info/map/`, MS C18, E14): `havemap?origin=tvdb` daily (one call, cached) to learn which series have maps; `all?id=&origin=tvdb` on series add/refresh for mapped series; `allNames?origin=tvdb&seasonNumbers=1` daily for scene names. Extrapolation and the `unverified` flag follow `XemService.cs:100-200`.
@@ -380,6 +390,8 @@ Direct MusicBrainz at 1 req/s works only if the design **never asks for trees it
 
 #### A14. Books, adult, comics (phase 3)
 
+_2026-12-29._ D34 limits P3 to books and comics.
+
 - **Books.** The Hardcover GraphQL client batches up to 5 top-level queries per request (MS E7) and implements `BatchFetcher`. With 5,000/day, a bulk import of 2,000 authors is split across days by the budget planner; OpenLibrary (keyless, 1–3 req/s, MS E8) fills ISBN lookups meanwhile, so items show immediately with partial data. Every book has an `external_id` for Hardcover, OpenLibrary work/edition, ISBN-10/13, ASIN and Goodreads (legacy, for matching old tags only).
 - **Adult (D10).** StashDB is the authority for scenes, performers and studios; TPDB and TMDb ids are linked from StashDB's cross-references. Product codes are stored as `external_id(source="code")` (D10 restore item 1). Performer merges use StashDB redirects (Eros `MergedIntoId`). Without keys, the kind stays usable for manually added TMDb movies only.
 - **Comics.** ComicVine `volumes/?filter=id:a|b|…` (100 ids per call) implements `BatchFetcher`, so a 1,000-volume refresh costs 10 calls of the `volumes` resource budget. Issue lists are fetched only when counts change (Kapowarr's rule).
@@ -392,6 +404,8 @@ Direct MusicBrainz at 1 req/s works only if the design **never asks for trees it
 - Seerr's keyword blocklist, override rules and so on belong to the requests design; they call `Discoverer` too.
 
 #### A16. HA placement (D14)
+
+_2026-12-29._ D36 moves the multi-node deployment and failover to P2.
 
 | Component | Placement |
 |---|---|

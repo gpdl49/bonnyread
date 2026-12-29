@@ -1,5 +1,7 @@
 # Design: Profiles and the PCD engine
 
+> **Note (2026-12-27):** this is dated design rationale. Where it differs from [`../spec/07-profiles.md`](../spec/07-profiles.md) or [`../decisions.md`](../decisions.md), those win. No Dictionarry snapshot is bundled: first boot is network-only until its licence is verified (§3.5.5 and Q7, OPN-062). MySQL is no longer a supported database (D20). Publishing pushes from the depth-1 clone (Q3, D28).
+
 Scope: the profile store and engine, and its API. This covers how linked profile databases (PCDs) are fetched, pinned and updated; how their contents turn into bonnyread's own tables; how user overrides are stored, and how they survive upstream changes; conflicts; authoring and publishing; the canonical enums; which media kinds each entity applies to; how profiles attach to version slots; and the testing features. How a profile is **applied** to a release (custom-format matching, scoring, ranking, cutoff) belongs to the release-evaluation design. This document only defines the read interface that design consumes (§3.10).
 
 Binding inputs: [decisions.md](../decisions.md), especially D1, D4, D9, D13, D14 and D19. Background: [analysis/profilarr.md](../analysis/profilarr.md), [analysis/recyclarr.md](../analysis/recyclarr.md) and [analysis/comparison.md](../analysis/comparison.md).
@@ -416,6 +418,8 @@ It is used in exactly two places: decode after replay, and encode at publish. It
 
 ### 3.8 Per-kind applicability and version slots
 
+_2026-12-29._ D34 withdraws the adult score domain, starter database and Whisparr patterns.
+
 #### 3.8.1 Domains
 
 A **score domain** equals a media kind: `movie`, `series`, `music`, `book`, `audiobook`, `adult`, `comic`. The PCD `arr_type` column maps to it:
@@ -467,6 +471,8 @@ Plan, pending Issue 2:
 Until the schema supports them, those entities can exist **only in the Local database** and are flagged "not publishable: needs schema ≥ x".
 
 ### 3.9 HA placement (D14)
+
+_2026-12-29._ D36 keeps one replica in P1 while retaining PostgreSQL concurrency conformance tests.
 
 | Work | Where | Mechanism |
 |---|---|---|

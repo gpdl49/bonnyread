@@ -252,7 +252,8 @@ func TestJSONSelectorSyntax(t *testing.T) {
 		{"a:has()", nil, false, false},
 		{"a:has(b) c", nil, false, false},
 	} {
-		path, _, parent, ok := compileFieldSelector(tc.selector)
+		selection, parent, kind := compileJSONFieldSelection(tc.selector)
+		path, ok := selection.path, kind == ""
 		if ok != tc.ok || ok && (strings.Join(path, "/") != strings.Join(tc.path, "/") || parent != tc.parent) {
 			t.Errorf("%q: %q %v %v", tc.selector, path, parent, ok)
 		}
@@ -291,7 +292,7 @@ func TestJSONIndexAndPseudoSelectors(t *testing.T) {
 		{"templated rows", "{selector: 'r{{ if .Config.user }}:has(u:contains({{ .Config.user }})){{ else }}{{ end }}'}", "{selector: u}",
 			`{"r":[{"u":"bob","d":"/1"},{"u":"ann","d":"/2"}]}`, "ann [] 0 map[]", ""},
 		{"contains over an object", "{selector: 'r:contains(a)'}", "{selector: t}", `{"r":[{}]}`, "", "unsupported-json-selector"},
-		{"rendered selector outside the subset", "{selector: '{{ .Config.sel }}'}", "{selector: t}", `{"r":[]}`, "", "unsupported-rows"},
+		{"rendered selector outside the subset", "{selector: '{{ .Config.sel }}'}", "{selector: t}", `{"r":[]}`, "", "invalid-rendered-selector"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			search := "search:\n  rows: " + tc.rows + "\n  fields:\n    title: " + tc.title + tail

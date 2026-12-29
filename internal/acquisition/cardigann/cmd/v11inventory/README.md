@@ -541,7 +541,7 @@ This lane closes the static extraction blockers that the `-blockers` mode report
 
 - Paths are dotted keys with `[N]` indexes and an optional leading `$`. An out-of-range or wrong-type index reads as missing. Wildcards, `..`, quoted keys, slices and filter expressions are rejected.
 - `:has`, `:not` and `:contains` work on field and row selectors. The path ends at the first `:`, an argument ends at the first `)` before `:` or the end, and `:contains` text is literal, quotes included. `:contains` over an object, array or date-like string fails with `unsupported-json-selector`. Selectors are capped at 4 KiB, 16 pseudo-classes and depth 4. Unknown pseudo-classes are rejected rather than ignored.
-- A templated rows selector is rendered with `.Config` and `.Today` only. The static check renders it with every referenced setting unset, then set.
+- A templated JSON rows selector uses base settings and date. See [D38 templated selectors](#d38-templated-selectors) for the rendering and validation rules.
 
 ### Field filters
 
@@ -618,3 +618,78 @@ Pinned `-blockers` report, before (`b5076f4`) and after:
 | Definitions with selector blockers | 46 | 47 |
 
 The four `other` response blockers were `noResultsMessage`. The extra selector blocker is in an XML definition whose response blocker had hidden it. Remaining labels, as distinct definitions: templated selectors 45, `dateheaders` rows 3, unsupported selector syntax 2, search paths 2 and the `append` field-name modifier 1. The blocker report SHA-256 is `01458e01af9b7a11e626c223c4df79bb39b405afe6309aafadec3d7bd040c437`. The compile and render report hashes are unchanged. `Ready` remains a static result, and recorded coverage of the pinned feed is still zero.
+
+## D38 templated selectors
+
+The selector behaviour was checked against the pinned v11 definitions and the
+selector call sites in Prowlarr v3.1.0.5799. The Go implementation is original.
+
+| Selector position | When it renders and which values it reads |
+| --- | --- |
+| HTML and XML `search.rows.selector` | Once per response, with that request's search values, including settings, keywords, query fields, categories and date |
+| JSON `search.rows.selector` | Once per response, with base settings and date. The JSON rows selector does not receive the request's query or row values |
+| `search.fields.*.selector` and JSON `search.rows.count.selector` | At selection time. A field also sees `.Result` values from fields already read in its row. The count sees the request values before row extraction |
+| Login form selector inputs and download selector blocks | When reading the relevant page, with base settings and date. The download context also supplies `.DownloadUri` |
+| Attribute names, `remove`, HTML case keys, JSON case keys, the JSON row `attribute` path, and direct login form, error, test and captcha selectors | Literal. Case *outputs* still accept templates |
+
+Prowlarr also calls its selector-block handler for a login error's message and
+for HTML date headers. The engine returns a generic authentication error for a
+matched login error and reports `rows.dateheaders` as unsupported.
+
+[Prowlarr search parser](https://github.com/Prowlarr/Prowlarr/blob/b0b5774bf3bd594d0fb2dcd151495b5d034920ef/src/NzbDrone.Core/Indexers/Definitions/Cardigann/CardigannParser.cs) ·
+[Selector block and JSON rows behaviour](https://github.com/Prowlarr/Prowlarr/blob/b0b5774bf3bd594d0fb2dcd151495b5d034920ef/src/NzbDrone.Core/Indexers/Definitions/Cardigann/CardigannBase.cs) ·
+[Login and download request generator](https://github.com/Prowlarr/Prowlarr/blob/b0b5774bf3bd594d0fb2dcd151495b5d034920ef/src/NzbDrone.Core/Indexers/Definitions/Cardigann/CardigannRequestGenerator.cs)
+
+A selector without a template is checked when the extraction plan is compiled
+and by the static inventory. For a template, the inventory checks template syntax
+and smoke-tests JSON rows selectors with all referenced settings unset and set.
+At response time, branch text from the definition can supply syntax. Substituted
+values bind as literal CSS attribute values, IDs, classes or `:contains` text,
+or as JSON `:contains` text. Use conditional branches to choose operators,
+combinators, paths or other syntax. A value containing quotes, brackets, a comma
+or a backslash retains those characters in the comparison. Bonnyread makes this
+distinction because Prowlarr passes rendered text directly to its selector
+engine.
+
+A valid selector that matches nothing follows the existing no-match rules.
+A rendered blank CSS selector or invalid selector is a redacted definition
+error (`invalid-rendered-selector`), including on an optional field. The
+empty JSON rows path selects the root array. An empty JSON field selector is
+invalid. Prowlarr can catch an invalid field selector while parsing an HTML row
+or a JSON count and continue. Bonnyread surfaces that error for the definition.
+The selector byte limits (1 KiB CSS, 4 KiB JSON), parser depth and matching
+budgets still apply. Template evaluation retains its action, iteration, output
+and regex limits, caps any referenced input at 32 KiB, and uses the existing
+response filter deadline.
+
+### Pinned results
+
+The golden suite now reports 542 clean of 557, with all four existing recorded
+fixtures passing. All 45 entries whose baseline failure was a templated selector
+left the expected-failures list. A synthetic table exercises the fetched
+`1337x` definition in the same golden run. It checks request building, rows
+with and without an uploader setting, a literal uploader value containing
+punctuation, a no-match value, and dates. Lowercase AM/PM in a formatted date and
+standalone 12-hour times were two small date gaps exposed by this fixture.
+Definitions are fetched at test time and the synthetic table is project-authored.
+
+79 of the 81 definitions marked public pass the golden suite. The two remaining
+public failures both require an API host separate from the configured site.
+OPN-142 requires the host and port to match. The successful `thepiratebay`
+recorded extraction covers the response parser independently of that request
+restriction.
+
+| Public definition | Cause |
+| --- | --- |
+| `thepiratebay` | Search and RSS target the configured API domain, `apibay.org` by default, instead of the site's host |
+| `yts` | Search and RSS target the configured API domain, `movies-api.accel.li` by default, instead of the site's host |
+
+The other 13 baseline entries are outside the public catalogue.
+
+| Cause | Definitions |
+| --- | --- |
+| Separate API host | `abnormal-api`, `animetosho-xyz`, `polishtracker-api`, `v3x`, `yggreborn-api` |
+| Static inventory expects `search.paths`. These use the legacy singular `search.path` | `Bittorrentfiles`, `houseofdevil` |
+| Unsupported `rows.dateheaders` | `boxingtorrents`, `cyclingarchiveclub`, `hdgalaktik` |
+| Unsupported selector syntax | `dasunerwartete-api` (unquoted multiword CSS `:contains` argument in an XML response), `puntotorrent` (a type selector chained directly after a pseudo-class) |
+| Unsupported `append` field-name modifier | `hdonly-api` |

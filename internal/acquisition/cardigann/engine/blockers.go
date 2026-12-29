@@ -137,20 +137,23 @@ func (b *blockerScan) searchPaths(search, paths *yaml.Node) {
 	}
 	rows := field(search, "rows")
 	for _, format := range b.formats() {
-		isHTML := format != "json"
-		compiled, kind := compileRows(rows, isHTML)
-		if kind != "" {
-			b.add(rows, kind, rowsDetail(rows, kind))
-			continue
-		}
-		// The rows selector is compiled with the response, so check it here.
+		compiled, kind := compileRows(rows, format)
 		selector := field(rows, "selector")
-		if isHTML {
-			if _, ok := compileSelectorCSS(compiled.selector, format == "xml"); !ok {
-				b.add(selector, "unsupported-selector", selectorLabel(compiled.selector))
+		if kind != "" {
+			switch {
+			case kind == "unsupported-selector" && isString(selector):
+				b.add(selector, kind, selectorLabel(selector.Value))
+			case kind == "unsupported-rows" && format == "json" && isString(selector):
+				if _, code := compileJSONSelection(selector.Value, false); code != "" {
+					b.add(selector, kind, jsonSelectorLabel(selector.Value))
+				} else {
+					b.add(rows, kind, rowsDetail(rows, kind))
+				}
+			default:
+				b.add(rows, kind, rowsDetail(rows, kind))
 			}
-		} else if !rowsSelectorSupported(compiled.selector) {
-			b.add(selector, "unsupported-rows", jsonSelectorLabel(compiled.selector))
+		} else if format == "json" && !rowsSelectorSupported(selector.Value, compiled.json) {
+			b.add(selector, "unsupported-rows", jsonSelectorLabel(selector.Value))
 		}
 	}
 }
@@ -273,7 +276,11 @@ func fieldDetail(value *yaml.Node, kind string, isHTML bool) (*yaml.Node, string
 	case "unsupported-selector":
 		for _, name := range []string{"selector", "remove"} {
 			if node := field(value, name); isString(node) {
-				if _, ok := compileCSS(node.Value); !ok {
+				if name == "selector" {
+					if _, kind := compileCSSSelection(node.Value, false); kind != "" {
+						return node, selectorLabel(node.Value)
+					}
+				} else if _, ok := compileCSS(node.Value); !ok {
 					return node, selectorLabel(node.Value)
 				}
 			}
@@ -300,7 +307,7 @@ func fieldDetail(value *yaml.Node, kind string, isHTML bool) (*yaml.Node, string
 		}
 		if !isHTML {
 			if s := field(value, "selector"); isString(s) {
-				if _, _, _, ok := compileFieldSelector(s.Value); !ok {
+				if _, _, kind := compileJSONFieldSelection(s.Value); kind != "" {
 					return s, jsonSelectorLabel(s.Value)
 				}
 			}
