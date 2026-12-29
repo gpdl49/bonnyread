@@ -6,7 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/identity/breached"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/breached"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
 	"github.com/gpdl49/bonnyread/internal/platform/store"

@@ -2,7 +2,7 @@
 
 The TVDB and TMDb work covers the P1 portion of OPN-053 and RDM-016. Evidence comes from official provider documentation and Go contract tests against synthetic HTTP loopback servers.
 
-_Status (2026-12-27):_ the refresh planner now uses these clients for TV series (`internal/metadata/refresh`, `internal/app/metadata_refresh.go`). Tests use fixture feeds only; neither live feed has been polled. Movies have no refresh path, so the TMDb movie feed is not polled.
+_Status (2026-12-27):_ the refresh planner now uses these clients for TV series (`internal/domain/metadata/refresh`, `internal/app/metadata_refresh.go`). Tests use fixture feeds only; neither live feed has been polled. Movies have no refresh path, so the TMDb movie feed is not polled.
 
 ## TVDB v4 updates
 

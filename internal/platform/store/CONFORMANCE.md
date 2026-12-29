@@ -190,7 +190,7 @@ full refresh resolves it. `TestTMDbTermsDeadlineAndPurge` covers SQLite and
 PostgreSQL.
 
 The refresh planner (`internal/app/metadata_refresh.go`) and
-`internal/metadata/refresh` write these tables for TV series (MET-070–MET-077).
+`internal/domain/metadata/refresh` write these tables for TV series (MET-070–MET-077).
 
 Gaps: movies have no planned refresh. No library columns
 copy TMDb descriptions (MET-069) and no media-cover cache exists, so the sweep

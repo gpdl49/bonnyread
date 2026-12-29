@@ -20,7 +20,7 @@ case "${1:-}" in
 *) echo "usage: $0 [--write-expected]" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
-data=internal/acquisition/cardigann/testdata/prowlarr
+data=internal/domain/acquisition/cardigann/testdata/prowlarr
 expected=$data/expected-failures.json
 recorded=$data/recorded
 commit=$(sed -n 's/^  "Commit": "\([0-9a-f]\{40\}\)",$/\1/p' "$expected")
@@ -58,4 +58,4 @@ if [ -n "${BONNYREAD_CARDIGANN_REPORT_DIR:-}" ]; then
 	out=$BONNYREAD_CARDIGANN_REPORT_DIR/suite.json
 	set -- "$@" -report "$BONNYREAD_CARDIGANN_REPORT_DIR/report.json"
 fi
-go run ./internal/acquisition/cardigann/cmd/v11inventory "$@" >"$out"
+go run ./cmd/v11inventory "$@" >"$out"

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/metadata/xem"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/xem"
 )
 
 type sceneSource func(context.Context, int64) (xem.Mappings, error)

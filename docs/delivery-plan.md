@@ -33,7 +33,7 @@ These tasks do not depend on each other's files.
 | T05 | NZBFast version range and Renovate (D39) | `internal/nzbfast/`, `scripts/qualify-nzbfast.py`, a qualification workflow, Renovate configuration | – | Tested versions are accepted; a newer one warns; an older one and unsafe settings block; an update pull request runs qualification |
 | T06 | Evaluate torrent client libraries (D40) | `spike/torrentclients/` | – | A report per client against D40's criteria, from real clients in containers, with a recommendation |
 | T07 | Restructure contract (D37) | `docs/design/restructure.md` | – | Every package and every `internal/app` file has a target; the steps are ordered, each can be merged alone; the parser interface and the registrar are specified |
-| T08 | Templated selectors in the Cardigann engine (D38) | `internal/acquisition/cardigann/` | – | The 45 definitions blocked by templated selectors, `1337x` among them, leave the expected-failures list or have another stated cause |
+| T08 | Templated selectors in the Cardigann engine (D38) | `internal/domain/acquisition/cardigann/` | – | The 45 definitions blocked by templated selectors, `1337x` among them, leave the expected-failures list or have another stated cause |
 | T09 | Audit P1 coverage | `docs/audit/p1-coverage.md` | – | Every P1 **MUST** is marked built, covered by a task here, moved by a decision, or a gap |
 
 T09's gaps are resolved in [P1 gaps from the coverage audit](#p1-gaps-from-the-coverage-audit).

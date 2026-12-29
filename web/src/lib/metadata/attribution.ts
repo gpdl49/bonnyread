@@ -5,7 +5,7 @@ import tmdbLogo from './tmdb-logo.svg';
  * signed-in user sees it, so it ships with the app instead of coming from
  * GET /api/v1/metadata/sources, which needs system:read. Keep the names,
  * links and notices identical to the server's `Info().Attribution`
- * (internal/metadata/tmdb, internal/metadata/tvdb).
+ * (internal/domain/metadata/tmdb, internal/domain/metadata/tvdb).
  */
 export type DataSource = 'tmdb' | 'tvdb';
 

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/engine"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/engine"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"

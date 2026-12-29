@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition/irc"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 )

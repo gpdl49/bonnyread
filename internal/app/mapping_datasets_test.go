@@ -10,7 +10,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/metadata/mappings"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/scenemapping"

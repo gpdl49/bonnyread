@@ -11,9 +11,9 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/metadata"
-	"github.com/gpdl49/bonnyread/internal/metadata/refresh"
-	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"

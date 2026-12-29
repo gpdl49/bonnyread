@@ -9,7 +9,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/metadata"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 )
 
 func (app *App) searchMovieMetadata(ctx context.Context, query string) (httpapi.Reply, error) {

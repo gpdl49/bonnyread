@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
-	"github.com/gpdl49/bonnyread/internal/acquisition/irc"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/feed"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/irc"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 )
 

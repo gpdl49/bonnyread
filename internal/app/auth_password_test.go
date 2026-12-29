@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-// bundledBreached is in the bundled list (internal/identity/breached).
+// bundledBreached is in the bundled list (internal/domain/identity/breached).
 const bundledBreached = "1qaz2wsx3edc"
 
 // fakeRange is a Pwned Passwords range endpoint that lists the suffixes of

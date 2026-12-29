@@ -8,11 +8,11 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/metadata"
-	"github.com/gpdl49/bonnyread/internal/metadata/refresh"
-	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
-	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvassemble"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
