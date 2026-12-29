@@ -1,4 +1,4 @@
-package api
+package access
 
 import (
 	"errors"
@@ -17,7 +17,7 @@ func status(err error) int {
 	if err == nil {
 		return 200
 	}
-	var p *Problem
+	var p *Denial
 	if errors.As(err, &p) {
 		return p.Status
 	}
@@ -80,12 +80,12 @@ func TestAuthorizeDeniesVisibleTargetsAndHidesOthers(t *testing.T) {
 	}
 	// Visible through the Viewer assignment, but not searchable there.
 	err := Authorize(p, "library:execute:search", &Target{Kind: KindMovie, LibraryGroups: []string{"B"}})
-	if p, ok := err.(*Problem); !ok || p.Status != 403 || p.Code != "forbidden" {
+	if p, ok := err.(*Denial); !ok || p.Status != 403 || p.Code != "forbidden" {
 		t.Fatalf("visible, not granted: %v", err)
 	}
 	// Outside every assignment: indistinguishable from absent (API-021).
 	err = Authorize(p, "library:execute:search", &Target{Kind: KindMovie, LibraryGroups: []string{"C"}})
-	if p, ok := err.(*Problem); !ok || p.Status != 404 || p.Code != "not_found" {
+	if p, ok := err.(*Denial); !ok || p.Status != 404 || p.Code != "not_found" {
 		t.Fatalf("out of scope: %v", err)
 	}
 	// Unscoped resources ignore scope.

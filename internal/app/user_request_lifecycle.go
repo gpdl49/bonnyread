@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/request"
@@ -34,7 +36,7 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 	var out RequestResult
 	var staleTag string
 	p := requestPrincipal(ctx)
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, target, err := requestRow(ctx, tx, id)
 		if err != nil {
 			return err
@@ -112,7 +114,7 @@ func (app *App) finishUserRequest(ctx context.Context, id, key, ifMatch, operati
 			if next == request.Declined {
 				action = "request:approve"
 			}
-			if err := audit.record(auditRecord{action: action, operationID: operation, targetType: "request", targetID: id, outcome: auditevent.OutcomeOk, diff: map[string]any{"from": from, "to": next}}); err != nil {
+			if err := audit.Record(identity.AuditRecord{Action: action, OperationID: operation, TargetType: "request", TargetID: id, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"from": from, "to": next}}); err != nil {
 				return err
 			}
 			if err := receipt.save(ctx, tx, http.StatusOK, json.RawMessage(`{}`)); err != nil {

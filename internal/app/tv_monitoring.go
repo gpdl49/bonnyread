@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -43,7 +45,7 @@ func tvSeriesRecord(ctx context.Context, catalog *ent.Client, seriesID int64) (*
 }
 
 func (app *App) getTVSeriesDetails(ctx context.Context, value string) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:read", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:read", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	seriesID, err := tvCatalogID(value)
@@ -112,7 +114,7 @@ func (app *App) readTVSeriesDetails(ctx context.Context, seriesID int64) (httpap
 }
 
 func (app *App) refreshTVSeries(ctx context.Context, value string) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:update", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:update", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	seriesID, err := tvCatalogID(value)
@@ -180,7 +182,7 @@ func tvSeriesTypeState(ctx context.Context, catalog *ent.Client, seriesID int64)
 // choice changes how wanted episodes are searched, matched and imported from
 // now on; files already in the library keep their names.
 func (app *App) setTVSeriesType(ctx context.Context, value, choice string) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:update", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:update", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	seriesID, err := tvCatalogID(value)
@@ -228,7 +230,7 @@ func configuredTVProfile(ctx context.Context, c *ent.Client) (*ent.QualityProfil
 }
 
 func (app *App) setTVEpisodeMonitoring(ctx context.Context, series, episode string, monitored bool) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:update", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:update", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
 	seriesID, err := tvCatalogID(series)
@@ -327,14 +329,14 @@ func tvEpisodeBody(now time.Time, row *ent.Item, info *ent.EpisodeInfo, slot *en
 // listTVWanted lists missing episodes of the TV monitoring slot. It keeps
 // its contract and reads the shared missing query (DOM-088).
 func (app *App) listTVWanted(ctx context.Context, call httpapi.Call) (httpapi.Reply, error) {
-	if err := authorizeTarget(ctx, "library:read", httpapi.Target{Kind: httpapi.KindTV}); err != nil {
+	if err := authorizeTarget(ctx, "library:read", access.Target{Kind: access.KindTV}); err != nil {
 		return httpapi.Reply{}, err
 	}
-	roots, err := wantedRoots(ctx, app.store.Catalog, httpapi.KindTV)
+	roots, err := wantedRoots(ctx, app.store.Catalog, access.KindTV)
 	if err != nil {
 		return httpapi.Reply{}, err
 	}
-	page, err := app.wantedQueries(app.store.Catalog).Missing(ctx, wanted.Filter{MediaKind: httpapi.KindTV,
+	page, err := app.wantedQueries(app.store.Catalog).Missing(ctx, wanted.Filter{MediaKind: access.KindTV,
 		SlotDefinitionID: tvMonitoringSlotID, RootFolderIDs: roots, Limit: call.Limit, Cursor: call.Cursor})
 	if errors.Is(err, wanted.ErrCursor) {
 		return httpapi.Reply{}, problem(http.StatusBadRequest, "cursor_mismatch", "Cursor does not match this list.")

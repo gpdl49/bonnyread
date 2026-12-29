@@ -5,13 +5,16 @@ import (
 	"math"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
-	"github.com/oapi-codegen/nullable"
 )
 
 func movieSizeDefinitions(ctx context.Context, catalog *ent.Client) (map[string]evaluate.SizeDefinition, error) {
@@ -66,11 +69,11 @@ func (app *App) ReplaceQualitySize(ctx context.Context, id string, input gen.Qua
 	if reason := invalidQualitySize(def); reason != "" {
 		return gen.QualitySize{}, problem(http.StatusUnprocessableEntity, "invalid_quality_size", reason)
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := saveQualitySize(ctx, tx, id, def); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: "quality_size.updated", targetType: "quality_size", targetID: id, outcome: auditevent.OutcomeOk})
+		return audit.Record(identity.AuditRecord{Action: "quality_size.updated", TargetType: "quality_size", TargetID: id, Outcome: auditevent.OutcomeOk})
 	})
 	return qualitySizeBody(id, def), err
 }

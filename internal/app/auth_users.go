@@ -9,6 +9,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -51,12 +54,12 @@ func (app *App) GetPrincipal(ctx context.Context) (gen.Principal, error) {
 	if err != nil {
 		return gen.Principal{}, err
 	}
-	_, permissions := scopedAssignments(u, rows)
+	_, permissions := access.ScopedAssignments(u, rows)
 	if principal.Cap != nil {
 		grants := permissions
 		permissions = []string{}
 		for _, perm := range principal.Cap {
-			if httpapi.Allows(grants, perm) {
+			if access.Allows(grants, perm) {
 				permissions = append(permissions, perm)
 			}
 		}
@@ -83,8 +86,8 @@ func (e *deniedError) Error() string { return e.detail }
 
 // userChange runs work in one transaction with the caller's current user row,
 // and turns a deniedError into an audited 403.
-func (app *App) userChange(ctx context.Context, permission string, work func(*store.Tx, *auditLog, *ent.User) error) error {
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+func (app *App) userChange(ctx context.Context, permission string, work func(*store.Tx, *identity.AuditSink, *ent.User) error) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		actor, err := actingUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -115,7 +118,7 @@ func actingUser(ctx context.Context, client *ent.Client) (*ent.User, error) {
 		return nil, problem(401, "unauthenticated", "A valid session is required.")
 	}
 	principal := httpapi.RequestMetaFrom(ctx).Principal
-	if principal.CredentialKind == httpapi.CredentialSession {
+	if principal.CredentialKind == access.CredentialSession {
 		row, err := client.Session.Get(ctx, principal.CredentialID)
 		if ent.IsNotFound(err) {
 			return nil, problem(401, "unauthenticated", "A valid session is required.")
@@ -173,7 +176,7 @@ func (app *App) SetUserRole(ctx context.Context, userID string, role gen.Role) (
 		return gen.UserSummary{}, problem(422, "validation_failed", "Unknown role.")
 	}
 	var result gen.UserSummary
-	err := app.userChange(ctx, "user:update", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		u, err := loadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
@@ -230,12 +233,12 @@ func (app *App) SetUserRole(ctx context.Context, userID string, role gen.Role) (
 			removed = append(removed, assignmentDiff(row))
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "role.assigned", auditevent.OutcomeOk
-		record.diff = map[string]any{
+		record.Action, record.Outcome = "role.assigned", auditevent.OutcomeOk
+		record.Diff = map[string]any{
 			"before": map[string]any{"role": before, "assignments": removed},
 			"after":  map[string]any{"role": u.Role, "assignments": []map[string]any{assignmentDiff(row)}}, "source": "manual",
 		}
-		if err := log.record(record); err != nil {
+		if err := log.Record(record); err != nil {
 			return err
 		}
 		result, err = userSummary(u)
@@ -328,7 +331,7 @@ func (app *App) CreateUser(ctx context.Context, input gen.UserInput) (gen.User, 
 		return gen.User{}, err
 	}
 	var result gen.User
-	err = app.userChange(ctx, "user:create", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err = app.userChange(ctx, "user:create", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		if privilegedRoles[role] && actor.Role != user.RoleOwner {
 			return &deniedError{detail: "Only an Owner may create an Owner or an Admin."}
 		}
@@ -356,9 +359,9 @@ func (app *App) CreateUser(ctx context.Context, input gen.UserInput) (gen.User, 
 			return err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "user.created", auditevent.OutcomeOk
-		record.diff = map[string]any{"after": map[string]any{"kind": "human", "role": role, "disabled": false}}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome = "user.created", auditevent.OutcomeOk
+		record.Diff = map[string]any{"after": map[string]any{"kind": "human", "role": role, "disabled": false}}
+		if err := log.Record(record); err != nil {
 			return err
 		}
 		result, err = loadUserBody(ctx, tx.Catalog, u)
@@ -395,7 +398,7 @@ func revokeCredentials(ctx context.Context, client *ent.Client, userID, keep str
 // heartbeat.
 func (app *App) DisableUser(ctx context.Context, userID string) (gen.User, error) {
 	var result gen.User
-	err := app.userChange(ctx, "user:update", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		u, err := loadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
@@ -423,14 +426,14 @@ func (app *App) DisableUser(ctx context.Context, userID string) (gen.User, error
 		if u, err = bumpPrincipal(ctx, log, u); err != nil {
 			return err
 		}
-		log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, sessions) })
+		log.AfterCommit(func() { httpapi.CloseSessionStreams(log.Context(), sessions) })
 		record := userTarget(u)
-		record.action, record.outcome = "user.disabled", auditevent.OutcomeOk
-		record.diff = map[string]any{
+		record.Action, record.Outcome = "user.disabled", auditevent.OutcomeOk
+		record.Diff = map[string]any{
 			"before": map[string]any{"disabled": false}, "after": map[string]any{"disabled": true},
 			"revoked": map[string]any{"sessions": len(sessions), "apiKeys": keys},
 		}
-		if err := log.record(record); err != nil {
+		if err := log.Record(record); err != nil {
 			return err
 		}
 		result, err = loadUserBody(ctx, tx.Catalog, u)
@@ -443,7 +446,7 @@ func (app *App) DisableUser(ctx context.Context, userID string) (gen.User, error
 // was disabled stay revoked.
 func (app *App) EnableUser(ctx context.Context, userID string) (gen.User, error) {
 	var result gen.User
-	err := app.userChange(ctx, "user:update", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		u, err := loadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
@@ -462,9 +465,9 @@ func (app *App) EnableUser(ctx context.Context, userID string) (gen.User, error)
 			return err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "user.enabled", auditevent.OutcomeOk
-		record.diff = map[string]any{"before": map[string]any{"disabled": true}, "after": map[string]any{"disabled": false}}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome = "user.enabled", auditevent.OutcomeOk
+		record.Diff = map[string]any{"before": map[string]any{"disabled": true}, "after": map[string]any{"disabled": false}}
+		if err := log.Record(record); err != nil {
 			return err
 		}
 		result, err = loadUserBody(ctx, tx.Catalog, u)
@@ -484,7 +487,7 @@ func (app *App) SetUserPassword(ctx context.Context, userID, password string) er
 	if err != nil {
 		return err
 	}
-	return app.userChange(ctx, "user:update", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	return app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		u, err := loadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
@@ -514,11 +517,11 @@ func (app *App) SetUserPassword(ctx context.Context, userID, password string) er
 		if _, err = bumpPrincipal(ctx, log, u); err != nil {
 			return err
 		}
-		log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, sessions) })
+		log.AfterCommit(func() { httpapi.CloseSessionStreams(log.Context(), sessions) })
 		record := userTarget(u)
-		record.action, record.outcome = "auth.password.reset", auditevent.OutcomeOk
-		record.diff = map[string]any{"signedOutSessions": len(sessions)}
-		return log.record(record)
+		record.Action, record.Outcome = "auth.password.reset", auditevent.OutcomeOk
+		record.Diff = map[string]any{"signedOutSessions": len(sessions)}
+		return log.Record(record)
 	})
 }
 
@@ -551,13 +554,13 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 		return err
 	}
 	if !ok {
-		err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+		err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 			if err := throttleFail(ctx, tx.Catalog, keys, 1, app.now().UTC()); err != nil {
 				return err
 			}
 			record := userTarget(u)
-			record.action, record.outcome = "auth.password.changed", auditevent.OutcomeDenied
-			return log.record(record)
+			record.Action, record.Outcome = "auth.password.changed", auditevent.OutcomeDenied
+			return log.Record(record)
 		})
 		if err != nil {
 			return err
@@ -569,7 +572,7 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 		return err
 	}
 	verified := u.PasswordHash
-	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		u, err := actingUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -594,11 +597,11 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 		if err := throttleClear(ctx, tx.Catalog, keys); err != nil {
 			return err
 		}
-		log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, sessions) })
+		log.AfterCommit(func() { httpapi.CloseSessionStreams(log.Context(), sessions) })
 		record := userTarget(u)
-		record.action, record.outcome = "auth.password.changed", auditevent.OutcomeOk
-		record.diff = map[string]any{"signedOutSessions": len(sessions)}
-		return log.record(record)
+		record.Action, record.Outcome = "auth.password.changed", auditevent.OutcomeOk
+		record.Diff = map[string]any{"signedOutSessions": len(sessions)}
+		return log.Record(record)
 	})
 }
 
@@ -609,8 +612,8 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 // transaction and, after the commit, closes this process's event streams of
 // the user's now stale sessions; other processes close theirs at the next
 // heartbeat, which re-resolves the credential.
-func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, error) {
-	client := log.client
+func bumpPrincipal(ctx context.Context, log *identity.AuditSink, u *ent.User) (*ent.User, error) {
+	client := log.Tx().Catalog
 	if err := revokeDevices(ctx, client, u.ID, time.Now().UTC()); err != nil {
 		return nil, err
 	}
@@ -623,7 +626,7 @@ func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, 
 	}
 	keep := ""
 	meta := httpapi.RequestMetaFrom(ctx)
-	if meta.Principal.CredentialKind == httpapi.CredentialSession && meta.Principal.UserID == u.ID {
+	if meta.Principal.CredentialKind == access.CredentialSession && meta.Principal.UserID == u.ID {
 		keep = meta.Principal.CredentialID
 		if err := client.Session.Update().Where(session.IDEQ(keep), session.UserIDEQ(u.ID)).
 			SetPrincipalVersion(updated.PrincipalVersion).Exec(ctx); err != nil {
@@ -634,7 +637,7 @@ func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, 
 	if err != nil {
 		return nil, err
 	}
-	log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, stale) })
+	log.AfterCommit(func() { httpapi.CloseSessionStreams(log.Context(), stale) })
 	return updated, nil
 }
 
@@ -646,8 +649,8 @@ func bumpPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, 
 // permission cache misses on the new version, and `principal.changed` closes
 // the user's open event streams (API-062). Disabling a user still revokes
 // everything (IAM-015).
-func bumpRights(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, error) {
-	client := log.client
+func bumpRights(ctx context.Context, log *identity.AuditSink, u *ent.User) (*ent.User, error) {
+	client := log.Tx().Catalog
 	before := u.PrincipalVersion
 	updated, err := client.User.UpdateOne(u).AddPrincipalVersion(1).SetUpdatedAt(time.Now().UTC()).Save(ctx)
 	if err != nil {
@@ -675,13 +678,13 @@ func bumpRights(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, err
 
 // publishPrincipalChanged publishes `principal.changed` (ids and versions
 // only) in the transaction of the bump.
-func publishPrincipalChanged(ctx context.Context, log *auditLog, u *ent.User) error {
+func publishPrincipalChanged(ctx context.Context, log *identity.AuditSink, u *ent.User) error {
 	id, err := uuid.Parse(u.ID)
 	if err != nil {
 		return err
 	}
 	event := gen.PrincipalChangedEvent{Type: "principal.changed", UserId: openapi_types.UUID(id), PrincipalVersion: u.PrincipalVersion}
-	return log.tx.Publish(ctx, "system", "principal.changed", event)
+	return log.Tx().Publish(ctx, "system", "principal.changed", event)
 }
 
 func deref(value *string) string {

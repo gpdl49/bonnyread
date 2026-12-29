@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -144,5 +146,5 @@ func TestRenamePlanApplyTV(t *testing.T) {
 
 // ownerContext carries an all-grants principal so scope filters see every title.
 func ownerContext(t *testing.T) context.Context {
-	return httpapi.WithPrincipal(t.Context(), httpapi.Principal{UserID: "owner", Grants: []string{"*"}})
+	return httpapi.WithPrincipal(t.Context(), access.Principal{UserID: "owner", Grants: []string{"*"}})
 }

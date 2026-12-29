@@ -1,4 +1,4 @@
-package api
+package access
 
 import (
 	"slices"
@@ -132,13 +132,13 @@ func (a Assignment) contains(resource string, t Target, userID string) bool {
 func Authorize(p Principal, perm string, t *Target) error {
 	resource, _, _ := splitPermission(perm)
 	if t != nil && t.RequiresUnscopedOwner && !p.HasUnscopedOwnerAssignment() {
-		return &Problem{Status: 403, Code: "forbidden", Detail: "This operation requires an unscoped Owner assignment."}
+		return &Denial{Status: 403, Code: "forbidden", Detail: "This operation requires an unscoped Owner assignment."}
 	}
 	if t == nil || !Scoped(perm) {
 		if p.Can(perm) {
 			return nil
 		}
-		return &Problem{Status: 403, Code: "forbidden", Detail: "The credential does not grant this operation."}
+		return &Denial{Status: 403, Code: "forbidden", Detail: "The credential does not grant this operation."}
 	}
 	visible := false
 	read := resource + ":read"
@@ -149,9 +149,9 @@ func Authorize(p Principal, perm string, t *Target) error {
 		visible = visible || (p.grants(a, read) && a.forPermission(read).contains(resource, *t, p.UserID))
 	}
 	if visible {
-		return &Problem{Status: 403, Code: "forbidden", Detail: "The credential does not grant this operation on this resource."}
+		return &Denial{Status: 403, Code: "forbidden", Detail: "The credential does not grant this operation on this resource."}
 	}
-	return &Problem{Status: 404, Code: "not_found", Detail: "Not found."}
+	return &Denial{Status: 404, Code: "not_found", Detail: "Not found."}
 }
 
 // CanWithin reports whether the principal holds perm in one assignment whose
@@ -257,3 +257,86 @@ func (s Scope) LibraryGroups(kind string) (all bool, groups []string) {
 	}
 	return false, groups
 }
+
+const (
+	requestRead   = "request:read"
+	requestUpdate = "request:update"
+)
+
+// issueRead is own for Requesters and Viewers (10-identity-and-access.md).
+const issueRead = "issue:read"
+
+// forPermission intersects assignment ownership with the built-in role's
+// permission-specific ownership (IAM-071). In particular, a Member can read
+// other requests while only being able to withdraw their own. Returning a
+// value keeps other grants and parallel checks on the assignment unaffected.
+func (a Assignment) forPermission(perm string) Assignment {
+	switch a.Role {
+	case "requester":
+		if perm == requestRead || perm == requestUpdate || perm == issueRead {
+			a.Ownership = OwnershipOwn
+		}
+	case "viewer":
+		if perm == requestRead || perm == issueRead {
+			a.Ownership = OwnershipOwn
+		}
+	case "member":
+		if perm == requestUpdate {
+			a.Ownership = OwnershipOwn
+		}
+	}
+	return a
+}
+
+// HasRole reports whether a role in the list covers the target.
+func (s Scope) HasRole(t Target, roles []string) bool {
+	for _, a := range s.rules {
+		if a.Role != "" && slices.Contains(roles, a.Role) && a.contains(s.resource, t, s.userID) {
+			return true
+		}
+	}
+	return false
+}
+
+// RolesForKind lists the roles granting perm for the kind across library groups.
+func RolesForKind(p Principal, perm, kind string) []string {
+	var roles []string
+	for _, a := range p.assignments() {
+		if a.Role != "" && p.grants(a, perm) && a.coversKind(kind) && !slices.Contains(roles, a.Role) {
+			roles = append(roles, a.Role)
+		}
+	}
+	return roles
+}
+
+// Denial describes a refused authorization decision.
+type Denial struct {
+	Status int
+	Code   string
+	Detail string
+}
+
+func (d *Denial) Error() string { return d.Code }
+
+// CanAccessWholeKindQuota requires one assignment covering the whole kind. Quotas
+// span all library groups. Ownership applies only to an individual override.
+func (p Principal) CanAccessWholeKindQuota(permission, kind, subject string) bool {
+	for _, a := range p.Assignments {
+		if p.grants(a, permission) && a.coversKind(kind) && len(a.LibraryGroups) == 0 &&
+			(a.Ownership != OwnershipOwn || subject != "" && p.UserID == subject) {
+			return true
+		}
+	}
+	return false
+}
+
+// ScopeDenied is a 403 from Authorize raised inside a transaction. The
+// transaction rolls back, then Execute records the denial (IAM-091) and
+// answers 403 forbidden; recording it inside the write transaction would
+// need a second writer.
+type ScopeDenied struct {
+	Permission string
+	Detail     string
+}
+
+func (e *ScopeDenied) Error() string { return e.Detail }

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -241,7 +243,7 @@ func (app *App) ReplaceDownloadPolicies(ctx context.Context, input gen.DownloadP
 		}
 		policies = append(policies, p)
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if _, err := tx.Catalog.DownloadPolicy.Delete().Exec(ctx); err != nil {
 			return err
 		}
@@ -339,7 +341,7 @@ func (app *App) ReplaceFileContentPolicies(ctx context.Context, input gen.FileCo
 			return gen.FileContentPolicies{}, problem(http.StatusUnprocessableEntity, "validation_failed", fmt.Sprintf("%s: %v", kind, err))
 		}
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		for _, item := range input.Items {
 			create := tx.Catalog.FileContentPolicy.Create().SetID(string(item.MediaKind)).SetMode(filecontentpolicy.Mode(item.Mode)).
 				SetRules(item.Rules).SetOnBlocked(filecontentpolicy.OnBlocked(item.OnBlocked)).SetPushToClient(item.PushToClient).

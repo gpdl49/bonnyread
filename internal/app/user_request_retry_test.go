@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -21,7 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 )
 
-func (h *fulfilHarness) retry(p httpapi.Principal, id int64, key, tag string) (RequestResult, error) {
+func (h *fulfilHarness) retry(p access.Principal, id int64, key, tag string) (RequestResult, error) {
 	return h.core.RetryUserRequest(httpapi.WithPrincipal(h.t.Context(), p), strconv.FormatInt(id, 10), gen.RetryUserRequestParams{IdempotencyKey: key, IfMatch: tag})
 }
 
@@ -47,7 +49,7 @@ func (h *fulfilHarness) stopped(target int64) (int64, *rivertype.JobRow) {
 }
 
 // notRetried checks that a retry is refused and leaves no trace.
-func (h *fulfilHarness) notRetried(p httpapi.Principal, id int64, code string) {
+func (h *fulfilHarness) notRetried(p access.Principal, id int64, code string) {
 	h.t.Helper()
 	before, effects, jobs := h.row(id), h.effects(), len(h.jobs(id))
 	h.keys++
@@ -202,14 +204,14 @@ func TestRequestRetry(t *testing.T) {
 		// The series moves to a root of another group. The original root still
 		// needs authority, and the retry does not follow the series.
 		c.RootFolder.Create().SetID("elsewhere").SetPath(h.library + "-elsewhere").SetMediaKind("tv").SetSlotDefinitionID(tvMonitoringSlotID).SetMarker(uuid.New()).ExecX(ctx)
-		scoped := map[string]httpapi.Principal{}
+		scoped := map[string]access.Principal{}
 		for group, root := range map[string]string{"original": tvMonitoringRootID, "current": "elsewhere"} {
 			c.LibraryGroup.Create().SetID(group).SetName(group).SetNameFolded(group).ExecX(ctx)
 			c.LibraryGroupMember.Create().SetRootFolderID(root).SetLibraryGroupID(group).ExecX(ctx)
 		}
 		for name, groups := range map[string][]string{"original": {"original"}, "current": {"current"}, "both": {"original", "current"}} {
 			p := h.mod
-			p.Assignments = append([]httpapi.Assignment(nil), h.mod.Assignments...)
+			p.Assignments = append([]access.Assignment(nil), h.mod.Assignments...)
 			p.Assignments[0].LibraryGroups = groups
 			scoped[name] = p
 		}

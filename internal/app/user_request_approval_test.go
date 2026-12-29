@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/intent"
 
@@ -32,7 +34,7 @@ func TestStagedRequestApproval(t *testing.T) {
 		}
 		a, b := newRequest("alice"), newRequest("bob")
 		moderator := draftRequestPrincipal(&ent.RoleAssignment{Role: "manager"})
-		moderator.CredentialKind = httpapi.CredentialSession
+		moderator.CredentialKind = access.CredentialSession
 		acting := httpapi.WithPrincipal(ctx, moderator)
 		id := func(row *ent.Intent) string { return strconv.FormatInt(row.ID, 10) }
 		ap := gen.ApproveUserRequestParams{IfMatch: requestTag(a), IdempotencyKey: "approve-a"}
@@ -51,7 +53,7 @@ func TestStagedRequestApproval(t *testing.T) {
 			}
 		}
 		hidden := moderator
-		hidden.Assignments = []httpapi.Assignment{{Role: "manager", Grants: []string{"request:*"}, LibraryGroups: []string{"other"}}}
+		hidden.Assignments = []access.Assignment{{Role: "manager", Grants: []string{"request:*"}, LibraryGroups: []string{"other"}}}
 		if _, err := app.ApproveUserRequest(httpapi.WithPrincipal(ctx, hidden), id(a), ap, nil); requestProblemCode(t, err) != "not_found" {
 			t.Fatalf("hidden approval: %v", err)
 		}

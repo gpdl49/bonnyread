@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/cooldown"
@@ -196,7 +198,7 @@ func (app *App) TestMetadataCredential(ctx context.Context, source gen.MetadataC
 	}
 	checkedAt := time.Now().UTC().Truncate(time.Millisecond)
 	result := gen.MetadataCredentialTest{Source: source, Outcome: check.outcome, Origin: originBody(check.origin), CheckedAt: checkedAt}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		verdict := credentials.ValidationUnknown
 		switch check.outcome {
 		case gen.MetadataTestOk:
@@ -209,9 +211,9 @@ func (app *App) TestMetadataCredential(ctx context.Context, source gen.MetadataC
 				return err
 			}
 		}
-		if err := audit.record(auditRecord{action: "metadata_credential.tested", outcome: auditevent.OutcomeOk,
-			targetType: "metadata_credential", targetID: string(key) + ":api_key",
-			diff: map[string]any{"outcome": string(check.outcome), "origin": string(result.Origin)}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "metadata_credential.tested", Outcome: auditevent.OutcomeOk,
+			TargetType: "metadata_credential", TargetID: string(key) + ":api_key",
+			Diff: map[string]any{"outcome": string(check.outcome), "origin": string(result.Origin)}}); err != nil {
 			return err
 		}
 		return tx.Publish(ctx, "health", eventCredentialTested, map[string]string{

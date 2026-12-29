@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 
 	"github.com/google/uuid"
@@ -36,8 +38,8 @@ import (
 type fulfilHarness struct {
 	*identityHarness
 	library string
-	alice   httpapi.Principal
-	mod     httpapi.Principal
+	alice   access.Principal
+	mod     access.Principal
 	tvdb    int64
 	keys    int
 }
@@ -53,10 +55,10 @@ func newFulfilHarness(t *testing.T, database store.DatabaseConfig) *fulfilHarnes
 			t.Fatal(err)
 		}
 	})
-	person := func(id string, role roleassignment.Role) httpapi.Principal {
+	person := func(id string, role roleassignment.Role) access.Principal {
 		h.catalog().User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("member").SaveX(t.Context())
-		assignments, grants := scopedAssignments(&ent.User{ID: id}, []*ent.RoleAssignment{{Role: role}})
-		return httpapi.Principal{UserID: id, Assignments: assignments, Grants: grants, CredentialKind: httpapi.CredentialSession, CredentialID: "test"}
+		assignments, grants := access.ScopedAssignments(&ent.User{ID: id}, []*ent.RoleAssignment{{Role: role}})
+		return access.Principal{UserID: id, Assignments: assignments, Grants: grants, CredentialKind: access.CredentialSession, CredentialID: "test"}
 	}
 	h.alice, h.mod = person("alice", "requester"), person("mod", "manager")
 	return h
@@ -85,7 +87,7 @@ func (h *fulfilHarness) ingest() []int64 {
 	return append([]int64{series.ID}, h.catalog().Entity.Query().Where(entity.ParentIDEQ(series.ID)).Order(entity.ByNumber()).IDsX(h.t.Context())...)
 }
 
-func (h *fulfilHarness) create(p httpapi.Principal, target int64) (RequestResult, error) {
+func (h *fulfilHarness) create(p access.Principal, target int64) (RequestResult, error) {
 	h.keys++
 	no, all := false, gen.RequestPresetAll
 	body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
@@ -124,7 +126,7 @@ func (h *fulfilHarness) reports(id int64, state gen.RequestFulfilmentState, reas
 	}
 }
 
-func (h *fulfilHarness) approveAs(p httpapi.Principal, id int64, key string) (RequestResult, error) {
+func (h *fulfilHarness) approveAs(p access.Principal, id int64, key string) (RequestResult, error) {
 	return h.core.ApproveUserRequest(httpapi.WithPrincipal(h.t.Context(), p), strconv.FormatInt(id, 10),
 		gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: h.read(id).ETag}, nil)
 }

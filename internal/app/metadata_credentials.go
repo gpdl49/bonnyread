@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/credentials"
@@ -56,7 +58,7 @@ func metadataSourceCredentials(ctx context.Context, resolver *credentials.Resolv
 
 func (app *App) ReplaceMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource, kind httpapi.MetadataCredentialKind, secret string) (gen.MetadataSourceCredentials, error) {
 	key := projectkeys.Source(source)
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := credentials.SetUser(ctx, tx.Catalog, key, credentials.Kind(kind), secret); err != nil {
 			return metadataCredentialProblem(err)
 		}
@@ -72,7 +74,7 @@ func (app *App) ReplaceMetadataCredential(ctx context.Context, source gen.Metada
 func (app *App) DeleteMetadataCredential(ctx context.Context, source gen.MetadataCredentialSource, kind httpapi.MetadataCredentialKind) error {
 	key := projectkeys.Source(source)
 	changed := false
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		removed, err := credentials.DeleteUser(ctx, tx.Catalog, key, credentials.Kind(kind))
 		if err != nil {
 			return metadataCredentialProblem(err)
@@ -92,9 +94,9 @@ func (app *App) DeleteMetadataCredential(ctx context.Context, source gen.Metadat
 // metadataCredentialAudit records the change without the value (IAM-092)
 // and publishes it, so every node re-evaluates the degraded-source issue:
 // a change resets the stored test verdict.
-func metadataCredentialAudit(ctx context.Context, tx *store.Tx, audit *auditLog, action string, source projectkeys.Source, kind httpapi.MetadataCredentialKind) error {
-	if err := audit.record(auditRecord{action: "metadata_credential." + action, outcome: auditevent.OutcomeOk,
-		targetType: "metadata_credential", targetID: string(source) + ":" + string(kind)}); err != nil {
+func metadataCredentialAudit(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, action string, source projectkeys.Source, kind httpapi.MetadataCredentialKind) error {
+	if err := audit.Record(identity.AuditRecord{Action: "metadata_credential." + action, Outcome: auditevent.OutcomeOk,
+		TargetType: "metadata_credential", TargetID: string(source) + ":" + string(kind)}); err != nil {
 		return err
 	}
 	return tx.Publish(ctx, "health", eventCredentialChanged, map[string]string{

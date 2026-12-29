@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -92,7 +94,7 @@ func checkConcurrentGrab(t *testing.T, database store.DatabaseConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := second.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	principal, err := second.Authenticate(ctx, access.CredentialSession, login.Token)
 	if err != nil || !principal.Authenticated() {
 		t.Fatalf("cross-node authentication failed: %v", err)
 	}

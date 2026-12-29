@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -311,7 +313,7 @@ func TestEventStreamHidesOutOfScopeItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := f.core.principalFor(ctx, u, httpapi.CredentialSession, "s")
+	principal, err := f.core.principalFor(ctx, u, access.CredentialSession, "s")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -531,13 +533,13 @@ func TestPermissionCacheKeyedByPrincipalVersion(t *testing.T) {
 	f := openScopeFixture(t)
 	ctx := t.Context()
 	userID, _ := f.newUser("cache-user", "viewer")
-	load := func() (*ent.User, httpapi.Principal) {
+	load := func() (*ent.User, access.Principal) {
 		t.Helper()
 		u, err := f.core.store.Catalog.User.Get(ctx, userID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := f.core.principalFor(ctx, u, httpapi.CredentialSession, "s")
+		p, err := f.core.principalFor(ctx, u, access.CredentialSession, "s")
 		if err != nil {
 			t.Fatal(err)
 		}

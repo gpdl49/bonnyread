@@ -10,6 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -60,43 +63,43 @@ func parseBearer(value, prefix string) (id, secret string, ok bool) {
 	return rest[:bearerIDLength], rest[bearerIDLength+1:], true
 }
 
-func (app *App) authenticateAPIKey(ctx context.Context, value string) (httpapi.Principal, error) {
+func (app *App) authenticateAPIKey(ctx context.Context, value string) (access.Principal, error) {
 	id, secret, ok := parseBearer(value, apiKeyPrefix)
 	if !ok {
-		return httpapi.Principal{}, nil
+		return access.Principal{}, nil
 	}
 	key, err := app.store.Catalog.APIKey.Get(ctx, id)
 	if ent.IsNotFound(err) {
-		return httpapi.Principal{}, nil
+		return access.Principal{}, nil
 	}
 	if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
 	if subtle.ConstantTimeCompare(bearerSecretHash(secret), key.SecretHash) != 1 {
-		return httpapi.Principal{}, nil
+		return access.Principal{}, nil
 	}
 	now := time.Now().UTC()
 	if key.RevokedAt != nil {
-		return httpapi.Principal{}, problem(401, "credential_revoked", "The API key was revoked.")
+		return access.Principal{}, problem(401, "credential_revoked", "The API key was revoked.")
 	}
 	if key.ExpiresAt != nil && !now.Before(*key.ExpiresAt) {
-		return httpapi.Principal{}, problem(401, "credential_expired", "The API key expired.")
+		return access.Principal{}, problem(401, "credential_expired", "The API key expired.")
 	}
 	owner, err := app.store.Catalog.User.Get(ctx, key.UserID)
 	if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
 	if owner.Disabled || owner.PrincipalVersion != key.PrincipalVersion {
-		return httpapi.Principal{}, problem(401, "credential_revoked", "The API key's owner changed; create a new key.")
+		return access.Principal{}, problem(401, "credential_revoked", "The API key's owner changed; create a new key.")
 	}
 	if key.LastUsedAt == nil || now.Sub(*key.LastUsedAt) >= apiKeyLastUsedWindow {
 		if err := app.store.Catalog.APIKey.UpdateOne(key).SetLastUsedAt(now).Exec(ctx); err != nil {
-			return httpapi.Principal{}, err
+			return access.Principal{}, err
 		}
 	}
-	principal, err := app.principalFor(ctx, owner, httpapi.CredentialAPIKey, key.ID)
+	principal, err := app.principalFor(ctx, owner, access.CredentialAPIKey, key.ID)
 	if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
 	principal.Cap = append([]string{}, key.Permissions...)
 	return principal, nil
@@ -120,7 +123,7 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 		return gen.ApiKeyCreated{}, problem(422, "validation_failed", "Choose a preset or at least one permission.")
 	}
 	for _, perm := range permissions {
-		if !validPermission(perm) {
+		if !access.ValidPermission(perm) {
 			return gen.ApiKeyCreated{}, problem(422, "validation_failed", "Unknown permission "+perm+".")
 		}
 		if !principal.Can(perm) {
@@ -158,7 +161,7 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 		return gen.ApiKeyCreated{}, problem(403, "forbidden", "Creating a service account requires user:create.")
 	}
 	var created gen.ApiKeyCreated
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		creator, err := currentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -184,9 +187,9 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 		if expires != nil {
 			diff["expiresAt"] = expires.Format(time.RFC3339)
 		}
-		if err := log.record(auditRecord{
-			action: "credential.created", targetType: "api_key", targetID: key.ID, targetName: key.Name,
-			outcome: auditevent.OutcomeOk, diff: diff,
+		if err := log.Record(identity.AuditRecord{
+			Action: "credential.created", TargetType: "api_key", TargetID: key.ID, TargetName: key.Name,
+			Outcome: auditevent.OutcomeOk, Diff: diff,
 		}); err != nil {
 			return err
 		}
@@ -200,7 +203,7 @@ func (app *App) CreateAPIKey(ctx context.Context, input gen.ApiKeyInput) (gen.Ap
 // createServiceAccount adds a service user named after the key (IAM-010,
 // IAM-074) and records `user.created`. It has no role assignment, so it is
 // authorised for nothing until one is added (IAM-071 "Default scope").
-func createServiceAccount(ctx context.Context, client *ent.Client, log *auditLog, creator *ent.User, name string, permissions []string) (*ent.User, error) {
+func createServiceAccount(ctx context.Context, client *ent.Client, log *identity.AuditSink, creator *ent.User, name string, permissions []string) (*ent.User, error) {
 	folded := foldUsername(name)
 	taken, err := client.User.Query().Where(user.UsernameFoldedEQ(folded)).Exist(ctx)
 	if err != nil {
@@ -219,16 +222,16 @@ func createServiceAccount(ctx context.Context, client *ent.Client, log *auditLog
 		return nil, err
 	}
 	record := userTarget(account)
-	record.action, record.outcome = "user.created", auditevent.OutcomeOk
-	record.diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{}}}
-	return account, log.record(record)
+	record.Action, record.Outcome = "user.created", auditevent.OutcomeOk
+	record.Diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{}}}
+	return account, log.Record(record)
 }
 
 // canManageKeyOf reports whether the principal may act on keys of owner:
 // its own always, others' with credential:<action>, and Owners' keys only as
 // an Owner (IAM-056, IAM-071). The Owner-target rule depends on the target
 // user, which the route authoriser does not see.
-func canManageKeyOf(principal httpapi.Principal, owner *ent.User, action string) bool {
+func canManageKeyOf(principal access.Principal, owner *ent.User, action string) bool {
 	if owner.ID == principal.UserID {
 		return true
 	}
@@ -284,7 +287,7 @@ func (app *App) ListAPIKeys(ctx context.Context) ([]gen.ApiKey, error) {
 // see is reported as absent (API-021).
 func (app *App) RevokeAPIKey(ctx context.Context, id string) error {
 	principal := httpapi.RequestMetaFrom(ctx).Principal
-	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		key, err := tx.Catalog.APIKey.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return nil
@@ -308,9 +311,9 @@ func (app *App) RevokeAPIKey(ctx context.Context, id string) error {
 		if err := tx.Catalog.APIKey.UpdateOne(key).SetRevokedAt(time.Now().UTC()).Exec(ctx); err != nil {
 			return err
 		}
-		return log.record(auditRecord{
-			action: "credential.revoked", targetType: "api_key", targetID: key.ID, targetName: key.Name,
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"kind": "api_key", "owner": owner.ID},
+		return log.Record(identity.AuditRecord{
+			Action: "credential.revoked", TargetType: "api_key", TargetID: key.ID, TargetName: key.Name,
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"kind": "api_key", "owner": owner.ID},
 		})
 	})
 }

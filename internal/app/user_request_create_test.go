@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/domain/library"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -52,9 +54,9 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	for _, id := range []string{"alice", "bob", "carol", "dave", "mod"} {
 		c.User.Create().SetID(id).SetKind("human").SetUsername(id).SetUsernameFolded(id).SetRole("member").SaveX(ctx)
 	}
-	as := func(id string, role roleassignment.Role, groups ...string) httpapi.Principal {
-		assignments, grants := scopedAssignments(&ent.User{ID: id}, []*ent.RoleAssignment{{Role: role, LibraryGroups: groups}})
-		return httpapi.Principal{UserID: id, Assignments: assignments, Grants: grants, CredentialKind: httpapi.CredentialSession, CredentialID: "test"}
+	as := func(id string, role roleassignment.Role, groups ...string) access.Principal {
+		assignments, grants := access.ScopedAssignments(&ent.User{ID: id}, []*ent.RoleAssignment{{Role: role, LibraryGroups: groups}})
+		return access.Principal{UserID: id, Assignments: assignments, Grants: grants, CredentialKind: access.CredentialSession, CredentialID: "test"}
 	}
 	alice, bob, mod := as("alice", "requester"), as("bob", "requester"), as("mod", "manager")
 
@@ -89,7 +91,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 		return gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no,
 			Target: target(fmt.Sprintf(`{"entityId":"%d","childEntityIds":[%s]}`, entityID, strings.Join(ids, ",")))}
 	}
-	create := func(p httpapi.Principal, key string, body gen.CreateUserRequest) (RequestResult, error) {
+	create := func(p access.Principal, key string, body gen.CreateUserRequest) (RequestResult, error) {
 		return app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), gen.CreateUserRequestParams{IdempotencyKey: key}, body)
 	}
 	fails := func(err error, code string) *requestProblem {
@@ -135,11 +137,11 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	first := request(series, seasons[1])
 	for _, tc := range []struct {
 		name string
-		p    httpapi.Principal
+		p    access.Principal
 		body gen.CreateUserRequest
 		code string
 	}{
-		{"signed out", httpapi.Principal{}, first, "unauthenticated"},
+		{"signed out", access.Principal{}, first, "unauthenticated"},
 		{"viewer", as("carol", "viewer"), first, "forbidden"},
 		{"unplaced series outside library", as("alice", "requester", "other"), first, "not_found"},
 		{"placed series outside library", as("alice", "requester", "other"), request(f.info.SeasonID), "not_found"},
@@ -245,7 +247,7 @@ func testStagedRequestCreation(t *testing.T, config store.DatabaseConfig) {
 	}
 	conforms("QuotaExceeded", quota.ProblemBody("req"))
 
-	approve := func(p httpapi.Principal, id, key string, body *gen.ApproveRequest) (RequestResult, error) {
+	approve := func(p access.Principal, id, key string, body *gen.ApproveRequest) (RequestResult, error) {
 		return app.ApproveUserRequest(httpapi.WithPrincipal(ctx, p), id, gen.ApproveUserRequestParams{IdempotencyKey: key, IfMatch: requestTag(row(id))}, body)
 	}
 	changes := func() int { return c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx) }

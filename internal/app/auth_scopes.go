@@ -7,6 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -116,48 +119,13 @@ var roleRank = map[user.Role]int{
 	user.RoleManager: 5, user.RoleAdmin: 6, user.RoleOwner: 7,
 }
 
-// roleGrantsFor is the permission set of role for u: the built-in matrix, or
-// the ticked permissions for the Service role (IAM-071, IAM-074).
-func roleGrantsFor(u *ent.User, role user.Role) []string {
-	if role == user.RoleService {
-		return u.Permissions
-	}
-	return roleGrants[role]
-}
-
-// scopedAssignments converts assignment rows to the authoriser's form and
-// returns the union of their grants (IAM-063).
-func scopedAssignments(u *ent.User, rows []*ent.RoleAssignment) ([]httpapi.Assignment, []string) {
-	assignments := make([]httpapi.Assignment, 0, len(rows))
-	grants := []string{}
-	for _, row := range rows {
-		role := user.Role(row.Role)
-		a := httpapi.Assignment{
-			ID: row.ID, Role: string(role), Source: string(row.Source), Grants: slices.Clone(roleGrantsFor(u, role)),
-			Kinds: slices.Clone(row.Kinds), LibraryGroups: slices.Clone(row.LibraryGroups),
-		}
-		if row.Ownership != nil {
-			a.Ownership = string(*row.Ownership)
-		}
-		assignments = append(assignments, a)
-		for _, grant := range a.Grants {
-			if !slices.Contains(grants, grant) {
-				grants = append(grants, grant)
-			}
-		}
-	}
-	return assignments, grants
-}
-
-// principalFor builds the request principal for u from its cached
-// assignments (F4 steps 2–3).
-func (app *App) principalFor(ctx context.Context, u *ent.User, kind httpapi.CredentialKind, credentialID string) (httpapi.Principal, error) {
+func (app *App) principalFor(ctx context.Context, u *ent.User, kind access.CredentialKind, credentialID string) (access.Principal, error) {
 	rows, err := app.cachedAssignments(ctx, u)
 	if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
-	assignments, grants := scopedAssignments(u, rows)
-	return httpapi.Principal{
+	assignments, grants := access.ScopedAssignments(u, rows)
+	return access.Principal{
 		UserID: u.ID, Username: u.Username, Kind: string(u.Kind), Role: string(u.Role),
 		Grants: grants, Assignments: assignments, CredentialKind: kind, CredentialID: credentialID,
 	}, nil
@@ -243,8 +211,8 @@ func assignmentSpecFrom(input gen.RoleAssignmentInput) (assignmentSpec, error) {
 
 // createAssignment adds an assignment for u and records `role.assigned`
 // when audited. The caller syncs the user's role and bumps its principal_version.
-func createAssignment(ctx context.Context, log *auditLog, u *ent.User, spec assignmentSpec, createdBy string, audited bool) (*ent.RoleAssignment, error) {
-	create := log.client.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(spec.role)).
+func createAssignment(ctx context.Context, log *identity.AuditSink, u *ent.User, spec assignmentSpec, createdBy string, audited bool) (*ent.RoleAssignment, error) {
+	create := log.Tx().Catalog.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(spec.role)).
 		SetSource(spec.source).SetNillableOwnership(spec.ownership).SetCreatedAt(time.Now().UTC())
 	if len(spec.kinds) > 0 {
 		create.SetKinds(spec.kinds)
@@ -266,9 +234,9 @@ func createAssignment(ctx context.Context, log *auditLog, u *ent.User, spec assi
 		return row, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome = "role.assigned", auditevent.OutcomeOk
-	record.diff = map[string]any{"after": assignmentDiff(row), "source": string(row.Source)}
-	if err := log.record(record); err != nil {
+	record.Action, record.Outcome = "role.assigned", auditevent.OutcomeOk
+	record.Diff = map[string]any{"after": assignmentDiff(row), "source": string(row.Source)}
+	if err := log.Record(record); err != nil {
 		return nil, err
 	}
 	return row, nil
@@ -353,8 +321,8 @@ func (app *App) ListRoleAssignments(ctx context.Context, userID string) ([]gen.R
 // changedPrincipal syncs u's role, bumps its principal_version (IAM-016)
 // without revoking its credentials (F2 step 5, bumpRights) and drops its
 // cached permissions after the commit.
-func (app *App) changedPrincipal(ctx context.Context, log *auditLog, u *ent.User) (*ent.User, error) {
-	u, err := syncUserRole(ctx, log.client, u)
+func (app *App) changedPrincipal(ctx context.Context, log *identity.AuditSink, u *ent.User) (*ent.User, error) {
+	u, err := syncUserRole(ctx, log.Tx().Catalog, u)
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +330,7 @@ func (app *App) changedPrincipal(ctx context.Context, log *auditLog, u *ent.User
 		return nil, err
 	}
 	id := u.ID
-	log.afterCommit(func() { app.permissions.forget(id) })
+	log.AfterCommit(func() { app.permissions.forget(id) })
 	return u, nil
 }
 
@@ -379,9 +347,9 @@ func checkServiceScope(ctx context.Context, client *ent.Client, actor, u *ent.Us
 	if err != nil {
 		return err
 	}
-	assignments, grants := scopedAssignments(actor, rows)
-	principal := httpapi.Principal{UserID: actor.ID, Grants: grants, Assignments: assignments}
-	scope := httpapi.Assignment{Kinds: spec.kinds, LibraryGroups: spec.groups}
+	assignments, grants := access.ScopedAssignments(actor, rows)
+	principal := access.Principal{UserID: actor.ID, Grants: grants, Assignments: assignments}
+	scope := access.Assignment{Kinds: spec.kinds, LibraryGroups: spec.groups}
 	if spec.ownership != nil {
 		scope.Ownership = string(*spec.ownership)
 	}
@@ -402,7 +370,7 @@ func (app *App) CreateRoleAssignment(ctx context.Context, userID string, input g
 		return gen.RoleAssignment{}, err
 	}
 	var result gen.RoleAssignment
-	err = app.userChange(ctx, "user:update", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err = app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		u, err := loadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
@@ -456,7 +424,7 @@ func (app *App) DeleteRoleAssignment(ctx context.Context, userID, assignmentID s
 	if err != nil || id <= 0 {
 		return problem(404, "not_found", "No such role assignment.")
 	}
-	return app.userChange(ctx, "user:update", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	return app.userChange(ctx, "user:update", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		u, err := loadUser(ctx, tx.Catalog, userID)
 		if err != nil {
 			return err
@@ -491,9 +459,9 @@ func (app *App) DeleteRoleAssignment(ctx context.Context, userID, assignmentID s
 			return err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "role.unassigned", auditevent.OutcomeOk
-		record.diff = map[string]any{"before": assignmentDiff(row), "source": string(row.Source)}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome = "role.unassigned", auditevent.OutcomeOk
+		record.Diff = map[string]any{"before": assignmentDiff(row), "source": string(row.Source)}
+		if err := log.Record(record); err != nil {
 			return err
 		}
 		_, err = app.changedPrincipal(ctx, log, u)

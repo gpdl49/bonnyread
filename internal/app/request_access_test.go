@@ -4,16 +4,18 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
 )
 
 // Use the same built-in grants and scope conversion as authenticated users.
-func draftRequestPrincipal(rows ...*ent.RoleAssignment) httpapi.Principal {
+func draftRequestPrincipal(rows ...*ent.RoleAssignment) access.Principal {
 	u := &ent.User{ID: "alice"}
-	assignments, grants := scopedAssignments(u, rows)
-	return httpapi.Principal{UserID: u.ID, Assignments: assignments, Grants: grants}
+	assignments, grants := access.ScopedAssignments(u, rows)
+	return access.Principal{UserID: u.ID, Assignments: assignments, Grants: grants}
 }
 
 func requestProblemCode(t *testing.T, err error) string {
@@ -29,8 +31,8 @@ func requestProblemCode(t *testing.T, err error) string {
 }
 
 func TestDraftRequestRoleMatrix(t *testing.T) {
-	own := &httpapi.Target{Kind: "tv", LibraryGroups: []string{"A"}, OwnerID: "alice"}
-	other := &httpapi.Target{Kind: "tv", LibraryGroups: []string{"A"}, OwnerID: "bob"}
+	own := &access.Target{Kind: "tv", LibraryGroups: []string{"A"}, OwnerID: "alice"}
+	other := &access.Target{Kind: "tv", LibraryGroups: []string{"A"}, OwnerID: "bob"}
 	for _, tc := range []struct {
 		role                                                  roleassignment.Role
 		create, otherRead, ownWithdraw, otherWithdraw, decide string
@@ -46,7 +48,7 @@ func TestDraftRequestRoleMatrix(t *testing.T) {
 	} {
 		t.Run(string(tc.role), func(t *testing.T) {
 			p := draftRequestPrincipal(&ent.RoleAssignment{Role: tc.role, Kinds: []string{"tv"}, LibraryGroups: []string{"A"}})
-			for _, target := range []*httpapi.Target{own, other} {
+			for _, target := range []*access.Target{own, other} {
 				want := tc.otherRead
 				if target == own && tc.role != "service" {
 					want = ""
@@ -61,7 +63,7 @@ func TestDraftRequestRoleMatrix(t *testing.T) {
 			}
 			for _, w := range []struct {
 				op     string
-				target *httpapi.Target
+				target *access.Target
 				code   string
 				auto   bool
 			}{
@@ -88,9 +90,9 @@ func TestDraftRequestRoleMatrix(t *testing.T) {
 }
 
 func TestDraftRequestSlotScopeBeforeReplay(t *testing.T) {
-	a := httpapi.Target{Kind: "tv", LibraryGroups: []string{"A"}, OwnerID: "alice"}
-	b := httpapi.Target{Kind: "tv", LibraryGroups: []string{"B"}, OwnerID: "bob"}
-	outOfScope := httpapi.Target{Kind: "movie", LibraryGroups: []string{"A"}, OwnerID: "alice"}
+	a := access.Target{Kind: "tv", LibraryGroups: []string{"A"}, OwnerID: "alice"}
+	b := access.Target{Kind: "tv", LibraryGroups: []string{"B"}, OwnerID: "bob"}
+	outOfScope := access.Target{Kind: "movie", LibraryGroups: []string{"A"}, OwnerID: "alice"}
 	p := draftRequestPrincipal(&ent.RoleAssignment{Role: "requester", Kinds: []string{"tv"}, LibraryGroups: []string{"A"}}, &ent.RoleAssignment{Role: "manager", LibraryGroups: []string{"B"}})
 	p.Role = "manager" // display role must never unlock a slot
 	defaults := httpapi.DefaultRequestSlotRights(true)
@@ -111,7 +113,7 @@ func TestDraftRequestSlotScopeBeforeReplay(t *testing.T) {
 		{"bypass in scope", httpapi.RequestWrite{Operation: "createUserRequest", Target: &b, SlotRights: restricted, BypassQuota: true}, "", true},
 		{"approval replacement outside scope", httpapi.RequestWrite{Operation: "approveUserRequest", Target: &b, Replacement: &a}, "not_found", false},
 		{"approval missing", httpapi.RequestWrite{Operation: "approveUserRequest"}, "not_found", false},
-		{"missing owner", httpapi.RequestWrite{Operation: "declineUserRequest", Target: &httpapi.Target{Kind: "tv", LibraryGroups: []string{"B"}}}, "not_found", false},
+		{"missing owner", httpapi.RequestWrite{Operation: "declineUserRequest", Target: &access.Target{Kind: "tv", LibraryGroups: []string{"B"}}}, "not_found", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			lookups := 0
@@ -146,7 +148,7 @@ func TestDraftRequestSlotScopeBeforeReplay(t *testing.T) {
 }
 
 func TestDraftRequestPrincipalAndAssignmentScope(t *testing.T) {
-	target := &httpapi.Target{Kind: "tv", OwnerID: "alice"}
+	target := &access.Target{Kind: "tv", OwnerID: "alice"}
 	own := roleassignment.OwnershipOwn
 	p := draftRequestPrincipal(&ent.RoleAssignment{Role: "manager", Ownership: &own})
 	other := *target
@@ -163,12 +165,12 @@ func TestDraftRequestPrincipalAndAssignmentScope(t *testing.T) {
 		t.Fatal("mutated caller's target")
 	}
 	for _, tc := range []struct {
-		p    httpapi.Principal
+		p    access.Principal
 		code string
 	}{
-		{httpapi.Principal{}, "unauthenticated"},
-		{httpapi.Principal{UserID: "alice", Role: "owner", Grants: []string{"*"}}, "forbidden"},
-		{httpapi.Principal{UserID: "alice", TOTPEnrolmentRequired: true}, "totp_enrolment_required"},
+		{access.Principal{}, "unauthenticated"},
+		{access.Principal{UserID: "alice", Role: "owner", Grants: []string{"*"}}, "forbidden"},
+		{access.Principal{UserID: "alice", TOTPEnrolmentRequired: true}, "totp_enrolment_required"},
 	} {
 		if code := requestProblemCode(t, httpapi.AuthorizeRequestRead(tc.p, target)); code != tc.code {
 			t.Errorf("read returned %q, want %q", code, tc.code)

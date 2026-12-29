@@ -8,6 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -78,7 +82,7 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 	if input.Cap != nil {
 		permissionCap = sortedSet(*input.Cap)
 		for _, perm := range permissionCap {
-			if !validPermission(perm) {
+			if !access.ValidPermission(perm) {
 				return gen.PairingSecret{}, problem(422, "validation_failed", "Unknown permission "+perm+".")
 			}
 			if !principal.Can(perm) {
@@ -102,7 +106,7 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 	defer cancel()
 	now := app.now().UTC()
 	expires := now.Add(remotePairingLifetime)
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		u, err := currentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -134,8 +138,8 @@ func (app *App) CreatePairingSecret(ctx context.Context, input gen.PairingSecret
 		if permissionCap != nil {
 			diff["cap"] = permissionCap
 		}
-		return log.record(auditRecord{action: "pairing.created", targetType: "pairing_secret", targetID: tokenHash(id),
-			outcome: auditevent.OutcomeOk, diff: diff})
+		return log.Record(identity.AuditRecord{Action: "pairing.created", TargetType: "pairing_secret", TargetID: tokenHash(id),
+			Outcome: auditevent.OutcomeOk, Diff: diff})
 	})
 	if err != nil {
 		return gen.PairingSecret{}, err
@@ -180,7 +184,7 @@ func (app *App) ClaimPairing(ctx context.Context, input gen.PairingClaim) (strin
 	var credential string
 	var retry time.Duration
 	failed := false
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		now := app.now().UTC()
 		var err error
 		if retry, err = throttleRetry(ctx, tx.Catalog, ipThrottleKeys(ip), now); err != nil || retry > 0 {
@@ -191,8 +195,8 @@ func (app *App) ClaimPairing(ctx context.Context, input gen.PairingClaim) (strin
 			if err := throttleFail(ctx, tx.Catalog, ipThrottleKeys(ip), 1, now); err != nil {
 				return err
 			}
-			return log.record(auditRecord{action: "pairing.claimed", targetType: "device", outcome: auditevent.OutcomeDenied,
-				diff: map[string]any{"method": "remote_pairing"}})
+			return log.Record(identity.AuditRecord{Action: "pairing.claimed", TargetType: "device", Outcome: auditevent.OutcomeDenied,
+				Diff: map[string]any{"method": "remote_pairing"}})
 		}
 		row, err := tx.Catalog.PairingSecret.Query().Where(match, pairingsecret.PurposeEQ(pairingsecret.PurposeRemote),
 			pairingsecret.ConsumedAtIsNil(), pairingsecret.ExpiresAtGT(now)).Only(ctx)

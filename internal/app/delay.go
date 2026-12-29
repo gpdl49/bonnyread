@@ -8,12 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -92,7 +94,7 @@ func checkDelayInput(input gen.DelayProfileInput) error {
 
 func (app *App) CreateDelayProfile(ctx context.Context, input gen.DelayProfileInput) (gen.DelayProfile, error) {
 	var body gen.DelayProfile
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := checkDelayInput(input); err != nil {
 			return err
 		}
@@ -117,7 +119,7 @@ func (app *App) CreateDelayProfile(ctx context.Context, input gen.DelayProfileIn
 
 func (app *App) ReplaceDelayProfile(ctx context.Context, id int64, ifMatch string, input gen.DelayProfileInput) (gen.DelayProfile, error) {
 	var body gen.DelayProfile
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.DelayProfile.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Delay profile not found")
@@ -156,7 +158,7 @@ func (app *App) ReplaceDelayProfile(ctx context.Context, id int64, ifMatch strin
 }
 
 func (app *App) DeleteDelayProfile(ctx context.Context, id int64, ifMatch string) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.DelayProfile.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Delay profile not found")
@@ -199,7 +201,7 @@ func (app *App) ListDelaySlots(ctx context.Context) (gen.DelaySlots, error) {
 // slot are re-evaluated with the new policy at their next resolve.
 func (app *App) ReplaceDelaySlot(ctx context.Context, slot string, input gen.DelaySlotInput) (gen.DelaySlot, error) {
 	body := gen.DelaySlot{Slot: slot, DelayProfileId: nullable.NewNullNullable[int64]()}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if !libraryadoption.ValidSlot(slot) {
 			return problem(http.StatusNotFound, "not_found", "Movie slot not found")
 		}
@@ -234,8 +236,8 @@ func (app *App) ReplaceDelaySlot(ctx context.Context, slot string, input gen.Del
 		if err := app.resolveSlotHolds(ctx, tx, slot); err != nil {
 			return err
 		}
-		if err := audit.record(auditRecord{action: "delay_slot.updated", targetType: "delay_slot", targetID: "movie:" + slot,
-			targetName: slot, outcome: auditevent.OutcomeOk, diff: map[string]any{"after": map[string]any{"delayProfileId": after}}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "delay_slot.updated", TargetType: "delay_slot", TargetID: "movie:" + slot,
+			TargetName: slot, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"delayProfileId": after}}}); err != nil {
 			return err
 		}
 		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slot": slot})

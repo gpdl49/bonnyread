@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 	"golang.org/x/crypto/argon2"
 
@@ -623,8 +625,8 @@ func TestAuditRowsShareTheTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	failure := errors.New("injected failure")
-	err = h.core.transact(ctx, func(tx *store.Tx, log *auditLog) error {
-		if err := log.record(auditRecord{action: "test.rolled_back", outcome: auditevent.OutcomeOk}); err != nil {
+	err = h.core.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
+		if err := log.Record(identity.AuditRecord{Action: "test.rolled_back", Outcome: auditevent.OutcomeOk}); err != nil {
 			return err
 		}
 		if _, err := tx.Catalog.User.Update().AddPrincipalVersion(1).Save(ctx); err != nil {
@@ -710,7 +712,7 @@ func TestAuditPruneKeepsRetentionWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	deleted, err := h.core.pruneAudit(ctx, now)
+	deleted, err := identity.PruneAudit(ctx, h.core.auditTransact, h.core.auditRetentionDays, now)
 	if err != nil || deleted != 2 {
 		t.Fatalf("pruned %d (%v), want 2", deleted, err)
 	}
@@ -721,7 +723,7 @@ func TestAuditPruneKeepsRetentionWindow(t *testing.T) {
 		t.Fatalf("prune audit rows %+v", rows)
 	}
 	// The worker runs the same prune; nothing is left to delete.
-	if err := (&auditPruneWorker{app: h.core}).Work(ctx, nil); err != nil {
+	if err := identity.NewAuditModule(h.core.auditTransact, h.core.auditRetentionDays).Work(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	if left := h.audit("test.aged"); len(left) != 1 {

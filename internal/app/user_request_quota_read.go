@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -21,7 +23,7 @@ func (app *App) GetUserRequestQuota(ctx context.Context, subjectID string) (gen.
 	return app.readRequestQuota(ctx, httpapi.RequestMetaFrom(ctx).Principal, subjectID, true)
 }
 
-func (app *App) readRequestQuota(ctx context.Context, actor httpapi.Principal, subjectID string, named bool) (gen.RequestQuotas, error) {
+func (app *App) readRequestQuota(ctx context.Context, actor access.Principal, subjectID string, named bool) (gen.RequestQuotas, error) {
 	kinds, err := httpapi.RequestQuotaReadKinds(actor, subjectID, named)
 	if err != nil {
 		op := "getMyRequestQuota"
@@ -43,10 +45,10 @@ func (app *App) readRequestQuota(ctx context.Context, actor httpapi.Principal, s
 		if err != nil {
 			return err
 		}
-		assignments, grants := scopedAssignments(u, rows)
+		assignments, grants := access.ScopedAssignments(u, rows)
 		// IAM-084 reports the account's quota. The inspecting credential
 		// authorizes the read; its cap is not a role assignment of the subject.
-		subject := httpapi.Principal{UserID: u.ID, Assignments: assignments, Grants: grants}
+		subject := access.Principal{UserID: u.ID, Assignments: assignments, Grants: grants}
 		now := app.clock().UTC()
 		for _, k := range kinds {
 			if len(httpapi.RequestCreateRoles(subject, k)) == 0 {

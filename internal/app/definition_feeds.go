@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -166,7 +168,7 @@ func (app *App) ListDefinitionFeeds(ctx context.Context) ([]gen.DefinitionFeed, 
 }
 
 func (app *App) UpdateDefinitionFeedPin(ctx context.Context, id, tag string, input gen.DefinitionFeedPin) (out gen.DefinitionFeed, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.DefinitionFeed.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Definition feed not found.")
@@ -189,15 +191,15 @@ func (app *App) UpdateDefinitionFeedPin(ctx context.Context, id, tag string, inp
 		if out, err = definitionFeedResource(ctx, tx.Catalog, saved); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: "definition_feed.pinned", outcome: auditevent.OutcomeOk,
-			targetType: "definition_feed", targetID: id})
+		return audit.Record(identity.AuditRecord{Action: "definition_feed.pinned", Outcome: auditevent.OutcomeOk,
+			TargetType: "definition_feed", TargetID: id})
 	})
 	return out, err
 }
 
 // UpdateDefinitionFeed enables or disables a feed and switches following.
 func (app *App) UpdateDefinitionFeed(ctx context.Context, id, tag string, input gen.DefinitionFeedUpdate) (out gen.DefinitionFeed, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.DefinitionFeed.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Definition feed not found.")
@@ -226,8 +228,8 @@ func (app *App) UpdateDefinitionFeed(ctx context.Context, id, tag string, input 
 		if out, err = definitionFeedResource(ctx, tx.Catalog, saved); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: "definition_feed.updated", outcome: auditevent.OutcomeOk,
-			targetType: "definition_feed", targetID: id})
+		return audit.Record(identity.AuditRecord{Action: "definition_feed.updated", Outcome: auditevent.OutcomeOk,
+			TargetType: "definition_feed", TargetID: id})
 	})
 	return out, err
 }

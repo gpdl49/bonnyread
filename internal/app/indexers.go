@@ -5,14 +5,16 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/gpdl49/bonnyread/internal/platform/schedule"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 	"log/slog"
 	stdmaps "maps"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/platform/schedule"
+	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexerstate"
 
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
@@ -103,7 +105,7 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 	if err := validateIndexer(row); err != nil {
 		return indexerResponse(nil, err)
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := tx.Catalog.Indexer.Create().SetID(row.ID).SetName(row.Name).SetBaseURL(row.BaseURL).SetDriver(row.Driver).
 			SetAPIKey(row.APIKey).SetPriority(row.Priority).SetEnableInteractiveSearch(row.EnableInteractiveSearch).
 			SetEnableAutoSearch(row.EnableAutoSearch).SetEnableRss(row.EnableRss).SetMovieCategories(row.MovieCategories).
@@ -138,7 +140,7 @@ func (app *App) CreateIndexer(ctx context.Context, input gen.IndexerCreate) (gen
 }
 
 func (app *App) UpdateIndexer(ctx context.Context, id, tag string, input gen.IndexerUpdate) (gen.Indexer, string, error) {
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readIndexer(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -232,7 +234,7 @@ func (app *App) DeleteIndexer(ctx context.Context, id, tag string) error {
 }
 
 func (app *App) deleteIndexer(ctx context.Context, id, tag string) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readIndexer(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -570,8 +572,8 @@ func (app *App) CatchUpIndexerRSS(ctx context.Context, indexerID string) error {
 	return err
 }
 
-func publishIndexerChange(ctx context.Context, tx *store.Tx, audit *auditLog, id, action string) error {
-	if err := audit.record(auditRecord{action: "indexer." + action, targetType: "indexer", targetID: id, outcome: auditevent.OutcomeOk}); err != nil {
+func publishIndexerChange(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id, action string) error {
+	if err := audit.Record(identity.AuditRecord{Action: "indexer." + action, TargetType: "indexer", TargetID: id, Outcome: auditevent.OutcomeOk}); err != nil {
 		return err
 	}
 	return tx.Publish(ctx, "health", "indexer.changed", map[string]string{"id": id, "action": action})

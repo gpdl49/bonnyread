@@ -12,6 +12,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -41,7 +43,7 @@ type nativeExchange struct {
 func (app *App) NativeDevice(ctx context.Context, sessionToken, device, method string) (string, error) {
 	var credential string
 	refused := false
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		row, err := tx.Catalog.Session.Get(ctx, tokenHash(sessionToken))
 		if ent.IsNotFound(err) {
 			refused = true

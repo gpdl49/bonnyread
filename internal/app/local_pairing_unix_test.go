@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -210,7 +212,7 @@ func TestLocalPairingConcurrentFirstOwner(t *testing.T) {
 				t.Fatalf("%s: count=%d error=%v", action, n, err)
 			}
 		}
-		principal, err := second.Authenticate(t.Context(), httpapi.CredentialDevice, token)
+		principal, err := second.Authenticate(t.Context(), access.CredentialDevice, token)
 		if err != nil || principal.UserID != owner.ID || !principal.Can("user:create") {
 			t.Fatalf("issued device did not resolve to Owner: %v", err)
 		}
@@ -309,7 +311,7 @@ func TestLocalPairingListenerAndDeviceLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := core.Authenticate(t.Context(), httpapi.CredentialSession, login.Token)
+	principal, err := core.Authenticate(t.Context(), access.CredentialSession, login.Token)
 	if err != nil || !principal.Authenticated() {
 		t.Fatalf("paired Owner could not sign in with its password: %v", err)
 	}
@@ -353,7 +355,7 @@ func TestLocalPairingTOTPAtomicity(t *testing.T) {
 	if len(result.RecoveryCodes) != recoveryCodeCount {
 		t.Fatal("expected one-time recovery codes after enrolling TOTP")
 	}
-	res, err := core.Authenticate(t.Context(), httpapi.CredentialDevice, result.DeviceCredential)
+	res, err := core.Authenticate(t.Context(), access.CredentialDevice, result.DeviceCredential)
 	if err != nil || !res.Authenticated() || res.TOTPEnrolmentRequired {
 		t.Fatalf("confirmed TOTP was not accepted for the device: %v", err)
 	}

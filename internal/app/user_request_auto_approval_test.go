@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -28,9 +30,9 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 		grant := func(role roleassignment.Role, groups ...string) *ent.RoleAssignment {
 			return &ent.RoleAssignment{Role: role, LibraryGroups: groups}
 		}
-		as := func(rows ...*ent.RoleAssignment) httpapi.Principal {
+		as := func(rows ...*ent.RoleAssignment) access.Principal {
 			p := draftRequestPrincipal(rows...)
-			p.CredentialKind, p.CredentialID = httpapi.CredentialSession, "test"
+			p.CredentialKind, p.CredentialID = access.CredentialSession, "test"
 			return p
 		}
 		member := as(grant("member"))
@@ -50,7 +52,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 			}
 			return append([]int64{series.ID}, c.Entity.Query().Where(entity.ParentIDEQ(series.ID)).Order(entity.ByNumber()).IDsX(ctx)...)
 		}
-		create := func(p httpapi.Principal, key string, target int64) (RequestResult, error) {
+		create := func(p access.Principal, key string, target int64) (RequestResult, error) {
 			t.Helper()
 			no, all := false, gen.RequestPresetAll
 			body := gen.CreateUserRequest{SlotId: tvMonitoringSlotID, Preset: &all, SearchOnFulfil: &no}
@@ -59,7 +61,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 			}
 			return app.CreateUserRequest(httpapi.WithPrincipal(ctx, p), gen.CreateUserRequestParams{IdempotencyKey: key}, body)
 		}
-		status := func(p httpapi.Principal, key string, target int64, want gen.UserRequestStatus) RequestResult {
+		status := func(p access.Principal, key string, target int64, want gen.UserRequestStatus) RequestResult {
 			t.Helper()
 			res, err := create(p, key, target)
 			if err != nil || res.Body.Status != want || (res.Body.FulfilledAt != nil) != (want == gen.UserRequestStatusApproved) {
@@ -73,7 +75,7 @@ func TestStagedRequestAutoApproval(t *testing.T) {
 				c.ItemSlot.Query().CountX(ctx), c.Follow.Query().CountX(ctx), c.Event.Query().Where(event.TypeEQ("item_slot.monitoring_changed")).CountX(ctx),
 				c.AuditEvent.Query().Where(auditevent.OutcomeEQ("ok")).CountX(ctx)}
 		}
-		refused := func(p httpapi.Principal, key string, target int64, code string) {
+		refused := func(p access.Principal, key string, target int64, code string) {
 			t.Helper()
 			before := state()
 			if _, err := create(p, key, target); requestProblemCode(t, err) != code {

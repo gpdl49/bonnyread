@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -167,14 +169,14 @@ func currentUser(ctx context.Context, client *ent.Client) (*ent.User, error) {
 	return u, err
 }
 
-func userTarget(u *ent.User) auditRecord {
-	return auditRecord{targetType: "user", targetID: u.ID, targetName: u.Username}
+func userTarget(u *ent.User) identity.AuditRecord {
+	return identity.AuditRecord{TargetType: "user", TargetID: u.ID, TargetName: u.Username}
 }
 
 // StartTOTPEnrolment creates or replaces the caller's pending TOTP secret.
 func (app *App) StartTOTPEnrolment(ctx context.Context) (gen.TotpEnrolment, error) {
 	var enrolment gen.TotpEnrolment
-	err := app.transact(ctx, func(tx *store.Tx, _ *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, _ *identity.AuditSink) error {
 		u, err := currentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -214,7 +216,7 @@ func (app *App) StartTOTPEnrolment(ctx context.Context) (gen.TotpEnrolment, erro
 // transaction with the `auth.totp.enrolled` audit event.
 func (app *App) ConfirmTOTPEnrolment(ctx context.Context, code string) ([]string, error) {
 	var codes []string
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		u, err := currentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -244,8 +246,8 @@ func (app *App) ConfirmTOTPEnrolment(ctx context.Context, code string) ([]string
 			return err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "auth.totp.enrolled", auditevent.OutcomeOk
-		return log.record(record)
+		record.Action, record.Outcome = "auth.totp.enrolled", auditevent.OutcomeOk
+		return log.Record(record)
 	})
 	return codes, err
 }
@@ -257,7 +259,7 @@ func codeRejected() error {
 // DisableTOTP removes TOTP and the recovery codes after a valid code or
 // recovery code, unless TOTP is mandatory for the caller (IAM-024).
 func (app *App) DisableTOTP(ctx context.Context, code, recoveryCode string) error {
-	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		u, err := currentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -296,21 +298,21 @@ func (app *App) DisableTOTP(ctx context.Context, code, recoveryCode string) erro
 		}
 		if recoveryCode != "" {
 			used := userTarget(u)
-			used.action, used.outcome, used.diff = "auth.recovery_code.used", auditevent.OutcomeOk, map[string]any{"purpose": "totp_disable"}
-			if err := log.record(used); err != nil {
+			used.Action, used.Outcome, used.Diff = "auth.recovery_code.used", auditevent.OutcomeOk, map[string]any{"purpose": "totp_disable"}
+			if err := log.Record(used); err != nil {
 				return err
 			}
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "auth.totp.disabled", auditevent.OutcomeOk
-		return log.record(record)
+		record.Action, record.Outcome = "auth.totp.disabled", auditevent.OutcomeOk
+		return log.Record(record)
 	})
 }
 
 // RegenerateRecoveryCodes replaces the recovery codes after a valid code.
 func (app *App) RegenerateRecoveryCodes(ctx context.Context, code string) ([]string, error) {
 	var codes []string
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		u, err := currentUser(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -326,8 +328,8 @@ func (app *App) RegenerateRecoveryCodes(ctx context.Context, code string) ([]str
 			return err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "auth.recovery_codes.regenerated", auditevent.OutcomeOk
-		return log.record(record)
+		record.Action, record.Outcome = "auth.recovery_codes.regenerated", auditevent.OutcomeOk
+		return log.Record(record)
 	})
 	return codes, err
 }

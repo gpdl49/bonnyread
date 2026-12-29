@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/backlog"
@@ -138,7 +140,7 @@ func (app *App) GetBacklogRule(ctx context.Context, id int64) (gen.BacklogRule, 
 // CreateBacklogRule stores a rule and its schedule.
 func (app *App) CreateBacklogRule(ctx context.Context, in gen.BacklogRuleInput) (gen.BacklogRule, error) {
 	var body gen.BacklogRule
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		spec, err := app.backlogSpec(ctx, tx.Catalog, in)
 		if err != nil {
 			return err
@@ -169,7 +171,7 @@ func (app *App) CreateBacklogRule(ctx context.Context, in gen.BacklogRuleInput) 
 // ReplaceBacklogRule replaces a rule's settings, keeping its cycle.
 func (app *App) ReplaceBacklogRule(ctx context.Context, id int64, ifMatch string, in gen.BacklogRuleInput) (gen.BacklogRule, error) {
 	var body gen.BacklogRule
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.BacklogRule.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Backlog rule not found.")
@@ -211,7 +213,7 @@ func (app *App) ReplaceBacklogRule(ctx context.Context, id int64, ifMatch string
 // DeleteBacklogRule deletes a rule with its schedule and drops its queued
 // intents.
 func (app *App) DeleteBacklogRule(ctx context.Context, id int64, ifMatch string) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.BacklogRule.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Backlog rule not found.")
@@ -235,7 +237,7 @@ func (app *App) DeleteBacklogRule(ctx context.Context, id int64, ifMatch string)
 	})
 }
 
-func backlogAudit(ctx context.Context, tx *store.Tx, audit *auditLog, row *ent.BacklogRule, action string) error {
+func backlogAudit(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, row *ent.BacklogRule, action string) error {
 	return profileChanged(ctx, tx, audit, "backlog_rule", row.ID, row.Name, action)
 }
 

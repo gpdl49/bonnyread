@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 
@@ -57,7 +59,7 @@ func newTVGrabFixture(t *testing.T, database store.DatabaseConfig, upstream stri
 		}
 	})
 	app := h.core
-	ctx := httpapi.WithPrincipal(t.Context(), httpapi.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
+	ctx := httpapi.WithPrincipal(t.Context(), access.Principal{UserID: "fixture-owner", Grants: []string{"*"}})
 	db := app.store.Catalog
 	aired := "2021-01-03"
 	series, _, err := app.store.IngestTVSeries(ctx, store.TVCatalogSeries{

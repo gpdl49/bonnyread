@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
@@ -30,12 +33,12 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Do
 	}
 	operator, err := reloadTVPackPrincipal(ctx, tx.Catalog, requestPrincipal(ctx).UserID)
 	if errors.Is(err, errTVPackUnavailable) {
-		return nil, &scopeDenied{permission: tvImportPermission, detail: "TV pack recovery requires an active operator."}
+		return nil, &access.ScopeDenied{Permission: tvImportPermission, Detail: "TV pack recovery requires an active operator."}
 	}
 	if err != nil {
 		return nil, err
 	}
-	check := func(target httpapi.Target) error {
+	check := func(target access.Target) error {
 		if err := authorizeTarget(ctx, tvImportPermission, target); err != nil {
 			return err
 		}
@@ -64,7 +67,7 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Do
 		return nil, packPlacementChanged()
 	}
 	if _, err := tvPackAuthority(ctx, tx.Catalog, pack, target); err != nil {
-		var denied *scopeDenied
+		var denied *access.ScopeDenied
 		var p *httpapi.Problem
 		if errors.Is(err, errTVPackUnavailable) || errors.As(err, &denied) || errors.As(err, &p) && p.Status == http.StatusNotFound {
 			return nil, problem(http.StatusConflict, "conflict", "The original requester no longer has access to this TV pack.")
@@ -74,16 +77,16 @@ func authorizeTVPackRetry(ctx context.Context, tx *store.Tx, id string) (*ent.Do
 	return row, nil
 }
 
-func tvPackRootTarget(ctx context.Context, catalog *ent.Client, root string) (httpapi.Target, error) {
-	groups, err := rootLibraryGroups(ctx, catalog, []string{root})
-	return httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups}, err
+func tvPackRootTarget(ctx context.Context, catalog *ent.Client, root string) (access.Target, error) {
+	groups, err := identity.RootLibraryGroups(ctx, catalog, []string{root})
+	return access.Target{Kind: access.KindTV, LibraryGroups: groups}, err
 }
 
 func packPlacementChanged() error {
 	return problem(http.StatusConflict, "conflict", "The TV pack's original placement changed.")
 }
 
-func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit *auditLog, row *ent.Download, version int64) (httpapi.Reply, error) {
+func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, row *ent.Download, version int64) (httpapi.Reply, error) {
 	if row.Version != version {
 		return httpapi.Reply{}, problem(http.StatusPreconditionFailed, "precondition_failed", "The TV pack reservation changed since this version.")
 	}
@@ -111,9 +114,9 @@ func (app *App) retryTVPackReservation(ctx context.Context, tx *store.Tx, audit 
 	case err != nil:
 		return httpapi.Reply{}, err
 	}
-	if err := audit.record(auditRecord{
-		action: "tv_pack.retry", outcome: auditevent.OutcomeOk, targetType: "tv_pack_reservation", targetID: row.ID,
-		diff: map[string]any{"rootId": row.Edges.TvPack.RootFolderID, "version": row.Version + 1,
+	if err := audit.Record(identity.AuditRecord{
+		Action: "tv_pack.retry", Outcome: auditevent.OutcomeOk, TargetType: "tv_pack_reservation", TargetID: row.ID,
+		Diff: map[string]any{"rootId": row.Edges.TvPack.RootFolderID, "version": row.Version + 1,
 			"jobId": strconv.FormatInt(result.ID, 10), "jobKind": args.Kind()},
 	}); err != nil {
 		return httpapi.Reply{}, err

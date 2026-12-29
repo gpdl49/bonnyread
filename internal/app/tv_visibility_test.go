@@ -1,4 +1,4 @@
-package store_test
+package app
 
 import (
 	"encoding/json"
@@ -7,11 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
@@ -201,7 +202,7 @@ func TestTVAbsentFromMovieRootsAndPermissionDefaults(t *testing.T) {
 	if err := os.WriteFile(passwordFile, []byte("synthetic owner passphrase"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	config := app.Config{
+	config := Config{
 		StateDir: filepath.Join(base, "state"), DownloadDir: filepath.Join(base, "downloads"),
 		LibraryDir: filepath.Join(base, "movies"), OwnerName: "owner", OwnerPasswordFile: passwordFile,
 		IndexerOrigin: "http://127.0.0.1:1", IndexerKey: "fixture-indexer",
@@ -248,7 +249,7 @@ func TestTVAbsentFromMovieRootsAndPermissionDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	core, err := app.Open(ctx, config)
+	core, err := Open(ctx, config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,8 +260,8 @@ func TestTVAbsentFromMovieRootsAndPermissionDefaults(t *testing.T) {
 	}
 
 	for role, id := range accounts {
-		principalContext := httpapi.WithPrincipal(ctx, httpapi.Principal{
-			UserID: id, CredentialKind: httpapi.CredentialSession,
+		principalContext := httpapi.WithPrincipal(ctx, access.Principal{
+			UserID: id, CredentialKind: access.CredentialSession,
 		})
 		principal, err := core.GetPrincipal(principalContext)
 		if err != nil {
@@ -272,8 +273,8 @@ func TestTVAbsentFromMovieRootsAndPermissionDefaults(t *testing.T) {
 			}
 		}
 	}
-	ownerContext := httpapi.WithPrincipal(ctx, httpapi.Principal{
-		UserID: accounts[user.RoleOwner], Grants: []string{"*"}, CredentialKind: httpapi.CredentialSession,
+	ownerContext := httpapi.WithPrincipal(ctx, access.Principal{
+		UserID: accounts[user.RoleOwner], Grants: []string{"*"}, CredentialKind: access.CredentialSession,
 	})
 	for _, preset := range []gen.ApiKeyPreset{gen.Metrics, gen.Automation} {
 		key, err := core.CreateAPIKey(ownerContext, gen.ApiKeyInput{Name: string(preset), Preset: &preset})

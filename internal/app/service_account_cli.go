@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -57,9 +59,7 @@ func ProvisionServiceAccountKey(ctx context.Context, db *store.Store, name, pres
 		}
 	}
 	var result ServiceAccountKey
-	var log *auditLog
-	err := db.Transact(ctx, func(tx *store.Tx) error {
-		log = &auditLog{ctx: ctx, client: tx.Catalog, tx: tx}
+	err := identity.NewAuditTransaction(db, auditMetadata)(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		existing, err := tx.Catalog.APIKey.Get(ctx, id)
 		switch {
 		case err == nil:
@@ -85,22 +85,21 @@ func ProvisionServiceAccountKey(ctx context.Context, db *store.Store, name, pres
 			return err
 		}
 		result = ServiceAccountKey{Secret: apiKeyPrefix + id + "_" + secret, Created: true}
-		return log.record(auditRecord{
-			action: "credential.created", system: "cli", targetType: "api_key", targetID: key.ID, targetName: key.Name,
-			outcome: auditevent.OutcomeOk,
-			diff:    map[string]any{"kind": "api_key", "permissions": permissions, "serviceAccount": true, "expiresAt": nil},
+		return log.Record(identity.AuditRecord{
+			Action: "credential.created", System: "cli", TargetType: "api_key", TargetID: key.ID, TargetName: key.Name,
+			Outcome: auditevent.OutcomeOk,
+			Diff:    map[string]any{"kind": "api_key", "permissions": permissions, "serviceAccount": true, "expiresAt": nil},
 		})
 	})
 	if err != nil {
 		return ServiceAccountKey{}, err
 	}
-	log.flush()
 	return result, nil
 }
 
 // serviceAccountFor reuses the service account named name when it has
 // exactly these permissions, or creates it (IAM-010, IAM-074).
-func serviceAccountFor(ctx context.Context, client *ent.Client, log *auditLog, name string, permissions []string) (*ent.User, error) {
+func serviceAccountFor(ctx context.Context, client *ent.Client, log *identity.AuditSink, name string, permissions []string) (*ent.User, error) {
 	folded := foldUsername(name)
 	found, err := client.User.Query().Where(user.UsernameFoldedEQ(folded)).Only(ctx)
 	if err == nil {
@@ -122,9 +121,9 @@ func serviceAccountFor(ctx context.Context, client *ent.Client, log *auditLog, n
 		return nil, err
 	}
 	record := userTarget(account)
-	record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "cli"
-	record.diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{"service"}}}
-	if err := log.record(record); err != nil {
+	record.Action, record.Outcome, record.System = "user.created", auditevent.OutcomeOk, "cli"
+	record.Diff = map[string]any{"after": map[string]any{"kind": "service", "role": "service", "permissions": permissions, "assignments": []any{"service"}}}
+	if err := log.Record(record); err != nil {
 		return nil, err
 	}
 	// The operator running the CLI holds the database credentials, which is

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -29,7 +31,7 @@ func TestBlocklistIdentityAndExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := core.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	principal, err := core.Authenticate(ctx, access.CredentialSession, login.Token)
 	if err != nil {
 		t.Fatal(err)
 	}

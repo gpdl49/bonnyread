@@ -10,10 +10,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -46,7 +48,7 @@ func (app *App) scanLibraryAdoption(ctx context.Context) (httpapi.Reply, error) 
 	result.Issues = []issue{}
 	// Only roots whose movies are in the caller's library:read scope are
 	// reported (IAM-064).
-	all, roots, err := rootsInScope(ctx, app.store.Catalog, httpapi.ScopeFilter(requestPrincipal(ctx), "library:read"))
+	all, roots, err := rootsInScope(ctx, app.store.Catalog, access.ScopeFilter(requestPrincipal(ctx), "library:read"))
 	if err != nil {
 		return httpapi.Reply{}, err
 	}

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -132,7 +134,7 @@ type Backend interface {
 	// Authenticate resolves a credential of the given kind. An unknown
 	// credential returns a zero Principal; a revoked or expired one may return
 	// a 401 Problem with credential_revoked or credential_expired.
-	Authenticate(context.Context, CredentialKind, string) (Principal, error)
+	Authenticate(context.Context, access.CredentialKind, string) (access.Principal, error)
 	// Logout revokes only the session with this cookie value. Revoking an
 	// unknown or already revoked session succeeds without changes.
 	Logout(context.Context, string) error

@@ -19,6 +19,8 @@ import (
 	"sync"
 	"time"
 
+	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -310,7 +312,7 @@ func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params ge
 		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "token")
 	}
 	var outcome oidcOutcome
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		var err error
 		outcome, err = app.oidcSignIn(ctx, tx, log, row, claims)
 		return err
@@ -348,19 +350,19 @@ var oidcDenialDetail = map[string]string{
 // since they are not guesses.
 func (app *App) oidcDenied(ctx context.Context, row *ent.OIDCProvider, u *ent.User, code, reason string) error {
 	ip := httpapi.RequestMetaFrom(ctx).IP
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		if code == "invalid_credentials" {
 			if err := throttleFail(ctx, tx.Catalog, ipThrottleKeys(ip), 1, app.now().UTC()); err != nil {
 				return err
 			}
 		}
-		record := auditRecord{targetType: "user"}
+		record := identityservice.AuditRecord{TargetType: "user"}
 		if u != nil {
 			record = userTarget(u)
 		}
-		record.action, record.outcome = "auth.login", auditevent.OutcomeDenied
-		record.diff = map[string]any{"method": "oidc", "provider": row.Slug, "reason": reason}
-		return log.record(record)
+		record.Action, record.Outcome = "auth.login", auditevent.OutcomeDenied
+		record.Diff = map[string]any{"method": "oidc", "provider": row.Slug, "reason": reason}
+		return log.Record(record)
 	})
 	if err != nil {
 		return err
@@ -378,7 +380,7 @@ func oidcIdentityProvider(row *ent.OIDCProvider) string {
 
 // oidcSignIn resolves or provisions the user, syncs its group assignments
 // and starts a session, inside one transaction.
-func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *auditLog, row *ent.OIDCProvider, claims oidc.Claims) (oidcOutcome, error) {
+func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *identityservice.AuditSink, row *ent.OIDCProvider, claims oidc.Claims) (oidcOutcome, error) {
 	client := tx.Catalog
 	subject := claims.Subject()
 	claimMap := row.ClaimMap
@@ -465,9 +467,9 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *auditLog, row
 			return oidcOutcome{}, err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "identity.linked", auditevent.OutcomeOk
-		record.diff = map[string]any{"provider": "oidc", "oidcProvider": row.Slug}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome = "identity.linked", auditevent.OutcomeOk
+		record.Diff = map[string]any{"provider": "oidc", "oidcProvider": row.Slug}
+		if err := log.Record(record); err != nil {
 			return oidcOutcome{}, err
 		}
 	} else if err := client.Identity.UpdateOne(ident).SetClaims(oidcClaimSnapshot(claims, claimMap)).SetLastVerifiedAt(now).Exec(ctx); err != nil {
@@ -529,7 +531,7 @@ func oidcClaimSnapshot(claims oidc.Claims, claimMap schema.OIDCClaimMap) map[str
 // createOIDCUser provisions a human user without a password (IAM-037). A
 // taken or invalid username gets a numeric suffix or a name derived from the
 // subject; it never links to the existing user (IAM-011).
-func createOIDCUser(ctx context.Context, client *ent.Client, log *auditLog, row *ent.OIDCProvider, username, subject string, role user.Role) (*ent.User, error) {
+func createOIDCUser(ctx context.Context, client *ent.Client, log *identityservice.AuditSink, row *ent.OIDCProvider, username, subject string, role user.Role) (*ent.User, error) {
 	return provisionUser(ctx, client, log, provisioning{username: username, fallbackPrefix: row.Slug,
 		fallbackSeed: row.ID + "\x00" + subject, createdBy: "oidc:" + row.Slug, system: "oidc", label: row.Slug}, role)
 }
@@ -544,7 +546,7 @@ type provisioning struct {
 	label          string
 }
 
-func provisionUser(ctx context.Context, client *ent.Client, log *auditLog, p provisioning, role user.Role) (*ent.User, error) {
+func provisionUser(ctx context.Context, client *ent.Client, log *identityservice.AuditSink, p provisioning, role user.Role) (*ent.User, error) {
 	base := strings.TrimSpace(p.username)
 	if validUsername(base) != nil {
 		sum := sha256.Sum256([]byte(p.fallbackSeed))
@@ -579,9 +581,9 @@ func provisionUser(ctx context.Context, client *ent.Client, log *auditLog, p pro
 		return nil, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, p.system
-	record.diff = map[string]any{"after": map[string]any{"kind": "human"}, "provider": p.label}
-	return u, log.record(record)
+	record.Action, record.Outcome, record.System = "user.created", auditevent.OutcomeOk, p.system
+	record.Diff = map[string]any{"after": map[string]any{"kind": "human"}, "provider": p.label}
+	return u, log.Record(record)
 }
 
 func truncateRunes(value string, n int) string {
@@ -608,7 +610,7 @@ type groupSync struct {
 // added, others are removed; manual assignments are never touched. When no
 // rule matches and the user holds no manual assignment, the default role
 // applies. It reports whether anything changed.
-func syncGroupRules(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, sync groupSync, groups []string) (bool, error) {
+func syncGroupRules(ctx context.Context, client *ent.Client, log *identityservice.AuditSink, u *ent.User, sync groupSync, groups []string) (bool, error) {
 	ruleQuery := client.GroupMappingRule.Query().Where(groupmappingrule.ProviderEQ(sync.rules))
 	if sync.providerID != "" {
 		ruleQuery.Where(groupmappingrule.OidcProviderIDEQ(sync.providerID))
@@ -660,9 +662,9 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *auditLog, u *e
 			return false, err
 		}
 		record := userTarget(u)
-		record.action, record.outcome, record.system = "role.unassigned", auditevent.OutcomeOk, sync.system
-		record.diff = map[string]any{"before": assignmentDiff(current), "source": string(current.Source), "provider": sync.label}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome, record.System = "role.unassigned", auditevent.OutcomeOk, sync.system
+		record.Diff = map[string]any{"before": assignmentDiff(current), "source": string(current.Source), "provider": sync.label}
+		if err := log.Record(record); err != nil {
 			return false, err
 		}
 		changed = true
@@ -906,8 +908,8 @@ func oidcAudit(row *ent.OIDCProvider, rules int) map[string]any {
 		"jit": row.Jit, "defaultRole": row.DefaultRole, "groupRules": rules}
 }
 
-func (app *App) oidcChange(ctx context.Context, work func(*store.Tx, *auditLog, *ent.User) error) error {
-	return app.userChange(ctx, "auth_settings:manage", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+func (app *App) oidcChange(ctx context.Context, work func(*store.Tx, *identityservice.AuditSink, *ent.User) error) error {
+	return app.userChange(ctx, "auth_settings:manage", func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		if actor.Role != user.RoleOwner {
 			return &deniedError{detail: "Only an Owner may change sign-in providers."}
 		}
@@ -937,7 +939,7 @@ func writeOIDCRules(ctx context.Context, client *ent.Client, providerID string, 
 // CreateOIDCProvider is Owner-only (IAM-073).
 func (app *App) CreateOIDCProvider(ctx context.Context, input gen.OidcProviderInput) (gen.OidcProvider, error) {
 	var result gen.OidcProvider
-	err := app.oidcChange(ctx, func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.oidcChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		valid, err := validateOIDCInput(ctx, tx.Catalog, input)
 		if err != nil {
 			return err
@@ -946,8 +948,8 @@ func (app *App) CreateOIDCProvider(ctx context.Context, input gen.OidcProviderIn
 		if err != nil {
 			return err
 		}
-		if err := log.record(auditRecord{action: "auth_settings.oidc_created", targetType: "oidc_provider", targetID: row.ID,
-			targetName: row.Slug, outcome: auditevent.OutcomeOk, diff: map[string]any{"after": oidcAudit(row, len(valid.rules))}}); err != nil {
+		if err := log.Record(identityservice.AuditRecord{Action: "auth_settings.oidc_created", TargetType: "oidc_provider", TargetID: row.ID,
+			TargetName: row.Slug, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": oidcAudit(row, len(valid.rules))}}); err != nil {
 			return err
 		}
 		result, err = app.oidcProviderBody(ctx, tx.Catalog, row)
@@ -1006,7 +1008,7 @@ func createOIDCProvider(ctx context.Context, client *ent.Client, valid oidcInput
 // stored one; null clears it.
 func (app *App) ReplaceOIDCProvider(ctx context.Context, id string, input gen.OidcProviderInput) (gen.OidcProvider, error) {
 	var result gen.OidcProvider
-	err := app.oidcChange(ctx, func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.oidcChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		before, err := tx.Catalog.OIDCProvider.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return problem(404, "not_found", "Unknown sign-in provider.")
@@ -1069,12 +1071,12 @@ func (app *App) ReplaceOIDCProvider(ctx context.Context, id string, input gen.Oi
 		if err := writeOIDCRules(ctx, tx.Catalog, id, valid.rules); err != nil {
 			return err
 		}
-		if err := log.record(auditRecord{action: "auth_settings.oidc_changed", targetType: "oidc_provider", targetID: row.ID,
-			targetName: row.Slug, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"before": oidcAudit(before, rulesBefore), "after": oidcAudit(row, len(valid.rules))}}); err != nil {
+		if err := log.Record(identityservice.AuditRecord{Action: "auth_settings.oidc_changed", TargetType: "oidc_provider", TargetID: row.ID,
+			TargetName: row.Slug, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"before": oidcAudit(before, rulesBefore), "after": oidcAudit(row, len(valid.rules))}}); err != nil {
 			return err
 		}
-		log.afterCommit(func() { app.forgetOIDCClient(id) })
+		log.AfterCommit(func() { app.forgetOIDCClient(id) })
 		result, err = app.oidcProviderBody(ctx, tx.Catalog, row)
 		return err
 	})
@@ -1084,7 +1086,7 @@ func (app *App) ReplaceOIDCProvider(ctx context.Context, id string, input gen.Oi
 // DeleteOIDCProvider removes the provider, its rules, its identities and the
 // assignments its rules produced, bumping each affected user (IAM-016).
 func (app *App) DeleteOIDCProvider(ctx context.Context, id string) error {
-	return app.oidcChange(ctx, func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	return app.oidcChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		row, err := tx.Catalog.OIDCProvider.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return problem(404, "not_found", "Unknown sign-in provider.")
@@ -1136,9 +1138,9 @@ func (app *App) DeleteOIDCProvider(ctx context.Context, id string) error {
 					continue
 				}
 				record := userTarget(u)
-				record.action, record.outcome = "role.unassigned", auditevent.OutcomeOk
-				record.diff = map[string]any{"before": assignmentDiff(assignment), "source": string(assignment.Source), "provider": row.Slug}
-				if err := log.record(record); err != nil {
+				record.Action, record.Outcome = "role.unassigned", auditevent.OutcomeOk
+				record.Diff = map[string]any{"before": assignmentDiff(assignment), "source": string(assignment.Source), "provider": row.Slug}
+				if err := log.Record(record); err != nil {
 					return err
 				}
 			}
@@ -1146,9 +1148,9 @@ func (app *App) DeleteOIDCProvider(ctx context.Context, id string) error {
 				return err
 			}
 		}
-		log.afterCommit(func() { app.forgetOIDCClient(id) })
-		return log.record(auditRecord{action: "auth_settings.oidc_deleted", targetType: "oidc_provider", targetID: row.ID,
-			targetName: row.Slug, outcome: auditevent.OutcomeOk, diff: map[string]any{"before": oidcAudit(row, 0)}})
+		log.AfterCommit(func() { app.forgetOIDCClient(id) })
+		return log.Record(identityservice.AuditRecord{Action: "auth_settings.oidc_deleted", TargetType: "oidc_provider", TargetID: row.ID,
+			TargetName: row.Slug, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"before": oidcAudit(row, 0)}})
 	})
 }
 
@@ -1185,7 +1187,7 @@ func ParseOIDCSeed(value string, readFile func(string) ([]byte, error)) ([]OIDCS
 // edits win (DEP-064).
 func (app *App) seedOIDC(ctx context.Context, seeds []OIDCSeed) error {
 	for _, seed := range seeds {
-		err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+		err := app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 			exists, err := tx.Catalog.OIDCProvider.Query().Where(oidcprovider.SlugEQ(seed.Slug)).Exist(ctx)
 			if err != nil || exists {
 				return err
@@ -1198,9 +1200,9 @@ func (app *App) seedOIDC(ctx context.Context, seeds []OIDCSeed) error {
 			if err != nil {
 				return err
 			}
-			return log.record(auditRecord{action: "auth_settings.oidc_created", system: "oidc_seed", targetType: "oidc_provider",
-				targetID: row.ID, targetName: row.Slug, outcome: auditevent.OutcomeOk,
-				diff: map[string]any{"after": oidcAudit(row, len(valid.rules))}})
+			return log.Record(identityservice.AuditRecord{Action: "auth_settings.oidc_created", System: "oidc_seed", TargetType: "oidc_provider",
+				TargetID: row.ID, TargetName: row.Slug, Outcome: auditevent.OutcomeOk,
+				Diff: map[string]any{"after": oidcAudit(row, len(valid.rules))}})
 		})
 		var p *httpapi.Problem
 		if errors.As(err, &p) {

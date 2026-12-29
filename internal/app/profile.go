@@ -3,6 +3,8 @@ package app
 import (
 	"github.com/oapi-codegen/nullable"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"context"
 	"errors"
 	"fmt"
@@ -16,7 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -81,7 +83,7 @@ func movieQualityProfile(ctx context.Context, catalog *ent.Client, id int64) (*e
 
 func (app *App) CreateQualityProfile(ctx context.Context, input gen.QualityProfileInput) (gen.QualityProfile, error) {
 	var body gen.QualityProfile
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := checkProfileInput(ctx, tx.Catalog, input); err != nil {
 			return err
 		}
@@ -108,7 +110,7 @@ func (app *App) CreateQualityProfile(ctx context.Context, input gen.QualityProfi
 
 func (app *App) ReplaceQualityProfile(ctx context.Context, id int64, ifMatch string, input gen.QualityProfileInput) (gen.QualityProfile, error) {
 	var body gen.QualityProfile
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := movieQualityProfile(ctx, tx.Catalog, id)
 		if err != nil {
 			return notFound(err, "Quality profile not found")
@@ -150,7 +152,7 @@ func (app *App) ReplaceQualityProfile(ctx context.Context, id int64, ifMatch str
 }
 
 func (app *App) DeleteQualityProfile(ctx context.Context, id int64, ifMatch string) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := movieQualityProfile(ctx, tx.Catalog, id)
 		if err != nil {
 			return notFound(err, "Quality profile not found")
@@ -204,7 +206,7 @@ func (app *App) GetCustomFormat(ctx context.Context, id int64) (gen.CustomFormat
 
 func (app *App) CreateCustomFormat(ctx context.Context, input gen.CustomFormatInput) (gen.CustomFormat, error) {
 	var body gen.CustomFormat
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if err := checkFormatInput(input); err != nil {
 			return err
 		}
@@ -229,7 +231,7 @@ func (app *App) CreateCustomFormat(ctx context.Context, input gen.CustomFormatIn
 
 func (app *App) ReplaceCustomFormat(ctx context.Context, id int64, ifMatch string, input gen.CustomFormatInput) (gen.CustomFormat, error) {
 	var body gen.CustomFormat
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.CustomFormat.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Custom format not found")
@@ -268,7 +270,7 @@ func (app *App) ReplaceCustomFormat(ctx context.Context, id int64, ifMatch strin
 }
 
 func (app *App) DeleteCustomFormat(ctx context.Context, id int64, ifMatch string) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.CustomFormat.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Custom format not found")
@@ -315,7 +317,7 @@ func (app *App) ListSlotProfiles(ctx context.Context) (gen.SlotProfiles, error) 
 
 func (app *App) ReplaceSlotProfile(ctx context.Context, slot string, input gen.SlotProfileInput) (gen.SlotProfile, error) {
 	var body gen.SlotProfile
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if !libraryadoption.ValidSlot(slot) {
 			return problem(http.StatusNotFound, "not_found", "Movie slot not found")
 		}
@@ -344,8 +346,8 @@ func (app *App) ReplaceSlotProfile(ctx context.Context, slot string, input gen.S
 			return err
 		}
 		body = gen.SlotProfile{Slot: slot, ProfileId: profile.ID, ProfileName: profile.Name}
-		if err := audit.record(auditRecord{action: "slot_profile.updated", targetType: "slot_profile", targetID: "movie:" + slot,
-			targetName: slot, outcome: auditevent.OutcomeOk, diff: map[string]any{"after": map[string]any{"profileId": profile.ID}}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "slot_profile.updated", TargetType: "slot_profile", TargetID: "movie:" + slot,
+			TargetName: slot, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"profileId": profile.ID}}}); err != nil {
 			return err
 		}
 		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "slot": slot, "profileIds": []int64{profile.ID}})
@@ -386,7 +388,7 @@ func (app *App) ListTVSlotProfiles(ctx context.Context) (gen.TVSlotProfiles, err
 // slot's series placements to it.
 func (app *App) ReplaceTVSlotProfile(ctx context.Context, slotDefinitionID string, input gen.SlotProfileInput) (gen.TVSlotProfile, error) {
 	var body gen.TVSlotProfile
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		definition, err := tx.Catalog.SlotDefinition.Get(ctx, slotDefinitionID)
 		if ent.IsNotFound(err) || (err == nil && definition.MediaKind != slotdefinition.MediaKindTv) {
 			return problem(http.StatusNotFound, "not_found", "TV slot not found")
@@ -424,8 +426,8 @@ func (app *App) ReplaceTVSlotProfile(ctx context.Context, slotDefinitionID strin
 			return err
 		}
 		body = gen.TVSlotProfile{SlotDefinitionId: slotDefinitionID, Slot: definition.Name, ProfileId: nullable.NewNullableWithValue(profile.ID), ProfileName: nullable.NewNullableWithValue(profile.Name)}
-		if err := audit.record(auditRecord{action: "slot_profile.updated", targetType: "slot_profile", targetID: "tv:" + slotDefinitionID,
-			targetName: definition.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"after": map[string]any{"profileId": profile.ID}}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "slot_profile.updated", TargetType: "slot_profile", TargetID: "tv:" + slotDefinitionID,
+			TargetName: definition.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"profileId": profile.ID}}}); err != nil {
 			return err
 		}
 		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "slotDefinitionId": slotDefinitionID, "profileIds": []int64{profile.ID}})
@@ -434,9 +436,9 @@ func (app *App) ReplaceTVSlotProfile(ctx context.Context, slotDefinitionID strin
 }
 
 // profileChanged audits the write and publishes profiles.changed (PRF-087).
-func profileChanged(ctx context.Context, tx *store.Tx, audit *auditLog, kind string, id int64, name, action string) error {
-	if err := audit.record(auditRecord{action: kind + "." + action, targetType: kind, targetID: fmt.Sprint(id),
-		targetName: name, outcome: auditevent.OutcomeOk}); err != nil {
+func profileChanged(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, kind string, id int64, name, action string) error {
+	if err := audit.Record(identity.AuditRecord{Action: kind + "." + action, TargetType: kind, TargetID: fmt.Sprint(id),
+		TargetName: name, Outcome: auditevent.OutcomeOk}); err != nil {
 		return err
 	}
 	return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": kind, "id": id, "action": action})

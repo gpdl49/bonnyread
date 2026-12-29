@@ -1,7 +1,6 @@
-package api
+package access
 
 import (
-	"context"
 	"strings"
 )
 
@@ -73,29 +72,4 @@ func splitPermission(perm string) (resource, action, facet string) {
 	resource, rest, _ := strings.Cut(perm, ":")
 	action, facet, _ = strings.Cut(rest, ":")
 	return resource, action, facet
-}
-
-// RequestMeta carries the request facts the audit log records (IAM-090).
-type RequestMeta struct {
-	RequestID string
-	Operation string
-	IP        string
-	UserAgent string
-	Principal Principal
-}
-
-// RequestMetaFrom returns the metadata of the API request that ctx belongs
-// to. Fields are empty outside a request.
-func RequestMetaFrom(ctx context.Context) RequestMeta {
-	id, _ := ctx.Value(requestIDKey).(string)
-	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	return RequestMeta{RequestID: id, Operation: info.operation, IP: info.peer, UserAgent: info.userAgent, Principal: info.principal}
-}
-
-// WithPrincipal returns a context that carries p as the request principal,
-// for backend calls made outside the HTTP handler (tests, CLI).
-func WithPrincipal(ctx context.Context, p Principal) context.Context {
-	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	info.principal = p
-	return context.WithValue(ctx, requestInfoKey, info)
 }

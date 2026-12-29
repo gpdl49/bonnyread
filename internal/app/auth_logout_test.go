@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/session"
 )
@@ -124,7 +126,7 @@ func TestLogoutRevokesOnlyItsSession(t *testing.T) {
 	expectStatus(send("GET", "items", "", first, ""), 401, "unauthenticated")
 	expectStatus(send("GET", "events", "", first, ""), 401, "unauthenticated")
 	expectStatus(send("POST", "auth/logout", "", first, origin), 401, "unauthenticated")
-	if principal, err := core.Authenticate(ctx, httpapi.CredentialSession, first.Value); err != nil || principal.Authenticated() {
+	if principal, err := core.Authenticate(ctx, access.CredentialSession, first.Value); err != nil || principal.Authenticated() {
 		t.Fatalf("revoked cookie authenticated: %+v %v", principal, err)
 	}
 	if err := core.Logout(ctx, first.Value); err != nil {

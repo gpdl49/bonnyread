@@ -10,6 +10,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -173,7 +175,7 @@ func (app *App) ReplaceRecycleBinSettings(ctx context.Context, input gen.Recycle
 	app.rootMu.RLock()
 	defer app.rootMu.RUnlock()
 	var body gen.RecycleBinSettings
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		roots, err := tx.Catalog.RootFolder.Query().All(ctx)
 		if err != nil {
 			return err
@@ -228,8 +230,8 @@ func (app *App) ReplaceRecycleBinSettings(ctx context.Context, input gen.Recycle
 		if body, err = recycleBinSettings(ctx, tx.Catalog); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: "recycle_bin.updated", targetType: "recycle_bin_settings", targetID: globalRecycleBin,
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"path": global, "retentionDays": input.RetentionDays, "roots": len(input.Roots)}})
+		return audit.Record(identity.AuditRecord{Action: "recycle_bin.updated", TargetType: "recycle_bin_settings", TargetID: globalRecycleBin,
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"path": global, "retentionDays": input.RetentionDays, "roots": len(input.Roots)}})
 	})
 	return body, err
 }

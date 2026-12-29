@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/riverqueue/river"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -93,7 +95,7 @@ func (app *App) AddProfileDatabaseExtension(ctx context.Context, id int64, input
 			"The extension schema "+spec+" could not be resolved: "+safeGitError(err))
 	}
 	args := pcdExtensionArgs{DatabaseID: id, Version: spec, ActorID: httpapi.RequestMetaFrom(ctx).Principal.UserID}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.PcdDatabase.Get(ctx, id)
 		if err != nil {
 			return err
@@ -104,9 +106,9 @@ func (app *App) AddProfileDatabaseExtension(ctx context.Context, id int64, input
 		if _, err := app.store.Queue.InsertTx(ctx, tx.SQL, args, &river.InsertOpts{MaxAttempts: 1, UniqueOpts: pcdSyncUnique()}); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: profileDatabaseTarget + ".extension_queued", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(id), targetName: row.Name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"version": spec}})
+		return audit.Record(identity.AuditRecord{Action: profileDatabaseTarget + ".extension_queued", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(id), TargetName: row.Name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"version": spec}})
 	})
 	if err != nil {
 		return gen.ProfileDatabase{}, profileDatabaseProblem(err)
@@ -182,17 +184,17 @@ func (app *App) recordExtensionAdded(ctx context.Context, row *ent.PcdDatabase, 
 		return err
 	}
 	detail := map[string]any{"version": args.Version, "extensionVersion": tag, "commit": out.Commit, "outcome": string(out.Outcome)}
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		event := stdmaps.Clone(detail)
 		event["change"] = "extension_added"
 		if err := tx.RecordPcdEvent(ctx, store.PcdEventSpec{DatabaseID: row.ID, Type: pcdevent.TypePublished, Detail: event}); err != nil {
 			return err
 		}
-		record := auditRecord{action: profileDatabaseTarget + ".extension_added", targetType: profileDatabaseTarget,
-			targetID: fmt.Sprint(row.ID), targetName: row.Name, outcome: auditevent.OutcomeOk, diff: detail, actorUser: actor, operationID: "addProfileDatabaseExtension"}
+		record := identity.AuditRecord{Action: profileDatabaseTarget + ".extension_added", TargetType: profileDatabaseTarget,
+			TargetID: fmt.Sprint(row.ID), TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: detail, ActorUser: actor, OperationID: "addProfileDatabaseExtension"}
 		if actor == nil {
-			record.system = args.Kind()
+			record.System = args.Kind()
 		}
-		return audit.record(record)
+		return audit.Record(record)
 	})
 }
