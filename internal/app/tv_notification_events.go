@@ -5,7 +5,8 @@ import (
 	"encoding/json"
 	"strconv"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -15,7 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 )
 
-func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, kind contract.EventType, source contract.Source) (bool, error) {
+func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, kind contract.EventType, source contract.Source) (bool, error) {
 	id, err := tvCatalogID(source.Subject.ID)
 	if err != nil || source.Subject.Slot != tvMonitoringSlotID {
 		return false, nil
@@ -35,10 +36,10 @@ func tvNotificationAudience(ctx context.Context, catalog *ent.Client, principal 
 	target.OwnerID = source.OwnerID
 	// TV activity is scoped by media kind. Notifications expose episode
 	// acquisition details, which also require access to the placement's group.
-	if kind.Permission != "library:read" && httpapi.Authorize(principal, "library:read", &target) != nil {
+	if kind.Permission != "library:read" && access.Authorize(principal, "library:read", &target) != nil {
 		return false, nil
 	}
-	return httpapi.Authorize(principal, kind.Permission, &target) == nil, nil
+	return access.Authorize(principal, kind.Permission, &target) == nil, nil
 }
 
 // notifyTVObservation reports a phase that needs attention. The caller must
@@ -73,7 +74,7 @@ func notifyTVObservation(ctx context.Context, tx *store.Tx, row *ent.Download, o
 }
 
 func notifyTVDownload(ctx context.Context, tx *store.Tx, kind string, row *ent.Download, slot *ent.ItemSlot, owner string, file *ent.CatalogFile) error {
-	subject := contract.Subject{Kind: httpapi.KindTV, ID: strconv.FormatInt(slot.ItemID, 10), Slot: slot.SlotDefinitionID}
+	subject := contract.Subject{Kind: access.KindTV, ID: strconv.FormatInt(slot.ItemID, 10), Slot: slot.SlotDefinitionID}
 	redactURL := httpx.Redactor(row.NzbURL)
 	scrub := func(value string) string { return metrics.Secrets.String(redactURL(value)) }
 	data := map[string]any{

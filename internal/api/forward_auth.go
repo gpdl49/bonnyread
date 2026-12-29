@@ -7,12 +7,14 @@ import (
 	"net/netip"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
 // CredentialForwardAuth is a request authenticated per request by trusted
 // reverse-proxy headers (IAM-049). Nothing is stored.
-const CredentialForwardAuth CredentialKind = "forward_auth"
+const CredentialForwardAuth access.CredentialKind = "forward_auth"
 
 // ForwardAuthPolicy is the deployment's trusted proxies (TRUSTED_PROXIES,
 // DEP-061) and the Owner's forward-auth settings (IAM-045–IAM-047).
@@ -40,7 +42,7 @@ type ForwardAuthBackend interface {
 	ForwardAuthPolicy() ForwardAuthPolicy
 	// AuthenticateForwardAuth resolves the asserted user. A refused
 	// assertion returns an unauthenticated Principal and no error.
-	AuthenticateForwardAuth(ctx context.Context, assertion ForwardAuthAssertion) (Principal, error)
+	AuthenticateForwardAuth(ctx context.Context, assertion ForwardAuthAssertion) (access.Principal, error)
 	GetForwardAuthSettings(ctx context.Context) (gen.ForwardAuthSettings, error)
 	ReplaceForwardAuthSettings(ctx context.Context, input gen.ForwardAuthSettingsInput) (gen.ForwardAuthSettings, error)
 }
@@ -146,11 +148,11 @@ func ambiguousCredentials() error {
 // session cookie or, from a trusted proxy with forward-auth enabled, the
 // trusted user header. A trusted user header together with a credential
 // for a different user is refused (IAM-048).
-func (s *server) authenticate(r *http.Request) (Principal, string, error) {
+func (s *server) authenticate(r *http.Request) (access.Principal, string, error) {
 	backend, policy := s.forwardAuth()
 	assertion, asserted, err := forwardAssertion(r, policy)
 	if err != nil {
-		return Principal{}, "", err
+		return access.Principal{}, "", err
 	}
 	if !asserted {
 		return s.authenticateCredential(r)
@@ -159,23 +161,23 @@ func (s *server) authenticate(r *http.Request) (Principal, string, error) {
 	hasCredential := headerCredential(r) || len(cookies) > 1 || (len(cookies) == 1 && cookies[0].Value != "")
 	forwarded, err := backend.AuthenticateForwardAuth(r.Context(), assertion)
 	if err != nil {
-		return Principal{}, "", err
+		return access.Principal{}, "", err
 	}
 	if forwarded.Authenticated() && forwarded.CredentialKind != CredentialForwardAuth {
-		forwarded = Principal{}
+		forwarded = access.Principal{}
 	}
 	if hasCredential {
 		principal, token, err := s.authenticateCredential(r)
 		if err != nil {
-			return Principal{}, "", err
+			return access.Principal{}, "", err
 		}
 		if !forwarded.Authenticated() || forwarded.UserID != principal.UserID {
-			return Principal{}, "", ambiguousCredentials()
+			return access.Principal{}, "", ambiguousCredentials()
 		}
 		return principal, token, nil
 	}
 	if !forwarded.Authenticated() {
-		return Principal{}, "", &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."}
+		return access.Principal{}, "", &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."}
 	}
 	return forwarded, "", nil
 }

@@ -6,6 +6,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -238,11 +242,11 @@ func (work tvPackAttempt) validate(ctx context.Context, tx *store.Tx, row *ent.D
 		return errTVPackStale
 	}
 	pack := row.Edges.TvPack
-	groups, err := rootLibraryGroups(ctx, tx.Catalog, []string{pack.RootFolderID})
+	groups, err := identity.RootLibraryGroups(ctx, tx.Catalog, []string{pack.RootFolderID})
 	if err != nil {
 		return err
 	}
-	ctx, err = tvPackAuthority(ctx, tx.Catalog, pack, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	ctx, err = tvPackAuthority(ctx, tx.Catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return err
 	}

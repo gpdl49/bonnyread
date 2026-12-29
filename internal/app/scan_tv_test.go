@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -142,7 +143,7 @@ func TestTVLibraryScanReconciles(t *testing.T) {
 		if types := eventTypes(scanEvents(t, core, mark)); !slices.Contains(types, string(gen.FileDeletedEvent)) {
 			t.Fatalf("expiry events = %v", types)
 		}
-		if notices := fileDeletedNotices(t, core, mark); len(notices) != 1 || notices[0].source.Subject.Kind != httpapi.KindTV ||
+		if notices := fileDeletedNotices(t, core, mark); len(notices) != 1 || notices[0].source.Subject.Kind != access.KindTV ||
 			notices[0].data.Reason != gen.NotificationFileDeletedMissingFromDisk || notices[0].data.File.Path != existing ||
 			notices[0].data.Slot == nil || notices[0].source.Subject.Slot != *notices[0].data.Slot {
 			t.Fatalf("TV file.deleted notices = %+v", notices)

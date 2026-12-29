@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/metadatawriter"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -402,7 +404,7 @@ func metadataWriterSettings(ctx context.Context, catalog *ent.Client) (gen.Metad
 
 func (app *App) ReplaceMetadataWriterSettings(ctx context.Context, input gen.MetadataWriterSettings) (gen.MetadataWriterSettings, error) {
 	var body gen.MetadataWriterSettings
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		known := metadatawriter.IDsOfWriters()
 		enabled := []string{}
 		seen := map[string]bool{}
@@ -434,8 +436,8 @@ func (app *App) ReplaceMetadataWriterSettings(ctx context.Context, input gen.Met
 		if body, err = metadataWriterSettings(ctx, tx.Catalog); err != nil {
 			return err
 		}
-		return audit.record(auditRecord{action: "metadata_writers.updated", targetType: "metadata_writer_settings", targetID: "global",
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"enabled": enabled}})
+		return audit.Record(identity.AuditRecord{Action: "metadata_writers.updated", TargetType: "metadata_writer_settings", TargetID: "global",
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"enabled": enabled}})
 	})
 	return body, err
 }

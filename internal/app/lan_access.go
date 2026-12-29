@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/lan"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -68,7 +70,7 @@ func (app *App) ReplaceLanAccess(ctx context.Context, input gen.LanAccessInput) 
 	}
 	var result lan.Status
 	var swapped bool
-	err := app.userChange(ctx, "system:manage", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.userChange(ctx, "system:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		if actor.Role != user.RoleOwner {
 			return &deniedError{detail: "Only an Owner may allow access from other devices."}
 		}
@@ -101,7 +103,7 @@ func (app *App) ReplaceLanAccess(ctx context.Context, input gen.LanAccessInput) 
 		if status.Fingerprint != "" {
 			diff["certFingerprint"] = status.Fingerprint
 		}
-		if err := log.record(auditRecord{action: action, outcome: auditevent.OutcomeOk, targetType: "lan_access", targetID: "local", diff: diff}); err != nil {
+		if err := log.Record(identity.AuditRecord{Action: action, Outcome: auditevent.OutcomeOk, TargetType: "lan_access", TargetID: "local", Diff: diff}); err != nil {
 			return err
 		}
 		return tx.PublishFor(ctx, "system", "resource.changed", map[string]any{

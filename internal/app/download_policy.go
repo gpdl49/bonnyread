@@ -9,11 +9,12 @@ import (
 	"strings"
 	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/policy"
-	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	importpipeline "github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -430,7 +431,7 @@ func notifyAttention(ctx context.Context, tx *store.Tx, row *ent.Download, media
 	}
 	kind := "movie"
 	if mediaKind == "tv" {
-		kind = httpapi.KindTV
+		kind = access.KindTV
 	}
 	payload, err := json.Marshal(map[string]any{"downloadId": row.ID, "releaseTitle": row.ReleaseTitle, "targets": pairs,
 		"reason": string(condition), "condition": string(condition)})

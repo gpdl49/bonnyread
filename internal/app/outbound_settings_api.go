@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
@@ -38,8 +40,8 @@ func outboundID(id *string) nullable.Nullable[uuid.UUID] {
 	return nullable.NewNullableWithValue(uuid.MustParse(*id))
 }
 
-func outboundSettingsChange(audit *auditLog, resource, action, id string) error {
-	return audit.record(auditRecord{action: resource + "." + action, outcome: auditevent.OutcomeOk, targetType: resource, targetID: id})
+func outboundSettingsChange(audit *identity.AuditSink, resource, action, id string) error {
+	return audit.Record(identity.AuditRecord{Action: resource + "." + action, Outcome: auditevent.OutcomeOk, TargetType: resource, TargetID: id})
 }
 
 func checkOutboundVersion(tag string, version int) error {
@@ -84,7 +86,7 @@ func (app *App) CreateOutboundProxy(ctx context.Context, input gen.OutboundProxy
 	if err := settings.ValidateProxy(row); err != nil {
 		return out, outboundProblem(err)
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		saved, err := settings.CreateProxy(ctx, tx, row)
 		if err != nil {
 			return outboundProblem(err)
@@ -96,7 +98,7 @@ func (app *App) CreateOutboundProxy(ctx context.Context, input gen.OutboundProxy
 }
 
 func (app *App) UpdateOutboundProxy(ctx context.Context, id, tag string, input gen.OutboundProxyUpdate) (out gen.OutboundProxy, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.EgressProxy.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Proxy not found.")
@@ -128,7 +130,7 @@ func (app *App) UpdateOutboundProxy(ctx context.Context, id, tag string, input g
 }
 
 func (app *App) DeleteOutboundProxy(ctx context.Context, id, tag string) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.EgressProxy.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Proxy not found.")
@@ -165,7 +167,7 @@ func (app *App) CreateOutboundSolver(ctx context.Context, input gen.OutboundSolv
 	if err := settings.ValidateSolver(row); err != nil {
 		return out, outboundProblem(err)
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		saved, err := settings.CreateSolver(ctx, tx, row)
 		if err != nil {
 			return outboundProblem(err)
@@ -177,7 +179,7 @@ func (app *App) CreateOutboundSolver(ctx context.Context, input gen.OutboundSolv
 }
 
 func (app *App) UpdateOutboundSolver(ctx context.Context, id, tag string, input gen.OutboundSolverUpdate) (out gen.OutboundSolver, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.Solver.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Solver not found.")
@@ -204,7 +206,7 @@ func (app *App) UpdateOutboundSolver(ctx context.Context, id, tag string, input 
 }
 
 func (app *App) DeleteOutboundSolver(ctx context.Context, id, tag string) error {
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := tx.Catalog.Solver.Get(ctx, id)
 		if err != nil {
 			return notFound(err, "Solver not found.")
@@ -234,7 +236,7 @@ func (app *App) GetIndexerOutboundAssignment(ctx context.Context, id string) (ge
 }
 
 func (app *App) UpdateIndexerOutboundAssignment(ctx context.Context, id, tag string, input gen.OutboundIndexerAssignmentUpdate) (out gen.OutboundIndexerAssignment, err error) {
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readIndexer(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -275,7 +277,7 @@ func (app *App) UpdateNotificationOutboundAssignment(ctx context.Context, id, ta
 		return out, err
 	}
 	defer unlock()
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := readNotificationTarget(ctx, tx.Catalog, id)
 		if err != nil {
 			return err

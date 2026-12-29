@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -229,7 +231,7 @@ func testMediaServerSignInPlex(t *testing.T, database store.DatabaseConfig) {
 	// another identity's) survives.
 	var other httpapi.LoginSession
 	kidRow := h.userNamed("kid")
-	if err := h.core.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	if err := h.core.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		var err error
 		other, err = startSession(ctx, tx.Catalog, log, kidRow, "password")
 		return err

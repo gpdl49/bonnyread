@@ -9,9 +9,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -33,8 +36,8 @@ import (
 var issueMediaKinds = []title.MediaKind{title.MediaKindTv, title.MediaKindMovie, title.MediaKindMusic,
 	title.MediaKindBook, title.MediaKindComic}
 
-func issueTarget(kind title.MediaKind, reporter *string) httpapi.Target {
-	t := httpapi.Target{Kind: string(kind)}
+func issueTarget(kind title.MediaKind, reporter *string) access.Target {
+	t := access.Target{Kind: string(kind)}
 	if reporter != nil {
 		t.OwnerID = *reporter
 	}
@@ -82,22 +85,22 @@ func loadIssue(ctx context.Context, client *ent.Client, id int64, perm string) (
 	if err != nil {
 		return nil, err
 	}
-	if err := httpapi.Authorize(requestPrincipal(ctx), perm, new(issueTarget(row.Edges.Title.MediaKind, row.ReportedBy))); err != nil {
-		return nil, err
+	if err := access.Authorize(requestPrincipal(ctx), perm, new(issueTarget(row.Edges.Title.MediaKind, row.ReportedBy))); err != nil {
+		return nil, httpapi.AccessProblem(err)
 	}
 	return row, nil
 }
 
 // issueScope is the predicate of issues the principal may read, so lists and
 // their cursors only hold rows in scope (IAM-060).
-func issueScope(p httpapi.Principal) predicate.Issue {
-	scope := httpapi.ScopeFilter(p, "issue:read")
+func issueScope(p access.Principal) predicate.Issue {
+	scope := access.ScopeFilter(p, "issue:read")
 	var any, own []title.MediaKind
 	for _, kind := range issueMediaKinds {
 		switch {
-		case scope.Contains(httpapi.Target{Kind: string(kind), OwnerID: "\x00another user"}):
+		case scope.Contains(access.Target{Kind: string(kind), OwnerID: "\x00another user"}):
 			any = append(any, kind)
-		case p.UserID != "" && scope.Contains(httpapi.Target{Kind: string(kind), OwnerID: p.UserID}):
+		case p.UserID != "" && scope.Contains(access.Target{Kind: string(kind), OwnerID: p.UserID}):
 			own = append(own, kind)
 		}
 	}
@@ -121,7 +124,7 @@ func (app *App) CreateIssue(ctx context.Context, params gen.CreateIssueParams, b
 		return gen.Issue{}, problem(422, "validation_failed", "Choose video, audio, subtitles or other.")
 	}
 	var result gen.Issue
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		titleID, err := parseIssueID(body.TitleId)
 		if err != nil {
 			return err
@@ -133,8 +136,8 @@ func (app *App) CreateIssue(ctx context.Context, params gen.CreateIssueParams, b
 		if err != nil {
 			return err
 		}
-		if err := httpapi.Authorize(p, "issue:create", new(issueTarget(owner.MediaKind, &p.UserID))); err != nil {
-			return err
+		if err := access.Authorize(p, "issue:create", new(issueTarget(owner.MediaKind, &p.UserID))); err != nil {
+			return httpapi.AccessProblem(err)
 		}
 		receipt, prior, err := issueReceipt(ctx, tx, p.UserID, params.IdempotencyKey, op, "", body)
 		if err != nil {
@@ -179,8 +182,8 @@ func (app *App) CreateIssue(ctx context.Context, params gen.CreateIssueParams, b
 		if err := publishIssue(ctx, tx, contract.IssueCreated, row, owner, p.UserID, nil); err != nil {
 			return err
 		}
-		if err := audit.record(auditRecord{action: "issue:create", operationID: op, targetType: "issue", targetID: result.Id,
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"titleId": result.TitleId, "kind": result.Kind}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "issue:create", OperationID: op, TargetType: "issue", TargetID: result.Id,
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"titleId": result.TitleId, "kind": result.Kind}}); err != nil {
 			return err
 		}
 		return saveIssueReceipt(ctx, tx, receipt, http.StatusCreated, result)
@@ -341,7 +344,7 @@ func (app *App) CreateIssueComment(ctx context.Context, raw string, params gen.C
 	if err := issueMessage(body.Message); err != nil {
 		return result, err
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := loadIssue(ctx, tx.Catalog, id, "issue:read")
 		if err != nil {
 			return err
@@ -369,8 +372,8 @@ func (app *App) CreateIssueComment(ctx context.Context, raw string, params gen.C
 		if err := publishIssue(ctx, tx, contract.IssueCommented, row, row.Edges.Title, p.UserID, &result.Id); err != nil {
 			return err
 		}
-		if err := audit.record(auditRecord{action: "issue:comment", operationID: op, targetType: "issue", targetID: raw,
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"commentId": result.Id}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "issue:comment", OperationID: op, TargetType: "issue", TargetID: raw,
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"commentId": result.Id}}); err != nil {
 			return err
 		}
 		return saveIssueReceipt(ctx, tx, receipt, http.StatusCreated, result)
@@ -390,7 +393,7 @@ func (app *App) SetIssueStatus(ctx context.Context, raw string, key *string, res
 	if err != nil {
 		return result, err
 	}
-	err = app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := loadIssue(ctx, tx.Catalog, id, "issue:update")
 		if err != nil {
 			return err
@@ -421,8 +424,8 @@ func (app *App) SetIssueStatus(ctx context.Context, raw string, key *string, res
 		if err := publishIssue(ctx, tx, event, saved, row.Edges.Title, p.UserID, nil); err != nil {
 			return err
 		}
-		if err := audit.record(auditRecord{action: "issue:update", operationID: op, targetType: "issue", targetID: raw,
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"from": row.Status, "to": to}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "issue:update", OperationID: op, TargetType: "issue", TargetID: raw,
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"from": row.Status, "to": to}}); err != nil {
 			return err
 		}
 		return saveIssueReceipt(ctx, tx, receipt, http.StatusOK, result)
@@ -493,7 +496,7 @@ func publishIssue(ctx context.Context, tx *store.Tx, kind string, row *ent.Issue
 
 // issueAudience lets a connection's owner receive an issue event while they
 // may read the issue. It is checked again at delivery.
-func issueAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, subject string) (bool, error) {
+func issueAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, subject string) (bool, error) {
 	id, err := strconv.ParseInt(subject, 10, 64)
 	if err != nil {
 		return false, err
@@ -505,5 +508,5 @@ func issueAudience(ctx context.Context, catalog *ent.Client, principal httpapi.P
 	if err != nil {
 		return false, err
 	}
-	return httpapi.Authorize(principal, "issue:read", new(issueTarget(row.Edges.Title.MediaKind, row.ReportedBy))) == nil, nil
+	return access.Authorize(principal, "issue:read", new(issueTarget(row.Edges.Title.MediaKind, row.ReportedBy))) == nil, nil
 }

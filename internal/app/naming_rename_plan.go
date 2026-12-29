@@ -11,7 +11,10 @@ import (
 	"slices"
 	"strings"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
@@ -347,11 +350,11 @@ func renameScope(ctx context.Context, catalog *ent.Client) (func(renamePlanEntry
 	if err != nil {
 		return nil, err
 	}
-	scope := httpapi.ScopeFilter(requestPrincipal(ctx), "library:read")
-	allTV, groups := scope.LibraryGroups(httpapi.KindTV)
+	scope := access.ScopeFilter(requestPrincipal(ctx), "library:read")
+	allTV, groups := scope.LibraryGroups(access.KindTV)
 	tvRoots := map[string]bool{}
 	if !allTV {
-		roots, err := groupRootFolders(ctx, catalog, groups)
+		roots, err := identity.GroupRootFolders(ctx, catalog, groups)
 		if err != nil {
 			return nil, err
 		}

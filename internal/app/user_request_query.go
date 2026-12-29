@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -64,7 +66,7 @@ func requestResource(row *ent.Intent) (gen.UserRequest, error) {
 	return out, err
 }
 
-func requestRow(ctx context.Context, tx *store.Tx, id string) (*ent.Intent, *httpapi.Target, error) {
+func requestRow(ctx context.Context, tx *store.Tx, id string) (*ent.Intent, *access.Target, error) {
 	n, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || n <= 0 || strconv.FormatInt(n, 10) != id {
 		return nil, nil, problem(400, "validation_failed", "Invalid request ID.")
@@ -80,8 +82,8 @@ func requestRow(ctx context.Context, tx *store.Tx, id string) (*ent.Intent, *htt
 	return row, target, err
 }
 
-func requestTarget(ctx context.Context, client *ent.Client, postgres bool, row *ent.Intent) (*httpapi.Target, error) {
-	target := &httpapi.Target{Kind: string(row.Edges.SlotDefinition.MediaKind), OwnerID: requesterOf(row)}
+func requestTarget(ctx context.Context, client *ent.Client, postgres bool, row *ent.Intent) (*access.Target, error) {
+	target := &access.Target{Kind: string(row.Edges.SlotDefinition.MediaKind), OwnerID: requesterOf(row)}
 	rows, err := client.QueryContext(ctx, store.Bind(postgres, "SELECT DISTINCT g.library_group_id"+requestFrom+"JOIN library_group_members g ON g.root_folder_id IN ("+requestRoots+") WHERE r.id=?"), row.ID)
 	if err != nil {
 		return nil, err
@@ -160,7 +162,7 @@ func (app *App) GetUserRequest(ctx context.Context, id string, params gen.GetUse
 // Project the existing authorizer onto SQL: for each media kind, ownership
 // class and library group, Scope.Contains decides whether to include the row.
 // A probe with an empty owner can only match an any-ownership assignment.
-func requestListPredicate(p httpapi.Principal, scope httpapi.Scope) (string, []any) {
+func requestListPredicate(p access.Principal, scope access.Scope) (string, []any) {
 	var groups []string
 	for _, a := range p.Assignments {
 		groups = append(groups, a.LibraryGroups...)
@@ -169,9 +171,9 @@ func requestListPredicate(p httpapi.Principal, scope httpapi.Scope) (string, []a
 	groups = slices.Compact(groups)
 	var terms []string
 	var args []any
-	for _, kind := range []string{httpapi.KindTV, httpapi.KindMovie, httpapi.KindMusic, httpapi.KindBook, httpapi.KindComic} {
+	for _, kind := range []string{access.KindTV, access.KindMovie, access.KindMusic, access.KindBook, access.KindComic} {
 		for _, owner := range []string{"", p.UserID} {
-			target := httpapi.Target{Kind: kind, OwnerID: owner}
+			target := access.Target{Kind: kind, OwnerID: owner}
 			all := scope.Contains(target)
 			var allowed []string
 			if !all {

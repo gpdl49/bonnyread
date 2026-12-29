@@ -12,6 +12,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
+	"github.com/riverqueue/river"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
@@ -19,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/indexer"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/riverqueue/river"
 )
 
 type tvSeasonCandidate struct {
@@ -291,7 +294,7 @@ func (work attempt) searchTVSeason(ctx context.Context) error {
 	result, err := work.app.searchTVSeason(ctx, placement, season, args.TVSeasonRoot)
 	if err != nil {
 		var refusal *httpapi.Problem
-		var denied *scopeDenied
+		var denied *access.ScopeDenied
 		if errors.As(err, &refusal) || errors.As(err, &denied) {
 			return river.JobCancel(errors.New("TV season search no longer eligible"))
 		}

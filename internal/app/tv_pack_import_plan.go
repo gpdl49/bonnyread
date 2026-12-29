@@ -8,9 +8,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
@@ -41,11 +44,11 @@ func (work tvPackImportAttempt) snapshot(ctx context.Context, tx *store.Tx, row 
 	pack := row.Edges.TvPack
 	offer := pack.OfferSnapshot
 	catalog := tx.Catalog
-	groups, err := rootLibraryGroups(ctx, catalog, []string{pack.RootFolderID})
+	groups, err := identity.RootLibraryGroups(ctx, catalog, []string{pack.RootFolderID})
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = tvPackAuthority(ctx, catalog, pack, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	ctx, err = tvPackAuthority(ctx, catalog, pack, access.Target{Kind: access.KindTV, LibraryGroups: groups})
 	if err != nil {
 		return nil, err
 	}

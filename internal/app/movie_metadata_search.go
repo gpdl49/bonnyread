@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
@@ -15,9 +17,9 @@ import (
 func (app *App) searchMovieMetadata(ctx context.Context, query string) (httpapi.Reply, error) {
 	const permission = "library:read"
 	// These provider results are independent of any local root or library group.
-	allGroups, groups := httpapi.ScopeFilter(requestPrincipal(ctx), permission).LibraryGroups(httpapi.KindMovie)
+	allGroups, groups := access.ScopeFilter(requestPrincipal(ctx), permission).LibraryGroups(access.KindMovie)
 	if !allGroups && len(groups) == 0 {
-		return httpapi.Reply{}, &scopeDenied{permission: permission, detail: "The credential does not grant access to movies."}
+		return httpapi.Reply{}, &access.ScopeDenied{Permission: permission, Detail: "The credential does not grant access to movies."}
 	}
 	query = strings.TrimSpace(query)
 	if query == "" {

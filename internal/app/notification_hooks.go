@@ -5,9 +5,10 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river/rivertype"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/notify"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
@@ -49,12 +50,12 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 	if err != nil {
 		return false, err
 	}
-	assignments, grants := scopedAssignments(u, rows)
-	principal := httpapi.Principal{UserID: owner, Assignments: assignments, Grants: grants}
+	assignments, grants := access.ScopedAssignments(u, rows)
+	principal := access.Principal{UserID: owner, Assignments: assignments, Grants: grants}
 	if kind.Admin {
 		return principal.Can(kind.Permission) && principal.Can("notification:manage"), nil
 	}
-	if source.Subject.Kind == httpapi.KindTV {
+	if source.Subject.Kind == access.KindTV {
 		return tvNotificationAudience(ctx, catalog, principal, kind, source)
 	}
 	if source.Subject.Kind == profileDatabaseSubject {
@@ -86,5 +87,5 @@ func (app *App) notificationAudience(ctx context.Context, catalog *ent.Client, o
 		return false, err
 	}
 	target.OwnerID = source.OwnerID
-	return httpapi.Authorize(principal, kind.Permission, &target) == nil, nil
+	return access.Authorize(principal, kind.Permission, &target) == nil, nil
 }

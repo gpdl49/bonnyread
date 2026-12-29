@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
@@ -30,7 +32,7 @@ type observedBackend struct {
 	cluster []*dto.MetricFamily
 }
 
-func (b *observedBackend) Authenticate(ctx context.Context, kind CredentialKind, token string) (Principal, error) {
+func (b *observedBackend) Authenticate(ctx context.Context, kind access.CredentialKind, token string) (access.Principal, error) {
 	principal, err := b.fakeBackend.Authenticate(ctx, kind, token)
 	if err != nil || !principal.Authenticated() {
 		return principal, err

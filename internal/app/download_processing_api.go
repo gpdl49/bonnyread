@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/extract"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/processing"
@@ -52,7 +54,7 @@ func (app *App) ReplaceProcessingRules(ctx context.Context, input gen.Processing
 		}
 		rules = append(rules, rule)
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if _, err := tx.Catalog.ProcessingRule.Delete().Exec(ctx); err != nil {
 			return err
 		}
@@ -151,11 +153,11 @@ func (app *App) authorizeDownloadActivity(ctx context.Context, catalog *ent.Clie
 	if err != nil {
 		return nil, err
 	}
-	target := httpapi.Target{Kind: httpapi.KindMovie}
+	target := access.Target{Kind: access.KindMovie}
 	if kind == extract.KindTV {
-		target = httpapi.Target{Kind: httpapi.KindTV}
+		target = access.Target{Kind: access.KindTV}
 	}
-	if !httpapi.ScopeFilter(requestPrincipal(ctx), permission).Contains(target) {
+	if !access.ScopeFilter(requestPrincipal(ctx), permission).Contains(target) {
 		return nil, problem(http.StatusNotFound, "not_found", "Download not found")
 	}
 	return row, nil

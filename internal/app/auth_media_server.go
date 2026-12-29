@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -166,8 +168,8 @@ var mediaDenialStatus = map[string]int{"invalid_credentials": 401}
 // without access count against the limiter (IAM-058); policy refusals do not.
 // work, when set, runs in the same transaction (IAM-042 revocation).
 func (app *App) mediaDenied(ctx context.Context, row *ent.MediaServer, u *ent.User, code string, keys []throttleKey,
-	work func(*store.Tx, *auditLog) (*ent.User, error)) error {
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	work func(*store.Tx, *identityservice.AuditSink) (*ent.User, error)) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		if code == "invalid_credentials" || code == "no_server_access" {
 			if err := throttleFail(ctx, tx.Catalog, keys, 1, app.now().UTC()); err != nil {
 				return err
@@ -182,13 +184,13 @@ func (app *App) mediaDenied(ctx context.Context, row *ent.MediaServer, u *ent.Us
 				u = affected
 			}
 		}
-		record := auditRecord{targetType: "user"}
+		record := identityservice.AuditRecord{TargetType: "user"}
 		if u != nil {
 			record = userTarget(u)
 		}
-		record.action, record.outcome = "auth.login", auditevent.OutcomeDenied
-		record.diff = map[string]any{"method": "media_server", "mediaServer": row.ID, "kind": string(row.Kind), "reason": code}
-		return log.record(record)
+		record.Action, record.Outcome = "auth.login", auditevent.OutcomeDenied
+		record.Diff = map[string]any{"method": "media_server", "mediaServer": row.ID, "kind": string(row.Kind), "reason": code}
+		return log.Record(record)
 	})
 	if err != nil {
 		return err
@@ -236,7 +238,7 @@ func (app *App) SignInWithMediaServer(ctx context.Context, serverID string, inpu
 		return httpapi.LoginSession{}, app.mediaDenied(ctx, row, nil, "invalid_credentials", keys, nil)
 	case errors.Is(err, mediaserver.ErrNoAccess):
 		return httpapi.LoginSession{}, app.mediaDenied(ctx, row, nil, "no_server_access", keys,
-			func(tx *store.Tx, log *auditLog) (*ent.User, error) {
+			func(tx *store.Tx, log *identityservice.AuditSink) (*ent.User, error) {
 				return app.mediaAccessLost(ctx, log, row, account)
 			})
 	case errors.Is(err, mediaserver.ErrUnavailable):
@@ -245,7 +247,7 @@ func (app *App) SignInWithMediaServer(ctx context.Context, serverID string, inpu
 		return httpapi.LoginSession{}, err
 	}
 	var result httpapi.LoginSession
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		var err error
 		result, err = app.mediaSignIn(ctx, tx, log, row, account, keys)
 		return err
@@ -259,7 +261,7 @@ func (app *App) SignInWithMediaServer(ctx context.Context, serverID string, inpu
 
 // mediaSignIn resolves or provisions the user and starts a session issued
 // by the identity, inside one transaction.
-func (app *App) mediaSignIn(ctx context.Context, tx *store.Tx, log *auditLog, row *ent.MediaServer, account mediaserver.Account, keys []throttleKey) (httpapi.LoginSession, error) {
+func (app *App) mediaSignIn(ctx context.Context, tx *store.Tx, log *identityservice.AuditSink, row *ent.MediaServer, account mediaserver.Account, keys []throttleKey) (httpapi.LoginSession, error) {
 	client := tx.Catalog
 	provider := mediaIdentityProvider(row.Kind, account)
 	ident, err := client.Identity.Query().Where(identity.ProviderEQ(provider), identity.SubjectEQ(account.ID)).Only(ctx)
@@ -350,7 +352,7 @@ func mediaClaims(row *ent.MediaServer, account mediaserver.Account) map[string]a
 // check on the existing one, re-enabling it when it was disabled only for
 // lost access. An identity change bumps principal_version (IAM-016) through
 // the caller.
-func saveMediaIdentity(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, ident *ent.Identity,
+func saveMediaIdentity(ctx context.Context, client *ent.Client, log *identityservice.AuditSink, u *ent.User, ident *ent.Identity,
 	row *ent.MediaServer, provider string, account mediaserver.Account) (*ent.Identity, bool, error) {
 	now := time.Now().UTC()
 	if ident == nil {
@@ -364,9 +366,9 @@ func saveMediaIdentity(ctx context.Context, client *ent.Client, log *auditLog, u
 			return nil, false, err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "identity.linked", auditevent.OutcomeOk
-		record.diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID}
-		return ident, true, log.record(record)
+		record.Action, record.Outcome = "identity.linked", auditevent.OutcomeOk
+		record.Diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID}
+		return ident, true, log.Record(record)
 	}
 	restore := lostAccess(ident)
 	update := client.Identity.UpdateOne(ident).SetClaims(mediaClaims(row, account)).SetLastVerifiedAt(now)
@@ -378,9 +380,9 @@ func saveMediaIdentity(ctx context.Context, client *ent.Client, log *auditLog, u
 		return ident, false, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome = "identity.enabled", auditevent.OutcomeOk
-	record.diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID, "reason": "access_restored"}
-	return ident, true, log.record(record)
+	record.Action, record.Outcome = "identity.enabled", auditevent.OutcomeOk
+	record.Diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID, "reason": "access_restored"}
+	return ident, true, log.Record(record)
 }
 
 // mediaAccessLost applies IAM-042 when the server reports that a known
@@ -388,11 +390,11 @@ func saveMediaIdentity(ctx context.Context, client *ent.Client, log *auditLog, u
 // revoked and principal_version is bumped (IAM-016). Only the server that
 // created the identity can disable it, so losing one Plex server does not
 // lock the account out of another. It returns the affected user, if any.
-func (app *App) mediaAccessLost(ctx context.Context, log *auditLog, row *ent.MediaServer, account mediaserver.Account) (*ent.User, error) {
+func (app *App) mediaAccessLost(ctx context.Context, log *identityservice.AuditSink, row *ent.MediaServer, account mediaserver.Account) (*ent.User, error) {
 	if account.ID == "" {
 		return nil, nil
 	}
-	client := log.client
+	client := log.Tx().Catalog
 	ident, err := client.Identity.Query().Where(identity.ProviderEQ(mediaIdentityProvider(row.Kind, account)),
 		identity.SubjectEQ(account.ID)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -424,15 +426,15 @@ func (app *App) mediaAccessLost(ctx context.Context, log *auditLog, row *ent.Med
 		return nil, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome, record.system = "identity.disabled", auditevent.OutcomeOk, "media_server"
-	record.diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID, "reason": "access_lost",
+	record.Action, record.Outcome, record.System = "identity.disabled", auditevent.OutcomeOk, "media_server"
+	record.Diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID, "reason": "access_lost",
 		"revoked": map[string]any{"sessions": sessions}}
-	return u, log.record(record)
+	return u, log.Record(record)
 }
 
 // revokeIdentitySessions deletes the sessions an identity issued and closes
 // their event streams after the commit. It returns how many were revoked.
-func revokeIdentitySessions(ctx context.Context, client *ent.Client, log *auditLog, identityIDs ...string) (int, error) {
+func revokeIdentitySessions(ctx context.Context, client *ent.Client, log *identityservice.AuditSink, identityIDs ...string) (int, error) {
 	if len(identityIDs) == 0 {
 		return 0, nil
 	}
@@ -443,14 +445,14 @@ func revokeIdentitySessions(ctx context.Context, client *ent.Client, log *auditL
 	if _, err := client.Session.Delete().Where(session.IDIn(ids...)).Exec(ctx); err != nil {
 		return 0, err
 	}
-	log.afterCommit(func() { httpapi.CloseSessionStreams(log.ctx, ids) })
+	log.AfterCommit(func() { httpapi.CloseSessionStreams(log.Context(), ids) })
 	return len(ids), nil
 }
 
 // createMediaUser provisions a human user without a password. A taken or
 // invalid username gets a numeric suffix or a name derived from the account;
 // it never links to the existing user (IAM-011).
-func createMediaUser(ctx context.Context, client *ent.Client, log *auditLog, row *ent.MediaServer, account mediaserver.Account) (*ent.User, error) {
+func createMediaUser(ctx context.Context, client *ent.Client, log *identityservice.AuditSink, row *ent.MediaServer, account mediaserver.Account) (*ent.User, error) {
 	base := strings.TrimSpace(account.Username)
 	if validUsername(base) != nil {
 		sum := sha256.Sum256([]byte(mediaIdentityProvider(row.Kind, account) + "\x00" + account.ID))
@@ -485,9 +487,9 @@ func createMediaUser(ctx context.Context, client *ent.Client, log *auditLog, row
 		return nil, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "media_server"
-	record.diff = map[string]any{"after": map[string]any{"kind": "human"}, "mediaServer": row.ID, "provider": string(row.Kind)}
-	return u, log.record(record)
+	record.Action, record.Outcome, record.System = "user.created", auditevent.OutcomeOk, "media_server"
+	record.Diff = map[string]any{"after": map[string]any{"kind": "human"}, "mediaServer": row.ID, "provider": string(row.Kind)}
+	return u, log.Record(record)
 }
 
 // LinkMediaServer links a media-server identity to the signed-in user, who
@@ -526,7 +528,7 @@ func (app *App) LinkMediaServer(ctx context.Context, serverID string, input gen.
 	case err != nil:
 		return err
 	}
-	return app.userChange(ctx, "authenticated", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	return app.userChange(ctx, "authenticated", func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		if actor.Kind != user.KindHuman {
 			return &deniedError{detail: "Service accounts cannot link sign-in identities."}
 		}
@@ -556,7 +558,7 @@ func (app *App) LinkMediaServer(ctx context.Context, serverID string, input gen.
 }
 
 func (app *App) linkDenied(ctx context.Context, row *ent.MediaServer, keys []throttleKey, reason string) error {
-	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		if err := throttleFail(ctx, tx.Catalog, keys, 1, app.now().UTC()); err != nil {
 			return err
 		}
@@ -565,9 +567,9 @@ func (app *App) linkDenied(ctx context.Context, row *ent.MediaServer, keys []thr
 			return err
 		}
 		record := userTarget(actor)
-		record.action, record.outcome = "identity.linked", auditevent.OutcomeDenied
-		record.diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID, "reason": reason}
-		return log.record(record)
+		record.Action, record.Outcome = "identity.linked", auditevent.OutcomeDenied
+		record.Diff = map[string]any{"provider": string(row.Kind), "mediaServer": row.ID, "reason": reason}
+		return log.Record(record)
 	})
 }
 
@@ -690,8 +692,8 @@ func mediaServerAudit(row *ent.MediaServer) map[string]any {
 }
 
 // mediaServerChange is Owner-only, like the OIDC providers (IAM-073).
-func (app *App) mediaServerChange(ctx context.Context, work func(*store.Tx, *auditLog, *ent.User) error) error {
-	return app.userChange(ctx, "auth_settings:manage", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+func (app *App) mediaServerChange(ctx context.Context, work func(*store.Tx, *identityservice.AuditSink, *ent.User) error) error {
+	return app.userChange(ctx, "auth_settings:manage", func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		if actor.Role != user.RoleOwner {
 			return &deniedError{detail: "Only an Owner may change media-server sign-in."}
 		}
@@ -711,7 +713,7 @@ func (app *App) CreateMediaServer(ctx context.Context, input gen.MediaServerInpu
 		return gen.MediaServer{}, err
 	}
 	var result gen.MediaServer
-	err = app.mediaServerChange(ctx, func(tx *store.Tx, log *auditLog, _ *ent.User) error {
+	err = app.mediaServerChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, _ *ent.User) error {
 		// Library groups are checked again inside the transaction.
 		if _, err := validateMediaServerInput(ctx, tx.Catalog, input); err != nil {
 			return err
@@ -732,8 +734,8 @@ func (app *App) CreateMediaServer(ctx context.Context, input gen.MediaServerInpu
 		if err != nil {
 			return err
 		}
-		if err := log.record(auditRecord{action: "auth_settings.media_server_created", targetType: "media_server", targetID: row.ID,
-			targetName: row.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"after": mediaServerAudit(row)}}); err != nil {
+		if err := log.Record(identityservice.AuditRecord{Action: "auth_settings.media_server_created", TargetType: "media_server", TargetID: row.ID,
+			TargetName: row.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": mediaServerAudit(row)}}); err != nil {
 			return err
 		}
 		result = mediaServerBody(row)
@@ -768,7 +770,7 @@ func (app *App) ReplaceMediaServer(ctx context.Context, id string, input gen.Med
 		return gen.MediaServer{}, err
 	}
 	var result gen.MediaServer
-	err = app.mediaServerChange(ctx, func(tx *store.Tx, log *auditLog, _ *ent.User) error {
+	err = app.mediaServerChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, _ *ent.User) error {
 		current, err := tx.Catalog.MediaServer.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return problem(404, "not_found", "Unknown media server.")
@@ -795,12 +797,12 @@ func (app *App) ReplaceMediaServer(ctx context.Context, id string, input gen.Med
 		if err != nil {
 			return err
 		}
-		if err := log.record(auditRecord{action: "auth_settings.media_server_changed", targetType: "media_server", targetID: row.ID,
-			targetName: row.Name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"before": mediaServerAudit(current), "after": mediaServerAudit(row)}}); err != nil {
+		if err := log.Record(identityservice.AuditRecord{Action: "auth_settings.media_server_changed", TargetType: "media_server", TargetID: row.ID,
+			TargetName: row.Name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"before": mediaServerAudit(current), "after": mediaServerAudit(row)}}); err != nil {
 			return err
 		}
-		log.afterCommit(func() { app.forgetMediaServerClient(id) })
+		log.AfterCommit(func() { app.forgetMediaServerClient(id) })
 		result = mediaServerBody(row)
 		return nil
 	})
@@ -811,7 +813,7 @@ func (app *App) ReplaceMediaServer(ctx context.Context, id string, input gen.Med
 // created, revoking the sessions they issued and bumping each affected user
 // (IAM-016). Accounts and role assignments stay.
 func (app *App) DeleteMediaServer(ctx context.Context, id string) error {
-	return app.mediaServerChange(ctx, func(tx *store.Tx, log *auditLog, _ *ent.User) error {
+	return app.mediaServerChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, _ *ent.User) error {
 		row, err := tx.Catalog.MediaServer.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return problem(404, "not_found", "Unknown media server.")
@@ -849,9 +851,9 @@ func (app *App) DeleteMediaServer(ctx context.Context, id string) error {
 				return err
 			}
 		}
-		log.afterCommit(func() { app.forgetMediaServerClient(id) })
-		return log.record(auditRecord{action: "auth_settings.media_server_deleted", targetType: "media_server", targetID: row.ID,
-			targetName: row.Name, outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"before": mediaServerAudit(row), "identities": len(idents)}})
+		log.AfterCommit(func() { app.forgetMediaServerClient(id) })
+		return log.Record(identityservice.AuditRecord{Action: "auth_settings.media_server_deleted", TargetType: "media_server", TargetID: row.ID,
+			TargetName: row.Name, Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"before": mediaServerAudit(row), "identities": len(idents)}})
 	})
 }

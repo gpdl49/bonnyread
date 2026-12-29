@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -21,7 +23,7 @@ import (
 // version that a running poll moved.
 func (s *seedingHarness) act(call httpapi.Call) error {
 	s.t.Helper()
-	ctx := httpapi.WithPrincipal(s.ctx, httpapi.Principal{UserID: "owner", Grants: []string{"*"}, CredentialKind: httpapi.CredentialSession, CredentialID: "test"})
+	ctx := httpapi.WithPrincipal(s.ctx, access.Principal{UserID: "owner", Grants: []string{"*"}, CredentialKind: access.CredentialSession, CredentialID: "test"})
 	call.DownloadID = s.id
 	for {
 		call.Version = s.row().Version
@@ -145,7 +147,7 @@ func TestUserIgnoreTorrentKeepsSeeding(t *testing.T) {
 	s := newSeedingHarness(t, nil, &private, nil)
 	payload := s.downloading()
 	stale := s.row()
-	ctx := httpapi.WithPrincipal(s.ctx, httpapi.Principal{UserID: "owner", Grants: []string{"*"}, CredentialKind: httpapi.CredentialSession, CredentialID: "test"})
+	ctx := httpapi.WithPrincipal(s.ctx, access.Principal{UserID: "owner", Grants: []string{"*"}, CredentialKind: access.CredentialSession, CredentialID: "test"})
 	_, err := s.app.Execute(ctx, httpapi.Call{Operation: "ignoreDownload", DownloadID: s.id, Version: stale.Version + 100})
 	wantStatus(t, err, http.StatusPreconditionFailed)
 	if err := s.act(httpapi.Call{Operation: "ignoreDownload"}); err != nil {

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -171,12 +173,12 @@ func headerCredential(r *http.Request) bool {
 // authenticate resolves the request credential. A request with an
 // Authorization or X-Api-Key header is authenticated by that header alone and
 // its cookies are ignored; otherwise the session cookie is used (F4 step 1).
-func (s *server) authenticateCredential(r *http.Request) (Principal, string, error) {
+func (s *server) authenticateCredential(r *http.Request) (access.Principal, string, error) {
 	unauthenticated := &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."}
 	if headerCredential(r) {
 		authorization, keys := r.Header.Values("Authorization"), r.Header.Values("X-Api-Key")
 		if len(authorization)+len(keys) != 1 {
-			return Principal{}, "", &Problem{Status: 400, Code: "ambiguous_credentials", Detail: "Send exactly one credential header."}
+			return access.Principal{}, "", &Problem{Status: 400, Code: "ambiguous_credentials", Detail: "Send exactly one credential header."}
 		}
 		secret := ""
 		if len(keys) == 1 {
@@ -185,36 +187,36 @@ func (s *server) authenticateCredential(r *http.Request) (Principal, string, err
 			secret = strings.TrimSpace(value)
 		}
 		if len(authorization) == 1 && strings.HasPrefix(secret, "brd_") {
-			return s.resolve(r.Context(), CredentialDevice, secret, unauthenticated)
+			return s.resolve(r.Context(), access.CredentialDevice, secret, unauthenticated)
 		}
 		if !strings.HasPrefix(secret, "brk_") {
-			return Principal{}, "", unauthenticated
+			return access.Principal{}, "", unauthenticated
 		}
-		return s.resolve(r.Context(), CredentialAPIKey, secret, unauthenticated)
+		return s.resolve(r.Context(), access.CredentialAPIKey, secret, unauthenticated)
 	}
 	cookies := r.CookiesNamed(sessionCookie)
 	if len(cookies) == 1 && cookies[0].Value != "" {
-		return s.resolve(r.Context(), CredentialSession, cookies[0].Value, unauthenticated)
+		return s.resolve(r.Context(), access.CredentialSession, cookies[0].Value, unauthenticated)
 	}
-	return Principal{}, "", unauthenticated
+	return access.Principal{}, "", unauthenticated
 }
 
-func (s *server) resolve(ctx context.Context, kind CredentialKind, secret string, unauthenticated error) (Principal, string, error) {
+func (s *server) resolve(ctx context.Context, kind access.CredentialKind, secret string, unauthenticated error) (access.Principal, string, error) {
 	principal, err := s.backend.Authenticate(ctx, kind, secret)
 	if err != nil {
 		var p *Problem
 		if errors.As(err, &p) && p != nil && p.Status == 401 {
-			return Principal{}, "", p
+			return access.Principal{}, "", p
 		}
-		return Principal{}, "", err
+		return access.Principal{}, "", err
 	}
 	if !principal.Authenticated() || principal.CredentialKind != kind {
-		return Principal{}, "", unauthenticated
+		return access.Principal{}, "", unauthenticated
 	}
 	return principal, secret, nil
 }
 
-func (p Principal) checkTOTPEnrolment(allowedBeforeEnrolment bool) error {
+func checkTOTPEnrolment(p access.Principal, allowedBeforeEnrolment bool) error {
 	if p.TOTPEnrolmentRequired && !allowedBeforeEnrolment {
 		return &Problem{Status: 403, Code: "totp_enrolment_required", Detail: "Set up two-step verification before using this server."}
 	}
@@ -224,11 +226,11 @@ func (p Principal) checkTOTPEnrolment(allowedBeforeEnrolment bool) error {
 // authorize applies the operation's declared x-permission and identity
 // extensions to the principal. It is the only permission check on routes
 // (IAM-007, IAM-060, API-031).
-func (s *server) authorize(ctx context.Context, operation string, permission string, extensions map[string]any, principal Principal) error {
-	if err := principal.checkTOTPEnrolment(extensions["x-allowed-before-totp"] == true); err != nil {
+func (s *server) authorize(ctx context.Context, operation string, permission string, extensions map[string]any, principal access.Principal) error {
+	if err := checkTOTPEnrolment(principal, extensions["x-allowed-before-totp"] == true); err != nil {
 		return err
 	}
-	if extensions["x-session-only"] == true && principal.CredentialKind != CredentialSession {
+	if extensions["x-session-only"] == true && principal.CredentialKind != access.CredentialSession {
 		return s.deny(ctx, operation, permission, "This operation requires a browser session.")
 	}
 	if permission == "authenticated" || principal.Can(permission) {
@@ -351,7 +353,7 @@ func (s *server) sessionCookie(ctx context.Context, session LoginSession) (strin
 // streams on this process and expires the cookie with the attributes Login set.
 func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
 	info, _ := ctx.Value(requestInfoKey).(requestInfo)
-	if info.token == "" || info.principal.CredentialKind != CredentialSession {
+	if info.token == "" || info.principal.CredentialKind != access.CredentialSession {
 		return nil, &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session is required."}
 	}
 	// Read the provider logout URL first: Logout deletes the session row.

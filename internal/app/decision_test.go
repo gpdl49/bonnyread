@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/fixture"
@@ -25,7 +27,7 @@ func TestGrabSpaceAndDecisionHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := h.core.Authenticate(ctx, httpapi.CredentialSession, login.Token)
+	principal, err := h.core.Authenticate(ctx, access.CredentialSession, login.Token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +84,7 @@ func TestGrabSpaceAndDecisionHistory(t *testing.T) {
 	if len(page.Items) != 1 || page.Items[0].Verdict != "reject" || !slices.Contains(page.Items[0].Codes, "FreeSpace") || !page.NextCursor.IsNull() {
 		t.Fatalf("refused decision page %+v", page)
 	}
-	unauthorized := httpapi.WithPrincipal(t.Context(), httpapi.Principal{})
+	unauthorized := httpapi.WithPrincipal(t.Context(), access.Principal{})
 	if _, err := h.core.ListReleaseDecisions(unauthorized, movie.APIID(), gen.ListReleaseDecisionsParams{}); err == nil {
 		t.Fatal("decision list disclosed an item outside the principal's scope")
 	}

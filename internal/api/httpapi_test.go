@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 )
 
 const testOrigin = "https://bonnyread.example"
@@ -28,12 +30,12 @@ type fakeBackend struct {
 	revoked  atomic.Bool
 }
 
-func (b *fakeBackend) Authenticate(_ context.Context, kind CredentialKind, token string) (Principal, error) {
-	if kind != CredentialSession || token != "session-token" || b.revoked.Load() {
-		return Principal{}, nil
+func (b *fakeBackend) Authenticate(_ context.Context, kind access.CredentialKind, token string) (access.Principal, error) {
+	if kind != access.CredentialSession || token != "session-token" || b.revoked.Load() {
+		return access.Principal{}, nil
 	}
-	return Principal{UserID: "owner", Username: "owner", Kind: "human", Role: "owner", Grants: []string{"*"},
-		CredentialKind: CredentialSession, CredentialID: "session"}, nil
+	return access.Principal{UserID: "owner", Username: "owner", Kind: "human", Role: "owner", Grants: []string{"*"},
+		CredentialKind: access.CredentialSession, CredentialID: "session"}, nil
 }
 
 func (b *fakeBackend) LoginTOTP(context.Context, string, string, string) (LoginSession, error) {

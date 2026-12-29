@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -90,7 +92,7 @@ func publishFulfilmentFailure(ctx context.Context, tx *store.Tx, row *ent.Intent
 // requestAudience lets a connection's owner receive events about a request
 // they may read where its target is now. request.fulfilment_failed also needs
 // the request to be approved and unfulfilled. It is checked again at delivery.
-func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, principal httpapi.Principal, kind, subject string) (bool, error) {
+func (app *App) requestAudience(ctx context.Context, catalog *ent.Client, principal access.Principal, kind, subject string) (bool, error) {
 	id, err := strconv.ParseInt(subject, 10, 64)
 	if err != nil {
 		return false, err

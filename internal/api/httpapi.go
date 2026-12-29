@@ -15,9 +15,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
+
 	"github.com/gpdl49/bonnyread/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
@@ -63,7 +66,7 @@ type requestInfo struct {
 	token     string
 	peer      string
 	userAgent string
-	principal Principal
+	principal access.Principal
 	// tls is set when the request arrived over TLS; cookies set in reply
 	// are then Secure even when the public origin is http (DEP-003).
 	tls bool
@@ -354,7 +357,7 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error) {
 		return
 	}
 	var problem *Problem
-	if errors.As(err, &problem) && problem != nil && problem.Status >= 400 && problem.Status <= 599 && gen.ProblemCode(problem.Code).Valid() {
+	if errors.As(AccessProblem(err), &problem) && problem != nil && problem.Status >= 400 && problem.Status <= 599 && gen.ProblemCode(problem.Code).Valid() {
 		var fields *[]fieldError
 		if len(problem.Errors) > 0 {
 			fields = &problem.Errors

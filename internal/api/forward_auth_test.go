@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
@@ -25,13 +27,13 @@ func newForwardBackend(enabled bool) *forwardBackend {
 
 func (b *forwardBackend) ForwardAuthPolicy() ForwardAuthPolicy { return b.policy }
 
-func (b *forwardBackend) AuthenticateForwardAuth(_ context.Context, a ForwardAuthAssertion) (Principal, error) {
+func (b *forwardBackend) AuthenticateForwardAuth(_ context.Context, a ForwardAuthAssertion) (access.Principal, error) {
 	b.assertions = append(b.assertions, a)
 	if a.User == "owner" {
 		// The session user of fakeBackend.
-		return Principal{UserID: "owner", Username: "owner", Kind: "human", Grants: []string{"*"}, CredentialKind: CredentialForwardAuth}, nil
+		return access.Principal{UserID: "owner", Username: "owner", Kind: "human", Grants: []string{"*"}, CredentialKind: CredentialForwardAuth}, nil
 	}
-	return Principal{UserID: a.User, Username: a.User, Kind: "human", Grants: []string{"library:read"}, CredentialKind: CredentialForwardAuth}, nil
+	return access.Principal{UserID: a.User, Username: a.User, Kind: "human", Grants: []string{"library:read"}, CredentialKind: CredentialForwardAuth}, nil
 }
 
 func (b *forwardBackend) GetForwardAuthSettings(context.Context) (gen.ForwardAuthSettings, error) {

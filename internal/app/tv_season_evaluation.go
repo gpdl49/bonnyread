@@ -8,7 +8,10 @@ import (
 	"strconv"
 	"time"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
@@ -130,11 +133,11 @@ func authorizeTVSeasonPlacement(ctx context.Context, catalog *ent.Client, placem
 	if automaticTVEvaluation(ctx) {
 		return nil // The server's own grab transaction has no principal.
 	}
-	groups, err := rootLibraryGroups(ctx, catalog, []string{placement.RootFolderID})
+	groups, err := identity.RootLibraryGroups(ctx, catalog, []string{placement.RootFolderID})
 	if err != nil {
 		return err
 	}
-	return authorizeTarget(ctx, tvSearchPermission, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	return authorizeTarget(ctx, tvSearchPermission, access.Target{Kind: access.KindTV, LibraryGroups: groups})
 }
 
 func tvSeasonSearchConflict() error {

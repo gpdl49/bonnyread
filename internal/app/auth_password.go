@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/breached"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
@@ -126,7 +128,7 @@ func (app *App) GetIdentitySettings(ctx context.Context) (gen.IdentitySettings, 
 // ReplaceIdentitySettings is Owner-only (IAM-022 online check).
 func (app *App) ReplaceIdentitySettings(ctx context.Context, input gen.IdentitySettingsInput) (gen.IdentitySettings, error) {
 	var result gen.IdentitySettings
-	err := app.userChange(ctx, "settings:manage", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.userChange(ctx, "settings:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		if actor.Role != user.RoleOwner {
 			return &deniedError{detail: "Only an Owner may change identity settings."}
 		}
@@ -145,9 +147,9 @@ func (app *App) ReplaceIdentitySettings(ctx context.Context, input gen.IdentityS
 			return err
 		}
 		result = identitySettingsBody(row)
-		return log.record(auditRecord{
-			action: "identity_settings.updated", outcome: auditevent.OutcomeOk, targetType: "identity_settings", targetID: identitySettingsID,
-			diff: map[string]any{
+		return log.Record(identity.AuditRecord{
+			Action: "identity_settings.updated", Outcome: auditevent.OutcomeOk, TargetType: "identity_settings", TargetID: identitySettingsID,
+			Diff: map[string]any{
 				"before": map[string]any{"breachedPasswordOnlineCheck": before != nil && before.BreachedPasswordOnline},
 				"after":  map[string]any{"breachedPasswordOnlineCheck": row.BreachedPasswordOnline},
 			},

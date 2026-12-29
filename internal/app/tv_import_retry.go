@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -32,18 +35,18 @@ func authorizeTVImportRetry(ctx context.Context, catalog *ent.Client, id string)
 	if row.RootFolderID == nil || *row.RootFolderID == slot.Edges.TitleSlot.RootFolderID {
 		return nil
 	}
-	groups, err := rootLibraryGroups(ctx, catalog, []string{*row.RootFolderID})
+	groups, err := identity.RootLibraryGroups(ctx, catalog, []string{*row.RootFolderID})
 	if err != nil {
 		return err
 	}
-	return authorizeTarget(ctx, tvImportPermission, httpapi.Target{Kind: httpapi.KindTV, LibraryGroups: groups})
+	return authorizeTarget(ctx, tvImportPermission, access.Target{Kind: access.KindTV, LibraryGroups: groups})
 }
 
 // retryTVImport queues the journaled import again and audits it in the same
 // Tx. The caller has authorized it, so the audit always has an actor. The
 // import worker repeats every root, path, space and content check, so a
 // conflict that remains blocks the download again.
-func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, audit *auditLog, id string, version int64) (httpapi.Reply, error) {
+func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, id string, version int64) (httpapi.Reply, error) {
 	row, err := tx.RetryTVImport(ctx, id, version)
 	if err != nil {
 		return httpapi.Reply{}, tvImportRetryProblem(err)
@@ -69,9 +72,9 @@ func (app *App) retryTVImport(ctx context.Context, tx *store.Tx, audit *auditLog
 		return httpapi.Reply{}, err
 	}
 	// Identifiers only: the row also holds the NZB URL and journaled paths.
-	if err := audit.record(auditRecord{
-		action: "tv_download.import_retried", outcome: auditevent.OutcomeOk, targetType: "tv_download", targetID: row.ID,
-		diff: map[string]any{"itemSlotId": strconv.FormatInt(slotID, 10), "rootId": *row.RootFolderID, "version": row.Version,
+	if err := audit.Record(identity.AuditRecord{
+		Action: "tv_download.import_retried", Outcome: auditevent.OutcomeOk, TargetType: "tv_download", TargetID: row.ID,
+		Diff: map[string]any{"itemSlotId": strconv.FormatInt(slotID, 10), "rootId": *row.RootFolderID, "version": row.Version,
 			"jobId": strconv.FormatInt(job.ID, 10)},
 	}); err != nil {
 		return httpapi.Reply{}, err

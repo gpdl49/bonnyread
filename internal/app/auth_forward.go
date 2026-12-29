@@ -14,6 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -133,9 +136,9 @@ func forwardCacheKey(a httpapi.ForwardAuthAssertion) string {
 // IAM-048). It never authenticates an Owner, never creates one, and only
 // maps groups through forward_auth rules, which cannot assign Owner or
 // Admin. Refusals return an unauthenticated principal.
-func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.ForwardAuthAssertion) (httpapi.Principal, error) {
+func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.ForwardAuthAssertion) (access.Principal, error) {
 	if len(assertion.User) > 256 {
-		return httpapi.Principal{}, nil
+		return access.Principal{}, nil
 	}
 	key := forwardCacheKey(assertion)
 	now := app.clock()
@@ -145,7 +148,7 @@ func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.F
 	if ok && now.Before(cached.expires) {
 		u, err := app.store.Catalog.User.Get(ctx, cached.userID)
 		if err != nil && !ent.IsNotFound(err) {
-			return httpapi.Principal{}, err
+			return access.Principal{}, err
 		}
 		if err == nil && !u.Disabled && u.PrincipalVersion == cached.version && u.Role != user.RoleOwner {
 			return app.principalFor(ctx, u, httpapi.CredentialForwardAuth, "")
@@ -153,7 +156,7 @@ func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.F
 	}
 	var u *ent.User
 	var refusal string
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
 		var err error
 		u, err = app.forwardSignIn(ctx, tx, log, assertion)
 		if errors.Is(err, errForwardNoRole) {
@@ -166,10 +169,10 @@ func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.F
 	if errors.As(err, &denied) {
 		refusal, u = denied.code, denied.user
 	} else if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
 	if refusal != "" {
-		return httpapi.Principal{}, app.forwardRefused(ctx, assertion.User, u, refusal)
+		return access.Principal{}, app.forwardRefused(ctx, assertion.User, u, refusal)
 	}
 	app.forward.mu.Lock()
 	if app.forward.resolved == nil || len(app.forward.resolved) > 10_000 {
@@ -197,18 +200,18 @@ func (app *App) forwardRefused(ctx context.Context, subject string, u *ent.User,
 	if seen && now.Sub(last) < forwardAuthLoginAudit {
 		return nil
 	}
-	return app.transact(ctx, func(_ *store.Tx, log *auditLog) error {
-		record := auditRecord{targetType: "user"}
+	return app.auditTransact(ctx, func(_ *store.Tx, log *identityservice.AuditSink) error {
+		record := identityservice.AuditRecord{TargetType: "user"}
 		if u != nil {
 			record = userTarget(u)
 		}
-		record.action, record.outcome = "auth.login", auditevent.OutcomeDenied
-		record.diff = map[string]any{"method": "forward_auth", "reason": reason}
-		return log.record(record)
+		record.Action, record.Outcome = "auth.login", auditevent.OutcomeDenied
+		record.Diff = map[string]any{"method": "forward_auth", "reason": reason}
+		return log.Record(record)
 	})
 }
 
-func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *auditLog, a httpapi.ForwardAuthAssertion) (*ent.User, error) {
+func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityservice.AuditSink, a httpapi.ForwardAuthAssertion) (*ent.User, error) {
 	client := tx.Catalog
 	settings, err := client.ForwardAuthSettings.Get(ctx, forwardAuthSettingsID)
 	if ent.IsNotFound(err) || (err == nil && !settings.Enabled) {
@@ -271,9 +274,9 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *auditLog, 
 			return nil, err
 		}
 		record := userTarget(u)
-		record.action, record.outcome, record.system = "identity.linked", auditevent.OutcomeOk, forwardAuthProvider
-		record.diff = map[string]any{"provider": forwardAuthProvider}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome, record.System = "identity.linked", auditevent.OutcomeOk, forwardAuthProvider
+		record.Diff = map[string]any{"provider": forwardAuthProvider}
+		if err := log.Record(record); err != nil {
 			return nil, err
 		}
 	}
@@ -312,10 +315,10 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *auditLog, 
 			return nil, err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "auth.login", auditevent.OutcomeOk
-		record.diff = map[string]any{"method": forwardAuthProvider}
-		record.actorUser = u
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome = "auth.login", auditevent.OutcomeOk
+		record.Diff = map[string]any{"method": forwardAuthProvider}
+		record.ActorUser = u
+		if err := log.Record(record); err != nil {
 			return nil, err
 		}
 	}
@@ -401,7 +404,7 @@ func (app *App) ReplaceForwardAuthSettings(ctx context.Context, input gen.Forwar
 		return gen.ForwardAuthSettings{}, invalid("Set TRUSTED_PROXIES to the reverse proxy's address before enabling forward-auth.")
 	}
 	var result gen.ForwardAuthSettings
-	err := app.oidcChange(ctx, func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.oidcChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
 		var defaultScope schema.AssignmentScope
 		if input.DefaultRole != nil {
 			if !forwardRoles[*input.DefaultRole] {
@@ -474,11 +477,11 @@ func (app *App) ReplaceForwardAuthSettings(ctx context.Context, input gen.Forwar
 		if before != nil {
 			diff["before"] = forwardAudit(before, -1)
 		}
-		if err := log.record(auditRecord{action: "auth_settings.forward_auth_changed", targetType: "settings",
-			targetID: forwardAuthSettingsID, outcome: auditevent.OutcomeOk, diff: diff}); err != nil {
+		if err := log.Record(identityservice.AuditRecord{Action: "auth_settings.forward_auth_changed", TargetType: "settings",
+			TargetID: forwardAuthSettingsID, Outcome: auditevent.OutcomeOk, Diff: diff}); err != nil {
 			return err
 		}
-		log.afterCommit(func() {
+		log.AfterCommit(func() {
 			_ = app.reloadForwardAuth(context.Background())
 			app.forward.mu.Lock()
 			app.forward.resolved = nil

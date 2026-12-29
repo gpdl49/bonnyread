@@ -15,6 +15,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/argon2"
@@ -57,7 +60,7 @@ func pendingLocalServer(server *ent.Server) bool {
 func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
 	// BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
 	app.setupURLs.enabled = name == "" && passwordFile == "" && app.oidc.bootstrapGroup == ""
-	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		server, err := tx.Catalog.Server.Query().Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -134,7 +137,7 @@ func createServer(ctx context.Context, tx *store.Tx, name string, salt, hash []b
 		SetOwnerSalt(salt).SetOwnerHash(hash).Save(ctx)
 }
 
-func createBootstrapOwner(ctx context.Context, tx *store.Tx, log *auditLog, name, phc string) (*ent.User, error) {
+func createBootstrapOwner(ctx context.Context, tx *store.Tx, log *identity.AuditSink, name, phc string) (*ent.User, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return nil, err
@@ -148,9 +151,9 @@ func createBootstrapOwner(ctx context.Context, tx *store.Tx, log *auditLog, name
 		return nil, err
 	}
 	record := userTarget(owner)
-	record.action, record.outcome, record.system = "user.created", auditevent.OutcomeOk, "bootstrap"
-	record.diff = map[string]any{"after": map[string]any{"kind": "human", "role": "owner"}}
-	return owner, log.record(record)
+	record.Action, record.Outcome, record.System = "user.created", auditevent.OutcomeOk, "bootstrap"
+	record.Diff = map[string]any{"after": map[string]any{"kind": "human", "role": "owner"}}
+	return owner, log.Record(record)
 }
 
 func hashPassword(password string, salt []byte) []byte {
@@ -268,7 +271,7 @@ func (app *App) Login(ctx context.Context, name, password string) (httpapi.Login
 		return httpapi.LoginSession{}, app.loginDenied(ctx, candidate, "password", keys, weight)
 	}
 	var result httpapi.LoginSession
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		u, err := tx.Catalog.User.Get(ctx, candidate.ID)
 		if err != nil {
 			return err
@@ -310,14 +313,14 @@ func (app *App) Login(ctx context.Context, name, password string) (httpapi.Login
 }
 
 // startSession creates a session for u and records `auth.login`.
-func startSession(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, method string) (httpapi.LoginSession, error) {
+func startSession(ctx context.Context, client *ent.Client, log *identity.AuditSink, u *ent.User, method string) (httpapi.LoginSession, error) {
 	return startIdentitySession(ctx, client, log, u, "", map[string]any{"method": method})
 }
 
 // startIdentitySession creates a session for u issued by the identity
 // identityID, when not empty, so losing that identity revokes it (IAM-042),
 // and records `auth.login` with diff.
-func startIdentitySession(ctx context.Context, client *ent.Client, log *auditLog, u *ent.User, identityID string, diff map[string]any) (httpapi.LoginSession, error) {
+func startIdentitySession(ctx context.Context, client *ent.Client, log *identity.AuditSink, u *ent.User, identityID string, diff map[string]any) (httpapi.LoginSession, error) {
 	token, err := randomToken()
 	if err != nil {
 		return httpapi.LoginSession{}, err
@@ -337,9 +340,9 @@ func startIdentitySession(ctx context.Context, client *ent.Client, log *auditLog
 		return httpapi.LoginSession{}, err
 	}
 	record := userTarget(u)
-	record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeOk, diff
-	record.actorUser, record.actorCredential, record.actorCredentialKind = u, id, auditevent.ActorCredentialKindSession
-	if err := log.record(record); err != nil {
+	record.Action, record.Outcome, record.Diff = "auth.login", auditevent.OutcomeOk, diff
+	record.ActorUser, record.ActorCredential, record.ActorCredentialKind = u, id, auditevent.ActorCredentialKindSession
+	if err := log.Record(record); err != nil {
 		return httpapi.LoginSession{}, err
 	}
 	return httpapi.LoginSession{Token: token, ExpiresAt: expires}, nil
@@ -349,16 +352,16 @@ func startIdentitySession(ctx context.Context, client *ent.Client, log *auditLog
 // returns the generic 401 (F1 step 6). An unknown username is not recorded,
 // so a password typed into the username field does not reach the audit log.
 func (app *App) loginDenied(ctx context.Context, u *ent.User, method string, keys []throttleKey, weight int) error {
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		if err := throttleFail(ctx, tx.Catalog, keys, weight, app.now().UTC()); err != nil {
 			return err
 		}
-		record := auditRecord{targetType: "user"}
+		record := identity.AuditRecord{TargetType: "user"}
 		if u != nil {
 			record = userTarget(u)
 		}
-		record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeDenied, map[string]any{"method": method}
-		return log.record(record)
+		record.Action, record.Outcome, record.Diff = "auth.login", auditevent.OutcomeDenied, map[string]any{"method": method}
+		return log.Record(record)
 	})
 	if err != nil {
 		return err
@@ -376,7 +379,7 @@ func (app *App) LoginTOTP(ctx context.Context, challenge, code, recoveryCode str
 	failed := false
 	ip := httpapi.RequestMetaFrom(ctx).IP
 	var retry time.Duration
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		now := app.now().UTC()
 		var err error
 		if retry, err = throttleRetry(ctx, tx.Catalog, ipThrottleKeys(ip), now); err != nil || retry > 0 {
@@ -428,17 +431,17 @@ func (app *App) LoginTOTP(ctx context.Context, challenge, code, recoveryCode str
 				return err
 			}
 			record := userTarget(u)
-			record.action, record.outcome, record.diff = "auth.login", auditevent.OutcomeDenied, map[string]any{"method": method}
-			return log.record(record)
+			record.Action, record.Outcome, record.Diff = "auth.login", auditevent.OutcomeDenied, map[string]any{"method": method}
+			return log.Record(record)
 		}
 		if err := tx.Catalog.LoginChallenge.DeleteOne(pending).Exec(ctx); err != nil {
 			return err
 		}
 		if recoveryCode != "" {
 			used := userTarget(u)
-			used.action, used.outcome, used.diff = "auth.recovery_code.used", auditevent.OutcomeOk, map[string]any{"purpose": "sign_in"}
-			used.actorUser = u
-			if err := log.record(used); err != nil {
+			used.Action, used.Outcome, used.Diff = "auth.recovery_code.used", auditevent.OutcomeOk, map[string]any{"purpose": "sign_in"}
+			used.ActorUser = u
+			if err := log.Record(used); err != nil {
 				return err
 			}
 		}
@@ -459,21 +462,21 @@ func (app *App) LoginTOTP(ctx context.Context, challenge, code, recoveryCode str
 // Authenticate resolves a session cookie or an API key to its principal
 // (F4 steps 1–3). The credential must carry the user's current
 // principal_version (IAM-016).
-func (app *App) Authenticate(ctx context.Context, kind httpapi.CredentialKind, secret string) (httpapi.Principal, error) {
+func (app *App) Authenticate(ctx context.Context, kind access.CredentialKind, secret string) (access.Principal, error) {
 	switch kind {
-	case httpapi.CredentialSession:
+	case access.CredentialSession:
 		return app.authenticateSession(ctx, secret)
-	case httpapi.CredentialDevice:
+	case access.CredentialDevice:
 		return app.authenticateDevice(ctx, secret)
-	case httpapi.CredentialAPIKey:
+	case access.CredentialAPIKey:
 		return app.authenticateAPIKey(ctx, secret)
 	}
-	return httpapi.Principal{}, nil
+	return access.Principal{}, nil
 }
 
-func (app *App) authenticateSession(ctx context.Context, token string) (httpapi.Principal, error) {
+func (app *App) authenticateSession(ctx context.Context, token string) (access.Principal, error) {
 	if len(token) != 43 {
-		return httpapi.Principal{}, nil
+		return access.Principal{}, nil
 	}
 	id := tokenHash(token)
 	// A role change advances both versions in one transaction. Read them in
@@ -487,30 +490,30 @@ func (app *App) authenticateSession(ctx context.Context, token string) (httpapi.
 		q.AppendSelectAs(sessions.C(session.FieldPrincipalVersion), sessionVersionColumn)
 	}).Only(ctx)
 	if ent.IsNotFound(err) || (err == nil && u.Disabled) {
-		return httpapi.Principal{}, nil
+		return access.Principal{}, nil
 	}
 	if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
 	value, err := u.Value(sessionVersionColumn)
 	if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
 	version, ok := value.(int64)
 	if !ok {
-		return httpapi.Principal{}, fmt.Errorf("unexpected session principal version type %T", value)
+		return access.Principal{}, fmt.Errorf("unexpected session principal version type %T", value)
 	}
 	if version != u.PrincipalVersion {
-		return httpapi.Principal{}, problem(401, "credential_revoked", "The account changed; sign in again.")
+		return access.Principal{}, problem(401, "credential_revoked", "The account changed; sign in again.")
 	}
-	principal, err := app.principalFor(ctx, u, httpapi.CredentialSession, id)
+	principal, err := app.principalFor(ctx, u, access.CredentialSession, id)
 	if err != nil {
-		return httpapi.Principal{}, err
+		return access.Principal{}, err
 	}
 	if app.totpRequired(u) {
 		enrolled, err := totpEnrolled(ctx, app.store.Catalog, u.ID)
 		if err != nil {
-			return httpapi.Principal{}, err
+			return access.Principal{}, err
 		}
 		principal.TOTPEnrolmentRequired = !enrolled
 	}
@@ -523,7 +526,7 @@ func (app *App) Logout(ctx context.Context, token string) error {
 	if len(token) != 43 {
 		return nil
 	}
-	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		id := tokenHash(token)
 		row, err := tx.Catalog.Session.Get(ctx, id)
 		if ent.IsNotFound(err) {
@@ -543,8 +546,8 @@ func (app *App) Logout(ctx context.Context, token string) error {
 			return err
 		}
 		record := userTarget(u)
-		record.action, record.outcome = "auth.logout", auditevent.OutcomeOk
-		record.actorUser, record.actorCredential, record.actorCredentialKind = u, id, auditevent.ActorCredentialKindSession
-		return log.record(record)
+		record.Action, record.Outcome = "auth.logout", auditevent.OutcomeOk
+		record.ActorUser, record.ActorCredential, record.ActorCredentialKind = u, id, auditevent.ActorCredentialKindSession
+		return log.Record(record)
 	})
 }

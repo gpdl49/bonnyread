@@ -2,9 +2,6 @@ internal/domain/settingspreview internal/api/gen production
 internal/domain/settingspreview internal/api/gen test
 internal/platform/credentials internal/domain/metadata/tvdb test
 internal/platform/health internal/domain/downloads/nzbfast test
-internal/platform/store internal/api test
-internal/platform/store internal/api/gen test
-internal/platform/store internal/app test
 internal/platform/store internal/domain/acquisition test
 internal/platform/store internal/domain/downloads/blackhole production
 internal/platform/store internal/domain/downloads/blackhole test
@@ -12,7 +9,6 @@ internal/platform/store internal/domain/downloads/policy test
 internal/platform/store internal/domain/evaluation/cftest production
 internal/platform/store internal/domain/evaluation/cond production
 internal/platform/store internal/domain/evaluation/cond test
-internal/platform/store internal/domain/importing/placement test
 internal/platform/store internal/domain/library production
 internal/platform/store internal/domain/library test
 internal/platform/store internal/domain/metadata/xem production

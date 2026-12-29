@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/pathmap"
@@ -78,7 +80,7 @@ func (app *App) ReplaceDownloadPathMappings(ctx context.Context, input gen.Downl
 		}
 		clean[client] = mapped
 	}
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		if _, err := tx.Catalog.DownloadPathMapping.Delete().Exec(ctx); err != nil {
 			return err
 		}

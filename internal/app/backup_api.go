@@ -10,9 +10,12 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/platform/backup"
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -43,7 +46,7 @@ func prepareBackups(ctx context.Context, config Config) (*backupservice.Config, 
 }
 
 func checkBackupPermission(ctx context.Context) error {
-	return httpapi.Authorize(requestPrincipal(ctx), backupPermission, nil)
+	return httpapi.AccessProblem(access.Authorize(requestPrincipal(ctx), backupPermission, nil))
 }
 
 func (app *App) ListBackups(ctx context.Context) ([]backup.Entry, error) {
@@ -161,15 +164,15 @@ func (app *App) GetBackupSettings(ctx context.Context) (gen.BackupSettings, erro
 // actor.
 func (app *App) ReplaceBackupSettings(ctx context.Context, input gen.BackupSettingsInput) (gen.BackupSettings, error) {
 	var result gen.BackupSettings
-	err := app.userChange(ctx, "settings:manage", func(tx *store.Tx, log *auditLog, actor *ent.User) error {
+	err := app.userChange(ctx, "settings:manage", func(tx *store.Tx, log *identity.AuditSink, actor *ent.User) error {
 		row, before, err := backupservice.ReplaceSettings(ctx, tx, actor.ID, input.ExternalBackupAcknowledged)
 		if err != nil {
 			return err
 		}
 		result = app.backupSettingsBody(row)
-		return log.record(auditRecord{
-			action: "backup_settings.updated", outcome: auditevent.OutcomeOk, targetType: "backup_settings", targetID: backupservice.SettingsID,
-			diff: map[string]any{
+		return log.Record(identity.AuditRecord{
+			Action: "backup_settings.updated", Outcome: auditevent.OutcomeOk, TargetType: "backup_settings", TargetID: backupservice.SettingsID,
+			Diff: map[string]any{
 				"before": map[string]any{"externalBackupAcknowledged": before},
 				"after":  map[string]any{"externalBackupAcknowledged": input.ExternalBackupAcknowledged},
 			},

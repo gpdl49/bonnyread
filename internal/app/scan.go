@@ -14,16 +14,18 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
+	libraryscan "github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -551,7 +553,7 @@ func knownFile(file *ent.CatalogFile, owner int64) libraryscan.Known {
 // against the disk.
 func (app *App) finishScan(ctx context.Context, root *ent.RootFolder, args scanArgs, outcome scanOutcome, dir *os.Root, known []libraryscan.Known) error {
 	now := time.Now().UnixMilli()
-	return app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		row, err := app.scanRow(ctx, tx, root.ID)
 		if err != nil {
 			return err
@@ -614,7 +616,7 @@ func genCounts(counts libraryscan.Counts) *gen.LibraryScanCounts {
 // applyScan writes a reconciliation. It never touches the disk except to
 // re-check that a file it is about to mark missing is still absent. The
 // returned counts describe what was applied.
-func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *auditLog, root *ent.RootFolder, args scanArgs, outcome scanOutcome,
+func (app *App) applyScan(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, root *ent.RootFolder, args scanArgs, outcome scanOutcome,
 	dir *os.Root, known []libraryscan.Known, now int64) (counts libraryscan.Counts, newUnmapped int, err error) {
 	rootID, result := root.ID, outcome.result
 	tv := root.MediaKind == rootfolder.MediaKindTv
@@ -991,7 +993,7 @@ func isScanEvent(kind string) bool { return slices.Contains(scanEventTypes, kind
 // and this one is skipped. The change is audited and published as
 // slot.moved. A slot whose old folder still holds another file of the
 // movie, or whose new folder is another movie's slot, is left alone.
-func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *ent.RootFolder, move libraryscan.Move) error {
+func followSlotPath(ctx context.Context, tx *store.Tx, audit *identity.AuditSink, root *ent.RootFolder, move libraryscan.Move) error {
 	fromFolder, toFolder := path.Dir(move.From), path.Dir(move.To)
 	if fromFolder == toFolder {
 		return nil
@@ -1024,10 +1026,10 @@ func followSlotPath(ctx context.Context, tx *store.Tx, audit *auditLog, root *en
 		return err
 	}
 	id, fileID := item.APIID(), strconv.Itoa(move.ID)
-	if err := audit.record(auditRecord{
-		action: "movie.slot_path_moved", system: "job:library_scan", outcome: auditevent.OutcomeOk,
-		targetType: "movie", targetID: id, targetName: item.Title,
-		diff: map[string]any{"slotPath": map[string]any{"from": from, "to": to}, "rootId": root.ID, "mediaFileId": fileID},
+	if err := audit.Record(identity.AuditRecord{
+		Action: "movie.slot_path_moved", System: "job:library_scan", Outcome: auditevent.OutcomeOk,
+		TargetType: "movie", TargetID: id, TargetName: item.Title,
+		Diff: map[string]any{"slotPath": map[string]any{"from": from, "to": to}, "rootId": root.ID, "mediaFileId": fileID},
 	}); err != nil {
 		return err
 	}
@@ -1061,7 +1063,7 @@ func fileDeletedNotice(ctx context.Context, tx *store.Tx, file *ent.CatalogFile,
 		if slot != nil {
 			item := strconv.FormatInt(slot.ItemID, 10)
 			data["itemId"], data["slot"] = item, slot.SlotDefinitionID
-			subject = contract.Subject{Kind: httpapi.KindTV, ID: item, Slot: slot.SlotDefinitionID}
+			subject = contract.Subject{Kind: access.KindTV, ID: item, Slot: slot.SlotDefinitionID}
 		}
 	} else if owner != 0 {
 		item, err := store.MovieByID(ctx, tx.Catalog, owner)

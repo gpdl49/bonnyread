@@ -27,7 +27,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
-	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
+	libraryadoption "github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/cooldown"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/mappings"
@@ -176,6 +176,7 @@ type App struct {
 	forward            forwardAuthState    // auth_forward.go
 	mediaServers       mediaServerRegistry // auth_media_server.go
 	auditRetentionDays int
+	auditTransact      identity.AuditTransaction
 	now                func() time.Time // TOTP clock; tests replace it
 	permissions        permissionCache  // IAM-016 (auth_scopes.go)
 	breachedOnlineURL  string           // HIBP range API base; tests replace it (auth_password.go)
@@ -258,6 +259,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 		return nil, err
 	}
 	app := &App{releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
+	app.auditTransact = identity.NewAuditTransaction(db, auditMetadata)
 	app.outbound = settings.New(db, app.nodeID)
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()

@@ -9,6 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -112,8 +114,8 @@ func setGroupMembers(ctx context.Context, client *ent.Client, id string, roots [
 	return nil
 }
 
-func groupTarget(g *ent.LibraryGroup) auditRecord {
-	return auditRecord{targetType: "library_group", targetID: g.ID, targetName: g.Name}
+func groupTarget(g *ent.LibraryGroup) identity.AuditRecord {
+	return identity.AuditRecord{TargetType: "library_group", TargetID: g.ID, TargetName: g.Name}
 }
 
 // ListLibraryGroups lists groups by folded name.
@@ -155,7 +157,7 @@ func (app *App) GetLibraryGroup(ctx context.Context, id string) (gen.LibraryGrou
 
 func (app *App) CreateLibraryGroup(ctx context.Context, input gen.LibraryGroupInput) (gen.LibraryGroup, error) {
 	var result gen.LibraryGroup
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		roots, err := checkGroupInput(ctx, tx.Catalog, input, "")
 		if err != nil {
 			return err
@@ -177,9 +179,9 @@ func (app *App) CreateLibraryGroup(ctx context.Context, input gen.LibraryGroupIn
 			return err
 		}
 		record := groupTarget(g)
-		record.action, record.outcome = "library_group.created", auditevent.OutcomeOk
-		record.diff = map[string]any{"after": map[string]any{"name": g.Name, "rootFolderIds": nonNil(roots)}}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome = "library_group.created", auditevent.OutcomeOk
+		record.Diff = map[string]any{"after": map[string]any{"name": g.Name, "rootFolderIds": nonNil(roots)}}
+		if err := log.Record(record); err != nil {
 			return err
 		}
 		result, err = libraryGroupBody(g, roots)
@@ -190,7 +192,7 @@ func (app *App) CreateLibraryGroup(ctx context.Context, input gen.LibraryGroupIn
 
 func (app *App) ReplaceLibraryGroup(ctx context.Context, id, ifMatch string, input gen.LibraryGroupInput) (gen.LibraryGroup, error) {
 	var result gen.LibraryGroup
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		g, err := loadLibraryGroup(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -219,9 +221,9 @@ func (app *App) ReplaceLibraryGroup(ctx context.Context, id, ifMatch string, inp
 			return err
 		}
 		record := groupTarget(updated)
-		record.action, record.outcome = "library_group.updated", auditevent.OutcomeOk
-		record.diff = map[string]any{"before": before, "after": map[string]any{"name": updated.Name, "rootFolderIds": nonNil(roots)}}
-		if err := log.record(record); err != nil {
+		record.Action, record.Outcome = "library_group.updated", auditevent.OutcomeOk
+		record.Diff = map[string]any{"before": before, "after": map[string]any{"name": updated.Name, "rootFolderIds": nonNil(roots)}}
+		if err := log.Record(record); err != nil {
 			return err
 		}
 		result, err = libraryGroupBody(updated, roots)
@@ -234,7 +236,7 @@ func (app *App) ReplaceLibraryGroup(ctx context.Context, id, ifMatch string, inp
 // from the assignment could leave it with no groups, which means every
 // group.
 func (app *App) DeleteLibraryGroup(ctx context.Context, id, ifMatch string) error {
-	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	return app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		g, err := loadLibraryGroup(ctx, tx.Catalog, id)
 		if err != nil {
 			return err
@@ -255,7 +257,7 @@ func (app *App) DeleteLibraryGroup(ctx context.Context, id, ifMatch string) erro
 			return err
 		}
 		record := groupTarget(g)
-		record.action, record.outcome = "library_group.deleted", auditevent.OutcomeOk
-		return log.record(record)
+		record.Action, record.Outcome = "library_group.deleted", auditevent.OutcomeOk
+		return log.Record(record)
 	})
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/oapi-codegen/nullable"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -84,7 +86,7 @@ func (app *App) ListMediaSettings(ctx context.Context) (gen.MediaSettingsList, e
 // re-evaluated under the new policy (EVL-079).
 func (app *App) ReplaceMediaSettings(ctx context.Context, kind gen.LibraryMediaKind, input gen.MediaSettingsInput) (gen.MediaSettings, error) {
 	var body gen.MediaSettings
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		stored := mediasettings.MediaKind(kind)
 		if mediasettings.MediaKindValidator(stored) != nil {
 			return problem(http.StatusNotFound, "not_found", "Media kind not found.")
@@ -98,9 +100,9 @@ func (app *App) ReplaceMediaSettings(ctx context.Context, kind gen.LibraryMediaK
 			return err
 		}
 		body = mediaSettingsBody(stored, row)
-		return audit.record(auditRecord{action: "media_settings.updated", targetType: "media_settings", targetID: string(stored),
-			targetName: string(stored), outcome: auditevent.OutcomeOk,
-			diff: map[string]any{"after": map[string]any{"propersRepacks": string(input.PropersRepacks)}}})
+		return audit.Record(identity.AuditRecord{Action: "media_settings.updated", TargetType: "media_settings", TargetID: string(stored),
+			TargetName: string(stored), Outcome: auditevent.OutcomeOk,
+			Diff: map[string]any{"after": map[string]any{"propersRepacks": string(input.PropersRepacks)}}})
 	})
 	return body, err
 }
@@ -218,7 +220,7 @@ func tvDelaySlotBody(definition *ent.SlotDefinition, profile *ent.DelayProfile) 
 // Delay holds are re-evaluated with the new policy (EVL-079).
 func (app *App) ReplaceTVDelaySlot(ctx context.Context, slotDefinitionID string, input gen.DelaySlotInput) (gen.TVDelaySlot, error) {
 	var body gen.TVDelaySlot
-	err := app.transact(ctx, func(tx *store.Tx, audit *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, audit *identity.AuditSink) error {
 		definition, err := tx.Catalog.SlotDefinition.Get(ctx, slotDefinitionID)
 		if ent.IsNotFound(err) || (err == nil && definition.MediaKind != slotdefinition.MediaKindTv) {
 			return problem(http.StatusNotFound, "not_found", "TV slot not found")
@@ -256,8 +258,8 @@ func (app *App) ReplaceTVDelaySlot(ctx context.Context, slotDefinitionID string,
 			pendinggrab.ReasonEQ(pendinggrab.ReasonDelay))); err != nil {
 			return err
 		}
-		if err := audit.record(auditRecord{action: "delay_slot.updated", targetType: "delay_slot", targetID: "tv:" + slotDefinitionID,
-			targetName: definition.Name, outcome: auditevent.OutcomeOk, diff: map[string]any{"after": map[string]any{"delayProfileId": after}}}); err != nil {
+		if err := audit.Record(identity.AuditRecord{Action: "delay_slot.updated", TargetType: "delay_slot", TargetID: "tv:" + slotDefinitionID,
+			TargetName: definition.Name, Outcome: auditevent.OutcomeOk, Diff: map[string]any{"after": map[string]any{"delayProfileId": after}}}); err != nil {
 			return err
 		}
 		return tx.Publish(ctx, "profiles", "profiles.changed", map[string]any{"type": "profiles.changed", "kind": "delay_slot", "slotDefinitionId": slotDefinitionID})

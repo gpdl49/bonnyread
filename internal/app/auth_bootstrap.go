@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -56,7 +58,7 @@ func (app *App) newBootstrapSecret(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		exists, err := ownerExists(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -72,8 +74,8 @@ func (app *App) newBootstrapSecret(ctx context.Context) (string, error) {
 			SetSecretHash(tokenHash(secret)).SetCreatedAt(now).SetExpiresAt(now.Add(bootstrapSecretLifetime)).Exec(ctx); err != nil {
 			return err
 		}
-		return log.record(auditRecord{action: "pairing.created", system: "bootstrap", targetType: "pairing_secret",
-			targetID: tokenHash(id), outcome: auditevent.OutcomeOk, diff: map[string]any{"purpose": "bootstrap"}})
+		return log.Record(identity.AuditRecord{Action: "pairing.created", System: "bootstrap", TargetType: "pairing_secret",
+			TargetID: tokenHash(id), Outcome: auditevent.OutcomeOk, Diff: map[string]any{"purpose": "bootstrap"}})
 	})
 	if err != nil {
 		return "", err
@@ -193,7 +195,7 @@ func (app *App) ClaimSetup(ctx context.Context, secret string) (string, time.Tim
 	var expires time.Time
 	var retry time.Duration
 	failed := false
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		exists, err := ownerExists(ctx, tx.Catalog)
 		if err != nil {
 			return err
@@ -218,11 +220,11 @@ func (app *App) ClaimSetup(ctx context.Context, secret string) (string, time.Tim
 			if err := throttleFail(ctx, tx.Catalog, ipThrottleKeys(ip), 1, now); err != nil {
 				return err
 			}
-			return log.record(auditRecord{action: "pairing.claimed", system: "setup_url", targetType: "pairing_secret",
-				outcome: auditevent.OutcomeDenied, diff: map[string]any{"method": "setup_url"}})
+			return log.Record(identity.AuditRecord{Action: "pairing.claimed", System: "setup_url", TargetType: "pairing_secret",
+				Outcome: auditevent.OutcomeDenied, Diff: map[string]any{"method": "setup_url"}})
 		}
-		return log.record(auditRecord{action: "pairing.claimed", system: "setup_url", targetType: "pairing_secret",
-			outcome: auditevent.OutcomeOk, diff: map[string]any{"method": "setup_url"}})
+		return log.Record(identity.AuditRecord{Action: "pairing.claimed", System: "setup_url", TargetType: "pairing_secret",
+			Outcome: auditevent.OutcomeOk, Diff: map[string]any{"method": "setup_url"}})
 	})
 	switch {
 	case err != nil:
@@ -268,7 +270,7 @@ func (app *App) CompleteSetup(ctx context.Context, token, username, password str
 		return httpapi.LoginSession{}, err
 	}
 	var result httpapi.LoginSession
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		exists, err := ownerExists(ctx, tx.Catalog)
 		if err != nil {
 			return err

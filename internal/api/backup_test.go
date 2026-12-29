@@ -5,13 +5,15 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 )
 
 type backupAuthBackend struct{ fakeBackend }
 
-func (b *backupAuthBackend) Authenticate(ctx context.Context, kind CredentialKind, token string) (Principal, error) {
-	if kind == CredentialSession && token == "viewer" {
-		return Principal{UserID: "viewer", Grants: []string{"system:read:health"}, CredentialKind: CredentialSession}, nil
+func (b *backupAuthBackend) Authenticate(ctx context.Context, kind access.CredentialKind, token string) (access.Principal, error) {
+	if kind == access.CredentialSession && token == "viewer" {
+		return access.Principal{UserID: "viewer", Grants: []string{"system:read:health"}, CredentialKind: access.CredentialSession}, nil
 	}
 	return b.fakeBackend.Authenticate(ctx, kind, token)
 }

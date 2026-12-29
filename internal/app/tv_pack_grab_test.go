@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
+
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -34,7 +36,7 @@ func checkTVPackPreparation(t *testing.T, f *scopeFixture, job *rivertype.JobRow
 	}
 	ref := tvPackRecommendationRef{JobID: job.ID, SearchCreatedAt: job.CreatedAt, ReleaseID: source.Releases[0].ID}
 	principalContext := func(cookie *http.Cookie) context.Context {
-		p, err := app.Authenticate(ctx, httpapi.CredentialSession, cookie.Value)
+		p, err := app.Authenticate(ctx, access.CredentialSession, cookie.Value)
 		if err != nil {
 			t.Fatal(err)
 		}

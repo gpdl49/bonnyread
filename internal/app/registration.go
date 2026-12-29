@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	healthregistration "github.com/gpdl49/bonnyread/internal/platform/health/registration"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
@@ -52,7 +54,7 @@ func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Modu
 		app.housekeepingModule(),
 		appModule{"identity", func(r *registry.Registrar) error {
 			return errors.Join(
-				registry.Job(r, &auditPruneWorker{app: app}, scheduledJob(auditPruneArgs{})),
+				identity.NewAuditModule(app.auditTransact, app.auditRetentionDays).Register(r),
 				registry.Job(r, &loginThrottlePruneWorker{app: app}, scheduledJob(loginThrottlePruneArgs{})),
 			)
 		}},

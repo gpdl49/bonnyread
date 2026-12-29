@@ -291,14 +291,9 @@
 [internal/api]
   TestAddTVSeriesManualSelectionProblem
   TestAdoptionAndPreviewRoutes
-  TestAllowsAndCap
   TestAuthenticationAndOrigin
-  TestAuthorizeAppliesCredentialCapAndOwnership
-  TestAuthorizeDeniesVisibleTargetsAndHidesOthers
   TestAuthorizeDiscover
-  TestAuthorizeScopeResolution
   TestBackupExportJSONKeepsSharedBodyLimit
-  TestCanWithin
   TestClientIPHonoursForwardedForOnlyFromTrustedProxies
   TestContractCarriesTheRequestOperations
   TestEventStream
@@ -668,6 +663,7 @@
   TestTOTPMandatoryForOwnerWhenNotLoopbackOnly
   TestTOTPMatchesRFC6238AppendixB
   TestTOTPToleranceIsOneStep
+  TestTVAbsentFromMovieRootsAndPermissionDefaults
   TestTVAutograb
   TestTVAutograbCommitsPack
   TestTVAutograbTorrentCommit
@@ -729,6 +725,7 @@
   TestTVMonitoringAndWanted
   TestTVMonitoringRootRejectsOverlap
   TestTVNamingSchemesHTTP
+  TestTVOpenAPIExposureMatchesLiveRoutes
   TestTVPackCompletionFencesAndRollback
   TestTVPackImportLeavesCatalogWritable
   TestTVPackImportPartialRestoreReplay
@@ -1069,6 +1066,12 @@
   TestRunRanksAndCompares
 [internal/domain/importing/fileclass]
   TestOf
+[internal/domain/identity/access]
+  TestAllowsAndCap
+  TestAuthorizeAppliesCredentialCapAndOwnership
+  TestAuthorizeDeniesVisibleTargetsAndHidesOthers
+  TestAuthorizeScopeResolution
+  TestCanWithin
 [internal/domain/identity/breached/gen]
 [internal/domain/identity/breached]
   TestBundledHitAndMiss
@@ -2107,7 +2110,6 @@
   TestStartupPreMigrationSnapshotRiverOnly
   TestSuggestTVSeriesType
   TestTMDbTermsDeadlineAndPurge
-  TestTVAbsentFromMovieRootsAndPermissionDefaults
   TestTVAcquisitionEligibility
   TestTVAcquisitionMigrationIsExpandOnly
   TestTVAcquisitionUpgradeKeepsMovieRowsAndJobs
@@ -2123,7 +2125,6 @@
   TestTVImportJournalIsWrittenOnce
   TestTVLibraryAndScopedTitles
   TestTVObservationSharesFenceAndQueue
-  TestTVOpenAPIExposureMatchesLiveRoutes
   TestTVPackDownloadsMigration
   TestTVPackGrabExclusionAndRollback
   TestTVPackGrabLogicalBackup

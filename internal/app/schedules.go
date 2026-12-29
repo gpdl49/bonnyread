@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/riverqueue/river"
 
 	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
@@ -67,7 +69,7 @@ func scheduledJobKinds() []schedule.Kind {
 		schedule.KindOf(tvImportRecoveryArgs{}),
 		schedule.KindOf(backupservice.Args{}),
 		schedule.KindOf(scanArgs{}),
-		{Name: auditPruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
+		identity.AuditScheduleKind(),
 		{Name: loginThrottlePruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: pcdScheduleArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
 		{Name: pcdDefaultsArgs{}.Kind(), UniqueOpts: pcdSyncUnique()},
@@ -120,8 +122,7 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 		interval("system:tv.import_recovery", tvImportRecoveryArgs{}.Kind(), nil, time.Minute, true),
 		interval("system:library.scan", scanArgs{}.Kind(),
 			scanArgs{Mode: scanModeSchedule, Trigger: scanTriggerSchedule}, scanScheduleInterval, false),
-		{Key: "system:audit.prune", Kind: auditPruneArgs{}.Kind(),
-			SpecKind: schedule.Cron, Spec: "30 3 * * *", TZ: "UTC", Overlap: schedule.Skip},
+		identity.AuditSchedule(),
 		interval("system:login_throttle.prune", loginThrottlePruneArgs{}.Kind(), nil, time.Hour, false),
 		interval("system:pcd.schedule", pcdScheduleArgs{}.Kind(), nil, time.Minute, true),
 		interval(searchQueueDispatchKey, searchQueueDispatchArgs{}.Kind(), nil, time.Minute, true),

@@ -9,6 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -72,9 +74,9 @@ func (app *App) LocalMeta(ctx context.Context) (any, error) {
 }
 
 func (app *App) AuditLocalPeerDenied(ctx context.Context) error {
-	return app.transact(ctx, func(_ *store.Tx, log *auditLog) error {
-		return log.record(auditRecord{action: "pairing.denied", system: "local_endpoint", outcome: auditevent.OutcomeDenied,
-			diff: map[string]any{"method": "local_endpoint", "reason": "local_peer_not_allowed"}})
+	return app.auditTransact(ctx, func(_ *store.Tx, log *identity.AuditSink) error {
+		return log.Record(identity.AuditRecord{Action: "pairing.denied", System: "local_endpoint", Outcome: auditevent.OutcomeDenied,
+			Diff: map[string]any{"method": "local_endpoint", "reason": "local_peer_not_allowed"}})
 	})
 }
 
@@ -94,7 +96,7 @@ func (app *App) BeginLocalPair(ctx context.Context, device httpapi.LocalDevice) 
 	ctx, cancel := callContext(ctx)
 	defer cancel()
 	var result httpapi.LocalPairResult
-	err := app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		complete, err := tx.Catalog.User.Query().Exist(ctx)
 		if err != nil {
 			return err
@@ -217,7 +219,7 @@ func (app *App) CompleteLocalPair(ctx context.Context, input httpapi.LocalPairCo
 	}
 
 	var result httpapi.LocalPairResult
-	err = app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
+	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
 		now := app.now().UTC()
 		if !now.Before(expires) {
 			return problem(401, "invalid_credentials", "The pairing authorization expired.")
