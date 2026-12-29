@@ -681,6 +681,7 @@
   TestTVEpisodeWorkflow
   TestTVFailedGrabPromotesFallback
   TestTVFetchPolicy
+  TestTVFileHolderQualityEvidence
   TestTVFileWorkGetsLongDeadline
   TestTVFinishedPayloadCanBeBlocked
   TestTVGrabAndDownloads

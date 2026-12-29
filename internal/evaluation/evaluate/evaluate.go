@@ -85,6 +85,8 @@ type Incumbent struct {
 	Group   string
 	AddedAt time.Time // zero when not known
 	Facts   cond.Facts
+	// NamedSource distinguishes a TV source token from a parser default.
+	NamedSource bool
 }
 
 // NewIncumbent parses name into an incumbent. The first slice keeps no
@@ -101,6 +103,7 @@ func NewIncumbent(mediaKind string, kind IncumbentKind, id, name string, addedAt
 			return incumbent
 		}
 		incumbent.Facts = facts.FromTV(name, parsed, cond.Facts{}, item)
+		incumbent.NamedSource = parsed.NamedSource
 		attrs = parsed.Attributes
 	} else {
 		parsed, err := movie.Parse(name)

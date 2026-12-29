@@ -18,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
+	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
@@ -195,40 +196,80 @@ func slotFiles(ctx context.Context, catalog *ent.Client, itemSlotID int64) ([]*e
 		catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(itemSlotID))).Order(ent.Asc(catalogfile.FieldID)).All(ctx)
 }
 
-// fileHolder reads a present file's name and available probe facts.
-func fileHolder(ctx context.Context, client *ent.Client, f *ent.CatalogFile, mediaKind string) evaluate.Incumbent {
-	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-	return fileHolderFromName(ctx, client, f, mediaKind, name, time.Time{})
+// tvFileEvidenceName follows the imported file ID so a rename never hides
+// the original release name or associates it with a different file.
+func tvFileEvidenceName(ctx context.Context, client *ent.Client, fileID int64, filePath string) (string, error) {
+	imported, err := client.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
+		download.ReleaseTitleNEQ(""), download.HasTargetsWith(downloadtarget.MediaFileIDEQ(fileID))).
+		Order(ent.Desc(download.FieldID)).First(ctx)
+	if err == nil {
+		return imported.ReleaseTitle, nil
+	}
+	if !ent.IsNotFound(err) {
+		return "", err
+	}
+	name := path.Base(filepath.ToSlash(filePath))
+	return strings.TrimSuffix(name, path.Ext(name)), nil
 }
 
-func fileHolderFromName(ctx context.Context, client *ent.Client, f *ent.CatalogFile, mediaKind, name string, addedAt time.Time) evaluate.Incumbent {
-	holder := evaluate.NewIncumbent(mediaKind, evaluate.File, strconv.FormatInt(f.ID, 10), name, addedAt, facts.Item{})
-	// Older TV scans could persist a movie-derived quality. Prefer the
-	// Sonarr result when the name supplies enough evidence, while retaining
-	// a stored quality for files whose names carry no quality information.
-	if f.Quality != "" && (mediaKind != "tv" || holder.Quality.Quality == quality.Unknown) {
+// fileHolder uses the same release-name and probe evidence as a TV rescan.
+func fileHolder(ctx context.Context, client *ent.Client, f *ent.CatalogFile, mediaKind string) (evaluate.Incumbent, error) {
+	id := strconv.FormatInt(f.ID, 10)
+	if mediaKind == "tv" {
+		name, err := tvFileEvidenceName(ctx, client, f.ID, f.Path)
+		if err != nil {
+			return evaluate.Incumbent{}, err
+		}
+		holder := evaluate.NewIncumbent(mediaKind, evaluate.File, id, name, f.CreatedAt, facts.Item{})
+		info := withProbe(ctx, client, f, &holder)
+		applyTVFileQuality(&holder, f.Quality, info)
+		return holder, nil
+	}
+
+	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
+	holder := evaluate.NewIncumbent(mediaKind, evaluate.File, id, name, time.Time{}, facts.Item{})
+	if f.Quality != "" {
 		holder.Quality.Quality = f.Quality
 		holder.Facts.Quality = cond.Is(f.Quality)
 	}
-	info := withProbe(ctx, client, f, &holder)
-	if mediaKind == "tv" && info != nil && info.Resolution() > 0 {
-		// The source and modifier come from the shared TV parse; an actual
-		// media probe supplies the file's resolution (IMP-028).
-		resolution := info.Resolution()
-		holder.Facts.Resolution = cond.Is(strconv.Itoa(resolution) + "p")
-		source := holder.Facts.Source.Value
-		switch source {
-		case "television":
-			source = "hdtv"
-		case "web_dl":
-			source = "webdl"
-		}
-		if observed := quality.Derive(source, resolution, holder.Facts.QualityModifier.Value); observed != quality.Unknown {
-			holder.Quality.Quality = observed
-			holder.Facts.Quality = cond.Is(observed)
+	withProbe(ctx, client, f, &holder)
+	return holder, nil
+}
+
+// applyTVFileQuality uses the named release's source and modifier when
+// present. Sonarr's defaults (for example 1080p alone implies HDTV) are
+// weaker evidence than a stored quality. A probe wins for resolution.
+func applyTVFileQuality(holder *evaluate.Incumbent, stored string, info *libraryscan.MediaInfo) {
+	source := holder.Facts.Source.Value
+	if !holder.NamedSource && stored != "" && stored != quality.Unknown {
+		holder.Quality.Quality = stored
+		holder.Facts.Quality = cond.Is(stored)
+		if fallback, ok := quality.Lookup(stored); ok {
+			source = fallback.Source
+			holder.Facts.Source = cond.Is(source)
+			holder.Facts.QualityModifier = cond.Is(fallback.Modifier)
+			if fallback.Resolution > 0 {
+				holder.Facts.Resolution = cond.Is(strconv.Itoa(fallback.Resolution) + "p")
+			}
+		} else {
+			source = "" // The stored ID has no source we can combine with a probe.
 		}
 	}
-	return holder
+	if info == nil || info.Resolution() <= 0 {
+		return
+	}
+	resolution := info.Resolution()
+	holder.Facts.Resolution = cond.Is(strconv.Itoa(resolution) + "p")
+	switch source {
+	case "television":
+		source = "hdtv"
+	case "web_dl":
+		source = "webdl"
+	}
+	if observed := quality.Derive(source, resolution, holder.Facts.QualityModifier.Value); observed != quality.Unknown {
+		holder.Quality.Quality = observed
+		holder.Facts.Quality = cond.Is(observed)
+	}
 }
 
 // upgradeRejection compares the release with each present file of the slot
@@ -263,7 +304,11 @@ func upgradeRejection(ctx context.Context, client *ent.Client, itemSlotID int64,
 	}
 	candidate := quality(evaluate.NewIncumbent(mediaKind, evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
 	for _, f := range files {
-		if r, rejected := importpipeline.UpgradeRejection(quality(fileHolder(ctx, client, f, mediaKind)), candidate); rejected {
+		holder, err := fileHolder(ctx, client, f, mediaKind)
+		if err != nil {
+			return "", err
+		}
+		if r, rejected := importpipeline.UpgradeRejection(quality(holder), candidate); rejected {
 			return r.Code, nil
 		}
 	}

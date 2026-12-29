@@ -287,11 +287,11 @@ func TestFileQualityPrefersProbeResolution(t *testing.T) {
 		{"Lantern.Harbor.2024.2160p.BluRay.REMUX-Beta", &libraryscan.MediaInfo{Width: 1920, Height: 1080}, "Remux-1080p"},
 		{"Lantern Harbor (2024)", nil, ""},
 	} {
-		if got := fileQuality(rootfolder.MediaKindMovie, tc.name, tc.info); got != tc.want {
+		if got := fileQuality(rootfolder.MediaKindMovie, tc.name, "", tc.info); got != tc.want {
 			t.Errorf("fileQuality(%q, %+v) = %q, want %q", tc.name, tc.info, got, tc.want)
 		}
 	}
-	if got := fileQuality(rootfolder.MediaKindTv, "Harbor.Signal.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", nil); got != "Bluray-2160p" {
+	if got := fileQuality(rootfolder.MediaKindTv, "Harbor.Signal.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", "", nil); got != "Bluray-2160p" {
 		t.Errorf("TV file quality = %q, want Bluray-2160p", got)
 	}
 }

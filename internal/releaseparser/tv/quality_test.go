@@ -38,6 +38,23 @@ func TestParseAttributes(t *testing.T) {
 			t.Errorf("ParseAttributes(%q) = %+v", test.release, got)
 		}
 	}
+	t.Run("source evidence", func(t *testing.T) {
+		for _, tc := range []struct {
+			name  string
+			named bool
+		}{
+			{"Harbor Signal - S01E01 - Pilot 1080p", false},
+			{"Harbor Signal - S01E01 - Pilot", false},
+			{"Harbor Signal - S01E01 - Pilot.mkv", false},
+			{"Harbor Signal - S01E01 - BluRay Memories 1080p", true},
+			{"Harbor.Signal.S01E01.1080p.REMUX-QUAY", true},
+		} {
+			got, err := ParseAttributes(tc.name)
+			if err != nil || got.NamedSource != tc.named {
+				t.Errorf("ParseAttributes(%q) named source = %t, want %t (err %v)", tc.name, got.NamedSource, tc.named, err)
+			}
+		}
+	})
 }
 
 func TestParseLanguages(t *testing.T) {

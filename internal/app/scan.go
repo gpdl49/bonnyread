@@ -19,11 +19,12 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
+	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
-	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	releasemovie "github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -1129,11 +1130,19 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 			continue
 		}
 		name := strings.TrimSuffix(path.Base(update.Path), path.Ext(update.Path))
-		// The release a download imported into this file names it.
-		imported, err := app.store.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
-			download.HasTargetsWith(downloadtarget.MediaFileIDEQ(file.ID))).Order(ent.Desc(download.FieldID)).First(ctx)
-		if err == nil {
-			name = imported.ReleaseTitle
+		if root.MediaKind == rootfolder.MediaKindTv {
+			name, err = tvFileEvidenceName(ctx, app.store.Catalog, file.ID, update.Path)
+			if err != nil {
+				slog.Warn("Could not load a TV file's release name", "root", root.ID, "path", update.Path, "error", err)
+				continue
+			}
+		} else {
+			// The release a download imported into this file names it.
+			imported, err := app.store.Catalog.Download.Query().Where(download.PhaseEQ(download.PhaseImported),
+				download.HasTargetsWith(downloadtarget.MediaFileIDEQ(file.ID))).Order(ent.Desc(download.FieldID)).First(ctx)
+			if err == nil {
+				name = imported.ReleaseTitle
+			}
 		}
 		var info *libraryscan.MediaInfo
 		if probing {
@@ -1144,7 +1153,7 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 				info = &probed
 			}
 		}
-		qualities[update.ID] = fileQuality(root.MediaKind, name, info)
+		qualities[update.ID] = fileQuality(root.MediaKind, name, file.Quality, info)
 	}
 	return qualities
 }
@@ -1152,16 +1161,17 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 // fileQuality derives a quality id from a release or file name and an
 // optional probe: names decide the source and modifier, the probe the
 // resolution (IMP-028). It returns "" when neither tells anything.
-func fileQuality(kind rootfolder.MediaKind, name string, info *libraryscan.MediaInfo) string {
-	var attrs releasemovie.Attributes
-	var err error
+func fileQuality(kind rootfolder.MediaKind, name, stored string, info *libraryscan.MediaInfo) string {
 	if kind == rootfolder.MediaKindTv {
-		parsed, parseErr := releaseparser.ParseTVRelease(name)
-		attrs, err = parsed.Attributes, parseErr
-	} else {
-		parsed, parseErr := releasemovie.Parse(name)
-		attrs, err = parsed.Attributes, parseErr
+		holder := evaluate.NewIncumbent("tv", evaluate.File, "", name, time.Time{}, facts.Item{})
+		applyTVFileQuality(&holder, stored, info)
+		if holder.Quality.Quality == quality.Unknown {
+			return ""
+		}
+		return holder.Quality.Quality
 	}
+	parsed, err := releasemovie.Parse(name)
+	attrs := parsed.Attributes
 	resolution := attrs.Resolution
 	if info != nil {
 		if probed := info.Resolution(); probed > 0 {

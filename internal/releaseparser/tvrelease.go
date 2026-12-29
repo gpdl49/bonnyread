@@ -10,8 +10,9 @@ import (
 // TVRelease is the parsed TV structure and the video attributes shared by
 // profile testing, release evaluation and library-file evaluation.
 type TVRelease struct {
-	Structure  tv.Release
-	Attributes movie.Attributes
+	Structure   tv.Release
+	Attributes  movie.Attributes
+	NamedSource bool
 }
 
 // ParseTVRelease reads Sonarr's attributes from the complete name. It can
@@ -59,5 +60,5 @@ func tvRelease(title string, structure tv.Release) (TVRelease, error) {
 	if structure.SubGroup != "" {
 		attrs.Group = structure.SubGroup
 	}
-	return TVRelease{Structure: structure, Attributes: attrs}, nil
+	return TVRelease{Structure: structure, Attributes: attrs, NamedSource: sonarr.NamedSource}, nil
 }

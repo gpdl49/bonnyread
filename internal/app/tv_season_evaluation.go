@@ -5,9 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
@@ -245,15 +243,11 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 	}
 	episodes := snapshot.target.Season.Episodes
 	imported := map[string]bool{}
-	importedTitles := map[string]string{}
 	for _, target := range targets {
 		episode, row := &episodes[slotEpisodes[target.ItemSlotID]], target.Edges.Download
 		switch {
 		case row.Phase == download.PhaseImported:
 			imported[row.ReleaseID] = true
-			if valueOf(row.RootFolderID) == placement.RootFolderID && row.LibraryPath != "" {
-				importedTitles[row.LibraryPath] = row.ReleaseTitle
-			}
 		case row.Phase == download.PhaseFailed, row.Phase == download.PhaseAbandoned, target.Outcome != downloadtarget.OutcomePending:
 			// Failed and abandoned attempts (a vanished torrent, an
 			// unavailable client) and resolved targets neither occupy the
@@ -272,14 +266,18 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 	if err != nil {
 		return err
 	}
+	files := make(map[int64]evaluate.Incumbent)
 	for _, link := range links {
 		file := link.Edges.File
-		name, found := importedTitles[file.Path]
-		if !found {
-			name = strings.TrimSuffix(filepath.Base(file.Path), filepath.Ext(file.Path))
+		incumbent, ok := files[file.ID]
+		if !ok {
+			incumbent, err = fileHolder(ctx, catalog, file, "tv")
+			if err != nil {
+				return err
+			}
+			files[file.ID] = incumbent
 		}
 		episode := &episodes[slotEpisodes[link.ItemSlotID]]
-		incumbent := fileHolderFromName(ctx, catalog, file, "tv", name, file.CreatedAt)
 		episode.Incumbents = append(episode.Incumbents, incumbent)
 	}
 	return nil
