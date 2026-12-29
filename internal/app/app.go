@@ -398,7 +398,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.pluginChanges)
 	app.events = httpapi.NewStoreEventLog(app.store, app.tailer.Changed)
 	app.profileDefaults = config.ProfileDatabaseDefaults
-	return app.scheduler.EnsureStartup(ctx, app.systemSchedules(), reg.ReconcileBootSchedules, reg.ReconcileSchedules)
+	return app.setupSchedules(ctx)
 }
 
 func (app *App) Start(ctx context.Context) error {
