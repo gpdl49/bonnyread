@@ -137,7 +137,7 @@ check_client_pod() {
   local pod
   pod=$(kubectl get pod -l "app.kubernetes.io/instance=$release,app.kubernetes.io/name=bonnyread" \
     --field-selector=status.phase=Running -o json |
-    jq -er 'first(.items[] | select(.metadata.deletionTimestamp == null)) | .metadata.name')
+    jq -er 'first(.items[] | select(.metadata.deletionTimestamp == null)) | .metadata.name') || return 1
   kubectl get pod "$pod" -o json | jq --arg image "$nzbfast_image" '
     .spec as $spec | ($spec.containers[] | select(.name == "bonnyread")) as $core |
     {spec: {ephemeralContainers: [{
@@ -148,16 +148,18 @@ check_client_pod() {
       env: [$core.env[] | select(.name == "BONNYREAD_NZBFAST_URL")],
       volumeMounts: [$core.volumeMounts[] | select(.name == "media-shared" or .name == "secrets")]
     }]}}' |
-    kubectl patch pod "$pod" --subresource=ephemeralcontainers --type=merge --patch-file=/dev/stdin >/dev/null
-  kubectl wait --for='jsonpath={.status.ephemeralContainerStatuses[0].started}=true' \
-    "pod/$pod" --timeout=120s >/dev/null
+    kubectl patch pod "$pod" --subresource=ephemeralcontainers --type=merge --patch-file=/dev/stdin >/dev/null ||
+    return 1
+  kubectl wait --for='jsonpath={.status.ephemeralContainerStatuses[0].state.running.startedAt}' \
+    "pod/$pod" --timeout=120s >/dev/null || return 1
 
   kubectl exec "$pod" -c chart-probe -- /bin/sh -ec '
     curl --fail --silent --show-error --get --data-urlencode mode=get_config \
       --data-urlencode output=json --data-urlencode "apikey@/run/secrets/bonnyread/nzbfast-key" \
       "$BONNYREAD_NZBFAST_URL/api"
-  ' >"$work/live-config.json"
-  kubectl get configmap bonnyread-nzbfast -o jsonpath='{.data.settings\.json}' >"$work/settings.json"
+  ' >"$work/live-config.json" || return 1
+  kubectl get configmap bonnyread-nzbfast -o jsonpath='{.data.settings\.json}' >"$work/settings.json" ||
+    return 1
   jq -e --slurpfile expected "$work/settings.json" '
     .config.nzbfast as $live | $expected[0] |
     del(.categories, .cat_meta, .watch, .update_checks) | to_entries |
