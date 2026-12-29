@@ -353,7 +353,7 @@ paths:
       summary: Create the first Owner after claiming the setup secret
       description: >-
         Requires the setup cookie from `POST /api/v1/setup/claim`. Creates
-        the Owner (all media kinds, adult included), signs it in with a
+        the Owner (all media kinds), signs it in with a
         session cookie and clears the setup cookie. When the server is not
         loopback-only, the response sets `totpEnrolmentRequired` and the session only reaches
         operations marked `x-allowed-before-totp` until TOTP is enrolled
@@ -755,7 +755,7 @@ paths:
       description: >-
         Owner only (`auth_settings:manage`, IAM-073). The default role may not
         be Owner or Service; it defaults to Requester, and the default scope
-        to every media kind except adult (IAM-040, IAM-066). A Plex server
+        to every media kind (IAM-040). A Plex server
         without `machineIdentifier` is asked for it at `<url>/identity`.
       x-permission: auth_settings:manage
       requestBody:
@@ -1020,9 +1020,8 @@ paths:
         change an Owner (IAM-073). Demoting the last Owner returns 409
         `last_owner`. Service accounts keep the Service role. Replaces the
         user's `manual` role assignments with one unscoped assignment of the
-        role (every library group and every non-adult kind; Owner includes
-        adult). For a service account, the caller must hold each of the
-        account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps
+        role (every library group and every media kind). For a service account,
+        the caller must hold each of the account's permissions unscoped (IAM-074), else 403 `forbidden`. Bumps
         the user's `principal_version` and records `role.assigned` in the
         same transaction. The user's sessions and API keys stay valid and
         carry the new rights from their next request; its open event streams
@@ -1073,8 +1072,7 @@ paths:
       description: >-
         Adds a `manual` assignment. Only an Owner may assign Owner or Admin
         or change an Owner (IAM-073). Owner assignments are always unscoped.
-        Including adult content is an explicit opt-in recorded as
-        `scope.adult_granted` (IAM-066). An identical assignment returns 409
+        An identical assignment returns 409
         `conflict`; an unknown library group returns 422. For a service
         account, the caller must hold each of the account's permissions
         within the whole scope of the assignment (IAM-074), else 403
@@ -7089,7 +7087,7 @@ paths:
       operationId: listUserRequests
       summary: List visible requests
       description: >-
-        Apply kind (including adult opt-in), library-group and ownership scope inside the query before pagination. Bind the opaque cursor to the filtered query (API-024–027).
+        Apply kind, library-group and ownership scope inside the query before pagination. Bind the opaque cursor to the filtered query (API-024–027).
       x-permission: request:read
       x-scope: {kind: request.mediaKind, library: request.libraryGroups, ownerId: request.requestedBy}
       parameters:
@@ -7250,7 +7248,7 @@ paths:
         - name: kind
           in: path
           required: true
-          schema: {type: string, enum: [movie, tv, music, book, adult, comic], x-enum-varnames: [RequestSlotKindMovie, RequestSlotKindTv, RequestSlotKindMusic, RequestSlotKindBook, RequestSlotKindAdult, RequestSlotKindComic]}
+          schema: {type: string, enum: [movie, tv, music, book, comic], x-enum-varnames: [RequestSlotKindMovie, RequestSlotKindTv, RequestSlotKindMusic, RequestSlotKindBook, RequestSlotKindComic]}
       responses:
         '200':
           description: The requestable slots, possibly none.
@@ -7615,7 +7613,7 @@ paths:
       operationId: listIssues
       summary: List visible issues
       description: >-
-        Newest first. Kind (including adult opt-in) and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
+        Newest first. Kind and ownership scope apply inside the query before pagination; the opaque cursor is bound to the filtered query (API-024–027).
       x-permission: issue:read
       x-scope: {kind: issue.mediaKind, ownerId: issue.reportedBy}
       parameters:
@@ -8099,7 +8097,7 @@ components:
       name: kind
       in: path
       required: true
-      schema: {type: string, enum: [movie, tv, music, book, adult, comic], x-enum-varnames: [QuotaPolicyKindMovie, QuotaPolicyKindTv, QuotaPolicyKindMusic, QuotaPolicyKindBook, QuotaPolicyKindAdult, QuotaPolicyKindComic]}
+      schema: {type: string, enum: [movie, tv, music, book, comic], x-enum-varnames: [QuotaPolicyKindMovie, QuotaPolicyKindTv, QuotaPolicyKindMusic, QuotaPolicyKindBook, QuotaPolicyKindComic]}
     DiscoveryPageNumber:
       name: page
       in: query
@@ -8792,7 +8790,6 @@ components:
         kinds:
           type: array
           items: {$ref: '#/components/schemas/ScopeKind'}
-        adult: {type: boolean}
         libraryGroupIds:
           type: array
           items: {type: string, format: uuid}
@@ -9054,8 +9051,7 @@ components:
       enum: [movie, tv, music, book, comic]
       x-enum-varnames: [ScopeKindMovie, ScopeKindTV, ScopeKindMusic, ScopeKindBook, ScopeKindComic]
       description: >-
-        A media kind of an assignment scope (IAM-065). Adult content is opted
-        into with `adult`, not listed here (IAM-066).
+        A media kind of an assignment scope (IAM-065).
     RoleAssignmentInput:
       type: object
       additionalProperties: false
@@ -9067,12 +9063,9 @@ components:
           type: array
           maxItems: 8
           uniqueItems: true
-          description: Media kinds in scope. Empty or absent means every kind except adult.
+          description: Media kinds in scope. Empty or absent means every media kind.
           items:
             $ref: '#/components/schemas/ScopeKind'
-        adult:
-          type: boolean
-          description: Include adult content (IAM-066). Owner assignments always include it.
         libraryGroupIds:
           type: array
           maxItems: 64
@@ -9086,7 +9079,7 @@ components:
           description: For requests and issues, whether only the user's own rows are in scope. Absent means any.
     RoleAssignment:
       type: object
-      required: [id, role, source, kinds, adult, libraryGroupIds, ownership, createdAt]
+      required: [id, role, source, kinds, libraryGroupIds, ownership, createdAt]
       properties:
         id: {type: string}
         role:
@@ -9097,10 +9090,9 @@ components:
           x-enum-varnames: [AssignmentSourceManual, AssignmentSourceOidcGroup, AssignmentSourceForwardAuthGroup, AssignmentSourceMediaServerDefault]
         kinds:
           type: array
-          description: Media kinds in scope; empty means every kind except adult.
+          description: Media kinds in scope; empty means every media kind.
           items:
             $ref: '#/components/schemas/ScopeKind'
-        adult: {type: boolean}
         libraryGroupIds:
           type: array
           description: Library groups in scope; empty means every group.
@@ -9427,8 +9419,8 @@ components:
         enabled: {type: boolean, default: true}
         mediaKind:
           type: string
-          enum: [tv, movie, music, book, adult, comic]
-          x-enum-varnames: [BacklogKindTV, BacklogKindMovie, BacklogKindMusic, BacklogKindBook, BacklogKindAdult, BacklogKindComic]
+          enum: [tv, movie, music, book, comic]
+          x-enum-varnames: [BacklogKindTV, BacklogKindMovie, BacklogKindMusic, BacklogKindBook, BacklogKindComic]
         slot: {type: string, minLength: 1, description: Only this slot definition.}
         reasons:
           type: array
@@ -9558,12 +9550,12 @@ components:
         slot: {type: string, description: The slot definition ID.}
         mediaKind:
           type: string
-          enum: [tv, movie, music, book, adult, comic]
-          x-enum-varnames: [WantedMediaTV, WantedMediaMovie, WantedMediaMusic, WantedMediaBook, WantedMediaAdult, WantedMediaComic]
+          enum: [tv, movie, music, book, comic]
+          x-enum-varnames: [WantedMediaTV, WantedMediaMovie, WantedMediaMusic, WantedMediaBook, WantedMediaComic]
         itemKind:
           type: string
-          enum: [episode, movie, album, book, scene, adult_movie, issue]
-          x-enum-varnames: [WantedItemEpisode, WantedItemMovie, WantedItemAlbum, WantedItemBook, WantedItemScene, WantedItemAdultMovie, WantedItemIssue]
+          enum: [episode, movie, album, book, issue]
+          x-enum-varnames: [WantedItemEpisode, WantedItemMovie, WantedItemAlbum, WantedItemBook, WantedItemIssue]
         title: {type: string}
         releaseAt: {type: string, format: date-time, description: The catalog release instant.}
         releasedAt:
@@ -14597,7 +14589,7 @@ components:
         requestedBy: {type: string, minLength: 1}
         target: {$ref: '#/components/schemas/RequestTarget'}
         slotId: {type: string, minLength: 1}
-        mediaKind: {type: string, enum: [tv, movie, music, book, adult, comic], x-enum-varnames: [UserRequestMediaKindTv, UserRequestMediaKindMovie, UserRequestMediaKindMusic, UserRequestMediaKindBook, UserRequestMediaKindAdult, UserRequestMediaKindComic]}
+        mediaKind: {type: string, enum: [tv, movie, music, book, comic], x-enum-varnames: [UserRequestMediaKindTv, UserRequestMediaKindMovie, UserRequestMediaKindMusic, UserRequestMediaKindBook, UserRequestMediaKindComic]}
         includeSpecials: {type: boolean}
         status: {type: string, enum: [pending, approved, declined, withdrawn], x-enum-varnames: [UserRequestStatusPending, UserRequestStatusApproved, UserRequestStatusDeclined, UserRequestStatusWithdrawn]}
         quotaUnits: {type: integer, format: int64, minimum: 0}
@@ -14723,7 +14715,7 @@ components:
     RequestQuotas:
       type: object
       description: Only kinds for which the subject can create requests and the caller may read the entire aggregate are included.
-      propertyNames: {enum: [movie, tv, music, book, adult, comic]}
+      propertyNames: {enum: [movie, tv, music, book, comic]}
       additionalProperties: {$ref: '#/components/schemas/KindQuota'}
     KindQuota:
       type: object
@@ -14912,8 +14904,8 @@ components:
         titleName: {type: string}
         mediaKind:
           type: string
-          enum: [tv, movie, music, book, adult, comic]
-          x-enum-varnames: [IssueTV, IssueMovie, IssueMusic, IssueBook, IssueAdult, IssueComic]
+          enum: [tv, movie, music, book, comic]
+          x-enum-varnames: [IssueTV, IssueMovie, IssueMusic, IssueBook, IssueComic]
         entityId: {$ref: '#/components/schemas/IssueLocalID'}
         seasonNumber: {type: integer}
         itemId: {$ref: '#/components/schemas/IssueLocalID'}
@@ -14978,8 +14970,8 @@ components:
           x-enum-varnames: [RequestEventPending, RequestEventApproved, RequestEventDeclined, RequestEventWithdrawn]
         mediaKind:
           type: string
-          enum: [tv, movie, music, book, adult, comic]
-          x-enum-varnames: [RequestEventTV, RequestEventMovie, RequestEventMusic, RequestEventBook, RequestEventAdult, RequestEventComic]
+          enum: [tv, movie, music, book, comic]
+          x-enum-varnames: [RequestEventTV, RequestEventMovie, RequestEventMusic, RequestEventBook, RequestEventComic]
         slotId: {type: string}
         autoApproved: {type: boolean}
   headers:

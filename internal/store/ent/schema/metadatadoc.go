@@ -14,7 +14,7 @@ import (
 // metadataSources are the sources whose normalised documents may be cached
 // (08-metadata.md data model).
 var metadataSources = []string{"tvdb", "tmdb", "thexem", "musicbrainz", "caa", "hardcover", "openlibrary",
-	"audnexus", "stashdb", "tpdb", "comicvine", "metron"}
+	"audnexus", "comicvine", "metron"}
 
 // MetadataDoc is the persistent cache of normalised per-source documents
 // (MET-063). hard_expires_at is fetched_at plus the source's terms limit, or
@@ -27,8 +27,7 @@ func (MetadataDoc) Fields() []ent.Field {
 		field.Int64("id"),
 		field.Enum("source").Values(metadataSources...).Immutable(),
 		field.Enum("kind").Values("series", "episode", "movie", "collection", "person", "artist",
-			"release_group", "release", "recording", "work", "edition", "author", "scene", "performer",
-			"studio", "volume", "issue").Immutable(),
+			"release_group", "release", "recording", "work", "edition", "author", "volume", "issue").Immutable(),
 		field.String("source_id").NotEmpty().MaxLen(128).Immutable(),
 		// Normalised, never a raw HTTP body (MET-063).
 		field.JSON("doc", json.RawMessage{}),
@@ -65,7 +64,7 @@ func (MetadataRefresh) Fields() []ent.Field {
 		field.Int64("entity_id").Optional().Nillable(),
 		field.Int64("item_id").Optional().Nillable(),
 		field.Enum("policy").Values("tv_continuing", "tv_ended", "movie", "music_artist", "music_release_group",
-			"book_author", "comic_volume", "adult_followed"),
+			"book_author", "comic_volume"),
 		field.Enum("priority").Values("interactive", "change", "due", "background").Default("due"),
 		field.Time("next_due_at").Optional().Nillable(),
 		field.Time("terms_deadline").Optional().Nillable(),

@@ -334,7 +334,7 @@ func (v *validator) regex() {
 func validDomain(d merge.Domain) bool {
 	switch d {
 	case merge.DomainAny, merge.DomainMovie, merge.DomainTV, merge.DomainMusic, merge.DomainBook,
-		merge.DomainAudiobook, merge.DomainAdult, merge.DomainComic:
+		merge.DomainAudiobook, merge.DomainComic:
 		return true
 	}
 	return false

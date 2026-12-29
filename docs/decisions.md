@@ -36,7 +36,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D26 | Notification templates: logic-less Mustache; email first | **Decided** |
 | D27 | Plug-in ABI: custom on wazero, Go guests in P1 | **Decided** |
 | D28 | PCD publishing pushes from the depth-1 clone | **Decided** |
-| D29 | Deluge and rTorrent: native transports | **Reopened** by D40 |
+| D29 | Deluge and rTorrent: native transports | **Decided**, confirmed by D40 |
 | D30 | TV season packs onto Downloads | **Decided** |
 | D31 | Sample detection and missing probe tools | **Decided** |
 | D32 | P1 release, signing, keys and images | **Decided**, amended by D42 |
@@ -47,7 +47,7 @@ The factual premises below were verified on 2026-09-27 and corrected where neede
 | D37 | Restructure now; one parser interface | **Decided** |
 | D38 | P1 TV scope and public trackers | **Decided** |
 | D39 | NZBFast in the chart; integration questions | **Decided** |
-| D40 | Torrent clients: evaluate libraries | **Evaluation open** |
+| D40 | Torrent clients: evaluate libraries | **Decided**: keep the native clients |
 | D41 | P1 behaviour and policy defaults | **Decided** |
 | D42 | Releases, merges and legal review | **Decided** |
 
@@ -788,11 +788,16 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 ## D40. Torrent clients: evaluate libraries
 
-**Status:** **Evaluation open** (2026-12-29). Reopens D29, OPN-210 and OPN-211.
+**Status:** **Decided** (2026-12-29): Bonnyread keeps its own client for all four. Confirms D29 and closes OPN-210 and OPN-211 again.
 
 - Evaluate `autobrr/go-qbittorrent`, `autobrr/go-rtorrent`, `autobrr/go-deluge` and `hekmon/transmissionrpc` against Bonnyread's own clients, using real clients in containers. qBittorrent comes first. The result may differ per client.
 - A library is adopted if it works through Bonnyread's proxy and HTTP rules, never silently repeats an uncertain add, keeps secrets out of errors, and passes the same tests. Its licence must be compatible with AGPL-3.0.
-- The native clients stay in use until a result is recorded here.
+- **Result:** none of the four libraries meets these conditions as it is. The evaluation and its container tests are in [#395](https://github.com/gpdl49/bonnyread/pull/395).
+  - `go-qbittorrent` came closest. It would still need a wrapper for strict add confirmation, repeated sign-in, unknown privacy and error redaction, which is most of what the native client already does.
+  - `transmissionrpc` loses the difference between a duplicate and a new torrent, and returns raw daemon errors.
+  - `go-deluge` speaks only the direct daemon protocol, so it cannot use the Web UI or Bonnyread's proxy rules, and it does not verify TLS.
+  - `go-rtorrent` lacks several operations Bonnyread needs and puts raw server text in errors.
+- The evaluation also found faults in the native qBittorrent and rTorrent clients. [#399](https://github.com/gpdl49/bonnyread/pull/399) fixes them.
 
 ## D41. P1 behaviour and policy defaults
 

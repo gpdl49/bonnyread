@@ -59,11 +59,6 @@ func UserID(v string) predicate.RoleAssignment {
 	return predicate.RoleAssignment(sql.FieldEQ(FieldUserID, v))
 }
 
-// Adult applies equality check predicate on the "adult" field. It's identical to AdultEQ.
-func Adult(v bool) predicate.RoleAssignment {
-	return predicate.RoleAssignment(sql.FieldEQ(FieldAdult, v))
-}
-
 // SourceProviderID applies equality check predicate on the "source_provider_id" field. It's identical to SourceProviderIDEQ.
 func SourceProviderID(v string) predicate.RoleAssignment {
 	return predicate.RoleAssignment(sql.FieldEQ(FieldSourceProviderID, v))
@@ -197,16 +192,6 @@ func KindsIsNil() predicate.RoleAssignment {
 // KindsNotNil applies the NotNil predicate on the "kinds" field.
 func KindsNotNil() predicate.RoleAssignment {
 	return predicate.RoleAssignment(sql.FieldNotNull(FieldKinds))
-}
-
-// AdultEQ applies the EQ predicate on the "adult" field.
-func AdultEQ(v bool) predicate.RoleAssignment {
-	return predicate.RoleAssignment(sql.FieldEQ(FieldAdult, v))
-}
-
-// AdultNEQ applies the NEQ predicate on the "adult" field.
-func AdultNEQ(v bool) predicate.RoleAssignment {
-	return predicate.RoleAssignment(sql.FieldNEQ(FieldAdult, v))
 }
 
 // LibraryGroupsIsNil applies the IsNil predicate on the "library_groups" field.

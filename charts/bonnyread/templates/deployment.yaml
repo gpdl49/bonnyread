@@ -99,7 +99,7 @@ spec:
             - name: BONNYREAD_INDEXER_KEY_FILE
               value: /run/secrets/bonnyread/indexer-key
             - name: BONNYREAD_NZBFAST_URL
-              value: {{ required "nzbfast.url is required by the current core" .Values.nzbfast.url | quote }}
+              value: {{ include "bonnyread.nzbfastURL" . | quote }}
             - name: BONNYREAD_NZBFAST_KEY_FILE
               value: /run/secrets/bonnyread/nzbfast-key
             {{- with .Values.paths.downloads }}

@@ -1,0 +1,23 @@
+image:
+  tag: sha-0000000
+database:
+  existingSecret: bonnyread-db
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  bundled:
+    enabled: true
+    serversSecret: news-servers
+    downloadVolume: shared
+    state:
+      existingClaim: nzbfast-state
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+media:
+  volumes:
+    - name: shared
+      existingClaim: shared
+      mountPath: /media
+      subPath: bonnyread

@@ -1,10 +1,17 @@
 name: Image
 on:
-  # Pull-request runs are paused while PRs merge without waiting for CI;
-  # main runs on every push and a PR can still be run on demand.
+  # Only the dummy project-key check runs on pull requests.
+  pull_request:
+    paths:
+      - .github/workflows/image.yaml
+      - Dockerfile
+      - scripts/build-ldflags
+      - internal/projectkeys/**
   workflow_dispatch:
   push:
     branches: [main]
+    # Stable tags as recognized by scripts/p1-release-tag.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 concurrency:
   # Pull requests cancel superseded runs. Main shares one group without
   # cancelling: a running main job always finishes, and newer merges collapse
@@ -19,10 +26,21 @@ env:
   # v0.51.2 does not compile for 32-bit targets (math.MaxInt64 overflows int).
   PLATFORMS: linux/amd64,linux/arm64
 jobs:
+  project-keys:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - run: python3 internal/projectkeys/testdata/check-image.py
   # RDM-024: every Go module the image ships must carry a licence cleared for
   # AGPL-3.0 distribution. The image build repeats this check together with
   # the bundled native tools and ships the report.
   licenses:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,6 +60,7 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
   image:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -103,7 +122,7 @@ jobs:
   # Publishing builds from scratch without the Actions cache, so no cache entry
   # can reach the pushed image.
   publish:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && !github.event.deleted && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
     needs: [licenses, image]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -126,6 +145,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push multi-arch image with SBOM and provenance
+        if: github.ref == 'refs/heads/main'
         id: image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
@@ -135,10 +155,30 @@ jobs:
           sbom: true
           provenance: mode=max
           tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+      - name: Push stable release image with SBOM and provenance
+        if: github.ref_type == 'tag'
+        id: release
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        env:
+          BONNYREAD_TVDB_API_KEY: ${{ secrets.BONNYREAD_TVDB_API_KEY }}
+          BONNYREAD_TMDB_API_KEY: ${{ secrets.BONNYREAD_TMDB_API_KEY }}
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ env.IMAGE }}:${{ github.ref_name }}
+          build-args: BONNYREAD_REQUIRE_PROJECT_KEYS=1
+          secret-envs: |
+            tvdb_api_key=BONNYREAD_TVDB_API_KEY
+            tmdb_api_key=BONNYREAD_TMDB_API_KEY
+          # Secret values are not part of BuildKit's cache key.
+          no-cache: true
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4
       - name: Sign the image (keyless)
         env:
-          BONNYREAD_IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          BONNYREAD_IMAGE_DIGEST: ${{ steps.image.outputs.digest || steps.release.outputs.digest }}
         run: |
           set -eu
           cosign sign --yes "$IMAGE@$BONNYREAD_IMAGE_DIGEST"

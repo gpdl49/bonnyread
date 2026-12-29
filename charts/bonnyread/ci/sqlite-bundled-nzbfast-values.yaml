@@ -1,0 +1,20 @@
+image:
+  tag: sha-0000000
+database:
+  driver: sqlite
+indexer:
+  url: http://indexer.example.invalid
+nzbfast:
+  bundled:
+    enabled: true
+    serversSecret: news-servers
+    downloadVolume: shared
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /downloads
+media:
+  volumes:
+    - name: shared
+      existingClaim: shared
+      mountPath: /downloads

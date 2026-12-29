@@ -37,7 +37,6 @@ type Case struct {
 type Hints struct {
 	SearchKind string   `json:"search_kind,omitempty"`
 	KindHints  []string `json:"kind_hints,omitempty"`
-	Adult      bool     `json:"adult,omitempty"`
 	// Entry selects the parser entry point. Empty parses a release title;
 	// EntryPath parses the title as a file path with folder fallbacks
 	// (Sonarr ParsePath, Radarr ParseMoviePath); EntryFolder parses a movie

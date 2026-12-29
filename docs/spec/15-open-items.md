@@ -28,7 +28,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-018 | Release enrichment contract | Agreed contract between acquisition and evaluation, fixed in the spec |
 | OPN-019 | D8 spike attribute-agreement metric | Closed 2026-12-25: per-kind agreement measured on both kinds (runtime agrees on every projected assertion, rls trails); every unprojected Arr row is a reviewed exception; codec/HDR have no upstream reference; cascade fallback stands |
 | OPN-020 | Passkey (WebAuthn) login | Later, not v1 |
-| OPN-021 | Requester quota default | Confirmed 2026-12-27 (D33): 10 movies and 10 seasons per 7 days |
+| OPN-021 | Requester quota default | Closed 2026-12-29 (D41): off by default; an administrator can set limits for everyone or per user |
 | OPN-022 | Mandatory TOTP for Owner/Admin | Mandatory unless the server is loopback-only |
 | OPN-023 | macOS service mode default | Per-user LaunchAgent; LaunchDaemon `.pkg` for server mode |
 | OPN-024 | OIDC back-channel logout | Not in v1 |
@@ -114,7 +114,7 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-132 | TMDb purge scope for titles and dates | Keep titles, original title, year, release dates |
 | OPN-133 | Extension schema repository, naming and licence | Closed 2026-12-26: `gpdl49/bonnyread-pcd`, MIT licence; PCD-style additive repo with `bx_` prefix (user decision) |
 | OPN-134 | Portable references in publishable autograb rules | Client binding and exec/webhook conditions local-only; indexers by tag or definition id |
-| OPN-135 | Bootstrap config file format and location | TOML at `<DATA_DIR>/config.toml`, `--config` override |
+| OPN-135 | Bootstrap config file format and location | Superseded 2026-12-29 (D41): no configuration file in P1; environment variables only |
 | OPN-136 | Notification template language | Closed 2026-12-16: logic-less Mustache; email is the first destination after webhooks (D26) |
 | OPN-137 | Unauthenticated metrics listener | None; metrics require `metrics:read` |
 | OPN-138 | Probe endpoint paths | `/livez`, `/readyz`, unauthenticated, main and admin listeners |
@@ -131,17 +131,17 @@ Machine-readable index. Numbers are stable: an entry is never renumbered or reus
 | OPN-207 | `grabbable` predicate | `monitored(i,s)`, ignoring `released`, `include_specials` and `search_hold` |
 | OPN-208 | Event naming: Go type names vs notifiable ids | CamelCase Go types; dotted lowercase notifiable ids mapped per area |
 | OPN-209 | Signal that reports a search's grabs | Evaluation emits `SearchEvaluated{search_id, grabbed}` |
-| OPN-210 | Transmission transport | Closed 2026-12-22. Keep the native transport for Transmission 4.0.x (RPC v17) only. |
-| OPN-211 | Deluge and rTorrent transports | Closed 2026-12-26 (D29). Keep the native transports for the Deluge 2 Web UI and rTorrent 0.9.8 HTTP XML-RPC. |
+| OPN-210 | Transmission transport | Closed 2026-12-22, confirmed 2026-12-29 (D40). Keep the native transport for Transmission 4.0.x (RPC v17) only. |
+| OPN-211 | Deluge and rTorrent transports | Closed 2026-12-26 (D29), confirmed 2026-12-29 (D40). Keep the native transports for the Deluge 2 Web UI and rTorrent 0.9.8 HTTP XML-RPC. |
 | OPN-212 | Deluge daemon identity behind the Web UI | Closed 2026-12-26: accept the gap for P1. A Deluge target is identified by URL and mode, the per-torrent checks stay, the limit is documented, and there is no deployment contract |
-| OPN-213 | Rename plans triggered by metadata changes | Open implementation gap: rename plans are computed and applied on request only; IMP-068's metadata trigger is not built |
+| OPN-213 | Rename plans triggered by metadata changes | Closed 2026-12-29 (D41): build it in P1; renames are queued and applied automatically when renaming is on |
 | OPN-214 | Whether a PCD preset drives the effective media settings, naming and sizes | Closed 2026-12-27: a one-time apply action per kind copies a preset into Bonnyread's settings; no live link |
-| OPN-215 | TheXEM wiring and scene-mapping source for P1 | Open: wire the existing TheXEM client before P1 exits; until then a default install has no scene mappings |
-| OPN-216 | TV acquisition sources | Open: TV from RSS and IRC, automatic grabs from every indexer driver, and the automatic budget class belong in P1 |
-| OPN-217 | TV upgrades and season pack parity | Open: TV upgrades and the pack gaps are P1 work |
-| OPN-218 | NZBFast integration questions Q1–Q13 | Open: confirm the shipped behaviour per question, or the recommendation where they differ |
-| OPN-219 | Package structure: specified kernel, domain and kind modules vs the flat layout | Open: amend the specification to the flat layout and set a rule for what may stay in `internal/app` |
-| OPN-220 | `ffprobe` for package installs | Open: bundle it in the packages, as the image does |
+| OPN-215 | TheXEM wiring and scene-mapping source for P1 | Closed 2026-12-29 (D38): TVDB numbering only in P1; TheXEM follows after P1 |
+| OPN-216 | TV acquisition sources | Closed 2026-12-29 (D38): all in P1 except IRC, anime and scene-numbered series |
+| OPN-217 | TV upgrades and season pack parity | Closed 2026-12-29 (D38): both are P1 |
+| OPN-218 | NZBFast integration questions Q1–Q13 | Closed 2026-12-29 (D39): the chart, version range and locked downloads change; the rest is confirmed as built |
+| OPN-219 | Package structure: specified kernel, domain and kind modules vs the flat layout | Closed 2026-12-29 (D37): restructure now |
+| OPN-220 | `ffprobe` for package installs | Closed 2026-12-29 (D35): bundle it when package work resumes after P1 |
 
 ## Concepts
 
@@ -873,7 +873,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 
 #### 10.9 Runtime and deployment
 
-**OPN-135** (MUST) Bootstrap config file format and location. The bootstrap configuration file is TOML at `<DATA_DIR>/config.toml`, unless `--config` names another path. It ranks below flags and `BONNYREAD_<KEY>` environment variables and above built-in defaults.
+**OPN-135** (MUST) **Superseded 2026-12-29** by the user (D41): P1 is configured by environment variables only, so there is no configuration file. The earlier default follows. Bootstrap config file format and location. The bootstrap configuration file is TOML at `<DATA_DIR>/config.toml`, unless `--config` names another path. It ranks below flags and `BONNYREAD_<KEY>` environment variables and above built-in defaults.
 - Question: TOML, and at that location?
 - Phase: P1.
 - Source: PLT-014, DEP-061 (open-issues A8; D20; design/runtime.md §3.10).
@@ -959,8 +959,8 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 | Cross-file consistency review, needing a decision | OPN-201–209 |
 | Transport decisions, closed | OPN-210, OPN-211 |
 | Download client identity, closed | OPN-212 |
-| Implementation gaps needing a decision, open | OPN-213, OPN-215–217, OPN-219, OPN-220 |
-| NZBFast integration questions, open | OPN-218 |
+| Implementation gaps, decided 2026-12-29 | OPN-213, OPN-215–217, OPN-219, OPN-220 |
+| NZBFast integration questions, closed | OPN-218 |
 | Preset application, closed | OPN-214 |
 
 ## Review findings needing a decision
@@ -1089,12 +1089,12 @@ These entries were found by the cross-file consistency review of 2026-09-28. Eac
 
 ## Closed transport decision
 
-**OPN-210** (MUST) **Reopened 2026-12-29** by D40. **Closed 2026-12-22.** Keep the native Transmission transport in `internal/downloads/transmission` for Transmission 4.0.x (RPC v17) only. It uses the shared outbound HTTP policy, keeps daemon text out of errors and does not retry a write whose outcome is unknown. The real-daemon qualification and synthetic restart test are described in the [README](../../README.md#transmission-qualification).
+**OPN-210** (MUST) **Closed 2026-12-22**, confirmed 2026-12-29 by D40's evaluation. Keep the native Transmission transport in `internal/downloads/transmission` for Transmission 4.0.x (RPC v17) only. It uses the shared outbound HTTP policy, keeps daemon text out of errors and does not retry a write whose outcome is unknown. The real-daemon qualification and synthetic restart test are described in the [README](../../README.md#transmission-qualification).
 - Phase: P1.
 - Source: DLD-027.
 - Used by: 05-downloads.md.
 
-**OPN-211** (MUST) **Reopened 2026-12-29** by D40. **Closed 2026-12-26** by the user (D29). Keep the native Deluge and rTorrent transports: `internal/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC and `internal/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC, both through the shared outbound HTTP policy, without daemon text in errors and without replaying a write whose outcome is unknown. DLD-027 names them. They are qualified against fixture daemons only (`TestTorrentClient*` in `internal/app`); no real-daemon qualification has run. The managed-daemon identity gap in `internal/downloads/deluge/daemon-identity.md` stays open separately.
+**OPN-211** (MUST) **Closed 2026-12-26** by the user (D29), confirmed 2026-12-29 by D40's evaluation. Keep the native Deluge and rTorrent transports: `internal/downloads/deluge` speaks the Deluge 2 Web UI JSON-RPC and `internal/downloads/rtorrent` speaks rTorrent 0.9.8 HTTP XML-RPC, both through the shared outbound HTTP policy, without daemon text in errors and without replaying a write whose outcome is unknown. DLD-027 names them. They are qualified against fixture daemons only (`TestTorrentClient*` in `internal/app`); no real-daemon qualification has run. The managed-daemon identity gap in `internal/downloads/deluge/daemon-identity.md` stays open separately.
 - Phase: P1.
 - Source: DLD-027.
 - Used by: 05-downloads.md.

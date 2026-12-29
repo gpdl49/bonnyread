@@ -130,7 +130,7 @@ Implementation: mappings live in the shared `download_path_mappings` table, keye
 
 | Adapter | Protocol | Current implementation | Marker | Notes |
 |---|---|---|---|---|
-| qBittorrent (Web API v2 only) | torrent | `autobrr/go-qbittorrent` | info hash | `sync/maindata` incremental listing; tags; file priorities; `excluded_file_names`; reannounce |
+| qBittorrent (Web API v2 only) | torrent | native (`internal/downloads/qbittorrent`) | info hash | `sync/maindata` incremental listing; tags; file priorities; `excluded_file_names`; reannounce |
 | Transmission 4.0.x (RPC v17 only) | torrent | native (`internal/downloads/transmission`) | info hash | labels; `files-unwanted`; reannounce |
 | Deluge 2 (Web UI JSON-RPC) | torrent | native (`internal/downloads/deluge`) | info hash | save path per Download; no label plug-in |
 | rTorrent 0.9.8 (HTTP XML-RPC) | torrent | native (`internal/downloads/rtorrent`) | info hash | save path per Download; marker in `d.custom1` |
@@ -139,9 +139,9 @@ Implementation: mappings live in the shared `download_path_mappings` table, keye
 
 _Source: design/downloads.md §3.3 Supported clients; analysis/autobrr.md §client table; D5; D40._
 
-_D40 status (2026-12-29):_ Existing adapters stay until each evaluation is recorded (OPN-210, OPN-211). Test qBittorrent first, then evaluate `autobrr/go-rtorrent`, `autobrr/go-deluge` and `hekmon/transmissionrpc` against real containerised clients. Adoption requires compatible licensing, Bonnyread proxy and HTTP rules, no silent repeat of an uncertain add, redacted errors and the same tests. The results are open.
+_D40 status (2026-12-29):_ the evaluation is finished. Every torrent adapter uses Bonnyread's own client, including qBittorrent (`internal/downloads/qbittorrent`); no library is adopted ([#395](https://github.com/gpdl49/bonnyread/pull/395)).
 
-The Transmission adapter requires daemon RPC authentication and **MUST** reject any RPC version other than 17, including RPC v18 in Transmission 4.1. [Transmission 4.0.6 RPC specification](https://github.com/transmission/transmission/blob/4.0.6/docs/rpc-spec.md) · OPN-210 (reopened by D40)
+The Transmission adapter requires daemon RPC authentication and **MUST** reject any RPC version other than 17, including RPC v18 in Transmission 4.1. [Transmission 4.0.6 RPC specification](https://github.com/transmission/transmission/blob/4.0.6/docs/rpc-spec.md) · OPN-210
 
 The current Deluge and rTorrent adapters use native transports (`internal/downloads/deluge`, `internal/downloads/rtorrent`). Deluge connects to a Deluge 2 Web UI (JSON-RPC, Web UI password) that is already connected to its daemon. A daemon swapped behind the same Web UI is not detected as another client [OPN-212]. rTorrent connects to an HTTP XML-RPC gateway of rTorrent 0.9.8 only, with optional Basic credentials that need HTTPS or a loopback address. Neither client has a Bonnyread category: each torrent is identified by its info hash and its save path `<download root>/bonnyread/<Download UUID>` (DLD-022, DLD-034), sent in the client's form through any remote path mapping (DLD-024). A torrent already present in the client is rejected, never adopted. rTorrent never deletes payload data, so Bonnyread deletes it itself, only inside the managed category directory. rTorrent download roots are limited to the characters `A-Z a-z 0-9 _ . / - + @ ~ : %`, because the path travels unquoted in rTorrent command arguments (spaces, commas, quotes, braces, `=` and backslashes would change their meaning); every add reads the directory back before it is confirmed. rTorrent 0.9.8 has no daemon-wide free-space getter, so free space comes from `d.free_diskspace` of a torrent in the managed category directory, and Bonnyread measures the download root itself while there is none.
 

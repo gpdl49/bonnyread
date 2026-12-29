@@ -15,8 +15,8 @@ type Title struct{ ent.Schema }
 func (Title) Fields() []ent.Field {
 	return append(domainTimestamps(),
 		field.Int64("id"),
-		field.Enum("kind").Values("series", "movie", "artist", "author", "comic_volume", "scene", "adult_movie").Immutable(),
-		field.Enum("media_kind").Values("tv", "movie", "music", "book", "adult", "comic").Immutable(),
+		field.Enum("kind").Values("series", "movie", "artist", "author", "comic_volume").Immutable(),
+		field.Enum("media_kind").Values("tv", "movie", "music", "book", "comic").Immutable(),
 		field.Enum("series_type").Values("standard", "daily", "anime").Optional().Nillable(),
 		field.Bool("use_scene_numbering").Optional().Nillable(),
 		field.Bool("include_specials").Default(false),

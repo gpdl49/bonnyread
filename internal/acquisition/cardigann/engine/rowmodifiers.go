@@ -32,7 +32,8 @@ const (
 )
 
 type rowsBlock struct {
-	selector         string
+	css              cssSelection
+	json             jsonSelection
 	after            int
 	count            *releaseField // JSON only
 	missingNoResults bool          // JSON only
@@ -48,8 +49,9 @@ var rowsKeys = map[string]bool{
 	"dateheaders": true, "attribute": true, "optional": true, "multiple": true, "case": true, "remove": true, "text": true,
 }
 
-func compileRows(rows *yaml.Node, isHTML bool) (rowsBlock, string) {
+func compileRows(rows *yaml.Node, format string) (rowsBlock, string) {
 	var r rowsBlock
+	isHTML := format != "json"
 	if rows == nil || rows.Kind != yaml.MappingNode || !isString(field(rows, "selector")) {
 		return r, "unsupported-rows"
 	}
@@ -63,7 +65,11 @@ func compileRows(rows *yaml.Node, isHTML bool) (rowsBlock, string) {
 		var kind string
 		switch name := key.Value; {
 		case name == "selector":
-			r.selector = value.Value
+			if isHTML {
+				r.css, kind = compileCSSSelection(value.Value, format == "xml")
+			} else {
+				r.json, kind = compileJSONSelection(value.Value, false)
+			}
 		case name == "filters":
 			r.andmatch, kind = compileRowFilters(value)
 		case name == "after" && isHTML:
@@ -161,9 +167,9 @@ func mergeAfter(rows []*html.Node, after int) ([]*html.Node, bool) {
 }
 
 // countBelowOne evaluates rows.count against the whole JSON document.
-// Cardigann ignores every failure of this selector, and only a value that
-// parses as a 32-bit integer below one yields no Releases.
-func countBelowOne(doc any, count releaseField, values cardigann.SearchValues, deadline time.Time, now clock) bool {
+// A value that parses as a 32-bit integer below one yields no Releases.
+// Invalid rendered selectors fail the definition even in this optional check.
+func countBelowOne(doc any, count releaseField, values cardigann.SearchValues, deadline time.Time, now clock) (bool, string) {
 	var (
 		result  string
 		present bool
@@ -173,17 +179,20 @@ func countBelowOne(doc any, count releaseField, values cardigann.SearchValues, d
 		rendered, err := count.text.Render(values)
 		result, present, kind = rendered, err == nil, ""
 	} else {
-		result, present, kind = jsonField(doc, count, values)
+		result, present, kind = jsonField(doc, count, values, deadline)
+		if kind == "invalid-rendered-selector" || strings.HasPrefix(kind, "selector-") {
+			return false, kind
+		}
 	}
 	if kind != "" {
-		return false
+		return false, ""
 	}
 	result, present, fate, kind := finishField(count, result, present, values, deadline, now)
 	if kind != "" || fate != fieldKept || !present {
-		return false
+		return false, ""
 	}
 	n, err := strconv.ParseInt(strings.Trim(result, "\t\n\v\f\r "), 10, 32)
-	return err == nil && n < 1
+	return err == nil && n < 1, ""
 }
 
 // idQueryKeys are the template query values that make a search an ID search,

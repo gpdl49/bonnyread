@@ -58,7 +58,7 @@ type DelaySlot struct{ ent.Schema }
 
 func (DelaySlot) Fields() []ent.Field {
 	return append(domainTimestamps(),
-		field.Enum("media_kind").Values("movie", "tv", "music", "book", "adult", "comic").Immutable(),
+		field.Enum("media_kind").Values("movie", "tv", "music", "book", "comic").Immutable(),
 		field.String("slot").NotEmpty().Immutable(),
 		field.Int64("delay_profile_id"),
 	)

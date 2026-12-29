@@ -30,7 +30,6 @@ func TestAuthorizeScopeResolution(t *testing.T) {
 	movieAB := &Target{Kind: KindMovie, LibraryGroups: []string{"B", "A"}}
 	movieNone := &Target{Kind: KindMovie}
 	musicA := &Target{Kind: KindMusic, LibraryGroups: []string{"A"}}
-	adultA := &Target{Kind: KindAdult, LibraryGroups: []string{"A"}}
 
 	kindOnly := scoped(viewerGrants, Assignment{Grants: viewerGrants, Kinds: []string{KindMovie}})
 	groupOnly := scoped(viewerGrants, Assignment{Grants: viewerGrants, LibraryGroups: []string{"A"}})
@@ -39,7 +38,6 @@ func TestAuthorizeScopeResolution(t *testing.T) {
 		Assignment{Grants: viewerGrants, Kinds: []string{KindMusic}, LibraryGroups: []string{"A"}},
 		Assignment{Grants: viewerGrants, Kinds: []string{KindMovie}, LibraryGroups: []string{"B"}})
 	unscoped := scoped(viewerGrants, Assignment{Grants: viewerGrants})
-	adult := scoped(viewerGrants, Assignment{Grants: viewerGrants, Adult: true, LibraryGroups: []string{"A"}})
 
 	for _, tc := range []struct {
 		name      string
@@ -50,7 +48,7 @@ func TestAuthorizeScopeResolution(t *testing.T) {
 		{"kind-only in kind", kindOnly, movieB, 200},
 		{"kind-only any group, also ungrouped rows", kindOnly, movieNone, 200},
 		{"kind-only other kind", kindOnly, musicA, 404},
-		{"group-only in group, any non-adult kind", groupOnly, musicA, 200},
+		{"group-only in group, any kind", groupOnly, musicA, 200},
 		{"group-only other group", groupOnly, movieB, 404},
 		{"group-only row in no group", groupOnly, movieNone, 404},
 		{"group-only row in several groups", groupOnly, movieAB, 200},
@@ -59,9 +57,7 @@ func TestAuthorizeScopeResolution(t *testing.T) {
 		{"union: first assignment", union, musicA, 200},
 		{"union: second assignment", union, movieB, 200},
 		{"union: neither", union, movieA, 404},
-		{"adult needs opt-in", unscoped, adultA, 404},
-		{"adult opted in", adult, adultA, 200},
-		{"adult opt-in keeps other kinds", adult, movieA, 200},
+		{"unscoped in any kind and group", unscoped, musicA, 200},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := status(Authorize(tc.principal, "library:read", tc.target)); got != tc.want {
@@ -138,9 +134,6 @@ func TestScopeFilterLibraryGroups(t *testing.T) {
 	if all, _ := ScopeFilter(p, "library:read").LibraryGroups(KindMusic); !all {
 		t.Fatal("music is unrestricted through the kind-only assignment")
 	}
-	if all, groups := ScopeFilter(p, "library:read").LibraryGroups(KindAdult); all || len(groups) != 0 {
-		t.Fatalf("adult scope = %v %v", all, groups)
-	}
 	// Activity is scoped by kind only, so a group-scoped assignment covers
 	// every movie download.
 	if all, _ := ScopeFilter(p, "activity:read").LibraryGroups(KindMovie); !all {
@@ -150,7 +143,7 @@ func TestScopeFilterLibraryGroups(t *testing.T) {
 		t.Fatal("no assignment grants search")
 	}
 	// A principal without assignments (tests, CLI) holds its grants unscoped.
-	if all, _ := ScopeFilter(Principal{UserID: "u", Grants: []string{"*"}}, "library:read").LibraryGroups(KindAdult); !all {
+	if all, _ := ScopeFilter(Principal{UserID: "u", Grants: []string{"*"}}, "library:read").LibraryGroups(KindTV); !all {
 		t.Fatal("legacy principal is unscoped")
 	}
 	if !ScopeFilter(Principal{UserID: "u", Assignments: []Assignment{}}, "library:read").Empty() {
@@ -174,10 +167,9 @@ func TestCanWithin(t *testing.T) {
 	if kindOnly.CanWithin("library:read", everywhere) || kindOnly.CanWithin("library:read", Assignment{Kinds: []string{KindMovie, KindMusic}}) {
 		t.Fatal("kind-scoped grant covered other kinds")
 	}
-	// Adult content needs an adult grant (IAM-066).
-	nonAdult := scoped(viewerGrants, Assignment{Grants: viewerGrants})
-	if !nonAdult.CanWithin("library:read", everywhere) || nonAdult.CanWithin("library:read", Assignment{Adult: true}) {
-		t.Fatal("adult scope not limited by the grant")
+	unscoped := scoped(viewerGrants, Assignment{Grants: viewerGrants})
+	if !unscoped.CanWithin("library:read", everywhere) {
+		t.Fatal("unscoped grant did not cover every kind and group")
 	}
 	// Ownership: an own-only grant covers only own-only scopes.
 	own := scoped(viewerGrants, Assignment{Grants: viewerGrants, Ownership: OwnershipOwn})

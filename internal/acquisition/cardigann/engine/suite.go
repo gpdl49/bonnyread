@@ -31,6 +31,7 @@ import (
 //	         on the site's own host (OPN-142)
 //	blocker  static constructs the recorded extractor cannot run
 //	recorded recorded response fixtures, when a fixture exists
+//	synthetic offline response checks for specific pinned definitions
 //
 // A definition without a recorded fixture is counted as uncovered, not as a
 // failure, so the recorded lane can grow one definition at a time.
@@ -109,6 +110,11 @@ func runSuite(dir, tree string, recorded *recordedSet) (suiteReport, report, err
 	}
 	for _, f := range r.Files {
 		sf := suiteStages(f, data[f.File])
+		if f.File == "1337x.yml" && tree == "5bf55e6be5285eddc48cfbaccc5ff4a5c0da8800" {
+			if kind := check1337x(data[f.File]); kind != "" {
+				sf.Failures = append(sf.Failures, "synthetic:"+kind)
+			}
+		}
 		byName[f.File] = &sf
 	}
 	for _, name := range slices.Sorted(maps.Keys(byName)) {
@@ -229,6 +235,51 @@ func suiteStages(f fileResult, data []byte) suiteFile {
 		sf.Requests += len(requests)
 	}
 	return sf
+}
+
+// check1337x exercises the fetched definition against a project-authored
+// table. URLs are built and parsed locally. No HTTP client is involved.
+func check1337x(data []byte) string {
+	def, err := Parse("1337x.yml", data)
+	if err != nil {
+		return "parse-" + definitionCode(err)
+	}
+	base, _ := url.Parse("https://fixture.invalid")
+	const body = `<table>
+<tr><th>Title</th></tr>
+<tr><td class="coll-1"><a href="/torrent/11/Heron">Heron Film</a></td>
+<td class="coll-2">12</td><td class="coll-3">3</td><td class="coll-4">1 GB</td>
+<td class="coll-5">Pat [Film], "A"\B</td><td class="coll-date">7am Sep. 14th</td></tr>
+<tr><td class="coll-1"><a href="/torrent/12/Crane">Crane Film</a></td>
+<td class="coll-2">8</td><td class="coll-3">2</td><td class="coll-4">2 GB</td>
+<td class="coll-5">Sam</td><td class="coll-date">12:25am</td></tr>
+</table>`
+	for _, test := range []struct {
+		uploader string
+		want     int
+	}{{"", 2}, {`Pat [Film], "A"\B`, 1}, {`"), tr, :contains("`, 0}} {
+		config := def.Config(base, map[string]string{"uploader": test.uploader})
+		requests, err := def.SearchRequests(base, url.Values{"q": {"Heron Film"}}, config, suiteNow)
+		if err != nil {
+			return "request-" + definitionCode(err)
+		}
+		if len(requests) != 4 || !sameHost(requests[0].URL, base) ||
+			requests[0].URL.Path != "/sort-search/Heron+Film/time/desc/1/" {
+			return "request-shape"
+		}
+		releases, err := def.Releases(requests[0], requests[0].URL.String(), []byte(body), suiteNow)
+		if err != nil {
+			return "extract-" + definitionCode(err)
+		}
+		if len(releases) != test.want || test.want > 0 &&
+			(releases[0].Title != "Heron Film" || releases[0].Download != "https://fixture.invalid/torrent/11/Heron" ||
+				releases[0].Attributes["seeders"] != "12" ||
+				!releases[0].PublishedAt.Equal(time.Date(2026, 9, 14, 7, 0, 0, 0, time.UTC))) ||
+			test.want == 2 && !releases[1].PublishedAt.Equal(time.Date(2026, 1, 2, 0, 25, 0, 0, time.UTC)) {
+			return "release-mismatch"
+		}
+	}
+	return ""
 }
 
 func definitionCode(err error) string {

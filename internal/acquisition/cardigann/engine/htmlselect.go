@@ -27,7 +27,7 @@ import (
 //     AngleSharp extension :contains("text") (case-sensitive text content)
 //   - descendant, >, + and ~ combinators and comma-separated groups
 //
-// Namespaces, other pseudo-classes and pseudo-elements, templated selectors
+// Namespaces, other pseudo-classes and pseudo-elements
 // and attribute flags are rejected. Matching charges a shared step budget so
 // that pathological selectors fail with a fixed code.
 
@@ -77,20 +77,26 @@ func compileCSS(selector string) (cssSelector, bool) { return compileSelectorCSS
 // compileSelectorCSS is compileCSS for an HTML or an XML document. XML element
 // and attribute names are case-sensitive.
 func compileSelectorCSS(selector string, xml bool) (cssSelector, bool) {
-	if len(selector) > maxSelectorBytes || !utf8.ValidString(selector) || strings.ContainsAny(selector, "{}") {
+	return parseCSS(selector, xml, nil)
+}
+
+func parseCSS(selector string, xml bool, bindings selectorBindings) (cssSelector, bool) {
+	if len(selector) > maxSelectorBytes || !utf8.ValidString(selector) || strings.ContainsAny(selector, "{}") ||
+		strings.Count(selector, "\x00") != len(bindings) {
 		return nil, false
 	}
-	p := &cssParser{s: selector, xml: xml}
+	p := &cssParser{s: selector, xml: xml, bindings: bindings}
 	result, ok := p.list(false)
-	return result, ok && p.eof()
+	return result, ok && p.eof() && len(p.bindings) == 0
 }
 
 type cssParser struct {
-	s      string
-	i      int
-	depth  int  // open :not and :has arguments
-	hasArg int  // open :has arguments
-	xml    bool // keep the case of names
+	bindings selectorBindings
+	s        string
+	i        int
+	depth    int  // open :not and :has arguments
+	hasArg   int  // open :has arguments
+	xml      bool // keep the case of names
 }
 
 func (p *cssParser) foldName(name string) string {
@@ -191,12 +197,12 @@ func (p *cssParser) compound() (cssCompound, bool) {
 			if c.id != "" {
 				return c, false
 			}
-			if c.id = p.ident(); c.id == "" {
+			if c.id = p.identifier(true); c.id == "" {
 				return c, false
 			}
 		case '.':
 			p.i++
-			name := p.ident()
+			name := p.identifier(true)
 			if name == "" {
 				return c, false
 			}
@@ -223,7 +229,9 @@ func (p *cssParser) compound() (cssCompound, bool) {
 
 // ident reads a CSS identifier and decodes its escapes. It returns "" and
 // consumes nothing when no valid identifier starts here.
-func (p *cssParser) ident() string {
+func (p *cssParser) ident() string { return p.identifier(false) }
+
+func (p *cssParser) identifier(allowBinding bool) string {
 	start := p.i
 	raw := p.s[start:]
 	if raw != "" && ('0' <= raw[0] && raw[0] <= '9' || strings.HasPrefix(raw, "--") ||
@@ -235,6 +243,11 @@ func (p *cssParser) ident() string {
 		b := p.s[p.i]
 		if b == '-' || b == '_' || b >= 0x80 || ('0' <= b && b <= '9') || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z') {
 			name.WriteByte(b)
+			p.i++
+			continue
+		}
+		if allowBinding && b == selectorMarker {
+			name.WriteString(p.bindings.next())
 			p.i++
 			continue
 		}
@@ -264,7 +277,7 @@ func (p *cssParser) escape() (rune, bool) {
 		end++
 	}
 	if end == p.i {
-		if p.eof() || strings.IndexByte("\r\n\f", p.peek()) >= 0 {
+		if p.eof() || p.peek() == selectorMarker || strings.IndexByte("\r\n\f", p.peek()) >= 0 {
 			return 0, false
 		}
 		r, size := utf8.DecodeRuneInString(p.s[p.i:])
@@ -317,13 +330,16 @@ func (p *cssParser) attr() (cssAttr, bool) {
 func (p *cssParser) value() (string, bool) {
 	q := p.peek()
 	if q != '"' && q != '\'' {
-		v := p.ident()
+		v := p.identifier(true)
 		return v, v != ""
 	}
 	p.i++
 	var v strings.Builder
 	for !p.eof() {
 		switch b := p.peek(); b {
+		case selectorMarker:
+			v.WriteString(p.bindings.next())
+			p.i++
 		case q:
 			p.i++
 			return v.String(), true

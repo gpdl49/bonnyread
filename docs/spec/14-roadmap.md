@@ -72,7 +72,7 @@ _Source: open-issues A17; design/metadata-and-subtitles.md §6.1 item 7; D11; D1
 | E1.2 | The Cardigann golden suite renders every template in every active **public** v11 definition against recorded fixtures without error, or the catalogue shows the definition as unsupported (D38); failures are listed per definition (open-issues A19) |
 | E1.3 | Every Dictionarry custom-format pattern compiles after normalisation, and Dictionarry CF tests pass or are listed as reported upstream disagreements |
 | E1.4 | _Exit claim moved to P2 (D36); the tests stay in CI._ Platform conformance tests (job claim, dedupe, leases, schedules, rate limiter) pass on SQLite and on PostgreSQL 15 with at least two nodes |
-| E1.5 | _Moved to P2 (D36)._ A rolling upgrade across one schema migration runs with N-1 compatibility; oasdiff reports no breaking API change against the previous P1 release |
+| E1.5 | _Moved to P2 (D36)._ A rolling upgrade across one schema migration runs with N-1 compatibility; oasdiff reports no breaking API change against the previous stable release, starting with the first one (D42) |
 | E1.6 | _Not required for P1 (D35)._ `db copy` from a populated SQLite install to PostgreSQL passes its CI test |
 | E1.7 | Security invariants have tests: no unauthenticated mode, query-string credentials rejected, first Owner created only through the bootstrap paths (local-endpoint pairing, setup URL, bootstrap owner; IAM-002), one authoriser for every entry point |
 | E1.8 | _Not required for P1 (D35)._ The desktop first run (install service, pair over local socket, create Owner) works on Windows, macOS and Linux |

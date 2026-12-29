@@ -2,7 +2,8 @@
 set -eu
 
 cd "$(dirname -- "$0")/.."
-baseline=$(./scripts/p1-release-tag)
+stable_tag=$(./scripts/p1-release-tag)
+baseline=$stable_tag
 if [ -z "$baseline" ]; then
     baseline=$(git merge-base HEAD "${1:-origin/main}")
 fi
@@ -10,5 +11,15 @@ printf 'Comparing OpenAPI against %s\n' "$baseline"
 spec=$(mktemp)
 trap 'rm -f -- "$spec"' EXIT
 git show "$baseline:api/openapi.yaml" > "$spec"
-mise exec -- oasdiff breaking --fail-on WARN --flatten-allof \
-    --severity-levels api/oasdiff-severity.txt "$spec" api/openapi.yaml
+set -- --flatten-allof --severity-levels api/oasdiff-severity.txt "$spec" api/openapi.yaml
+if [ -n "$stable_tag" ]; then
+    mise exec -- oasdiff breaking --fail-on WARN "$@"
+else
+    # D42 starts enforcement at the first stable release. Without --fail-on,
+    # findings are reported and any nonzero status still fails the check.
+    report=$(mise exec -- oasdiff breaking --format text --lang en "$@")
+    printf '%s\n' "$report"
+    if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$report" != "No changes detected" ]; then
+        printf '%s\n' '::warning title=Pre-release API changes::Breaking OpenAPI changes found against the merge base. See the compatibility report above.'
+    fi
+fi
