@@ -125,25 +125,63 @@ func TestBuildLdflagsInjectsKeys(t *testing.T) {
 		t.Fatal("build-ldflags must reject unsafe characters without echoing the value")
 	}
 
-	binary := filepath.Join(t.TempDir(), "probe")
-	build := exec.Command("go", "build", "-ldflags", flags("BONNYREAD_TVDB_API_KEY=synthetic-tvdb-key"), "-o", binary, "./internal/projectkeys/testdata/probe")
-	build.Dir = root
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("probe build failed: %v\n%s", err, output)
+	for _, tc := range []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{name: "normal", want: "tvdb=false\ntmdb=false\n"},
+		{
+			name: "release",
+			env:  []string{"BONNYREAD_REQUIRE_PROJECT_KEYS=1", "BONNYREAD_TVDB_API_KEY=synthetic-tvdb-key", "BONNYREAD_TMDB_API_KEY=synthetic-tmdb-key"},
+			want: "tvdb=true\ntmdb=true\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			binary := filepath.Join(t.TempDir(), "probe")
+			build := exec.Command("go", "build", "-ldflags", flags(tc.env...), "-o", binary, "./internal/projectkeys/testdata/probe")
+			build.Dir = root
+			build.Env = withoutKeys(os.Environ())
+			if output, err := build.CombinedOutput(); err != nil {
+				t.Fatalf("probe build failed: %v\n%s", err, output)
+			}
+			output, err := exec.Command(binary).Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(output); got != tc.want {
+				t.Fatalf("probe reported %q", got)
+			}
+		})
 	}
-	output, err := exec.Command(binary).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := string(output); got != "tvdb=true\ntmdb=false\n" {
-		t.Fatalf("probe reported %q", got)
+}
+
+func TestBuildLdflagsRequiresBothReleaseKeys(t *testing.T) {
+	for _, tc := range []struct {
+		missing string
+		present string
+	}{
+		{missing: "BONNYREAD_TVDB_API_KEY", present: "BONNYREAD_TMDB_API_KEY"},
+		{missing: "BONNYREAD_TMDB_API_KEY", present: "BONNYREAD_TVDB_API_KEY"},
+	} {
+		t.Run(tc.missing, func(t *testing.T) {
+			command := exec.Command("sh", "../../scripts/build-ldflags")
+			command.Env = append(withoutKeys(os.Environ()), "BONNYREAD_REQUIRE_PROJECT_KEYS=1", tc.present+"=synthetic-key", tc.missing+"=")
+			output, err := command.CombinedOutput()
+			want := "build-ldflags: " + tc.missing + " is required for a release build\n"
+			if err == nil || string(output) != want {
+				t.Fatal("expected a release build to fail and name only the missing variable")
+			}
+		})
 	}
 }
 
 func withoutKeys(env []string) []string {
 	kept := env[:0:0]
 	for _, entry := range env {
-		if !strings.HasPrefix(entry, "BONNYREAD_TVDB_API_KEY=") && !strings.HasPrefix(entry, "BONNYREAD_TMDB_API_KEY=") {
+		if !strings.HasPrefix(entry, "BONNYREAD_TVDB_API_KEY=") &&
+			!strings.HasPrefix(entry, "BONNYREAD_TMDB_API_KEY=") &&
+			!strings.HasPrefix(entry, "BONNYREAD_REQUIRE_PROJECT_KEYS=") {
 			kept = append(kept, entry)
 		}
 	}
