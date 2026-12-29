@@ -61,7 +61,7 @@ RSS and IRC are evaluated for movies only. Automatic TV grabs accept Newznab res
 
 **Outcome: Agreed.** TV quality upgrades are P1 work and block the P1 exit.
 
-- **Evidence:** *Code*: `checkTVSlotAcquirable` in `internal/store/tv_acquisition.go`. [OPN-217](../spec/15-open-items.md).
+- **Evidence:** *Code*: `checkTVSlotAcquirable` in `internal/platform/store/tv_acquisition.go`. [OPN-217](../spec/15-open-items.md).
 
 ### A3. Season packs skip several safeguards
 
@@ -197,7 +197,7 @@ Both answers are *Inferred*, and both become acceptance tests.
 
 **NZBFast:** you marked a single instance as unacceptable in a highly available setup. P2 must therefore support several NZBFast instances and choose between them. This amends D21, which accepted one instance as a single point of failure. NZBFast remains the only Usenet client, as you agreed. A download running on a failed instance still has to wait or be fetched again, and P2's design has to say which.
 
-- **Evidence:** *Code*: `internal/store/store.go`. [`internal/store/CONFORMANCE.md`](../../internal/store/CONFORMANCE.md).
+- **Evidence:** *Code*: `internal/platform/store/store.go`. [`internal/platform/store/CONFORMANCE.md`](../../internal/platform/store/CONFORMANCE.md).
 
 ## Part C. Planning
 
@@ -278,7 +278,7 @@ Safeguards:
 
 **Outcome: Agreed.** You were unsure that lost replies are rare, and it has not been measured. P1 therefore adds an alert for downloads that stay unresolved (DLD-046), and the live trial counts them.
 
-- **Evidence:** *Code*: `ClaimTVAddIntent` in `internal/store/tv_acquisition.go`.
+- **Evidence:** *Code*: `ClaimTVAddIntent` in `internal/platform/store/tv_acquisition.go`.
 
 ### D-3. SQLite
 
