@@ -1,19 +1,20 @@
-package releaseparser
+package contracttest
 
 import (
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"os"
 	"testing"
 )
 
 // The runtime TV parser must conform on every committed synthetic TV case.
 func TestSyntheticTVCorpus(t *testing.T) {
-	provenance := loadFixture(t, "provenance.json", func(file *os.File) (Provenance, error) {
-		return LoadProvenance(file)
+	provenance := loadFixture(t, "provenance.json", func(file *os.File) (releaseparser.Provenance, error) {
+		return releaseparser.LoadProvenance(file)
 	})
-	corpus := loadFixture(t, "tv.json", func(file *os.File) (Corpus, error) {
-		return LoadCorpus(file, provenance)
+	corpus := loadFixture(t, "tv.json", func(file *os.File) (releaseparser.Corpus, error) {
+		return releaseparser.LoadCorpus(file, provenance)
 	})
-	report := Evaluate(corpus, TVFacts)
+	report := releaseparser.Evaluate(corpus, projection.TVFacts)
 	if !report.Conforms() {
 		for _, finding := range report.Findings {
 			t.Errorf("%s %s: %s, want %s, got %s (%s)",
@@ -23,7 +24,7 @@ func TestSyntheticTVCorpus(t *testing.T) {
 }
 
 func TestTVFactsWithoutNumbering(t *testing.T) {
-	facts, err := TVFacts("Harbor Signal 1080p WEB-DL x264-QUAY", Hints{})
+	facts, err := projection.TVFacts("Harbor Signal 1080p WEB-DL x264-QUAY", releaseparser.Hints{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestTVFactsWithoutNumbering(t *testing.T) {
 // release was read from, here the directory joined with a hashed file name.
 func TestTVFactsPathEntry(t *testing.T) {
 	const path = `D:\drop\Harbor.Signal.S02E05.720p.HDTV.x264-QUAY\4f1c9a7e2b6d8053a1e7c4b9f02d6e8a1b3c5d7e.mkv`
-	facts, err := TVFacts(path, Hints{SearchKind: "tv", Entry: EntryPath})
+	facts, err := projection.TVFacts(path, releaseparser.Hints{SearchKind: "tv", Entry: releaseparser.EntryPath})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestTVFactsPathEntry(t *testing.T) {
 		}
 	}
 	// Without the hint the path is a release title.
-	title, err := TVFacts(path, Hints{SearchKind: "tv"})
+	title, err := projection.TVFacts(path, releaseparser.Hints{SearchKind: "tv"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func TestTVFactsPathEntry(t *testing.T) {
 
 // Sonarr reads quality and group from a reversed name after turning it around.
 func TestTVFactsReversedNameAttributes(t *testing.T) {
-	facts, err := TVFacts("YAUQ-462x.LD-BEW.p0801.30E20S.langiS.robraH.mkv", Hints{})
+	facts, err := projection.TVFacts("YAUQ-462x.LD-BEW.p0801.30E20S.langiS.robraH.mkv", releaseparser.Hints{})
 	if err != nil {
 		t.Fatal(err)
 	}

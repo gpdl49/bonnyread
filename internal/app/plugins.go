@@ -56,7 +56,7 @@ func (app *App) setupPlugins(config Config) error {
 		registry: reg,
 		manager: &manager.Manager{
 			Host: host, Registry: reg, MaxMemoryMiB: config.PluginMaxMemoryMiB,
-			Services: manager.Services{Cache: plugins.NewNodeCache(0), Outbound: app.pluginOutbound},
+			Services: manager.Services{Cache: plugins.NewNodeCache(0), Outbound: app.pluginOutbound, ParseRelease: app.pluginParseRelease},
 			// Plug-in rate keys are named plugin:<owner>:<id> and used only
 			// here, so this limiter's in-memory state is not shared.
 			RateLimiter: ratelimit.New(app.store.State.DB),
@@ -134,5 +134,25 @@ func (app *App) closePlugins() {
 		app.stopPlugins()
 		p.manager.Close()
 		_ = p.host.Close(context.Background())
+	}
+}
+
+// pluginParseRelease implements the parse_release wire selection.
+func (app *App) pluginParseRelease(kind, title string) (any, error) {
+	switch kind {
+	case "tv", "":
+		release, err := app.releaseParser.ParseTV(title)
+		if err != nil {
+			return nil, err
+		}
+		return release, nil
+	case "movie":
+		release, err := app.releaseParser.ParseMovie(title)
+		if err != nil {
+			return nil, err
+		}
+		return release, nil
+	default:
+		return nil, errors.New("kind must be tv or movie")
 	}
 }

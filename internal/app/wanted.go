@@ -47,7 +47,7 @@ func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 				return wanted.Cutoff{}, err
 			}
 			if profile != nil {
-				if c, err = compileProfileForDomain(ctx, client, profile, row.MediaKind); err != nil {
+				if c, err = compileProfileForDomain(ctx, app.releaseParser, client, profile, row.MediaKind); err != nil {
 					return wanted.Cutoff{}, err
 				}
 			}
@@ -63,7 +63,7 @@ func newCutoffFunc(client *ent.Client) wanted.CutoffFunc {
 		}
 		var out wanted.Cutoff
 		for _, f := range files {
-			holder, err := fileHolder(ctx, client, f, row.MediaKind)
+			holder, err := fileHolder(ctx, app.releaseParser, client, f, row.MediaKind)
 			if err != nil {
 				return wanted.Cutoff{}, err
 			}

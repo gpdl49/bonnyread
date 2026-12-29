@@ -1,8 +1,10 @@
 package store
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcdentity"
 )
@@ -13,6 +15,13 @@ func TestPcdCustomFormatTestProblems(t *testing.T) {
 	eachTVAcquisitionEngine(t, func(t *testing.T, config DatabaseConfig) {
 		ctx := t.Context()
 		s := openConformanceStoreConfig(t, ctx, t.TempDir(), nil, config)
+		s.PcdFormatFacts = func(_ string, title string) (cond.Facts, error) {
+			resolution := "1080p"
+			if strings.Contains(title, ".2160p.") {
+				resolution = "2160p"
+			}
+			return cond.Facts{Title: title, Resolution: cond.Is(resolution)}, nil
+		}
 		db, err := s.LinkPcdDatabase(ctx, PcdLinkSpec{Name: "Synthetic", ShortName: "syn", RepoURL: "https://example.test/db"})
 		pcdCheck(t, err)
 		regex := refDoc(t, merge.AggregateRegex, "Remux", map[string]string{"pattern": `"\\bremux\\b"`})

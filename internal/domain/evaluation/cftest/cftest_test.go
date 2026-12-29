@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // All titles are invented for Bonnyread.
@@ -19,7 +20,7 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	yes, no := true, false
-	results, err := Run(context.Background(), set, "movie", []Case{
+	results, err := Run(context.Background(), testFacts, set, "movie", []Case{
 		{Title: "Lantern.Harbor.2024.1080p.BluRay.REMUX.AVC-GRP", ShouldMatch: &yes},
 		{Title: "Lantern.Harbor.2024.720p.BluRay.REMUX.AVC-GRP", ShouldMatch: &yes},
 		{Title: "Lantern.Harbor.2024.1080p.BluRay.x264-GRP"},
@@ -44,36 +45,40 @@ func TestRun(t *testing.T) {
 	// A title carries no size, so a size condition is unknown and the
 	// format does not match.
 	sized, _ := cond.Compile([]cond.Condition{{Name: "small", Type: cond.Size, Max: ptr(1e9)}}, nil)
-	unknown, _ := Run(context.Background(), sized, "movie", []Case{{Title: "Lantern.Harbor.2024.1080p.BluRay.x264-GRP", ShouldMatch: &yes}})
+	unknown, _ := Run(context.Background(), testFacts, sized, "movie", []Case{{Title: "Lantern.Harbor.2024.1080p.BluRay.x264-GRP", ShouldMatch: &yes}})
 	if unknown[0].Outcome != cond.Unknown || *unknown[0].Passed || unknown[0].Groups[0].Checks[0].Reason != cond.ReasonFactUnknown {
 		t.Fatalf("unknown = %+v", unknown[0])
 	}
 
-	tv, err := Run(context.Background(), set, "tv", []Case{{Title: "Night.Ferry.S01E02.1080p.BluRay.REMUX-GRP", ShouldMatch: &no}})
+	tv, err := Run(context.Background(), testFacts, set, "tv", []Case{{Title: "Night.Ferry.S01E02.1080p.BluRay.REMUX-GRP", ShouldMatch: &no}})
 	if err != nil || !tv[0].Matched() || *tv[0].Passed {
 		t.Fatalf("tv = %+v %v", tv, err)
 	}
-	if _, err := Run(context.Background(), set, "music", nil); !errors.Is(err, ErrDomain) {
+	if _, err := Run(context.Background(), testFacts, set, "music", nil); !errors.Is(err, ErrDomain) {
 		t.Fatalf("music err = %v", err)
 	}
 }
 
 func TestTVFacts(t *testing.T) {
-	f, err := Facts("tv", "Night.Ferry.S01E02E03.2160p.WEB-DL.DV.HDR10-GRP")
+	f, err := testFacts("tv", "Night.Ferry.S01E02E03.2160p.WEB-DL.DV.HDR10-GRP")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.ReleaseType.Value != "multi_episode" || f.Season.Value != 1 || f.Resolution.Value != "2160p" || f.ParsedTitle.Value != "Night Ferry" {
 		t.Fatalf("facts = %+v", f)
 	}
-	pack, _ := Facts("tv", "Night.Ferry.S01.1080p.WEB-DL-GRP")
+	pack, _ := testFacts("tv", "Night.Ferry.S01.1080p.WEB-DL-GRP")
 	if pack.ReleaseType.Value != "season_pack" || pack.Episode.Known {
 		t.Fatalf("pack = %+v", pack)
 	}
-	plain, err := Facts("tv", "Night Ferry 1080p WEB-DL")
+	plain, err := testFacts("tv", "Night Ferry 1080p WEB-DL")
 	if err != nil || plain.ReleaseType.Known || plain.Resolution.Value != "1080p" {
 		t.Fatalf("unnumbered = %+v %v", plain, err)
 	}
 }
 
 func ptr(v float64) *float64 { return &v }
+
+func testFacts(domain, title string) (cond.Facts, error) {
+	return Facts(arr.Engine{}, domain, title)
+}

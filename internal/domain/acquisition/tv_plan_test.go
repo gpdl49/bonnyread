@@ -2,6 +2,7 @@ package acquisition
 
 import (
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -9,8 +10,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
 func TestTVEpisodeQueries(t *testing.T) {
@@ -133,7 +132,7 @@ func TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB(t *testing.T) {
 		if strings.Contains(release.Download, key) {
 			t.Fatal("indexer key leaked into the release download URL")
 		}
-		if !tv.MatchesSingleEpisode(release.Title, target.Title, target.Season, target.Episode) {
+		if !(arr.Engine{}).MatchTVSingleEpisode(release.Title, target.Title, target.Season, target.Episode) {
 			continue
 		}
 		data, err := client.FetchNZB(t.Context(), release.Download)

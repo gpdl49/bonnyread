@@ -256,6 +256,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
@@ -279,6 +280,12 @@ jobs:
             echo 'Parser floor or attribute agreement check failed; rerun locally with a private export (see testdata/release-parser/attribute-agreement.md).'
           fi
           exit "$status"
+      - name: Measure direct and injected Arr RSS page parsing
+        shell: sh
+        run: |
+          set -eu
+          baseline=588347488c26c2a1f1590537b0d5810b3b2d38cf
+          ./scripts/check-parser-benchmark "$baseline"
   expand-only:
     runs-on: ubuntu-latest
     timeout-minutes: 10

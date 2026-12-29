@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/contracttest"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
@@ -38,7 +40,7 @@ func loadCorpus(tb testing.TB) releaseparser.Corpus {
 
 func TestSyntheticMovieCorpus(t *testing.T) {
 	corpus := loadCorpus(t)
-	report := releaseparser.Evaluate(corpus, releaseparser.MovieFacts)
+	report := releaseparser.Evaluate(corpus, (contracttest.Projection{Engine: arr.Engine{}}).MovieFacts)
 	if !report.Conforms() {
 		for _, finding := range report.Findings {
 			t.Errorf("%s %s: %s, want %s, got %s (%s)",

@@ -22,7 +22,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchledger"
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
 // Recurrence guard of DLD-093 (OPN-012 defaults): three failed downloads of
@@ -91,7 +90,7 @@ func FromEnt(r *ent.BacklogRule) Rule {
 // pairs with one of the rule's reasons, no non-terminal download targeting
 // them, past the post-release grace, not under the recurrence guard, and
 // matching the filter. The same function backs the rule preview.
-func Candidates(ctx context.Context, client *ent.Client, q *wanted.Queries, rule Rule, now time.Time) (Set, error) {
+func Candidates(ctx context.Context, engine releaseparser.Engine, client *ent.Client, q *wanted.Queries, rule Rule, now time.Time) (Set, error) {
 	var set Set
 	ex := &set.Excluded
 	busy, err := inFlight(ctx, client)
@@ -143,7 +142,7 @@ func Candidates(ctx context.Context, client *ent.Client, q *wanted.Queries, rule
 				c.LastSearchedAt = &at
 			}
 			if rule.Filter != nil {
-				values, err := valuesOf(ctx, client, c, Needs(rule.Filter))
+				values, err := valuesOf(ctx, engine, client, c, Needs(rule.Filter))
 				if err != nil {
 					return set, err
 				}
@@ -274,7 +273,7 @@ func ledgersOf(ctx context.Context, client *ent.Client, rows []wanted.Row) (map[
 
 // valuesOf reads a candidate's filter field values, loading files and the
 // series row only when the filter needs them.
-func valuesOf(ctx context.Context, client *ent.Client, c Candidate, needs map[string]bool) (Values, error) {
+func valuesOf(ctx context.Context, engine releaseparser.Engine, client *ent.Client, c Candidate, needs map[string]bool) (Values, error) {
 	v := Values{
 		Strings: map[string]string{"media_kind": c.MediaKind, "slot": c.SlotDefinitionID, "item_kind": c.ItemKind,
 			"title": c.ItemTitle, "coverage": c.Coverage},
@@ -328,10 +327,10 @@ func valuesOf(ctx context.Context, client *ent.Client, c Candidate, needs map[st
 					name := strings.TrimSuffix(path.Base(f.Path), path.Ext(f.Path))
 					var group string
 					if c.MediaKind == "tv" {
-						if parsed, err := releaseparser.ParseTVRelease(name); err == nil {
+						if parsed, err := engine.ParseTVRelease(name); err == nil {
 							group = parsed.Attributes.Group
 						}
-					} else if parsed, err := movie.Parse(name); err == nil {
+					} else if parsed, err := engine.ParseMovie(name); err == nil {
 						group = parsed.Attributes.Group
 					}
 					if group != "" {

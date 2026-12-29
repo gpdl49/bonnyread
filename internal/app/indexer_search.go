@@ -106,7 +106,7 @@ func (work attempt) searchManaged(ctx context.Context, movie *store.Movie, rows 
 	if work.job.Args.Automatic {
 		mode = evaluate.Automatic
 	}
-	eval, err := loadMovieEvaluation(ctx, work.app.store.Catalog, movie, mode)
+	eval, err := loadMovieEvaluation(ctx, work.app.releaseParser, work.app.store.Catalog, movie, mode)
 	if err != nil {
 		return err
 	}

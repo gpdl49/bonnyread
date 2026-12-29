@@ -1,9 +1,9 @@
-package releaseparser
+package contracttest
 
 import (
 	"errors"
 
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 // TVFacts projects the runtime TV parser's typed observations onto the
@@ -11,31 +11,31 @@ import (
 // observations. Attributes come from the shared runtime attribute parser.
 // With the path entry hint the title is a file path, parsed by tv.ParsePath,
 // and attributes are read from the name the release was parsed from.
-func TVFacts(title string, hints Hints) (Facts, error) {
-	var parsed tv.Release
+func (p Projection) TVFacts(title string, hints releaseparser.Hints) (releaseparser.Facts, error) {
+	var parsed releaseparser.TVRelease
 	var err error
-	if hints.Entry == EntryPath {
-		var found tv.PathRelease
-		found, err = tv.ParsePath(title)
-		parsed, title = found.Release, found.Name
+	if hints.Entry == releaseparser.EntryPath {
+		var found releaseparser.TVPathRelease
+		found, err = p.Engine.ParseTVPath(title)
+		parsed, title = found.TVRelease, found.Name
 	} else {
-		parsed, err = tv.Parse(title)
+		parsed, err = p.Engine.ParseTV(title)
 	}
 	if parsed.Name != "" {
 		title = parsed.Name // a reversed name, turned around
 	}
-	facts := Facts{Structure: Axes{}, Attributes: Axes{}}
-	rejected := errors.Is(err, tv.ErrNotParsed)
+	facts := releaseparser.Facts{Structure: releaseparser.Axes{}, Attributes: releaseparser.Axes{}}
+	rejected := errors.Is(err, releaseparser.ErrNotParsed)
 	if rejected {
 		// No TV numbering is a rejection, as Sonarr's ParseTitle returns null,
 		// and an observation of absence on every other axis.
-		parsed, err = tv.Release{}, nil
+		parsed, err = releaseparser.TVRelease{}, nil
 	}
 	if err != nil {
-		return Facts{}, err
+		return releaseparser.Facts{}, err
 	}
 	{
-		facts.Structure = Axes{
+		facts.Structure = releaseparser.Axes{
 			"title":            nullable(parsed.Title),
 			"year":             nullable(parsed.Year),
 			"seasons":          observe(nonNil(parsed.Seasons)),
@@ -52,13 +52,13 @@ func TVFacts(title string, hints Hints) (Facts, error) {
 		}
 	}
 
-	release, err := tvRelease(title, parsed)
+	release, err := releaseparser.TVFactsFromStructure(p.Engine, title, parsed)
 	if err != nil {
-		return Facts{}, err
+		return releaseparser.Facts{}, err
 	}
 	attributes := release.Attributes
 
-	facts.Attributes = Axes{
+	facts.Attributes = releaseparser.Axes{
 		"source":         nullable(attributes.Source),
 		"resolution":     nullable(attributes.Resolution),
 		"language":       observe(attributes.Languages),

@@ -6,6 +6,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func holder(id, q string) Incumbent {
@@ -235,7 +236,7 @@ func TestEvaluateMultiEpisodeIncumbents(t *testing.T) {
 func TestEvaluateSeasonSizeAndFacts(t *testing.T) {
 	p := hdProfile()
 	p.Scores = map[string]int{"Pack": 25}
-	c, problems, err := Compile(p, []customformat.Format{{Name: "Pack", Conditions: []cond.Condition{
+	c, problems, err := Compile(arr.Engine{}, p, []customformat.Format{{Name: "Pack", Conditions: []cond.Condition{
 		{Name: "type", Type: cond.ReleaseType, Values: []string{"season_pack"}, Required: true},
 	}}}, nil)
 	if err != nil || len(problems) > 0 {

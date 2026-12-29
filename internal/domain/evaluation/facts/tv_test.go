@@ -4,10 +4,11 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func TestTVFactsUseSonarrQualityAndGroup(t *testing.T) {
-	f, err := TV("Harbor.Beacon.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", cond.Facts{}, Item{})
+	f, err := TV(arr.Engine{}, "Harbor.Beacon.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", cond.Facts{}, Item{})
 	if err != nil {
 		t.Fatal(err)
 	}

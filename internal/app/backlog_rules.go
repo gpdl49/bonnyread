@@ -257,7 +257,7 @@ func (app *App) PreviewBacklogRule(ctx context.Context, in gen.BacklogRuleInput,
 	if spec.slot != nil {
 		rule.SlotDefinitionID = *spec.slot
 	}
-	set, err := backlog.Candidates(ctx, client, app.wantedQueries(client), rule, now)
+	set, err := backlog.Candidates(ctx, app.releaseParser, client, app.wantedQueries(client), rule, now)
 	if err != nil {
 		return gen.BacklogPreview{}, err
 	}

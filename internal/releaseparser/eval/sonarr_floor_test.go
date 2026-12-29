@@ -9,11 +9,17 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/contracttest"
 )
 
 // TestSonarrRuntimeFloor scores the runtime TV parser against the pinned
 // Sonarr ParserTests export. It logs only counts and case IDs (D24).
 func TestSonarrRuntimeFloor(t *testing.T) {
+	checkSonarrRuntimeFloor(t, runtimeProjection)
+}
+
+func checkSonarrRuntimeFloor(t *testing.T, projection contracttest.Projection) {
+	t.Helper()
 	export := os.Getenv("BONNYREAD_SONARR_EXPORT")
 	if export == "" {
 		export = os.Getenv("BONNYREAD_RADARR_EXPORT") // One export directory holds both corpora.
@@ -56,12 +62,12 @@ func TestSonarrRuntimeFloor(t *testing.T) {
 	}
 	checkReviewedExceptions(t, export, "sonarr", floor.CorpusSHA256)
 
-	report := releaseparser.Evaluate(corpus, releaseparser.TVFacts)
+	report := releaseparser.Evaluate(corpus, projection.TVFacts)
 	counts := map[string]releaseparser.Counts{"structure": report.Structure, "combined": report.Combined}
 	for axis, count := range report.Attributes {
 		counts["attributes."+axis] = count
 	}
-	counts[impliedAccepted] = scoreImpliedAcceptance(corpus, releaseparser.TVFacts, &report)
+	counts[impliedAccepted] = scoreImpliedAcceptance(corpus, projection.TVFacts, &report)
 	for _, field := range slices.Sorted(maps.Keys(counts)) {
 		got := counts[field]
 		want, ok := floor.Counts[field]

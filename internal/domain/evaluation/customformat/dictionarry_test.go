@@ -26,7 +26,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // PCD (v2) loading: replay the schema and database operations into an
@@ -507,18 +508,18 @@ func releaseFacts(t *testing.T, release pcdRelease, original string) (cond.Facts
 	kind := "movie"
 	hasMovieTitle := false
 	if release.Kind == "movie" {
-		var parsed movie.Release
-		parsed, err = movie.Parse(release.Title)
+		var parsed releaseparser.MovieRelease
+		parsed, err = arr.Engine{}.ParseMovie(release.Title)
 		f = facts.FromMovie(release.Title, parsed, base, item)
 		hasMovieTitle = !parsed.Rejected && parsed.Title != ""
 	} else {
 		kind = "tv"
-		f, err = facts.TV(release.Title, base, item)
+		f, err = facts.TV(arr.Engine{}, release.Title, base, item)
 		// Exercise the real incumbent entry point on every sample, including
 		// titles whose numbering a search target would reject. Use its
 		// attributes for the oracle comparison after supplying the declared
 		// language and flag facts of this release.
-		incumbent := evaluate.NewIncumbent("tv", evaluate.InFlight, strconv.Itoa(release.ID), release.Title, time.Time{}, item)
+		incumbent := evaluate.NewIncumbent(arr.Engine{}, "tv", evaluate.InFlight, strconv.Itoa(release.ID), release.Title, time.Time{}, item)
 		current := incumbent.Facts
 		current.IndexerFlags = base.IndexerFlags
 		if len(languages) > 0 {

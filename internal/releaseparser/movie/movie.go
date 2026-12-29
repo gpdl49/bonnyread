@@ -2,7 +2,7 @@
 package movie
 
 import (
-	"errors"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,51 +16,12 @@ import (
 // rejected as a whole, so truncation cannot turn a malformed release into a match.
 const MaxTitleBytes = 4096
 
-var ErrInvalidTitle = errors.New("release title exceeds the size limit or is invalid UTF-8")
-var ErrMatchTimeout = errors.New("movie release pattern match timed out")
+var ErrInvalidTitle = releaseparser.ErrInvalidMovieTitle
+var ErrMatchTimeout = releaseparser.ErrMovieMatchTimeout
 
-// Release contains the structure and metadata found in a movie release name.
-// Zero years, IDs, and resolution and empty strings indicate absent values.
-type Release struct {
-	Title           string
-	AlternateTitles []string
-	Year            int
-	SecondaryYear   int
-	Editions        []string
-	IMDbID          string
-	TMDbID          int
-	Attributes      Attributes
-	// Rejected reports that Radarr's ParseMovieTitle would return no result:
-	// the title fails its pre-parse validation (password yEnc posts, no
-	// letter or digit, hashed names) or none of its title rules match. The
-	// yearless fallbacks below still fill the other fields of a rejected
-	// release, so attribute observations stay available.
-	Rejected bool
-}
-
-type Attributes struct {
-	Source             string
-	Resolution         int
-	ResolutionInferred bool
-	Modifier           string
-	Codec              string
-	HDR                []string
-	Languages          []string
-	Multi              bool
-	Group              string
-	Revision           Revision
-	Hash               string
-	HardcodedSubs      []string
-	Obfuscated         bool
-	Extra              bool // Sample or trailer.
-	Episodic           bool // Episode, season or daily date markers.
-}
-
-type Revision struct {
-	Real     int  `json:"real"`
-	Version  int  `json:"version"`
-	IsRepack bool `json:"is_repack"`
-}
+type Release = releaseparser.MovieRelease
+type Attributes = releaseparser.MovieAttributes
+type Revision = releaseparser.Revision
 
 // Radarr reads underscores as spaces, so they never form title acronyms.
 var releaseSeparators = strings.NewReplacer("_", " ", "【", "[", "】", "]")

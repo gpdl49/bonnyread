@@ -22,9 +22,11 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 type tvSeasonEvaluation struct {
+	engine       releaseparser.Engine
 	rootID       string
 	tvdbID       int64
 	compiled     *evaluate.Compiled
@@ -38,7 +40,7 @@ type tvSeasonEvaluation struct {
 	placement    *ent.TitleSlot
 }
 
-func loadTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time) (*tvSeasonEvaluation, error) {
+func loadTVSeasonEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time) (*tvSeasonEvaluation, error) {
 	// Finish the catalog snapshot before contacting any indexer. All candidates
 	// in the batch must see the same episode numbering and incumbents.
 	tx, err := catalog.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelSerializable})
@@ -46,14 +48,14 @@ func loadTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 		return nil, err
 	}
 	defer tx.Rollback()
-	snapshot, err := readTVSeasonEvaluation(ctx, tx.Client(), titleSlotID, seasonID, now, "")
+	snapshot, err := readTVSeasonEvaluation(ctx, engine, tx.Client(), titleSlotID, seasonID, now, "")
 	if err != nil {
 		return nil, err
 	}
 	return snapshot, tx.Commit()
 }
 
-func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time, ownGrabID string) (*tvSeasonEvaluation, error) {
+func readTVSeasonEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, titleSlotID, seasonID int64, now time.Time, ownGrabID string) (*tvSeasonEvaluation, error) {
 	placement, err := catalog.TitleSlot.Query().Where(titleslot.IDEQ(titleSlotID), titleslot.HasTitleWith(
 		title.KindEQ(title.KindSeries), title.MediaKindEQ(title.MediaKindTv))).WithTitle().Only(ctx)
 	if err != nil {
@@ -91,7 +93,7 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := compileProfileForDomain(ctx, catalog, profile, "tv")
+	compiled, err := compileProfileForDomain(ctx, engine, catalog, profile, "tv")
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +105,7 @@ func readTVSeasonEvaluation(ctx context.Context, catalog *ent.Client, titleSlotI
 	if err != nil {
 		return nil, err
 	}
-	snapshot := &tvSeasonEvaluation{
+	snapshot := &tvSeasonEvaluation{engine: engine,
 		rootID: placement.RootFolderID, tvdbID: tvdbID, compiled: compiled, placement: placement,
 		offer: model.TVPackOffer{TitleSlotID: placement.ID, SeasonID: season.ID, SeasonNumber: number, TVDBID: tvdbID,
 			RootID: placement.RootFolderID, RootPath: root.Path, Path: placement.Path, SlotDefinitionID: placement.SlotDefinitionID, QualityProfileID: placement.QualityProfileID},
@@ -254,7 +256,7 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 			// slot nor represent a file (EVL-061).
 		default:
 			// A pending target of a non-terminal Download (EVL-061).
-			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent("tv", evaluate.InFlight, row.ID,
+			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(snapshot.engine, "tv", evaluate.InFlight, row.ID,
 				row.ReleaseTitle, valueOf(row.CreatedAt), facts.Item{}))
 		}
 	}
@@ -271,7 +273,7 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 		file := link.Edges.File
 		incumbent, ok := files[file.ID]
 		if !ok {
-			incumbent, err = fileHolder(ctx, catalog, file, "tv")
+			incumbent, err = fileHolder(ctx, snapshot.engine, catalog, file, "tv")
 			if err != nil {
 				return err
 			}

@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
 // Codes of EVL-057 and EVL-071 for releases that cover several episodes.
@@ -91,20 +90,20 @@ func validSeason(target SeasonTarget) bool {
 
 // matchSeason maps the release to an exact set of the target's episodes.
 // Anything it cannot map exactly is a match-stage rejection.
-func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.LegacyTVRelease, covered) {
+func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.TVReleaseFacts, covered) {
 	params := map[string]any{"seriesTitle": target.SeriesTitle, "season": target.Season}
-	fail := func(reason string) (releaseparser.LegacyTVRelease, covered) {
+	fail := func(reason string) (releaseparser.TVReleaseFacts, covered) {
 		params["reason"] = reason
 		r.add(StageMatch, r.matchCode(), Fail, params)
-		return releaseparser.LegacyTVRelease{}, covered{}
+		return releaseparser.TVReleaseFacts{}, covered{}
 	}
 	if !validSeason(target) {
 		return fail("season_snapshot")
 	}
-	var coverage tv.Coverage
+	var coverage releaseparser.Coverage
 	matched := false
 	for _, name := range append([]string{target.SeriesTitle}, target.Aliases...) {
-		if coverage, _, matched = tv.MatchCoverage(title, name); matched {
+		if coverage, _, matched = r.c.engine.MatchTVCoverage(title, name); matched {
 			break
 		}
 	}
@@ -132,14 +131,14 @@ func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.Lega
 	params["episodes"] = result.numbers()
 	params["fullSeason"] = result.full
 
-	parsed, err := timedTVParse(title)
+	parsed, err := timedTVParse(r.c.engine, title)
 	if err != nil {
 		r.unparseable("tv")
-		return releaseparser.LegacyTVRelease{}, covered{}
+		return releaseparser.TVReleaseFacts{}, covered{}
 	}
 	r.intake(parsed.Attributes)
 	if r.rejected {
-		return releaseparser.LegacyTVRelease{}, covered{}
+		return releaseparser.TVReleaseFacts{}, covered{}
 	}
 	r.add(StageMatch, r.matchCode(), Pass, params)
 	return parsed, result

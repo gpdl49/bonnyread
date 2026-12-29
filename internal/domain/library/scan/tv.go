@@ -1,11 +1,10 @@
 package libraryscan
 
 import (
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"path"
 	"slices"
 	"strings"
-
-	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 
 // Series is a TV title placement (TitleSlot) in the scanned root. A TV
@@ -76,8 +75,8 @@ func proposalFolder(name string) string {
 // s exactly once. relative is the path inside the series folder, with the
 // series folder name as its first component when known, so the parser can
 // use it as context.
-func IdentifyEpisodes(s *Series, relative string) []Episode {
-	release, err := tv.ParsePath(relative)
+func IdentifyEpisodes(engine releaseparser.Engine, s *Series, relative string) []Episode {
+	release, err := engine.ParseTVPath(relative)
 	if err != nil {
 		return nil
 	}
@@ -131,7 +130,7 @@ func IdentifyEpisodes(s *Series, relative string) []Episode {
 // auto-accepted only when its path names episodes of that series that
 // have no present file (so it is never an upgrade conflict) and that no
 // other new video in this scan names. Otherwise it is unmapped.
-func reconcileNewTV(in *Input, out *Result, byPath map[string]*Known, claimed map[string]bool) {
+func reconcileNewTV(engine releaseparser.Engine, in *Input, out *Result, byPath map[string]*Known, claimed map[string]bool) {
 	covered := map[int64]bool{}
 	for _, series := range in.Series {
 		for _, episode := range series.Episodes {
@@ -195,7 +194,7 @@ func reconcileNewTV(in *Input, out *Result, byPath map[string]*Known, claimed ma
 			continue
 		}
 		relative := path.Join(path.Base(series.Folder), strings.TrimPrefix(entry.Path, series.Folder+"/"))
-		episodes := IdentifyEpisodes(series, relative)
+		episodes := IdentifyEpisodes(engine, series, relative)
 		for _, episode := range episodes {
 			named[episode.ItemID]++
 		}

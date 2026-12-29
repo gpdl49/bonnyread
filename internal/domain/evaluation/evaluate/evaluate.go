@@ -23,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
 // Mode is the evaluation context.
@@ -92,13 +91,13 @@ type Incumbent struct {
 // NewIncumbent parses name into an incumbent. The first slice keeps no
 // stored facts digest on MediaFile (EVL-061), so the facts are recomputed
 // from the imported release title or the file name.
-func NewIncumbent(mediaKind string, kind IncumbentKind, id, name string, addedAt time.Time, item facts.Item) Incumbent {
+func NewIncumbent(engine releaseparser.Engine, mediaKind string, kind IncumbentKind, id, name string, addedAt time.Time, item facts.Item) Incumbent {
 	incumbent := Incumbent{Kind: kind, ID: id, Name: name, AddedAt: addedAt,
 		Quality: QualityModel{Quality: quality.Unknown, Revision: Revision{Version: 1}}}
 	incumbent.Facts.Title = name
-	var attrs movie.Attributes
+	var attrs releaseparser.MovieAttributes
 	if mediaKind == "tv" {
-		parsed, err := releaseparser.ParseTVRelease(name)
+		parsed, err := engine.ParseTVRelease(name)
 		if err != nil {
 			return incumbent
 		}
@@ -106,7 +105,7 @@ func NewIncumbent(mediaKind string, kind IncumbentKind, id, name string, addedAt
 		incumbent.NamedSource = parsed.NamedSource
 		attrs = parsed.Attributes
 	} else {
-		parsed, err := movie.Parse(name)
+		parsed, err := engine.ParseMovie(name)
 		if err != nil {
 			return incumbent
 		}
@@ -256,7 +255,7 @@ func (r *run) decision(d Decision) Decision {
 	return d
 }
 
-func qualityModel(attrs movie.Attributes) QualityModel {
+func qualityModel(attrs releaseparser.MovieAttributes) QualityModel {
 	return QualityModel{
 		Quality:  quality.Derive(attrs.Source, attrs.Resolution, attrs.Modifier),
 		Revision: Revision{Version: attrs.Revision.Version, Real: attrs.Revision.Real, IsRepack: attrs.Revision.IsRepack},
@@ -277,8 +276,8 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	r := &run{c: c, opt: opt}
 	d := Decision{ReleaseID: release.ID, Quality: QualityModel{Quality: quality.Unknown}}
 
-	var parsed movie.Release
-	var parsedTV releaseparser.LegacyTVRelease
+	var parsed releaseparser.MovieRelease
+	var parsedTV releaseparser.TVReleaseFacts
 	var season covered
 	runtime := target.RuntimeMinutes
 	switch {
@@ -321,7 +320,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	}
 	announceFacts(&base, release)
 	var f cond.Facts
-	var attrs movie.Attributes
+	var attrs releaseparser.MovieAttributes
 	switch {
 	case target.Episode != nil:
 		f = facts.FromTV(release.Title, parsedTV, base, target.Item)
@@ -410,19 +409,19 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	return r.decision(d)
 }
 
-func (r *run) matchMovie(title string, target Target) movie.Release {
-	parsed, err := timedParse(title)
+func (r *run) matchMovie(title string, target Target) releaseparser.MovieRelease {
+	parsed, err := timedParse(r.c.engine, title)
 	if err != nil {
 		r.unparseable("movie")
-		return movie.Release{}
+		return releaseparser.MovieRelease{}
 	}
 	r.intake(parsed.Attributes)
 	if r.rejected {
-		return movie.Release{}
+		return releaseparser.MovieRelease{}
 	}
 	if parsed.Title == "" || parsed.Year == 0 {
 		r.unparseable("movie")
-		return movie.Release{}
+		return releaseparser.MovieRelease{}
 	}
 
 	r.check(StageMatch, NotWantedKind, parsed.Attributes.Episodic, map[string]any{"kind": "movie"})
@@ -437,7 +436,7 @@ func (r *run) unparseable(kind string) {
 	r.add(StageParse, Unparseable, Fail, map[string]any{"kinds": []string{kind}})
 }
 
-func (r *run) intake(attrs movie.Attributes) {
+func (r *run) intake(attrs releaseparser.MovieAttributes) {
 	r.check(StageIntake, Obfuscated, attrs.Obfuscated, nil)
 	r.check(StageIntake, Sample, attrs.Extra, nil)
 }
@@ -561,8 +560,8 @@ func (c *Compiled) propers(file Incumbent, d Decision, opt Options) Code {
 }
 
 // MatchesMovie applies the same match predicate when a slot has no profile.
-func MatchesMovie(title string, target Target) bool {
-	parsed, err := movie.Parse(title)
+func MatchesMovie(engine releaseparser.Engine, title string, target Target) bool {
+	parsed, err := engine.ParseMovie(title)
 	return err == nil && !parsed.Attributes.Obfuscated && !parsed.Attributes.Extra && !parsed.Attributes.Episodic &&
 		movieIdentityMatches(parsed.Title, parsed.Year, target)
 }
@@ -596,16 +595,16 @@ func announceFacts(base *cond.Facts, release Release) {
 
 // timedParse parses a release title and records the parse stage time
 // (EVL-105).
-func timedParse(title string) (movie.Release, error) {
+func timedParse(engine releaseparser.Engine, title string) (releaseparser.MovieRelease, error) {
 	started := time.Now()
-	parsed, err := movie.Parse(title)
+	parsed, err := engine.ParseMovie(title)
 	series.EvaluationStage(series.StageParse, time.Since(started))
 	return parsed, err
 }
 
-func timedTVParse(title string) (releaseparser.LegacyTVRelease, error) {
+func timedTVParse(engine releaseparser.Engine, title string) (releaseparser.TVReleaseFacts, error) {
 	started := time.Now()
-	parsed, err := releaseparser.ParseTVRelease(title)
+	parsed, err := engine.ParseTVRelease(title)
 	series.EvaluationStage(series.StageParse, time.Since(started))
 	return parsed, err
 }

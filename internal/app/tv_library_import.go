@@ -30,6 +30,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/unmappedfile"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 var _ httpapi.TVLibraryImportBackend = (*App)(nil)
@@ -287,7 +288,7 @@ func (app *App) ConfirmTVLibraryImport(ctx context.Context, input gen.TVLibraryI
 		if err != nil {
 			return err
 		}
-		if err := adoptTVFolder(ctx, tx, root, placement, listing, principal.UserID, &result); err != nil {
+		if err := adoptTVFolder(ctx, app.releaseParser, tx, root, placement, listing, principal.UserID, &result); err != nil {
 			return err
 		}
 		// A targeted scan indexes the adopted subtitles (IMP-077) and
@@ -359,7 +360,7 @@ func tvAdoptionProblem(err error) error {
 // adoptTVFolder records each video of the folder that names episodes of the
 // placement, with its extras, and leaves the rest unmapped. Episode
 // monitoring is never changed (IMP-080).
-func adoptTVFolder(ctx context.Context, tx *store.Tx, root *ent.RootFolder, placement *ent.TitleSlot, listing libraryscan.Listing,
+func adoptTVFolder(ctx context.Context, engine releaseparser.Engine, tx *store.Tx, root *ent.RootFolder, placement *ent.TitleSlot, listing libraryscan.Listing,
 	user string, result *gen.TVLibraryImportResult) error {
 	placements, err := store.TVPlacements(ctx, tx.Catalog, root.ID, titleslot.IDEQ(placement.ID))
 	if err != nil || len(placements) != 1 {
@@ -384,7 +385,7 @@ func adoptTVFolder(ctx context.Context, tx *store.Tx, root *ent.RootFolder, plac
 			continue
 		}
 		relative := path.Join(path.Base(placement.Path), strings.TrimPrefix(entry.Path, placement.Path+"/"))
-		episodes := libraryscan.IdentifyEpisodes(&series, relative)
+		episodes := libraryscan.IdentifyEpisodes(engine, &series, relative)
 		identified[entry.Path] = episodes
 		for _, episode := range episodes {
 			named[episode.ItemID]++

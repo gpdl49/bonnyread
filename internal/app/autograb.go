@@ -115,7 +115,7 @@ func (app *App) autograb(ctx context.Context, tx *store.Tx, movieID int64, sourc
 	if err != nil || len(pool) == 0 {
 		return result, err
 	}
-	eval, err := loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.Automatic)
+	eval, err := loadMovieEvaluation(ctx, app.releaseParser, tx.Catalog, movie, evaluate.Automatic)
 	if err != nil {
 		return result, err
 	}

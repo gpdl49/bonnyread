@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 const (
@@ -57,7 +58,7 @@ func TestBuildSeasonPack(t *testing.T) {
 		Episodes:    []EpisodeRef{first, second},
 		Retire:      []string{current.Incumbents[1].Path, current.Incumbents[0].Path},
 	}}}
-	got, err := Build(auth, current, payload)
+	got, err := Build(arr.Engine{}, auth, current, payload)
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Build = %#v, %v; want %#v", got, err, want)
 	}
@@ -70,7 +71,7 @@ func TestBuildSeasonPack(t *testing.T) {
 	reorderedCurrent.Incumbents = slices.Clone(current.Incumbents)
 	slices.Reverse(reorderedCurrent.Episodes)
 	slices.Reverse(reorderedCurrent.Incumbents)
-	if again, err := Build(reorderedAuth, reorderedCurrent, reordered); err != nil || !reflect.DeepEqual(got, again) {
+	if again, err := Build(arr.Engine{}, reorderedAuth, reorderedCurrent, reordered); err != nil || !reflect.DeepEqual(got, again) {
 		t.Fatalf("input reordering changed plan: %#v, %v", again, err)
 	}
 	if auth.Gain[0] != 809 || current.Episodes[0].EpisodeRef != third || payload[0].Path != thirdSourcePath {
@@ -92,13 +93,13 @@ func TestBuildMultiEpisodeRelease(t *testing.T) {
 		{Source: payload[1].Path, Destination: seriesPath + "/Quill Harbor - S02E01 - Low Tide Part 1.mp4", Episodes: []EpisodeRef{first}},
 		{Source: payload[0].Path, Destination: seriesPath + "/Quill Harbor - S02E02 - Low Tide Part 2.mkv", Episodes: []EpisodeRef{second}},
 	}}
-	got, err := Build(auth, current, payload)
+	got, err := Build(arr.Engine{}, auth, current, payload)
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Build = %#v, %v; want %#v", got, err, want)
 	}
 
 	payload = []Entry{{Path: "Quill.Harbor.S02E01-E02.1080p.mkv"}}
-	got, err = Build(auth, current, payload)
+	got, err = Build(arr.Engine{}, auth, current, payload)
 	if err != nil || len(got.Placements) != 1 || !slices.Equal(got.Placements[0].Episodes, []EpisodeRef{first, second}) {
 		t.Fatalf("joined video = %#v, %v", got, err)
 	}
@@ -137,7 +138,7 @@ func TestBuildNamesBySeriesTypeAndScheme(t *testing.T) {
 			auth.Gain = []int64{207}
 			dated(&current)
 			tc.change(&current)
-			got, err := Build(auth, current, payload)
+			got, err := Build(arr.Engine{}, auth, current, payload)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -272,7 +273,7 @@ func TestBuildProtectsNonGainEpisodes(t *testing.T) {
 
 func TestBuildDestinationConflicts(t *testing.T) {
 	auth, current, payload := seasonFixture()
-	baseline, err := Build(auth, current, payload)
+	baseline, err := Build(arr.Engine{}, auth, current, payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +298,7 @@ func TestBuildDestinationConflicts(t *testing.T) {
 	}
 	current.Occupied = []Entry{{Path: seriesPath + "/Season 2", Mode: fs.ModeDir}}
 	current.Incumbents = []Incumbent{{Path: name, ItemIDs: []int64{301, 809}}}
-	got, err := Build(auth, current, payload)
+	got, err := Build(arr.Engine{}, auth, current, payload)
 	if err != nil || !slices.Equal(got.Placements[0].Retire, []string{name}) {
 		t.Fatalf("authorized replacement = %#v, %v", got, err)
 	}
@@ -305,7 +306,7 @@ func TestBuildDestinationConflicts(t *testing.T) {
 
 func assertRejected(t *testing.T, auth Authorization, current Snapshot, payload []Entry, want error) {
 	t.Helper()
-	got, err := Build(auth, current, payload)
+	got, err := Build(arr.Engine{}, auth, current, payload)
 	if !errors.Is(err, want) || !reflect.DeepEqual(got, Plan{}) {
 		t.Fatalf("Build = %#v, %v; want empty plan and %v", got, err, want)
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingscheme"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 type renamePlanEntry = gen.RenamePlanEntry
@@ -59,7 +60,7 @@ func (app *App) renamePlan(ctx context.Context) (gen.RenamePlan, error) {
 		for _, row := range rows {
 			roots[row.ID] = row
 		}
-		if plan.SchemeId, err = movieRenameEntries(ctx, tx, &plan); err != nil {
+		if plan.SchemeId, err = movieRenameEntries(ctx, app.releaseParser, tx, &plan); err != nil {
 			return err
 		}
 		return tvRenameEntries(ctx, tx, &plan)
@@ -117,7 +118,7 @@ func (app *App) renamePlan(ctx context.Context) (gen.RenamePlan, error) {
 
 // movieRenameEntries adds the movie files, rendered with the default movie
 // root's scheme, and returns that scheme's id.
-func movieRenameEntries(ctx context.Context, tx *store.Tx, plan *gen.RenamePlan) (string, error) {
+func movieRenameEntries(ctx context.Context, engine releaseparser.Engine, tx *store.Tx, plan *gen.RenamePlan) (string, error) {
 	library, err := defaultMovieRoot(ctx, tx.Catalog)
 	if err != nil && !ent.IsNotFound(err) {
 		return "", err
@@ -176,7 +177,7 @@ func movieRenameEntries(ctx context.Context, tx *store.Tx, plan *gen.RenamePlan)
 			if row := journal[fileKey{file.ItemID, file.Path}]; row != nil {
 				name, release = namingDownloadInputs(row)
 			}
-			movieNaming := namingMovie(movie, release)
+			movieNaming := namingMovie(engine, movie, release)
 			movieNaming.MediaInfo = fileMediaInfo(ctx, tx.Catalog, file.CatalogFile)
 			proposed, _ := renderMovieScheme(scheme, movieNaming, name)
 			setProposed(&entry, proposed)

@@ -43,6 +43,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 const (
@@ -132,6 +134,7 @@ type Config struct {
 }
 
 type App struct {
+	releaseParser   releaseparser.Engine
 	backups         *backupService
 	nodeID          string // Config.NodeID, or "local"
 	store           *store.Store
@@ -258,7 +261,8 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := &App{store: db, backups: backupConfig, nodeID: cmp.Or(config.NodeID, "local")}
+	app := &App{releaseParser: arr.Engine{}, store: db, backups: backupConfig, nodeID: cmp.Or(config.NodeID, "local")}
+	db.PcdFormatFacts = app.profileFormatFacts
 	if err := app.checkUncleanShutdown(ctx, config.StateDir); err != nil {
 		_ = app.Close()
 		return nil, fmt.Errorf("check state after unclean shutdown: %w", err)

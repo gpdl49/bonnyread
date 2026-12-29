@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/contracttest"
 )
 
 // OPN-019 attribute agreement: stock rls and the maintained runtime parser,
@@ -115,10 +116,10 @@ type agreementParser struct {
 // agreementParsers returns the two implementations OPN-019 compares for a
 // kind: stock rls, which parses release titles of either kind, and the
 // maintained runtime parser for that kind.
-func agreementParsers(kind string) []agreementParser {
-	runtimeParser := agreementParser{"runtime-movie", releaseparser.MovieFacts}
+func agreementParsers(projection contracttest.Projection, kind string) []agreementParser {
+	runtimeParser := agreementParser{"runtime-movie", projection.MovieFacts}
 	if kind == "tv" {
-		runtimeParser = agreementParser{"runtime-tv", releaseparser.TVFacts}
+		runtimeParser = agreementParser{"runtime-tv", projection.TVFacts}
 	}
 	return []agreementParser{{"stock-rls", titlesOnly(stockRLS)}, runtimeParser}
 }
@@ -160,8 +161,8 @@ func arrInputs(directory, export, manifestPath string) ([]agreementInput, error)
 	return inputs, nil
 }
 
-func runAgreement(inputs []agreementInput, output io.Writer) error {
-	report, err := buildAgreement(inputs)
+func runAgreement(projection contracttest.Projection, inputs []agreementInput, output io.Writer) error {
+	report, err := buildAgreement(projection, inputs)
 	if err != nil {
 		return err
 	}
@@ -170,7 +171,7 @@ func runAgreement(inputs []agreementInput, output io.Writer) error {
 	return encoder.Encode(report)
 }
 
-func buildAgreement(inputs []agreementInput) (agreementReport, error) {
+func buildAgreement(projection contracttest.Projection, inputs []agreementInput) (agreementReport, error) {
 	if len(inputs) == 0 {
 		return agreementReport{}, fmt.Errorf("at least one corpus is required")
 	}
@@ -200,12 +201,12 @@ func buildAgreement(inputs []agreementInput) (agreementReport, error) {
 		if err != nil {
 			return agreementReport{}, fmt.Errorf("%s: %w", input.path, err)
 		}
-		report.Corpora = append(report.Corpora, scoreAgreement(corpus, hash, input.reference))
+		report.Corpora = append(report.Corpora, scoreAgreement(projection, corpus, hash, input.reference))
 	}
 	return report, nil
 }
 
-func scoreAgreement(corpus releaseparser.Corpus, hash, reference string) agreementCorpus {
+func scoreAgreement(projection contracttest.Projection, corpus releaseparser.Corpus, hash, reference string) agreementCorpus {
 	result := agreementCorpus{
 		ID: corpus.ID, Kind: corpus.Kind, Reference: reference, SHA256: hash,
 		Cases: len(corpus.Cases), Entries: map[string]int{},
@@ -224,7 +225,7 @@ func scoreAgreement(corpus releaseparser.Corpus, hash, reference string) agreeme
 		mismatching, invalid int
 		unsupported          map[string]int
 	}
-	parsers := agreementParsers(corpus.Kind)
+	parsers := agreementParsers(projection, corpus.Kind)
 	reports := make([]releaseparser.Report, len(parsers))
 	tallies := make([]map[string]*tally, len(parsers))
 	assertions := map[string]int{}

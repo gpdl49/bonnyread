@@ -33,6 +33,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // Follow-ups to the library scan (#43) and automatic grab (#44) packages.
@@ -211,7 +212,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	}
 	wanted := func() bool {
 		t.Helper()
-		ok, err := automaticWanted(f.ctx, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID))
+		ok, err := automaticWanted(f.ctx, arr.Engine{}, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +260,7 @@ func TestScanReexaminesChangedFileQuality(t *testing.T) {
 	if !wanted() {
 		t.Fatal("a file below the cutoff is not an upgrade candidate")
 	}
-	eval, err := loadMovieEvaluation(f.ctx, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID), evaluate.Automatic)
+	eval, err := loadMovieEvaluation(f.ctx, arr.Engine{}, f.core.store.Catalog, testMovie(t, f.core.store.Catalog, m.ID), evaluate.Automatic)
 	if err != nil || len(eval.target.Incumbents) != 1 || eval.target.Incumbents[0].Quality.Quality != "Bluray-720p" {
 		t.Fatalf("incumbents = %+v (%v)", eval.target.Incumbents, err)
 	}
@@ -287,11 +288,11 @@ func TestFileQualityPrefersProbeResolution(t *testing.T) {
 		{"Lantern.Harbor.2024.2160p.BluRay.REMUX-Beta", &libraryscan.MediaInfo{Width: 1920, Height: 1080}, "Remux-1080p"},
 		{"Lantern Harbor (2024)", nil, ""},
 	} {
-		if got := fileQuality(rootfolder.MediaKindMovie, tc.name, "", tc.info); got != tc.want {
+		if got := fileQuality(arr.Engine{}, rootfolder.MediaKindMovie, tc.name, "", tc.info); got != tc.want {
 			t.Errorf("fileQuality(%q, %+v) = %q, want %q", tc.name, tc.info, got, tc.want)
 		}
 	}
-	if got := fileQuality(rootfolder.MediaKindTv, "Harbor.Signal.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", "", nil); got != "Bluray-2160p" {
+	if got := fileQuality(arr.Engine{}, rootfolder.MediaKindTv, "Harbor.Signal.S01.2160p.COMPLETE.UHD.BluRay.HEVC-QUAY", "", nil); got != "Bluray-2160p" {
 		t.Errorf("TV file quality = %q, want Bluray-2160p", got)
 	}
 }

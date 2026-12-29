@@ -22,7 +22,7 @@ func (r *grabRefusal) Error() string { return r.problem.Error() }
 func (r *grabRefusal) Unwrap() error { return r.problem }
 
 func (app *App) evaluateGrab(ctx context.Context, tx *store.Tx, movie *store.Movie, selected model.Release, clientSpace evaluate.Space, torrentEnabled bool) (model.Release, error) {
-	snapshot, err := loadMovieEvaluation(ctx, tx.Catalog, movie, evaluate.Interactive)
+	snapshot, err := loadMovieEvaluation(ctx, app.releaseParser, tx.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		return model.Release{}, err
 	}

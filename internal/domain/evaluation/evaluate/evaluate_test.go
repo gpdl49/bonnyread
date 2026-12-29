@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // All titles are invented for Bonnyread.
@@ -49,7 +50,7 @@ func formats() []customformat.Format {
 
 func compile(t *testing.T, p Profile) *Compiled {
 	t.Helper()
-	c, problems, err := Compile(p, formats(), nil)
+	c, problems, err := Compile(arr.Engine{}, p, formats(), nil)
 	if err != nil || len(problems) > 0 {
 		t.Fatalf("compile: %v %v", err, problems)
 	}
@@ -66,7 +67,7 @@ func target(incumbents ...Incumbent) Target {
 }
 
 func file(name string, added time.Time) Incumbent {
-	return NewIncumbent("movie", File, "file-1", name, added, facts.Item{})
+	return NewIncumbent(arr.Engine{}, "movie", File, "file-1", name, added, facts.Item{})
 }
 
 func evaluate(t *testing.T, c *Compiled, r Release, tg Target, opt Options) Decision {
@@ -105,7 +106,7 @@ func TestCompileValidatesProfile(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := hdProfile()
 			mutate(&p)
-			if _, _, err := Compile(p, nil, nil); !errors.Is(err, ErrInvalidProfile) {
+			if _, _, err := Compile(arr.Engine{}, p, nil, nil); !errors.Is(err, ErrInvalidProfile) {
 				t.Fatalf("err = %v", err)
 			}
 		})
@@ -359,7 +360,7 @@ func TestPropersAndRepacks(t *testing.T) {
 
 func TestInFlightIncumbent(t *testing.T) {
 	c := compile(t, hdProfile())
-	inflight := NewIncumbent("movie", InFlight, "dl-1", "Lantern.Harbor.2024.1080p.BluRay.x264-Beta", time.Time{}, facts.Item{})
+	inflight := NewIncumbent(arr.Engine{}, "movie", InFlight, "dl-1", "Lantern.Harbor.2024.1080p.BluRay.x264-Beta", time.Time{}, facts.Item{})
 	d := evaluate(t, c, release("r", "Lantern.Harbor.2024.1080p.WEB-DL.H264-Alpha"), target(inflight), Options{})
 	if !slices.Equal(codes(d, Fail), []Code{BetterQuality}) || d.Findings[0].Params["incumbent"] != "InFlight" {
 		t.Fatalf("in-flight holder: %+v", d.Findings)

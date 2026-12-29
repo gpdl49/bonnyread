@@ -8,6 +8,7 @@ package tv
 import (
 	"errors"
 	"fmt"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,55 +21,12 @@ import (
 )
 
 var (
-	ErrInvalidTitle = errors.New("release title exceeds the size limit or is invalid UTF-8")
-	ErrMatchTimeout = errors.New("tv release pattern match timed out")
-	// ErrNotParsed reports a title that no TV rule recognises.
-	ErrNotParsed = errors.New("release title has no recognisable TV numbering")
+	ErrInvalidTitle = releaseparser.ErrInvalidTVTitle
+	ErrMatchTimeout = releaseparser.ErrTVMatchTimeout
+	ErrNotParsed    = releaseparser.ErrNotParsed
 )
 
-// Release is the TV structure of a release name. Seasons, Episodes and
-// AbsoluteNumbers are ascending. Season 0 accompanies absolute-only and
-// daily numbering, as in Sonarr.
-type Release struct {
-	// Title is the series title as written in the name, with dots and
-	// underscores read as spaces. It is empty when the name has no title.
-	Title           string
-	AllTitles       []string
-	Year            int
-	Seasons         []int
-	Episodes        []int
-	AbsoluteNumbers []int
-	// SpecialAbsoluteNumber is a fractional absolute number such as 12.5.
-	SpecialAbsoluteNumber string
-	// AirDate is yyyy-MM-dd for daily numbering.
-	AirDate       string
-	AirDatePart   int
-	FullSeason    bool
-	PartialSeason bool
-	SeasonPart    int
-	SeasonExtra   bool
-	SplitEpisode  bool
-	MiniSeries    bool
-	Special       bool
-	SubGroup      string
-	Hash          string
-	// Tokens is the part of the name after the numbering.
-	Tokens string
-	// Name is the release name the structure was read from: the input, or
-	// the input with a reversed name turned around. Sonarr reads quality,
-	// group and languages from this name.
-	Name string
-}
-
-// MultiSeason reports a release covering several seasons.
-func (r Release) MultiSeason() bool { return len(r.Seasons) > 1 }
-
-// PossibleSpecial reports Sonarr's IsPossibleSpecialEpisode heuristic.
-func (r Release) PossibleSpecial() bool {
-	return r.AirDate == "" && r.Title == "" && (len(r.Episodes) == 0 || len(r.Seasons) > 0 && r.Seasons[0] == 0) ||
-		r.Title != "" && r.Special ||
-		len(r.Episodes) == 1 && r.Episodes[0] == 0
-}
+type Release = releaseparser.TVRelease
 
 var mediaExtensions = map[string]bool{}
 

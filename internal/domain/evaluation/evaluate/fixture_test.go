@@ -9,6 +9,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/platform/fixture"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
@@ -22,7 +23,7 @@ func fixtureProfile(t *testing.T) *Compiled {
 	}
 	p := Profile{Name: "Bonnyread fixture 1080p", Items: items, Cutoff: "WEBDL-1080p", UpgradeScoreIncrement: 1,
 		Scores: map[string]int{"H.264": 10}}
-	c, problems, err := Compile(p, []customformat.Format{{Name: "H.264",
+	c, problems, err := Compile(arr.Engine{}, p, []customformat.Format{{Name: "H.264",
 		Conditions: []cond.Condition{{Name: "H.264", Type: cond.Codec, Values: []string{"h264"}}}}}, nil)
 	if err != nil || len(problems) > 0 {
 		t.Fatal(err, problems)

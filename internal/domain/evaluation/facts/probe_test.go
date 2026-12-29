@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // All titles are invented for Bonnyread.
 
 func TestApplyProbe(t *testing.T) {
-	named, err := Movie("Lantern.Harbor.2024.2160p.WEB-DL.DDP5.1.HDR.x265-GRP", cond.Facts{}, Item{})
+	named, err := Movie(arr.Engine{}, "Lantern.Harbor.2024.2160p.WEB-DL.DDP5.1.HDR.x265-GRP", cond.Facts{}, Item{})
 	if err != nil {
 		t.Fatal(err)
 	}

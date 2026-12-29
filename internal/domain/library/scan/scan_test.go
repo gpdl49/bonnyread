@@ -2,6 +2,7 @@ package libraryscan
 
 import (
 	"context"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 	"os"
 	"path/filepath"
 	"slices"
@@ -184,7 +185,7 @@ func (state *scanState) reconcile(t *testing.T, dir string, mode Mode, scope str
 		}
 		root.Close()
 	}
-	result := Reconcile(Input{Mode: mode, Scope: scope, Known: slices.Clone(state.known), Extras: state.extras,
+	result := Reconcile(arr.Engine{}, Input{Mode: mode, Scope: scope, Known: slices.Clone(state.known), Extras: state.extras,
 		Movies: state.movies, Listing: listing, NowMs: nowMs})
 	state.apply(t, result, nowMs)
 	return result
@@ -418,7 +419,7 @@ func TestReconcileInodeReuseIsNotAMove(t *testing.T) {
 	known := []Known{{ID: 7, ItemID: 1, Path: "Alpha (2001)/Alpha (2001).mkv", Size: 5, MtimeNs: 1_000, Key: key}}
 	gamma := Entry{Path: "Gamma (2003)/Gamma (2003).mkv", Size: 5, MtimeNs: 2_000, Key: key, Class: ClassVideo}
 
-	result := Reconcile(Input{Mode: ModeFull, Known: known, Movies: movies,
+	result := Reconcile(arr.Engine{}, Input{Mode: ModeFull, Known: known, Movies: movies,
 		Listing: Listing{Entries: []Entry{gamma}}, NowMs: 10, Grace: DefaultGrace})
 	if len(result.Moves) != 0 || len(result.Missing) != 1 || result.Missing[0].ID != 7 || len(result.Unmapped) != 1 || result.Unmapped[0].Path != gamma.Path {
 		t.Fatalf("inode reuse = %+v", result)
@@ -426,7 +427,7 @@ func TestReconcileInodeReuseIsNotAMove(t *testing.T) {
 
 	// The same key, size and mtime is a rename.
 	gamma.MtimeNs = 1_000
-	result = Reconcile(Input{Mode: ModeFull, Known: known, Movies: movies,
+	result = Reconcile(arr.Engine{}, Input{Mode: ModeFull, Known: known, Movies: movies,
 		Listing: Listing{Entries: []Entry{gamma}}, NowMs: 10, Grace: DefaultGrace})
 	if len(result.Moves) != 1 || result.Moves[0].ID != 7 || result.Moves[0].To != gamma.Path || len(result.Missing) != 0 {
 		t.Fatalf("rename = %+v", result)
@@ -434,7 +435,7 @@ func TestReconcileInodeReuseIsNotAMove(t *testing.T) {
 
 	// A row without a recorded mtime is never matched by key alone.
 	known[0].MtimeNs = 0
-	result = Reconcile(Input{Mode: ModeFull, Known: known, Movies: movies,
+	result = Reconcile(arr.Engine{}, Input{Mode: ModeFull, Known: known, Movies: movies,
 		Listing: Listing{Entries: []Entry{gamma}}, NowMs: 10, Grace: DefaultGrace})
 	if len(result.Moves) != 0 || len(result.Missing) != 1 {
 		t.Fatalf("unrecorded mtime = %+v", result)

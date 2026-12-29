@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/contracttest"
 )
 
 type parserFloor struct {
@@ -24,6 +25,11 @@ type parserFloor struct {
 }
 
 func TestRadarrRuntimeFloor(t *testing.T) {
+	checkRadarrRuntimeFloor(t, runtimeProjection)
+}
+
+func checkRadarrRuntimeFloor(t *testing.T, projection contracttest.Projection) {
+	t.Helper()
 	export := os.Getenv("BONNYREAD_RADARR_EXPORT")
 	if export == "" {
 		t.Skip("set BONNYREAD_RADARR_EXPORT to a private local Arr export directory")
@@ -51,12 +57,12 @@ func TestRadarrRuntimeFloor(t *testing.T) {
 	}
 	checkReviewedExceptions(t, export, "radarr", floor.CorpusSHA256)
 
-	report := releaseparser.Evaluate(corpus, releaseparser.MovieFacts)
+	report := releaseparser.Evaluate(corpus, projection.MovieFacts)
 	counts := map[string]releaseparser.Counts{"structure": report.Structure, "combined": report.Combined}
 	for axis, count := range report.Attributes {
 		counts["attributes."+axis] = count
 	}
-	counts[impliedAccepted] = scoreImpliedAcceptance(corpus, releaseparser.MovieFacts, &report)
+	counts[impliedAccepted] = scoreImpliedAcceptance(corpus, projection.MovieFacts, &report)
 	for _, field := range slices.Sorted(maps.Keys(counts)) {
 		got := counts[field]
 		want, ok := floor.Counts[field]

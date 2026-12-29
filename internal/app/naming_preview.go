@@ -14,7 +14,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/namingscheme"
-	release "github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 type namingSample = struct {
@@ -96,12 +96,12 @@ func (app *App) PreviewNaming(ctx context.Context, input gen.NamingPreviewReques
 		if download := latest[row.ID]; download != nil {
 			name, title = namingDownloadInputs(download)
 		}
-		add(namingMovie(row, title), name, gen.Catalog)
+		add(namingMovie(app.releaseParser, row, title), name, gen.Catalog)
 	}
 	return result, nil
 }
 
-func namingMovie(row *store.Movie, releaseTitle string) naming.Movie {
+func namingMovie(engine releaseparser.Engine, row *store.Movie, releaseTitle string) naming.Movie {
 	movie := naming.Movie{Title: row.Title, Year: row.Year, OriginalReleaseTitle: releaseTitle}
 	setID := func(id string) {
 		switch {
@@ -116,7 +116,7 @@ func namingMovie(row *store.Movie, releaseTitle string) naming.Movie {
 	}
 	setID(row.MetadataID)
 	if releaseTitle != "" {
-		parsed, err := release.Parse(releaseTitle)
+		parsed, err := engine.ParseMovie(releaseTitle)
 		if err == nil {
 			movie.EditionTags = strings.Join(parsed.Editions, " ")
 			movie.ReleaseGroup = parsed.Attributes.Group

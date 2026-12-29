@@ -239,6 +239,9 @@ func checkPackageEdges(pkg listedPackage, graph map[string]listedPackage, aliase
 				problems[unknownPackage(actual)] = true
 				continue
 			}
+			if imports.class == "production" && !parserImportAllowed(from, to) {
+				problems[fmt.Sprintf("forbidden production parser import %s -> %s", from, to)] = true
+			}
 			if from != to && !dependencyAllowed(from, to) {
 				violations[dependencyEdge{from, to, imports.class}] = true
 			}
@@ -320,4 +323,18 @@ func exceptionProblems(violations map[dependencyEdge]bool, exceptions []string) 
 	}
 	slices.Sort(problems)
 	return problems
+}
+
+// Only the adapter can call the parser implementations in production.
+// The app and the offline evaluator are composition roots for the adapter.
+func parserImportAllowed(from, to string) bool {
+	const adapter = "internal/domain/releaseparser/arr"
+	switch {
+	case to == adapter:
+		return from == "internal/app" || from == "internal/domain/releaseparser/eval"
+	case strings.HasPrefix(to, adapter+"/"):
+		return from == adapter || from == to
+	default:
+		return true
+	}
 }

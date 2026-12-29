@@ -224,7 +224,7 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 		if err != nil || len(journal) != 0 {
 			return err
 		}
-		plan, err = tvimportplan.Build(snapshot.auth, snapshot.current, payload)
+		plan, err = tvimportplan.Build(work.app.releaseParser, snapshot.auth, snapshot.current, payload)
 		return err
 	})
 	if err != nil || len(journal) != 0 {
@@ -251,7 +251,7 @@ func (work tvPackImportAttempt) plan(ctx context.Context, row *ent.Download) ([]
 			return err
 		}
 		defer root.Close()
-		plan, err := tvimportplan.Build(snapshot.auth, snapshot.current, payload)
+		plan, err := tvimportplan.Build(work.app.releaseParser, snapshot.auth, snapshot.current, payload)
 		if err != nil {
 			return err
 		}

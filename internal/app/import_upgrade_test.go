@@ -20,6 +20,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/event"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 const upgradeOldContent = "the old episode file"
@@ -95,7 +96,7 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 				catalog.ProbeResult.Create().SetContentKey(key).SetSchemaVersion(libraryscan.ProbeSchemaVersion).SetResult(data).
 					SetProbedAt(time.Now()).ExecX(ctx)
 			}
-			holder, err := fileHolder(ctx, catalog, file, "tv")
+			holder, err := fileHolder(ctx, arr.Engine{}, catalog, file, "tv")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -109,7 +110,7 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 				if holder.Facts.Resolution.Value != "720p" {
 					t.Fatalf("holder resolution = %q, want probed 720p", holder.Facts.Resolution.Value)
 				}
-				if got := fileQuality(rootfolder.MediaKindTv, holder.Name, file.Quality, info); got != tc.want {
+				if got := fileQuality(arr.Engine{}, rootfolder.MediaKindTv, holder.Name, file.Quality, info); got != tc.want {
 					t.Fatalf("probe-derived scan quality = %q, want %q", got, tc.want)
 				}
 			} else {
@@ -120,7 +121,7 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 			}
 		})
 	}
-	movie, err := fileHolder(ctx, catalog, &ent.CatalogFile{Path: "Lantern Harbor.2024.1080p.BluRay.mkv", Quality: "WEBDL-1080p"}, "movie")
+	movie, err := fileHolder(ctx, arr.Engine{}, catalog, &ent.CatalogFile{Path: "Lantern Harbor.2024.1080p.BluRay.mkv", Quality: "WEBDL-1080p"}, "movie")
 	if err != nil || movie.Quality.Quality != "WEBDL-1080p" || movie.Facts.Source.Value != "bluray" {
 		t.Fatalf("movie holder quality=%q source=%q error=%v", movie.Quality.Quality, movie.Facts.Source.Value, err)
 	}

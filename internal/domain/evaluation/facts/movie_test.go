@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // Titles are invented for Bonnyread.
 func TestMovieFacts(t *testing.T) {
-	f, err := Movie("Lantern.Harbor.2021.Extended.1080p.HDTV.x264-QUAYSIDE", cond.Facts{}, Item{})
+	f, err := Movie(arr.Engine{}, "Lantern.Harbor.2021.Extended.1080p.HDTV.x264-QUAYSIDE", cond.Facts{}, Item{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestMovieFacts(t *testing.T) {
 		t.Errorf("quality = %+v, want HDTV-1080p", f.Quality)
 	}
 
-	f, _ = Movie("Lantern.Harbor.2021.2160p.WEB-DL.DV.HDR10.H.265-QUAYSIDE", cond.Facts{}, Item{})
+	f, _ = Movie(arr.Engine{}, "Lantern.Harbor.2021.2160p.WEB-DL.DV.HDR10.H.265-QUAYSIDE", cond.Facts{}, Item{})
 	if f.Source.Value != "web_dl" || !slices.Equal(f.HDR.Value, []string{"dolby_vision", "hdr10"}) {
 		t.Errorf("source %q, hdr %v", f.Source.Value, f.HDR.Value)
 	}
@@ -59,18 +60,18 @@ func TestMovieFacts(t *testing.T) {
 func TestLanguageAggregation(t *testing.T) {
 	title := "Lantern.Harbor.2021.MULTI.1080p.BluRay.x264-QUAYSIDE"
 	declared := cond.Facts{Languages: cond.Is([]string{"de"})}
-	if f, _ := Movie(title, declared, Item{}); !slices.Equal(f.Languages.Value, []string{"de"}) {
+	if f, _ := Movie(arr.Engine{}, title, declared, Item{}); !slices.Equal(f.Languages.Value, []string{"de"}) {
 		t.Errorf("indexer languages did not win: %v", f.Languages.Value)
 	}
-	f, _ := Movie(title, cond.Facts{}, Item{MultiLanguages: []string{"en", "fr"}})
+	f, _ := Movie(arr.Engine{}, title, cond.Facts{}, Item{MultiLanguages: []string{"en", "fr"}})
 	if !slices.Equal(f.Languages.Value, []string{"en", "fr"}) {
 		t.Errorf("MULTI expansion = %v", f.Languages.Value)
 	}
-	f, _ = Movie("Lantern.Harbor.2021.1080p.BluRay.x264-QUAYSIDE", cond.Facts{}, Item{OriginalLanguage: "ja"})
+	f, _ = Movie(arr.Engine{}, "Lantern.Harbor.2021.1080p.BluRay.x264-QUAYSIDE", cond.Facts{}, Item{OriginalLanguage: "ja"})
 	if !slices.Equal(f.Languages.Value, []string{"ja"}) || f.OriginalLanguage.Value != "ja" {
 		t.Errorf("unknown language fallback = %v", f.Languages.Value)
 	}
-	f, _ = Movie("Lantern.Harbor.2021.FRENCH.1080p.BluRay.x264-QUAYSIDE", cond.Facts{}, Item{OriginalLanguage: "ja"})
+	f, _ = Movie(arr.Engine{}, "Lantern.Harbor.2021.FRENCH.1080p.BluRay.x264-QUAYSIDE", cond.Facts{}, Item{OriginalLanguage: "ja"})
 	if !slices.Equal(f.Languages.Value, []string{"fr"}) {
 		t.Errorf("parsed language = %v", f.Languages.Value)
 	}
@@ -78,7 +79,7 @@ func TestLanguageAggregation(t *testing.T) {
 
 func TestUnparsableTitleKeepsOnlyKnownFacts(t *testing.T) {
 	title := strings.Repeat("x", 5000)
-	f, err := Movie(title, cond.Facts{Size: cond.Is(int64(1))}, Item{})
+	f, err := Movie(arr.Engine{}, title, cond.Facts{Size: cond.Is(int64(1))}, Item{})
 	if err == nil {
 		t.Fatal("oversized title parsed")
 	}

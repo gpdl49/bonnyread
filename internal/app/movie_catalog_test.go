@@ -10,6 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // Evaluation reads the profile binding and monitoring from the movie's
@@ -32,7 +33,7 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 	if got := c.TitleSlot.GetX(ctx, m.TitleSlotID).QualityProfileID; got != other.ID {
 		t.Fatalf("title slot profile after the slot link changed = %d, want %d", got, other.ID)
 	}
-	eval, err := loadMovieEvaluation(ctx, c, testMovie(t, c, m.ID), evaluate.Interactive)
+	eval, err := loadMovieEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestMovieEvaluationReadsTheTitleSlot(t *testing.T) {
 		SetItems(items).SetCutoff("WEBDL-1080p").SaveX(ctx)
 	c.TitleSlot.UpdateOneID(m.TitleSlotID).SetQualityProfileID(third.ID).ExecX(ctx)
 	c.ItemSlot.UpdateOneID(m.ItemSlotID).SetMonitored(false).ExecX(ctx)
-	if eval, err = loadMovieEvaluation(ctx, c, testMovie(t, c, m.ID), evaluate.Interactive); err != nil {
+	if eval, err = loadMovieEvaluation(ctx, arr.Engine{}, c, testMovie(t, c, m.ID), evaluate.Interactive); err != nil {
 		t.Fatal(err)
 	}
 	if eval.profile == nil || eval.profile.ID != third.ID || eval.target.Monitored {

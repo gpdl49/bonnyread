@@ -192,7 +192,7 @@ func (work attempt) search(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	eval, err := loadMovieEvaluation(ctx, work.app.store.Catalog, movie, evaluate.Interactive)
+	eval, err := loadMovieEvaluation(ctx, work.app.releaseParser, work.app.store.Catalog, movie, evaluate.Interactive)
 	if err != nil {
 		return err
 	}
@@ -512,7 +512,7 @@ func (work attempt) planImport(ctx context.Context, tx *store.Tx, movie *store.M
 	if err != nil {
 		return placement.Effect{}, err
 	}
-	destination, _ := renderMovieScheme(scheme, namingMovie(movie, releaseTitle), filepath.Base(effect.Source))
+	destination, _ := renderMovieScheme(scheme, namingMovie(work.app.releaseParser, movie, releaseTitle), filepath.Base(effect.Source))
 	if destination == "" {
 		return placement.Effect{}, errUnsafeImportName
 	}

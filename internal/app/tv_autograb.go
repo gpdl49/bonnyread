@@ -121,7 +121,7 @@ func (app *App) autograbTV(ctx context.Context, tx *store.Tx, titleSlotID, seaso
 	now = now.UTC()
 	ctx = withAutomaticTVEvaluation(ctx)
 	ofSeason := []predicate.PendingGrab{pendinggrab.TitleSlotIDEQ(titleSlotID), pendinggrab.SeasonIDEQ(seasonID)}
-	snapshot, err := readTVSeasonEvaluation(ctx, tx.Catalog, titleSlotID, seasonID, now, "")
+	snapshot, err := readTVSeasonEvaluation(ctx, app.releaseParser, tx.Catalog, titleSlotID, seasonID, now, "")
 	var refusal *httpapi.Problem
 	if errors.As(err, &refusal) {
 		// The season is no longer eligible (unmonitored, renumbered, not a

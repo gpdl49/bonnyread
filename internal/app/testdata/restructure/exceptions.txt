@@ -6,8 +6,6 @@ internal/platform/housekeeping internal/domain/metadata/tmdb production
 internal/platform/housekeeping internal/domain/metadata/tmdb test
 internal/platform/httpx/settings internal/domain/acquisition test
 internal/platform/metrics internal/domain/acquisition test
-internal/platform/plugins internal/domain/releaseparser/arr/movie production
-internal/platform/plugins internal/domain/releaseparser/arr/tv production
 internal/platform/store internal/api test
 internal/platform/store internal/api/gen test
 internal/platform/store internal/app test

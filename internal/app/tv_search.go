@@ -26,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/tvsearch"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 )
 
 const (
@@ -232,7 +233,7 @@ func (work attempt) searchTVEpisode(ctx context.Context) error {
 		return err
 	}
 	criteria := tvEpisodeCriteria(slot, series.Edges.Entity.Title, tvdbID)
-	eval, err := loadTVSearchEvaluation(ctx, catalog, slot, criteria)
+	eval, err := loadTVSearchEvaluation(ctx, work.app.releaseParser, catalog, slot, criteria)
 	if err != nil {
 		return err
 	}
@@ -394,13 +395,13 @@ func (app *App) searchTVIndexer(ctx context.Context, row *ent.Indexer, episode a
 	return result
 }
 
-func loadTVSearchEvaluation(ctx context.Context, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode) (*movieEvaluation, error) {
+func loadTVSearchEvaluation(ctx context.Context, engine releaseparser.Engine, catalog *ent.Client, slot *ent.ItemSlot, episode acquisition.TVEpisode) (*movieEvaluation, error) {
 	now := time.Now()
 	profile, err := catalog.QualityProfile.Get(ctx, slot.Edges.TitleSlot.QualityProfileID)
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := compileProfileForDomain(ctx, catalog, profile, "tv")
+	compiled, err := compileProfileForDomain(ctx, engine, catalog, profile, "tv")
 	if err != nil {
 		return nil, err
 	}
@@ -432,7 +433,7 @@ func loadTVSearchEvaluation(ctx context.Context, catalog *ent.Client, slot *ent.
 	if err != nil {
 		return nil, err
 	}
-	return &movieEvaluation{compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
+	return &movieEvaluation{engine: engine, compiled: compiled, profile: profile, target: target, profileGen: profile.Version, options: options}, nil
 }
 
 // tvEvaluationOptions resolves the per-placement evaluation options of a

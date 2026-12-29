@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 func TestMovieSizeGateBoundaries(t *testing.T) {
 	const id = "WEBDL-1080p"
-	profile, _, err := Compile(Profile{Name: "Synthetic", Items: []Item{{Name: id, Qualities: []string{id}, Allowed: true}}, Cutoff: id, UpgradeScoreIncrement: 1}, nil, nil)
+	profile, _, err := Compile(arr.Engine{}, Profile{Name: "Synthetic", Items: []Item{{Name: id, Qualities: []string{id}, Allowed: true}}, Cutoff: id, UpgradeScoreIncrement: 1}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

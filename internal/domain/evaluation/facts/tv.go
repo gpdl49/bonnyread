@@ -3,12 +3,11 @@ package facts
 import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
 // TV fills base with the TV facts used by the custom-format tester.
-func TV(title string, base cond.Facts, item Item) (cond.Facts, error) {
-	parsed, err := releaseparser.ParseTVRelease(title)
+func TV(engine releaseparser.Engine, title string, base cond.Facts, item Item) (cond.Facts, error) {
+	parsed, err := engine.ParseTVRelease(title)
 	if err != nil {
 		base.Title = title
 		return base, err
@@ -17,9 +16,9 @@ func TV(title string, base cond.Facts, item Item) (cond.Facts, error) {
 }
 
 // FromTV builds condition facts from an already parsed TV release.
-func FromTV(title string, parsed releaseparser.LegacyTVRelease, base cond.Facts, item Item) cond.Facts {
+func FromTV(title string, parsed releaseparser.TVReleaseFacts, base cond.Facts, item Item) cond.Facts {
 	structure := parsed.Structure
-	facts := FromMovie(title, movie.Release{Title: structure.Title, Year: structure.Year, Attributes: parsed.Attributes}, base, item)
+	facts := FromMovie(title, releaseparser.MovieRelease{Title: structure.Title, Year: structure.Year, Attributes: parsed.Attributes}, base, item)
 	facts.Editions = cond.Known[[]string]{}
 	facts.ReleaseType = cond.Known[string]{}
 	if structure.Title == "" {

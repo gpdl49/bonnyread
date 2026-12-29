@@ -64,6 +64,9 @@ var (
 // approved (PLT-146), never an unapproved upgrade. Nil services make their
 // functions return ErrUnavailable.
 type Env struct {
+	// ParseRelease supplies the parse_release host function.
+	ParseRelease func(kind, title string) (any, error)
+
 	// ConfigID names the plug-in configuration in logs and cache keys.
 	ConfigID string
 	Manifest bundle.Manifest

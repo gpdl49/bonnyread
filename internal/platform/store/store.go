@@ -19,6 +19,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riversqlite"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -29,8 +30,10 @@ var ErrStaleClaim = errors.New("stale River job claim")
 var ErrSubjectBusy = errors.New("another running River job holds the subject")
 
 type Store struct {
-	State    *State
-	postgres *pgxpool.Pool
+	// PcdFormatFacts reads test title facts for materialised custom formats. Set before workers start.
+	PcdFormatFacts func(domain, title string) (cond.Facts, error)
+	State          *State
+	postgres       *pgxpool.Pool
 	// listener serves LISTEN sessions (DB_LISTEN_DSN, DEP-018); it is
 	// postgres unless a separate DSN is configured.
 	listener *pgxpool.Pool
@@ -163,12 +166,13 @@ func (driver transactionDriver) Tx(context.Context) (dialect.Tx, error) {
 func (transactionDriver) Close() error { return nil }
 
 type Tx struct {
-	SQL       *sql.Tx
-	Catalog   *ent.Client
-	onPublish func(context.Context, *Tx, *ent.Event) error
-	postgres  bool
-	node      string
-	audience  func(topic, kind string, payload json.RawMessage) *Audience
+	pcdFormatFacts func(domain, title string) (cond.Facts, error)
+	SQL            *sql.Tx
+	Catalog        *ent.Client
+	onPublish      func(context.Context, *Tx, *ent.Event) error
+	postgres       bool
+	node           string
+	audience       func(topic, kind string, payload json.RawMessage) *Audience
 	// txid caches pg_current_xact_id() once the transaction publishes.
 	txid int64
 	rung bool
@@ -191,7 +195,7 @@ func (store *Store) Transact(ctx context.Context, work func(*Tx) error) error {
 		}
 	}
 	driver := transactionDriver{entsql.NewDriver(engine, entsql.Conn{ExecQuerier: tx})}
-	if err := work(&Tx{SQL: tx, Catalog: newCatalog(ent.Driver(driver)), onPublish: store.OnPublish,
+	if err := work(&Tx{SQL: tx, Catalog: newCatalog(ent.Driver(driver)), onPublish: store.OnPublish, pcdFormatFacts: store.PcdFormatFacts,
 		postgres: store.IsPostgres(), node: store.NodeID, audience: store.Audience}); err != nil {
 		return err
 	}

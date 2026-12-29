@@ -11,6 +11,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
+	"github.com/gpdl49/bonnyread/internal/releaseparser/arr"
 )
 
 // All titles are invented for Bonnyread.
@@ -74,7 +75,7 @@ func TestCachedProbeFeedsIncumbentsAndNaming(t *testing.T) {
 	s.Catalog.ProbeResult.Create().SetContentKey(key).SetSchemaVersion(libraryscan.ProbeSchemaVersion).SetResult(data).
 		SetProbedAt(time.Now()).ExecX(ctx)
 
-	target, err := movieEvalTarget(ctx, s.Catalog, testMovie(t, s.Catalog, m.ID), true, time.Now())
+	target, err := movieEvalTarget(ctx, arr.Engine{}, s.Catalog, testMovie(t, s.Catalog, m.ID), true, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
