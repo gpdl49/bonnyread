@@ -38,6 +38,8 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
           key: check-race-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum', 'sdk/guest/go.sum') }}
+      - name: Test restructure dependency graph
+        run: go test -count=1 ./internal/app -run '^TestDependencyGraph'
       - name: Test app race batch coverage
         run: sh scripts/test-check-app-batches
       - name: Check Go guest SDK
@@ -287,6 +289,12 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - run: ./scripts/check-migrations "$BASE_REF"
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Check restructure dependency exceptions
+        run: |
+          BASE_REF=${BASE_REF:-$(git merge-base HEAD origin/main)}
+          ./scripts/check-dependency-exceptions "$BASE_REF"
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
   api-compatibility:
