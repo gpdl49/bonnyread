@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -14,19 +14,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	identityservice "github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/google/uuid"
 
-	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/forwardauthsettings"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/groupmappingrule"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent/identity"
+	entidentity "github.com/gpdl49/bonnyread/internal/platform/store/ent/identity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/roleassignment"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/user"
 	"github.com/gpdl49/bonnyread/internal/platform/store/schema"
@@ -49,7 +46,7 @@ const (
 // settings (IAM-045–IAM-049).
 type forwardAuthState struct {
 	proxies    []netip.Prefix
-	policy     atomic.Pointer[httpapi.ForwardAuthPolicy]
+	policy     atomic.Pointer[ForwardAuthPolicy]
 	loadedAt   atomic.Int64
 	refreshing atomic.Bool
 	// resolved caches successful assertions for forwardAuthRefresh, so a
@@ -83,17 +80,17 @@ func ParseTrustedProxies(value string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
-func (app *App) setupForwardAuth(ctx context.Context, proxies []netip.Prefix) error {
+func (app *Federation) SetupForwardAuth(ctx context.Context, proxies []netip.Prefix) error {
 	app.forward.proxies = proxies
 	return app.reloadForwardAuth(ctx)
 }
 
-func (app *App) reloadForwardAuth(ctx context.Context) error {
+func (app *Federation) reloadForwardAuth(ctx context.Context) error {
 	row, err := app.store.Catalog.ForwardAuthSettings.Get(ctx, forwardAuthSettingsID)
 	if err != nil && !ent.IsNotFound(err) {
 		return err
 	}
-	policy := httpapi.ForwardAuthPolicy{TrustedProxies: app.forward.proxies, UserHeader: "Remote-User",
+	policy := ForwardAuthPolicy{TrustedProxies: app.forward.proxies, UserHeader: "Remote-User",
 		GroupsHeader: "Remote-Groups", EmailHeader: "Remote-Email", NameHeader: "Remote-Name"}
 	if row != nil {
 		policy.UserHeader, policy.GroupsHeader, policy.EmailHeader, policy.NameHeader =
@@ -109,10 +106,10 @@ func (app *App) reloadForwardAuth(ctx context.Context) error {
 
 // ForwardAuthPolicy returns the cached policy and refreshes it in the
 // background when it is older than forwardAuthRefresh.
-func (app *App) ForwardAuthPolicy() httpapi.ForwardAuthPolicy {
+func (app *Federation) ForwardAuthPolicy() ForwardAuthPolicy {
 	policy := app.forward.policy.Load()
 	if policy == nil {
-		return httpapi.ForwardAuthPolicy{TrustedProxies: app.forward.proxies}
+		return ForwardAuthPolicy{TrustedProxies: app.forward.proxies}
 	}
 	if time.Since(time.Unix(0, app.forward.loadedAt.Load())) > forwardAuthRefresh && app.forward.refreshing.CompareAndSwap(false, true) {
 		go func() {
@@ -125,7 +122,7 @@ func (app *App) ForwardAuthPolicy() httpapi.ForwardAuthPolicy {
 	return *policy
 }
 
-func forwardCacheKey(a httpapi.ForwardAuthAssertion) string {
+func forwardCacheKey(a ForwardAuthAssertion) string {
 	groups := slices.Clone(a.Groups)
 	slices.Sort(groups)
 	sum := sha256.Sum256([]byte(a.User + "\x00" + strings.Join(groups, "\x1f") + "\x00" + a.Email + "\x00" + a.Name))
@@ -136,12 +133,12 @@ func forwardCacheKey(a httpapi.ForwardAuthAssertion) string {
 // IAM-048). It never authenticates an Owner, never creates one, and only
 // maps groups through forward_auth rules, which cannot assign Owner or
 // Admin. Refusals return an unauthenticated principal.
-func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.ForwardAuthAssertion) (access.Principal, error) {
+func (app *Federation) AuthenticateForwardAuth(ctx context.Context, assertion ForwardAuthAssertion) (access.Principal, error) {
 	if len(assertion.User) > 256 {
 		return access.Principal{}, nil
 	}
 	key := forwardCacheKey(assertion)
-	now := app.clock()
+	now := app.now()
 	app.forward.mu.Lock()
 	cached, ok := app.forward.resolved[key]
 	app.forward.mu.Unlock()
@@ -151,12 +148,12 @@ func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.F
 			return access.Principal{}, err
 		}
 		if err == nil && !u.Disabled && u.PrincipalVersion == cached.version && u.Role != user.RoleOwner {
-			return app.credentials.PrincipalFor(ctx, u, httpapi.CredentialForwardAuth, "")
+			return app.credentials.PrincipalFor(ctx, u, access.CredentialForwardAuth, "")
 		}
 	}
 	var u *ent.User
 	var refusal string
-	err := app.auditTransact(ctx, func(tx *store.Tx, log *identityservice.AuditSink) error {
+	err := app.auditTransact(ctx, func(tx *store.Tx, log *AuditSink) error {
 		var err error
 		u, err = app.forwardSignIn(ctx, tx, log, assertion)
 		if errors.Is(err, errForwardNoRole) {
@@ -180,14 +177,14 @@ func (app *App) AuthenticateForwardAuth(ctx context.Context, assertion httpapi.F
 	}
 	app.forward.resolved[key] = forwardResolution{userID: u.ID, version: u.PrincipalVersion, expires: now.Add(forwardAuthRefresh)}
 	app.forward.mu.Unlock()
-	return app.credentials.PrincipalFor(ctx, u, httpapi.CredentialForwardAuth, "")
+	return app.credentials.PrincipalFor(ctx, u, access.CredentialForwardAuth, "")
 }
 
 // forwardRefused audits a refused assertion at most once a day per subject
 // and reason, since a proxy repeats it on every request.
-func (app *App) forwardRefused(ctx context.Context, subject string, u *ent.User, reason string) error {
+func (app *Federation) forwardRefused(ctx context.Context, subject string, u *ent.User, reason string) error {
 	key := subject + "\x00" + reason
-	now := app.clock()
+	now := app.now()
 	app.forward.mu.Lock()
 	if app.forward.refused == nil || len(app.forward.refused) > 10_000 {
 		app.forward.refused = map[string]time.Time{}
@@ -200,10 +197,10 @@ func (app *App) forwardRefused(ctx context.Context, subject string, u *ent.User,
 	if seen && now.Sub(last) < forwardAuthLoginAudit {
 		return nil
 	}
-	return app.auditTransact(ctx, func(_ *store.Tx, log *identityservice.AuditSink) error {
-		record := identityservice.AuditRecord{TargetType: "user"}
+	return app.auditTransact(ctx, func(_ *store.Tx, log *AuditSink) error {
+		record := AuditRecord{TargetType: "user"}
 		if u != nil {
-			record = identityservice.UserTarget(u)
+			record = UserTarget(u)
 		}
 		record.Action, record.Outcome = "auth.login", auditevent.OutcomeDenied
 		record.Diff = map[string]any{"method": "forward_auth", "reason": reason}
@@ -211,7 +208,7 @@ func (app *App) forwardRefused(ctx context.Context, subject string, u *ent.User,
 	})
 }
 
-func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityservice.AuditSink, a httpapi.ForwardAuthAssertion) (*ent.User, error) {
+func (app *Federation) forwardSignIn(ctx context.Context, tx *store.Tx, log *AuditSink, a ForwardAuthAssertion) (*ent.User, error) {
 	client := tx.Catalog
 	settings, err := client.ForwardAuthSettings.Get(ctx, forwardAuthSettingsID)
 	if ent.IsNotFound(err) || (err == nil && !settings.Enabled) {
@@ -220,7 +217,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 	if err != nil {
 		return nil, err
 	}
-	ident, err := client.Identity.Query().Where(identity.ProviderEQ(forwardAuthProvider), identity.SubjectEQ(a.User)).Only(ctx)
+	ident, err := client.Identity.Query().Where(entidentity.ProviderEQ(forwardAuthProvider), entidentity.SubjectEQ(a.User)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}
@@ -235,7 +232,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 			return nil, err
 		}
 	case settings.MatchByUsername:
-		u, err = client.User.Query().Where(user.UsernameFoldedEQ(identityservice.FoldUsername(a.User)), user.KindEQ(user.KindHuman)).Only(ctx)
+		u, err = client.User.Query().Where(user.UsernameFoldedEQ(FoldUsername(a.User)), user.KindEQ(user.KindHuman)).Only(ctx)
 		if ent.IsNotFound(err) && settings.Jit {
 			break
 		}
@@ -273,7 +270,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 			SetSubject(a.User).SetClaims(forwardClaims(a)).SetCreatedAt(now).Save(ctx); err != nil {
 			return nil, err
 		}
-		record := identityservice.UserTarget(u)
+		record := UserTarget(u)
 		record.Action, record.Outcome, record.System = "identity.linked", auditevent.OutcomeOk, forwardAuthProvider
 		record.Diff = map[string]any{"provider": forwardAuthProvider}
 		if err := log.Record(record); err != nil {
@@ -314,7 +311,7 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 		if err := client.User.UpdateOne(u).SetLastLoginAt(now).Exec(ctx); err != nil {
 			return nil, err
 		}
-		record := identityservice.UserTarget(u)
+		record := UserTarget(u)
 		record.Action, record.Outcome = "auth.login", auditevent.OutcomeOk
 		record.Diff = map[string]any{"method": forwardAuthProvider}
 		record.ActorUser = u
@@ -325,8 +322,8 @@ func (app *App) forwardSignIn(ctx context.Context, tx *store.Tx, log *identityse
 	return u, nil
 }
 
-func forwardClaims(a httpapi.ForwardAuthAssertion) map[string]any {
-	claims := map[string]any{"user": a.User, "groups": identityservice.NonNil(a.Groups)}
+func forwardClaims(a ForwardAuthAssertion) map[string]any {
+	claims := map[string]any{"user": a.User, "groups": NonNil(a.Groups)}
 	if a.Email != "" {
 		claims["email"] = a.Email
 	}
@@ -336,9 +333,9 @@ func forwardClaims(a httpapi.ForwardAuthAssertion) map[string]any {
 	return claims
 }
 
-func (app *App) forwardAuthBody(ctx context.Context, client *ent.Client, row *ent.ForwardAuthSettings) (gen.ForwardAuthSettings, error) {
-	body := gen.ForwardAuthSettings{UserHeader: "Remote-User", GroupsHeader: "Remote-Groups", EmailHeader: "Remote-Email",
-		NameHeader: "Remote-Name", Version: 1, GroupRules: []gen.ForwardAuthGroupRule{}, TrustedProxies: []string{}}
+func (app *Federation) forwardAuthBody(ctx context.Context, client *ent.Client, row *ent.ForwardAuthSettings) (ForwardAuthSettings, error) {
+	body := ForwardAuthSettings{UserHeader: "Remote-User", GroupsHeader: "Remote-Groups", EmailHeader: "Remote-Email",
+		NameHeader: "Remote-Name", Version: 1, GroupRules: []ForwardAuthGroupRule{}, TrustedProxies: []string{}}
 	for _, prefix := range app.forward.proxies {
 		body.TrustedProxies = append(body.TrustedProxies, prefix.String())
 	}
@@ -347,7 +344,7 @@ func (app *App) forwardAuthBody(ctx context.Context, client *ent.Client, row *en
 			row.Enabled, row.UserHeader, row.GroupsHeader, row.EmailHeader, row.NameHeader
 		body.MatchByUsername, body.Jit, body.Version = row.MatchByUsername, row.Jit, row.Version
 		if row.DefaultRole != nil {
-			role := gen.ForwardAuthRole(*row.DefaultRole)
+			role := ForwardAuthRole(*row.DefaultRole)
 			body.DefaultRole = &role
 			scope := scopeBody(row.DefaultScope)
 			body.DefaultScope = &scope
@@ -356,26 +353,26 @@ func (app *App) forwardAuthBody(ctx context.Context, client *ent.Client, row *en
 	rules, err := client.GroupMappingRule.Query().Where(groupmappingrule.ProviderEQ(groupmappingrule.ProviderForwardAuth)).
 		Order(ent.Asc(groupmappingrule.FieldPosition)).All(ctx)
 	if err != nil {
-		return gen.ForwardAuthSettings{}, err
+		return ForwardAuthSettings{}, err
 	}
 	for _, rule := range rules {
 		scope := scopeBody(rule.Scope)
-		body.GroupRules = append(body.GroupRules, gen.ForwardAuthGroupRule{ClaimValue: rule.ClaimValue, Role: gen.ForwardAuthRole(rule.Role), Scope: &scope})
+		body.GroupRules = append(body.GroupRules, ForwardAuthGroupRule{ClaimValue: rule.ClaimValue, Role: ForwardAuthRole(rule.Role), Scope: &scope})
 	}
 	return body, nil
 }
 
 // GetForwardAuthSettings is GET /api/v1/auth/forward-auth.
-func (app *App) GetForwardAuthSettings(ctx context.Context) (gen.ForwardAuthSettings, error) {
+func (app *Federation) GetForwardAuthSettings(ctx context.Context) (ForwardAuthSettings, error) {
 	row, err := app.store.Catalog.ForwardAuthSettings.Get(ctx, forwardAuthSettingsID)
 	if err != nil && !ent.IsNotFound(err) {
-		return gen.ForwardAuthSettings{}, err
+		return ForwardAuthSettings{}, err
 	}
 	return app.forwardAuthBody(ctx, app.store.Catalog, row)
 }
 
 // forwardRoles are the roles forward-auth may assign (IAM-048).
-var forwardRoles = map[gen.ForwardAuthRole]bool{"manager": true, "member": true, "requester": true, "viewer": true}
+var forwardRoles = map[ForwardAuthRole]bool{"manager": true, "member": true, "requester": true, "viewer": true}
 
 // reservedHeaders carry other credentials or hop-by-hop data and cannot be
 // trusted headers.
@@ -383,7 +380,7 @@ var reservedHeaders = map[string]bool{"Authorization": true, "Cookie": true, "X-
 	"Origin": true, "Content-Type": true, "Content-Length": true, "X-Forwarded-For": true}
 
 // ReplaceForwardAuthSettings is Owner-only (IAM-045).
-func (app *App) ReplaceForwardAuthSettings(ctx context.Context, input gen.ForwardAuthSettingsInput) (gen.ForwardAuthSettings, error) {
+func (app *Federation) ReplaceForwardAuthSettings(ctx context.Context, input ForwardAuthSettingsInput) (ForwardAuthSettings, error) {
 	invalid := func(detail string) error { return problem(422, "validation_failed", detail) }
 	headers := []*string{input.UserHeader, input.GroupsHeader, input.EmailHeader, input.NameHeader}
 	defaults := []string{"Remote-User", "Remote-Groups", "Remote-Email", "Remote-Name"}
@@ -394,17 +391,17 @@ func (app *App) ReplaceForwardAuthSettings(ctx context.Context, input gen.Forwar
 			values[i] = http.CanonicalHeaderKey(strings.TrimSpace(*header))
 		}
 		if reservedHeaders[values[i]] {
-			return gen.ForwardAuthSettings{}, invalid(values[i] + " cannot be a forward-auth header.")
+			return ForwardAuthSettings{}, invalid(values[i] + " cannot be a forward-auth header.")
 		}
 	}
 	if values[0] == "" {
-		return gen.ForwardAuthSettings{}, invalid("Name the user header.")
+		return ForwardAuthSettings{}, invalid("Name the user header.")
 	}
 	if input.Enabled && len(app.forward.proxies) == 0 {
-		return gen.ForwardAuthSettings{}, invalid("Set TRUSTED_PROXIES to the reverse proxy's address before enabling forward-auth.")
+		return ForwardAuthSettings{}, invalid("Set TRUSTED_PROXIES to the reverse proxy's address before enabling forward-auth.")
 	}
-	var result gen.ForwardAuthSettings
-	err := app.oidcChange(ctx, func(tx *store.Tx, log *identityservice.AuditSink, actor *ent.User) error {
+	var result ForwardAuthSettings
+	err := app.oidcChange(ctx, func(tx *store.Tx, log *AuditSink, actor *ent.User) error {
 		var defaultScope schema.AssignmentScope
 		if input.DefaultRole != nil {
 			if !forwardRoles[*input.DefaultRole] {
@@ -477,7 +474,7 @@ func (app *App) ReplaceForwardAuthSettings(ctx context.Context, input gen.Forwar
 		if before != nil {
 			diff["before"] = forwardAudit(before, -1)
 		}
-		if err := log.Record(identityservice.AuditRecord{Action: "auth_settings.forward_auth_changed", TargetType: "settings",
+		if err := log.Record(AuditRecord{Action: "auth_settings.forward_auth_changed", TargetType: "settings",
 			TargetID: forwardAuthSettingsID, Outcome: auditevent.OutcomeOk, Diff: diff}); err != nil {
 			return err
 		}

@@ -85,7 +85,7 @@ type Config struct {
 	BootstrapOwnerOIDCGroup string
 	// OIDCSeed providers are created at start when their slug is absent
 	// (DEP-064).
-	OIDCSeed []OIDCSeed
+	OIDCSeed []identity.OIDCSeed
 	// TrustedProxies are the TRUSTED_PROXIES CIDRs whose X-Forwarded-For
 	// and forward-auth headers are honoured (DEP-061, IAM-046).
 	TrustedProxies []netip.Prefix
@@ -171,15 +171,13 @@ type App struct {
 	lan                LANController // main listener (lan_access.go); nil in tests
 	localHTTPURL       string
 	localPairing       localPairingState
-	setupURLs          setupState          // auth_bootstrap.go
-	oidc               oidcRegistry        // auth_oidc.go
-	forward            forwardAuthState    // auth_forward.go
-	mediaServers       mediaServerRegistry // auth_media_server.go
+	setupURLs          setupState // auth_bootstrap.go
 	auditRetentionDays int
 	auditTransact      identity.AuditTransaction
 	now                func() time.Time // TOTP clock; tests replace it
 
 	credentials       *identity.Service
+	federation        *identity.Federation
 	breachedOnlineURL string           // HIBP range API base; tests replace it (auth_password.go)
 	scans             *scanService     // library scan and watch (scan.go)
 	irc               *ircService      // IRC announce ingest (irc.go)
@@ -337,10 +335,10 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
 		return err
 	}
-	if err := app.seedOIDC(ctx, config.OIDCSeed); err != nil {
+	if err := app.federation.SeedOIDC(ctx, config.OIDCSeed); err != nil {
 		return err
 	}
-	if err := app.setupForwardAuth(ctx, config.TrustedProxies); err != nil {
+	if err := app.federation.SetupForwardAuth(ctx, config.TrustedProxies); err != nil {
 		return err
 	}
 	if err := app.backups.CleanSpools(ctx); err != nil {

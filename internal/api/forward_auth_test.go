@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
+
 	"github.com/gpdl49/bonnyread/internal/domain/identity/access"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
@@ -16,24 +18,24 @@ import (
 // "owner" to a member principal.
 type forwardBackend struct {
 	fakeBackend
-	policy     ForwardAuthPolicy
-	assertions []ForwardAuthAssertion
+	policy     identity.ForwardAuthPolicy
+	assertions []identity.ForwardAuthAssertion
 }
 
 func newForwardBackend(enabled bool) *forwardBackend {
-	return &forwardBackend{policy: ForwardAuthPolicy{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
+	return &forwardBackend{policy: identity.ForwardAuthPolicy{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Enabled: enabled, UserHeader: "Remote-User", GroupsHeader: "Remote-Groups", EmailHeader: "Remote-Email", NameHeader: "Remote-Name"}}
 }
 
-func (b *forwardBackend) ForwardAuthPolicy() ForwardAuthPolicy { return b.policy }
+func (b *forwardBackend) ForwardAuthPolicy() identity.ForwardAuthPolicy { return b.policy }
 
-func (b *forwardBackend) AuthenticateForwardAuth(_ context.Context, a ForwardAuthAssertion) (access.Principal, error) {
+func (b *forwardBackend) AuthenticateForwardAuth(_ context.Context, a identity.ForwardAuthAssertion) (access.Principal, error) {
 	b.assertions = append(b.assertions, a)
 	if a.User == "owner" {
 		// The session user of fakeBackend.
-		return access.Principal{UserID: "owner", Username: "owner", Kind: "human", Grants: []string{"*"}, CredentialKind: CredentialForwardAuth}, nil
+		return access.Principal{UserID: "owner", Username: "owner", Kind: "human", Grants: []string{"*"}, CredentialKind: access.CredentialForwardAuth}, nil
 	}
-	return access.Principal{UserID: a.User, Username: a.User, Kind: "human", Grants: []string{"library:read"}, CredentialKind: CredentialForwardAuth}, nil
+	return access.Principal{UserID: a.User, Username: a.User, Kind: "human", Grants: []string{"library:read"}, CredentialKind: access.CredentialForwardAuth}, nil
 }
 
 func (b *forwardBackend) GetForwardAuthSettings(context.Context) (gen.ForwardAuthSettings, error) {

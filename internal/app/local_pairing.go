@@ -37,11 +37,11 @@ func (app *App) serverMeta(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	providers, err := app.oidcProviders(ctx)
+	providers, err := app.federation.OIDCProviders(ctx)
 	if err != nil {
 		return nil, err
 	}
-	servers, err := app.mediaServerSummaries(ctx)
+	servers, err := app.federation.MediaServerSummaries(ctx)
 	if err != nil {
 		return nil, err
 	}

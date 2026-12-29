@@ -462,3 +462,10 @@ func NewBoundPasswordHash(ctx context.Context, password string) (string, error) 
 	<-hashSlots
 	return phc, err
 }
+
+// OwnerExists reports whether first-Owner setup is complete. Every user path
+// (bootstrap, local pairing, setup URL) creates an Owner first, so any user
+// means setup is done.
+func OwnerExists(ctx context.Context, client *ent.Client) (bool, error) {
+	return client.User.Query().Exist(ctx)
+}

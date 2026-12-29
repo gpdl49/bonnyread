@@ -20,19 +20,12 @@ const oidcCookie = "bonnyread_oidc"
 
 type oidcCookieKey struct{}
 
-// OIDCStart is the redirect that begins an OIDC sign-in.
-type OIDCStart struct {
-	URL     string
-	Cookie  string
-	Expires time.Time
-}
-
 // OIDCBackend serves OIDC sign-in and provider administration (IAM-030–038).
 type OIDCBackend interface {
 	// EndSessionURL returns the RP-initiated logout URL for the session with
 	// this cookie value, or "" when there is none (IAM-038).
 	EndSessionURL(ctx context.Context, token string) string
-	StartOIDC(ctx context.Context, slug string) (OIDCStart, error)
+	StartOIDC(ctx context.Context, slug string) (identity.OIDCStart, error)
 	// CompleteOIDC validates the callback against the state cookie and signs
 	// the user in. Refusals are problems with codes no_role,
 	// not_provisioned, disabled, invalid_credentials or provider_unavailable.
@@ -88,7 +81,7 @@ func (s *server) StartOidcSignIn(ctx context.Context, req gen.StartOidcSignInReq
 	if err != nil {
 		return nil, err
 	}
-	var start OIDCStart
+	var start identity.OIDCStart
 	if req.Params.Client != nil && *req.Params.Client == gen.StartOidcSignInParamsClientNative {
 		// API-102: the app's redirect URI and S256 challenge.
 		native, err := s.native()

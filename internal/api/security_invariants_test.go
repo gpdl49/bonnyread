@@ -163,9 +163,9 @@ type oidcBackend struct {
 	err   error
 }
 
-func (b *oidcBackend) StartOIDC(_ context.Context, slug string) (OIDCStart, error) {
+func (b *oidcBackend) StartOIDC(_ context.Context, slug string) (identity.OIDCStart, error) {
 	b.calls = append(b.calls, "start:"+slug)
-	return OIDCStart{URL: "https://idp.example/authorize?state=s", Cookie: "signed-state", Expires: time.Now().Add(10 * time.Minute)}, nil
+	return identity.OIDCStart{URL: "https://idp.example/authorize?state=s", Cookie: "signed-state", Expires: time.Now().Add(10 * time.Minute)}, nil
 }
 
 func (b *oidcBackend) EndSessionURL(context.Context, string) string { return "" }

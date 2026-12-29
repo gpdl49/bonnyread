@@ -12,7 +12,6 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
-	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pairingsecret"
 )
@@ -40,13 +39,6 @@ func (app *App) setupURL(secret string) string {
 	return app.localHTTPURL + "/setup#t=" + secret
 }
 
-// ownerExists reports whether first-Owner setup is complete. Every user path
-// (bootstrap, local pairing, setup URL) creates an Owner first, so any user
-// means setup is done.
-func ownerExists(ctx context.Context, client *ent.Client) (bool, error) {
-	return client.User.Query().Exist(ctx)
-}
-
 // newBootstrapSecret stores a fresh bootstrap secret and returns it. Expired
 // pairing secrets of either purpose are pruned in the same transaction.
 func (app *App) newBootstrapSecret(ctx context.Context) (string, error) {
@@ -59,7 +51,7 @@ func (app *App) newBootstrapSecret(ctx context.Context) (string, error) {
 		return "", err
 	}
 	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		exists, err := ownerExists(ctx, tx.Catalog)
+		exists, err := identity.OwnerExists(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -124,7 +116,7 @@ func (app *App) startSetupURL(ctx context.Context) error {
 	if !app.setupURLs.enabled {
 		return nil
 	}
-	exists, err := ownerExists(ctx, app.store.Catalog)
+	exists, err := identity.OwnerExists(ctx, app.store.Catalog)
 	if err != nil || exists {
 		return err
 	}
@@ -166,7 +158,7 @@ func (app *App) stopSetupURL() {
 // replaceSetupURL prints a new URL when no live bootstrap secret remains. It
 // reports done once an Owner exists.
 func (app *App) replaceSetupURL(ctx context.Context) (bool, error) {
-	exists, err := ownerExists(ctx, app.store.Catalog)
+	exists, err := identity.OwnerExists(ctx, app.store.Catalog)
 	if err != nil || exists {
 		return exists, err
 	}
@@ -196,7 +188,7 @@ func (app *App) ClaimSetup(ctx context.Context, secret string) (string, time.Tim
 	var retry time.Duration
 	failed := false
 	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		exists, err := ownerExists(ctx, tx.Catalog)
+		exists, err := identity.OwnerExists(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
@@ -246,7 +238,7 @@ func (app *App) CompleteSetup(ctx context.Context, token, username, password str
 	if !app.setupURLs.enabled {
 		return identity.LoginSession{}, problem(404, "not_found", "Owner setup is configured by the deployment.")
 	}
-	exists, err := ownerExists(ctx, app.store.Catalog)
+	exists, err := identity.OwnerExists(ctx, app.store.Catalog)
 	if err != nil {
 		return identity.LoginSession{}, err
 	}
@@ -265,7 +257,7 @@ func (app *App) CompleteSetup(ctx context.Context, token, username, password str
 	}
 	var result identity.LoginSession
 	err = app.auditTransact(ctx, func(tx *store.Tx, log *identity.AuditSink) error {
-		exists, err := ownerExists(ctx, tx.Catalog)
+		exists, err := identity.OwnerExists(ctx, tx.Catalog)
 		if err != nil {
 			return err
 		}
