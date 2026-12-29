@@ -93,6 +93,14 @@ func interceptAdd(t *testing.T, endpoint, kind, fault string) *addFault {
 	proxy.ErrorLog = log.New(io.Discard, "", 0)
 	// The incoming path is already the full path used by the client.
 	u.Path = ""
+	direct := proxy.Director
+	proxy.Director = func(req *http.Request) {
+		direct(req)
+		req.Host = u.Host
+		if kind == "qbittorrent" {
+			req.Header.Set("Origin", u.Scheme+"://"+u.Host)
+		}
+	}
 	proxy.ModifyResponse = func(resp *http.Response) error {
 		if resp.Request.Header.Get("X-D40-Test-Add") != "1" || (resp.StatusCode != http.StatusOK && (kind != "qbittorrent" || resp.StatusCode != http.StatusAccepted)) {
 			return nil
@@ -309,6 +317,7 @@ func TestLive(t *testing.T) {
 				cancelProbe()
 				if fallbackErr == nil {
 					t.Error("native probe failed while the candidate authenticated")
+					describeQbitLogin(t, origin)
 					observer = *fallback
 					ready = true
 					continue
@@ -349,9 +358,36 @@ func TestLive(t *testing.T) {
 		if p.kind == "deluge" {
 			liveDelugeLibrary(t, observer)
 		}
+		if p.kind == "qbittorrent" {
+			t.Run("library/one-attempt-auth-response", func(t *testing.T) {
+				liveHTTPFault(t, p, func(endpoint string, h *http.Client, l *log.Logger) (backend, error) {
+					return qLibrary(endpoint, h, l, 1), nil
+				}, observer, "auth")
+			})
+		}
 		return
 	}
 	t.Fatal("unknown D40_CLIENT")
+}
+
+func describeQbitLogin(t *testing.T, origin string) {
+	t.Helper()
+	form := url.Values{"username": {user}, "password": {password}}
+	c := &http.Client{Timeout: time.Second}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, origin+"/api/v2/auth/login", strings.NewReader(form.Encode()))
+	requireCall(t, "diagnostic request", err)
+	req.Header.Set("Origin", origin)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := c.Do(req)
+	requireCall(t, "diagnostic login request", err)
+	defer resp.Body.Close()
+	var sessionCookie bool
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "SID" || strings.HasPrefix(cookie.Name, "QBT_SID_") {
+			sessionCookie = true
+		}
+	}
+	t.Logf("qBittorrent login status=%d, session cookie present=%t", resp.StatusCode, sessionCookie)
 }
 
 func liveHTTPFault(t *testing.T, p protocol, makeBackend makeHTTPBackend, observer backend, mode string) {
