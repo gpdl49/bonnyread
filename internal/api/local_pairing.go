@@ -12,6 +12,7 @@ import (
 	"net/url"
 
 	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 )
 
 type LocalDevice struct {
@@ -62,7 +63,7 @@ func NewLocalPairingHandler(backend LocalPairingBackend) http.Handler {
 		// request context when its background read of the connection fails,
 		// which happens on the Windows named pipe while the client is still
 		// waiting for the answer. The backend bounds each call itself.
-		ctx := context.WithValue(context.WithoutCancel(r.Context()), requestIDKey, id)
+		ctx := logging.WithRequestID(context.WithoutCancel(r.Context()), id)
 		w.Header().Set("X-Request-Id", id)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

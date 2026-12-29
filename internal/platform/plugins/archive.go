@@ -280,8 +280,8 @@ func readArchiveEntry(a archive, format, name string, maxBytes int64) ([]byte, e
 
 // recoverArchive turns a parser panic on malformed input into an error.
 func recoverArchive(err *error) {
-	if p := recover(); p != nil {
-		*err = fmt.Errorf("invalid archive: %v", p)
+	if recover() != nil {
+		*err = errors.New("invalid archive: parser panicked")
 	}
 }
 

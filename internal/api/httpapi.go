@@ -20,6 +20,7 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/gpdl49/bonnyread/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/platform/logging"
 	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
@@ -38,8 +39,7 @@ type server struct {
 type contextKey uint8
 
 const (
-	requestIDKey contextKey = iota
-	requestInfoKey
+	requestInfoKey contextKey = iota
 	mountPathKey
 )
 
@@ -255,6 +255,8 @@ func (s *server) validate(w http.ResponseWriter, r *http.Request, route *routers
 		}
 		return
 	}
+	ctx = logging.WithUserID(ctx, info.principal.UserID)
+	slog.DebugContext(ctx, "HTTP API request", "operation", info.operation, "method", r.Method)
 	if permission, _ := route.Operation.Extensions["x-permission"].(string); permission != "public" {
 		if !info.principal.Authenticated() {
 			writeError(w, ctx, &Problem{Status: 401, Code: "unauthenticated", Detail: "A valid session or API key is required."})
@@ -361,7 +363,7 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error) {
 		}
 		var extended ExtendedProblem
 		if errors.As(err, &extended) {
-			id, _ := ctx.Value(requestIDKey).(string)
+			id := logging.RequestID(ctx)
 			writeProblemHeader(w, ctx, *problem)
 			_ = json.NewEncoder(w).Encode(extended.ProblemBody(id))
 			return
@@ -370,20 +372,18 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error) {
 		return
 	}
 	// The client sees only internal_error; the cause goes to the log.
-	id, _ := ctx.Value(requestIDKey).(string)
-	slog.ErrorContext(ctx, "HTTP API internal error", "request_id", id, "error", err)
+	slog.ErrorContext(ctx, "HTTP API internal error", "error", err)
 	writeProblem(w, ctx, Problem{Status: 500, Code: "internal_error", Detail: "The request could not be completed."}, nil)
 }
 
 func writeProblemHeader(w http.ResponseWriter, ctx context.Context, problem Problem) {
-	id, _ := ctx.Value(requestIDKey).(string)
-	slog.DebugContext(ctx, "HTTP API problem", "request_id", id, "status", problem.Status, "code", problem.Code)
+	slog.DebugContext(ctx, "HTTP API problem", "status", problem.Status, "code", problem.Code)
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(problem.Status)
 }
 
 func writeProblem(w http.ResponseWriter, ctx context.Context, problem Problem, fields *[]fieldError) {
-	id, _ := ctx.Value(requestIDKey).(string)
+	id := logging.RequestID(ctx)
 	writeProblemHeader(w, ctx, problem)
 	body := gen.Problem{
 		Type:  "https://bonnyread.dev/problems/" + problem.Code,

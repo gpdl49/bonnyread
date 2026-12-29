@@ -26,6 +26,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/domain/identity/oidc"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -67,6 +68,7 @@ func (app *App) oidcRedirectURL(slug string) string {
 }
 
 func oidcConfig(row *ent.OIDCProvider, redirect string) oidc.Config {
+	metrics.Secrets.Add(row.ClientSecret)
 	return oidc.Config{Issuer: row.Issuer, ClientID: row.ClientID, ClientSecret: row.ClientSecret,
 		Scopes: row.Scopes, RedirectURL: redirect, CACertificates: row.CaCertificates}
 }
@@ -306,7 +308,7 @@ func (app *App) CompleteOIDC(ctx context.Context, slug, cookie string, params ge
 		return httpapi.LoginSession{}, problem(503, "provider_unavailable", "The sign-in provider is unavailable.")
 	}
 	if err != nil {
-		slog.WarnContext(ctx, "OIDC code exchange failed", "provider", row.Slug, "error", err)
+		slog.WarnContext(ctx, "OIDC code exchange failed", "provider", row.Slug)
 		return httpapi.LoginSession{}, app.oidcDenied(ctx, row, nil, "invalid_credentials", "token")
 	}
 	var outcome oidcOutcome

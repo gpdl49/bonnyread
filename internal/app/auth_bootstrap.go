@@ -9,6 +9,7 @@ import (
 	"time"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
@@ -78,6 +79,7 @@ func (app *App) newBootstrapSecret(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	metrics.Secrets.Add(secret)
 	return secret, nil
 }
 
@@ -104,7 +106,7 @@ func (app *App) printSetupURL(ctx context.Context) error {
 	if app.setupURLs.log {
 		// Losing the printed URL must not stop the core: `bonnyread
 		// setup-url` creates another (a Windows service has no stdout).
-		if _, err := fmt.Fprintln(app.setupURLs.out, app.setupURL(secret)); err != nil {
+		if err := writeSetupURLOperatorOutput(app.setupURLs.out, app.setupURL(secret)); err != nil {
 			slog.WarnContext(ctx, "No Owner exists, and the setup URL could not be printed; run `bonnyread setup-url` on the server", "error", err)
 			return nil
 		}
@@ -113,6 +115,13 @@ func (app *App) printSetupURL(ctx context.Context) error {
 		slog.InfoContext(ctx, "No Owner exists; run `bonnyread setup-url` on the server to create one")
 	}
 	return nil
+}
+
+// writeSetupURLOperatorOutput is the API-100 startup output. The URL is a
+// credential and goes directly to the operator as one plain line.
+func writeSetupURLOperatorOutput(out io.Writer, setupURL string) error {
+	_, err := fmt.Fprintln(out, setupURL)
+	return err
 }
 
 // startSetupURL keeps a bootstrap secret available while no Owner exists. A

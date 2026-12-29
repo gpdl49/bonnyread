@@ -90,9 +90,9 @@ func (app *App) pollDownloadClient(ctx context.Context, id string) time.Duration
 	started := time.Now()
 	snapshot, err := connection.adapter.List(ctx, dlclient.ListScope{Kind: dlclient.ScopeOurs})
 	series.DownloadClientPolled(string(connection.config.Mode), time.Since(started), err)
-	if app.recordClientSnapshot(id, snapshot, err, time.Since(started)) {
+	if app.recordClientSnapshot(ctx, id, snapshot, err, time.Since(started)) {
 		if err := app.recordClientAbsences(ctx, connection.target, snapshot, app.clock()); err != nil {
-			slog.Warn("Download absence check failed", "client", id, "error", err)
+			slog.WarnContext(ctx, "Download absence check failed", "client", id, "error", err)
 		}
 	}
 	return dlclient.PollInterval(bands, load)
@@ -111,7 +111,7 @@ func (app *App) pollNZBFast(ctx context.Context) time.Duration {
 	}
 	started := time.Now()
 	err := client.CheckVersion(ctx)
-	app.recordClientReachable(nzbfastClientID, string(dlclient.Usenet), time.Since(started), err)
+	app.recordClientReachable(ctx, nzbfastClientID, string(dlclient.Usenet), time.Since(started), err)
 	load, loadErr := app.nzbfastPollLoad(ctx)
 	if err != nil || loadErr != nil {
 		return bands.Slow
@@ -133,16 +133,16 @@ func nzbfastHealth(d downloader) (healthChecker, bool) {
 func (app *App) pollBlackhole(ctx context.Context, id string, connection *torrentConnection) time.Duration {
 	started := time.Now()
 	err := connection.adapter.Health(ctx)
-	app.recordClientReachable(id, string(connection.config.Mode), time.Since(started), err)
+	app.recordClientReachable(ctx, id, string(connection.config.Mode), time.Since(started), err)
 	return dlclient.DefaultPollBands.Slow
 }
 
 // recordClientReachable records a health-only poll: the client is degraded
 // while it cannot be reached.
-func (app *App) recordClientReachable(id, label string, latency time.Duration, err error) {
+func (app *App) recordClientReachable(ctx context.Context, id, label string, latency time.Duration, err error) {
 	series.DownloadClientPolled(label, latency, err)
 	if err != nil {
-		slog.Debug("Download client poll failed", "client", id, "latency", latency, "error", err)
+		slog.DebugContext(ctx, "Download client poll failed", "client", id, "latency", latency, "error", err)
 	}
 	app.clientSnapshots.mu.Lock()
 	app.clientSnapshots.markUnusable(id, err != nil)
@@ -280,9 +280,9 @@ func (c *clientSnapshots) observe(id string, snapshot dlclient.Snapshot) bool {
 
 // recordClientSnapshot logs a failed poll and updates the collapse cache.
 // It reports whether the snapshot may be used for absence decisions.
-func (app *App) recordClientSnapshot(id string, snapshot dlclient.Snapshot, err error, latency time.Duration) bool {
+func (app *App) recordClientSnapshot(ctx context.Context, id string, snapshot dlclient.Snapshot, err error, latency time.Duration) bool {
 	if err != nil {
-		slog.Debug("Download client poll failed", "client", id, "latency", latency, "error", err)
+		slog.DebugContext(ctx, "Download client poll failed", "client", id, "latency", latency, "error", err)
 		app.clientSnapshots.mu.Lock()
 		app.clientSnapshots.markUnusable(id, true)
 		app.clientSnapshots.mu.Unlock()

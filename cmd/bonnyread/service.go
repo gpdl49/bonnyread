@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/platform/lan"
@@ -119,25 +118,8 @@ func runServiceCommand(ctx context.Context, args []string, stdout io.Writer) err
 	return errors.New(serviceUsage)
 }
 
-// runAsService is the command line the service manager starts. On Windows,
-// where the service has no console, logs also go to <data>/logs.
+// runAsService is the command line the service manager starts.
 func runAsService() error {
-	if runtime.GOOS == "windows" {
-		if data := os.Getenv("BONNYREAD_DATA_DIR"); data != "" {
-			logs := filepath.Join(data, "logs")
-			if err := os.MkdirAll(logs, 0o750); err == nil {
-				if file, err := os.OpenFile(filepath.Join(logs, "bonnyread.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640); err == nil {
-					defer file.Close()
-					// Only the file: a service has no valid stdout or stderr,
-					// and io.MultiWriter stops at the first failing writer.
-					// Whatever the core prints, such as the setup URL, goes
-					// to the log file too.
-					slog.SetDefault(slog.New(slog.NewTextHandler(file, nil)))
-					os.Stdout, os.Stderr = file, file
-				}
-			}
-		}
-	}
 	return service.Run(func(ctx context.Context) error { return run(ctx, nil) }, func(err error) {
 		slog.Error("Bonnyread stopped", "error", err)
 		os.Exit(1)

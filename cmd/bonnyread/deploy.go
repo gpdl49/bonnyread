@@ -13,6 +13,7 @@ import (
 	"time"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -51,6 +52,7 @@ func deployConfig(database store.DatabaseConfig) (store.DatabaseConfig, error) {
 	if err != nil {
 		return store.DatabaseConfig{}, err
 	}
+	metrics.Secrets.Add(listen)
 	if database, err = database.WithListenDSN(listen); err != nil {
 		return store.DatabaseConfig{}, err
 	}
@@ -98,7 +100,7 @@ func waitForSchema(ctx context.Context, database store.DatabaseConfig, stateDir 
 			closeServers(servers)
 			return err
 		}
-		server := &http.Server{Handler: probeHandler(), ReadHeaderTimeout: 5 * time.Second}
+		server := &http.Server{Handler: probeHandler(), ErrorLog: httpErrorLogger(), ReadHeaderTimeout: 5 * time.Second}
 		servers = append(servers, server)
 		go func() { _ = server.Serve(listener) }()
 	}
