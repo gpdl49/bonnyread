@@ -206,7 +206,7 @@ func (app *App) schedules() *schedule.Scheduler {
 		if app.scheduler == nil {
 			id := "local"
 			if app.node != nil {
-				id = app.node.ID
+				id = app.nodeID
 			}
 			app.scheduler = newScheduler(app.store, id)
 		}

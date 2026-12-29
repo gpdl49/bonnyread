@@ -23,11 +23,19 @@ type ChangeTailer struct {
 	// OnLag receives the lag after each pass.
 	OnLag func(time.Duration)
 
+	stop context.CancelFunc
+	done chan struct{}
+
 	mu      sync.Mutex
 	started bool
 	cursor  ChangeCursor
 	changed chan struct{}
 	lag     time.Duration
+}
+
+// NewChangeTailer prepares the change-log reader for this node.
+func NewChangeTailer(db *Store, onLag func(time.Duration), onChanges func([]ChangeRow)) *ChangeTailer {
+	return &ChangeTailer{Store: db, OnLag: onLag, OnChanges: onChanges}
 }
 
 // Changed returns a channel that is closed when the tailer next reads new
@@ -149,4 +157,27 @@ func (t *ChangeTailer) Poll(ctx context.Context) error {
 		t.OnLag(lag)
 	}
 	return nil
+}
+
+// Start runs the node's change-log tailer (PLT-069).
+func (t *ChangeTailer) Start(ctx context.Context) {
+	if t == nil || t.stop != nil {
+		return
+	}
+	ctx, t.stop = context.WithCancel(ctx)
+	t.done = make(chan struct{})
+	go func() {
+		defer close(t.done)
+		if err := t.Run(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("Change-log tailer stopped; event streams poll", "error", err)
+		}
+	}()
+}
+
+func (t *ChangeTailer) Stop() {
+	if t != nil && t.stop != nil {
+		t.stop()
+		<-t.done
+		t.stop, t.done = nil, nil
+	}
 }
