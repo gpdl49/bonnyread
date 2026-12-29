@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 )
 
 func TestNotificationEmailTargetsAndTemplates(t *testing.T) {

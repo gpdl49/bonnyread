@@ -5,7 +5,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/notify"
+	"github.com/gpdl49/bonnyread/internal/platform/notify"
 )
 
 func (app *App) PreviewStagedNotificationTemplate(_ context.Context, input gen.NotificationTemplate) (gen.NotificationTemplatePreview, error) {

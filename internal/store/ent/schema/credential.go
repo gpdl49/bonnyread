@@ -9,7 +9,7 @@ import (
 // Credential stores one installation-scoped secret for a metadata source
 // (MET-085, MET-086, design/metadata-and-subtitles.md §A10). An Admin sets
 // the user-origin API key and PIN; project-origin keys are compiled in
-// (internal/projectkeys) and never stored, but tokens obtained with them
+// (internal/platform/projectkeys) and never stored, but tokens obtained with them
 // are, as origin "project". Backups omit the table.
 type Credential struct{ ent.Schema }
 

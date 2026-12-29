@@ -9,12 +9,12 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx/settings"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/manager"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
 	"github.com/gpdl49/bonnyread/internal/platform/ratelimit"
-	"github.com/gpdl49/bonnyread/internal/plugins"
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
-	"github.com/gpdl49/bonnyread/internal/plugins/manager"
-	"github.com/gpdl49/bonnyread/internal/plugins/registry"
-	"github.com/gpdl49/bonnyread/internal/plugins/trust"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 

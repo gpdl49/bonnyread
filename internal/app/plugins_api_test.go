@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/plugins/plugintest"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/plugintest"
 )
 
 func TestPluginAdminAPI(t *testing.T) {

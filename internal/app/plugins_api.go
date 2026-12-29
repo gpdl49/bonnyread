@@ -11,10 +11,10 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/plugins/approval"
-	"github.com/gpdl49/bonnyread/internal/plugins/bundle"
-	"github.com/gpdl49/bonnyread/internal/plugins/registry"
-	"github.com/gpdl49/bonnyread/internal/plugins/trust"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/approval"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/bundle"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
+	"github.com/gpdl49/bonnyread/internal/platform/plugins/trust"
 )
 
 var _ httpapi.PluginBackend = (*App)(nil)

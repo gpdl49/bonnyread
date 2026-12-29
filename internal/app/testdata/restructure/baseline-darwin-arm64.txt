@@ -1322,36 +1322,6 @@
   TestValidateTVSlots
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
-[internal/notify/contract]
-[internal/notify]
-  TestDefaultTemplatesRenderForEveryEventType
-  TestEmailAuthenticationFailureNeverEchoesCredentials
-  TestEmailHeadersStayWithinLineLimits
-  TestEmailImplicitTLSAndLoginAuthentication
-  TestEmailRefusesPlaintextAndMissingSTARTTLS
-  TestEmailRetriesTemporaryFailureThroughDeliveryPipeline
-  TestEmailSTARTTLSWithAuthentication
-  TestEventCatalogHasPLT074Types
-  TestEventCatalogMatchesOpenAPI
-  TestMapPath
-  TestMessageDeliveredThroughRoute
-  TestMessageDriverFailures
-  TestMessageDrivers
-  TestMessageTemplateOverride
-  TestNotificationAlertmanagerLifecycle
-  TestNotificationGoneRaisesHealthAndRoutesTransitions
-  TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
-  TestNotificationUsesAssignedProxyOverDefault
-  TestNotificationWebhookRetryAndRestart
-  TestRefreshBatchedThroughRoute
-  TestRefreshDrivers
-  TestStagedRequestTemplateRendering
-  TestTemplateContextHoldsOnlyDeclaredFields
-  TestTemplateDocsAreCurrent
-  TestTemplateHTMLBodiesEscapeEveryValue
-  TestTemplateValidationErrors
-  TestTruncate
-  TestValidateMessage
 [internal/nzbfast]
   TestAddLostReplyThenObserve
   TestIncompleteQueueDoesNotAuthorizeObservation
@@ -1517,6 +1487,87 @@
   TestParseRoles
   TestPlatformCapabilityRouting
   TestPlatformNodeRegistry
+[internal/platform/notify/contract]
+[internal/platform/notify]
+  TestDefaultTemplatesRenderForEveryEventType
+  TestEmailAuthenticationFailureNeverEchoesCredentials
+  TestEmailHeadersStayWithinLineLimits
+  TestEmailImplicitTLSAndLoginAuthentication
+  TestEmailRefusesPlaintextAndMissingSTARTTLS
+  TestEmailRetriesTemporaryFailureThroughDeliveryPipeline
+  TestEmailSTARTTLSWithAuthentication
+  TestEventCatalogHasPLT074Types
+  TestEventCatalogMatchesOpenAPI
+  TestMapPath
+  TestMessageDeliveredThroughRoute
+  TestMessageDriverFailures
+  TestMessageDrivers
+  TestMessageTemplateOverride
+  TestNotificationAlertmanagerLifecycle
+  TestNotificationGoneRaisesHealthAndRoutesTransitions
+  TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
+  TestNotificationUsesAssignedProxyOverDefault
+  TestNotificationWebhookRetryAndRestart
+  TestRefreshBatchedThroughRoute
+  TestRefreshDrivers
+  TestStagedRequestTemplateRendering
+  TestTemplateContextHoldsOnlyDeclaredFields
+  TestTemplateDocsAreCurrent
+  TestTemplateHTMLBodiesEscapeEveryValue
+  TestTemplateValidationErrors
+  TestTruncate
+  TestValidateMessage
+[internal/platform/plugins/approval]
+  TestApprovalEvidence
+  TestApprovalExpansions
+  TestApprovalSnapshotAgainstMutation
+  TestApprovalWithinGrant
+  TestPrivateNetworksWarning
+  TestSubtitleApproval
+[internal/platform/plugins/bundle]
+  TestManifestDefaultsAndLocalSchemaRef
+  TestManifestJSON
+  TestManifestRejectsInvalidDeclarations
+  TestManifestRequiresDeclarations
+  TestReadBoundsAndIntegrity
+  TestReadPackage
+  TestReadRejectsInvalidZIP
+  TestSubtitleManifest
+[internal/platform/plugins/conformance]
+  TestFirstPartyPlugins
+[internal/platform/plugins/manager]
+  TestAutoDisableAfterFiveTraps
+  TestAutoDisableCountsAcrossNodes
+  TestCallPoolAndKV
+  TestHTTPSolverPath
+  TestHTTPUsesSharedRateKey
+  TestHealthChecks
+  TestPolicyCeilingAtRuntime
+  TestRateKeyFromManifest
+  TestUpgradeDrainsOldVersion
+  TestWatchFollowsOtherNodes
+[internal/platform/plugins/plugintest]
+  TestPackageIsValid
+[internal/platform/plugins/registry]
+  TestInstallApproveUpgrade
+  TestInstallPolicy
+  TestKV
+  TestRecordTrapWindow
+[internal/platform/plugins/trust]
+  TestDecide
+  TestMinisignVector
+  TestParsePolicy
+[internal/platform/plugins]
+  TestArchiveFormats
+  TestArchiveLyingSize
+  TestArchiveRefusals
+  TestGuestContextPassesOnlyCallKeys
+  TestHost
+  TestHostFunctionGrants
+  TestHostFunctions
+  TestImportValidation
+  TestPluginCallMetricsAndSpans
+  TestPluginHTTPClientSSRF
 [internal/platform/projectkeys]
   TestBuildLdflagsInjectsKeys
   TestBuildLdflagsRequiresBothReleaseKeys
@@ -1575,57 +1626,6 @@
   TestRiverTrace
   TestStatementShape
   TestTracingOffByDefault
-[internal/plugins/approval]
-  TestApprovalEvidence
-  TestApprovalExpansions
-  TestApprovalSnapshotAgainstMutation
-  TestApprovalWithinGrant
-  TestPrivateNetworksWarning
-  TestSubtitleApproval
-[internal/plugins/bundle]
-  TestManifestDefaultsAndLocalSchemaRef
-  TestManifestJSON
-  TestManifestRejectsInvalidDeclarations
-  TestManifestRequiresDeclarations
-  TestReadBoundsAndIntegrity
-  TestReadPackage
-  TestReadRejectsInvalidZIP
-  TestSubtitleManifest
-[internal/plugins/conformance]
-  TestFirstPartyPlugins
-[internal/plugins/manager]
-  TestAutoDisableAfterFiveTraps
-  TestAutoDisableCountsAcrossNodes
-  TestCallPoolAndKV
-  TestHTTPSolverPath
-  TestHTTPUsesSharedRateKey
-  TestHealthChecks
-  TestPolicyCeilingAtRuntime
-  TestRateKeyFromManifest
-  TestUpgradeDrainsOldVersion
-  TestWatchFollowsOtherNodes
-[internal/plugins/plugintest]
-  TestPackageIsValid
-[internal/plugins/registry]
-  TestInstallApproveUpgrade
-  TestInstallPolicy
-  TestKV
-  TestRecordTrapWindow
-[internal/plugins/trust]
-  TestDecide
-  TestMinisignVector
-  TestParsePolicy
-[internal/plugins]
-  TestArchiveFormats
-  TestArchiveLyingSize
-  TestArchiveRefusals
-  TestGuestContextPassesOnlyCallKeys
-  TestHost
-  TestHostFunctionGrants
-  TestHostFunctions
-  TestImportValidation
-  TestPluginCallMetricsAndSpans
-  TestPluginHTTPClientSSRF
 [internal/profiles/merge]
   FuzzParsePath
   FuzzPathText
