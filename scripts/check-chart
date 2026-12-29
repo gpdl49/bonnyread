@@ -188,6 +188,10 @@ expect_failure 'overriding the shutdown environment in extraEnv' -f "$chart/ci/s
 render extended-grace -f "$chart/ci/sqlite-values.yaml" --set terminationGracePeriodSeconds=38 --set-string shutdownGrace=25s
 has extended-grace 'terminationGracePeriodSeconds: 38'
 has extended-grace 'value: "25s"'
+# Simulate legacy --reuse-values, where this key is absent from the chart values.
+render reused-grace -f "$chart/ci/sqlite-values.yaml" --set shutdownGrace=null
+has reused-grace 'terminationGracePeriodSeconds: 30'
+has reused-grace 'value: "17s"'
 
 expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/sqlite-values.yaml" --set replicaCount=2
 expect_failure 'replicaCount > 1 requires database.driver=postgres' -f "$chart/ci/postgres-ha-values.yaml" --set database.driver=sqlite

@@ -17,14 +17,23 @@
 {{- $seconds -}}
 {{- end -}}
 
+{{- /* --reuse-values can omit keys introduced after the original install. */ -}}
+{{- define "bonnyread.shutdownGrace" -}}
+{{- if hasKey .Values "shutdownGrace" -}}
+  {{- .Values.shutdownGrace -}}
+{{- else -}}
+  {{- "17s" -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "bonnyread.validateShutdown" -}}
 {{- $termination := toString .Values.terminationGracePeriodSeconds -}}
 {{- $preStop := toString .Values.preStopSleepSeconds -}}
 {{- if not (and (regexMatch "^[0-9]+$" $termination) (regexMatch "^[0-9]+$" $preStop)) -}}
   {{- fail "terminationGracePeriodSeconds and preStopSleepSeconds must be non-negative whole seconds" -}}
 {{- end -}}
-{{- $drain := include "bonnyread.shutdownSeconds" (list "readinessDrain" .Values.readinessDrain) | float64 -}}
-{{- $grace := include "bonnyread.shutdownSeconds" (list "shutdownGrace" .Values.shutdownGrace) | float64 -}}
+{{- $drain := include "bonnyread.shutdownSeconds" (list "readinessDrain" (default "0s" .Values.readinessDrain)) | float64 -}}
+{{- $grace := include "bonnyread.shutdownSeconds" (list "shutdownGrace" (include "bonnyread.shutdownGrace" .)) | float64 -}}
 {{- /* cmd/bonnyread reserves three seconds for closing after the worker grace. */ -}}
 {{- $minimum := addf (float64 $preStop) $drain $grace 3 | ceil -}}
 {{- if lt (float64 $termination) $minimum -}}

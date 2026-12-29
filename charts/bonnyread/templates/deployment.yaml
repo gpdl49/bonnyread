@@ -75,9 +75,9 @@ spec:
             {{- end }}
             {{- end }}
             - name: BONNYREAD_READINESS_DRAIN
-              value: {{ .Values.readinessDrain | quote }}
+              value: {{ default "0s" .Values.readinessDrain | quote }}
             - name: BONNYREAD_SHUTDOWN_GRACE
-              value: {{ .Values.shutdownGrace | quote }}
+              value: {{ include "bonnyread.shutdownGrace" . | quote }}
             {{- if include "bonnyread.migrateOff" . }}
             - name: BONNYREAD_MIGRATE
               value: "off"
