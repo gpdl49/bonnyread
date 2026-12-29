@@ -11,6 +11,15 @@ Written 2026-12-29 from the approved [architecture review](reviews/2026-12-27-ar
 - **Shared files.** Only one open task at a time may change the database schema and migrations, and only one may change `api/openapi`. Tasks that need them are marked **S** (schema) and **A** (API). The coordinator orders them.
 - **Paths.** Tasks in stages 3 to 6 name today's paths. T07's mapping gives the new ones after the restructure.
 
+## Progress
+
+As of 2026-12-29. A task is listed as merged only after its `Check` passed.
+
+- **Stage 1:** finished. T01 [#388](https://github.com/gpdl49/bonnyread/pull/388), T02 [#391](https://github.com/gpdl49/bonnyread/pull/391), T03 [#393](https://github.com/gpdl49/bonnyread/pull/393), T04 [#390](https://github.com/gpdl49/bonnyread/pull/390), T05 [#389](https://github.com/gpdl49/bonnyread/pull/389) and [#403](https://github.com/gpdl49/bonnyread/pull/403), T06 [#395](https://github.com/gpdl49/bonnyread/pull/395) with fixes in [#399](https://github.com/gpdl49/bonnyread/pull/399), T07 [#394](https://github.com/gpdl49/bonnyread/pull/394), T08 [#392](https://github.com/gpdl49/bonnyread/pull/392), T09 [#396](https://github.com/gpdl49/bonnyread/pull/396).
+- **Stage 2:** R1a merged [#401](https://github.com/gpdl49/bonnyread/pull/401). R1b is in progress.
+- **Stage 5:** P9 [#397](https://github.com/gpdl49/bonnyread/pull/397) and P11 [#398](https://github.com/gpdl49/bonnyread/pull/398) merged. P12 is in review [#404](https://github.com/gpdl49/bonnyread/pull/404).
+- **CI:** `Check` runs its Go tests in parallel shards [#400](https://github.com/gpdl49/bonnyread/pull/400).
+
 ## Stage 1: Start now
 
 These tasks do not depend on each other's files.
@@ -100,7 +109,7 @@ The [coverage audit](audit/p1-coverage.md) found P1 requirements that no task co
 |---|---|---|---|---|
 | G1 **S** | Keep titles and files correct when TVDB or TMDb merges or deletes an entry | MET-056–062, DOM-029, DOM-032, DOM-034–037 | M1 | A merge or renumbering keeps files, monitoring and requests on the surviving title; an upstream deletion never removes a title that has files; both are tested for movies and TV |
 | G2 **S** | Do not download a file again after the user deletes it on purpose; clean up what a deleted title leaves behind | DOM-055, DOM-083, DOM-085, PLT-007 | R8 | A deliberate deletion triggers no search until the user asks; a file lost for another reason stays wanted; deleting a title leaves no stray request, follow or seeding record; every foreign key states its delete action |
-| G3 **S** | One recovery method for every import that replaces or deletes a file | ARC-044, ARC-048, IMP-041, IMP-042, IMP-044, IMP-045, IMP-071 | R8 | Movies, episodes and packs use the same journal; a crash at each step loses and duplicates nothing; no slow file work runs inside a database transaction; a file that is still seeding is never modified |
+| G3 **S** | One recovery method for every import that replaces or deletes a file | ARC-044, ARC-048, IMP-041, IMP-042, IMP-044, IMP-045, IMP-071 | R8 | Movies, episodes and packs use the same journal; a crash at each step loses and duplicates nothing; no slow file work runs inside a database transaction; a file that is still seeding is never modified; with NZBFast removal turned off, an import leaves the completed source in place |
 | G4 **S** | Tie each queued action to the download client it was created for | DLD-003, DLD-009, DLD-119 | R7 | If the client's settings change while an action is queued, the action is not sent to the new client and the user sees why |
 | G5 | Let running imports finish when Kubernetes restarts the pod | PLT-026 | R4 | On shutdown, no new job starts and running ones get the specified time to finish; one that does not finish resumes correctly after the restart; the chart's grace period matches |
 | G6 | Same proxy and TLS rules for NZBFast, OIDC and media server sign-in | PLT-117, PLT-120, ARC-068, OVR-017 | R5 | With direct access blocked, each works through the configured proxy; custom certificate authorities apply; errors contain no secrets |
@@ -120,7 +129,7 @@ These are extra acceptance conditions. The audit describes each requirement.
 | V4 | Unsupported sign-in methods are named before selection; removing a tracker cleans up its sessions and queued work | ACQ-121, ACQ-162 |
 | V4, V12 | Fixtures for each supported public definition, or a stated reason why it has none | ACQ-035 |
 | V5 | Proxy route of each tracker driver | ACQ-114–116 |
-| V8 | Check that every pack file is at its destination before NZBFast data is deleted; policy clocks survive a restart | DLD-002, DLD-104 |
+| V8 | Policy clocks survive a restart. The check that every pack file is at its destination before NZBFast data is deleted (DLD-104) is built ([#388](https://github.com/gpdl49/bonnyread/pull/388)) | DLD-002 |
 | V9 | Notifications give the reason for a block | DLD-088 |
 | V10, V11 | Independent outcomes for each target of a combined grab; pack seeding obligations | DLD-011, EVL-092, EVL-094 |
 | M1 | TMDb age limit on stored fields and images; not-found responses; expired keys are reported; interactive searches keep their share of the quota | DOM-011, MET-003, MET-065–067, MET-069, MET-082, MET-091 |
@@ -128,7 +137,7 @@ These are extra acceptance conditions. The audit describes each requirement.
 | P6 | Health alerts for missing tools and blocked cleanup | ARC-056, PLT-094 |
 | P7 | Consistent classification of client errors | OVR-012 |
 | P12 | Restore, then resume downloads and imports; mount, permission and free-space checks for each transfer mode; chart upgrades keep settings made in the app | ARC-058, DEP-064, DEP-071, DEP-073, DLD-025, IMP-056 |
-| L1 | Sign-in behind the cluster's ingress and TLS | IAM-052 |
+| L1 | Sign-in behind the cluster's ingress and TLS; a CloudNativePG volume snapshot backup and restore, if the cluster's storage supports it | IAM-052 |
 | L4 | Evidence for the umbrella requirements | OVR-007, RDM-005, RDM-007 |
 
 ### After P1
@@ -148,7 +157,7 @@ Applying anything to the cluster needs the user's approval at that point.
 
 ## After P1
 
-**Before the first public release:** legal review (RDM-020), licence scan (RDM-024), attribution, signing, first stable release, API compatibility enforced from it.
+**Before the first public release:** a full build of the native packages with project keys, legal review (RDM-020), licence scan (RDM-024), attribution, signing, first stable release, API compatibility enforced from it.
 
 **Follow-ups to P1, in proposed order:**
 1. TheXEM, after a reliability check; then anime and scene-numbered series.
@@ -185,6 +194,8 @@ Applying anything to the cluster needs the user's approval at that point.
 | C3 | Direct-download module for comics | C1 |
 
 ## Risks
+
+- **`thepiratebay` and `yts` stay unsupported** while OPN-142 keeps every request on the tracker's own site, because both search through a separate API address. V4 brings this back to the user as a decision.
 
 - **`Check` is the main brake.** Stage 2 is a long chain of dependent merges, each waiting for a full `Check`. [#400](https://github.com/gpdl49/bonnyread/pull/400) shortens it.
 - **The schema is a bottleneck.** After the restructure, up to eight tasks change it (V6, V11, M1, M2, G1–G4), one at a time.

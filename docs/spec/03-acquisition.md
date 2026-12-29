@@ -142,7 +142,7 @@ _Status (2026-12-27):_ implemented in `internal/acquisition/rssfeed` and wired a
 
 **ACQ-028** (MUST) The engine **MUST** implement the union of Prowlarr v11 and Jackett behaviour, including `replaces`, `allowtvsearchimdb`, `legacylinks`, `requestDelay`, `categorymappings`, `caps.modes`, `settings`, `login` (all methods, §12.2), `search` (paths, inputs, rows, fields, filters, preprocessing), `download` (`selectors`, `before`, `pathselector`, `infohash`, headers) and `login.test`/`login.error`. Unknown keys **MUST** produce warnings, not failures (lenient). _Source: design/acquisition.md §3.4, §3.12._
 
-_D38 (P1):_ The engine **MUST** support templated selectors. The searchable public tracker catalogue **MUST** use runtime-fetched Prowlarr definitions, allow one-step add and show unsupported trackers with the reason. Both are decided, not built yet.
+_D38 (P1):_ The engine **MUST** support templated selectors. The searchable public tracker catalogue **MUST** use runtime-fetched Prowlarr definitions, allow one-step add and show unsupported trackers with the reason. Templated selectors are built ([#392](https://github.com/gpdl49/bonnyread/pull/392)); the catalogue is not.
 
 **ACQ-029** (MUST) Where Prowlarr and Jackett differ in behaviour, the engine **MUST** follow Jackett's semantics for `.Today.Year`, checkbox settings and template evaluation (§3.3), and Prowlarr's for `replaces` and schema versioning. _Source: design/acquisition.md §3.4; jackett.md §3.1.4, §11.2._
 

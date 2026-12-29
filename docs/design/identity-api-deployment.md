@@ -396,7 +396,7 @@ _2026-12-29._ D42 reserves TMDb and TVDB project keys for official releases. Pub
 
 ### 3.12 Helm chart shape
 
-_2026-12-29._ D35 makes PostgreSQL the P1 chart default. D39 adds optional chart-managed upstream NZBFast with shared-volume permissions for both UIDs and preserves external NZBFast. Both changes are decided, not built yet.
+_2026-12-29._ D35 makes PostgreSQL the P1 chart default. D39 adds optional chart-managed upstream NZBFast with shared-volume permissions for both UIDs and preserves external NZBFast. Both are built ([#390](https://github.com/gpdl49/bonnyread/pull/390)).
 
 ```
 charts/bonnyread/

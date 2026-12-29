@@ -312,6 +312,8 @@ _Status (2026-12-26):_ MET-083 is implemented for TVDB and TMDb on the shared ra
 
 **MET-086** (MUST) Project keys (TVDB, TMDb, AcoustID, the Hardcover OAuth client id, and the subtitle-provider application keys of `09-subtitles.md`) **MUST** be registered by the project, injected at build time into a `projectkeys` package, clearly attributed, and shown in settings as "project key (override)". Every project key **MUST** be user-overridable. Only official release builds receive TMDb and TVDB project keys (D42). _Source: D3b; D16; design/metadata-and-subtitles.md §A10, §6.1 item 2._
 
+_Status (2026-12-29), MET-086:_ built for images and packages ([#397](https://github.com/gpdl49/bonnyread/pull/397)). Only a push of a stable `vMAJOR.MINOR.PATCH` tag receives the TMDb and TVDB keys, and that build fails if one is missing. The image was tested with dummy keys. The native packages have not been built with keys from start to finish.
+
 **MET-087** (MUST NOT) The binary **MUST NOT** contain keys copied from other applications (Seerr's TMDb, TVDB and Algolia keys; Radarr's TMDb bearer; Lidarr's AcoustID, Last.fm and Headphones keys; Bazarr's OpenSubtitles key and GA4 secret). _Source: D3b; verification/metadata-services.md F9._
 
 **MET-088** (MUST) Keys **MUST** be held by the host. WASM plug-ins **MUST NOT** contain keys; a plug-in receives the credentials it declared from the host at configure time (`09-subtitles.md`, `12-platform.md`). _Source: D3b extension; design/metadata-and-subtitles.md §6.1 item 2._
