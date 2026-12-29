@@ -1,5 +1,6 @@
 import { readdir, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { expect, expectAccessible, expectNoSecrets, signIn, test } from './support/fixtures';
 import type { Stack } from './support/stack';
 import { region } from './support/workflow';
@@ -37,6 +38,12 @@ test('a rescan lists an adopted file that disappeared from its root as missing, 
   await rename(join(stack.dirs.adoption, video), outside);
   const before = await snapshot(stack);
 
+  // Let the scan finish before its status is read: the panel stops polling then, and
+  // must still show file lists that are at least as new as that status.
+  await page.route('**/api/v1/library/scans', async (route) => {
+    await delay(1_000);
+    await route.continue();
+  });
   await root.getByRole('button', { name: `Rescan ${stack.dirs.adoption}` }).click();
   await expect(scans.getByRole('status').filter({ hasText: `Rescan of ${stack.dirs.adoption} queued.` })).toBeVisible();
   const missing = scans.getByRole('list', { name: 'Missing files' }).locator('li.record').filter({ hasText: video });

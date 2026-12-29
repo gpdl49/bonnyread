@@ -9,6 +9,10 @@ mkdir -p scripts cmd internal/app internal/raceonly internal/record web
 cp "$root/scripts/check" scripts/check
 go mod init example.com/checkfixture
 
+# scripts/check vets this fixture by name.
+mkdir -p desktop/local-pairing/testdata/pairing-server
+printf 'package main\n\nfunc main() {}\n' > desktop/local-pairing/testdata/pairing-server/main.go
+
 cat > internal/record/record.go <<'GO'
 package record
 
