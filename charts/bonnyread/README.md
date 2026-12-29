@@ -2,6 +2,8 @@
 
 Bonnyread runs on Kubernetes 1.30 or later. P1 uses one replica and PostgreSQL 15 or later. Select an existing PostgreSQL database through a Secret or enable the optional CloudNativePG cluster. SQLite is for tests and development only.
 
+See the [operations guide](../../docs/operations.md) for installation, upgrades and recovery.
+
 ## Existing PostgreSQL and NZBFast
 
 Create the target PostgreSQL database and a Secret in the release namespace. Store its connection URL under `dsn`, or set `database.dsnKey` to the key you use. Give the database role permission to migrate the schema. For a transaction-pooling PgBouncer, set `database.listenDsnKey` to the Secret key containing the direct or session-pooled connection URL for LISTEN.

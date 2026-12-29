@@ -3,6 +3,7 @@ set -euo pipefail
 
 chart=$(cd "$(dirname "$0")/.." && pwd)
 cnpg_manifest=${1:?pass the verified CloudNativePG manifest}
+suite=${2:-chart}
 baseline=866d678570b6989f3984edbd28d685d8d1bee49e
 work=$(mktemp -d)
 umask 077
@@ -12,6 +13,7 @@ namespace="chart-test"
 
 cleanup() {
   status=$?
+  if [[ -n ${forward_pid:-} ]]; then kill "$forward_pid" 2>/dev/null || true; fi
   if [[ $status != 0 && -s $KUBECONFIG ]]; then
     kubectl -n "$namespace" get pods,pvc,jobs,clusters || true
   fi
@@ -21,6 +23,19 @@ cleanup() {
 trap cleanup EXIT
 
 kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG" --wait 120s
+fixture_image=ghcr.io/gpdl49/bonnyread:sha-$baseline
+if [[ $suite == operations ]]; then
+  root="$chart/../.."
+  python3 "$root/scripts/qualify-nzbfast.py" --prepare-fixture "$work/feature-fixture"
+  (cd "$root" && CGO_ENABLED=0 go build -overlay "$work/feature-fixture/overlay.json" \
+    -o "$work/feature-fixture/fixture" ./cmd/fixture)
+  fixture_image=bonnyread-operations-fixture:local
+  docker build -t "$fixture_image" -f - "$work/feature-fixture" <<'DOCKERFILE'
+FROM scratch
+COPY fixture /fixture
+DOCKERFILE
+  kind load docker-image --name "$cluster" "$fixture_image"
+fi
 kubectl apply --server-side -f "$cnpg_manifest"
 kubectl -n cnpg-system rollout status deployment/cnpg-controller-manager --timeout=180s
 kubectl create namespace "$namespace"
@@ -80,7 +95,7 @@ spec:
     spec:
       containers:
         - name: fixture
-          image: ghcr.io/gpdl49/bonnyread:sha-$baseline
+          image: $fixture_image
           command: [/fixture]
           args: [-http, "0.0.0.0:8080", -nntp, "0.0.0.0:8119", -origin, "http://fixture:8080"]
           readinessProbe:
@@ -129,7 +144,12 @@ YAML
 kubectl wait --for=condition=complete job/media-setup --timeout=180s
 kubectl rollout status deployment/fixture --timeout=120s
 
-helm install bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m
+if [[ $suite == operations ]]; then
+  source "$chart/ci/operations-rehearsal"
+  release=bonnyread values_file=$bundled_values guide install
+else
+  helm install bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m
+fi
 kubectl rollout status deployment/bonnyread --timeout=120s
 kubectl rollout status deployment/bonnyread-nzbfast --timeout=120s
 kubectl wait --for=condition=Ready cluster/bonnyread-db --timeout=180s
@@ -151,7 +171,7 @@ check_client_pod() {
         runAsUser: $spec.securityContext.runAsUser, runAsGroup: $spec.securityContext.runAsGroup
       }),
       env: [$core.env[] | select(.name == "BONNYREAD_NZBFAST_URL")],
-      volumeMounts: [$core.volumeMounts[] | select(.name == "media-shared" or .name == "secrets")]
+      volumeMounts: [$core.volumeMounts[] | select(.name == "media-shared" or .name == "media-copy" or .name == "secrets")]
     }]}}' |
     kubectl patch pod "$pod" --subresource=ephemeralcontainers --type=merge --patch-file=/dev/stdin >/dev/null ||
     return 1
@@ -225,6 +245,10 @@ db_pod=$(kubectl get cluster bonnyread-db -o jsonpath='{.status.currentPrimary}'
 postgres() {
   kubectl exec "$db_pod" -c postgres -- psql -v ON_ERROR_STOP=1 "$@"
 }
+if [[ $suite == operations ]]; then
+  run_operations_rehearsal
+  exit
+fi
 postgres -d bonnyread -c "CREATE TABLE chart_probe (message text); INSERT INTO chart_probe VALUES ('retained');"
 helm upgrade bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m \
   --set podAnnotations.chart-ci-revision=second --set nzbfast.bundled.resources.requests.cpu=10m

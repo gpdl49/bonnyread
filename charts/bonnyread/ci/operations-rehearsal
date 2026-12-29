@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+# Sourced by kind-test after it creates an isolated namespace and fixtures.
+guide() {
+  local section=$1
+  local guide_path="$chart/../../docs/operations.md"
+  awk -v label="<!-- rehearse: $section -->" '
+    $0 == label { matches++; next }
+    matches && /^```fish$/ { inside = 1; next }
+    inside && /^```$/ { inside = 0; complete++; next }
+    inside { print }
+    complete { exit }
+    END { if (matches != 1 || complete != 1) exit 1 }
+  ' "$guide_path" >"$work/guide.fish"
+  echo "Running guide section: $section (release $release)"
+  chart=$chart namespace=$namespace fish --no-config "$work/guide.fish"
+}
+
+eventually() {
+  local attempts=$1
+  shift
+  local attempt
+  for ((attempt = 0; attempt < attempts; attempt++)); do
+    if "$@"; then return; fi
+    sleep 2
+  done
+  printf 'Timed out waiting for %s\n' "$1" >&2
+  return 1
+}
+
+api() {
+  local path=$1
+  shift
+  curl -fsS --max-time 10 --cookie "$work/session" --cookie-jar "$work/session" \
+    -H "Origin: $origin" "$@" "$origin/api/v1$path"
+}
+
+sign_in() {
+  rm -f "$work/session"
+  jq -cn --rawfile password "$work/owner-password" '{username:"owner", password:$password}' |
+    api /auth/login -H 'Content-Type: application/json' --data-binary @-
+  api /settings/backup | jq -e '.externalBackupRequired' >/dev/null
+}
+
+backup_setting() {
+  api /settings/backup | jq -e --argjson expected "$1" '.externalBackupAcknowledged == $expected' >/dev/null
+}
+
+set_backup_setting() {
+  api /settings/backup -X PUT -H 'Content-Type: application/json' \
+    --data "{\"externalBackupAcknowledged\":$1}" >/dev/null
+}
+
+open_app() {
+  if [[ -n ${forward_pid:-} ]]; then
+    kill "$forward_pid" 2>/dev/null || true
+    wait "$forward_pid" 2>/dev/null || true
+  fi
+  kubectl port-forward "deployment/$deployment" 17979:7979 >"$work/forward.log" 2>&1 &
+  forward_pid=$!
+  eventually 30 app_ready
+}
+
+app_ready() {
+  curl -fs --max-time 2 -o /dev/null "$origin/readyz"
+}
+
+write_dsn() {
+  local database=$1
+  kubectl get secret bonnyread-db-app -o json |
+    jq -er --arg database "$database" '.data.uri | @base64d | sub("/bonnyread(?=[?]|$)"; "/" + $database)' \
+      >"$work/dsn"
+}
+
+create_client() {
+  local name=$1 secret=$2
+  kubectl run "$name" --image=postgres:18 --restart=Never \
+    --overrides="$(jq -nc --arg name "$name" --arg secret "$secret" '{
+      spec:{automountServiceAccountToken:false, containers:[{
+        name:$name, image:"postgres:18", command:["sleep","infinity"],
+        env:[{name:"DATABASE_URL", valueFrom:{secretKeyRef:{name:$secret,key:"dsn"}}}]
+      }]}
+    }')"
+  kubectl wait --for=condition=Ready "pod/$name" --timeout=180s
+}
+
+native() {
+  kubectl exec "$core_pod" -c chart-probe -- /bin/sh -ec '
+    curl --fail --silent --show-error --get --data-urlencode "mode=$1" \
+      --data-urlencode output=json --data-urlencode "apikey@/run/secrets/bonnyread/nzbfast-key" \
+      "$BONNYREAD_NZBFAST_URL/api"
+  ' sh "$1"
+}
+
+bundle_file() {
+  kubectl exec "$core_pod" -c chart-probe -- /bin/sh -ec "$1"
+}
+
+copy_volume() {
+  kubectl exec "$ops_pod" -c chart-probe -- /bin/sh -ec "$1"
+}
+
+search_result() {
+  api "$results_path" | jq -er 'first(.items[] | select(.accepted)) | .id // empty'
+}
+
+queued_client_id() {
+  native queue | jq -er --arg marker "$marker" \
+    '.queue.slots[] | select(.filename == $marker) | .nzo_id'
+}
+
+completed_in_client() {
+  native history | jq -e --arg marker "$marker" --arg client "$client_id" \
+    '[.history.slots[] | select(.name == $marker)] |
+      length == 1 and .[0].status == "Completed" and .[0].nzo_id == $client' >/dev/null
+}
+
+library_record() {
+  api /items | jq -e --arg id "$item" \
+    '.items | any(.id == $id and .title == "Lantern Harbor" and .monitored)' >/dev/null
+}
+
+imported_once() {
+  api /activity | jq -e --arg marker "$marker" --arg client "$client_id" \
+    '[.items[] | select(.id == $marker)] |
+      length == 1 and .[0].phase == "imported" and .[0].clientId == $client' >/dev/null
+}
+
+run_operations_rehearsal() {
+  local origin=http://127.0.0.1:17979
+  local deployment=ops-bonnyread
+  local results_path marker client_id item ops_pod
+  export release=ops values_file="$work/ops.yaml"
+  export deployment
+  export previous_revision=1 backup_client=backup-client restore_client=restore-client
+  export backup_file="$work/bonnyread.dump"
+
+  # A second filesystem for the destination. Two default kind PVCs can have
+  # the same device number, so provision this one explicitly on tmpfs.
+  docker exec "$cluster-control-plane" sh -ec '
+    mkdir -p /mnt/operations-media
+    mount -t tmpfs -o size=4G tmpfs /mnt/operations-media
+    mkdir /mnt/operations-media/movies /mnt/operations-media/tv
+    chown 65532:65532 /mnt/operations-media/movies /mnt/operations-media/tv
+  '
+  kubectl apply -f - <<YAML
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: operations-copy
+spec:
+  capacity: {storage: 4Gi}
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  hostPath: {path: /mnt/operations-media, type: Directory}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: operations-copy
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 4Gi}
+  storageClassName: ""
+  volumeName: operations-copy
+YAML
+  postgres -d postgres -c 'CREATE DATABASE operations OWNER bonnyread'
+  write_dsn operations
+  kubectl create secret generic bonnyread-database --from-file="$work/dsn"
+  cat >"$values_file" <<YAML
+replicaCount: 1
+image:
+  tag: sha-$baseline
+database:
+  existingSecret: bonnyread-database
+indexer:
+  url: http://fixture:8080
+nzbfast:
+  url: http://bonnyread-nzbfast:6789
+auth:
+  bootstrapOwner:
+    username: owner
+secrets:
+  existingSecret: bonnyread-secrets
+paths:
+  downloads: /media/downloads
+  library: /copy/movies
+  tvLibrary: /copy/tv
+media:
+  volumes:
+    - {name: shared, existingClaim: shared, mountPath: /media}
+    - {name: copy, existingClaim: operations-copy, mountPath: /copy}
+YAML
+  # Use the exact recovery environment from the guide.
+  awk '/^extraEnv:$/ { inside = 1 } inside && /^```$/ { exit } inside { print }' \
+    "$chart/../../docs/operations.md" >>"$values_file"
+  guide install
+  open_app
+  sign_in
+  ops_pod=$(check_client_pod "$release")
+  copy_volume '
+    test "$(stat -c %d /media/downloads)" != "$(stat -c %d /copy/movies)"
+    df -Pk /media/downloads /copy/movies
+    chmod a-w /copy/movies
+  '
+  api /root-folders | jq -e '
+    .roots[] | select(.path == "/copy/movies") | .issues[] |
+    select(.code == "platform.root_unavailable" and .reason == "root_not_writable")
+  '
+  copy_volume 'chmod u+w /copy/movies'
+  api /root-folders | jq -e '.roots[] | select(.path == "/copy/movies") | .issues == [] and .freeBytes > 0' >/dev/null
+
+  backup_setting false
+  set_backup_setting true
+  guide stop
+  printf 'podAnnotations:\n  operations-revision: second\n' >>"$values_file"
+  guide upgrade
+  open_app
+  sign_in
+  backup_setting true
+  kubectl get deployment "$deployment" -o json | jq -e \
+    '.spec.template.metadata.annotations["operations-revision"] == "second"' >/dev/null
+  guide stop
+  guide rollback
+  open_app
+  sign_in
+  backup_setting true
+  echo 'Owner changed a PostgreSQL setting through the app. It survived the chart upgrade and rollback.'
+
+  native pause >/dev/null
+  item=$(api /items -H 'Content-Type: application/json' \
+    --data '{"metadataId":"fixture:lantern-harbor"}' | jq -er .id)
+  library_record
+  local search
+  search=$(api /searches -H 'Content-Type: application/json' -H 'Idempotency-Key: operations-search' \
+    --data "{\"itemId\":\"$item\"}" | jq -er .searchId)
+  results_path="/searches/$search/results"
+  local result
+  result=$(eventually 40 search_result)
+  marker=$(api "$results_path/$result/grab" -X POST -H 'Idempotency-Key: operations-grab' |
+    jq -er .target.id)
+  client_id=$(eventually 50 queued_client_id)
+  test -n "$client_id"
+  api /activity | jq -e --arg marker "$marker" \
+    '.items | any(.id == $marker and .phase != "imported")' >/dev/null
+  create_client "$backup_client" bonnyread-database
+
+  guide stop
+  guide dump
+  test -s "$backup_file"
+  guide start
+  open_app
+  sign_in
+  set_backup_setting false
+  backup_setting false
+  guide stop
+
+  # Let the external client finish after the backup while Bonnyread is off.
+  # Save a separate source copy before allowing the import to move that file.
+  native resume >/dev/null
+  eventually 70 completed_in_client
+  bundle_file 'find /media/downloads/bonnyread-movies -type f -name "*.mp4" -exec cat {} +' >"$work/retained.mp4"
+  cmp "$work/feature-fixture/lantern-harbor.mp4" "$work/retained.mp4"
+
+  postgres -d postgres -c 'CREATE DATABASE operations_restored OWNER bonnyread'
+  write_dsn operations_restored
+  kubectl create secret generic restored-database --from-file="$work/dsn"
+  create_client "$restore_client" restored-database
+  test "$(postgres -d operations_restored -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0
+  guide restore
+  kubectl create secret generic bonnyread-database --from-file="$work/dsn" --dry-run=client -o json |
+    jq '{data}' | kubectl patch secret bonnyread-database --type=merge --patch-file=/dev/stdin
+  guide start
+  open_app
+  sign_in
+  backup_setting true
+  library_record
+  eventually 80 imported_once
+  api /items | jq -e --arg id "$item" '
+    .items[] | select(.id == $id) | .files |
+      length == 1 and .[0].source == "import" and .[0].transfer == "copy"
+  ' >/dev/null
+  ops_pod=$(check_client_pod "$release")
+  copy_volume 'find /copy/movies -type f -name "*.mp4" -exec cat {} +' >"$work/imported.mp4"
+  cmp "$work/retained.mp4" "$work/imported.mp4"
+  completed_in_client
+  if bundle_file 'test -z "$(find /media/downloads/bonnyread-movies -type f -name "*.mp4")"'; then
+    echo 'NZBFast history was retained, but Bonnyread import placement removed the completed source.'
+  fi
+  echo 'Restored into an empty PostgreSQL database, signed in, recovered setting and catalog, and copied the original pending download once.'
+}

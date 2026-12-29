@@ -37,7 +37,7 @@ Bonnyread drives external download clients. [D21](docs/decisions.md#d21-usenet-d
 
 - A headless **Go core server** holds all business logic and exposes a REST API (`/api/v1`, OpenAPI), live events (SSE) and Prometheus metrics.
 - **Clients** share a static SvelteKit UI built with Vite 8 and Rolldown. The core serves the web UI. The [desktop app](desktop/app/README.md) (Tauri) bundles the same UI. Mobile apps come later.
-- **P1 deployment** is Helm on Kubernetes with PostgreSQL and one application replica. The PostgreSQL chart default and managed NZBFast are decided, not built yet. SQLite is for development and tests. Multiple replicas are P2, while desktop, native packages and service installers are deferred. [Decisions D35–D39](docs/decisions.md#d35-p1-runs-on-kubernetes-with-postgresql).
+- **P1 deployment** is Helm on Kubernetes with PostgreSQL and one application replica. The chart defaults to PostgreSQL and can deploy NZBFast. See the [operations guide](docs/operations.md). SQLite is for development and tests. Multiple replicas are P2, while desktop, native packages and service installers are deferred. [Decisions D35–D39](docs/decisions.md#d35-p1-runs-on-kubernetes-with-postgresql).
 - Bonnyread-owned data uses **ent** with Atlas migrations. **River** owns the durable job queue and its migrations. Profiles use the Profilarr/Dictionarry PCD format. Plug-ins are WebAssembly.
 
 ## Repository layout

@@ -1,0 +1,117 @@
+# Run Bonnyread on Kubernetes
+
+Use one Bonnyread replica and PostgreSQL 15 or later for P1. Start with a test library and a separate download client. The [chart reference](../charts/bonnyread/README.md) covers the Helm values and the chart's Kubernetes requirements.
+
+## 1. Prepare storage and credentials
+
+Give downloads, movies and TV separate directories, such as `/media/downloads`, `/media/movies` and `/media/tv`. For hardlinks and atomic moves, create these under **one filesystem mounted once in Bonnyread**. Mounting each directory as a separate volume can prevent linking even on the same storage server. Bonnyread stages extracted files under `<downloads>/.bonnyread-staging`, so keep downloads and libraries together if you want staged files to move by rename. NZBFast unpacks its own downloads. Across filesystems, imports fall back to verified copies. Allow room for both copies and for extraction. Before enabling grabs, check free space on each filesystem and test reads, writes, and a hardlink or rename as the workload user. Check the resulting file from the media server too. See [ARC-058](spec/01-architecture.md#10-storage-assumptions), [DEP-071 and DEP-073](spec/13-deployment.md#storage), [DLD-025](spec/05-downloads.md) and [IMP-056](spec/06-import.md).
+
+Bundled NZBFast and Bonnyread run as UID and GID 65532 by default. Give them write and traverse access on downloads and give Bonnyread write and traverse access on the library directories. Give the media server traverse and read access, for example through a shared group and a read-only mount. If the external downloader uses another UID, arrange a shared group or ACL and check permissions on **files it creates**. A hardlink shares ownership and mode with its source. Fix ownership or ACLs on the storage server when it controls permissions. In **Root Folders**, a readable marked root without write permission reports `platform.root_unavailable` with reason `root_not_writable`. Fix the permissions and check that the issue clears before using the root.
+
+With external NZBFast, set `nzbfast.url` and mount the same completed files in Bonnyread. If NZBFast reports `/incoming` and Bonnyread mounts those files at `/media/downloads`, add that remote-to-local pair for NZBFast in **Remote path mappings**. Check that the client reports its actual completed path and that Bonnyread can open the mapped file.
+
+Create the Secrets in the release namespace before installing. Supply credentials through your secret manager or private files.
+
+| Secret | Key | Used for |
+|---|---|---|
+| `bonnyread-secrets` | `indexer-key`, `nzbfast-key`, `owner-password` | Indexer, NZBFast API, first Owner. Refer to it with `secrets.existingSecret`. Use the external client's existing API key when connecting to it. |
+| `news-servers` | `config.json` | Bundled NZBFast only. Refer to it with `nzbfast.bundled.serversSecret`. |
+| `bonnyread-database` | `dsn` | Existing PostgreSQL. Refer to it with `database.existingSecret`. The role needs to own the application schema and run migrations. |
+| `bonnyread-db-app` | `uri` | Created by CloudNativePG for a release named `bonnyread`. The chart selects it automatically. |
+
+## 2. Install and sign in
+
+Prepare a Helm values file. Start with the [bundled example](../charts/bonnyread/ci/bundled-values.yaml) or the [external database and client example](../charts/bonnyread/ci/postgres-ha-values.yaml). Choose an immutable Bonnyread image, your indexer URL, the Owner username and the media claims and paths. Set `replicaCount: 1`. With bundled NZBFast, enable `nzbfast.bundled.enabled` and set its download volume to the media volume containing the download directory. With external NZBFast, disable bundling and set `nzbfast.url`. Either client choice works with either database choice.
+
+For CloudNativePG, first install its operator and set `database.cnpg.enabled: true`. For a DSN Secret, leave that option disabled. See the [chart reference](../charts/bonnyread/README.md) for Secret key overrides, PgBouncer and the bundled news-server configuration.
+
+Set `release` to the Helm release name, `namespace` to the existing namespace, `chart` to the chart directory and `values_file` to your prepared file. Check the current Kubernetes context. The examples use fish and assume your variables are set in that shell.
+
+<!-- rehearse: install -->
+```fish
+helm install "$release" "$chart" --namespace "$namespace" -f "$values_file" --wait=legacy --timeout=5m
+```
+
+Open the app through your configured ingress or a loopback port-forward. Sign in with the bootstrap Owner. Check **Health**, the registered movie and TV roots, and the NZBFast connection. Keep the library's `.bonnyread-root` marker files with the library.
+
+## 3. Back up PostgreSQL
+
+Pause new grabs and NZBFast activity for a backup you can line up with media and downloader state. Stop Bonnyread and wait for its pod to exit. Set `deployment` to the chart's Deployment name, normally `bonnyread` for that release name. Suspend GitOps reconciliation of this release during manual maintenance.
+
+<!-- rehearse: stop -->
+```fish
+set -l pods (kubectl -n "$namespace" get pods -l "app.kubernetes.io/instance=$release,app.kubernetes.io/name=bonnyread" -o name)
+or exit 1
+kubectl -n "$namespace" scale "deployment/$deployment" --replicas=0
+or exit 1
+if test (count $pods) -gt 0
+    kubectl -n "$namespace" wait --for=delete $pods --timeout=120s
+end
+```
+
+Use a private PostgreSQL client pod in the release namespace. It needs `pg_dump` and `pg_restore` at least as new as the server, and `DATABASE_URL` set from the connection URI's Secret key. This works for either database choice. Use a direct connection to the writer. Set `backup_client` to the pod name and `backup_file` to a new path in private storage.
+
+<!-- rehearse: dump -->
+```fish
+umask 077
+kubectl -n "$namespace" exec "$backup_client" -- sh -ec 'exec pg_dump --dbname="$DATABASE_URL" --format=custom' > "$backup_file"
+```
+
+Keep the dump private. It includes account data and application credentials. Keep copies of Kubernetes Secrets, chart values and image identifiers separately. The dump excludes `/data/state` (ephemeral with PostgreSQL by default), NZBFast's state and history PVC, downloads, and library files, including the root markers. Protect those separately and note which copies match the backup time. Once the backup succeeds, start Bonnyread and wait for readiness before resuming the client.
+
+<!-- rehearse: start -->
+```fish
+kubectl -n "$namespace" scale "deployment/$deployment" --replicas=1
+and kubectl -n "$namespace" rollout status "deployment/$deployment" --timeout=180s
+```
+
+### CloudNativePG physical backup
+
+For a cluster with a snapshot-capable CSI driver and snapshot controller, use a [CloudNativePG cold volume snapshot](https://cloudnative-pg.io/docs/1.29/appendixes/backup_volumesnapshot/). This method needs real snapshot storage. Configure the Cluster's `spec.backup.volumeSnapshot` with its snapshot class and retain the snapshots independently of the Cluster. With Bonnyread stopped, create a CloudNativePG `Backup` in the database namespace pointing to that Cluster with `method: volumeSnapshot`, `target: primary` and `online: false`. Wait for the Backup to complete and record the ready snapshots, including the WAL snapshot if WAL has a separate volume. Snapshot restore creates a **new** [CloudNativePG Cluster](https://cloudnative-pg.io/docs/1.29/recovery/) using `bootstrap.recovery.volumeSnapshots`. Match the PostgreSQL major version and storage settings. Wait for a writable primary and check the new app Secret before connecting Bonnyread.
+
+## 4. Upgrade or roll back
+
+Take a pre-upgrade backup and save the matching chart, values and image. Keep the release name, media mounts and database target. Stop Bonnyread as above, set `values_file` to the complete values for the upgrade, and run the upgrade. Helm starts the replica again. On the first bundled PostgreSQL install the app migrates at startup. On upgrades a Helm hook applies pending schema migrations before the workload rolls. The external database uses a migration hook on install too. A failed hook stops the upgrade. Check the migration state before restarting an old image.
+
+<!-- rehearse: upgrade -->
+```fish
+helm upgrade "$release" "$chart" --namespace "$namespace" -f "$values_file" --wait=legacy --timeout=5m
+```
+
+Sign in and check the app settings and root folders. Database-backed edits survive the upgrade (DEP-064). Helm values still control deployment settings and supply initial seeds.
+
+If the previous image supports the resulting database and job schemas, stop Bonnyread and use the saved Helm revision. Set `previous_revision` to that revision.
+
+<!-- rehearse: rollback -->
+```fish
+helm rollback "$release" "$previous_revision" --namespace "$namespace" --wait=legacy --timeout=5m
+```
+
+If a migration made either schema incompatible, restore the pre-upgrade database and use the matching chart and image. Helm rollback restores manifests. Database schema and data require their own recovery.
+
+## 5. Restore and reconcile
+
+Pause the client, stop Bonnyread and preserve the current database and files separately. Create a fresh empty database owned by the app role. Set `restore_client` to a private PostgreSQL client pod configured for that **new** database and verify its target before restoring. For physical recovery use the new CloudNativePG primary from step 3 instead.
+
+<!-- rehearse: restore -->
+```fish
+kubectl -n "$namespace" exec -i "$restore_client" -- sh -ec 'exec pg_restore --dbname="$DATABASE_URL" --no-owner --no-privileges --exit-on-error --single-transaction' < "$backup_file"
+```
+
+Point the stopped release's DSN Secret at the recovered database before starting it with the matching image. With a chart-managed CloudNativePG Cluster, leave the old release stopped and intact, and install a recovery release using the new Cluster's app Secret (`database.existingSecret` with `database.dsnKey: uri`). Reuse the intended media paths and downloader connection. Switching off the chart-owned Cluster in the old release can remove that Cluster.
+
+For the recovery start, set both of these chart environment entries under `extraEnv`. Leave them in place until you have verified the result.
+
+```yaml
+extraEnv:
+  - name: BONNYREAD_NZBFAST_REMOVE_COMPLETED
+    value: "false"
+  - name: BONNYREAD_NZBFAST_REMOVE_FAILED
+    value: "false"
+```
+
+Before starting, compare the library and NZBFast queue/history with your backup record. Keep a separate copy of any source you need to preserve. The settings above disable NZBFast cleanup requests. Movie and episode import placement can still move or unlink a verified source as part of import. Start Bonnyread and check readiness, Owner sign-in, settings, root markers and the library.
+
+- A pending job present in the backup can resume using its recorded client ID or submission marker. If the client finished while Bonnyread was stopped, keep the matching history and completed files so it can observe the result.
+- A grab made after the backup has no corresponding job in the restored database. Keep its client entry and files while you check. If it already made it into the library, use library reindexing to reconcile the file in place. For a completed file still outside the library, check the intended title and file first and use a manual import where supported.
+- If Activity shows a missing source, changed root marker, or destination conflict, compare the existing file and its intended path before retrying. Keep the verified library copy, reindex it if its record is missing, and recover a missing source from storage backup if needed. Verify there is one intended library file and record before resuming normal grabs or re-enabling NZBFast cleanup.
