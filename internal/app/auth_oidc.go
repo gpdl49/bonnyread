@@ -680,7 +680,7 @@ func syncGroupRules(ctx context.Context, client *ent.Client, log *auditLog, u *e
 }
 
 func scopeSpec(role user.Role, scope schema.AssignmentScope) assignmentSpec {
-	spec := assignmentSpec{role: role, kinds: sortedSet(scope.Kinds), groups: sortedSet(scope.LibraryGroups), adult: scope.Adult}
+	spec := assignmentSpec{role: role, kinds: sortedSet(scope.Kinds), groups: sortedSet(scope.LibraryGroups)}
 	if len(spec.kinds) == 0 {
 		spec.kinds = nil
 	}
@@ -760,7 +760,7 @@ func scopeBody(scope schema.AssignmentScope) gen.AssignmentScope {
 			groups = append(groups, openapi_types.UUID(id))
 		}
 	}
-	body := gen.AssignmentScope{Kinds: &kinds, LibraryGroupIds: &groups, Adult: &scope.Adult}
+	body := gen.AssignmentScope{Kinds: &kinds, LibraryGroupIds: &groups}
 	if scope.Ownership != "" {
 		ownership := gen.AssignmentScopeOwnership(scope.Ownership)
 		body.Ownership = &ownership
@@ -872,7 +872,7 @@ func validScope(ctx context.Context, client *ent.Client, role user.Role, scope *
 	}
 	input := gen.RoleAssignmentInput{Role: gen.Role(role)}
 	if scope != nil {
-		input.Kinds, input.LibraryGroupIds, input.Adult = scope.Kinds, scope.LibraryGroupIds, scope.Adult
+		input.Kinds, input.LibraryGroupIds = scope.Kinds, scope.LibraryGroupIds
 		if scope.Ownership != nil {
 			ownership := gen.RoleAssignmentInputOwnership(*scope.Ownership)
 			input.Ownership = &ownership
@@ -891,7 +891,7 @@ func validScope(ctx context.Context, client *ent.Client, role user.Role, scope *
 			return schema.AssignmentScope{}, problem(422, "validation_failed", "Unknown library group.")
 		}
 	}
-	out := schema.AssignmentScope{Kinds: spec.kinds, Adult: spec.adult, LibraryGroups: spec.groups}
+	out := schema.AssignmentScope{Kinds: spec.kinds, LibraryGroups: spec.groups}
 	if spec.ownership != nil {
 		out.Ownership = string(*spec.ownership)
 	}

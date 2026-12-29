@@ -19,7 +19,6 @@ type OIDCClaimMap struct {
 // AssignmentScope is the scope of a default or rule assignment (IAM-063).
 type AssignmentScope struct {
 	Kinds         []string `json:"kinds,omitempty"`
-	Adult         bool     `json:"adult,omitempty"`
 	LibraryGroups []string `json:"libraryGroups,omitempty"`
 	Ownership     string   `json:"ownership,omitempty"`
 }

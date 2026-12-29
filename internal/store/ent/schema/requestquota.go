@@ -15,7 +15,7 @@ type RequestQuota struct{ ent.Schema }
 
 func (RequestQuota) Fields() []ent.Field {
 	return []ent.Field{
-		field.Enum("media_kind").Values("tv", "movie", "music", "book", "adult", "comic"),
+		field.Enum("media_kind").Values("tv", "movie", "music", "book", "comic"),
 		field.String("default_subject").Optional().Nillable().NotEmpty(),
 		field.String("user_id").Optional().Nillable().NotEmpty(),
 		field.Int("days").Positive(),
@@ -39,7 +39,7 @@ func (RequestQuota) Annotations() []entschema.Annotation {
 		"quota_subject": "((default_subject IS NULL) <> (user_id IS NULL))",
 		"quota_window":  "days BETWEEN 1 AND 106751",
 		"quota_limit":   "unit_limit IS NULL OR unit_limit >= 0",
-		"quota_kind":    "media_kind IN ('tv','movie','music','book','adult','comic')",
+		"quota_kind":    "media_kind IN ('tv','movie','music','book','comic')",
 		"quota_role":    "default_subject IS NULL OR default_subject IN ('global','owner','admin','manager','member','requester','viewer','service')",
 	})}
 }

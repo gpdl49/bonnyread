@@ -23,7 +23,7 @@ func (BacklogRule) Fields() []ent.Field {
 		field.String("name").NotEmpty().Unique(),
 		field.Bool("enabled").Default(true),
 		// Optional narrowing before the filter runs.
-		field.Enum("media_kind").Values("tv", "movie", "music", "book", "adult", "comic").Optional().Nillable(),
+		field.Enum("media_kind").Values("tv", "movie", "music", "book", "comic").Optional().Nillable(),
 		field.String("slot_definition_id").Optional().Nillable(),
 		// Which wanted reasons are candidates: missing, cutoff_unmet,
 		// cf_below_cutoff (DLD-113).

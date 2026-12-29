@@ -2,7 +2,7 @@ package httpapi
 
 // RequestQuotaReadKinds authorizes the lookup before the backend checks
 // subject existence. A named-user aggregate spans all library groups. Its
-// user:read grant must cover the entire kind, including adult opt-in.
+// user:read grant must cover the entire kind.
 func RequestQuotaReadKinds(p Principal, subjectID string, named bool) ([]string, error) {
 	if !p.Authenticated() {
 		return nil, &Problem{Status: 401, Code: "unauthenticated", Detail: "Authentication required."}
@@ -10,7 +10,7 @@ func RequestQuotaReadKinds(p Principal, subjectID string, named bool) ([]string,
 	if err := p.checkTOTPEnrolment(false); err != nil {
 		return nil, err
 	}
-	kinds := []string{KindMovie, KindTV, KindMusic, KindBook, KindAdult, KindComic}
+	kinds := []string{KindMovie, KindTV, KindMusic, KindBook, KindComic}
 	if !named && subjectID == p.UserID {
 		return kinds, nil
 	}

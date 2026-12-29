@@ -21,7 +21,6 @@ There is also a Tauri desktop app, a Helm chart, a container image and headless 
 | TV, movies | Sonarr, Radarr |
 | Music | Lidarr |
 | Books and audiobooks | Bookshelf (Readarr fork) |
-| Adult | Whisparr v2 and v3 (Eros) |
 | Comics | Kapowarr |
 | Indexers | Prowlarr, Jackett, autobrr |
 | Quality profiles and custom formats | Profilarr, Recyclarr |
@@ -64,7 +63,7 @@ To fetch the reference sources:
 git submodule update --init
 ```
 
-The `whisparr` and `whisparr-eros` submodules are large, so a shallow clone is recommended:
+For a shallow clone of the reference submodules:
 
 ```sh
 git submodule update --init --depth 1

@@ -12,9 +12,7 @@ import (
 // `(user, role, scope, source)`. A user's effective permissions are the union
 // over its assignments, each limited to its own scope.
 //
-// The scope's kind dimension is stored as `kinds` plus `adult`: an empty
-// `kinds` list means every media kind except adult, and adult content is
-// included only when `adult` is set (IAM-066). `library_groups` lists
+// An empty kinds list means every media kind. LibraryGroups lists
 // LibraryGroup ids; empty means every group.
 type RoleAssignment struct{ ent.Schema }
 
@@ -24,7 +22,6 @@ func (RoleAssignment) Fields() []ent.Field {
 		field.Enum("role").Values("owner", "admin", "manager", "member", "requester", "viewer", "service").Immutable(),
 		field.Enum("source").Values("manual", "oidc_group", "forward_auth_group", "media_server_default").Immutable(),
 		field.Strings("kinds").Optional(),
-		field.Bool("adult").Default(false),
 		field.Strings("library_groups").Optional(),
 		// Applies to request and issue resources; absent means any.
 		field.Enum("ownership").Values("own", "any").Optional().Nillable(),

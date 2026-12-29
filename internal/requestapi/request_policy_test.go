@@ -85,7 +85,7 @@ func testRequestPolicyAdministration(t *testing.T, database store.DatabaseConfig
 	denial = s.send(admin, "PUT", defaults+"owner/tv", `{"days":7,"limit":0}`)
 	s.fails(denial, 403, "forbidden")
 	audit(denial, "putRequestQuotaDefault", "user:update", "", "denied")
-	s.fails(s.send(admin, "GET", defaults+"global/adult", ""), 403, "forbidden")
+	s.fails(s.send(admin, "GET", defaults+"global/adult", ""), 400, "validation_failed")
 	s.fails(s.send(scoped, "GET", slot, ""), 404, "not_found")
 	s.fails(s.send(owner, "GET", "/api/v1/users/00000000-0000-0000-0000-000000000001/quota-overrides/tv", ""), 404, "not_found")
 	s.fails(s.send(alice, "GET", override, ""), 403, "forbidden")

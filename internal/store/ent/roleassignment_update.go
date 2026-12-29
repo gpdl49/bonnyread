@@ -46,20 +46,6 @@ func (_u *RoleAssignmentUpdate) ClearKinds() *RoleAssignmentUpdate {
 	return _u
 }
 
-// SetAdult sets the "adult" field.
-func (_u *RoleAssignmentUpdate) SetAdult(v bool) *RoleAssignmentUpdate {
-	_u.mutation.SetAdult(v)
-	return _u
-}
-
-// SetNillableAdult sets the "adult" field if the given value is not nil.
-func (_u *RoleAssignmentUpdate) SetNillableAdult(v *bool) *RoleAssignmentUpdate {
-	if v != nil {
-		_u.SetAdult(*v)
-	}
-	return _u
-}
-
 // SetLibraryGroups sets the "library_groups" field.
 func (_u *RoleAssignmentUpdate) SetLibraryGroups(v []string) *RoleAssignmentUpdate {
 	_u.mutation.SetLibraryGroups(v)
@@ -163,9 +149,6 @@ func (_u *RoleAssignmentUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.KindsCleared() {
 		_spec.ClearField(roleassignment.FieldKinds, field.TypeJSON)
 	}
-	if value, ok := _u.mutation.Adult(); ok {
-		_spec.SetField(roleassignment.FieldAdult, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.LibraryGroups(); ok {
 		_spec.SetField(roleassignment.FieldLibraryGroups, field.TypeJSON, value)
 	}
@@ -227,20 +210,6 @@ func (_u *RoleAssignmentUpdateOne) AppendKinds(v []string) *RoleAssignmentUpdate
 // ClearKinds clears the value of the "kinds" field.
 func (_u *RoleAssignmentUpdateOne) ClearKinds() *RoleAssignmentUpdateOne {
 	_u.mutation.ClearKinds()
-	return _u
-}
-
-// SetAdult sets the "adult" field.
-func (_u *RoleAssignmentUpdateOne) SetAdult(v bool) *RoleAssignmentUpdateOne {
-	_u.mutation.SetAdult(v)
-	return _u
-}
-
-// SetNillableAdult sets the "adult" field if the given value is not nil.
-func (_u *RoleAssignmentUpdateOne) SetNillableAdult(v *bool) *RoleAssignmentUpdateOne {
-	if v != nil {
-		_u.SetAdult(*v)
-	}
 	return _u
 }
 
@@ -376,9 +345,6 @@ func (_u *RoleAssignmentUpdateOne) sqlSave(ctx context.Context) (_node *RoleAssi
 	}
 	if _u.mutation.KindsCleared() {
 		_spec.ClearField(roleassignment.FieldKinds, field.TypeJSON)
-	}
-	if value, ok := _u.mutation.Adult(); ok {
-		_spec.SetField(roleassignment.FieldAdult, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.LibraryGroups(); ok {
 		_spec.SetField(roleassignment.FieldLibraryGroups, field.TypeJSON, value)

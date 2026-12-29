@@ -105,13 +105,11 @@ type Kind string
 
 // Kind values.
 const (
-	KindEpisode    Kind = "episode"
-	KindMovie      Kind = "movie"
-	KindAlbum      Kind = "album"
-	KindBook       Kind = "book"
-	KindScene      Kind = "scene"
-	KindAdultMovie Kind = "adult_movie"
-	KindIssue      Kind = "issue"
+	KindEpisode Kind = "episode"
+	KindMovie   Kind = "movie"
+	KindAlbum   Kind = "album"
+	KindBook    Kind = "book"
+	KindIssue   Kind = "issue"
 )
 
 func (k Kind) String() string {
@@ -121,7 +119,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindEpisode, KindMovie, KindAlbum, KindBook, KindScene, KindAdultMovie, KindIssue:
+	case KindEpisode, KindMovie, KindAlbum, KindBook, KindIssue:
 		return nil
 	default:
 		return fmt.Errorf("item: invalid enum value for kind field: %q", k)

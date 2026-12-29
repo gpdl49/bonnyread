@@ -105,8 +105,6 @@ const (
 	SourceHardcover   Source = "hardcover"
 	SourceOpenlibrary Source = "openlibrary"
 	SourceAudnexus    Source = "audnexus"
-	SourceStashdb     Source = "stashdb"
-	SourceTpdb        Source = "tpdb"
 	SourceComicvine   Source = "comicvine"
 	SourceMetron      Source = "metron"
 )
@@ -118,7 +116,7 @@ func (s Source) String() string {
 // SourceValidator is a validator for the "source" field enum values. It is called by the builders before save.
 func SourceValidator(s Source) error {
 	switch s {
-	case SourceTvdb, SourceTmdb, SourceThexem, SourceMusicbrainz, SourceCaa, SourceHardcover, SourceOpenlibrary, SourceAudnexus, SourceStashdb, SourceTpdb, SourceComicvine, SourceMetron:
+	case SourceTvdb, SourceTmdb, SourceThexem, SourceMusicbrainz, SourceCaa, SourceHardcover, SourceOpenlibrary, SourceAudnexus, SourceComicvine, SourceMetron:
 		return nil
 	default:
 		return fmt.Errorf("metadatadoc: invalid enum value for source field: %q", s)
@@ -142,9 +140,6 @@ const (
 	KindWork         Kind = "work"
 	KindEdition      Kind = "edition"
 	KindAuthor       Kind = "author"
-	KindScene        Kind = "scene"
-	KindPerformer    Kind = "performer"
-	KindStudio       Kind = "studio"
 	KindVolume       Kind = "volume"
 	KindIssue        Kind = "issue"
 )
@@ -156,7 +151,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindSeries, KindEpisode, KindMovie, KindCollection, KindPerson, KindArtist, KindReleaseGroup, KindRelease, KindRecording, KindWork, KindEdition, KindAuthor, KindScene, KindPerformer, KindStudio, KindVolume, KindIssue:
+	case KindSeries, KindEpisode, KindMovie, KindCollection, KindPerson, KindArtist, KindReleaseGroup, KindRelease, KindRecording, KindWork, KindEdition, KindAuthor, KindVolume, KindIssue:
 		return nil
 	default:
 		return fmt.Errorf("metadatadoc: invalid enum value for kind field: %q", k)

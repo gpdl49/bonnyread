@@ -75,8 +75,6 @@ func Domain(arrType string) (merge.Domain, bool) {
 		return merge.DomainMusic, true
 	case "readarr":
 		return merge.DomainBook, true
-	case "whisparr":
-		return merge.DomainAdult, true
 	}
 	return "", false
 }
@@ -95,8 +93,6 @@ func ArrType(d merge.Domain) (string, bool) {
 		return "lidarr", true
 	case merge.DomainBook:
 		return "readarr", true
-	case merge.DomainAdult:
-		return "whisparr", true
 	}
 	return "", false
 }

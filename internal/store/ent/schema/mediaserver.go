@@ -24,7 +24,7 @@ func (MediaServer) Fields() []ent.Field {
 		field.Enum("sign_in_policy").Values("off", "existing_users", "anyone_with_access").Default("off"),
 		// Never Owner or Service (IAM-040, like OIDC rules IAM-036).
 		field.Enum("default_role").Values("admin", "manager", "member", "requester", "viewer").Default("requester"),
-		// Empty means every kind except adult (IAM-065, IAM-066).
+		// Empty means every media kind (IAM-065).
 		field.JSON("default_scope", AssignmentScope{}).Optional(),
 		// Optional PEM CA bundle for the server's TLS (IAM-004).
 		field.String("ca_certificates").Optional(),
