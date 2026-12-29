@@ -82,6 +82,29 @@ func TestEvaluateMovieRelease(t *testing.T) {
 	if want := []string{"Big", "Not Remux"}; !slices.Equal(result.Matched, want) || result.Undetermined != nil {
 		t.Fatalf("matched %v, undetermined %v", result.Matched, result.Undetermined)
 	}
+	t.Run("required indexer flags", func(t *testing.T) {
+		index := Compile([]Format{
+			{Name: "Golden", Conditions: []cond.Condition{
+				{Name: "must be golden", Type: cond.IndexerFlag, Values: []string{"ptp_golden"}, Required: true},
+			}},
+			{Name: "Not golden", Conditions: []cond.Condition{
+				{Name: "must not be golden", Type: cond.IndexerFlag, Values: []string{"ptp_golden"}, Required: true, Negate: true},
+			}},
+		}, Options{})
+		for _, tt := range []struct {
+			flags []string
+			want  string
+		}{
+			{[]string{"golden"}, "Golden"},
+			{nil, "Not golden"},
+		} {
+			input := cond.Facts{IndexerFlags: cond.Is(cond.IndexerFlags{Set: tt.flags, DownloadFactor: 1, UploadFactor: 1})}
+			got := index.Evaluate(t.Context(), cond.NewInput(&input), false).Matched
+			if !slices.Equal(got, []string{tt.want}) {
+				t.Fatalf("matched %v, want %q", got, tt.want)
+			}
+		}
+	})
 }
 
 func TestExplainTraces(t *testing.T) {

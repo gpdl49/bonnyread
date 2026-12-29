@@ -344,6 +344,8 @@ _Status (2026-12-27), PRF-092 and PRF-093:_ implemented as `POST /api/v1/profile
 
 _Status (2026-12-27), PRF-095:_ implemented for the movie and TV domains. On every materialisation (each pull and each write) the materialiser runs each custom format's effective `tests[title|domain]` through the same runner as PRF-090 (`internal/evaluation/cftest`, the shared condition engine) and records each failing test as a `materialise_cf_test_failed` entity problem at the test's path; the pull is never blocked. The UI runs the same endpoint: "Run tests" on a format from a linked database runs its own tests, and the format editor tests unsaved conditions against typed titles. CI runs the pinned Dictionarry suite through the same engine in the env-gated `TestDictionarry` lane (`./scripts/fetch-dictionarry`); its series rows stay pending there. A failure is not classified as a parser disagreement versus a wrong condition; every failing test becomes a problem. Tested on SQLite (PostgreSQL through the same store test when `BONNYREAD_TEST_POSTGRES_DSN` is set).
 
+_Status (2026-12-29), PRF-095 CI coverage:_ `TestDictionarry` compares the pinned v2 sample releases with Profilarr v2 for both movie and TV. The ported Arr tests decide attribute disagreements. See the [E1.3 comparison](../verification/dictionarry-disagreements.md).
+
 ### 3.18 Migration importers
 
 **PRF-096** (SHOULD) A one-shot importer **SHOULD** convert Profilarr user ops (their `desired_state` JSON) into `local` patches, in P1 if it is cheap. [OPN-061] _Source: design/profiles.md Q6; open-issues.md Group C._

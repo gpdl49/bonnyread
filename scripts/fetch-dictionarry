@@ -2,8 +2,7 @@
 """Fetch the pinned Dictionarry sources and print the path to a disposable copy.
 
 The sources are listed in dictionarry-manifest.json: the Dictionarry PCD
-database (v2), its schema, and the v1 YAML database that carries the
-custom-format tests. Each is fetched at its pinned commit, every file under
+database (v2), its schema, and the Profilarr parser and evaluator. Each is fetched at its pinned commit, every file under
 the recorded paths is checked against the manifest's SHA-256 and the run
 fails closed on any difference (D24). Nothing is written inside the
 repository.

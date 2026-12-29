@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+data=$(./scripts/fetch-dictionarry)
+trap 'rm -rf -- "$data"' EXIT
+cp -R scripts/dictionarry-oracle "$data/oracle"
+if ! dotnet build "$data/oracle/Oracle.csproj" -c Release --nologo > /dev/null 2>&1; then
+    echo 'Could not build the pinned Profilarr parser and driver' >&2
+    exit 1
+fi
+BONNYREAD_DICTIONARRY_DIR="$data" go test -count=1 -run '^TestDictionarry$' -v ./internal/evaluation/customformat

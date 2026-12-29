@@ -975,7 +975,6 @@
 [internal/evaluation/customformat]
   TestCompileProblemsDisableOnlyTheirFormat
   TestDictionarry
-  TestDictionarryOutcomeRejectsUnevaluatedPendingCase
   TestEnrichFields
   TestEnrichmentMetrics
   TestEvaluateLazily
@@ -1024,6 +1023,7 @@
   TestApplyProbe
   TestLanguageAggregation
   TestMovieFacts
+  TestTVFactsUseSonarrQualityAndGroup
   TestUnparsableTitleKeepsOnlyKnownFacts
 [internal/evaluation/quality]
   TestCatalogueIDsAreUniqueAndDerivable
