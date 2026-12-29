@@ -1492,6 +1492,10 @@
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+[internal/platform/registry]
+  TestRegistrarBindsFrozenDefinitions
+  TestRegistrarRejectsInvalidRegistration
+  TestRegistrarRejectsLateRegistration
 [internal/plugins]
   TestArchiveFormats
   TestArchiveLyingSize
