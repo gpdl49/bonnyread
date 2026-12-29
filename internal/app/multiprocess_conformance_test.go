@@ -148,12 +148,12 @@ func TestPostgresMultiProcessCluster(t *testing.T) {
 
 	// A change published by a third process reaches both through NOTIFY,
 	// without a change-log row.
-	if err := observer.store.PublishEphemeral(ctx, "activity", downloadProgressKind, map[string]any{
-		"type": downloadProgressKind, "resource": "download", "id": "cluster", "progress": 0.25,
+	if err := observer.store.PublishEphemeral(ctx, "activity", store.DownloadProgressKind, map[string]any{
+		"type": store.DownloadProgressKind, "resource": "download", "id": "cluster", "progress": 0.25,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	expect("ephemeral cluster-a "+downloadProgressKind, "ephemeral cluster-b "+downloadProgressKind)
+	expect("ephemeral cluster-a "+store.DownloadProgressKind, "ephemeral cluster-b "+store.DownloadProgressKind)
 
 	// Each time the schedule falls due, the two schedulers enqueue it once.
 	jobs := func() int {

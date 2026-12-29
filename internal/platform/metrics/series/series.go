@@ -1,7 +1,7 @@
 // Package series holds the process metric families that packages below
-// internal/metrics record into: jobs, leases, SSE, the LISTEN connection,
+// internal/platform/metrics record into: jobs, leases, SSE, the LISTEN connection,
 // rate limits and plug-ins (PLT-096). It imports nothing from Bonnyread, so
-// any package can record without an import cycle; internal/metrics registers
+// any package can record without an import cycle; internal/platform/metrics registers
 // the families on the /metrics registry.
 //
 // Every label comes from a bounded set (PLT-098): job kinds and queues are

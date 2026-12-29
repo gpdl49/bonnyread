@@ -8,7 +8,7 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
-	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 func singleTarget(number int) Target {

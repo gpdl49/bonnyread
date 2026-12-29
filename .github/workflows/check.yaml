@@ -40,6 +40,16 @@ jobs:
           key: check-race-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum', 'sdk/guest/go.sum') }}
       - name: Test restructure dependency graph
         run: go test -count=1 ./internal/app -run '^TestDependencyGraph'
+      - name: Compare restructure runtime registrations
+        shell: sh
+        run: |
+          set -eu
+          expected="$RUNNER_TEMP/restructure-expected.jsonl"
+          actual="$RUNNER_TEMP/restructure-actual.jsonl"
+          awk 'found { print } /^\[runtime\]$/ { found = 1 }' \
+            internal/app/testdata/restructure/baseline-darwin-arm64.txt > "$expected"
+          BONNYREAD_RESTRUCTURE_SNAPSHOT="$actual" go test -count=1 ./internal/app -run '^TestRestructureSnapshot$'
+          diff -u "$expected" "$actual"
       - name: Test app race batch coverage
         run: sh scripts/test-check-app-batches
       - name: Check Go guest SDK

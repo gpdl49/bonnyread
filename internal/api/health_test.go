@@ -17,7 +17,7 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 // observedBackend adds health and cluster metrics. Its session principal

@@ -26,6 +26,8 @@ type Service struct {
 	scrub    func(string) string
 	now      func() time.Time
 	cursor   store.ChangeCursor
+	stop     context.CancelFunc
+	done     chan struct{}
 }
 
 // Options configure a Service. NodeID identifies this node for node-scoped

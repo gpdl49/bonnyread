@@ -177,7 +177,7 @@ func TestStartRunsHealthSchedules(t *testing.T) {
 	}
 	stopped = true
 	select {
-	case <-core.observability.done:
+	case <-core.observability.health.Done():
 	default:
 		t.Fatal("trigger watcher still running after Stop")
 	}

@@ -2,10 +2,8 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
-	"strconv"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -15,8 +13,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/librarygroupmember"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/predicate"
 )
-
-var _ httpapi.EventScope = (*App)(nil)
 
 // scopeDenied is a 403 from Authorize raised inside a transaction. The
 // transaction rolls back, then Execute records the denial (IAM-091) and
@@ -220,50 +216,4 @@ func moviesInScope(ctx context.Context, client *ent.Client, permission string) (
 		ids[row.ID] = true
 	}
 	return false, ids, err
-}
-
-// EventVisible hides `resource.changed` events about movies, downloads and TV
-// downloads outside the stream principal's scope (IAM-064, IAM-067). Other
-// events are not about scoped rows.
-func (app *App) EventVisible(ctx context.Context, principal httpapi.Principal, event httpapi.Event) (bool, error) {
-	if isScanEvent(event.Type) {
-		return app.scanEventVisible(ctx, principal, event)
-	}
-	if event.Type != "resource.changed" && event.Type != downloadProgressKind {
-		return true, nil
-	}
-	var change struct {
-		Resource string `json:"resource"`
-		ID       string `json:"id"`
-	}
-	if err := json.Unmarshal(event.Data, &change); err != nil {
-		return false, nil
-	}
-	switch change.Resource {
-	case "download":
-		all, _ := httpapi.ScopeFilter(principal, "activity:read").LibraryGroups(httpapi.KindMovie)
-		return all, nil
-	case "tv_download":
-		// The same scope as listTVDownloads.
-		return httpapi.ScopeFilter(principal, "activity:read").Contains(httpapi.Target{Kind: httpapi.KindTV}), nil
-	case "item":
-		scope := httpapi.ScopeFilter(principal, "library:read")
-		if all, _ := scope.LibraryGroups(httpapi.KindMovie); all {
-			return true, nil
-		}
-		id, err := strconv.ParseInt(change.ID, 10, 64)
-		if err != nil {
-			return false, nil
-		}
-		m, err := store.MovieByID(ctx, app.store.Catalog, id)
-		if ent.IsNotFound(err) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		target, err := movieTarget(ctx, app.store.Catalog, m)
-		return err == nil && scope.Contains(target), err
-	}
-	return true, nil
 }

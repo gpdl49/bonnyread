@@ -402,8 +402,8 @@ func (work attempt) recordPolicyAction(ctx context.Context, tx *store.Tx, row *e
 // publishProgress shares observation state ephemerally (PLT-071).
 func (work attempt) publishProgress(ctx context.Context, id string, obs dlclient.Observation, at time.Time) {
 	observation := observationOf(obs)
-	if err := work.app.store.PublishEphemeral(ctx, "activity", downloadProgressKind, map[string]any{
-		"type": downloadProgressKind, "resource": "download", "id": id, "observedAt": at,
+	if err := work.app.store.PublishEphemeral(ctx, "activity", store.DownloadProgressKind, map[string]any{
+		"type": store.DownloadProgressKind, "resource": "download", "id": id, "observedAt": at,
 		"state": observation.State, "progress": observation.Progress, "ratio": observation.Ratio,
 		"seeds": observation.Seeds, "peers": observation.Peers, "downRate": observation.DownRate,
 		"etaSeconds": observation.ETASeconds,

@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
@@ -19,6 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/healthissue"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/rootfolder"
+	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
 func text(t *testing.T, gather func() ([]byte, error)) string {
@@ -249,10 +249,10 @@ func TestLoadSnapshot(t *testing.T) {
 	for _, id := range []string{"rss-a", "rss-never"} {
 		db.Catalog.Indexer.Create().SetID(id).SetName(id).SetDriver("torznab").SetBaseURL("https://tracker.invalid").
 			SetEnableRss(true).SetMovieCategories([]int{2000}).SetTags([]string{}).SetSearchParameters(map[string][]string{}).
-			SetLimits(acquisition.Limits{}).ExecX(ctx)
+			SetLimits(model.Limits{}).ExecX(ctx)
 	}
 	db.Catalog.IndexerState.Create().SetIndexerID("rss-a").
-		SetFacets(map[string]acquisition.FacetState{"rss": {State: "ok", LastSuccess: now.Add(-5 * time.Minute)}}).ExecX(ctx)
+		SetFacets(map[string]model.FacetState{"rss": {State: "ok", LastSuccess: now.Add(-5 * time.Minute)}}).ExecX(ctx)
 	db.Catalog.IndexerState.Create().SetIndexerID("rss-never").ExecX(ctx)
 	s, err := LoadSnapshot(ctx, db.Catalog, db.State.DB, now)
 	if err != nil {

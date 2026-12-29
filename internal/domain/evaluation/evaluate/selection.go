@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/rank"
-	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 // TVSelection is the stage 6 result. A selected Accept can proceed to grab;

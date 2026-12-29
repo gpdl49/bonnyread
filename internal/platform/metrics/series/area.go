@@ -8,7 +8,7 @@ import (
 
 // Area process metrics: acquisition (ACQ-117, ACQ-161), evaluation
 // (EVL-044, EVL-105), downloads (DLD-123) and import (IMP-091). Database
-// gauges of these areas are on /metrics/cluster (internal/metrics).
+// gauges of these areas are on /metrics/cluster (internal/platform/metrics).
 
 var (
 	acquisitionRequests = prometheus.NewCounterVec(prometheus.CounterOpts{

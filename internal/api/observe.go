@@ -6,7 +6,7 @@ import (
 
 	"github.com/getkin/kin-openapi/routers"
 
-	"github.com/gpdl49/bonnyread/internal/metrics"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 )
 
 // observe records the request under its OpenAPI route template, never the
