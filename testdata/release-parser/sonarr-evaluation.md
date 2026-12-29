@@ -299,7 +299,7 @@ longer skipped.
 - Languages without an ISO 639-1 code fold to pt, es or nl, and
   Original is not reported.
 - The future air date check uses the wall clock, as Sonarr does.
-- Production evaluation (`internal/evaluation`) still uses the TV
+- Production evaluation (`internal/domain/evaluation`) still uses the TV
   matchers; wiring `tv.Parse` and `tv.ParsePath` into release evaluation
   and import is separate work.
 - `ParsePath` never resolves a path without a parent directory against the

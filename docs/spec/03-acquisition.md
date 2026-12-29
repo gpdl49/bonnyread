@@ -615,7 +615,7 @@ _Status (2026-12-27):_ an announce is not evaluated in process. `storeAnnounce` 
 
 **ACQ-149** (MUST) Acquisition **MUST NOT** call Enrich on its own initiative; only evaluation requests it, and only when an unknown fact could change the outcome. _Source: O6; evaluation.md §3.8._
 
-_Status (2026-12-27):_ `Enrich` is not implemented in acquisition (ACQ-146–148). Evaluation has the calling side (`EvaluateLazily` in `internal/evaluation/customformat`), but nothing calls it, so facts an indexer does not send stay unknown.
+_Status (2026-12-27):_ `Enrich` is not implemented in acquisition (ACQ-146–148). Evaluation has the calling side (`EvaluateLazily` in `internal/domain/evaluation/customformat`), but nothing calls it, so facts an indexer does not send stay unknown.
 
 ---
 

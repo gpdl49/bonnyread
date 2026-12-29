@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"

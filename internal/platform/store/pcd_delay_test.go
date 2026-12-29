@@ -4,12 +4,12 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/profiles/merge"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/delayprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/pcddatabase"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
-	"github.com/gpdl49/bonnyread/internal/profiles/merge"
 )
 
 // The extension schema's delay settings materialise into the delay profile
