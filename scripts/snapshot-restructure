@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+export GOWORK=off
+pattern='^(Test|Example|Fuzz)'
+if [ -d internal/releaseparser/eval ]; then
+    evaluator=internal/releaseparser/eval
+else
+    evaluator=internal/domain/releaseparser/eval
+fi
+
+# Pass the same Go build flags to both inventories and the runtime probe.
+# For -tags=webui, build the frontend first as in Check.
+go test -json -list "$pattern" "$@" ./... > "$scratch/root.json"
+(cd "$evaluator" && go test -json -list "$pattern" "$@" ./...) > "$scratch/eval.json"
+BONNYREAD_RESTRUCTURE_SNAPSHOT="$scratch/runtime.jsonl" \
+    go test -count=1 -run '^TestRestructureSnapshot$' "$@" ./internal/app >&2
+
+python3 - "$scratch/root.json" "$scratch/eval.json" <<'PY'
+import json
+import re
+import sys
+
+packages = {}
+prefix = "github.com/gpdl49/bonnyread/"
+for path in sys.argv[1:]:
+    with open(path, encoding="utf-8") as stream:
+        for line in stream:
+            event = json.loads(line)
+            if event["Action"] == "start":
+                packages.setdefault(event["Package"].removeprefix(prefix), set())
+            if event["Action"] != "output" or "Package" not in event:
+                continue
+            name = event["Output"].strip()
+            if re.fullmatch(r"(Test|Example|Fuzz)\w*", name):
+                packages[event["Package"].removeprefix(prefix)].add(name)
+
+for package, names in sorted(packages.items()):
+    print(f"[{package}]")
+    for name in sorted(names):
+        print(f"  {name}")
+PY
+printf '\n[runtime]\n'
+cat "$scratch/runtime.jsonl"
