@@ -228,7 +228,17 @@ func tLibrary(endpoint string, httpClient *http.Client) (backend, error) {
 			return c.TorrentRemove(ctx, tr.TorrentRemovePayload{IDs: []int64{*rows[0].ID}})
 		},
 		actions: []operation{
-			{"space", func(ctx context.Context, f fixture) error { _, _, err := c.FreeSpace(ctx, dest); return err }},
+			{"space", func(ctx context.Context, f fixture) error {
+				settings, err := c.SessionArgumentsGet(ctx, []string{"download-dir"})
+				if err != nil {
+					return err
+				}
+				if settings.DownloadDir == nil {
+					return errEvidence
+				}
+				_, _, err = c.FreeSpace(ctx, *settings.DownloadDir)
+				return err
+			}},
 			{"alternative speed", func(ctx context.Context, f fixture) error {
 				_, err := c.SessionArgumentsGet(ctx, []string{"alt-speed-enabled"})
 				return err
@@ -352,17 +362,23 @@ func rNative(endpoint string) (backend, error) {
 		probe: c.Negotiate,
 		add:   func(ctx context.Context, f fixture) error { return c.AddFilePaused(ctx, f.data, f.hash, root, attempt) },
 		present: func(ctx context.Context, f fixture) (bool, error) {
-			hashes, err := c.Hashes(ctx)
-			if err != nil || !slices.ContainsFunc(hashes, func(h string) bool { return strings.EqualFold(h, f.hash) }) {
-				return false, err
+			row, err := c.Status(ctx, f.hash)
+			if errors.Is(err, rtorrent.ErrNotFound) {
+				return false, nil
 			}
-			row, err := c.Observe(ctx, f.hash)
-			return row.SavePath == dest, err
+			return row.Hash == f.hash && row.SavePath == dest, err
 		},
 		remove: func(ctx context.Context, f fixture) error { return c.Erase(ctx, f.hash) },
 		actions: []operation{
 			{"space", func(ctx context.Context, f fixture) error { _, _, err := c.FreeSpace(ctx, root); return err }},
-			{"status", func(ctx context.Context, f fixture) error { _, err := c.Status(ctx, f.hash); return err }},
+			{"observe", func(ctx context.Context, f fixture) error { _, err := c.Observe(ctx, f.hash); return err }},
+			{"list", func(ctx context.Context, f fixture) error {
+				hashes, err := c.Hashes(ctx)
+				if err == nil && !slices.Contains(hashes, f.hash) {
+					return errEvidence
+				}
+				return err
+			}},
 			{"files/skip", func(ctx context.Context, f fixture) error {
 				files, err := c.Files(ctx, f.hash)
 				if err != nil {
@@ -396,7 +412,8 @@ func rLibrary(endpoint string, httpClient *http.Client) backend {
 			for _, row := range rows {
 				if strings.EqualFold(row.Hash, f.hash) {
 					directory, err := rpc.Call(ctx, "d.directory_base", row.Hash)
-					return directory == dest, err
+					values, ok := directory.([]any)
+					return ok && len(values) == 1 && values[0] == dest, err
 				}
 			}
 			return false, err

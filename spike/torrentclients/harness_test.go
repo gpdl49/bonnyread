@@ -6,6 +6,7 @@ import (
 	"crypto/sha1" // BitTorrent v1 info hashes and piece checksums.
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -148,6 +149,9 @@ func interceptAdd(t *testing.T, endpoint, kind, fault string) *addFault {
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
 		}
+		// A forwarded Accept-Encoding would make the upstream transport pass a
+		// compressed response through, hiding the add acknowledgement.
+		r.Header.Set("Accept-Encoding", "identity")
 		r.Header.Del("X-D40-Test-Add")
 		if isAdd(kind, r.URL.Path, body) {
 			f.dispatched.Add(1)
@@ -176,12 +180,24 @@ func isAdd(kind, path string, body []byte) bool {
 func acceptedAdd(kind string, body []byte) bool {
 	switch kind {
 	case "qbittorrent":
+		var reply struct {
+			SuccessCount int `json:"success_count"`
+			PendingCount int `json:"pending_count"`
+		}
 		return bytes.Equal(bytes.TrimSpace(body), []byte("Ok.")) ||
-			bytes.Contains(body, []byte(`"success_count":1`)) || bytes.Contains(body, []byte(`"pending_count":1`))
+			json.Unmarshal(body, &reply) == nil && (reply.SuccessCount == 1 || reply.PendingCount == 1)
 	case "transmission":
-		return bytes.Contains(body, []byte(`"torrent-added"`))
+		var reply struct {
+			Result    string                     `json:"result"`
+			Arguments map[string]json.RawMessage `json:"arguments"`
+		}
+		return json.Unmarshal(body, &reply) == nil && reply.Result == "success" && reply.Arguments["torrent-added"] != nil
 	case "deluge":
-		return bytes.Contains(body, []byte(`"error": null`)) || bytes.Contains(body, []byte(`"error":null`))
+		var reply struct {
+			Result string          `json:"result"`
+			Error  json.RawMessage `json:"error"`
+		}
+		return json.Unmarshal(body, &reply) == nil && len(reply.Result) == 40 && string(reply.Error) == "null"
 	case "rtorrent":
 		return bytes.Contains(body, []byte("<params>")) && !bytes.Contains(body, []byte("<fault>"))
 	}
