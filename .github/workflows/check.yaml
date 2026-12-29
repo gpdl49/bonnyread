@@ -63,9 +63,9 @@ jobs:
     name: Race (${{ matrix.shard }})
     needs: go
     runs-on: ubuntu-latest
-    # The internal Go test timeout stays at 40m. The job budget includes
-    # checkout, cache restore, and the PostgreSQL service where applicable.
-    timeout-minutes: 15
+    # Target 15 minutes measured wall time. Allow for a slow runner or cold
+    # cache so the test output is available if a shard exceeds that target.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.go.outputs.matrix) }}
@@ -79,7 +79,7 @@ jobs:
         ports:
           - 5432/tcp
         options: >-
-          --health-cmd \"pg_isready -h 127.0.0.1 -U postgres -d bonnyread_test\"
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d bonnyread_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
