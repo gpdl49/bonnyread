@@ -2,6 +2,9 @@ name: Packages
 on:
   push:
     branches: [main]
+    # Stable tags as recognized by scripts/p1-release-tag. Push path filters
+    # apply to branches only.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
     paths:
       - .github/workflows/packages.yaml
       - build/packaging/**
@@ -49,6 +52,7 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
+          cache: ${{ !(github.event_name == 'push' && github.ref_type == 'tag') }}
           cache-dependency-path: go.sum
       - name: Build the web UI
         run: |
@@ -67,7 +71,22 @@ jobs:
           sudo apt-get install -y --no-install-recommends nsis rpm shellcheck
       - run: shellcheck build/packaging/build.sh build/packaging/linux/*.sh
       - name: Build the packages
+        if: github.event_name != 'push' || github.ref_type != 'tag'
         run: build/packaging/build.sh "0.0.0-ci.$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/packages"
+      - name: Build the stable release packages
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          BONNYREAD_REQUIRE_PROJECT_KEYS: '1'
+          BONNYREAD_TVDB_API_KEY: ${{ secrets.BONNYREAD_TVDB_API_KEY }}
+          BONNYREAD_TMDB_API_KEY: ${{ secrets.BONNYREAD_TMDB_API_KEY }}
+        run: |
+          set -eu
+          ./scripts/build-ldflags >/dev/null
+          # Go diagnostics can include linker flags.
+          if ! build/packaging/build.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/packages" >/dev/null 2>&1; then
+            echo "Failed to build the release packages" >&2
+            exit 1
+          fi
       - name: List package contents
         run: |
           set -euo pipefail
