@@ -146,6 +146,7 @@ kubectl rollout status deployment/fixture --timeout=120s
 
 if [[ $suite == operations ]]; then
   source "$chart/ci/operations-rehearsal"
+  check_guide_commands
   release=bonnyread values_file=$bundled_values guide install
 else
   helm install bonnyread "$chart" -f "$bundled_values" --wait=legacy --timeout=5m

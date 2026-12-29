@@ -4,15 +4,30 @@ guide() {
   local section=$1
   local guide_path="$chart/../../docs/operations.md"
   awk -v label="<!-- rehearse: $section -->" '
-    $0 == label { matches++; next }
-    matches && /^```fish$/ { inside = 1; next }
+    $0 == label { matches++; previous = $0; next }
+    previous == label && /^```fish$/ { inside = 1; previous = ""; next }
     inside && /^```$/ { inside = 0; complete++; next }
     inside { print }
-    complete { exit }
+    { previous = $0 }
     END { if (matches != 1 || complete != 1) exit 1 }
   ' "$guide_path" >"$work/guide.fish"
+  test -s "$work/guide.fish"
   echo "Running guide section: $section (release $release)"
   chart=$chart namespace=$namespace fish --no-config "$work/guide.fish"
+}
+
+check_guide_commands() {
+  local actual
+  actual=$(awk '
+    /^```fish$/ { print previous }
+    { previous = $0 }
+  ' "$chart/../../docs/operations.md")
+  local expected
+  expected=$(printf '<!-- rehearse: %s -->\n' install stop dump start upgrade rollback restore)
+  if [[ $actual != "$expected" ]]; then
+    echo "Guide command blocks changed. Update the operations rehearsal with the new steps." >&2
+    return 1
+  fi
 }
 
 eventually() {
@@ -114,6 +129,11 @@ completed_in_client() {
       length == 1 and .[0].status == "Completed" and .[0].nzo_id == $client' >/dev/null
 }
 
+pending_download() {
+  api /activity | jq -e --arg marker "$marker" --arg client "$client_id" \
+    '.items | any(.id == $marker and .phase == "downloading" and .clientId == $client)' >/dev/null
+}
+
 library_record() {
   api /items | jq -e --arg id "$item" \
     '.items | any(.id == $id and .title == "Lantern Harbor" and .monitored)' >/dev/null
@@ -169,6 +189,7 @@ YAML
   kubectl create secret generic bonnyread-database --from-file="$work/dsn"
   cat >"$values_file" <<YAML
 replicaCount: 1
+publicOrigin: $origin
 image:
   tag: sha-$baseline
 database:
@@ -241,8 +262,7 @@ YAML
     jq -er .target.id)
   client_id=$(eventually 50 queued_client_id)
   test -n "$client_id"
-  api /activity | jq -e --arg marker "$marker" \
-    '.items | any(.id == $marker and .phase != "imported")' >/dev/null
+  eventually 25 pending_download
   create_client "$backup_client" bonnyread-database
 
   guide stop
@@ -284,6 +304,7 @@ YAML
   copy_volume 'find /copy/movies -type f -name "*.mp4" -exec cat {} +' >"$work/imported.mp4"
   cmp "$work/retained.mp4" "$work/imported.mp4"
   completed_in_client
+  native queue | jq -e --arg marker "$marker" '.queue.slots | all(.filename != $marker)' >/dev/null
   if bundle_file 'test -z "$(find /media/downloads/bonnyread-movies -type f -name "*.mp4")"'; then
     echo 'NZBFast history was retained, but Bonnyread import placement removed the completed source.'
   fi
