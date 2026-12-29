@@ -78,7 +78,14 @@ func run(dir, socket, readyFile string) error {
 	}
 	defer core.Close()
 
-	api, err := requestapi.New(core, origin)
+	api, err := requestapi.New(core, origin,
+		core.RequestAPI(),
+		core, // Quotas
+		core, // Policies
+		core, // Discovery
+		core, // Issues
+		core, // Staged notifications
+	)
 	if err != nil {
 		return err
 	}
