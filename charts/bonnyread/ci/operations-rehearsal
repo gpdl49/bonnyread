@@ -121,7 +121,7 @@ app_ready() {
 write_dsn() {
   local database=$1
   kubectl get secret bonnyread-db-app -o json |
-    jq -er --arg database "$database" '.data.uri | @base64d | sub("/bonnyread(?=[?]|$)"; "/" + $database)' \
+    jq -ej --arg database "$database" '.data.uri | @base64d | sub("/bonnyread(?=[?]|$)"; "/" + $database)' \
       >"$work/dsn"
 }
 
@@ -258,6 +258,8 @@ YAML
   open_app
   sign_in
   ops_pod=$(check_client_pod "$release")
+  # The device numbers are from the probe container.
+  # shellcheck disable=SC2016
   copy_volume '
     test "$(stat -c %d /media/downloads)" != "$(stat -c %d /copy/movies)"
     df -Pk /media/downloads /copy/movies
@@ -344,6 +346,8 @@ YAML
   cmp "$work/retained.mp4" "$work/imported.mp4"
   completed_in_client
   native queue | jq -e --arg marker "$marker" '.queue.slots | all(.filename != $marker)' >/dev/null
+  # The source path is inside the probe container.
+  # shellcheck disable=SC2016
   if bundle_file 'test -z "$(find /media/downloads/bonnyread-movies -type f -name "*.mp4")"'; then
     echo 'NZBFast history was retained, but Bonnyread import placement removed the completed source.'
   fi

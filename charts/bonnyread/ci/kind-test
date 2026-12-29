@@ -145,6 +145,7 @@ kubectl wait --for=condition=complete job/media-setup --timeout=180s
 kubectl rollout status deployment/fixture --timeout=120s
 
 if [[ $suite == operations ]]; then
+  # shellcheck source=operations-rehearsal
   source "$chart/ci/operations-rehearsal"
   check_guide_commands
   release=bonnyread values_file=$bundled_values guide install

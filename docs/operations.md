@@ -49,7 +49,7 @@ if test (count $pods) -gt 0
 end
 ```
 
-Use a private PostgreSQL client pod in the release namespace. It needs `pg_dump` and `pg_restore` at least as new as the server, and `DATABASE_URL` set from the connection URI's Secret key. This works for either database choice. Use a direct connection to the writer. Set `backup_client` to the pod name and `backup_file` to a new path in private storage.
+Use a private PostgreSQL client pod in the release namespace. It needs `pg_dump` and `pg_restore` at least as new as the server, and `DATABASE_URL` set from the connection URI's Secret key. This works for either database choice. Use the exact URI bytes, with no trailing newline, and connect directly to the writer. Set `backup_client` to the pod name and `backup_file` to a new path in private storage.
 
 <!-- rehearse: dump -->
 ```fish
