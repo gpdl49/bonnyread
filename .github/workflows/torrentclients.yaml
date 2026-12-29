@@ -1,0 +1,23 @@
+name: Fixed native torrent client qualification
+on:
+  push:
+    branches: ['bb/t06-fixed-daemon-evidence-thr_yvgjnz7ad5']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: spike/torrentclients
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: spike/torrentclients/go.mod
+          cache-dependency-path: spike/torrentclients/go.sum
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: sh -n run-containers.sh container/start.sh
+      - run: ./run-containers.sh

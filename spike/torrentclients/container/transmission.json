@@ -1,0 +1,13 @@
+{
+  "download-dir": "/downloads",
+  "dht-enabled": false,
+  "lpd-enabled": false,
+  "pex-enabled": false,
+  "port-forwarding-enabled": false,
+  "rpc-authentication-required": true,
+  "rpc-bind-address": "127.0.0.1",
+  "rpc-host-whitelist-enabled": false,
+  "rpc-password": "synthetic-password",
+  "rpc-username": "synthetic-user",
+  "rpc-whitelist": "127.0.0.1"
+}
