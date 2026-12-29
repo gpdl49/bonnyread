@@ -96,7 +96,12 @@ sign_in() {
 }
 
 backup_setting() {
-  api /settings/backup | jq -e --argjson expected "$1" '.externalBackupAcknowledged == $expected' >/dev/null
+  local actual
+  actual=$(api /settings/backup | jq -r .externalBackupAcknowledged)
+  if [[ $actual != "$1" ]]; then
+    printf 'Expected externalBackupAcknowledged=%s, got %s\n' "$1" "$actual" >&2
+    return 1
+  fi
 }
 
 set_backup_setting() {
@@ -178,7 +183,8 @@ pending_download() {
 
 library_record() {
   api /items | jq -e --arg id "$item" \
-    '.items | any(.id == $id and .title == "Lantern Harbor" and .monitored)' >/dev/null
+    '.items | any(.id == $id and .title == "Lantern Harbor" and .monitored)' >/dev/null ||
+    { echo 'The monitored fixture catalog item is missing' >&2; return 1; }
 }
 
 imported_once() {
@@ -332,18 +338,29 @@ YAML
   create_client "$restore_client" restored-database
   test "$(postgres -d operations_restored -Atc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")" = 0
   guide restore
-  kubectl create secret generic bonnyread-database --from-file="$work/dsn" --dry-run=client -o json |
-    jq '{data}' | kubectl patch secret bonnyread-database --type=merge --patch-file=/dev/stdin
-  guide start
+  # Select a fresh Secret name so a cached projection of the original DSN
+  # cannot briefly restart the workload against the pre-restore database.
+  sed 's/existingSecret: bonnyread-database/existingSecret: restored-database/' "$values_file" \
+    >"$work/restored-values.yaml"
+  values_file="$work/restored-values.yaml"
+  guide upgrade
   open_app
   sign_in
+  test "$(postgres -d postgres -Atc "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = 'operations_restored' AND usename = 'bonnyread')")" = t ||
+    { echo 'Bonnyread is not connected to the restored database' >&2; return 1; }
   backup_setting true
   library_record
-  eventually 80 imported_once
+  echo 'Confirmed restored database connection, Owner sign-in, backup setting and catalog item'
+  if ! eventually 80 imported_once; then
+    api /activity | jq -c --arg marker "$marker" --arg client "$client_id" '
+      [.items[] | select(.id == $marker) | {phase, matchesOriginalClient: (.clientId == $client)}]
+    '
+    return 1
+  fi
   api /items | jq -e --arg id "$item" '
     .items[] | select(.id == $id) | .files |
       length == 1 and .[0].source == "import" and .[0].transfer == "copy"
-  ' >/dev/null
+  ' >/dev/null || { echo 'Expected a single library file with transfer method copy' >&2; return 1; }
   ops_pod=$(check_client_pod "$release")
   copy_volume 'find /copy/movies -type f -name "*.mp4" -exec cat {} +' >"$work/imported.mp4"
   cmp "$work/retained.mp4" "$work/imported.mp4"
