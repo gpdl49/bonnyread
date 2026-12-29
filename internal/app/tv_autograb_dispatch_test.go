@@ -17,9 +17,9 @@ import (
 	"github.com/oapi-codegen/nullable"
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent/qbtest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"

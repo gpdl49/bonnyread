@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/payload"
 	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"

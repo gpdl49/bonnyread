@@ -7,7 +7,7 @@ import (
 	"maps"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/metadata/xem"
+	"github.com/gpdl49/bonnyread/internal/domain/metadata/xem"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/entity"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/externalid"

@@ -16,11 +16,11 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
-	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
+	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 

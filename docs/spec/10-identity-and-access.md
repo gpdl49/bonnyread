@@ -4,7 +4,7 @@ This file specifies who can use a bonnyread server and what they may do. It cove
 
 **Status (2026-12-27).** Known gaps (the list may be incomplete):
 
-- IAM-004: the OIDC and media-server sign-in clients accept a custom CA bundle but not a pinned certificate (`internal/identity/oidc/oidc.go`, `internal/identity/mediaserver/mediaserver.go`).
+- IAM-004: the OIDC and media-server sign-in clients accept a custom CA bundle but not a pinned certificate (`internal/domain/identity/oidc/oidc.go`, `internal/domain/identity/mediaserver/mediaserver.go`).
 - IAM-025: reset by another user exists. The P1 Owner reset command is decided, not built yet (API-094, D41). E-mail reset is after P1.
 - IAM-039: local login cannot be disabled, and there is no one-time login link.
 - IAM-041: no Jellyfin Quick Connect.

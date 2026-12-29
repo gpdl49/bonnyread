@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/identity/mediaserver/mediaservertest"
+	"github.com/gpdl49/bonnyread/internal/domain/identity/mediaserver/mediaservertest"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/auditevent"
