@@ -52,7 +52,7 @@ type metadataValidator func(ctx context.Context) (metadataCheck, error)
 
 // setupMetadata builds the metadata source clients over the catalog's
 // credential store and registers their credential tests.
-func (app *App) setupMetadata(ctx context.Context, config Config) error {
+func (app *App) setupMetadata(ctx context.Context, config Config, providers providerFactories) error {
 	resolver := app.Credentials()
 	app.metadataGates = map[metadata.SourceID]*cooldown.Gate{}
 	for _, source := range []metadata.SourceID{tvdb.SourceID, tmdb.SourceID} {
@@ -62,7 +62,7 @@ func (app *App) setupMetadata(ctx context.Context, config Config) error {
 			return err
 		}
 	}
-	client, err := tvdb.New(tvdb.Config{
+	client, err := providers.tvdb(tvdb.Config{
 		Origin:      config.TVDBOrigin,
 		Credentials: tvdbCredentials(resolver),
 		Tokens:      resolver.TVDBTokens(),
@@ -80,7 +80,7 @@ func (app *App) setupMetadata(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	movies, err := tmdb.New(tmdb.Config{Origin: config.TMDbOrigin, Credentials: tmdbCredentials(resolver),
+	movies, err := providers.tmdb(tmdb.Config{Origin: config.TMDbOrigin, Credentials: tmdbCredentials(resolver),
 		Gate: app.metadataGates[tmdb.SourceID]})
 	if err != nil {
 		return err

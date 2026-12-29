@@ -12,6 +12,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -47,7 +48,16 @@ func rssSchedule(row *ent.Indexer, ircOK bool) schedule.Def {
 // bounds (PLT-053).
 func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 	s := &schedule.Scheduler{Store: db, Node: nodeID, NodeQueue: node.NodeQueue}
-	for _, kind := range []schedule.Kind{
+	for _, kind := range scheduledJobKinds() {
+		if err := s.RegisterKind(kind); err != nil {
+			panic(err)
+		}
+	}
+	return s
+}
+
+func scheduledJobKinds() []schedule.Kind {
+	return []schedule.Kind{
 		{Name: indexerRSSArgs{}.Kind(), MinInterval: 10 * time.Minute},
 		{Name: housekeeping.ParentKind, Priority: schedule.PriorityBackground},
 		{Name: notify.AlertsKind, Queue: notify.Queue, UniqueOpts: notify.AlertsUnique()},
@@ -71,12 +81,16 @@ func newScheduler(db *store.Store, nodeID string) *schedule.Scheduler {
 		{Name: downloadClientPollArgs{}.Kind(), Priority: schedule.PriorityHigh, MinInterval: time.Second},
 		{Name: metadataRefreshPlanArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: downloadOrphanArgs{}.Kind(), Priority: schedule.PriorityBackground, UniqueOpts: indexerPendingUnique()},
-	} {
-		if err := s.RegisterKind(kind); err != nil {
-			panic(err)
+	}
+}
+
+func scheduledJob(args river.JobArgs) registry.JobOptions {
+	for _, kind := range scheduledJobKinds() {
+		if kind.Name == args.Kind() {
+			return registry.JobOptions{Schedule: &kind}
 		}
 	}
-	return s
+	return registry.JobOptions{Schedule: &schedule.Kind{}}
 }
 
 // kindOf takes a kind's queue, attempts and uniqueness from its args'
@@ -94,6 +108,13 @@ func kindOf(args river.JobArgs) schedule.Kind {
 // marked RunOnStart also run at every boot, as their River periodic jobs
 // did.
 func (app *App) systemSchedules() []schedule.Def {
+	if app.registrar != nil {
+		return app.registrar.Schedules()
+	}
+	return app.systemScheduleDefaults(app.profileDefaults)
+}
+
+func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 	interval := func(key, kind string, args any, every time.Duration, onStart bool) schedule.Def {
 		return schedule.Def{Key: key, Kind: kind, Args: args, SpecKind: schedule.Interval,
 			Spec: every.String(), Overlap: schedule.Skip, RunOnStart: onStart}
@@ -121,7 +142,7 @@ func (app *App) systemSchedules() []schedule.Def {
 	// Seeding the default profile databases is idempotent; the daily run
 	// only matters when a first boot's seed failed (PRF-014).
 	seed := interval("system:pcd.defaults", pcdDefaultsArgs{}.Kind(), nil, 24*time.Hour, true)
-	seed.Disabled = !app.profileDefaults
+	seed.Disabled = !profileDefaults
 	defs = append(defs, seed)
 	if app.backups != nil {
 		// PostgreSQL physical backups are operator-managed.
@@ -198,38 +219,43 @@ func (app *App) setupSchedules(ctx context.Context) error {
 			return fmt.Errorf("schedule %s: %w", def.Key, err)
 		}
 	}
-	if err := app.healthSchedules(ctx); err != nil {
+	if err := app.registrar.ReconcileBootSchedules(ctx); err != nil {
 		return err
 	}
 	return app.store.Transact(ctx, func(tx *store.Tx) error {
-		if err := app.syncDownloadClientPoll(ctx, tx); err != nil {
-			return err
-		}
-		// The backlog rules replace the 15-minute automatic movie search
-		// (DLD-113); its schedule is removed and each enabled rule has one.
-		if err := s.Delete(ctx, tx, retiredAutomaticScheduleKey); err != nil {
-			return err
-		}
-		rules, err := tx.Catalog.BacklogRule.Query().All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, rule := range rules {
-			if err := app.backlogRuleChanged(ctx, tx, rule); err != nil {
-				return err
-			}
-		}
-		rows, err := tx.Catalog.Indexer.Query().All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
-				return err
-			}
-		}
-		return nil
+		return app.registrar.ReconcileSchedules(ctx, tx)
 	})
+}
+
+func (app *App) reconcileBacklogSchedules(ctx context.Context, tx *store.Tx) error {
+	// The backlog rules replace the 15-minute automatic movie search
+	// (DLD-113); its schedule is removed and each enabled rule has one.
+	if err := app.schedules().Delete(ctx, tx, retiredAutomaticScheduleKey); err != nil {
+		return err
+	}
+	rules, err := tx.Catalog.BacklogRule.Query().All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, rule := range rules {
+		if err := app.backlogRuleChanged(ctx, tx, rule); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (app *App) reconcileRSSSchedules(ctx context.Context, tx *store.Tx) error {
+	rows, err := tx.Catalog.Indexer.Query().All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if err := app.syncIndexerSchedule(ctx, tx, row); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // startScheduler runs the scheduler loop on a worker node (PLT-047).

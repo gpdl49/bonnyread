@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 )
@@ -46,13 +45,13 @@ func optionalPair(name, origin, key string) (bool, error) {
 	return true, nil
 }
 
-func (app *App) setupUpstreams(config Config) error {
+func (app *App) setupUpstreams(config Config, providers providerFactories) error {
 	indexer, err := optionalPair("indexer", config.IndexerOrigin, config.IndexerKey)
 	if err != nil {
 		return err
 	}
 	if indexer {
-		if app.acquisition, err = acquisition.New(config.IndexerOrigin, config.IndexerKey); err != nil {
+		if app.acquisition, err = providers.indexer(config.IndexerOrigin, config.IndexerKey); err != nil {
 			return err
 		}
 	}
@@ -65,7 +64,7 @@ func (app *App) setupUpstreams(config Config) error {
 		app.downloader = unconfiguredDownloader{}
 		return nil
 	}
-	nzb, err := nzbfast.New(config.NZBFastOrigin, config.NZBFastKey)
+	nzb, err := providers.nzbfast(config.NZBFastOrigin, config.NZBFastKey)
 	if err != nil {
 		return err
 	}

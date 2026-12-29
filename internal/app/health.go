@@ -17,6 +17,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/storage"
 )
 
@@ -38,14 +39,9 @@ type observability struct {
 	done    chan struct{}
 }
 
-// setupHealth registers the redaction set, the built-in checks, their
-// workers and schedules. It runs after the queue is configured.
-func (app *App) setupHealth(config Config, workers *river.Workers) error {
+// registerHealth contributes the built-in checks in their existing order.
+func (app *App) registerHealth(config Config, reg *registry.Registrar) error {
 	metrics.Secrets.Add(config.IndexerKey, config.NZBFastKey, config.RadarrPreview.Key, config.SonarrPreview.Key)
-	nodeID := config.NodeID
-	if nodeID == "" {
-		nodeID = "local"
-	}
 	roots := []health.Root{{Name: "download", Path: app.downloadDir, Writable: true}}
 	listRoots := func(ctx context.Context) ([]health.Root, error) {
 		rows, err := app.store.Catalog.RootFolder.Query().All(ctx)
@@ -61,7 +57,7 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 	checks := []health.Check{
 		health.StateCheck{Dir: config.StateDir, DB: app.store.State.DB},
 		health.RootsCheck{Roots: roots, List: listRoots},
-		health.JobsCheck{DB: app.store.State.DB, Timeout: workflowTimeout},
+		health.JobsCheck{DB: app.store.State.DB, Timeout: reg.JobTimeout},
 		health.CredentialExpiryCheck{List: app.expiringServiceKeys},
 		indexerHealthCheck{app: app},
 		ircHealthCheck{app: app},
@@ -103,11 +99,23 @@ func (app *App) setupHealth(config Config, workers *river.Workers) error {
 		}
 		checks = append(checks, backupAgeCheck{health.BackupCheck{Dir: dir, MaxAge: config.BackupMaxAge}})
 	}
-	service, err := health.NewService(app.store, checks, health.Options{NodeID: nodeID, Scrub: metrics.Secrets.String})
+	for _, check := range checks {
+		if err := reg.Health(check); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (app *App) setupHealth(config Config, reg *registry.Registrar) error {
+	nodeID := config.NodeID
+	if nodeID == "" {
+		nodeID = "local"
+	}
+	service, err := health.NewService(app.store, reg.HealthChecks(), health.Options{NodeID: nodeID, Scrub: metrics.Secrets.String})
 	if err != nil {
 		return err
 	}
-	service.RegisterWorkers(workers)
 	app.observability = &observability{
 		health: service,
 		cluster: &metrics.Cluster{

@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/riverqueue/river"
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/definitions"
@@ -36,6 +35,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/platform/registry"
 	"github.com/gpdl49/bonnyread/internal/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/schedule"
 	"github.com/gpdl49/bonnyread/internal/settingspreview"
@@ -194,6 +194,7 @@ type App struct {
 	draining atomic.Bool
 	started  atomic.Bool
 
+	registrar     *registry.Registrar
 	scheduler     *schedule.Scheduler
 	schedulerOnce sync.Once
 	// budgetOverride replaces Budget.Available in tests of the search queue.
@@ -273,6 +274,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 }
 
 func (app *App) setup(ctx context.Context, config Config) error {
+	providers := builtInProviderFactories()
 	if err := app.setupSettingsPreview(config); err != nil {
 		return err
 	}
@@ -304,10 +306,10 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupRootFolders(ctx, config); err != nil {
 		return err
 	}
-	if err := app.setupUpstreams(config); err != nil {
+	if err := app.setupUpstreams(config, providers); err != nil {
 		return err
 	}
-	if err := app.setupMetadata(ctx, config); err != nil {
+	if err := app.setupMetadata(ctx, config, providers); err != nil {
 		return err
 	}
 	if err := app.setupIdentity(config); err != nil {
@@ -337,54 +339,58 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.importIRCBaseline(ctx); err != nil {
 		return err
 	}
-	workers := river.NewWorkers()
-	river.AddWorker(workers, &worker{app: app})
-	river.AddWorker(workers, &tvImportRecoveryWorker{app: app})
-	river.AddWorker(workers, &tvPackWorker{app: app})
-	river.AddWorker(workers, &tvPackImportWorker{app: app})
-	app.setupNotifications(config)
-	app.notifications.RegisterWorkers(workers)
-	if err := app.setupPlugins(config); err != nil {
+	app.setupNotifications(config, providers.notifications)
+	if err := app.setupPlugins(config, providers.pluginHost); err != nil {
 		return err
 	}
-	if err := app.setupHealth(config, workers); err != nil {
-		return err
-	}
-	app.housekeeping, err = app.setupHousekeeping(housekeeping.Retention{})
+	reg, err := registry.Collect(app.modules(config, providers)...)
 	if err != nil {
 		return err
 	}
-	app.housekeeping.RegisterWorkers(workers)
-	app.addIdentityWorkers(workers)
-	app.addIndexerWorkers(workers)
-	app.addBacklogWorkers(workers)
-	river.AddWorker(workers, &downloadClientPollWorker{app: app})
-	river.AddWorker(workers, &clientActionWorker{app: app})
-	river.AddWorker(workers, &downloadOrphanWorker{app: app})
-	app.addDefinitionWorkers(workers)
-	app.addMappingWorkers(workers)
-	app.addMetadataRefreshWorkers(workers)
-	app.addProfileDatabaseWorkers(workers)
-	river.AddWorker(workers, &backupWorker{app: app})
-	river.AddWorker(workers, &importListSyncWorker{app: app})
-	app.addScanWorkers(workers, config.NodeID)
+	app.registrar = reg
+	if err := app.setupHealth(config, reg); err != nil {
+		return err
+	}
+	tasks := housekeeping.NewRegistry()
+	if err := reg.BindHousekeepers(tasks); err != nil {
+		return err
+	}
+	app.housekeeping = housekeeping.NewService(app.store, tasks)
+	app.setupScans(config.NodeID)
 	app.addIRC(config.NodeID)
-	river.AddWorker(workers, &requestFulfilWorker{app: app})
+	workers, err := reg.Workers()
+	if err != nil {
+		return err
+	}
 	nodeQueues, err := app.setupNode(ctx, config)
 	if err != nil {
 		return err
 	}
-	queues := append([]string{tvQueue, tvSeasonSearchQueue, tvPackQueue, notify.Queue, notify.ScriptQueue, scanQueue, extractQueue}, nodeQueues...)
-	if err := app.store.ConfigureQueue(workers, queues...); err != nil {
+	app.scheduler = &schedule.Scheduler{Store: app.store, Node: app.node.ID, NodeQueue: node.NodeQueue}
+	if err := reg.BindScheduler(app.scheduler); err != nil {
 		return err
 	}
-	app.store.OnPublish = app.notifications.OnPublish
+	if err := app.store.ConfigureQueue(workers, append(reg.Queues(), nodeQueues...)...); err != nil {
+		return err
+	}
+	// Keep routing and the River insert inside the publisher's transaction.
+	app.store.OnPublish = func(ctx context.Context, tx *store.Tx, row *ent.Event) error {
+		if _, ok := reg.LookupEvent(row.Type); !ok {
+			return nil
+		}
+		return app.notifications.OnPublish(ctx, tx, row)
+	}
 	app.setupChangeLog(config)
 	app.profileDefaults = config.ProfileDatabaseDefaults
 	return app.setupSchedules(ctx)
 }
 
 func (app *App) Start(ctx context.Context) error {
+	if app.registrar != nil {
+		if err := app.registrar.Ready(); err != nil {
+			return err
+		}
+	}
 	defer app.started.Store(true)
 	if err := app.markRunning(); err != nil {
 		return fmt.Errorf("write unclean-shutdown marker: %w", err)

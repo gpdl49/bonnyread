@@ -18,7 +18,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 )
 
-func (app *App) setupNotifications(config Config) {
+func (app *App) setupNotifications(config Config, newService func(*store.Store, notify.Options) *notify.Service) {
 	publicURL := config.PublicOrigin
 	if publicURL == "" {
 		publicURL = "http://127.0.0.1:7979"
@@ -32,7 +32,7 @@ func (app *App) setupNotifications(config Config) {
 	if node == "" {
 		node = app.server.InstanceID
 	}
-	app.notifications = notify.New(app.store, notify.Options{
+	app.notifications = newService(app.store, notify.Options{
 		Instance: contract.Instance{Name: "Bonnyread", URL: publicURL},
 		NodeID:   node, AllowScripts: !config.DisableScripts,
 		Scrub: metrics.Secrets.String, CanReceive: app.notificationAudience,
