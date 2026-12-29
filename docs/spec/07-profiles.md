@@ -2,7 +2,7 @@
 
 This file specifies bonnyread's native profile store, built on the Profilarr Compliant Database (PCD) format (D9). It covers linked git databases and pinned commits; decoding upstream content into bonnyread's own tables; user overrides as structured patches, and what happens to them when upstream changes; conflict strategies; renames; multiple databases; authoring and publishing; the extension schema for media kinds and features the PCD schema can't express (D20); starter databases; the canonical quality, language and flag enums; per-kind scores; how version slots reference profiles; testing and simulation; the regex path; and where this work runs in HA. How a profile is **applied** to a release (custom-format matching, scoring, ranking, cutoff, delay holds) belongs to `04-evaluation.md`. This file defines only the read interface that evaluation consumes (§3.16).
 
-Phases: **P1** for the store, video kinds (movie, tv), Dictionarry, testing and publishing. **P2** adds the music domain, the extension schema content for music, and the music starter database. **P3** adds book, audiobook, adult and comic domains and their starter databases. Autograb rules are stored and published from the phase in which D16's racing mode ships; their schema is defined here from P1 so the format is stable.
+Phases: **P1** for the store, video kinds (movie, tv), Dictionarry, testing and publishing. **P2** adds the music domain, the extension schema content for music, and the music starter database. **P3** adds book, audiobook and comic domains and their starter databases. Autograb rules are stored and published from the phase in which D16's racing mode ships; their schema is defined here from P1 so the format is stable.
 
 ---
 
@@ -22,7 +22,7 @@ Phases: **P1** for the store, video kinds (movie, tv), Dictionarry, testing and 
 | **Effective state** | Upstream ⊕ draft ⊕ local, materialised in ordinary tables. The rest of bonnyread reads only this. |
 | **Conflict strategy** | Per database: `override` (the user's value wins), `align` (upstream wins) or `ask` (the user decides; the user's value stays in effect meanwhile, D20). |
 | **Detached entity** | An entity that upstream removed but that is still in use, kept as a local copy. |
-| **Score domain** | The media-kind scope of a score row or condition: `movie`, `tv`, `music`, `book`, `audiobook`, `adult`, `comic`, or the wildcard `*`. `design/profiles.md` calls the TV domain `series`; this file uses `tv` to match the media kind in `library.md`. |
+| **Score domain** | The media-kind scope of a score row or condition: `movie`, `tv`, `music`, `book`, `audiobook`, `comic`, or the wildcard `*`. `design/profiles.md` calls the TV domain `series`; this file uses `tv` to match the media kind in `library.md`. |
 | **Codec** | The translation layer between PCD strings (quality, language, source, flag names; per-Arr integer enums in media-management tables) and bonnyread's canonical enums. |
 | **Generation** | A global counter bumped in the same transaction as any change to effective state. Evaluation compiles per generation. |
 | **SlotDefinition, TitleSlot** | As in `02-domain-model.md` (`library.md` calls SlotDefinition `Slot`). A TitleSlot references one QualityProfile. |
@@ -247,8 +247,8 @@ _Status (2026-12-26):_ the spike passed: go-git pushes from the depth-1 clone, s
 |---|---|
 | Non-video qualities | Seed qualities for the Audio family (codec × bitrate bucket × bit depth; Lidarr's quality set), Text family (ebook formats such as EPUB, AZW3, MOBI, PDF), audiobook formats (M4B, MP3, FLAC), Archive family (CBZ, CBR, CB7, PDF) |
 | Score domains | `arr_type` values for the domains PCD lacks: `audiobook` and `comic` (see PRF-080) |
-| Non-video condition types | `audio_format`, `bit_depth`, `media` (CD, WEB, Vinyl …), `record_label`, `has_log`, `log_score`, `has_cue`, ebook `format`, comic scan type, and the adult-specific conditions needed by the Whisparr-Eros patterns |
-| Test entities | Test-entity and test-release rows for music, book, audiobook, adult and comic (upstream `test_entities.type` is `CHECK IN ('movie','series')`) |
+| Non-video condition types | `audio_format`, `bit_depth`, `media` (CD, WEB, Vinyl …), `record_label`, `has_log`, `log_score`, `has_cue`, ebook `format`, comic scan type |
+| Test entities | Test-entity and test-release rows for music, book, audiobook and comic (upstream `test_entities.type` is `CHECK IN ('movie','series')`) |
 | Quality sizes | Quality-definition sets for the Audio (kbps-equivalent × duration), Text and Archive (absolute MB) families |
 | Announce-metadata condition types | `uploader`, `freeleech_percent`, `announce_type`, `origin`, `category`, `tracker_tags`, `seeders`, `leechers`, `indexer` (portable form, PRF-070), `protocol`, `age`, `scene` |
 | Autograb rules | The `AutograbRule` aggregate: scope, conditions, optional profile reference, identity policy, upgrade policy, limits, delay reference, priority |
@@ -270,9 +270,9 @@ Status of PRF-073 (2026-12-27): partial. The extension schema's quality-profile 
 
 ### 3.12 Starter databases
 
-**PRF-074** (MUST) The project **MUST** maintain one starter database (an ordinary PCD git repository using the extension schema) for each media kind that no community database covers: music (P2), and book/audiobook, adult and comic (P3). Each **MUST** ship at least one profile per SlotDefinition the kind defines by default, the CFs and regexes they score, quality-size definitions, and CF tests. _Source: D20; open-issues.md B2._
+**PRF-074** (MUST) The project **MUST** maintain one starter database (an ordinary PCD git repository using the extension schema) for each media kind that no community database covers: music (P2), and book/audiobook and comic (P3). Each **MUST** ship at least one profile per SlotDefinition the kind defines by default, the CFs and regexes they score, quality-size definitions, and CF tests. _Source: D20; open-issues.md B2._
 
-**PRF-075** (MUST) The adult starter database's CF patterns **MUST** be seeded from the Whisparr-Eros patterns (D1), with their licence notice. _Source: D1; design/profiles.md §3.8.3._
+**PRF-075** Withdrawn (D34).
 
 **PRF-076** (MUST) Starter databases **MUST** be linked like any other database (PRF-017), with policy `auto` and strategy `override` by default. _Source: design/profiles.md §3.5.5._
 
@@ -295,7 +295,6 @@ Status of PRF-073 (2026-12-27): partial. The extension schema's quality-profile 
 | `sonarr` | `tv` (anime included) |
 | `lidarr` | `music` |
 | `readarr` | `book` (ebook) |
-| `whisparr` | `adult` |
 | extension value for audiobook | `audiobook` |
 | extension value for comics | `comic` |
 
@@ -303,7 +302,7 @@ _Source: design/profiles.md §3.8.1._
 
 **PRF-081** (MUST) Ebook and audiobook **MUST** be separate score domains (`book` and `audiobook`). A TitleSlot's domain is its media kind, except that a book SlotDefinition whose attributes mark it as audio maps to `audiobook`. [OPN-059] _Source: D4; design/profiles.md Q4; open-issues.md Group C._
 
-**PRF-082** (MUST) When a domain has no specific score or condition row, resolution **MUST** follow a fixed chain: `adult → [adult, movie, *]`, `audiobook → [audiobook, book, *]`, every other domain → `[domain, *]`. The first match wins; resolution **MUST NOT** depend on row order. Editing only one domain's score **MUST** write one `scores[cf][<domain>]` patch and **MUST NOT** split the `*` row. _Source: design/profiles.md I7, §3.4.1, §3.8.1._
+**PRF-082** (MUST) When a domain has no specific score or condition row, resolution **MUST** follow a fixed chain: `audiobook → [audiobook, book, *]`, every other domain → `[domain, *]`. The first match wins; resolution **MUST NOT** depend on row order. Editing only one domain's score **MUST** write one `scores[cf][<domain>]` patch and **MUST NOT** split the `*` row. _Source: design/profiles.md I7, §3.4.1, §3.8.1._
 
 **PRF-083** (MUST) Condition types **MUST** declare the domains in which they are meaningful (for example `quality_modifier` and `edition` movie-only, `release_type` tv-only). The editor **MUST** reject a condition set to a domain where its type is meaningless, and condition rows for inapplicable domains **MUST** be ignored at resolution. _Source: design/profiles.md §3.8.1._
 

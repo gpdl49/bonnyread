@@ -28,6 +28,8 @@ This contract applies to the isolated Centerpoint milestone in the [implementati
 
 ## Controlled execution
 
+_2026-12-29._ D35 sets the P1 deployment target to Helm on Kubernetes with PostgreSQL. D36 keeps one replica. D42 requires a supervised trial with a separate library and download clients before real use. This section records the earlier isolated movie rehearsal.
+
 The metadata provider returns `fixture:lantern-harbor` from `GET /metadata/movie`. Its Newznab `/api?t=movie&q=Lantern+Harbor&year=2024` returns a 1080p and a 720p candidate. The original profile allows WEB-DL at 1080p and prefers H.264. The 720p candidate fails the resolution rule. The accepted result points to an NZB backed by one authenticated NNTP article. The fixture movie is an original one-second video generated with FFmpeg's color source.
 
 Point NZBFast only at the fixture NNTP server. Configure separate credentials for the fixture indexer, NNTP server and NZBFast API using secret references. Configure the downloader for exact named duplicate holds, stable paths, unlimited test history and no autonomous acquisition, scripts, moves or cleanup. Verify settings through the qualified native contract before each new submission. Use a separate library root for the import and reindex checks, with the download root outside the scanner's view. Set up one existing fixture file with a sidecar before reindex. Record its content, ownership, inode and modification time before and after.

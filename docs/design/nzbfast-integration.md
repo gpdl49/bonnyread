@@ -250,6 +250,8 @@ New client-neutral `StateDetail` values (§13) are shown in `code`.
 
 ### 5.3 Locked and blocked completions
 
+_2026-12-29._ D39 replaces the locked-download hold with failure, blocklist and search for another release. The running adapter still holds locked completions.
+
 - **Password lock** (Q9). The default is `import_blocked(extract_password_required)` with a "supply password" action. That action calls `PasswordSetter` (NZBFast `set_password`), which unlocks in the background and re-runs finalize. The Download goes back to `downloading` (**new edge** `import_blocked → downloading`) and waits for the completion rule again. `fail_after_seconds` from the reason policy (DLD-084–088) turns an unanswered lock into `fail + blocklist + search`. **Adult defaults to immediate fail + blocklist + search**: adult posts are the most often passworded, and a manual password is rarely worth waiting for (§8).
 - **Unpack blocked.** The xtractr pass (DLD-068/072) gets one attempt at the residual archive, using the job's password if known. If it cannot open it, the result is `import_blocked(extract_unsupported)`.
 - **Only archives found.** A job that completes with only archive files in it, for example beyond nesting depth 5, goes through `extracting` in the same way.
@@ -417,6 +419,8 @@ NZBFast is one stateful daemon per data directory, guarded by `.spool/serve.lock
 
 ### 9.2 Topologies (Q4)
 
+_2026-12-29._ D35 selects Kubernetes with PostgreSQL for P1. D39 adds chart-managed, preconfigured NZBFast alongside the external option. The chart must reconcile the default UIDs 65534 and 65532 on shared paths. This is decided, not built yet.
+
 | Topology (DEP-001) | NZBFast placement |
 |---|---|
 | A: desktop, single user | Installed and run by the user (macOS app or LaunchAgent; Windows per-user `nzbtray`; Linux systemd). **NZBFast has no Windows service mode**, so it runs only while that user is logged in, while bonnyread's core runs as an OS service. This mismatch is documented. bonnyread supervising NZBFast as a child of its own service is a later option (Q4). |
@@ -424,6 +428,8 @@ NZBFast is one stateful daemon per data directory, guarded by `.spool/serve.lock
 | C: Kubernetes HA | A single-replica StatefulSet (`strategy: Recreate`), with an RWO block PVC for `/config` (not NFS: the lock and fsync matter) and the shared RWX media/download volume at the identical `mountPath` on every bonnyread pod. An optional Helm values block (`nzbfast.enabled`, default off) is the only managed mode proposed for P1. |
 
 ### 9.3 Multiple instances (Q5)
+
+_2026-12-29._ D36 keeps one NZBFast instance in P1 and adds multiple instances with instance-failure behaviour in P2.
 
 Several `kind=nzbfast` rows are allowed. Client selection (DLD-023: tags, priority, round-robin) chooses between them, and `client_ref` is scoped to the client row, so per-install `nzo_id` counters cannot collide. One instance is the documented norm. Two rows must never point at the same NZBFast instance: the health check compares `runtime`/config fingerprints and refuses a duplicate.
 
@@ -469,6 +475,8 @@ IAM-003 allows credentials only in headers or cookies, and DLD-026's notify endp
 ---
 
 ## 11. Versioning and compatibility
+
+_2026-12-29._ D39 accepts the qualified range, warns and continues above it, and retains blocking for unsafe settings. Renovate version updates run qualification. The current exact-version check is still in use.
 
 NZBFast has no API version field, no OpenAPI and no stability statement for native modes. The only frozen contract is `playback` "contract v1". Settings names are called stable. It has published 32 release tags in two months (v1.0.10 → v1.7.1). Security fixes go to the latest release only. Development happens in a private tree, and the public repo receives snapshots.
 
@@ -593,6 +601,8 @@ From the media review (lower priority): a separate "repair obfuscated names only
 ---
 
 ## 16. Open questions
+
+_2026-12-29._ D39 resolves this table. Q4, Q6 and Q9 change to chart deployment, a qualified range and failure with blocklist/redownload, respectively. Those changes are decided, not built yet. Q5 is one instance for P1 and moves multi-instance support to P2 (D36). D39 confirms the other P1 outcomes in the “Implemented (2026-12-27)” column.
 
 Each is **Proposed — awaiting user decision**: no decision record confirms any of them. The last column says what the code does as of 2026-12-27; it is not a decision. OPN-139 onward now track unrelated items, so a question that stays open needs a new, unused OPN number.
 

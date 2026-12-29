@@ -1,15 +1,15 @@
 # 04. Evaluation
 
-This file specifies everything between a normalised **Release** (emitted by `03-acquisition.md`) and a **grab** (handed to `05-downloads.md`). It covers the release parser package, matching releases to library Items, the per-release facts, the canonical quality model with per-kind axes, languages and indexer flags, the condition engine, per-slot scoring and profile gates, incumbents and upgrade rules, propers and repacks, season packs, delay holds, ranking, coverage-aware selection, one grab feeding several slots, the grab transaction, explainability, the IRC hot path, blocklist checks and autograb rules. The library model is owned by `02-domain-model.md`, profile storage by `07-profiles.md`, and download tracking by `05-downloads.md`. **Phases:** P1 for the parser framework, the TV and movie sub-parsers and the whole decision pipeline; P2 adds the music sub-parser, matcher and quality family; P3 adds book, adult and comic. Autograb rules ship with racing mode in a later phase (D16), but their evaluation path is specified here so the engine is stable from P1.
+This file specifies everything between a normalised **Release** (emitted by `03-acquisition.md`) and a **grab** (handed to `05-downloads.md`). It covers the release parser package, matching releases to library Items, the per-release facts, the canonical quality model with per-kind axes, languages and indexer flags, the condition engine, per-slot scoring and profile gates, incumbents and upgrade rules, propers and repacks, season packs, delay holds, ranking, coverage-aware selection, one grab feeding several slots, the grab transaction, explainability, the IRC hot path, blocklist checks and autograb rules. The library model is owned by `02-domain-model.md`, profile storage by `07-profiles.md`, and download tracking by `05-downloads.md`. **Phases:** P1 for the parser framework, the TV and movie sub-parsers and the whole decision pipeline; P2 adds the music sub-parser, matcher and quality family; P3 adds book and comic. Autograb rules ship with racing mode in a later phase (D16), but their evaluation path is specified here so the engine is stable from P1.
 
 ## 1. Concepts
 
 | Term | Definition |
 |---|---|
 | **Release** | The value type owned by `03-acquisition.md` (ACQ-060): one downloadable offer from one indexer, with raw title, size (nullable), flags, announce metadata and external ids. Alias: the design sketch calls `origin` "Source". |
-| **ParsedRelease** | The pure, profile-independent parse result of a title: a primary **Structure** (kind-specific: TV, movie, music, book, adult, comic), zero or more alternate structures, and **Attributes**. |
+| **ParsedRelease** | The pure, profile-independent parse result of a title: a primary **Structure** (kind-specific: TV, movie, music, book, comic), zero or more alternate structures, and **Attributes**. |
 | **Attributes** | Quality axes, revision, languages, `MULTI` flag, release group, hash, container, streaming service, editions, hardcoded subs, and the obfuscated/sample/raw-disk flags, each with its detection source (name, extension, media info). |
-| **Match** | The resolution of a ParsedRelease to one Title and a set of its Items, with the numbering used, the method (external id, scene mapping, XEM, clean title, alternate title, translation, product code, studio+date level, fuzzy with margin) and whether it is a full pack. Alias: the design calls Items "units" and the Title's entity the "container". |
+| **Match** | The resolution of a ParsedRelease to one Title and a set of its Items, with the numbering used, the method (external id, scene mapping, XEM, clean title, alternate title, translation, fuzzy with margin) and whether it is a full pack. Alias: the design calls Items "units" and the Title's entity the "container". |
 | **Facts** | Per (release, Item set): Release + ParsedRelease + Match + aggregated languages + runtime sum + canonical quality id + the CF match set. Profile-independent and shared by every slot and rule. |
 | **Target** | What a decision is for: exactly one of a **slot target** (an Item set in one slot, i.e. `ItemSlot` rows of one `SlotDefinition`) or a **rule target** (an autograb rule, later phase). Alias: design "slot" means SlotDefinition (definition), TitleSlot (configuration) or ItemSlot (monitoring), per `02-domain-model.md`. |
 | **Candidate** | Facts × Target × compiled profile: the unit that stage 5 evaluates. |
@@ -17,7 +17,7 @@ This file specifies everything between a normalised **Release** (emitted by `03-
 | **Finding** | One typed check outcome: stage, reason code (stable enum, §3.20), outcome (`Pass`, `Fail`, `Defer`, `Unknown`), parameters and an optional condition trace. |
 | **Incumbent** (alias **holder**) | Something that already satisfies an ItemSlot: a **File** (a present MediaFile linked to the Item in that slot) or an **InFlight** grab (a DownloadTarget for that ItemSlot whose Download is in a non-terminal phase). The **incumbent list** of an ItemSlot is the one list of all its holders. |
 | **SlotState** | The in-memory, event-maintained map `ItemSlot → incumbent list + version`. |
-| **LibraryIndex** | The in-memory matching index over the library (titles, alternate titles, external ids, product codes, per-Title Item indices). |
+| **LibraryIndex** | The in-memory matching index over the library (titles, alternate titles, external ids, per-Title Item indices). |
 | **CompiledRules** | The compiled conditions, CFs and profiles of one profile-store generation. |
 | **Snapshot** | The triple (`CompiledRules`, `LibraryIndex`, `SlotState`) a decision was made against, identified by generation numbers recorded on the decision. |
 | **Wanted Item** | An ItemSlot that is `missing` or `cutoff_unmet` per the wanted queries of `02-domain-model.md`. |
@@ -54,7 +54,7 @@ Release ─▶ [0 Intake] ─▶ [1 Parse] ─▶ [2 Match] ─▶ [3 Facts + it
 
 | Package | Responsibility |
 |---|---|
-| `parse` | Pure title → ParsedRelease; `parse/attr` (shared attributes), `parse/{tv,movie,music,book,adult,comic}` (structure sub-parsers), `parse/corpus` (golden fixtures), `parse/tokens` (D8 seam) |
+| `parse` | Pure title → ParsedRelease; `parse/attr` (shared attributes), `parse/{tv,movie,music,book,comic}` (structure sub-parsers), `parse/corpus` (golden fixtures), `parse/tokens` (D8 seam) |
 | `match` | ParsedRelease × LibraryIndex → Match or match finding |
 | `quality` | Canonical quality catalogue, families, axes → quality id; languages; indexer flags |
 | `cond` | Condition compile, evaluate, trace |
@@ -66,7 +66,9 @@ Release ─▶ [0 Intake] ─▶ [1 Parse] ─▶ [2 Match] ─▶ [3 Facts + it
 
 _Source: design/evaluation.md §3.2._
 
-**EVL-004** (MUST) The public parser entry point **MUST** be `parse.Parse(title, hints) → ParsedRelease`, where `hints` carries the search context's kind, the release's `kind_hints` and whether the indexer or category is adult. This signature **MUST NOT** change with the D8 outcome (§3.2.4). _Source: design/evaluation.md §3.4._
+**EVL-004** (MUST) [P1, D37] Callers **MUST** use one release parser interface that accepts a title and kind hints and returns a `ParsedRelease`. The ported Arr parsers remain the initial implementation. P1 **MUST** measure parsing time on a full RSS page.
+
+_Status (2026-12-29):_ The ported parsers are built. The single interface and full-page measurement are decided, not built yet.
 
 ### 3.2 Parser
 
@@ -80,16 +82,15 @@ _Source: design/evaluation.md §3.2._
 | `movie` | Radarr `Parser.cs:27-70` | titles (incl. AKA), year (1800–2099), secondary year, editions, IMDb/TMDb id in name |
 | `music` | Lidarr `Parser.cs:41-133` | artist, album, year, discography, discography range |
 | `book` | Bookshelf title/subtitle split | author, title, subtitle, ISBN/ASIN |
-| `adult` | Union of Whisparr v2 date patterns and product-code variants with Whisparr v3's scene patterns, StashID and JAV patterns | studio, date (day/month swap, 2-digit years), product code (the ten v2 variants), StashID, studio episode number, performer tokens |
 | `comic` | Kapowarr `backend/base/file_extraction.py` | series, volume number, year, issue number/range, special version |
 
 _Source: D1a; D1c; design/evaluation.md §1.1, §3.4._
 
-**EVL-006** (MUST) Structure results **MUST** equal the reference on the ported golden corpora: the 1,631+ Sonarr `ParserTests` cases, Radarr `ParserTests`, and (in their phases) the Lidarr, Bookshelf, Whisparr v2/v3 and Kapowarr fixtures. These corpora, run as table tests in `parse/corpus`, **MUST** be the acceptance suite. A deliberate deviation **MUST** be listed in the corpus as an expected-difference entry with its reason and an upstream bug reference. _Source: D1a; D8.1; D20._
+**EVL-006** (MUST) Structure results **MUST** equal the reference on the ported golden corpora: the 1,631+ Sonarr `ParserTests` cases, Radarr `ParserTests`, and (in their phases) the Lidarr, Bookshelf and Kapowarr fixtures. These corpora, run as table tests in `parse/corpus`, **MUST** be the acceptance suite. A deliberate deviation **MUST** be listed in the corpus as an expected-difference entry with its reason and an upstream bug reference where applicable (D37). _Source: D1a; D8.1; D20._
 
-**EVL-007** (MUST) The parser **MUST** reject hashed or obfuscated titles using the Arr `RejectHashedReleasesRegex` family (Radarr `Parser.cs:73-100` and every fork) by setting `Attributes.Obfuscated`, and the adult sub-parser **MUST** reject a date more than one day in the future. _Source: design/evaluation.md §1.1._
+**EVL-007** (MUST) The parser **MUST** reject hashed or obfuscated titles using the Arr `RejectHashedReleasesRegex` family (Radarr `Parser.cs:73-100` and every fork) by setting `Attributes.Obfuscated`. _Source: design/evaluation.md §1.1._
 
-**EVL-008** (MUST) Kind selection **MUST** be: (1) the search context's kind; else (2) the kinds implied by `kind_hints`; else (3) every sub-parser in the fixed order tv, movie, music, book, comic, with adult only when the category or indexer is adult. Every structure that parses **MUST** be kept (primary plus `alternates`); matching chooses the one that resolves to a library Item (EVL-022). Parsing **MUST NOT** reject a title because it resolves to no known kind. _Source: design/evaluation.md §3.4._
+**EVL-008** (MUST) Kind selection **MUST** be: (1) the search context's kind; else (2) the kinds implied by `kind_hints`; else (3) every sub-parser in the fixed order tv, movie, music, book, comic. Every structure that parses **MUST** be kept (primary plus `alternates`); matching chooses the one that resolves to a library Item (EVL-022). Parsing **MUST NOT** reject a title because it resolves to no known kind. _Source: design/evaluation.md §3.4._
 
 #### 3.2.2 Attributes (D1, D20 attribute authority)
 
@@ -109,9 +110,9 @@ _Source: D1a; D1c; design/evaluation.md §1.1, §3.4._
 
 **EVL-014** (MUST) `parse/tokens` **MUST** define a `Tokeniser` interface giving sub-parsers the normalised title, bracket groups, stripped website prefix/suffix and the attribute spans to exclude from titles. There **MUST** be two implementations during the spike: `cascade` (the ported Arr pre-processing on regexp2) and `rlshybrid` (the autobrr `rls` fork, MIT, for tokens and attributes, with ported cascades for numbering). _Source: D8; design/evaluation.md §3.4._
 
-**EVL-015** (MUST) The golden corpora (EVL-006, EVL-010) **MUST** be ported before the spike, in this order: Sonarr, Radarr, then Lidarr, Bookshelf, Whisparr v2/v3 and Kapowarr. _Source: D8.1._
+**EVL-015** (MUST) The golden corpora (EVL-006, EVL-010) **MUST** be ported in phase order: Sonarr and Radarr in P1, Lidarr in P2, then Bookshelf and Kapowarr in P3. _Source: D8.1; D34; D37._
 
-_Status (2026-12-27), EVL-015:_ Sonarr and Radarr are ported. They are fetched by pin, verified and exported in the CI parser-floor lane (D24). The remaining five corpora are recorded as data in `scripts/parser-corpora-manifest.json`, each as a pinned commit with SHA-256 hashes of its parser test tree and its license and readme files: Lidarr `v3.1.6.5079`, Bookshelf develop `3ac41f7e`, Whisparr v2 `v2.3.0-release.455`, Whisparr v3 `v3.6.5-release.1886` and Kapowarr `V1.3.2`. `scripts/fetch-parser-corpora --pending` fetches and verifies them and fails closed. They are marked `"extract": false`: no extractor turns them into assertions yet, because the music, book, adult and comic parsers they would test do not exist yet. Committing their text is still subject to RDM-020 (D24).
+_Status (2026-12-27), EVL-015:_ Sonarr and Radarr are ported. They are fetched by pin, verified and exported in the CI parser-floor lane (D24). As of 2026-12-27, five other corpora are recorded as data in `scripts/parser-corpora-manifest.json`, each as a pinned commit with SHA-256 hashes of its parser test tree and its license and readme files: Lidarr `v3.1.6.5079`, Bookshelf develop `3ac41f7e`, Whisparr v2 `v2.3.0-release.455`, Whisparr v3 `v3.6.5-release.1886` and Kapowarr `V1.3.2`. `scripts/fetch-parser-corpora --pending` fetches and verifies them and fails closed. They are marked `"extract": false`: no extractor turns them into assertions yet, because the later-kind parsers do not exist yet. The two Whisparr corpora are withdrawn from the spec by D34. Committing their text is still subject to RDM-020 (D24).
 
 **EVL-016** (MUST) The spike **MUST** be time-boxed (duration set in `14-roadmap.md`) and **MUST** report, per implementation and per corpus: structure pass rate; **per-kind attribute agreement** with the `QualityParser`/`LanguageParser`/`ReleaseGroupParser` tests for each axis (source, resolution, modifier, codec, HDR, language, group, revision); agreement of CF results on the Dictionarry `custom_format_tests` suite (because CF results depend on attributes); p50/p99 parse latency; and the share of patterns running on RE2 versus regexp2. [OPN-019] _Source: D8.2; open-issues.md Group C; design/evaluation.md §6 Q8._
 
@@ -123,7 +124,7 @@ _Status (2026-12-25):_ the spike is finished (OPN-019). The ported regular-expre
 
 #### 3.3.1 LibraryIndex
 
-**EVL-018** (MUST) `match` **MUST** hold an in-memory LibraryIndex, rebuilt incrementally from library events and swapped atomically, containing: `clean_title → [TitleEntry{title, source ∈ primary | alternate | translation | scene_mapping{season} | xem | alias, year}]`; external-id maps (tvdb, tmdb, imdb, stash, tpdb, mbid, isbn, asin, comicvine); a **non-unique** product-code index (D10.1, A14); and per-Title Item indices: (season, episode), absolute number, scene numbering, air date, studio+date, issue number. Alternate titles, translations, scene mappings and studio aliases come from the one `AltTitle` store of `02-domain-model.md`. _Source: design/evaluation.md §3.5; design/library.md §5._
+**EVL-018** (MUST) `match` **MUST** hold an in-memory LibraryIndex, rebuilt incrementally from library events and swapped atomically, containing: `clean_title → [TitleEntry{title, source ∈ primary | alternate | translation | scene_mapping{season} | xem | alias, year}]`; external-id maps (tvdb, tmdb, imdb, mbid, isbn, asin, comicvine); and per-Title Item indices: (season, episode), absolute number, scene numbering, air date, issue number. Alternate titles, translations, scene mappings come from the one `AltTitle` store of `02-domain-model.md`. _Source: design/evaluation.md §3.5; design/library.md §5._
 
 #### 3.3.2 Per-kind lookup order
 
@@ -132,11 +133,10 @@ _Status (2026-12-25):_ the spike is finished (OPN-019). The ported regular-expre
 | Kind | Order |
 |---|---|
 | TV | search-criteria titles → scene-mapping title (+ season scope) → all titles and aliases → title + year → indexer TVDB id → indexer IMDb id (Sonarr `ParsingService.cs:43-223`) |
-| TV Items | by numbering mode: standard (with XEM scene → TVDB when the Title's `use_scene_numbering` is set), anime absolute, daily air date (+ part), specials by title only when the structure says "possible special" (`ParsingService.cs:276-330`, `DownloadDecisionMaker.cs:81-89`) |
+| TV Items | P1 (D38): TVDB numbering for standard and air date (+ part) for daily. XEM and anime numbering follow after P1. Match specials by title only when the structure says "possible special" (`ParsingService.cs:276-330`, `DownloadDecisionMaker.cs:81-89`) |
 | Movie | parsed IMDb/TMDb id in the name → indexer IMDb id → indexer TMDb id → title + year (year or secondary year) → title only when no year was parsed; titles include original, alternative and translated titles (Radarr `ParsingService.cs:163-203`, `MovieRepository.cs:134-210`) |
 | Music | fuzzy artist and album location inside the title (Lidarr bitap), with aliases, year ±3 |
 | Book | ISBN/ASIN → edition directly; otherwise author + title distance matching as in Bookshelf |
-| Adult | StashID → product code (non-unique index) → studio (+ aliases) + date → graded levels in Whisparr v3 `MovieParseMatchType` order with month/year widening on `-01` dates → optional fuzzy tier **last**, only over same-date scenes |
 | Comic | Kapowarr's filter: title/alias equality, volume number, year range, issue in volume, special-version conflict (a TPB never matches a normal volume) |
 
 _Source: design/evaluation.md §1.2, §3.5; D10._
@@ -147,11 +147,11 @@ _Source: design/evaluation.md §1.2, §3.5; D10._
 
 #### 3.3.3 The ambiguity rule (all kinds, D10)
 
-**EVL-022** (MUST) One ambiguity rule **MUST** apply to every kind and every method, fuzzy included: walk the kind's tiers in order; within a tier apply that tier's own disambiguators (year, secondary year, season scope, studio); at the **first tier that yields any candidate**, if more than one distinct Title or distinct Item set remains, return `AmbiguousMatch{tier, candidates}`. The matcher **MUST NOT** pick the first, the highest-scoring without margin, or the most recently added result, and **MUST NOT** fall through to a later tier to break the tie. When several structures (EVL-008) resolve, the same rule applies across them. _Source: D10.2; design/evaluation.md §3.5._
+**EVL-022** (MUST) One ambiguity rule **MUST** apply to every kind and every method, fuzzy included: walk the kind's tiers in order; within a tier apply that tier's own disambiguators (year, secondary year, season scope); at the **first tier that yields any candidate**, if more than one distinct Title or distinct Item set remains, return `AmbiguousMatch{tier, candidates}`. The matcher **MUST NOT** pick the first, the highest-scoring without margin, or the most recently added result, and **MUST NOT** fall through to a later tier to break the tie. When several structures (EVL-008) resolve, the same rule applies across them. _Source: D10.2; design/evaluation.md §3.5._
 
-**EVL-023** (MUST) A fuzzy tier **MUST** require both a threshold and a margin over the runner-up; a runner-up within the margin is ambiguous. Defaults are the reference constants: adult same-date fuzzy uses a 0–100 ratio with threshold 80 and margin 5 (Whisparr v3 `WhisparrFuzzyTitleMatchingThreshold`, `FuzzyMovieMatchMargin`); music uses Lidarr's `AlbumYearMatchingOptions.TitleFuzzThreshold` and `TitleFuzzGap`; book uses the import match threshold with the ambiguity margin. [OPN-029] _Source: D10.2; design/evaluation.md §3.5; open-issues.md Group C (import)._
+**EVL-023** (MUST) A fuzzy tier **MUST** require both a threshold and a margin over the runner-up; a runner-up within the margin is ambiguous. Defaults are the reference constants: music uses Lidarr's `AlbumYearMatchingOptions.TitleFuzzThreshold` and `TitleFuzzGap`; book uses the import match threshold with the ambiguity margin. [OPN-029] _Source: D10.2; design/evaluation.md §3.5; open-issues.md Group C (import)._
 
-**EVL-024** (MUST) A product code that resolves to more than one scene through the non-unique index **MUST** be `AmbiguousMatch{tier: ProductCode}`. _Source: D10.1; A14._
+**EVL-024** Withdrawn (D34).
 
 **EVL-025** (MUST) An interactive user **MAY** override an `AmbiguousMatch` or `UnknownItem` by grabbing with an explicit target; the override **MUST** be recorded (actor, chosen Items) on the Download's event log (`05-downloads.md`). Automatic paths **MUST NOT** override. _Source: design/evaluation.md §4.4._
 
@@ -159,7 +159,7 @@ _Source: design/evaluation.md §1.2, §3.5; D10._
 
 **EVL-026** (MUST) Match outcomes other than success **MUST** be findings, not errors: `NotWantedKind`, `UnknownTitle` (no library Title), `MatchesOtherTitle`, `UnknownItem` (Title found, Item not), `AmbiguousMatch`, `SearchMismatch`, `SplitEpisode`, `MultiSeason`, `SceneMappingMismatch`. _Source: design/evaluation.md §3.5, §3.11._
 
-**EVL-027** (MUST) The product-code lookup **MUST** be exposed through the same `match` API with only a code as input, for the completed-download and import fallback of `05-downloads.md` and `06-import.md` (D10.1). _Source: D10.1; design/evaluation.md §3.5._
+**EVL-027** Withdrawn (D34).
 
 ### 3.4 Facts
 
@@ -175,7 +175,7 @@ _Source: design/evaluation.md §1.2, §3.5; D10._
 
 | Family | Kinds | Axes |
 |---|---|---|
-| Video | tv, movie, adult | Source (CAM … Bluray) × Resolution × Modifier (NONE, REGIONAL, SCREENER, RAWHD, BRDISK, REMUX), plus a VR flag for adult |
+| Video | tv, movie | Source (CAM … Bluray) × Resolution × Modifier (NONE, REGIONAL, SCREENER, RAWHD, BRDISK, REMUX) |
 | Audio | music, audiobook | Codec × BitrateBucket × BitDepth (Lidarr's 38 qualities) |
 | Text | ebook | Format (EPUB, AZW3, MOBI, PDF, …) |
 | Archive | comic | Format (CBZ, CBR, PDF) |
@@ -296,7 +296,9 @@ _Source: design/evaluation.md §1.6._
 
 **EVL-066** (MUST) A release covering only part of an existing multi-Item file for the slot **MUST** get `SameItems` (Sonarr `SameEpisodesGrabSpecification`). _Source: design/evaluation.md §3.10._
 
-**EVL-067** (MUST) When a candidate is accepted as an upgrade over an InFlight incumbent and is committed, the superseded Download's disposition **MUST** be decided by `05-downloads.md`; evaluation emits `GrabSupersedes{download_id}` in the grab transaction. [OPN-009] _Source: design/downloads.md §6 Q2; open-issues.md Group C._
+**EVL-067** (MUST) When a candidate is accepted as an upgrade over an InFlight incumbent and is committed, the superseded Download's disposition **MUST** be decided by `05-downloads.md`; evaluation emits `GrabSupersedes{download_id}` in the grab transaction. _Source: D41; design/downloads.md §6 Q2; open-issues.md Group C._
+
+_Status (2026-12-29):_ Per-target supersession is P1 (D41), decided, not built yet.
 
 ### 3.10 Propers, repacks and anime versions
 
@@ -320,7 +322,7 @@ _Source: design/evaluation.md §1.6._
 
 **EVL-075** (MUST) The hold window **MUST** be per (slot, Item): `window_start = min(published_at, first_seen_at)` over the acceptable candidates for that ItemSlot. A candidate becomes releasable when `now ≥ window_start + delay` for **any** of its Items; until then it is `Defer{until}` with finding `Delay{until, protocol, delay}`. _Source: design/evaluation.md §1.8, §3.14._
 
-**EVL-076** (MUST) Movies **MUST** return `Defer{until}` with `Availability{until}` until the TitleSlot's minimum availability (plus its delay) is reached, not a permanent rejection. _Source: design/evaluation.md §3.11._
+**EVL-076** (MUST) [P1, D41] Movies **MUST** return `Defer{until}` with `Availability{until}` until the TitleSlot's minimum availability (plus its delay) is reached, not a permanent rejection. _Source: design/evaluation.md §3.11._
 
 **EVL-077** (MUST) Every Defer and every unselected accepted candidate (§3.14) **MUST** be persisted as a `PendingGrab` row (§4) with reason `Delay`, `ClientUnavailable`, `GrabBudget` or `Fallback`, unique on `(slot target, release)`. For each Defer, a durable `pending.resolve` job **MUST** be enqueued in the same transaction at `due_at`, with dedupe key `pending.resolve:<slot>:<title>` and concurrency key `eval:title:<title id>` (`12-platform.md`). _Source: design/evaluation.md §3.14; A1._
 
@@ -339,7 +341,7 @@ _Status (2026-12-27):_ `PendingGrab` holds exist for movies and TV with the reas
 | Kind | Keys (first differing key decides) |
 |---|---|
 | tv | Quality (profile index, then revision unless `DoNotPrefer`), CFScore, Protocol (preferred from the delay policy), Coverage (full pack first; then fewer Items for standard, more for anime), FirstItem (lower first episode), IndexerPriority (lower better), IndexerFlags\*, Peers (torrents only: round(log10 seeders), then round(log10 peers)), Age (Usenet only: < 1 h, ≤ 24 h, ≤ 7 d, then −round(log10 days)), Size (closest to preferred × runtime, rounded to 200 MB; larger when no preferred size) |
-| movie, adult | Quality, CFScore, Protocol, IndexerPriority, IndexerFlags\*, Peers, Age, Size |
+| movie | Quality, CFScore, Protocol, IndexerPriority, IndexerFlags\*, Peers, Age, Size |
 | music | Quality, CFScore, YearMatch, Protocol, IndexerPriority, Peers, Coverage (album count), Age, Size |
 | book, comic | Quality, CFScore, Protocol, Coverage, IndexerPriority, Peers, Age, Size |
 
@@ -392,7 +394,7 @@ _Source: design/evaluation.md §3.16; D14; A4._
 
 **EVL-094** (MUST) If step 3 drops targets whose slot had other selectable candidates, or all targets are dropped, the transaction **MUST** commit only the remaining work and enqueue `pending.resolve` for the affected ItemSlots; evaluation **MUST NOT** retry the same decision more than once inline. _Source: design/evaluation.md §3.16._
 
-**EVL-095** (MUST) On the IRC path the grab transaction **MUST** carry and check the IRC network lease fence token (ACQ-142), so a node that lost the lease cannot commit. Every other path relies on the version check alone. _Source: ACQ-142; A1._
+**EVL-095** (MUST) [P2, D36] On the IRC path the grab transaction **MUST** carry and check the IRC network lease fence token (ACQ-142), so a node that lost the lease cannot commit. Every other path relies on the version check alone. _Source: ACQ-142; A1._
 
 **EVL-096** (MUST) If no download client can accept the protocol at commit time, the candidate **MUST** become a `ClientUnavailable` hold instead of a grab; if acquisition reports the grab budget exhausted (`Budget.Available` = 0 or `ErrBudget`), it **MUST** become a `GrabBudget` hold due at `retry_at`. _Source: design/evaluation.md §3.11, §1.8; ACQ-127._
 
@@ -524,7 +526,7 @@ Notes:
 7. Persist holds, enqueue resolve jobs, write `ReleaseDecision` rows.
 8. Failure: a crash before commit retries the job; `RssSeen` already deduplicated upstream, and the grab transaction is idempotent through the version check.
 
-### 5.2 IRC announce
+### 5.2 IRC announce (TV after P1, D38; node-safe commit in P2, D36)
 
 1. `ReleaseSink.Announce` on the lease-holding node, with the fence token.
 2. Stages 0–3 as in 5.1, under the 250 ms CF deadline.
@@ -592,18 +594,6 @@ Announce on tracker T: `Release{origin: irc, protocol: torrent, title: "Show.S02
 7. **Latency:** about 1–3 ms of evaluation plus the enrichment fetch, reported separately.
 8. **Later phase, racing rule** "T freeleech NEW < 10 GB" (`freeleech_percent in [100]` required, `size <= 10 GB` required, limit 20/day): evaluated on the same Facts → would accept, but the library slot accepted the release in this evaluation → `SkippedLibraryGrab` (EVL-109). For a non-library announce the rule grabs, with identity = normalised title.
 
-### 6.4 Ambiguous adult scene (P3)
-
-Setup: studio "Brazzlers" with alias "BZ"; scenes S1 "Morning Session" (Jane Doe, John Roe) and S2 "Evening Session" (Jane Doe, Mary Poe), both 2024-03-15, both monitored in slot Default.
-
-Release `BZ.24.03.15.Jane.Doe.XXX.1080p.MP4-GRP`.
-
-1. **Parse** (adult). Studio "BZ", date 2024-03-15 (YY.MM.DD, not in the future), tokens "Jane Doe"; no code, no StashID.
-2. **Match.** StashID tier: none. Code tier: none. Studio alias → Brazzlers; same-date scenes {S1, S2}. Graded levels: Title fails for both; **PerformersTitle** matches both — the first tier with candidates yields two distinct Items → `AmbiguousMatch{tier: PerformersTitle, candidates: [S1, S2]}` (EVL-022). The fuzzy tier is not consulted, because a tier already produced candidates; even if it were, both scores are below 80, and a tie within 5 is ambiguous.
-3. **Verdict** Reject. An interactive search for S1 also rejects; the user may grab with an explicit target (EVL-025), recorded on the Download. Automatic search never guesses.
-4. **Variation.** `BZ.24.03.15.Jane.Doe.BZ-1234.XXX.1080p` → the code index returns only S1 → Match S1 (ProductCode); evaluation proceeds normally. The completed-download and import fallback use the same lookup (EVL-027).
-5. **Explain.** "No unique match: 2 scenes on 2024-03-15 for Brazzlers match performer 'Jane Doe' (S1 Morning Session, S2 Evening Session). Add a scene code or grab with an explicit target."
-
 ## 7. Non-goals
 
 | Not done | Reason |
@@ -618,7 +608,6 @@ Release `BZ.24.03.15.Jane.Doe.XXX.1080p.MP4-GRP`.
 | Per-app integer enums for qualities, languages and flags | Canonical names, mapped once at compile (D9) |
 | Delay re-evaluated at RSS ticks; autobrr in-memory delay | Persisted holds with timer jobs |
 | Radarr availability as a permanent rejection | `Defer{until}` gives the same outcome and a truthful explanation |
-| Whisparr v3 fuzzy-first, top-score-wins matching | Fuzzy last, threshold and margin, ambiguity rejects (D10) |
 | Multi-instance 4K/1080p setups and grabbing one release twice for two slots | One evaluation per release, one grab feeding several slots (D4, D20) |
 | Racing mode in P1 | D16 |
 
@@ -630,8 +619,6 @@ Release `BZ.24.03.15.Jane.Doe.XXX.1080p.MP4-GRP`.
 | Radarr | Parser cascade (year 1800–2099); movie lookup order with translations; Modifier axis; hashed-release rejection; profile language gate; IndexerFlags comparer key (opt-in); unknown-size skip | Availability defers instead of rejecting; HardcodedSubs as a default CF |
 | Lidarr | Album/discography patterns; fuzzy location with margin; YearMatch and AlbumCount keys; 38 audio qualities | Audio family axes in one catalogue |
 | Bookshelf | Title/subtitle split | Profiles bound to one family (ebook and audiobook in separate slots) |
-| Whisparr v2 | Date patterns, ten product-code variants, non-unique code index with code fallback, ambiguity rejection | — |
-| Whisparr v3 | Scene/StashID/JAV patterns, graded match levels, month/year widening, fuzzy threshold 80 and margin 5 | Fuzzy runs last and never takes a tie |
 | Kapowarr | Comic filename parser and match filter with human-readable rejections | Rejections as typed findings |
 | autobrr | Filter fields as conditions; announce metadata; freeleech percent; lazy .torrent enrichment; rule priority; smart episode; rejection `{field, got, want}` | One semantics (CF grouping); persisted delay; dedupe identities instead of duplicate profiles; library replaces `shows` lists |
 | Profilarr | CF evaluation semantics and tests; per-condition trace UX; profile simulation | In-process engine, no sidecar |

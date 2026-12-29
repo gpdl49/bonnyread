@@ -328,6 +328,8 @@ Drivers are **stateless** over a per-indexer `trackerhttp.Client`. Sessions, coo
 
 ### 3.6 Search orchestration
 
+_2026-12-29._ D34 removes adult categories and queries. D38 gives P1 automatic search and RSS for standard and daily TV across Newznab and public-tracker-capable indexers, with class-aware budgets.
+
 ```go
 type SearchRequest struct {
   Criteria  Criteria      // one of the typed criteria below, built by library/backlog (incl. scene expansion)
@@ -368,6 +370,8 @@ The library area owns *what* to search, including scene and XEM numbering and al
 
 ### 3.8 IRC ingest
 
+_2026-12-29._ D38 defers TV IRC. D36 moves node-safe IRC grabs to P2.
+
 - **Lift** `autobrr/internal/irc` (connection and channel state machines; NickServ, SASL, invite bots, bouncer and proxy dialers; flapping; message history) and `internal/announce` (single/multi-line processors, `MapVars`, templated URLs, `mappings`, the three Go special parsers GGn/OPS/RED). Replace the `releaseSvc.Process` dependency with `ReleaseSink`. Drop `go-deadlock` (`autobrr.md` §11.1).
 - **Topology:** `IrcNetwork` (one connection) → `IrcChannel` → `Indexer`. One network can carry several indexers' channels. Channel and announcer data come from the indexer's `irc_definition_id` (the autobrr YAML). Secrets (`rsskey`, `passkey`, `torrent_pass`) come from the indexer's settings, so there is one credential store for search, RSS and IRC.
 - **Hot path**, on the leader node that holds the socket: line → regex (Go `regexp`, D1c) → vars → `Release{Origin: irc, Size maybe nil, Announce: …}`. Then the release **key** is extracted: the `torrentId` var, matched to the RSS GUID through the `TrackerAlias.torrent_id_extractors`. Then `RssSeen` insert (dedupe with RSS), then `ReleaseSink.Announce(ctx, r)`, **in-process on the same node** for latency. Evaluation keeps compiled rules in memory (`autobrr.md` §11.2). A durable `release_discovered` record is written asynchronously for audit and the UI.
@@ -407,6 +411,8 @@ A success resets the facet. Long-term failure (more than 6 h) raises a stronger 
 
 ### 3.10 Tracker HTTP layer: sessions, login, captcha, proxies, FlareSolverr
 
+_2026-12-29._ D38 requires a P1 end-to-end proxy test for search, download and solver traffic.
+
 One `trackerhttp.Client` is built per indexer. The middleware chain, in order:
 1. **egress** (the indexer's proxy, else the default egress; HTTP CONNECT or SOCKS5);
 2. **rate slot**;
@@ -437,6 +443,8 @@ One `trackerhttp.Client` is built per indexer. The middleware chain, in order:
 7. **Record** the grab in `UsageBucket` and emit `acquisition.grabbed{indexer, release key, purpose}`. Failures are classified into the `grab` facet status.
 
 ### 3.12 Definition lifecycle
+
+_2026-12-29._ D38 requires templated selectors and a searchable, one-step public tracker catalogue from runtime Prowlarr definitions, including unsupported trackers. D41 defers custom definitions and automatic IRC definition updates. Live private-tracker validation is after P1 (D38).
 
 **Feeds** (a data row each, so a new feed never needs code):
 

@@ -14,6 +14,8 @@ References such as `acq I3` mean design document `acquisition.md`, section 6, it
 
 ## Outcome (2026-09-28)
 
+_2026-12-29._ D34–D42 supersede the original review resolutions where they differ. The current requirements and phases are in the [area specifications](../spec/00-overview.md).
+
 - **Group A:** accepted as written, subject to the user's final review of the specification.
 - **Group B:** decided as recorded in the table below (column "Decision") and in `../decisions.md` D20.
 - **Group C:** carried into the specification as proposed defaults, each marked as an open item for the user's final review.

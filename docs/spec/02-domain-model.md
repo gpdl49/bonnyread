@@ -12,7 +12,7 @@ This file defines the shared domain entities of bonnyread: the metadata-owned **
 - DOM-091: `AvailabilityChanged` is not emitted, so requesters are not told when a request becomes available.
 - DOM-111: a `MediaServer` can only be `plex`, `jellyfin` or `emby`. Kodi refresh is a notification target instead.
 
-Phases: the schema applies from **P1** for every media kind (D2, A17). TV and movies are populated in P1, music in P2, books, adult and comics in P3.
+Phases: the schema applies from **P1** for every media kind (D2, A17). TV and movies are populated in P1, music in P2, books and comics in P3.
 
 ---
 
@@ -20,28 +20,28 @@ Phases: the schema applies from **P1** for every media kind (D2, A17). TV and mo
 
 | Term | Definition |
 |---|---|
-| **Catalog** | Metadata-owned, refreshable rows describing everything the metadata sources reported, whether or not the user wants it. It holds no user decisions. Tables: `Entity`, `Item`, kind-info tables, `Edition`, `Track`, `ItemLink`, `EntityLink`, `ItemRelation`, `ExternalID`, `AltTitle`, `ProductCode`. |
+| **Catalog** | Metadata-owned, refreshable rows describing everything the metadata sources reported, whether or not the user wants it. It holds no user decisions. Tables: `Entity`, `Item`, kind-info tables, `Edition`, `Track`, `ItemLink`, `EntityLink`, `ItemRelation`, `ExternalID`, `AltTitle`. |
 | **Library** | User-owned rows: what the user keeps, where, in which versions, and why. Tables: `Title`, `TitleSlot`, `ItemSlot`, `SlotDefinition`, `Follow`, `Intent`, `ImportList`, `Exclusion`, `RootFolder`, `MetadataProfile`, `MediaFile`, `FileLink`, `Tag`, `TitleTag`, `AutoTagRule`. |
-| **Media kind** | One of `tv`, `movie`, `music`, `book`, `adult`, `comic`. |
-| **Entity** | A catalog node that groups or credits items: series, season, artist, author, comic volume, studio, network, performer, person, movie collection, book series, label, publisher. |
-| **Item** | The **unit of want**: the smallest thing a user monitors and acquisition targets. Kinds: `episode`, `movie`, `album`, `book`, `scene`, `adult_movie`, `issue`. |
+| **Media kind** | One of `tv`, `movie`, `music`, `book`, `comic`. |
+| **Entity** | A catalog node that groups or credits items: series, season, artist, author, comic volume, person, movie collection, book series, label, publisher. |
+| **Item** | The **unit of want**: the smallest thing a user monitors and acquisition targets. Kinds: `episode`, `movie`, `album`, `book`, `issue`. |
 | **Edition** | A variant of an item: a music release (`album_release`) or a book edition (`book_edition`). Defines what "complete" means; not a unit of want. |
 | **Track** | A component of a music release. |
-| **Title** | The library root the user added. It owns folders and points at an entity (series, artist, author, comic volume) or an item (movie, scene, adult movie). |
+| **Title** | The library root the user added. It owns folders and points at an entity (series, artist, author, comic volume) or an item (movie). |
 | **SlotDefinition** | A named version kind, defined globally per media kind (A13), for example movie {`HD`, `UHD`}, book {`Ebook`, `Audiobook`}. Alias: "Slot" in `design/library.md`, "version slot" in D4. |
 | **TitleSlot** | Per (title, slot definition) configuration: root folder, folder path, quality profile, naming scheme, pause flag (A13). |
 | **ItemSlot** | Per (item, slot definition) state: monitored flag, coverage, target edition (A13). The **only** stored monitoring state. |
 | **MediaFile** | A media file under a root folder, stored as root id plus root-relative path (A12). Belongs to exactly one slot. |
 | **FileLink** | The M:N relation "this file contains this item (and this track, part or issue range)". |
 | **Coverage** | Per ItemSlot: `none`, `partial` or `complete`, derived from present files' FileLinks by the kind's coverage rule. |
-| **Coverage mode** | `exclusive` (at most one present covering file per unit per slot: TV, movie, music, book, adult) or `overlapping` (several files may cover the same item: comics). |
+| **Coverage mode** | `exclusive` (at most one present covering file per unit per slot: TV, movie, music, book) or `overlapping` (several files may cover the same item: comics). |
 | **Intent** | A recorded reason for something to be in the library. Origins: `manual`, `user_request`, `import_list`, `watchlist`, `follow`, `disk_import`. Aliases: "request" = `user_request`, "list" = `import_list`, "disk" = `disk_import`. A request (Seerr sense) is an Intent with an approval workflow. |
 | **Follow** | A durable policy "keep the members of entity E in the library for slot S" (D10, generalised): which new members to admit, which to monitor, date gates, defaults. |
 | **Exclusion** | "Never add this automatically" and/or "never let users request it", keyed by external id or catalog node. |
 | **Released** | An item has reached the kind's release condition; the precondition for "missing". Distinct from availability. |
 | **Availability** | Whether the library holds files for a target in a slot (`none`, `partial`, `caught_up`, `complete`). Always a query. |
 | **Wanted** | The umbrella for the `missing` and `cutoff_unmet` queries. |
-| **Layout root** | The node a Title is created for: the item itself for movie, scene and adult movie; otherwise the nearest ancestor entity of the title's kind (episode → series, album → artist, book → primary author, issue → comic volume). |
+| **Layout root** | The node a Title is created for: the item itself for movie; otherwise the nearest ancestor entity of the title's kind (episode → series, album → artist, book → primary author, issue → comic volume). |
 | **Stub** | A catalog node known by id and name only, still being fetched. |
 | **Tombstone** | A catalog node its structure authority reported deleted, kept while referenced (O19). |
 
@@ -71,7 +71,7 @@ Term aliases kept once: `library.md` `ExternalID.status current|alias` is writte
 
 **DOM-008** (MUST) User overrides of catalog facts (series type, scene numbering use, comic special version, user search titles) **MUST** live in library rows (`Title` fields, `AltTitle(source=user)`), so that a metadata refresh never overwrites them. _Source: design/library.md §3.9 (4)._
 
-**DOM-009** (MUST) The catalog **MAY** contain nodes that no Title references (collection members, performer credits, an artist's unmonitored albums, discovery stubs). Their presence **MUST NOT** imply any library state. _Source: design/library.md §3.1._
+**DOM-009** (MUST) The catalog **MAY** contain nodes that no Title references (collection members, cast credits, an artist's unmonitored albums, discovery stubs). Their presence **MUST NOT** imply any library state. _Source: design/library.md §3.1._
 
 **DOM-010** (MUST) Only the kind's structure-authority source (defined in `08-metadata.md`) **MAY** create, delete or renumber catalog children. Catalog writes **MUST** arrive as a `CatalogDelta{added, updated, renumbered, tombstoned, merged}` applied by the library in one transaction per refreshed node (Flow 4.3). _Source: design/metadata-and-subtitles.md §A2; design/library.md §3.9 (2)._
 
@@ -87,20 +87,19 @@ Term aliases kept once: `library.md` `ExternalID.status current|alias` is writte
 | `movie` | `movie` item | `movie_collection`, `person` | `movie` (`MovieInfo`) | – | exclusive |
 | `music` | `artist` entity | `artist`, `label` | `album` = release group (`AlbumInfo`) | `album_release` → `Track` | exclusive per track |
 | `book` | `author` entity (primary author) | `author`, `book_series`, `publisher` | `book` = work (`BookInfo`) | `book_edition` (text or audio) | exclusive per edition file set |
-| `adult` | `scene` or `adult_movie` item | `studio` (child of `network`), `performer`, `movie_collection` | `scene`, `adult_movie` (`SceneInfo`) | – | exclusive |
 | `comic` | `comic_volume` entity | `comic_volume` (`ComicVolumeInfo`), `publisher` | `issue` (`IssueInfo`) | – | overlapping |
 
 _Source: design/library.md §3.3; D10._
 
-**DOM-013** (MUST) Containment (a strict tree) **MUST** be expressed by `Entity.parent` (season → series, studio → network) and `Item.container` (episode → season, album → artist, book → primary author, issue → comic volume, scene → studio; movie and adult movie have none). Credits and memberships (cast, performers, co-authors, collection members, book-series entries, track artists) **MUST** be `ItemLink` rows, never containment. _Source: design/library.md §3.2._
+**DOM-013** (MUST) Containment (a strict tree) **MUST** be expressed by `Entity.parent` (season → series) and `Item.container` (episode → season, album → artist, book → primary author, issue → comic volume; movies have none). Credits and memberships (cast, co-authors, collection members, book-series entries, track artists) **MUST** be `ItemLink` rows, never containment. _Source: design/library.md §3.2._
 
 #### TV
 
-**DOM-014** (MUST) An episode's identity **MUST** be its TVDB episode id (`ExternalID(tvdb, episode, …)`), never its numbers. `EpisodeInfo` **MUST** store the TVDB default-order season and episode number, the TVDB absolute number, the XEM scene season, episode and absolute numbers, and `unverified_scene`. An upstream renumbering **MUST** update `EpisodeInfo` in place so FileLinks and ItemSlots survive. `EpisodeInfo` **MUST** also store `air_date`: the calendar date (no time, no zone) on which the episode first aired in its original network's local time, as the structure authority publishes it (`08-metadata.md` MET-014), or null when unknown. `air_date` **MUST** be the date used for daily-series naming (`06-import.md` IMP-098), the daily air-date index (`04-evaluation.md` EVL-018) and daily search (`03-acquisition.md` ACQ-079), and **MUST NOT** be recomputed from `Item.release_at`. File names **MUST** use the default-order numbers, never the scene numbers (`06-import.md` IMP-096). [OPN-141] _Source: O18; design/library.md §3.3; design/metadata-and-subtitles.md §A12; Sonarr `Episode.AirDate` vs `AirDateUtc`._
+**DOM-014** (MUST) An episode's identity **MUST** be its TVDB episode id (`ExternalID(tvdb, episode, …)`), never its numbers. `EpisodeInfo` **MUST** store the TVDB default-order season and episode number, the TVDB absolute number, the XEM scene season, episode and absolute numbers, and `unverified_scene`. An upstream renumbering **MUST** update `EpisodeInfo` in place so FileLinks and ItemSlots survive. `EpisodeInfo` **MUST** also store `air_date`: the calendar date (no time, no zone) on which the episode first aired in its original network's local time, as the structure authority publishes it (`08-metadata.md` MET-014), or null when unknown. `air_date` **MUST** be the date used for daily-series naming (`06-import.md` IMP-098), the daily air-date index (`04-evaluation.md` EVL-018) and daily search (`03-acquisition.md` ACQ-079), and **MUST NOT** be recomputed from `Item.release_at`. File names **MUST** use the default-order numbers, never the scene numbers (`06-import.md` IMP-096). [OPN-141] Scene-number fields are for use after P1 (D38). _Source: O18; design/library.md §3.3; design/metadata-and-subtitles.md §A12; Sonarr `Episode.AirDate` vs `AirDateUtc`._
 
 **DOM-015** (MUST) Specials **MUST** be episodes in the season with number 0. Their placement **MUST** be stored as `aired_before_season`, `aired_before_episode` and `aired_after_season` on `EpisodeInfo`. _Source: O18._
 
-**DOM-016** (MUST) `Title.series_type` (`standard`, `daily`, `anime`) and `Title.use_scene_numbering` **MUST** be library-owned. `use_scene_numbering` governs parsing and search only, never naming (`06-import.md` IMP-096) [OPN-139]. A metadata-suggested series type **MUST** be stored in the catalog (`SeriesInfo.suggested_series_type`) and applied to the Title only on creation or user confirmation. _Source: design/metadata-and-subtitles.md §A12; design/library.md §3.9 (4)._
+**DOM-016** (MUST) `Title.series_type` (`standard`, `daily`, `anime`) **MUST** be library-owned. Anime and `Title.use_scene_numbering` are after P1 (D38); P1 covers standard and daily series. `use_scene_numbering` governs parsing and search only, never naming (`06-import.md` IMP-096) [OPN-139]. A metadata-suggested series type **MUST** be stored in the catalog (`SeriesInfo.suggested_series_type`) and applied to the Title only on creation or user confirmation. _Source: design/metadata-and-subtitles.md §A12; design/library.md §3.9 (4)._
 
 **DOM-017** (MUST) Only the TVDB default (aired) ordering **MUST** be modelled in v1. Alternate TVDB orderings (DVD, absolute-as-order) **MUST** be addable later as additive columns or rows without changing item identity. [OPN-044] _Source: design/library.md §6 Q7; Group C (Library)._
 
@@ -118,11 +117,11 @@ _Source: design/library.md §3.3; D10._
 
 **DOM-021** (MUST) A book is an `Item(book)` for a work, contained by its primary author; co-authors are `ItemLink(role=co_author)`. Editions are `Edition(book_edition)` with `format`, `language` and `is_audio`. ISBN-10/13, ASIN, Hardcover, OpenLibrary work/edition and Goodreads ids **MUST** be `ExternalID`s on the edition or work. Book series **MUST** be `Entity(book_series)` with `ItemLink(role=series_entry, position_text, position)`, and **MUST** be followable. _Source: design/library.md §3.3; design/metadata-and-subtitles.md §A14._
 
-#### Adult (D10)
+#### Withdrawn requirements
 
-**DOM-022** (MUST) Adult content **MUST** follow the Whisparr v3 model: `Item(scene)` and `Item(adult_movie)` are distinct item kinds (not a flag); `Entity(studio)` (optionally under `Entity(network)`) contains scenes; `Entity(performer)` is credited by `ItemLink(role=performer)`. Studios and performers **MUST** be followable with an `after_date` gate (DOM-078). StashDB, ThePornDB, TMDb and IMDb ids **MUST** be stored in `ExternalID`. _Source: D10; O13; O17._
+**DOM-022** Withdrawn (D34).
 
-**DOM-023** (MUST) The catalog **MUST NOT** auto-create library rows for performers or studios it encounters; they exist only as catalog entities until followed. _Source: design/library.md §2.2 #2._
+**DOM-023** Withdrawn (D34).
 
 #### Comics
 
@@ -132,7 +131,7 @@ _Source: design/library.md §3.3; D10._
 
 **DOM-026** (MUST) `ItemRelation(role=collects)` **MUST** express that a collected edition's item collects other items (for example V2#1 collects V1#1–#6), sourced from metadata (Metron reprints) or the user. It **MUST NOT** create FileLinks. _Source: design/library.md §4.4._
 
-### 2.4 External identifiers, alternate titles and product codes
+### 2.4 External identifiers and alternate titles
 
 **DOM-027** (MUST) Every catalog node (entity, item, edition, track) **MUST** be addressable by one or more `ExternalID(provider, namespace, value)` rows, unique across the whole map. `namespace` **MUST** distinguish id spaces within a provider (for example `tmdb: movie|tv|person|collection`, `musicbrainz: artist|release_group|release|recording|track`). _Source: D3d; O17; design/library.md §3.2._
 
@@ -148,9 +147,9 @@ _Source: design/metadata-and-subtitles.md §A5–A6; O17._
 
 **DOM-029** (MUST) Every lookup by an external reference (indexer `tvdbid`, list entry, request TMDb id, file tag MBID, media-server GUID) **MUST** resolve through the `ExternalID` map regardless of state, and a `merged` hit **MUST** resolve to the node the row points at. _Source: design/metadata-and-subtitles.md §A6._
 
-**DOM-030** (MUST) Alternate titles (metadata aliases, translations, scene mappings, XEM names, studio aliases, user search overrides) **MUST** be `AltTitle` rows with `source` (`metadata`, `scene_mapping`, `xem`, `user`), `usage` (`display`, `search`, `parse`, `all`), optional `language` and optional `season_scope`, attached to exactly one entity or item. Metadata refresh **MUST NOT** modify rows with `source=user`. _Source: design/library.md §3.2, §5._
+**DOM-030** (MUST) Alternate titles (metadata aliases, translations, scene mappings, XEM names, user search overrides) **MUST** be `AltTitle` rows with `source` (`metadata`, `scene_mapping`, `xem`, `user`), `usage` (`display`, `search`, `parse`, `all`), optional `language` and optional `season_scope`, attached to exactly one entity or item. Metadata refresh **MUST NOT** modify rows with `source=user`. XEM and scene mappings are after P1 (D38). _Source: design/library.md §3.2, §5._
 
-**DOM-031** (MUST) Product codes (adult) **MUST** be stored in a separate `ProductCode` table with a **non-unique** index on the normalised code, not in the unique `ExternalID` map. An item **MAY** have several codes. Code lookups returning more than one item **MUST** be treated as ambiguous by matching (`04-evaluation.md`, `06-import.md`). _Source: A14; D10 restore #1; O20._
+**DOM-031** Withdrawn (D34).
 
 ### 2.5 Catalog lifecycle, deletion and merges
 
@@ -174,7 +173,7 @@ _Source: design/metadata-and-subtitles.md §A6; design/library.md §3.6._
 
 **DOM-038** (MUST) `SlotDefinition` rows **MUST** be global per media kind, with a unique `(media_kind, name)`. Each has a display `position`, a `quality_family` (`video`, `audio`, `text`, `archive`), a `score_domain` (a score domain of `07-profiles.md` PRF-080/PRF-081, for example `movie`, `book`, `audiobook`), a naming discriminator value (the `{Slot}` token), default quality profile, default root folder, default naming scheme, an optional delay-profile override (`07-profiles.md` PRF-073) and the `prefer_indexer_flags` ranking switch (`04-evaluation.md` EVL-081, default off). _Source: A13; D4; design/library.md §3.2; design/evaluation.md §3.6._
 
-**DOM-039** (MUST) Each media kind **MUST** have at least one SlotDefinition. On first boot the server **MUST** create one default slot per kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `adult/HD`, `comic/Digital`; users **MAY** add, rename and reorder slots. [OPN-127] _Source: D4; design/library.md §4 examples._
+**DOM-039** (MUST) Each media kind **MUST** have at least one SlotDefinition. On first boot the server **MUST** create one default slot per kind: `tv/HD`, `movie/HD`, `music/Lossless`, `book/Ebook`, `comic/Digital`; users **MAY** add, rename and reorder slots. [OPN-127] _Source: D4; design/library.md §4 examples._
 
 **DOM-040** (MUST) A quality profile attached to a SlotDefinition or TitleSlot **MUST** belong to the slot's `quality_family`; a mismatch **MUST** be rejected with `quality_family_mismatch`. Book slots **MUST** distinguish text and audio families, with separate ebook and audiobook score domains. [OPN-059] _Source: design/evaluation.md §3.6; design/profiles.md §3.2; Group C (Profiles)._
 
@@ -198,7 +197,7 @@ _Source: design/metadata-and-subtitles.md §A6; design/library.md §3.6._
 
 ### 2.7 Titles
 
-**DOM-050** (MUST) A `Title` **MUST** point at exactly one layout-root node: an entity (for `series`, `artist`, `author`, `comic_volume`) or an item (for `movie`, `scene`, `adult_movie`). At most one Title **MAY** exist per node; adding an existing one **MUST** fail with `title_exists`. _Source: design/library.md §3.2._
+**DOM-050** (MUST) A `Title` **MUST** point at exactly one layout-root node: an entity (for `series`, `artist`, `author`, `comic_volume`) or an item (for `movie`). At most one Title **MAY** exist per node; adding an existing one **MUST** fail with `title_exists`. _Source: design/library.md §3.2._
 
 **DOM-051** (MUST) An item **MUST** join the library only under the Title of its layout root. If that Title does not exist when an item is added (for example a single album or book), it **MUST** be created with a `Follow(add=none)` so that no other members are admitted, reproducing the "None" metadata profile. _Source: O11; design/library.md §3.2 ("Container membership")._
 
@@ -214,7 +213,7 @@ _Source: design/metadata-and-subtitles.md §A6; design/library.md §3.6._
 
 **DOM-056** (MUST) A `MediaFile` **MUST** be stored as `(root_folder_id, rel_path)`, unique together, where `rel_path` is relative to the root folder. Absolute paths **MUST NOT** be stored. Moving or remapping a root is one RootFolder row update. _Source: A12; design/import.md §3.3._
 
-**DOM-057** (MUST) Every MediaFile that has at least one FileLink **MUST** belong to exactly one SlotDefinition and one Title. An unmapped MediaFile (no FileLinks) **MAY** have no slot and no title. This single representation replaces Lidarr `AlbumId=0`, Whisparr v3 `ImportFiles` and root-folder unmapped folders. _Source: design/library.md §3.6; D20._
+**DOM-057** (MUST) Every MediaFile that has at least one FileLink **MUST** belong to exactly one SlotDefinition and one Title. An unmapped MediaFile (no FileLinks) **MAY** have no slot and no title. This single representation replaces Lidarr `AlbumId=0` and root-folder unmapped folders. _Source: design/library.md §3.6; D20._
 
 **DOM-058** (MUST) `FileLink` **MUST** relate one MediaFile to one Item and optionally one Edition, one Track, a `part` index (audiobook part or music disc) and a `coverage` descriptor (comic issue range or special version). For every link, `file.slot_definition` **MUST** equal the ItemSlot's slot and `file.title` **MUST** be the item's Title. _Source: O9; design/library.md §3.2; design/import.md §3.3._
 
@@ -222,7 +221,7 @@ _Source: design/metadata-and-subtitles.md §A6; design/library.md §3.6._
 
 | Kind | `complete` when | `partial` when |
 |---|---|---|
-| episode, movie, scene, adult_movie | ≥ 1 present linked file | – |
+| episode, movie | ≥ 1 present linked file | – |
 | album | every track of `target_edition` has a present linked file | some but not all tracks linked |
 | book | a present file set for one edition of the slot's medium has all parts (`part_count`) | some parts present |
 | issue | ≥ 1 present linked file | – |
@@ -262,7 +261,7 @@ _Source: design/library.md §3.7; O15._
 
 **DOM-069** (MUST) At most one `import_list` or `watchlist` Intent **MAY** exist per (import list, target, slot); a re-appearing list entry **MUST** re-activate the withdrawn row. _New; needed for retraction (DOM-094)._
 
-**DOM-070** (MUST) Each `user_request` Intent **MUST** store `quota_units`, computed at creation: TV = number of requested seasons (all seasons for a whole-series request), movie = 1, music = albums, book = books, adult = items, comic = volumes. Quota rules are owned by `10-identity-and-access.md` and count these rows. [OPN-118] _Source: design/identity-api-deployment.md §3.4 ("as the domain design decides"); O15._
+**DOM-070** (MUST) Each `user_request` Intent **MUST** store `quota_units`, computed at creation: TV = number of requested seasons (all seasons for a whole-series request), movie = 1, music = albums, book = books, comic = volumes. Quota rules are owned by `10-identity-and-access.md` and count these rows. [OPN-118] _Source: design/identity-api-deployment.md §3.4 ("as the domain design decides"); O15._
 
 **DOM-071** (MUST) Withdrawing a user request **MUST NOT** unmonitor anything by default. _Source: design/library.md §3.7 (Seerr parity)._
 
@@ -282,10 +281,9 @@ _Status (2026-12-26):_ the `intents` table (`internal/store/ent/schema/intent.go
 | Sonarr episode inherits `Season.Monitored` | `Follow(season, add=all, monitor=all|none)` |
 | Lidarr/Bookshelf `MonitorNewItems=All/None/New` | `Follow(artist|author, add=profile, monitor=all|none|from_date)` |
 | Radarr monitored collection | `Follow(movie_collection, add=released, monitor=all)` |
-| Whisparr v3 performer/studio | `Follow(performer|studio, add=all, monitor, after_date, item_kinds, gate_action)` |
 | Kapowarr `monitor_new_issues` | `Follow(comic_volume, add=all, monitor=all|none)` |
 | Book series (new) | `Follow(book_series, add=profile, monitor)` |
-| TMDb person/company, StashDB performer/studio, MusicBrainz series lists | Follows on the corresponding catalog entity where that entity type exists |
+| TMDb person/company, MusicBrainz series lists | Follows on the corresponding catalog entity where that entity type exists |
 
 _Source: design/library.md §3.4; O6; O12; O13._
 
@@ -296,8 +294,8 @@ _Source: design/library.md §3.4; O6; O12; O13._
 **DOM-077** (MUST) Editing a Follow's policy **MUST** affect only future members. Applying a policy to existing members **MUST** be a separate explicit action that runs a preset. _Source: design/library.md §3.4._
 
 **DOM-078** (MUST) Follow expansion **MUST** run when the catalog reports new members of the entity, when the follow is created, and when its policy is edited; it **MUST** admit member `m` for slot `F.slot` iff:
-`m.kind ∈ F.item_kinds` ∧ add-policy(`F.add`, m) ∧ ¬excluded_auto(m) ∧ `m.release_at ≥ F.after_date` ∧ for every performer p credited on m with a follow Fp: `m.release_at ≥ Fp.after_date`.
-`excluded_auto(m)` **MUST** be true if m, or any entity linked to m (container, studio, performer, collection, book series), has an Exclusion with `applies_to ∈ {auto_adds, both}`. _Source: O13; design/library.md §3.4._
+`m.kind ∈ F.item_kinds` ∧ add-policy(`F.add`, m) ∧ ¬excluded_auto(m) ∧ `m.release_at ≥ F.after_date`.
+`excluded_auto(m)` **MUST** be true if m, or any entity linked to m (container, collection, book series), has an Exclusion with `applies_to ∈ {auto_adds, both}`. _Source: O13; design/library.md §3.4._
 
 **DOM-079** (MUST) When admission fails only on a date or entity gate and `F.gate_action=add_unmonitored`, m **MUST** be admitted with `monitored=false` and `F.gate_tag` added to its Title. Gate outcomes **MUST NOT** be stored as Exclusion rows. _Source: O13; design/library.md §2.2 #4._
 
@@ -350,11 +348,15 @@ cutoff_unmet(i,s) := monitored ∧ coverage = complete ∧ upgradeable(profile(T
 
 `grabbable(i,s)` (early grabs such as TV RSS for unaired monitored episodes) is owned by `04-evaluation.md`. _Source: design/library.md §3.5._
 
-**DOM-089** (MUST) Movie `is_available` **MUST** follow Radarr: `announced` = always (TBA included); `in_cinemas` = `in_cinemas_at ≤ now`; `released` = min(`physical_at`, `digital_at`) ≤ now, else `in_cinemas_at + 90 days` ≤ now, else never; each shifted by the availability delay. The delay **MUST** be a global library setting `library.movie_availability_delay_days` (default 0). [OPN-130] _Source: O3; `R/Movies/Movie.cs:77-118`._
+**DOM-089** (MUST) [P1, D41] Movie `is_available` **MUST** follow Radarr: `announced` = always (TBA included); `in_cinemas` = `in_cinemas_at ≤ now`; `released` = min(`physical_at`, `digital_at`) ≤ now, else `in_cinemas_at + 90 days` ≤ now, else never; each shifted by the availability delay. The delay **MUST** be a global library setting `library.movie_availability_delay_days` (default 0). [OPN-130] _Source: O3; `R/Movies/Movie.cs:77-118`._
+
+_Status (2026-12-29):_ Movie release dates and minimum-availability enforcement are decided, not built yet (D41).
 
 **DOM-090** (MUST) `Availability(target, scope, slot)` **MUST** return `{total, released, covered, status}` where `total` counts the target's members in scope (specials only with `include_specials`), `covered` counts ItemSlots with coverage `complete`, and `status` is `none` (covered = 0), `complete` (covered = total), `caught_up` (covered = released < total), else `partial`. For a request, display state is `pending`, `declined`, or `approved` + (`processing` while monitored and not complete | the availability status). _Source: O15; O16; design/library.md §3.8._
 
-**DOM-091** (MUST) Transactions that change coverage or catalog membership **MUST** recompute availability for the approved intents touching the changed items and emit `AvailabilityChanged{intent, slot, old, new}`. Requesters **MUST** be notified on the transition to `complete`; notification on `caught_up` **MUST** be an option (default off). A transition from `complete`/`caught_up` back to `none`/`partial` replaces Seerr's DELETED. [OPN-039] _Source: design/library.md §3.8; Group C (Library)._
+**DOM-091** (MUST) [P1, D41] Transactions that change coverage or catalog membership **MUST** recompute availability for the approved intents touching the changed items and emit `AvailabilityChanged{intent, slot, old, new}`. Requesters **MUST** be notified on the transition to `complete`; notification on `caught_up` **MUST** be an option (default off). A transition from `complete`/`caught_up` back to `none`/`partial` replaces Seerr's DELETED. [OPN-039] Deliver one availability notification per request, only to its requester. _Source: design/library.md §3.8; Group C (Library)._
+
+_Status (2026-12-29):_ Requester availability notifications are decided, not built yet.
 
 **DOM-092** (MUST) Media-server presence ("visible in Plex/Jellyfin") **MAY** be recorded as a separate signal but **MUST NOT** change library availability. _Source: design/library.md §3.8._
 
@@ -376,7 +378,7 @@ A title added manually that also appeared on a list **MUST** never be affected. 
 
 **DOM-095** (MUST) Import lists **MUST** support `approval=auto|manual`; `manual` creates `pending` intents shown in the request queue. [OPN-041] _Source: design/library.md §6 Q4; Group C (Library)._
 
-**DOM-096** (MUST) An ImportList **MUST** carry per-slot templates (quality profile, root folder), a preset, an optional follow policy (for example "entire artist" → `Follow(artist)`), tags, an optional owner (per-user watchlists), and sync status (`last_fetch_at`, `last_fetch_ok`). Plex/Jellyfin watchlists **MUST** be one import-list provider producing per-user `Intent(origin=watchlist)`. _Source: design/library.md §3.2, §2.2 #10._
+**DOM-096** (MUST) An ImportList **MUST** carry per-slot templates (quality profile, root folder), a preset, an optional follow policy (for example "entire artist" → `Follow(artist)`), tags, an optional owner (per-user watchlists), and sync status (`last_fetch_at`, `last_fetch_ok`). After P1 (D41), Plex/Jellyfin watchlists **MUST** be one import-list provider producing per-user `Intent(origin=watchlist)`. P1 keeps the existing custom JSON import list. _Source: design/library.md §3.2, §2.2 #10._
 
 **DOM-097** (MUST) An `Exclusion` **MUST** be keyed by an external reference `(provider, namespace, value)` or by a catalog node, and carry `applies_to` (`auto_adds`, `user_requests`, `both`), `reason` (`manual`, `removed_with_exclusion`, `keyword_rule`), a note and creator. `auto_adds` **MUST** block follows, lists and collections but not manual adds; `user_requests` **MUST** block requests; "remove with exclusion" **MUST** default to `both`. Entity exclusions **MUST** be evaluated as predicates at admission (DOM-078), never materialised per item. _Source: O14; O15; design/library.md §3.7._
 
@@ -392,9 +394,9 @@ _Status (2026-12-27):_ implemented in `internal/library` (provider registry, `cu
 
 ### 2.15 Tags
 
-**DOM-101** (MUST) `Tag` labels **MUST** be unique case-insensitively. Tags attach to Titles through `TitleTag` with `source` `manual` or `rule`. Follows, ImportLists and Intents **MUST** carry tags to stamp on the Titles they create. _Source: O23; design/library.md §3.11._
+**DOM-101** (MUST) [After P1, D41] `Tag` labels **MUST** be unique case-insensitively. Tags attach to Titles through `TitleTag` with `source` `manual` or `rule`. Follows, ImportLists and Intents **MUST** carry tags to stamp on the Titles they create. _Source: O23; design/library.md §3.11._
 
-**DOM-102** (MUST) An `AutoTagRule` **MUST** only add and remove its own `TitleTag(source=rule, rule=R)` rows; it **MUST NOT** remove manual tags. _Source: O23; design/library.md §3.11._
+**DOM-102** (MUST) [After P1, D41] An `AutoTagRule` **MUST** only add and remove its own `TitleTag(source=rule, rule=R)` rows; it **MUST NOT** remove manual tags. _Source: O23; design/library.md §3.11._
 
 **DOM-103** (MUST) Tags scope indexers, download clients, notifications and profiles through join tables owned by those files. Per-slot scoping **MUST** use the SlotDefinition as a selector, not tags. _Source: design/library.md §3.11._
 
@@ -423,7 +425,7 @@ _Source: design/import.md §3.1; design/metadata-and-subtitles.md §A1; design/e
 
 **DOM-107** (MUST) The P1 schema **MUST** include, for all kinds: every `Entity`, `Item`, `Title` and `media_kind` enum value; `Edition` and `Track` (referenced by `FileLink` and `ItemSlot`); `ItemLink`, `EntityLink`, `ItemRelation`; `FileLink.edition`, `.track`, `.part`, `.coverage`; `ItemSlot.target_edition`, `.edition_locked`; `MediaFile.part`, `.part_count`, `.quality_family`; and `SlotDefinition.quality_family` and `score_domain`. _Source: A17; D2._
 
-**DOM-108** (MAY) Kind-info tables used only by later kinds (`AlbumInfo`, `BookInfo`, `SceneInfo`, `IssueInfo`, `ComicVolumeInfo`, `ProductCode`) **MAY** be added by additive migrations in their phase, since they reference `Item`/`Entity` without changing them. _Source: A7; D2._
+**DOM-108** (MAY) Kind-info tables used only by later kinds (`AlbumInfo`, `BookInfo`, `IssueInfo`, `ComicVolumeInfo`) **MAY** be added by additive migrations in their phase, since they reference `Item`/`Entity` without changing them. _Source: A7; D2._
 
 **DOM-109** (MUST) P1 **MUST** also deliver the other A17 groundwork owned elsewhere: subtitle sidecar indexing and stream flags in the shared probe (`06-import.md`, `09-subtitles.md`), and TMDb discovery with TMDb → TVDB resolution (`08-metadata.md`). The subtitle profile **MUST** be assignable per Title (one per item, applied to all slots). [OPN-049] _Source: A17; design/metadata-and-subtitles.md §B2, §6.2 Q4; Group C (Metadata and subtitles)._
 
@@ -431,11 +433,11 @@ _Source: design/import.md §3.1; design/metadata-and-subtitles.md §A1; design/e
 
 **DOM-110** (MUST) Subtitles **MUST** be recorded in one shared `Subtitle` table defined here and used by `06-import.md` (sidecar indexing, P1 groundwork) and `09-subtitles.md` (P2). A `Subtitle` row **MUST** reference exactly one MediaFile (cascade on delete) and **MUST** carry the fields required by `09-subtitles.md` SUB-002: `origin` (`embedded`, `external`, `downloaded`, `uploaded`, `manual`, `extracted`, `translated`, `generated`), `language` (ISO 639 with optional region or script), `hi`, `forced`, `format`, `stream_index` (embedded only), for downloaded subtitles `provider`, `provider_sub_id`, `release_info`, `uploader`, `score`, `score_max` and `matches`, the `sync` record and the applied `mods`. A sidecar subtitle file **MUST** additionally reference its `ExtraFile{type=subtitle}` row (`06-import.md` IMP-072, IMP-077), which owns the file's path; an embedded track has no ExtraFile. The subtitle profile is assigned by the edge `Title.subtitle_profile` → `SubtitleProfile` (`09-subtitles.md`, DOM-109). _Source: design/metadata-and-subtitles.md §B2; design/import.md §3.6; A17._
 
-**DOM-111** (MUST) A `MediaServer` row **MUST** describe one media-server connection (`kind` `plex`, `jellyfin`, `emby`, `kodi`, `subsonic`, `audiobookshelf`, `kavita`, `komga` or `stash`; name; URL; write-only credential; enabled flag). It is the single connection record used by media-server refresh (`06-import.md` IMP-078), media-server sign-in (`10-identity-and-access.md` IAM-040, `MediaServerSignInPolicy`) and media-server watchlist import lists (DOM-096). The refresh implementation per kind is registered as a provider in the notification-target registry (`12-platform.md` PLT-079). _Source: design/import.md §3.9; design/identity-api-deployment.md §3.2; D17._
+**DOM-111** (MUST) A `MediaServer` row **MUST** describe one media-server connection (`kind` `plex`, `jellyfin`, `emby`, `kodi`, `subsonic`, `audiobookshelf`, `kavita`, `komga`; name; URL; write-only credential; enabled flag). It is the single connection record used by media-server refresh (`06-import.md` IMP-078), media-server sign-in (`10-identity-and-access.md` IAM-040, `MediaServerSignInPolicy`) and media-server watchlist import lists (DOM-096). The refresh implementation per kind is registered as a provider in the notification-target registry (`12-platform.md` PLT-079). _Source: design/import.md §3.9; design/identity-api-deployment.md §3.2; D17._
 
 ### 2.20 Issues
 
-**DOM-112** (MUST) An `Issue` **MUST** record one user-reported problem with a library Title: the Title (required), optionally one season entity, episode or movie item of that Title, an optional SlotDefinition, `kind` (`video`, `audio`, `subtitles`, `other`), a message (1–4000 characters), `status` (`open`, `resolved`), `reported_by`, and `resolved_by` with `resolved_at` while resolved. Its media kind is its Title's, so the `issue` scope of `10-identity-and-access.md` (kind, ownership) applies to it, including the adult opt-in (IAM-067). _Source: Seerr issues (design/identity-api-deployment.md §3.4 `issue`; analysis/seerr.md §2); new for the catalog shape._
+**DOM-112** (MUST) An `Issue` **MUST** record one user-reported problem with a library Title: the Title (required), optionally one season entity, episode or movie item of that Title, an optional SlotDefinition, `kind` (`video`, `audio`, `subtitles`, `other`), a message (1–4000 characters), `status` (`open`, `resolved`), `reported_by`, and `resolved_by` with `resolved_at` while resolved. Its media kind is its Title's, so the `issue` scope of `10-identity-and-access.md` (kind, ownership) applies to it. _Source: Seerr issues (design/identity-api-deployment.md §3.4 `issue`; analysis/seerr.md §2); new for the catalog shape._
 
 **DOM-113** (MUST) Issue status **MUST** follow `open → resolved` and `resolved → open` (reopen). Resolving and reopening **MUST** require `issue:update`; the change **MUST** record the actor and time and be audited. _Source: Seerr `issue/:id/{resolved|open}`._
 
@@ -459,8 +461,8 @@ Notation is ent-style. `edge.To`/`edge.From` name the target; `?` means optional
 
 ```go
 // Entity — catalog node that groups or credits items.
-field.Enum("kind").Values("series","season","artist","author","comic_volume","studio","network",
-    "performer","person","movie_collection","book_series","label","publisher")
+field.Enum("kind").Values("series","season","artist","author","comic_volume",
+    "person","movie_collection","book_series","label","publisher")
 field.String("title"); field.String("sort_title"); field.String("clean_title")
 field.Enum("status").Values("continuing","ended","upcoming","active","inactive","unknown")
 field.Int("year").Optional().Nillable()        // series/volume start year
@@ -468,7 +470,7 @@ field.Int("number").Optional().Nillable()      // season number; volume number
 field.JSON("attrs", EntityAttrs{})             // non-queried display data: overview, images, genres, ratings, gender…
 field.Enum("catalog_state").Values("stub","complete","tombstoned")
 field.Time("refreshed_at").Optional().Nillable()
-edge.To("parent", Entity).Unique()?            // season→series, studio→network (strict tree)
+edge.To("parent", Entity).Unique()?            // season→series (strict tree)
 index: (kind, clean_title); (parent_id, number)
 
 // SeriesInfo (1:1 Entity kind=series)
@@ -479,16 +481,16 @@ field.Enum("special_version").Values("none","tpb","one_shot","hard_cover","omnib
 field.Int("issue_count")
 
 // Item — unit of want.
-field.Enum("kind").Values("episode","movie","album","book","scene","adult_movie","issue")
+field.Enum("kind").Values("episode","movie","album","book","issue")
 field.String("title"); field.String("clean_title")
 field.Time("release_at").Optional().Nillable()   // UTC instant; episodes: air date+time from 08-metadata
 field.Enum("release_precision").Values("instant","day","month","year","unknown")
 field.Int("runtime_min").Optional().Nillable()
 field.Float("sort_key")                           // episode number / issue calculated number / position
 field.Enum("catalog_state").Values("stub","complete","tombstoned")
-edge.To("container", Entity).Unique()?           // episode→season, album→artist, book→author, issue→volume, scene→studio
+edge.To("container", Entity).Unique()?           // episode→season, album→artist, book→author, issue→volume
 index: (container_id, sort_key); (kind, release_at); (kind, clean_title)
-check: kind IN (movie, adult_movie) OR container_id IS NOT NULL
+check: kind = movie OR container_id IS NOT NULL
 
 // Kind-info tables, 1:1 with Item (item_id is PK and FK).
 EpisodeInfo {  season_number, episode_number int; absolute_number int?
@@ -501,7 +503,6 @@ MovieInfo   {  in_cinemas_at, digital_at, physical_at time?; original_language s
                status enum(tba, announced, in_cinemas, released) }
 AlbumInfo   {  primary_type enum; secondary_types []enum }                              // P2
 BookInfo    {  original_language string? }                                              // P3
-SceneInfo   {  release_date_precision enum(day, month, year) }                          // P3
 IssueInfo   {  number_text string; is_annual bool }                                     // P3
 
 // Edition — variant of an item.
@@ -522,7 +523,7 @@ edge.From("edition", Edition).Required().Unique(); edge.To("artist", Entity).Uni
 unique: (edition_id, medium, position)
 
 // ItemLink — credit/membership (M:N, not containment).
-field.Enum("role").Values("performer","cast","crew","collection_member","series_entry","co_author","track_artist")
+field.Enum("role").Values("cast","crew","collection_member","series_entry","co_author","track_artist")
 field.String("position_text").Optional(); field.Float("position").Optional(); field.JSON("attrs", LinkAttrs{})
 edge.To("entity", Entity).Required(); edge.To("item", Item).Required()
 unique: (entity_id, item_id, role); index: (item_id, role)
@@ -539,7 +540,7 @@ unique: (from_id, to_id, role); index: (to_id, role)
 
 // ExternalID — one map for every provider and node type.
 field.String("provider")        // registry-validated (DOM-006): tvdb, tmdb, imdb, tvmaze, mal, anilist, anidb,
-                                // musicbrainz, hardcover, openlibrary, isbn, asin, goodreads, stashdb, tpdb,
+                                // musicbrainz, hardcover, openlibrary, isbn, asin, goodreads,
                                 // comicvine, metron, …
 field.String("namespace")       // e.g. tmdb: movie|tv|person|collection; musicbrainz: artist|release_group|release|recording|track
 field.String("value")
@@ -572,7 +573,7 @@ index: (normalized)  — NON-unique;  unique: (item_id, normalized)
 
 ```go
 // SlotDefinition (A13) — global per media kind.
-field.Enum("media_kind").Values("tv","movie","music","book","adult","comic")
+field.Enum("media_kind").Values("tv","movie","music","book","comic")
 field.String("name"); field.Int("position")
 field.Enum("quality_family").Values("video","audio","text","archive")
 field.String("score_domain")              // e.g. "movie", "book.ebook", "book.audio" (07-profiles.md)
@@ -603,7 +604,7 @@ field.JSON("rules", MetadataRules{}); field.Bool("reserved_none")
 unique: (media_kind, name); unique partial: (media_kind) WHERE reserved_none
 
 // Title
-field.Enum("kind").Values("series","movie","artist","author","comic_volume","scene","adult_movie")
+field.Enum("kind").Values("series","movie","artist","author","comic_volume")
 field.Enum("media_kind")
 field.Enum("series_type").Values("standard","daily","anime").Optional()      // TV
 field.Bool("use_scene_numbering").Optional()                                  // TV
@@ -681,7 +682,7 @@ unique partial: (import_list_id, target_key, slot_definition_id) WHERE import_li
 
 // ImportList
 field.String("provider")        // trakt, plex_watchlist, jellyfin_watchlist, imdb, tmdb_list, anilist, mal, simkl,
-                                // lastfm, spotify, hardcover, musicbrainz_series, stashdb_filter, custom_json, rss, …
+                                // lastfm, spotify, hardcover, musicbrainz_series, custom_json, rss, …
 field.Enum("media_kind"); field.String("name"); field.JSON("settings", ListSettings{})   // secrets per D16
 field.Bool("enabled"); field.Int("sync_interval_s")
 field.JSON("slot_templates", []SlotTemplate{})   // per slot: quality profile, root folder
@@ -742,7 +743,7 @@ edge.To("extra_file", ExtraFile)?                           // sidecars only (06
 index: (media_file_id, language, forced)
 
 // MediaServer (DOM-111)
-field.Enum("kind").Values("plex","jellyfin","emby","kodi","subsonic","audiobookshelf","kavita","komga","stash")
+field.Enum("kind").Values("plex","jellyfin","emby","kodi","subsonic","audiobookshelf","kavita","komga")
 field.String("name"); field.String("url"); field.String("credential").Sensitive()   // write-only (D16)
 field.Bool("enabled"); field.JSON("settings", MediaServerSettings{})                 // library/path mappings
 unique: (name)
@@ -782,7 +783,7 @@ AutoTagRule { field.String("name"); field.JSON("conditions", TagConditions{}); f
 ### 4.2 Follow expansion
 
 1. Trigger: `CatalogDelta.added` for members of E, follow creation, or policy edit (future members only).
-2. For each new member m and each Follow F on E (or on an entity linked to m, such as a performer): evaluate `admit(m, F)` (DOM-078).
+2. For each new member m and each Follow F on E: evaluate `admit(m, F)` (DOM-078).
 3. Gate failure with `gate_action=add_unmonitored` → admit unmonitored with `gate_tag`; other failures → skip (nothing stored).
 4. Admitted → DOM-080; for TV seasons create the season follow; apply the O7 rule (DOM-083) if not the title's first expansion.
 5. Enqueue searches for monitored, released, non-held members if `search_on_add`.
@@ -818,7 +819,7 @@ AutoTagRule { field.String("name"); field.JSON("conditions", TagConditions{}); f
 2. If any enabled list failed to fetch, stop (no retraction).
 3. Otherwise withdraw intents whose `list_entry_ref` is absent, then apply DOM-094 per affected Title.
 
-### 4.7 Worked example: anime with XEM and specials
+### 4.7 Worked example: anime with XEM and specials (after P1, D38)
 
 *Kaiju Academy* (hypothetical). TVDB: S01E01–E24, absolute 1–24; scene groups release E13–24 as "Season 2" E01–12. Specials: S00E01 "Recap" (`aired_before_season=1, aired_before_episode=13`), S00E02 "OVA" (`aired_after_season=1`).
 
@@ -876,14 +877,12 @@ ComicVine: V1 *Star Rangers (2021)* with issues #½, #1–#12 (`sort_key` 0.5, 1
 | Multi-instance 4K or ebook/audiobook setups, instance-to-instance lists | Slots (D4, D20). |
 | A FAILED request state | Fulfilment is in-process and retried (DOM-067). |
 | Library-wide list cleanup (Sonarr/Radarr `CleanLibrary`) | Retraction is scoped to list-only titles (DOM-094). |
-| Materialised gate exclusions (Whisparr v3) | Gates are predicates (DOM-079). |
+| Materialised gate exclusions | Gates are predicates (DOM-079). |
 | Metadata profiles deleting catalog rows | Profiles filter membership (DOM-104). |
 | Provider-typed id columns (`TvdbId`, `ForeignAuthorId`, `Old*Ids`) | One `ExternalID` map (DOM-027). |
-| Product codes in the unique id map | Non-unique (A14, DOM-031). |
 | Absolute file paths | Root-relative (A12, DOM-056). |
 | One file shared by two slots as a single row | Each slot owns its own MediaFile (D20, DOM-062). |
 | Per-title alternate TV orderings in v1 | Deferred (DOM-017). |
-| Whisparr v2 site/year/scene model | D10 chose v3. |
 
 ---
 
@@ -895,7 +894,5 @@ ComicVine: V1 *Star Rangers (2021)* with issues #½, #1–#12 (`sort_key` 0.5, 1
 | Radarr | `MinimumAvailability` rule (O3), collections auto-add (O12), Deleted status (O19) | `MovieMetadata` split → catalog/library; 4K instances → slots |
 | Lidarr | Album as unit of want, track completeness (O4), one target release with `AnyReleaseOk` (O10), metadata profiles (O11), MBID aliases (O17) | Target release per slot; "New" → from-date; profiles never delete catalog rows |
 | Bookshelf | Edition model, multi-part audiobooks (O9), `AnyEditionOk` | Edition per slot (ebook vs audiobook in one instance); book series followable |
-| Whisparr v3 | Scene/movie items, followable studios/performers with AfterDate (O13), multi-provider ids | Gates as predicates; no auto-created library rows |
-| Whisparr v2 | Non-unique product codes (O20), ambiguity rejection | – |
 | Kapowarr | M:N issue files, special versions with override/lock (O21), `monitor_new_issues` | Collected-edition coverage as opt-in derivation |
 | Seerr | Request states, per-season requests, availability semantics (O15, O16), requester notification | `is4k` → slot; status mirrors → queries; FAILED dropped; watchlists unified |

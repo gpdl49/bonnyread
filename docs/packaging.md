@@ -1,5 +1,7 @@
 # Headless packages
 
+Native packages and service installers are deferred beyond P1 (D35). The commands below build the existing development artifacts. The container already bundles `ffprobe`; packages will bundle it when package work resumes.
+
 `build/packaging/` builds the headless Linux packages and Windows installer
 (13-deployment.md DEP-033, DEP-035, DEP-038). The `Packages` workflow builds
 them on every relevant change and keeps them as run artifacts. They are not

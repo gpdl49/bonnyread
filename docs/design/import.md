@@ -125,6 +125,8 @@ Every NzbDrone fork has the same pipeline, copied per kind:
 
 ### 3.2 Pipeline stages
 
+_2026-12-29._ D34 withdraws adult identification and keeps ambiguity rejection for remaining kinds. D38 requires P1 TV pack parity in this order: content and sample checks, recovery and policies, notifications and media-server refresh, then upgrades and redownload.
+
 ```
 ImportRequest ──► 1 Discover ──► 2 Probe ──► 3 Group ──► 4 Identify ──► 5 Aggregate ──► 6 Decide ──► 7 Plan ──► 8 Execute ──► 9 Post-import
  (download,        classify,      one per     units        per-kind       quality,        typed         naming,     journal:        extras, tags
@@ -302,6 +304,8 @@ type ProbeResult struct { Key ContentKey; Schema int; Kind ProbeKind; Data json.
 
 ### 3.4 Naming engine
 
+_2026-12-29._ D34 withdraws adult templates and tokens. D41 queues affected-title renames on metadata changes when enabled, skips library files that are themselves seeding and refreshes the media server. This automatic trigger is decided, not built yet.
+
 **One engine, a `TokenSet` per kind, and pure functions.** `Render(template, NamingContext) → (path, []Warning)`. Previews, validation, sample output and rename all call the same function.
 
 **Grammar** (the I13 contract, written out so that it can be re-implemented and fuzzed):
@@ -393,6 +397,8 @@ Neither is applied to hardlinked destinations, because it would change the clien
 **Remote path mappings** are applied by the download lifecycle. Import only ever sees local paths. `SourceNotAccessible` raises a health alert that points at mappings or mounts.
 
 ### 3.6 Extras, tags and transforms
+
+_2026-12-29._ D34 withdraws adult metadata writers.
 
 **Carried extras** travel with the unit from the download:
 - **Subtitles** found next to a video (same stem, or in a `Subs/` folder) are matched to their video by stem. Language, HI and forced flags are parsed from the name, with the shared language parser (D1c). They are renamed to `<video stem>.<lang>[.hi][.forced].<ext>` and recorded as `ExtraFile{OwnerFile}`.

@@ -6,7 +6,6 @@ This file specifies the runtime kernel under `internal/platform/`: the database 
 
 - PLT-005: SQLite uses one connection for reads and writes, with `synchronous=FULL` (`internal/storage/sqlite.go`).
 - PLT-008: `internal/app/metadata_writers.go` also takes a transaction advisory lock, for sidecar rows.
-- PLT-009, PLT-010: no `schema_meta` or `min_binary_version`. An older build starts on a newer schema only when every unknown migration carries the expand-only marker (`internal/store/migrations.go`).
 - PLT-014 to PLT-016, PLT-021: bootstrap keys come only from environment variables: no `config.toml`, flags or `BONNYREAD_SET__` pinning, and `_FILE` for a few keys only. `13-deployment.md` DEP-061 lists the differences.
 - PLT-018 to PLT-020, PLT-023: no Registrar and no typed settings namespaces. Each area stores its own settings.
 - PLT-026: no `POST /system/shutdown`. On shutdown, running jobs are cancelled at once and River runs them again later.
@@ -45,7 +44,7 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 ### 1. Database layer
 
-**PLT-001** (MUST) The Bonnyread-owned data layer **MUST** use ent with Atlas versioned migrations generated per dialect from one ent schema. River-owned tables use the migration mechanism in PLT-027. Supported dialects are PostgreSQL ≥ 15 and SQLite only. _Source: D13 as amended by D20; open-issues B5._
+**PLT-001** (MUST) The Bonnyread-owned data layer **MUST** use ent with Atlas versioned migrations generated per dialect from one ent schema. River-owned tables use the migration mechanism in PLT-027. Supported dialects are PostgreSQL ≥ 15 for real use and SQLite for development and tests (D35). _Source: D13 as amended by D20; open-issues B5._
 
 **PLT-002** (MUST) The SQLite driver **MUST** be `modernc.org/sqlite` (pure Go), embedded in every build, so that builds stay `CGO_ENABLED=0`. The same library serves the PCD decoder (`07-profiles.md`). _Source: open-issues A18._
 
@@ -53,7 +52,7 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 **PLT-004** (MUST) ent **MUST** be built with the `sql/lock`, `sql/upsert` and `sql/execquery` features. Hot statements (claim, heartbeat, reaper, slot reservation) **MAY** be raw SQL through `execquery`, one file per dialect behind one Go interface. _Source: design/runtime.md §3.3–3.4._
 
-**PLT-005** (MUST) On SQLite the core **MUST** open two ent clients: `RW` with one connection, `_txlock=immediate`, `journal_mode=WAL`, `busy_timeout=5000`, `foreign_keys=ON`, `synchronous=NORMAL`; and `RO` with N connections and `query_only=1`. On PostgreSQL `RO` and `RW` are the same client. _Source: design/runtime.md §3.3._
+**PLT-005** (MUST) [Outside P1, D35] The proposed SQLite read pool is deferred. SQLite development and tests use one read/write connection with WAL, immediate transactions and `synchronous=FULL`.
 
 **PLT-006** (MUST) Every coordination timestamp (claims, heartbeats, lease expiry, schedule due times, rate slots, cooldowns) **MUST** be written and compared with the database's `now()`. _Source: design/runtime.md N2._
 
@@ -61,13 +60,13 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 **PLT-008** (MUST) Migrations **MUST** run under a migration lock: `pg_advisory_lock(<constant>)` on a dedicated connection on PostgreSQL; the data-directory lock on SQLite. Advisory locks **MUST NOT** be used for any other purpose (short single-flight sections use row claims, PLT-062). _Source: design/runtime.md §3.2, §3.5._
 
-**PLT-009** (MUST) The singleton `schema_meta` row **MUST** record `schema_version` (last applied migration) and `min_binary_version`. A contract (destructive) migration **MUST** raise `min_binary_version` to the first release that no longer uses the removed shape. A binary whose version is below `min_binary_version` **MUST** refuse to start and report unready; a binary whose embedded migrations are behind `schema_version` **MUST** start (N-1 compatibility, `01-architecture.md` §8). _Source: open-issues A7; design/runtime.md §3.2 (amended for N-1)._
+**PLT-009** (MUST) The migration runner **MUST** record applied versions in the Atlas revision ledger and mark completed expand-only revisions. An older binary **MUST** accept unknown revisions only as a newer, completed, expand-only suffix. A D25 migration carries no expand-only marker and blocks older binaries. The revision ledger and startup check are built (D41).
 
-**PLT-010** (MUST) CI **MUST** check that each release's migrations are expand-only unless they are marked as contract migrations that raise `min_binary_version`, and **MUST** run the full platform conformance suite (claim, reaper, leases, schedules, rate limiter, change log) against PostgreSQL 15 and SQLite. _Source: open-issues A7; design/runtime.md §3.4._
+**PLT-010** (MUST) CI **MUST** check that each release's migrations are expand-only subject to the pre-release D25 exception, and **MUST** run the full platform conformance suite (claim, reaper, leases, schedules, rate limiter, change log) against PostgreSQL 15 and SQLite. _Source: open-issues A7; design/runtime.md §3.4._
 
 **PLT-011** (MUST) Whether migrations run at node startup **MUST** be controlled by the bootstrap key `MIGRATE` (`auto` by default, or `off`; `13-deployment.md` DEP-061). With `off`, a node with pending migrations **MUST** wait unready until they are applied externally (`bonnyread migrate up`, for example a Helm hook job, `13-deployment.md`). _Source: design/runtime.md §3.2; design/identity-api-deployment.md §3.10._
 
-**PLT-012** (MUST) On SQLite, before applying pending migrations, the core **MUST** run `PRAGMA quick_check` and take a pre-migration backup with `VACUUM INTO`. On PostgreSQL it **MUST** log a warning that the operator's backup is the safety net. _Source: design/runtime.md §3.2; I11._
+**PLT-012** (MUST) [Outside P1 for SQLite backup and copy work, D35] On SQLite, before applying pending migrations, the core **MUST** run `PRAGMA quick_check` and take a pre-migration backup with `VACUUM INTO`. On PostgreSQL it **MUST** log a warning that the operator's backup is the safety net. _Source: design/runtime.md §3.2; I11._
 
 **PLT-013** (MUST NOT) Read replicas **MUST NOT** be used in v1. _Source: design/runtime.md §3.3._
 
@@ -75,21 +74,21 @@ Aliases: the API (`11-api-and-clients.md`) shows job states as `queued|running|s
 
 Two layers with no overlapping keys: bootstrap configuration (needed before the database opens, or per node) and typed runtime settings in the database.
 
-**PLT-014** (MUST) Bootstrap configuration **MUST** be read from, in precedence order: command-line flags, `BONNYREAD_<KEY>` environment variables, the bootstrap file, built-in defaults. The file is TOML at `<DATA_DIR>/config.toml` unless `--config` names another path [OPN-135]. _Source: open-issues A8; D20; design/identity-api-deployment.md §3.10; design/runtime.md §3.10._
+**PLT-014** (MUST) [P1, D41] Bootstrap configuration **MUST** use environment variables and built-in defaults. Bonnyread-specific settings **MUST** follow the `BONNYREAD_<KEY>` naming scheme. Unknown `BONNYREAD_` variables **MUST** be reported.
 
-**PLT-015** (MUST) Every bootstrap key **MUST** also accept `BONNYREAD_<KEY>_FILE`, naming a file whose content (trailing newlines trimmed) is the value. Setting both forms **MUST** be a startup error. _Source: design/runtime.md I12, §3.10._
+**PLT-015** (MUST) For bootstrap keys that support a file-backed secret, `BONNYREAD_<KEY>_FILE` supplies the file path through the environment (DEP-061, D41).
 
 **PLT-016** (MUST) The bootstrap keys **MUST** include at least:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | OS-specific (`/data` in containers) | durable per-installation directory (SQLite DB, `config.toml`, TLS files, backups) |
+| `DATA_DIR` | OS-specific (`/data` in containers) | durable per-installation directory (development SQLite DB, TLS files) |
 | `STATE_DIR` | `<DATA_DIR>/state` | node-local disposable state: lock file, WASM compilation cache, temp, extraction scratch |
-| `DB_DSN` | `sqlite://<DATA_DIR>/bonnyread.db` | database DSN (secret) |
+| `DB_DSN` | PostgreSQL supplied by Helm | database DSN (secret) |
 | `DB_LISTEN_DSN` | `DB_DSN` | session-level DSN for `LISTEN` (PostgreSQL) |
 | `DB_MAX_CONNS` | 20 (PostgreSQL) | pool size |
 | `MIGRATE` | `auto` | `auto` runs migrations at startup; `off` never migrates (§1) |
-| `HTTP_ADDR` | `127.0.0.1:7979` desktop, `:7979` container | main listener |
+| `HTTP_ADDR` | `127.0.0.1:7979` desktop (after P1), `:7979` container | main listener |
 | `ADMIN_ADDR` | off | optional admin listener (`/metrics`, `/metrics/cluster`, `/livez`, `/readyz`, and `/debug/pprof` when `PPROF=true`) |
 | `PPROF` | `false` | serve `/debug/pprof` on the admin listener (requires `system:manage`) |
 | `BASE_URL` | none | external URL; its path is the sub-path the core is served under |
@@ -106,7 +105,7 @@ Two layers with no overlapping keys: bootstrap configuration (needed before the 
 
 Identity bootstrap keys (bootstrap owner, OIDC seed, argon2 parameters) are specified in `10-identity-and-access.md`. _Source: design/runtime.md §3.10; design/identity-api-deployment.md §3.10._
 
-**PLT-017** (MUST NOT) A value that can live in the database **MUST NOT** be read from bootstrap configuration, except through settings pinning (below). _Source: D16; open-issues A8._
+**PLT-017** (MUST NOT) Runtime settings stored in the database **MUST NOT** be overridden through bootstrap configuration (D41).
 
 **PLT-018** (MUST) Runtime settings **MUST** be typed Go structs registered per namespace through `Registrar.Settings`. Struct tags **MUST** supply the default, validation bounds, a `secret` flag and a description; the UI form and the settings JSON Schema **MUST** be generated from them. _Source: design/runtime.md §3.10._
 
@@ -114,7 +113,7 @@ Identity bootstrap keys (bootstrap owner, OIDC seed, argon2 parameters) are spec
 
 **PLT-020** (MUST) Each node **MUST** hold an immutable settings snapshot behind an atomic pointer. A change **MUST** publish `settings.changed`; every node **MUST** reload its snapshot on the doorbell and, independently, at least every 30 s. A setting **MUST NOT** require a restart: subsystems read the snapshot per operation or subscribe to changes (for example resizing worker pools). _Source: design/runtime.md §3.10; open-issues A4 (poll backstop)._
 
-**PLT-021** (MUST) A setting **MAY** be pinned by `BONNYREAD_SET__<NAMESPACE>__<KEY>=<json>` (and `_FILE`). A pinned setting overrides the database value, **MUST** be reported by the API as `managed: env` and **MUST** be read-only through the API. _Source: design/runtime.md §3.10._
+**PLT-021** (MUST NOT) [P1, D41] Environment pinning of database settings **MUST NOT** be part of P1 bootstrap configuration.
 
 **PLT-022** (MUST) Secret settings and secret entity fields **MUST** be write-only through the API (`11-api-and-clients.md`), redacted in logs and errors, and stripped from sanitised exports. _Source: D16; design/runtime.md §3.10._
 
@@ -171,7 +170,7 @@ _Source: design/runtime.md §3.13._
 
 **PLT-031** (MUST) Jobs **MUST** use `interactive`, `high`, `normal` and `background` priority classes. Map them to River priorities with interactive first. _Source: D22; design/runtime.md I3._
 
-**PLT-032** (MUST) Each node **MUST** run one worker pool per queue, sized by settings. Defaults: `default` 8, `io` 2, `metadata` 4, `plugin` 4, `script` 2 on a server; on a single desktop node `default` and `io` **MUST** default from `runtime.NumCPU` (at least 4 and 1). _Source: design/runtime.md §3.4, §4.3._
+**PLT-032** (MUST) [P2, D36] Each node **MUST** run one worker pool per queue, sized by settings. Defaults: `default` 8, `io` 2, `metadata` 4, `plugin` 4, `script` 2 on a server; on a single desktop node `default` and `io` **MUST** default from `runtime.NumCPU` (at least 4 and 1). _Source: design/runtime.md §3.4, §4.3._
 
 **PLT-033** (MUST) Where a job declares a `concurrency_key`, the platform **MUST** serialize work for that key across nodes, including across job kinds when they share a key. Use an attempt-bound guard for the protected work and validate it on completion. A contention retry **MUST NOT** count as a release or job failure. Domain specifications own key selection. _Source: D22; open-issues A1._
 
@@ -286,6 +285,8 @@ Changes within `bonnyread.event/1` **MUST** be additive. _Source: design/runtime
 
 **PLT-076** (MUST) Routing **MUST** be a durable subscriber `notify.route` that resolves recipients at delivery time: system targets with a matching subscription, and user targets whose owner is in the event's audience with permissions re-checked now. Users with manage permissions receive admin events except for their own actions; requesters receive their own requests' events; `own_only` filters apply. It then enqueues one `notify.deliver{target, event}` job per target with dedupe `event_id:target_id`. _Source: design/runtime.md §3.7; I9; D17._
 
+_D41 (P1):_ Deliver one availability notification to the requester for each fulfilled request. This is decided, not built yet. Requester SSE is P2 (API-061).
+
 **PLT-077** (MUST) Subscriptions **MUST** match on an event pattern (`media.*`) plus a filter (media kinds, tags, slots, minimum severity, `own_only`). _Source: design/runtime.md §3.7._
 
 **PLT-078** (MUST) `notify.deliver` **MUST** render the event with the target's template (default or override), send it, record a `notification_delivery` row, and apply per-target backoff along `0 s, 1 m, 5 m, 15 m, 30 m, 1 h, 3 h, 6 h, 12 h, 24 h`. While a target is backed off, deliveries **MUST** snooze rather than fail, up to a maximum age (default 6 h), after which they are dropped and a health issue is raised. Templates follow PLT-154 [OPN-136, resolved]. _Source: design/runtime.md §3.7; I8._
@@ -367,11 +368,13 @@ _Source: design/runtime.md §3.2, §3.8, §3.14–3.15; open-issues A5, A6._
 
 ### 13. Logging
 
-**PLT-100** (MUST) Logging **MUST** use `log/slog`, JSON when not on a TTY and text on a TTY, to stdout, plus an optional size-rotated `LOG_FILE` for desktop installs. Records **MUST** carry `node` and, where relevant, `job_id`, `job_kind`, `attempt`, `request_id`, `user_id`, `trace_id` and `span_id`. _Source: design/runtime.md §3.11._
+**PLT-100** (MUST) Logging **MUST** use `log/slog`, JSON when not on a TTY and text on a TTY, to stdout, plus an optional size-rotated `LOG_FILE` for desktop installs after P1 (D35). Records **MUST** carry `node` and, where relevant, `job_id`, `job_kind`, `attempt`, `request_id`, `user_id`, `trace_id` and `span_id`. _Source: design/runtime.md §3.11._
+
+_D41 (P1):_ Structured logging with secret removal is decided, not built yet.
 
 **PLT-101** (MUST) A redacting `slog.Handler` **MUST** replace values of the secret type (and `secret`-tagged settings) with a fixed marker. _Source: design/runtime.md §3.11; D16._
 
-**PLT-102** (MUST) The UI log viewer **MUST** be served from the per-job run logs (cluster-wide, persisted) and a per-node in-memory ring buffer of the last 10,000 records at or above the configured level, labelled with the node it came from [OPN-068]. _Source: design/runtime.md §3.11; open-issues Group C (runtime)._
+**PLT-102** (MUST) [After P1, D41] The UI log viewer **MUST** be served from the per-job run logs (cluster-wide, persisted) and a per-node in-memory ring buffer of the last 10,000 records at or above the configured level, labelled with the node it came from [OPN-068]. _Source: design/runtime.md §3.11; open-issues Group C (runtime)._
 
 **PLT-103** (MUST NOT) Application logs **MUST NOT** be written to the main database. _Source: design/runtime.md §3.11._
 
@@ -391,21 +394,21 @@ _Source: design/runtime.md §3.2, §3.8, §3.14–3.15; open-issues A5, A6._
 
 ### 16. Backup and restore
 
-**PLT-109** (MUST) On SQLite the core **MUST** take backups with `VACUUM INTO` a temp file and package them as `bonnyread-<version>-<timestamp>.tar.zst` containing the database and `manifest.json` (app version, schema version, dialect, created_at, node, encrypted flag). Everything else durable (plug-ins, fetched definitions, PCD data) is in the database and needs no separate copy. _Source: design/runtime.md §3.14; open-issues A2._
+**PLT-109** (MUST) [Outside P1 for SQLite backup and copy work, D35] On SQLite the core **MUST** take backups with `VACUUM INTO` a temp file and package them as `bonnyread-<version>-<timestamp>.tar.zst` containing the database and `manifest.json` (app version, schema version, dialect, created_at, node, encrypted flag). Everything else durable (plug-ins, fetched definitions, PCD data) is in the database and needs no separate copy. _Source: design/runtime.md §3.14; open-issues A2._
 
-**PLT-110** (MUST) Backup kinds **MUST** be scheduled (weekly by default), manual and pre-migration, with a retention count (default 7 scheduled backups; pre-migration backups kept until 3 newer ones exist) and a directory defaulting to `<DATA_DIR>/backups`. _Source: design/runtime.md §3.14 (retention counts chosen here)._
+**PLT-110** (MUST) [Outside P1 for SQLite backup and copy work, D35] Backup kinds **MUST** be scheduled (weekly by default), manual and pre-migration, with a retention count (default 7 scheduled backups; pre-migration backups kept until 3 newer ones exist) and a directory defaulting to `<DATA_DIR>/backups`. _Source: design/runtime.md §3.14 (retention counts chosen here)._
 
 **PLT-111** (MUST) Backup archives and logical exports **MUST** support optional passphrase encryption with age (scrypt recipient). An encrypted archive's manifest **MUST** be readable only after decryption; the outer file is the age ciphertext. _Source: D20; open-issues B10._
 
-**PLT-112** (MUST) Restore **MUST** be staged: validate the archive (decrypt if needed; dialect match; manifest schema version ≤ the binary's), extract to `<DATA_DIR>/restore-pending/`, run `PRAGMA integrity_check` on the extracted database, then restart. The next startup **MUST** swap the files before opening the database and keep the replaced database as `pre-restore-<timestamp>.db`; pending migrations then apply normally. _Source: design/runtime.md §3.14; I11._
+**PLT-112** (MUST) [Outside P1 for SQLite backup and copy work, D35] Restore **MUST** be staged: validate the archive (decrypt if needed; dialect match; manifest schema version ≤ the binary's), extract to `<DATA_DIR>/restore-pending/`, run `PRAGMA integrity_check` on the extracted database, then restart. The next startup **MUST** swap the files before opening the database and keep the replaced database as `pre-restore-<timestamp>.db`; pending migrations then apply normally. _Source: design/runtime.md §3.14; I11._
 
-**PLT-113** (MUST NOT) On PostgreSQL the core **MUST NOT** take physical backups; point-in-time recovery, `pg_dump` and operators are the operator's responsibility (`13-deployment.md` gives recipes), and `platform.no_external_backup` applies until acknowledged. _Source: design/runtime.md §3.14._
+**PLT-113** (MUST NOT) [P1, D35] On PostgreSQL the core **MUST NOT** take physical backups; point-in-time recovery, `pg_dump` and operators are the operator's responsibility (operator guide task P12 in the [delivery plan](../delivery-plan.md)), and `platform.no_external_backup` applies until acknowledged. _Source: design/runtime.md §3.14._
 
-**PLT-114** (MUST) `bonnyread db export` and `db import` (also available as a job and through the API) **MUST** stream all entities in dependency order to NDJSON inside the same archive format, independent of dialect. _Source: design/runtime.md §3.14._
+**PLT-114** (MUST) [Outside P1 for SQLite backup work, D35] `bonnyread db export` and `db import` (also available as a job and through the API) **MUST** stream all entities in dependency order to NDJSON inside the same archive format, independent of dialect. _Source: design/runtime.md §3.14._
 
 **PLT-115** (MUST) A **sanitised export** **MUST** exist: a logical export with every secret removed, a manifest flag `sanitised: true`, and a file name and UI label stating it cannot be restored without re-entering secrets. `db import` of a sanitised export **MUST** require explicit confirmation and leave secret fields unset. _Source: D20; open-issues B10._
 
-**PLT-116** (MUST) `bonnyread db copy --from sqlite:<path> --to postgres:<dsn>` **MUST** copy an installation from SQLite to an empty, migrated PostgreSQL database, verify row counts per table, and be covered by an automated test [OPN-072]. _Source: design/runtime.md §3.14; open-issues Group C (runtime)._
+**PLT-116** (MUST) [Outside P1 for SQLite backup and copy work, D35] `bonnyread db copy --from sqlite:<path> --to postgres:<dsn>` **MUST** copy an installation from SQLite to an empty, migrated PostgreSQL database, verify row counts per table, and be covered by an automated test [OPN-072]. _Source: design/runtime.md §3.14; open-issues Group C (runtime)._
 
 ### 17. Outbound HTTP (`httpx`), proxies and solvers
 
@@ -453,7 +456,7 @@ The check **MUST** run on the resolved IP at dial time and on every redirect hop
 
 ### 19. Regex wrapper
 
-**PLT-133** (MUST) All regular expressions from datasets and definitions (custom-format patterns, Cardigann `regexp`/`re_replace` filters and templates, Arr parser patterns kept on .NET syntax, Whisparr product codes) **MUST** be compiled through `platform/regex` on `github.com/dlclark/regexp2` with .NET semantics. Patterns written by the project **MAY** use Go `regexp` (RE2) where a rewrite is possible and passes the ported test corpora, allowing for RE2's ASCII-only `\d`, `\w` and `\b`. _Source: D1, D1a–D1c._
+**PLT-133** (MUST) All regular expressions from datasets and definitions (custom-format patterns, Cardigann `regexp`/`re_replace` filters and templates, Arr parser patterns kept on .NET syntax) **MUST** be compiled through `platform/regex` on `github.com/dlclark/regexp2` with .NET semantics. Patterns written by the project **MAY** use Go `regexp` (RE2) where a rewrite is possible and passes the ported test corpora, allowing for RE2's ASCII-only `\d`, `\w` and `\b`. _Source: D1, D1a–D1c._
 
 **PLT-134** (MUST) Every regexp2 match **MUST** have a timeout: default 100 ms per match, configurable per call site. A timeout **MUST** return a typed `ErrRegexTimeout` and increment `bonnyread_regex_timeouts_total{source}`; the caller's specification defines what a timeout means for its result. _Source: D1._
 
@@ -522,7 +525,7 @@ A plug-in configuration's egress and solver are chosen by the calling area, as e
 Bonnyread-owned platform tables live under `internal/platform/store/schema/`. River tables are defined by River migrations. `time` is database time.
 
 ```
-schema_meta            id=1 PK, schema_version string, min_binary_version string, dialect enum(postgres|sqlite)
+bonnyread_atlas_revisions  version PK, revision (includes the expand-only marker)
 
 node                   id string PK, hostname, version, schema_version, roles []string, tools JSON {name: version},
                        started_at, heartbeat_at, stopped_at NULL
@@ -603,7 +606,7 @@ Runtime-fetched content tables (definitions, PCD data) are owned by `03-acquisit
 4. The webhook responds 200: delivered. Discord responds 503: the target backs off 1 m, the delivery snoozes.
 5. **Failure path:** Discord stays down for 7 hours; after the 6 h maximum age the delivery is dropped, `platform.target_backoff` is raised and Alertmanager receives it on the next `alerts.tick`.
 
-### F4. SQLite backup and staged restore
+### F4. Development SQLite backup and staged restore (outside P1, D35)
 
 1. The weekly `backup` schedule enqueues a River job. The job runs `VACUUM INTO` a temp file, writes the manifest, packs `tar.zst`, encrypts with age if a passphrase is set, publishes the archive and applies retention. The archive directory is the backup inventory. River records the job outcome.
 2. Later the admin selects that archive and restores: the core decrypts, validates dialect and schema version, extracts to `restore-pending/`, runs `integrity_check`, and restarts.
@@ -630,7 +633,7 @@ Runtime-fetched content tables (definitions, PCD data) are owned by `03-acquisit
 | Logs in the database, Sonarr-style `TrimLogDatabase` | Costly on SQLite; logs go to stdout, file, ring buffer, job run logs. |
 | Physical PostgreSQL backups by the app | Operator's responsibility. |
 | Sonarr `Sonarr_*` script variables, Arr webhook payloads | D7: own format only. |
-| Declarative provisioning of entities (indexers, clients, targets) | Later; settings pinning covers settings only [OPN-067]. |
+| Declarative provisioning of entities (indexers, clients, targets) | After P1 [OPN-067]; configuration follows D41. |
 | Cluster-wide log store | Platform log aggregation (Loki and similar) is the HA answer. |
 | OTel metrics export | Prometheus is the metrics path in v1. |
 | Native or unsigned-by-default plug-ins, plug-in filesystem or socket access | D15. |
@@ -652,5 +655,5 @@ Runtime-fetched content tables (definitions, PCD data) are owned by `03-acquisit
 | Sonarr SQLite online backup; Profilarr staged restore; autobrr pre-migration backup | Consistent, staged, pre-migration backups | `VACUUM INTO`; optional age encryption; logical export and `db copy` to PostgreSQL |
 | Profilarr sanitised backup | Shareable configuration without secrets | Labelled as not restorable; full backups keep secrets (optionally encrypted) |
 | autobrr `_FILE` secrets | Container secrets from files | For every bootstrap key; typed DB settings for the rest |
-| Profilarr/Whisparr regex timeouts | Timeout on every backtracking match | One wrapper with `\p{IsBlock}` normaliser and CI compile check of every dataset |
+| Profilarr regex timeouts | Timeout on every backtracking match | One wrapper with `\p{IsBlock}` normaliser and CI compile check of every dataset |
 | Lidarr plug-in loader | Extensibility | WASM sandbox, capability grants, signing, auto-disable |
