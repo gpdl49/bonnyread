@@ -7,6 +7,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
@@ -64,7 +65,7 @@ func scheduledJobKinds() []schedule.Kind {
 		{Name: indexerDispatchArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		{Name: indexerAutomaticArgs{}.Kind(), UniqueOpts: indexerPendingUnique()},
 		schedule.KindOf(tvImportRecoveryArgs{}),
-		schedule.KindOf(backupArgs{}),
+		schedule.KindOf(backupservice.Args{}),
 		schedule.KindOf(scanArgs{}),
 		{Name: auditPruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
 		{Name: loginThrottlePruneArgs{}.Kind(), Priority: schedule.PriorityBackground},
@@ -138,34 +139,11 @@ func (app *App) systemScheduleDefaults(profileDefaults bool) []schedule.Def {
 	defs = append(defs, seed)
 	if app.backups != nil {
 		// PostgreSQL physical backups are operator-managed.
-		def := backupScheduleDef(app.backups.interval)
+		def := app.backups.Schedule()
 		def.Disabled = app.store.IsPostgres()
 		defs = append(defs, def)
 	}
 	return defs
-}
-
-// backupScheduleDef runs scheduled backups on the UTC cadence boundaries
-// that name their archives (backup.BackupSlot, aligned to Monday 00:00
-// UTC). Cadences cron can express keep that alignment; others run every
-// interval from boot.
-func backupScheduleDef(every time.Duration) schedule.Def {
-	def := schedule.Def{Key: "system:backup", Kind: backupArgs{}.Kind(), Args: backupArgs{Action: "scheduled"},
-		SpecKind: schedule.Cron, TZ: "UTC", Overlap: schedule.Skip, RunOnStart: true}
-	const day = 24 * time.Hour
-	switch {
-	case every == 7*day:
-		def.Spec = "0 0 * * 1"
-	case every == day:
-		def.Spec = "0 0 * * *"
-	case every < day && day%every == 0 && every%time.Hour == 0:
-		def.Spec = fmt.Sprintf("0 */%d * * *", every/time.Hour)
-	case every < time.Hour && time.Hour%every == 0 && every%time.Minute == 0:
-		def.Spec = fmt.Sprintf("*/%d * * * *", every/time.Minute)
-	default:
-		def.SpecKind, def.Spec = schedule.Interval, every.String()
-	}
-	return def
 }
 
 // schedules returns the configured scheduler. App literals in smaller tests

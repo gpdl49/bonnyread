@@ -1,4 +1,4 @@
-package housekeeping_test
+package tmdb_test
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 )
 
@@ -40,7 +39,7 @@ func TestTMDbTermsSweep(t *testing.T) {
 		}
 	}
 	covers := &coverRecorder{}
-	result, err := housekeeping.TMDbTermsSweep(ctx, db, covers, now)
+	result, err := tmdb.TMDbTermsSweep(ctx, db, covers, now)
 	if err != nil || result.Deleted != 1 {
 		t.Fatalf("sweep = %+v, %v", result, err)
 	}
@@ -62,10 +61,10 @@ func TestTMDbTermsSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 	failing := &coverRecorder{err: errors.New("cache unavailable")}
-	if result, err := housekeeping.TMDbTermsSweep(ctx, db, failing, now); err == nil || result.Deleted != 1 {
+	if result, err := tmdb.TMDbTermsSweep(ctx, db, failing, now); err == nil || result.Deleted != 1 {
 		t.Errorf("sweep with failing eviction = %+v, %v", result, err)
 	}
-	if result, err := housekeeping.TMDbTermsSweep(ctx, db, nil, now); err != nil || result.Deleted != 0 {
+	if result, err := tmdb.TMDbTermsSweep(ctx, db, nil, now); err != nil || result.Deleted != 0 {
 		t.Errorf("repeat sweep = %+v, %v", result, err)
 	}
 }

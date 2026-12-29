@@ -809,42 +809,6 @@
   TestMatch
   TestSelect
   TestValidate
-[internal/backup]
-  TestApplyPendingRestoreRefusesInvalidPending
-  TestArchiveMemberOrder
-  TestBackupAgeIgnoresLogicalExports
-  TestBackupRetentionKeepsNewestWithinKind
-  TestCorruptArchiveRejected
-  TestCreatePhysicalSQLiteNoOverwrite
-  TestCreatePhysicalSQLiteRoundTrip
-  TestCreatePhysicalSQLiteUncommittedHidden
-  TestCreatePhysicalSQLiteWALCommittedAfterBackup
-  TestEncryptedBackupRestoreAndLogicalImport
-  TestFailureLeavesNoPublishedArchive
-  TestIsLegacyRawDestination
-  TestLogicalExportImportRoundTrip
-  TestLogicalImportCurrentSchemaSkipsScratch
-  TestLogicalImportFromOlderSanitisedSchemaRequiresConfirmation
-  TestLogicalImportFromOlderSchema
-  TestLogicalImportOlderSchemaRequiresSQLiteTarget
-  TestLogicalImportRefusesNewerAndUnknownSchemas
-  TestPreMigrationSnapshot
-  TestPreMigrationSnapshotIdempotentSameSecond
-  TestQuickCheckRejectsCorruption
-  TestResolveManualDestination
-  TestRestoreCrashAtEachSwapStep
-  TestRestoreMarkerRoundTrip
-  TestRestoreOlderSchemaTakesPreMigrationBackup
-  TestRestoreRoundTripThroughStartup
-  TestSensitiveEntFieldsHaveSanitisationRules
-  TestStageRestoreAcceptsValidArchive
-  TestStageRestoreInterruptedBeforePublish
-  TestStageRestoreLockContention
-  TestStageRestoreRejectsBadArchives
-  TestStageRestoreRejectsCorruptDatabase
-  TestStageRestoreRejectsOversizedDatabase
-  TestStageRestoreRejectsTruncatedAndEncrypted
-  TestValidateRejectsNewerSchema
 [internal/domain/downloads/blackhole]
   TestManagedAbsenceClearsSettleAcrossClockRollback
   TestManagedPinsOpenRootsAcrossPathReplacement
@@ -1225,6 +1189,7 @@
   TestSearchTVRejectsInvalidResponse
   TestSourceInfo
   TestStatusErrors
+  TestTMDbTermsSweep
   TestTVEnrichment
   TestTVEnrichmentWithSparseResponses
   TestValidate
@@ -1384,6 +1349,42 @@
   TestRetireStepsReplay
   TestScanAndPathBoundaries
   TestTorrentPlacementRetainsSource
+[internal/platform/backup]
+  TestApplyPendingRestoreRefusesInvalidPending
+  TestArchiveMemberOrder
+  TestBackupAgeIgnoresLogicalExports
+  TestBackupRetentionKeepsNewestWithinKind
+  TestCorruptArchiveRejected
+  TestCreatePhysicalSQLiteNoOverwrite
+  TestCreatePhysicalSQLiteRoundTrip
+  TestCreatePhysicalSQLiteUncommittedHidden
+  TestCreatePhysicalSQLiteWALCommittedAfterBackup
+  TestEncryptedBackupRestoreAndLogicalImport
+  TestFailureLeavesNoPublishedArchive
+  TestIsLegacyRawDestination
+  TestLogicalExportImportRoundTrip
+  TestLogicalImportCurrentSchemaSkipsScratch
+  TestLogicalImportFromOlderSanitisedSchemaRequiresConfirmation
+  TestLogicalImportFromOlderSchema
+  TestLogicalImportOlderSchemaRequiresSQLiteTarget
+  TestLogicalImportRefusesNewerAndUnknownSchemas
+  TestPreMigrationSnapshot
+  TestPreMigrationSnapshotIdempotentSameSecond
+  TestQuickCheckRejectsCorruption
+  TestResolveManualDestination
+  TestRestoreCrashAtEachSwapStep
+  TestRestoreMarkerRoundTrip
+  TestRestoreOlderSchemaTakesPreMigrationBackup
+  TestRestoreRoundTripThroughStartup
+  TestSensitiveEntFieldsHaveSanitisationRules
+  TestStageRestoreAcceptsValidArchive
+  TestStageRestoreInterruptedBeforePublish
+  TestStageRestoreLockContention
+  TestStageRestoreRejectsBadArchives
+  TestStageRestoreRejectsCorruptDatabase
+  TestStageRestoreRejectsOversizedDatabase
+  TestStageRestoreRejectsTruncatedAndEncrypted
+  TestValidateRejectsNewerSchema
 [internal/platform/claim]
   TestRowClaimDeadlineAndCancelledHolderRelease
   TestRowClaimExpiryTakeoverAndStaleRelease
@@ -1437,7 +1438,6 @@
   TestChildFailuresDoNotBlockSiblings
   TestResolvedHealthHousekeeper
   TestScratchCleanupRemovesOnlyStaleImportScratch
-  TestTMDbTermsSweep
 [internal/platform/httpx/settings]
   TestClearanceClaimSerializesHostAndRespectsSolverCapacity
   TestIndexerSolverReplayAndPersistedReuse

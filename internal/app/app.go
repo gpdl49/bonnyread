@@ -22,10 +22,10 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition/cardigann/definitions"
 	"github.com/gpdl49/bonnyread/internal/domain/downloads/nzbfast"
+	"github.com/gpdl49/bonnyread/internal/domain/identity"
 	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
@@ -37,6 +37,8 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/domain/releaseparser/arr"
 	"github.com/gpdl49/bonnyread/internal/domain/settingspreview"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
+	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/housekeeping"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
@@ -136,7 +138,7 @@ type Config struct {
 
 type App struct {
 	releaseParser   releaseparser.Engine
-	backups         *backupService
+	backups         *backupservice.Service
 	nodeID          string // Config.NodeID, or "local"
 	store           *store.Store
 	acquisition     *acquisition.Client
@@ -232,7 +234,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	if err := validateConfiguredAdoption(ctx, config); err != nil {
 		return nil, err
 	}
-	backupConfig, err := setupBackups(ctx, config)
+	backupConfig, err := prepareBackups(ctx, config)
 	if err != nil {
 		return nil, err
 	}
@@ -248,11 +250,16 @@ func Open(ctx context.Context, config Config) (*App, error) {
 				"created_at", restored.Manifest.CreatedAt, "pre_restore", restored.PreRestore)
 		}
 	}
-	db, err := store.OpenConfigured(ctx, config.StateDir, config.Database, backupConfig.storeOptions())
+	db, err := store.OpenConfigured(ctx, config.StateDir, config.Database, backupConfig.StoreOptions())
 	if err != nil {
 		return nil, err
 	}
-	app := &App{releaseParser: arr.Engine{}, store: db, backups: backupConfig, nodeID: cmp.Or(config.NodeID, "local")}
+	app := &App{releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
+	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
+		app.rootMu.RLock()
+		defer app.rootMu.RUnlock()
+		return app.adoption.CheckWrite(ctx, path)
+	})
 	db.PcdFormatFacts = app.profileFormatFacts
 	var quickCheck func(context.Context) error
 	if !db.IsPostgres() {
@@ -314,7 +321,10 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupIdentity(config); err != nil {
 		return err
 	}
-	if err := app.recoverSanitisedOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
+	if err := identity.RecoverSanitisedOwner(ctx, app.store, config.OwnerName, config.OwnerPasswordFile, foldUsername, checkOfflinePasswordPolicy, func(password string, salt []byte) ([]byte, string) {
+		hash := hashPassword(password, salt)
+		return hash, encodePHC(salt, hash, argonMemory, argonTime, argonThreads)
+	}); err != nil {
 		return err
 	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {
@@ -326,7 +336,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupForwardAuth(ctx, config.TrustedProxies); err != nil {
 		return err
 	}
-	if err := app.cleanBackupSpools(ctx); err != nil {
+	if err := app.backups.CleanSpools(ctx); err != nil {
 		return err
 	}
 	if err := definitions.EnsureDefaultFeeds(ctx, app.store.Catalog); err != nil {

@@ -1,3 +1,2 @@
-internal/backup internal/platform/backup
 internal/tvimportplan internal/kinds/tv/importplan
 scripts/migration-lint cmd/migration-lint

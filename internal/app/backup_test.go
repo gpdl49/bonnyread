@@ -14,7 +14,8 @@ import (
 	"time"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/backup"
+	"github.com/gpdl49/bonnyread/internal/platform/backup"
+	backupservice "github.com/gpdl49/bonnyread/internal/platform/backup/service"
 	"github.com/gpdl49/bonnyread/internal/platform/schedule"
 )
 
@@ -90,7 +91,7 @@ func TestRiverBackupScheduleAndSanitisedImport(t *testing.T) {
 		}
 	}()
 	principal := httpapi.WithPrincipal(ctx, httpapi.Principal{UserID: "owner", Grants: []string{"*"}})
-	def := backupScheduleDef(backup.DefaultInterval)
+	def := backupservice.ScheduleDef(backup.DefaultInterval)
 	spec, err := schedule.ParseSpec(def.SpecKind, def.Spec, def.TZ, "")
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +103,7 @@ func TestRiverBackupScheduleAndSanitisedImport(t *testing.T) {
 		entries, _ := core.ListBackups(principal)
 		return countArchives(entries, backup.KindScheduled) == 1
 	})
-	id, err := core.enqueueBackup(ctx, backupArgs{Action: "scheduled"})
+	id, err := core.backups.Enqueue(ctx, backupservice.Args{Action: "scheduled"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func TestRiverBackupScheduleAndSanitisedImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	core.backups.uploadLimit = int64(len(payload))
+	core.backups.SetUploadLimit(int64(len(payload)))
 	session, err := core.Login(ctx, config.OwnerName, "local test owner password")
 	if err != nil {
 		t.Fatal(err)
