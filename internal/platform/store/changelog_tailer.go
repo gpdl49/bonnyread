@@ -159,6 +159,9 @@ func (t *ChangeTailer) Poll(ctx context.Context) error {
 	return nil
 }
 
+// Started reports whether the lifecycle owner has started the service.
+func (t *ChangeTailer) Started() bool { return t != nil && t.stop != nil }
+
 // Start runs the node's change-log tailer (PLT-069).
 func (t *ChangeTailer) Start(ctx context.Context) {
 	if t == nil || t.stop != nil {

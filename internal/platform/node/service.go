@@ -64,6 +64,9 @@ func (s *Service) IsWorker() bool {
 	return s == nil || slices.Contains(s.registry.Roles, RoleWorker)
 }
 
+// Started reports whether the lifecycle owner has started the service.
+func (s *Service) Started() bool { return s != nil && s.stop != nil }
+
 func (s *Service) Start(ctx context.Context) {
 	if s == nil || s.stop != nil {
 		return
