@@ -10,6 +10,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
@@ -20,7 +21,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/item"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/titleslot"
-	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 // ApproveUserRequest approves and fulfils a request in one transaction, or

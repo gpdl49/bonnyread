@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/wanted"
 )
 
 func parse(t *testing.T, raw string) *model.FilterNode {

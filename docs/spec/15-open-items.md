@@ -385,7 +385,7 @@ Status of the P1 writers (IMP-074, IMP-075): the Kodi writer (movie and episode 
 - Phase: P1.
 - Source: design/import.md §3.5, §6.2 Q7.
 - Used by: 06-import.md.
-- Status (2026-12-26): not yet a per-root option. Every placement is verified against the journaled SHA-256: copies hash while they copy, and reflinked or hardlinked stages are re-read before they are published (`internal/placement`). That is stricter than the default and costs the doubled read I/O on every root; `root_folders.verify_hash` exists but is not consulted, and copies stream through the hasher rather than `copy_file_range` (IMP-053).
+- Status (2026-12-26): not yet a per-root option. Every placement is verified against the journaled SHA-256: copies hash while they copy, and reflinked or hardlinked stages are re-read before they are published (`internal/domain/importing/placement`). That is stricter than the default and costs the doubled read I/O on every root; `root_folders.verify_hash` exists but is not consulted, and copies stream through the hasher rather than `copy_file_range` (IMP-053).
 
 **OPN-035** (MUST) Episode-title-required import hold. Sonarr's episode-title-required behaviour is kept: a transient `TitleRequired` rejection holds an import while the episode title is "TBA", with the setting Always / BulkSeasonReleases / Never, and a timeout after which the import proceeds. The timeout value is set in `06-import.md`.
 - Question: keep it, and with a timeout?
@@ -805,7 +805,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: IMP-088 (design/import.md §3.5; design/downloads.md §3.10).
 - Used by: 06-import.md.
-- Status (2026-12-26): 7 days implemented as the default. `GET`/`PUT /api/v1/recycle-bin` configures a global bin and per-root overrides (path outside every root, the state and download directories; retention 1–3650 days; off by default). `internal/recycle` retires a file under `<bin>/<root id>/<root-relative path>`, with a UTC timestamp suffix on a name collision, by hardlink and unlink on the root's filesystem or a size-checked copy otherwise, and can restore it; each retirement is a `recycle_entries` row. The daily `import.recycle_bin` housekeeper purges due entries and publishes `recycle.purged{rootId, path, contentKey}` on the `library` topic (IMP-087, IMP-088). Since 2026-12-27 movie and TV episode upgrades retire the replaced files (06-import.md IMP-044 implementation note): the Record transaction plans each file's bin path and `recycle_entries` row, and the `retire_clean` job moves it there after Record (`recycle.Plan`, `recycle.MoveTo`).
+- Status (2026-12-26): 7 days implemented as the default. `GET`/`PUT /api/v1/recycle-bin` configures a global bin and per-root overrides (path outside every root, the state and download directories; retention 1–3650 days; off by default). `internal/domain/importing/recycle` retires a file under `<bin>/<root id>/<root-relative path>`, with a UTC timestamp suffix on a name collision, by hardlink and unlink on the root's filesystem or a size-checked copy otherwise, and can restore it; each retirement is a `recycle_entries` row. The daily `import.recycle_bin` housekeeper purges due entries and publishes `recycle.purged{rootId, path, contentKey}` on the `library` topic (IMP-087, IMP-088). Since 2026-12-27 movie and TV episode upgrades retire the replaced files (06-import.md IMP-044 implementation note): the Record transaction plans each file's bin path and `recycle_entries` row, and the `retire_clean` job moves it there after Record (`recycle.Plan`, `recycle.MoveTo`).
 
 #### 10.6 Library
 
@@ -826,7 +826,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-054 (design/library.md §4.1, reconciled with O2).
 - Used by: 02-domain-model.md.
-- Status (2026-12-26): implemented in the derived queries (`internal/wanted`): a season-0 episode counts in `missing` and availability only when `Title.include_specials` is set (DOM-053), so a hand-monitored special elsewhere is neither listed by `GET /api/v1/wanted/missing` nor a backlog candidate. Tests: `internal/wanted` on SQLite and PostgreSQL.
+- Status (2026-12-26): implemented in the derived queries (`internal/domain/library/wanted`): a season-0 episode counts in `missing` and availability only when `Title.include_specials` is set (DOM-053), so a hand-monitored special elsewhere is neither listed by `GET /api/v1/wanted/missing` nor a backlog candidate. Tests: `internal/domain/library/wanted` on SQLite and PostgreSQL.
 
 **OPN-129** (MUST) Auto-unmonitor on delete default. The setting `library.unmonitor_on_delete` defaults to off; when on, deleting the last covering file of an ItemSlot unmonitors it, except for deletion reasons `upgrade`, `manual_override` and `missing_from_disk`.
 - Question: off by default?
@@ -839,7 +839,7 @@ These entries are not Group C items of `open-issues.md`; the spec writers raised
 - Phase: P1.
 - Source: DOM-089 (O3; Radarr `Movie.cs`).
 - Used by: 02-domain-model.md.
-- Status (2026-12-26): partial. The movie `released` predicate (`internal/wanted`) takes the delay as a parameter, currently always 0 because the `library.movie_availability_delay_days` setting is not stored yet. `MovieInfo` (in-cinemas, digital and physical dates, status) and `TitleSlot.minimum_availability` are not modelled either, so a movie counts as released on the date of its catalog `release_at`, and one without a date counts as announced. DOM-089 is met only once those fields exist.
+- Status (2026-12-26): partial. The movie `released` predicate (`internal/domain/library/wanted`) takes the delay as a parameter, currently always 0 because the `library.movie_availability_delay_days` setting is not stored yet. `MovieInfo` (in-cinemas, digital and physical dates, status) and `TitleSlot.minimum_availability` are not modelled either, so a movie counts as released on the date of its catalog `release_at`, and one without a date counts as announced. DOM-089 is met only once those fields exist.
 
 #### 10.7 Metadata
 

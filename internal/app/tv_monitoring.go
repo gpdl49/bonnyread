@@ -11,6 +11,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
+	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/refresh"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tvdb"
@@ -24,7 +25,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/qualityprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotprofile"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/title"
-	"github.com/gpdl49/bonnyread/internal/wanted"
 )
 
 func tvCatalogID(value string) (int64, error) {

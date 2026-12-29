@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
-	"github.com/gpdl49/bonnyread/internal/importpipeline"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"

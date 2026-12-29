@@ -17,9 +17,10 @@ import (
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/domain/evaluation/quality"
-	"github.com/gpdl49/bonnyread/internal/importpipeline"
-	"github.com/gpdl49/bonnyread/internal/libraryscan"
-	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/recycle"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
@@ -30,7 +31,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/downloadtarget"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/itemslot"
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
-	"github.com/gpdl49/bonnyread/internal/recycle"
 )
 
 // Upgrade replace (06-import.md IMP-032, IMP-041, IMP-044, IMP-045). When a

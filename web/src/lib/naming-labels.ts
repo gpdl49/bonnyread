@@ -92,7 +92,7 @@ export const issueFieldLabels: Record<'name' | 'containerFolder' | 'file' | 'sea
   options: 'Options'
 };
 
-/** Short operator-facing text for the renderer's issue codes (internal/naming/types.go). */
+/** Short operator-facing text for the renderer's issue codes (internal/domain/naming/types.go). */
 const issueText: Record<string, string> = {
   unknown_token: 'Unknown token',
   stray_brace: 'Unmatched brace',

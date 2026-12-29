@@ -1,6 +1,6 @@
 # Movie naming: spec reconciliation
 
-How `internal/naming` stands against IMP-059 to IMP-068 (`docs/spec/06-import.md`),
+How `internal/domain/naming` stands against IMP-059 to IMP-068 (`docs/spec/06-import.md`),
 `docs/design/import.md` §3.4, and Radarr's `FileNameBuilder`. The contract itself
 is the package comment in `doc.go`.
 
@@ -181,16 +181,16 @@ test identifiers and counts. The job removes its fixture directory after use.
 
 For a local run, execute `./scripts/fetch-sonarr-naming` and set
 `BONNYREAD_SONARR_NAMING_CASES` to the printed JSON path when running
-`go test -count=1 -run '^TestSonarrUpstream$' -v ./internal/naming`. The fetcher
+`go test -count=1 -run '^TestSonarrUpstream$' -v ./internal/domain/naming`. The fetcher
 can reuse a checkout containing the pin with `--source`. Remove the printed
 path's temporary directory after running the test. Ordinary offline runs
 report a single suite skip when the environment variable is absent.
 
-The [exception list](../../scripts/sonarr-naming-exceptions.json) records
+The [exception list](../../../scripts/sonarr-naming-exceptions.json) records
 deliberate differences in rendering and caller behavior, plus two ID fixtures
 that rely on implicit NBuilder values. Each entry names the source method and,
 for a parameterized method, its one-based source order. The
-[pending inventory](../../scripts/sonarr-naming-pending.json) is empty and a
+[pending inventory](../../../scripts/sonarr-naming-pending.json) is empty and a
 pending case fails the CI lane. Sonarr marks
 `FileNameBuilderFixture.should_remove_duplicate_non_word_characters` with NUnit
 `Ignore`. The test counts it as the upstream skip. IMP-060's TV gate requires

@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/importpipeline"
-	"github.com/gpdl49/bonnyread/internal/libraryscan"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
+	"github.com/gpdl49/bonnyread/internal/domain/library/scan"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/download"

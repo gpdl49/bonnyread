@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	dlclient "github.com/gpdl49/bonnyread/internal/domain/downloads/client"
-	"github.com/gpdl49/bonnyread/internal/fileclass"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/fileclass"
 )
 
 // ContentMode is a FileContentPolicy mode (DLD-062).

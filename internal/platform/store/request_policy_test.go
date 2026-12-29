@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/gpdl49/bonnyread/internal/domain/request"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/slotdefinition"
-	"github.com/gpdl49/bonnyread/internal/request"
 )
 
 func TestRequestPolicyStorage(t *testing.T) {

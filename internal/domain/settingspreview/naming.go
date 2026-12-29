@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	namingengine "github.com/gpdl49/bonnyread/internal/naming"
+	namingengine "github.com/gpdl49/bonnyread/internal/domain/naming"
 )
 
 const TargetColonReplacement = "naming.colonReplacementFormat"

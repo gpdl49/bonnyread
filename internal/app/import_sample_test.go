@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/importpipeline"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/pipeline"
 	"github.com/gpdl49/bonnyread/internal/platform/health"
 	"github.com/gpdl49/bonnyread/internal/platform/node"
 	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"

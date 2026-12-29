@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/domain/importing/placement"
 )
 
 // methodRoots imports with a fixed transfer order.

@@ -1,6 +1,6 @@
 # Prompt for the next Bonnyread thread
 
-> **Historical (status 2026-12-27).** This prompt started the library-adoption and settings-preview increment. Both are in the code (`internal/libraryadoption`, `internal/settingspreview`), and TV acquisition, which it lists as outside its scope, has since been built. Later work is tracked in the [roadmap](spec/14-roadmap.md) and the [decision log](decisions.md). Do not use this file as a current task list.
+> **Historical (status 2026-12-27).** This prompt started the library-adoption and settings-preview increment. Both are in the code (`internal/domain/library/adoption`, `internal/domain/settingspreview`), and TV acquisition, which it lists as outside its scope, has since been built. Later work is tracked in the [roadmap](spec/14-roadmap.md) and the [decision log](decisions.md). Do not use this file as a current task list.
 
 Implement Bonnyread’s next increment locally. Add read-only adoption of existing
 movie libraries and a Radarr/Sonarr settings preview. Use the existing Bonnyread

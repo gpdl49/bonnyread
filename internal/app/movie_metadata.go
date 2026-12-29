@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/gpdl49/bonnyread/internal/domain/acquisition"
+	"github.com/gpdl49/bonnyread/internal/domain/library/adoption"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata"
 	"github.com/gpdl49/bonnyread/internal/domain/metadata/tmdb"
-	"github.com/gpdl49/bonnyread/internal/libraryadoption"
 )
 
 func (app *App) lookupMovie(ctx context.Context, metadataID string) (acquisition.Movie, error) {

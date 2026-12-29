@@ -2,11 +2,11 @@
 
 > Dated contract; [the import specification](../spec/06-import.md) (IMP-059–068) is current. Since then, applying a rename plan and TV schemes have shipped, and the stand-in `naming_assignments` table was dropped. `GET`/`PUT /api/v1/naming/assignment` remains.
 
-Status: **accepted** (2026-12-14): stand-in assignment table, read-only rename plan first, and the `internal/naming/SPEC.md` grammar and validation text adopted into IMP-060 and IMP-065. The migration and OpenAPI operations below are in the contract PR. Root-owned contract draft for the next movie
+Status: **accepted** (2026-12-14): stand-in assignment table, read-only rename plan first, and the `internal/domain/naming/SPEC.md` grammar and validation text adopted into IMP-060 and IMP-065. The migration and OpenAPI operations below are in the contract PR. Root-owned contract draft for the next movie
 increment. It follows #3 (pure renderer), #5 (built-in scheme on import) and #8
 (D23, IMP-067 built-in scheme text). Requirements: IMP-059–068
 (`spec/06-import.md`), DOM-043/044/046/098 (`spec/02-domain-model.md`), and
-`internal/naming/SPEC.md` "What integration still has to supply".
+`internal/domain/naming/SPEC.md` "What integration still has to supply".
 
 ## Starting point
 
@@ -138,7 +138,7 @@ transaction. Payloads carry ids and versions only.
   pre-migration backup (DEP-093) and staged restore (#7) still pass; River
   conformance (#9) unchanged.
 - Validation and round trip of each published Radarr preset already in
-  `internal/naming/testdata`; Radarr preview mapping for every
+  `internal/domain/naming/testdata`; Radarr preview mapping for every
   `colonReplacementFormat` value in the pinned fixtures.
 - Import uses the assigned scheme; the journaled destination survives a
   scheme change between plan and commit and a hard restart.
@@ -167,6 +167,6 @@ transaction. Payloads carry ids and versions only.
 2. Ship the read-only rename plan now and apply renames with the `ImportOp`
    journal next. Recommendation: yes, because rename apply is the first
    filesystem mutation outside import and needs IMP-044's journal.
-3. Spec text proposed in `internal/naming/SPEC.md` (IMP-060 wrapper production
+3. Spec text proposed in `internal/domain/naming/SPEC.md` (IMP-060 wrapper production
    and brace affixes; template validation rules) is adopted with this
    increment's contract PR.

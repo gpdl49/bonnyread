@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/library"
+	"github.com/gpdl49/bonnyread/internal/domain/library"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"

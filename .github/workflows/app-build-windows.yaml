@@ -31,4 +31,4 @@ jobs:
       - name: Build the application on Windows
         run: go build -mod=readonly -o bonnyread.exe ./cmd/bonnyread
       - name: Test Windows pairing startup gate and adoption safeguards
-        run: go test -mod=readonly -count=1 -timeout=2m -run '^TestWindows' ./cmd/bonnyread ./internal/libraryadoption
+        run: go test -mod=readonly -count=1 -timeout=2m -run '^TestWindows' ./cmd/bonnyread ./internal/domain/library/adoption

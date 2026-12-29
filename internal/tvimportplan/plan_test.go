@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/naming"
+	"github.com/gpdl49/bonnyread/internal/domain/naming"
 )
 
 const (

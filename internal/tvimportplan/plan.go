@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/naming"
+	"github.com/gpdl49/bonnyread/internal/domain/naming"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
 )
 

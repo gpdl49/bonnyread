@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gpdl49/bonnyread/internal/domain/library/wanted"
 	"github.com/gpdl49/bonnyread/internal/platform/store"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent"
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/catalogfile"
@@ -22,7 +23,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/ent/searchledger"
 	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
-	"github.com/gpdl49/bonnyread/internal/wanted"
 )
 
 // Recurrence guard of DLD-093 (OPN-012 defaults): three failed downloads of
