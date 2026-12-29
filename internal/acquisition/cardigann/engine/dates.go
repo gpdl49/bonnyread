@@ -51,7 +51,10 @@ func (c clock) get() (time.Time, error) {
 	return c.now, nil
 }
 
-var rfc1123Z = mustNetFormat("ddd, dd MMM yyyy HH':'mm':'ss z")
+var (
+	rfc1123Z         = mustNetFormat("ddd, dd MMM yyyy HH':'mm':'ss z")
+	standalone12Hour = []*netFormat{mustNetFormat("h:mmtt"), mustNetFormat("h:mm tt")}
+)
 
 func mustNetFormat(format string) *netFormat {
 	f, ok := compileNetFormat(format)
@@ -108,8 +111,8 @@ const maxTimeAgoParts = 64
 // fromUnknown follows DateTimeUtil.FromUnknown for the date field and the
 // fuzzytime filter. The input must be ASCII after trimming, so the .NET and
 // Go regular expressions agree. Of DateTimeRoutines' fuzzy fallback only
-// numeric yyyy-M-d dates, optionally followed by T or spaces and H:mm[:ss],
-// are supported; other fuzzy forms are unsupported.
+// numeric yyyy-M-d dates and standalone 12-hour times are supported.
+// A standalone time uses today in the case clock.
 func fromUnknown(s string, now clock) (time.Time, error) {
 	s = dotnetTrim(s)
 	if !isASCII(s) {
@@ -166,6 +169,11 @@ func fromUnknown(s string, now clock) (time.Time, error) {
 	}
 	if missingYear2.MatchString(s) {
 		return time.Time{}, errDateUnsupported
+	}
+	for _, layout := range standalone12Hour {
+		if t, ok, err := layout.parse(s, now); err != nil || ok {
+			return t, err
+		}
 	}
 	return fuzzyNumericDate(s)
 }
