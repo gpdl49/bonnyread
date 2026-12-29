@@ -36,6 +36,7 @@ func (c *Client) Observe(ctx context.Context, hash string) (Observation, error) 
 	defer cancel()
 
 	var o Observation
+	var unfrozen bool
 	for _, field := range [...]string{
 		"d.is_meta", "d.directory", "d.base_path", "d.state", "d.is_active",
 		"d.is_private", "d.completed_bytes", "d.size_bytes", "d.complete",
@@ -58,7 +59,10 @@ func (c *Client) Observe(ctx context.Context, hash string) (Observation, error) 
 		case "d.directory":
 			o.SavePath, err = v.absolutePath()
 		case "d.base_path":
-			o.ContentPath, err = v.absolutePath()
+			unfrozen = v.kind == "string" && v.text == ""
+			if !unfrozen {
+				o.ContentPath, err = v.absolutePath()
+			}
 		case "d.state":
 			o.Started, err = v.flag()
 		case "d.is_active":
@@ -84,6 +88,23 @@ func (c *Client) Observe(ctx context.Context, hash string) (Observation, error) 
 			return Observation{}, err
 		}
 	}
+	if unfrozen {
+		if o.Started || o.Active || o.Checking || o.Complete {
+			return Observation{}, ErrResponse
+		}
+		v, err := c.post(ctx, "<methodCall><methodName>d.is_multi_file</methodName><params>"+stringParam(hash)+"</params></methodCall>")
+		if err != nil {
+			return Observation{}, err
+		}
+		multi, err := v.flag()
+		if err != nil || !multi {
+			return Observation{}, ErrResponse
+		}
+		// d.base_path reads the frozen root, populated when libtorrent opens
+		// the torrent. For multi-file layouts d.directory is the content root.
+		o.ContentPath = o.SavePath
+	}
+
 	if o.ContentPath == "/" || (o.ContentPath != o.SavePath && !strings.HasPrefix(o.ContentPath, strings.TrimSuffix(o.SavePath, "/")+"/")) {
 		return Observation{}, ErrResponse
 	}

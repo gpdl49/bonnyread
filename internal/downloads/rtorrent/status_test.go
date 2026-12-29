@@ -90,7 +90,7 @@ func TestNoPartialObservation(t *testing.T) {
 		finish               bool
 	}{
 		{"metadata", "d.is_meta", "<int>1</int>", ErrMetadata, false},
-		{"empty path", "d.base_path", "<string/>", ErrResponse, false},
+		{"empty path while active", "d.base_path", "<string/>", ErrResponse, true},
 		{"unclean path", "d.directory", "<string>/x/../data</string>", ErrResponse, false},
 		{"different root", "d.base_path", "<string>/data/job2/file</string>", ErrResponse, true},
 		{"bad state", "d.state", "<i4>2</i4>", ErrResponse, false},
@@ -121,6 +121,40 @@ func TestNoPartialObservation(t *testing.T) {
 			}
 			if got, err := readFixture(t, steps); got != (Observation{}) || err != tc.err {
 				t.Fatalf("got %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestObservePausedMultiFileWithoutFrozenPath(t *testing.T) {
+	for _, multi := range []bool{true, false} {
+		t.Run(map[bool]string{true: "multi", false: "single"}[multi], func(t *testing.T) {
+			steps := observedTorrent()
+			for i, step := range steps {
+				switch step.method {
+				case "d.base_path":
+					steps[i].response = reply("<string></string>")
+				case "d.state", "d.is_active", "d.complete":
+					steps[i].response = reply("<i4>0</i4>")
+				case "d.completed_bytes":
+					steps[i].response = reply("<i8>0</i8>")
+				}
+			}
+			flag := "<i4>0</i4>"
+			if multi {
+				flag = "<i4>1</i4>"
+			}
+			steps = append(steps, exchange{"d.is_multi_file", strings.ToUpper(fixtureHash), reply(flag), 200})
+			got, err := readFixture(t, steps)
+			if !multi {
+				if got != (Observation{}) || err != ErrResponse {
+					t.Fatalf("single-file observation = %+v, %v", got, err)
+				}
+				return
+			}
+			want := Observation{SavePath: "/data/job", ContentPath: "/data/job", Private: true, SizeBytes: 5000000000}
+			if got != want || err != nil {
+				t.Fatalf("multi-file observation = %+v, %v", got, err)
 			}
 		})
 	}

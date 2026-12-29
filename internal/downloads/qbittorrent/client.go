@@ -39,6 +39,7 @@ type Config struct {
 
 var (
 	ErrConfig   = errors.New("invalid qBittorrent connection settings")
+	ErrUnknown  = errors.New("qBittorrent write outcome unknown")
 	ErrAuth     = errors.New("qBittorrent authentication failed")
 	ErrVersion  = errors.New("qBittorrent WebAPI v2 is required")
 	ErrRejected = errors.New("qBittorrent rejected the request")
@@ -116,7 +117,7 @@ func (c *Client) request(ctx context.Context, method, endpoint string, query url
 	defer res.Body.Close()
 	// A proxy or downloader may echo an upstream secret in its error body.
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusAccepted {
-		return reply{status: res.StatusCode}, nil
+		return reply{status: res.StatusCode, cookies: res.Cookies()}, nil
 	}
 	response, err := io.ReadAll(res.Body)
 	if err != nil {
@@ -139,7 +140,7 @@ func (c *Client) session(ctx context.Context, stale *http.Cookie) (*http.Cookie,
 	if err != nil {
 		return nil, err
 	}
-	if res.status == http.StatusOK && strings.TrimSpace(string(res.data)) == "Ok." {
+	if res.status == http.StatusNoContent || (res.status == http.StatusOK && strings.TrimSpace(string(res.data)) == "Ok.") {
 		for _, cookie := range res.cookies {
 			if cookie.Value != "" && (cookie.Name == "SID" || strings.HasPrefix(cookie.Name, "QBT_SID_")) {
 				c.cookie = cookie
@@ -158,6 +159,18 @@ func (c *Client) call(ctx context.Context, method, endpoint string, query url.Va
 	res, err := c.request(ctx, method, endpoint, query, data, contentType, cookie)
 	if err != nil {
 		return nil, err
+	}
+	if unauthorized(res.status) && !safeAuthReplay(method, endpoint) {
+		// A proxy can replace the reply after the daemon applied the write.
+		// Invalidate only this request's cookie so a later read can reconcile.
+		if cookie != nil {
+			c.mu.Lock()
+			if c.cookie == cookie {
+				c.cookie = nil
+			}
+			c.mu.Unlock()
+		}
+		return nil, ErrUnknown
 	}
 	if cookie != nil && unauthorized(res.status) {
 		cookie, err = c.session(ctx, cookie)
@@ -178,6 +191,22 @@ func (c *Client) call(ctx context.Context, method, endpoint string, query url.Va
 		return nil, ErrRejected
 	default:
 		return nil, ErrResponse
+	}
+}
+
+// Replay only reads and writes that set a repeatable state. Add, deletion
+// (which can affect a replacement with the same hash), and explicit tracker
+// announces have side effects beyond setting that state.
+func safeAuthReplay(method, endpoint string) bool {
+	if method == http.MethodGet {
+		return true
+	}
+	switch endpoint {
+	case "torrents/createCategory", "torrents/stop", "torrents/pause", "torrents/start", "torrents/resume",
+		"torrents/addTags", "torrents/removeTags", "torrents/filePrio":
+		return true
+	default:
+		return false
 	}
 }
 
