@@ -54,7 +54,7 @@ func (fake *fakeDownloader) Add(ctx context.Context, marker string, data []byte)
 	if err := os.MkdirAll(output, 0755); err != nil {
 		return nzbfast.AddReceipt{}, err
 	}
-	media, err := os.ReadFile("../fixture/lantern-harbor.mp4")
+	media, err := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
 	if err != nil {
 		return nzbfast.AddReceipt{}, err
 	}
@@ -225,7 +225,7 @@ func TestFirstLiveMovieReplay(t *testing.T) {
 		return err == nil && len(files) == 2
 	})
 	imported, err := os.ReadFile(path("library/Lantern Harbor (2024)/" + fixture.MediaName))
-	expected, expectedErr := os.ReadFile("../fixture/lantern-harbor.mp4")
+	expected, expectedErr := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
 	if err != nil || expectedErr != nil || string(imported) != string(expected) {
 		t.Fatalf("placed movie differs from fixture: %v %v", err, expectedErr)
 	}

@@ -31,7 +31,7 @@ func TestLibraryAdoptionOverHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	video, err := os.ReadFile("../fixture/lantern-harbor.mp4")
+	video, err := os.ReadFile("../platform/fixture/lantern-harbor.mp4")
 	if err != nil {
 		t.Fatal(err)
 	}
