@@ -178,7 +178,7 @@ func testMediaServerSignInPlex(t *testing.T, database store.DatabaseConfig) {
 	}
 	rows := h.assignmentsOf(kid)
 	if len(rows) != 1 || rows[0].Source != roleassignment.SourceMediaServerDefault || rows[0].Role != roleassignment.RoleRequester ||
-		!slices.Equal(rows[0].Kinds, []string{"movie"}) || rows[0].Adult {
+		!slices.Equal(rows[0].Kinds, []string{"movie"}) {
 		t.Fatalf("kid assignments %+v", rows)
 	}
 	kidIdentity := h.mediaIdentity("plex", "1002")

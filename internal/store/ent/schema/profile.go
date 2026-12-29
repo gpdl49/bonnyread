@@ -27,7 +27,7 @@ func (QualityProfile) Fields() []ent.Field {
 		// row per kind it applies to, under the same qualified name.
 		field.String("name").NotEmpty(),
 		field.String("description").Default(""),
-		field.Enum("media_kind").Values("movie", "tv", "music", "book", "adult", "comic").Default("movie").Immutable(),
+		field.Enum("media_kind").Values("movie", "tv", "music", "book", "comic").Default("movie").Immutable(),
 		field.Enum("family").Values("video", "audio", "text", "archive").Default("video"),
 		field.Enum("origin").Values("local", "upstream", "detached").Default("local"),
 		// PcdEntityID links a materialised row to its PCD entity; unique
@@ -139,7 +139,7 @@ type SlotProfile struct{ ent.Schema }
 
 func (SlotProfile) Fields() []ent.Field {
 	return append(domainTimestamps(),
-		field.Enum("media_kind").Values("movie", "tv", "music", "book", "adult", "comic").Immutable(),
+		field.Enum("media_kind").Values("movie", "tv", "music", "book", "comic").Immutable(),
 		field.String("slot").NotEmpty().Immutable(),
 		field.Int64("quality_profile_id"),
 	)

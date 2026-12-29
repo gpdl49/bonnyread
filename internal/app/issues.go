@@ -31,7 +31,7 @@ import (
 // (10-identity-and-access.md, resource issue).
 
 var issueMediaKinds = []title.MediaKind{title.MediaKindTv, title.MediaKindMovie, title.MediaKindMusic,
-	title.MediaKindBook, title.MediaKindAdult, title.MediaKindComic}
+	title.MediaKindBook, title.MediaKindComic}
 
 func issueTarget(kind title.MediaKind, reporter *string) httpapi.Target {
 	t := httpapi.Target{Kind: string(kind)}

@@ -42,9 +42,7 @@ Optional reuse of existing clones that already contain the pins:
 ### Pending corpora (EVL-015)
 
 The manifest also pins the parser tests of Lidarr (`v3.1.6.5079`), Bookshelf
-(develop `3ac41f7e`, which has no release tag), Whisparr v2
-(`v2.3.0-release.455`), Whisparr v3 (Whisparr-Eros `v3.6.5-release.1886`) and
-Kapowarr (`V1.3.2`, `tests/Tbackend/base/*.py`). These entries are marked
+(develop `3ac41f7e`, which has no release tag), and Kapowarr (`V1.3.2`, `tests/Tbackend/base/*.py`). These entries are marked
 `"extract": false`: no extractor projects them into assertions yet, and no
 domain parser consumes them. To fetch them at their pins and verify every hash
 (the command fails closed and writes nothing to the repository), run:
@@ -76,8 +74,7 @@ Each UTF-8 JSON corpus has `schema_version: 1`, a stable corpus `id`, a
 `kind` of `movie` or `tv`, and a nonempty `cases` array. Each case has a
 stable, corpus-unique lowercase slug `id`, the exact release `title`, and
 a `source` from the manifest. `hints` carries optional `search_kind`
-(matching the corpus), `kind_hints` (movie and TV in v1), an `adult`
-boolean, and `entry`. `entry` is absent for a release title, or `path` when
+(matching the corpus), `kind_hints` (movie and TV in v1), and `entry`. `entry` is absent for a release title, or `path` when
 the title is a file path that the parser resolves with folder fallbacks
 (Sonarr `ParsePath`, Radarr `ParseMoviePath`); both `/` and `\` separate its
 components. In a movie corpus `entry` may also be `folder`: the title is a

@@ -23,7 +23,7 @@ function principalFor(role, id, permissions) {
   const user = { id, username: role, kind: 'human', role };
   return {
     user,
-    assignments: [{ id: id.replace(/.$/, 'f'), role, source: 'manual', kinds: [], adult: false, libraryGroupIds: [],
+    assignments: [{ id: id.replace(/.$/, 'f'), role, source: 'manual', kinds: [], libraryGroupIds: [],
       ownership: null, createdAt: '2026-12-01T00:00:00Z' }],
     credentialKind: 'session',
     permissions,

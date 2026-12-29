@@ -229,7 +229,7 @@ func (h *identityHarness) addUser(name string, role user.Role) *ent.User {
 		h.t.Fatal(err)
 	}
 	if err := h.core.store.Catalog.RoleAssignment.Create().SetUserID(u.ID).SetRole(roleassignment.Role(role)).
-		SetSource(roleassignment.SourceManual).SetAdult(role == user.RoleOwner).Exec(h.t.Context()); err != nil {
+		SetSource(roleassignment.SourceManual).Exec(h.t.Context()); err != nil {
 		h.t.Fatal(err)
 	}
 	return u

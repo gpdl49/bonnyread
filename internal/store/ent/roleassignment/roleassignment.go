@@ -22,8 +22,6 @@ const (
 	FieldSource = "source"
 	// FieldKinds holds the string denoting the kinds field in the database.
 	FieldKinds = "kinds"
-	// FieldAdult holds the string denoting the adult field in the database.
-	FieldAdult = "adult"
 	// FieldLibraryGroups holds the string denoting the library_groups field in the database.
 	FieldLibraryGroups = "library_groups"
 	// FieldOwnership holds the string denoting the ownership field in the database.
@@ -47,7 +45,6 @@ var Columns = []string{
 	FieldRole,
 	FieldSource,
 	FieldKinds,
-	FieldAdult,
 	FieldLibraryGroups,
 	FieldOwnership,
 	FieldSourceProviderID,
@@ -69,8 +66,6 @@ func ValidColumn(column string) bool {
 var (
 	// UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
 	UserIDValidator func(string) error
-	// DefaultAdult holds the default value on creation for the "adult" field.
-	DefaultAdult bool
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -172,11 +167,6 @@ func ByRole(opts ...sql.OrderTermOption) OrderOption {
 // BySource orders the results by the source field.
 func BySource(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSource, opts...).ToFunc()
-}
-
-// ByAdult orders the results by the adult field.
-func ByAdult(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldAdult, opts...).ToFunc()
 }
 
 // ByOwnership orders the results by the ownership field.
