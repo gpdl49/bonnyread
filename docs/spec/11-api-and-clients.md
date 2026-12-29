@@ -2,7 +2,7 @@
 
 This file specifies the public REST API (`/api/v1`) and its conventions, the OpenAPI contract and code generation, the live event stream (SSE), and the clients that use them: the embedded static SvelteKit web UI built with Vite 8 and Rolldown, the Tauri desktop app and, later, Tauri mobile apps. It also specifies server discovery and switching, version negotiation, first-owner setup, desktop pairing over a local socket or named pipe, pairing further devices by code or QR, and offline behaviour. Authentication methods, credentials and permissions are in `10-identity-and-access.md`; the job queue and event bus internals are in `12-platform.md`; installation is in `13-deployment.md`. Applies to **P1** for the web API and browser client. Desktop-specific client and service requirements are after P1 (D35). Requester live updates are P2 (D41). Mobile apps remain later.
 
-**Status (2026-12-27).** The contract source is `api/openapi/first-live.yaml`, bundled into `api/openapi.yaml`. These P1 requirements are missing or partial:
+**Status (2026-12-27).** The contract source is `api/openapi/first-live.yaml`, bundled into `api/openapi.yaml`. The implementation gaps below include deferred features.
 
 - API-035: only some resources send an `ETag`, and fewer honour `If-None-Match`.
 - API-047: only `GET /jobs/{jobId}` exists. P1 job listing and cancellation in the API and UI are decided, not built yet (D41).

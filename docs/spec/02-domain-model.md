@@ -2,9 +2,9 @@
 
 This file defines the shared domain entities of bonnyread: the metadata-owned **catalog**, the user-owned **library**, the media kinds and their hierarchies, external identifiers, version slots, media files and their links to items, intents, follows, monitoring, the wanted and availability queries, import lists and exclusions, root folders, tags, media-server connections, the shared subtitle record, and the per-kind extension points. Other spec files reference these entities by name and requirement ID and define only their own tables. Users, roles and credentials are owned by `10-identity-and-access.md`; downloads, download targets and the blocklist by `05-downloads.md`; quality profiles by `07-profiles.md`; naming schemes, probes and extra files by `06-import.md`; metadata documents and refresh state by `08-metadata.md`; subtitle profiles, subtitle search state and the subtitle blocklist by `09-subtitles.md` (the shared `Subtitle` record itself is defined here, DOM-110).
 
-**Status (2026-12-27).** Status notes below cover intents, import lists and issues. These P1 requirements are not implemented:
+**Status (2026-12-27).** Status notes below cover intents, import lists and issues. The implementation gaps below include deferred features.
 
-- DOM-101 to DOM-103: no `Tag`, `TitleTag` or `AutoTagRule` tables, so nothing is scoped by tag.
+- DOM-101 to DOM-103 (after P1, D41): no `Tag`, `TitleTag` or `AutoTagRule` tables, so nothing is scoped by tag.
 - DOM-107: `ItemLink`, `EntityLink` and `ItemRelation` are missing. `Edition` and `Track` exist as schema only.
 - DOM-019: movies have no `MovieInfo` dates or status and no collections. `TitleSlot.minimum_availability` is missing too, so movie availability rests on the item's one release date (`internal/wanted/wanted.go`).
 - DOM-073: a Follow admits `all` and monitors `all` or `none`; the other policies are missing.
@@ -107,7 +107,7 @@ _Source: design/library.md §3.3; D10._
 
 #### Movies
 
-**DOM-019** (MUST) A movie is an `Item(movie)` with `MovieInfo` holding `in_cinemas_at`, `digital_at`, `physical_at`, `status` (`tba`, `announced`, `in_cinemas`, `released`) and original language. Collections **MUST** be `Entity(movie_collection)` linked by `ItemLink(role=collection_member)`; persons by `ItemLink(role=cast|crew)`. Movie edition names ("Final Cut") are a **file** attribute, not a catalog Edition. _Source: design/library.md §3.3; O3; O12._
+**DOM-019** (MUST) A movie is an `Item(movie)` with `MovieInfo` holding `in_cinemas_at`, `digital_at`, `physical_at`, `status` (`tba`, `announced`, `in_cinemas`, `released`) and original language. After P1 (D41), collections **MUST** be `Entity(movie_collection)` linked by `ItemLink(role=collection_member)`; persons by `ItemLink(role=cast|crew)`. Movie edition names ("Final Cut") are a **file** attribute, not a catalog Edition. _Source: design/library.md §3.3; O3; O12._
 
 #### Music
 
@@ -398,7 +398,7 @@ _Status (2026-12-27):_ implemented in `internal/library` (provider registry, `cu
 
 **DOM-102** (MUST) [After P1, D41] An `AutoTagRule` **MUST** only add and remove its own `TitleTag(source=rule, rule=R)` rows; it **MUST NOT** remove manual tags. _Source: O23; design/library.md §3.11._
 
-**DOM-103** (MUST) Tags scope indexers, download clients, notifications and profiles through join tables owned by those files. Per-slot scoping **MUST** use the SlotDefinition as a selector, not tags. _Source: design/library.md §3.11._
+**DOM-103** (MUST) [After P1, D41] Tags scope indexers, download clients, notifications and profiles through join tables owned by those files. Per-slot scoping **MUST** use the SlotDefinition as a selector, not tags. _Source: design/library.md §3.11._
 
 ### 2.16 Metadata profiles
 

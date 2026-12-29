@@ -254,7 +254,7 @@ _Source: design/acquisition.md §3.12; O25, O30, O32._
 
 **ACQ-055** (MUST) [After P1, D41] Users **MUST** be able to author custom definitions (Cardigann, IRC, DDL YAML) in a UI editor with a test runner. Custom definitions **MUST** pass the same validation, are stored in `CustomDefinition`, and take highest precedence. _Source: design/acquisition.md §3.12; O30._
 
-_Status (2026-12-27):_ custom definitions are not implemented: there is no `CustomDefinition` table, editor or test runner. The last 3 sets are retained and re-pinning to a retained commit re-activates it without a download, but there is no "revert to previous set" action (ACQ-052).
+_Status (2026-12-27):_ custom definitions are not implemented: there is no `CustomDefinition` table, editor or test runner. Custom definitions are after P1 (D41). The last 3 sets are retained and re-pinning to a retained commit re-activates it without a download, but there is no "revert to previous set" action (ACQ-052).
 
 **ACQ-056** (MUST) Activation **MUST** emit `acquisition.definitions_updated{feed, commit, added, changed, removed}` and update `bonnyread_acquisition_definition_set_info{feed,commit}`. _Source: design/acquisition.md §3.17._
 
@@ -591,7 +591,7 @@ _Status (2026-12-27):_ the payload cache is not implemented.
 
 ### 14.2 Announce hot path
 
-**ACQ-140** (MUST) On the lease holder, each announce line **MUST** be processed as: definition regex (Go `regexp`, D1c) → variables → mappings → templated download URL (secrets from indexer settings) → Release (`origin=irc`, `size` possibly null, `announce` metadata, flags) → release key extraction (the `torrentId` variable, matched to RSS GUIDs through `TrackerAlias.torrent_id_extractors`) → `RssSeen` insert → `ReleaseSink.Announce` **in process on the same node**. _Source: design/acquisition.md §3.8; D1c._
+**ACQ-140** (MUST) On the lease holder, each announce line **MUST** be processed as: definition regex (Go `regexp`, D1c) → variables → mappings → templated download URL (secrets from indexer settings) → Release (`origin=irc`, `size` possibly null, `announce` metadata, flags) → release key extraction (the `torrentId` variable, matched to RSS GUIDs through `TrackerAlias.torrent_id_extractors`) → `RssSeen` insert → `ReleaseSink.Announce` for evaluation. The existing flow runs in process on the receiving node. Node-safe grab delivery is P2 (D36). _Source: design/acquisition.md §3.8; D1c._
 
 **ACQ-141** (MUST) An announce whose key is already in `RssSeen` **MUST NOT** be handed to evaluation again. _Source: O15; design/acquisition.md §3.8._
 
