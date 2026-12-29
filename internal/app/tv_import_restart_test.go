@@ -181,6 +181,8 @@ func TestTVRestartProcess(t *testing.T) {
 	must(err)
 	var config Config
 	must(json.Unmarshal(raw, &config))
+	config.Database, err = store.ParseDatabaseConfig(os.Getenv(tvShutdownDSN))
+	must(err)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	must(err)
 	defer listener.Close()
@@ -188,19 +190,38 @@ func TestTVRestartProcess(t *testing.T) {
 	config.PublicOrigin = "http://" + config.ListenAddress
 	core, err := Open(ctx, config)
 	must(err)
-	defer core.Close()
+	mode := os.Getenv(tvShutdownMode)
+	if mode == "" {
+		defer core.Close()
+	}
 	if os.Getenv(tvRestartChildKill) != "" {
 		core.files = interruptedPlacement{mediaRoots: core.files, afterPublication: true}
 	}
+	if mode != "" {
+		core.files = shutdownPlacement{mediaRoots: core.files, dir: root, mode: mode}
+	}
 	api, err := httpapi.New(core, config.PublicOrigin)
 	must(err)
-	must(core.Start(ctx))
-	server := &http.Server{Handler: api, ReadHeaderTimeout: 5 * time.Second}
+	if mode != "" {
+		must(core.Start(context.WithoutCancel(ctx)))
+		must(seedShutdownNode(ctx, core))
+	} else {
+		must(core.Start(ctx))
+	}
+	server := &http.Server{Handler: tvShutdownHandler(core, api), ReadHeaderTimeout: 5 * time.Second}
 	go func() { _ = server.Serve(listener) }()
 	ready := filepath.Join(root, "origin")
 	must(os.WriteFile(ready+".new", []byte(config.PublicOrigin), 0600))
 	must(os.Rename(ready+".new", ready))
 	<-ctx.Done()
+	if mode != "" {
+		now := time.Now()
+		shutdown, cancelShutdown := context.WithDeadline(context.Background(), now.Add(tvShutdownBudget))
+		defer cancelShutdown()
+		must(core.Shutdown(shutdown, now.Add(tvShutdownDrain), now.Add(tvShutdownDrain+tvShutdownGrace),
+			func(context.Context) error { return server.Close() }))
+		return
+	}
 	shutdown, cancelShutdown := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancelShutdown()
 	must(errors.Join(server.Close(), core.Stop(shutdown)))
@@ -211,17 +232,19 @@ func TestTVRestartProcess(t *testing.T) {
 // share one temporary installation.
 type tvRestart struct {
 	*testing.T
-	ctx      context.Context
-	root     string
-	config   Config
-	services *tvFlowServices
-	process  *exec.Cmd
-	output   *bytes.Buffer
-	origin   string
-	cookie   *http.Cookie
-	grabPath string
-	jobPath  string
-	id       string
+	ctx          context.Context
+	root         string
+	config       Config
+	services     *tvFlowServices
+	process      *exec.Cmd
+	output       *bytes.Buffer
+	origin       string
+	cookie       *http.Cookie
+	grabPath     string
+	jobPath      string
+	id           string
+	shutdownMode string
+	dsn          string
 }
 
 // newTVRestart prepares an installation. NZBFast replies to a submission only
@@ -232,6 +255,11 @@ func newTVRestart(t *testing.T, reply bool) *tvRestart {
 		t.Skip("set BONNYREAD_TEST_PROCESS_REPLAY=1 to exercise River's real rescue interval")
 	}
 	t.Parallel()
+	return newTVRestartFixture(t, reply)
+}
+
+func newTVRestartFixture(t *testing.T, reply bool) *tvRestart {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	t.Cleanup(cancel)
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -264,10 +292,15 @@ func newTVRestart(t *testing.T, reply bool) *tvRestart {
 		h.must(os.Mkdir(dir, 0700))
 	}
 	h.must(os.WriteFile(h.config.OwnerPasswordFile, []byte(identityPassword), 0600))
+	h.writeConfig()
+	return h
+}
+
+func (h *tvRestart) writeConfig() {
+	h.Helper()
 	raw, err := json.Marshal(h.config)
 	h.must(err)
-	h.must(os.WriteFile(filepath.Join(root, "config.json"), raw, 0600))
-	return h
+	h.must(os.WriteFile(filepath.Join(h.root, "config.json"), raw, 0600))
 }
 
 func (h *tvRestart) must(err error) {
@@ -284,7 +317,11 @@ func (h *tvRestart) launch(kill bool) {
 	ready := filepath.Join(h.root, "origin")
 	h.must(os.RemoveAll(ready))
 	command := exec.CommandContext(h.ctx, os.Args[0], "-test.run=^TestTVRestartProcess$")
-	command.Env = append(os.Environ(), tvRestartChildRoot+"="+h.root)
+	command.Env = append(os.Environ(), tvRestartChildRoot+"="+h.root,
+		tvShutdownMode+"="+h.shutdownMode, tvShutdownDSN+"="+h.dsn)
+	if h.shutdownMode != "" {
+		command.Env = append(command.Env, "GORACE=atexit_sleep_ms=0")
+	}
 	if kill {
 		command.Env = append(command.Env, tvRestartChildKill+"=1")
 	}
