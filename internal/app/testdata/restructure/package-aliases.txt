@@ -70,8 +70,6 @@ internal/metadata/xem internal/domain/metadata/xem
 internal/metadatawriter internal/domain/importing/metadatawriter
 internal/metrics internal/platform/metrics
 internal/naming internal/domain/naming
-internal/notify internal/platform/notify
-internal/notify/contract internal/platform/notify/contract
 internal/nzbfast internal/domain/downloads/nzbfast
 internal/pcd internal/domain/profiles/pcd
 internal/pcd/bundled internal/domain/profiles/pcd/bundled

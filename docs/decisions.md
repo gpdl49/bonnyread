@@ -661,7 +661,7 @@ It is the most breakage-prone and piracy-adjacent code in the whole set. Mylar3,
 
 **Status:** **Decided** (2026-12-16) by the user, closing OPN-136.
 
-- Notification templates are **logic-less Mustache**. Each event type has a default subject, plain-text body and HTML body; a target may override them per event type. The engine is `github.com/cbroglie/mustache` v1.4.2 (MIT), recorded in `internal/notify/NOTICE.mustache.md`.
+- Notification templates are **logic-less Mustache**. Each event type has a default subject, plain-text body and HTML body; a target may override them per event type. The engine is `github.com/cbroglie/mustache` v1.4.2 (MIT), recorded in `internal/platform/notify/NOTICE.mustache.md`.
 - A template sees only a context built from the event envelope and the payload fields its event type declares. Fields that backup sanitisation strips are left out. Partials, lambdas and method lookups are unavailable, and every value in an HTML body is HTML-escaped.
 - Templates are validated on save (problem `template_invalid`) and can be previewed against a synthetic event.
 - **Email (SMTP) is the first templated destination after webhooks.** It requires implicit TLS or STARTTLS, except an explicit plaintext choice for a loopback host. SMTP credentials are write-only and sanitised. Webhook and script payloads remain the canonical envelope.

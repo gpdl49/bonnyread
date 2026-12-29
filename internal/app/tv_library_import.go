@@ -19,7 +19,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"

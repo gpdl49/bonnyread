@@ -16,7 +16,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/cardigann/feed"
 	"github.com/gpdl49/bonnyread/internal/downloads/blackhole"
-	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/store/ent/alttitle"
 	"github.com/gpdl49/bonnyread/internal/store/ent/animeidmap"
 	"github.com/gpdl49/bonnyread/internal/store/ent/apikey"

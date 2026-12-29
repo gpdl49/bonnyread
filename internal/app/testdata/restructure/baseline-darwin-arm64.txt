@@ -1320,36 +1320,6 @@
   TestValidateTVSlots
   TestValueEdgesKeepDashAndUnderscore
   TestWrappers
-[internal/notify/contract]
-[internal/notify]
-  TestDefaultTemplatesRenderForEveryEventType
-  TestEmailAuthenticationFailureNeverEchoesCredentials
-  TestEmailHeadersStayWithinLineLimits
-  TestEmailImplicitTLSAndLoginAuthentication
-  TestEmailRefusesPlaintextAndMissingSTARTTLS
-  TestEmailRetriesTemporaryFailureThroughDeliveryPipeline
-  TestEmailSTARTTLSWithAuthentication
-  TestEventCatalogHasPLT074Types
-  TestEventCatalogMatchesOpenAPI
-  TestMapPath
-  TestMessageDeliveredThroughRoute
-  TestMessageDriverFailures
-  TestMessageDrivers
-  TestMessageTemplateOverride
-  TestNotificationAlertmanagerLifecycle
-  TestNotificationGoneRaisesHealthAndRoutesTransitions
-  TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
-  TestNotificationUsesAssignedProxyOverDefault
-  TestNotificationWebhookRetryAndRestart
-  TestRefreshBatchedThroughRoute
-  TestRefreshDrivers
-  TestStagedRequestTemplateRendering
-  TestTemplateContextHoldsOnlyDeclaredFields
-  TestTemplateDocsAreCurrent
-  TestTemplateHTMLBodiesEscapeEveryValue
-  TestTemplateValidationErrors
-  TestTruncate
-  TestValidateMessage
 [internal/nzbfast]
   TestAddLostReplyThenObserve
   TestIncompleteQueueDoesNotAuthorizeObservation
@@ -1515,6 +1485,36 @@
   TestParseRoles
   TestPlatformCapabilityRouting
   TestPlatformNodeRegistry
+[internal/platform/notify/contract]
+[internal/platform/notify]
+  TestDefaultTemplatesRenderForEveryEventType
+  TestEmailAuthenticationFailureNeverEchoesCredentials
+  TestEmailHeadersStayWithinLineLimits
+  TestEmailImplicitTLSAndLoginAuthentication
+  TestEmailRefusesPlaintextAndMissingSTARTTLS
+  TestEmailRetriesTemporaryFailureThroughDeliveryPipeline
+  TestEmailSTARTTLSWithAuthentication
+  TestEventCatalogHasPLT074Types
+  TestEventCatalogMatchesOpenAPI
+  TestMapPath
+  TestMessageDeliveredThroughRoute
+  TestMessageDriverFailures
+  TestMessageDrivers
+  TestMessageTemplateOverride
+  TestNotificationAlertmanagerLifecycle
+  TestNotificationGoneRaisesHealthAndRoutesTransitions
+  TestNotificationScriptReceivesEnvelopeAndRestrictedEnvironment
+  TestNotificationUsesAssignedProxyOverDefault
+  TestNotificationWebhookRetryAndRestart
+  TestRefreshBatchedThroughRoute
+  TestRefreshDrivers
+  TestStagedRequestTemplateRendering
+  TestTemplateContextHoldsOnlyDeclaredFields
+  TestTemplateDocsAreCurrent
+  TestTemplateHTMLBodiesEscapeEveryValue
+  TestTemplateValidationErrors
+  TestTruncate
+  TestValidateMessage
 [internal/platform/plugins/approval]
   TestApprovalEvidence
   TestApprovalExpansions

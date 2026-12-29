@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 )
 
 const textFooter = "\n--\n{{instance.name}} · {{instance.url}}\nEvent {{event.type}} at {{event.time}}\n"

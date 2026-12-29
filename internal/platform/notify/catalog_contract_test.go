@@ -7,7 +7,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 )
 
 type openAPISchema struct {
@@ -20,7 +20,7 @@ type openAPISchema struct {
 // catalog type is in the published enum, its payload schema exists, and the
 // template context declares no field the payload schema lacks (PLT-154).
 func TestEventCatalogMatchesOpenAPI(t *testing.T) {
-	raw, err := os.ReadFile("../../api/openapi/first-live.yaml")
+	raw, err := os.ReadFile("../../../api/openapi/first-live.yaml")
 	requireOK(t, err)
 	var document struct {
 		Components struct {

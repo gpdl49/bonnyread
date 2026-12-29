@@ -1,6 +1,6 @@
 # Third-party notice: Mustache template engine
 
-Bonnyread renders notification templates (`internal/notify/templates.go`) with
+Bonnyread renders notification templates (`internal/platform/notify/templates.go`) with
 [`github.com/cbroglie/mustache`](https://github.com/cbroglie/mustache), version
 v1.4.2, linked into the `bonnyread` binary. It is distributed under the MIT
 licence, which is compatible with Bonnyread's AGPL-3.0 licence. The licence

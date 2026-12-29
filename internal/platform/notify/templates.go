@@ -13,7 +13,7 @@ import (
 
 	"github.com/cbroglie/mustache"
 
-	"github.com/gpdl49/bonnyread/internal/notify/contract"
+	"github.com/gpdl49/bonnyread/internal/platform/notify/contract"
 )
 
 // Templates are logic-less Mustache (OPN-136, D26). A template sees one

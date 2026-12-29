@@ -14,7 +14,7 @@ var updateTemplateDocs = flag.Bool("update-template-docs", false, "rewrite TEMPL
 func templateDocs() string {
 	var out strings.Builder
 	out.WriteString("# Notification template variables\n\n")
-	out.WriteString("Generated from `templates.go` by `go test ./internal/notify -run TestTemplateDocs -update-template-docs`. ")
+	out.WriteString("Generated from `templates.go` by `go test ./internal/platform/notify -run TestTemplateDocs -update-template-docs`. ")
 	out.WriteString("Templates are logic-less Mustache (D26, `docs/spec/12-platform.md` PLT-154). ")
 	out.WriteString("Use a list inside a section, for example `{{#data.targets}}{{itemId}}{{/data.targets}}`; ")
 	out.WriteString("`name[].field` marks a field of each list item. HTML bodies receive HTML-escaped values. ")
@@ -38,6 +38,6 @@ func TestTemplateDocsAreCurrent(t *testing.T) {
 	got, err := os.ReadFile("TEMPLATES.md")
 	requireOK(t, err)
 	if string(got) != want {
-		t.Fatal("TEMPLATES.md is stale; run go test ./internal/notify -run TestTemplateDocs -update-template-docs")
+		t.Fatal("TEMPLATES.md is stale; run go test ./internal/platform/notify -run TestTemplateDocs -update-template-docs")
 	}
 }
