@@ -127,7 +127,7 @@ func liveDelugeLibrary(t *testing.T, observer backend) {
 	t.Run("library", func(t *testing.T) {
 		c := dLibrary(58846, nil)
 		requireCall(t, "daemon connect", c.probe(t.Context()))
-		t.Run("lifecycle", func(t *testing.T) { lifecycle(t, c, "") })
+		t.Run("lifecycle", func(t *testing.T) { lifecycle(t, c, nil) })
 		t.Run("lost-add", func(t *testing.T) {
 			port, attempts, replies := delugeRelay(t)
 			c := dLibrary(port, nil)

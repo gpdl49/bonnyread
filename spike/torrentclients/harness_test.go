@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
+	"github.com/gpdl49/bonnyread/internal/downloads/qbittorrent"
 	"github.com/gpdl49/bonnyread/internal/httpx"
 )
 
@@ -258,11 +260,11 @@ func awaitPresent(ctx context.Context, c backend, f fixture, want bool) bool {
 	}
 }
 
-func lifecycle(t *testing.T, c backend, suffix string) {
+func lifecycle(t *testing.T, c backend, q *qualification) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	f := synthetic(t.Name() + suffix)
+	f := synthetic(t.Name())
 	if c.prepare != nil {
 		requireCall(t, "category", c.prepare(ctx))
 	}
@@ -276,7 +278,21 @@ func lifecycle(t *testing.T, c backend, suffix string) {
 		t.Fatal("added hash and save path were not observed")
 	}
 	for _, action := range c.actions {
-		t.Run(action.name, func(t *testing.T) { requireCall(t, action.name, action.run(ctx, f)) })
+		t.Run(action.name, func(t *testing.T) {
+			err := action.run(ctx, f)
+			if q != nil && action.name == "observe" {
+				switch {
+				case errors.Is(err, errEmptyPausedBase):
+					q.check(t, emptyBasePath)
+				case err == nil:
+					q.check(t, "")
+				default:
+					requireCall(t, action.name, err)
+				}
+				return
+			}
+			requireCall(t, action.name, err)
+		})
 	}
 	requireCall(t, "remove", c.remove(ctx, f))
 	if !awaitPresent(ctx, c, f, false) {
@@ -289,6 +305,11 @@ func TestLive(t *testing.T) {
 	if selected == "" {
 		t.Skip("run ./run-containers.sh to set up an isolated daemon")
 	}
+	target := os.Getenv("D40_TARGET")
+	if (map[string]string{"qbit4": "qbittorrent", "qbit5": "qbittorrent", "transmission": "transmission", "deluge": "deluge", "rtorrent": "rtorrent"})[target] != selected {
+		t.Fatal("unknown or mismatched D40_TARGET")
+	}
+	q := newQualification(t, target)
 	for _, p := range protocols() {
 		if p.kind != selected {
 			continue
@@ -314,6 +335,7 @@ func TestLive(t *testing.T) {
 			nativeErr := observer.probe(probeCtx)
 			cancelProbe()
 			if nativeErr == nil {
+				q.check(t, "")
 				break
 			}
 			if fallback != nil {
@@ -321,8 +343,10 @@ func TestLive(t *testing.T) {
 				fallbackErr := fallback.probe(probeCtx)
 				cancelProbe()
 				if fallbackErr == nil {
-					t.Error("native probe failed while the candidate authenticated")
-					describeQbitLogin(t, origin)
+					if !errors.Is(nativeErr, qbittorrent.ErrAuth) || !describeQbitLogin(t, origin) {
+						t.Fatal("native probe failed with a different login result")
+					}
+					q.check(t, auth204)
 					observer = *fallback
 					ready = true
 					continue
@@ -349,14 +373,16 @@ func TestLive(t *testing.T) {
 				c, err := impl.make(endpoint, h, nil)
 				requireCall(t, "constructor", err)
 				t.Run("lifecycle", func(t *testing.T) {
-					requireCall(t, "probe", c.probe(t.Context()))
+					if !checkLiveProbe(t, q, c.probe(t.Context())) {
+						return
+					}
 					// qBittorrent category is shared with the observer.
 					c.prepare = nil
-					lifecycle(t, c, "")
+					lifecycle(t, c, q)
 				})
-				t.Run("lost-add", func(t *testing.T) { liveHTTPFault(t, p, impl.make, observer, "disconnect") })
+				t.Run("lost-add", func(t *testing.T) { liveHTTPFault(t, q, p, impl.make, observer, "disconnect") })
 				if p.kind == "qbittorrent" || p.kind == "transmission" {
-					t.Run("lost-add-auth-response", func(t *testing.T) { liveHTTPFault(t, p, impl.make, observer, "auth") })
+					t.Run("lost-add-auth-response", func(t *testing.T) { liveHTTPFault(t, q, p, impl.make, observer, "auth") })
 				}
 			})
 		}
@@ -368,7 +394,7 @@ func TestLive(t *testing.T) {
 		})
 		if p.kind == "qbittorrent" {
 			t.Run("library/one-attempt-auth-response", func(t *testing.T) {
-				liveHTTPFault(t, p, func(endpoint string, h *http.Client, l *log.Logger) (backend, error) {
+				liveHTTPFault(t, q, p, func(endpoint string, h *http.Client, l *log.Logger) (backend, error) {
 					return qLibrary(endpoint, h, l, 1), nil
 				}, observer, "auth")
 			})
@@ -407,7 +433,7 @@ func liveHTTPPolicy(t *testing.T, p protocol, upstream string) {
 	}
 }
 
-func describeQbitLogin(t *testing.T, origin string) {
+func describeQbitLogin(t *testing.T, origin string) bool {
 	t.Helper()
 	form := url.Values{"username": {user}, "password": {password}}
 	c := &http.Client{Timeout: time.Second}
@@ -425,9 +451,23 @@ func describeQbitLogin(t *testing.T, origin string) {
 		}
 	}
 	t.Logf("qBittorrent login status=%d, session cookie present=%t", resp.StatusCode, sessionCookie)
+	return resp.StatusCode == http.StatusNoContent && sessionCookie
 }
 
-func liveHTTPFault(t *testing.T, p protocol, makeBackend makeHTTPBackend, observer backend, mode string) {
+func checkLiveProbe(t *testing.T, q *qualification, err error) bool {
+	t.Helper()
+	if errors.Is(err, qbittorrent.ErrAuth) {
+		q.check(t, authBlocked)
+		return false
+	}
+	requireCall(t, "probe", err)
+	if q.expected[t.Name()] == authBlocked {
+		q.check(t, "")
+	}
+	return true
+}
+
+func liveHTTPFault(t *testing.T, q *qualification, p protocol, makeBackend makeHTTPBackend, observer backend, mode string) {
 	fault := interceptAdd(t, "http://127.0.0.1:"+os.Getenv("D40_PORT")+p.path, p.kind, mode)
 	logs := new(bytes.Buffer)
 	h, _ := policyClient(t, httpx.Policy{})
@@ -435,16 +475,16 @@ func liveHTTPFault(t *testing.T, p protocol, makeBackend makeHTTPBackend, observ
 	requireCall(t, "constructor", err)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	requireCall(t, "probe through proxy", client.probe(ctx))
+	if !checkLiveProbe(t, q, client.probe(ctx)) {
+		return
+	}
 	f := synthetic(t.Name())
 	defer func() { _ = observer.remove(ctx, f) }()
 	err = client.add(ctx, f)
 	dispatched, accepted := fault.dispatched.Load(), fault.accepted.Load()
 	present := awaitPresent(ctx, observer, f, true)
 	t.Logf("add attempts=%d accepted replies=%d caller returned error=%t hash and path observed=%t", dispatched, accepted, err != nil, present)
-	if dispatched != 1 || accepted != 1 || err == nil || !present {
-		t.Error("uncertain add contract failed")
-	}
+	q.check(t, addOutcome(dispatched, accepted, err != nil, present))
 }
 
 func response(t *testing.T, kind string, w http.ResponseWriter, r *http.Request) {

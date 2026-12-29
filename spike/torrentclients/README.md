@@ -2,7 +2,7 @@
 
 D40 reopens D29, OPN-210 and OPN-211. This spike compares the native transports at Bonnyread base `866d6785` with four pinned libraries. It has its own Go module and uses a local replacement to exercise Bonnyread's real clients and `internal/httpx`.
 
-**Evidence.** **Measured** means the named test ran locally against a synthetic HTTP server, unless a Docker qualification run is cited. **Source** means the behaviour follows from the pinned code or a named repository file. **Inferred** means an estimate, recommendation or condition that still needs qualification. The local Docker command returned `Operation not permitted`. The folder-filtered [qualification workflow](../../.github/workflows/torrentclients.yaml) runs the same harness on GitHub’s Docker runner. Real-daemon observations are listed below. The recommendations are provisional.
+**Evidence.** **Measured** means the named test ran locally against a synthetic HTTP server, unless a Docker qualification run is cited. **Source** means the behaviour follows from the pinned code or a named repository file. **Inferred** means an estimate, recommendation or condition that still needs qualification. The local Docker command returned `Operation not permitted`. The folder-filtered [qualification workflow](../../.github/workflows/torrentclients.yaml) runs the same harness on GitHub’s Docker runner. Real-daemon observations are listed below. The recommendations are provisional. `qualify` prints the recorded findings for each pinned daemon. A probe must either pass or reproduce its precise recorded result. A new failure, a changed result, or a previously recorded failure that now passes fails the job.
 
 ## Results
 

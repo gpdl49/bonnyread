@@ -30,7 +30,7 @@ run() {
       "$image" /harness/start.sh "$label" "$port") || exit
     trap cleanup_container EXIT
     cleanup_container() { docker rm -f "$container_id" >/dev/null; }
-    docker exec -e D40_CLIENT="$client" -e D40_PORT="$port" \
+    docker exec -e D40_TARGET="$label" -e D40_CLIENT="$client" -e D40_PORT="$port" \
       "$container_id" /d40 -test.run '^TestLive$' -test.v -test.timeout 4m
   )
 }

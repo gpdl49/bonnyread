@@ -353,6 +353,8 @@ func dLibrary(port uint, logger *log.Logger) backend {
 	}
 }
 
+var errEmptyPausedBase = errors.New("empty paused rTorrent base path")
+
 func rNative(endpoint string) (backend, error) {
 	c, err := rtorrent.New(endpoint, "", "")
 	if err != nil {
@@ -371,7 +373,18 @@ func rNative(endpoint string) (backend, error) {
 		remove: func(ctx context.Context, f fixture) error { return c.Erase(ctx, f.hash) },
 		actions: []operation{
 			{"space", func(ctx context.Context, f fixture) error { _, _, err := c.FreeSpace(ctx, root); return err }},
-			{"observe", func(ctx context.Context, f fixture) error { _, err := c.Observe(ctx, f.hash); return err }},
+			{"observe", func(ctx context.Context, f fixture) error {
+				_, err := c.Observe(ctx, f.hash)
+				if errors.Is(err, rtorrent.ErrResponse) {
+					rpc := xmlrpc.NewClient(xmlrpc.Config{Addr: endpoint})
+					raw, probeErr := rpc.Call(ctx, "d.base_path", strings.ToUpper(f.hash))
+					params, ok := raw.([]any)
+					if probeErr == nil && ok && len(params) == 1 && params[0] == "" {
+						return errEmptyPausedBase
+					}
+				}
+				return err
+			}},
 			{"list", func(ctx context.Context, f fixture) error {
 				hashes, err := c.Hashes(ctx)
 				if err == nil && !slices.Contains(hashes, f.hash) {
