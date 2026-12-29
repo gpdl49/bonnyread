@@ -209,7 +209,9 @@ func TestTVImportUpgradeReplacesSamePath(t *testing.T) {
 // download is imported as not an upgrade (IMP-032, DLD-086).
 func TestTVImportRefusesNonUpgrade(t *testing.T) {
 	f, roots, row := journaledTVFixture(t, store.DatabaseConfig{})
-	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.WEB-DL.mkv", "")
+	// The existing file's name says WEB-DL. An old scan's stale stored
+	// quality must not make an equal release look like an upgrade.
+	old := f.seedEpisodeFile("shows/tvdb-101/Season 01/Harbor.Signal.S01E02.1080p.WEB-DL.mkv", "HDTV-1080p")
 	f.run(tvImportAction)
 	f.want(download.PhaseImported, "not_an_upgrade")
 	wantTarget(t, f.target(row, f.slot.ID), downloadtarget.OutcomeNotWanted, "")

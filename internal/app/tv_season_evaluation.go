@@ -260,7 +260,7 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 			// slot nor represent a file (EVL-061).
 		default:
 			// A pending target of a non-terminal Download (EVL-061).
-			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent(evaluate.InFlight, row.ID,
+			episode.Incumbents = append(episode.Incumbents, evaluate.NewIncumbent("tv", evaluate.InFlight, row.ID,
 				row.ReleaseTitle, valueOf(row.CreatedAt), facts.Item{}))
 		}
 	}
@@ -279,8 +279,7 @@ func (snapshot *tvSeasonEvaluation) loadIncumbents(ctx context.Context, catalog 
 			name = strings.TrimSuffix(filepath.Base(file.Path), filepath.Ext(file.Path))
 		}
 		episode := &episodes[slotEpisodes[link.ItemSlotID]]
-		incumbent := evaluate.NewIncumbent(evaluate.File, strconv.FormatInt(file.ID, 10), name, file.CreatedAt, facts.Item{})
-		withProbe(ctx, catalog, file, &incumbent)
+		incumbent := fileHolderFromName(ctx, catalog, file, "tv", name, file.CreatedAt)
 		episode.Incumbents = append(episode.Incumbents, incumbent)
 	}
 	return nil

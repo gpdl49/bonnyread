@@ -1,14 +1,10 @@
 package evaluate
 
 import (
-	"regexp"
 	"slices"
-	"strings"
-	"unicode"
 
-	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/tv"
-	"golang.org/x/text/unicode/norm"
 )
 
 // EpisodeTarget identifies one episode in canonical season and episode order.
@@ -25,16 +21,10 @@ type EpisodeTarget struct {
 	AirDate string
 }
 
-var episodeCoordinate = regexp.MustCompile(`[Ss][0-9]+[Ee][0-9]+`)
-
-func (r *run) matchEpisode(title string, target EpisodeTarget) movie.Release {
-	offset := -1
+func (r *run) matchEpisode(title string, target EpisodeTarget) releaseparser.TVRelease {
 	matches := func(seriesTitle string) bool {
 		if target.Daily {
-			at, ok := tv.MatchDailyEpisode(title, seriesTitle, target.AirDate)
-			if ok {
-				offset = at
-			}
+			_, ok := tv.MatchDailyEpisode(title, seriesTitle, target.AirDate)
 			return ok
 		}
 		return tv.MatchesSingleEpisode(title, seriesTitle, target.Season, target.Episode)
@@ -46,25 +36,17 @@ func (r *run) matchEpisode(title string, target EpisodeTarget) movie.Release {
 	}
 	if !matched {
 		r.add(StageMatch, r.matchCode(), Fail, params)
-		return movie.Release{}
+		return releaseparser.TVRelease{}
 	}
 
-	// The TV matcher already verified the coordinate is unique. Start the
-	// attribute parse there so words in the series name cannot affect quality.
-	if !target.Daily {
-		offset = episodeCoordinate.FindStringIndex(title)[0]
-	}
-	parsed, err := timedParse(title[offset:])
+	parsed, err := timedTVParse(title)
 	if err != nil {
 		r.unparseable("tv")
-		return movie.Release{}
+		return releaseparser.TVRelease{}
 	}
 	r.intake(parsed.Attributes)
 	if !r.rejected {
 		r.add(StageMatch, r.matchCode(), Pass, params)
 	}
-	seriesTitle := strings.Join(strings.FieldsFunc(title[:offset], func(c rune) bool {
-		return c == '.' || c == '_' || c == '-' || unicode.IsSpace(c)
-	}), " ")
-	return movie.Release{Title: norm.NFC.String(seriesTitle), Attributes: parsed.Attributes}
+	return parsed
 }

@@ -1010,6 +1010,7 @@
   TestPropersAndRepacks
   TestQualityOrderingAndGroups
   TestSearchRanking
+  TestTVAttributeParity
   TestTVRankCoverageAndOptionalFlags
   TestTVSelectionDeferredHoldAndDominance
   TestTVSelectionExplainsWinningCombination

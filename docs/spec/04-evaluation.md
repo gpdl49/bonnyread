@@ -98,6 +98,8 @@ _Source: D1a; D1c; design/evaluation.md §1.1, §3.4._
 
 **EVL-010** (MUST) Attribute detection (source, resolution, modifier, revision, language, group, hash, hardcoded subs) **MUST** equal the ported Sonarr/Radarr `QualityParser`, `LanguageParser` and `ReleaseGroupParser` tests of each fork, which are its acceptance suite. Dictionarry defines custom-format *patterns* only. When the Dictionarry v2 comparison with Profilarr contradicts an Arr parser test, the Arr test **MUST** win and the comparison **MUST** record the difference with its verified cause (E1.3). _Source: D20 (attribute authority); open-issues.md B4._
 
+_Status (2026-12-29), TV evaluation:_ episode and season candidates, TV files and in-flight grabs, and the format tester use the same Sonarr quality, revision, language and release-group attributes. The shared video rules still supply codec and HDR. The previous format tester used Sonarr quality and group while the acquisition and incumbent paths read those fields with the movie parser. The [E1.3 report](../verification/dictionarry-disagreements.md#tv-runtime-parity) records the measured change.
+
 **EVL-011** (MUST) Revision semantics **MUST** follow Sonarr `Revision.cs:33-56`: `Real` is compared first, then `Version`; `IsRepack` is not part of the ordering; PROPER and REPACK both bump `Version`; an anime `v2` sets `Version`. _Source: design/evaluation.md §1.1._
 
 **EVL-012** (MUST) Import augmenters (`06-import.md`) **MUST** be able to supply attributes from the file extension or media info and **MUST** record the detection source per axis in the same `Attributes` type. _Source: design/evaluation.md §3.3._

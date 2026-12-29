@@ -22,6 +22,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/evaluation/rank"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
 
@@ -89,17 +90,28 @@ type Incumbent struct {
 // NewIncumbent parses name into an incumbent. The first slice keeps no
 // stored facts digest on MediaFile (EVL-061), so the facts are recomputed
 // from the imported release title or the file name.
-func NewIncumbent(kind IncumbentKind, id, name string, addedAt time.Time, item facts.Item) Incumbent {
+func NewIncumbent(mediaKind string, kind IncumbentKind, id, name string, addedAt time.Time, item facts.Item) Incumbent {
 	incumbent := Incumbent{Kind: kind, ID: id, Name: name, AddedAt: addedAt,
 		Quality: QualityModel{Quality: quality.Unknown, Revision: Revision{Version: 1}}}
-	parsed, err := movie.Parse(name)
-	if err != nil {
-		incumbent.Facts = cond.Facts{Title: name}
-		return incumbent
+	incumbent.Facts.Title = name
+	var attrs movie.Attributes
+	if mediaKind == "tv" {
+		parsed, err := releaseparser.ParseTVRelease(name)
+		if err != nil {
+			return incumbent
+		}
+		incumbent.Facts = facts.FromTV(name, parsed, cond.Facts{}, item)
+		attrs = parsed.Attributes
+	} else {
+		parsed, err := movie.Parse(name)
+		if err != nil {
+			return incumbent
+		}
+		incumbent.Facts = facts.FromMovie(name, parsed, cond.Facts{}, item)
+		attrs = parsed.Attributes
 	}
-	incumbent.Facts = facts.FromMovie(name, parsed, cond.Facts{}, item)
-	incumbent.Quality = qualityModel(parsed.Attributes)
-	incumbent.Group = parsed.Attributes.Group
+	incumbent.Quality = qualityModel(attrs)
+	incumbent.Group = attrs.Group
 	return incumbent
 }
 
@@ -263,17 +275,18 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	d := Decision{ReleaseID: release.ID, Quality: QualityModel{Quality: quality.Unknown}}
 
 	var parsed movie.Release
+	var parsedTV releaseparser.TVRelease
 	var season covered
 	runtime := target.RuntimeMinutes
 	switch {
 	case target.Episode != nil && target.Season != nil:
 		r.add(StageMatch, r.matchCode(), Fail, map[string]any{"reason": "ambiguous_target"})
 	case target.Season != nil:
-		parsed, season = r.matchSeason(release.Title, *target.Season)
+		parsedTV, season = r.matchSeason(release.Title, *target.Season)
 		d.Season, d.Episodes, d.FullSeason = target.Season.Season, season.numbers(), season.full
 		runtime *= len(season.episodes)
 	case target.Episode != nil:
-		parsed = r.matchEpisode(release.Title, *target.Episode)
+		parsedTV = r.matchEpisode(release.Title, *target.Episode)
 		d.Season, d.Episodes = target.Episode.Season, []int{target.Episode.Episode}
 	default:
 		parsed = r.matchMovie(release.Title, target)
@@ -285,7 +298,6 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	}
 
 	d.Matched = true
-	attrs := parsed.Attributes
 
 	// Stage 3: facts and item gates.
 	base := cond.Facts{Protocol: cond.Is(release.Protocol), IndexerID: cond.Is(release.IndexerID), IndexerFlags: release.IndexerFlags}
@@ -305,21 +317,27 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 		base.Age = cond.Is(opt.Now.Sub(release.PublishedAt))
 	}
 	announceFacts(&base, release)
-	f := facts.FromMovie(release.Title, parsed, base, target.Item)
-	if episode := target.Episode; episode != nil {
+	var f cond.Facts
+	var attrs movie.Attributes
+	switch {
+	case target.Episode != nil:
+		f = facts.FromTV(release.Title, parsedTV, base, target.Item)
+		attrs = parsedTV.Attributes
 		f.ReleaseType = cond.Is("single_episode")
-		f.Season = cond.Is(episode.Season)
-		f.Episode = cond.Is(episode.Episode)
-		f.Editions = cond.Known[[]string]{}
-	}
-	if target.Season != nil {
+		f.Season = cond.Is(target.Episode.Season)
+		f.Episode = cond.Is(target.Episode.Episode)
+	case target.Season != nil:
+		f = facts.FromTV(release.Title, parsedTV, base, target.Item)
+		attrs = parsedTV.Attributes
 		f.ReleaseType = cond.Is("multi_episode")
 		if season.full {
 			f.ReleaseType = cond.Is("season_pack")
 		}
 		f.Season = cond.Is(target.Season.Season)
 		f.Episode = cond.Known[int]{}
-		f.Editions = cond.Known[[]string]{}
+	default:
+		f = facts.FromMovie(release.Title, parsed, base, target.Item)
+		attrs = parsed.Attributes
 	}
 	d.Quality, d.Group = qualityModel(attrs), attrs.Group
 
@@ -578,6 +596,13 @@ func announceFacts(base *cond.Facts, release Release) {
 func timedParse(title string) (movie.Release, error) {
 	started := time.Now()
 	parsed, err := movie.Parse(title)
+	series.EvaluationStage(series.StageParse, time.Since(started))
+	return parsed, err
+}
+
+func timedTVParse(title string) (releaseparser.TVRelease, error) {
+	started := time.Now()
+	parsed, err := releaseparser.ParseTVRelease(title)
 	series.EvaluationStage(series.StageParse, time.Since(started))
 	return parsed, err
 }

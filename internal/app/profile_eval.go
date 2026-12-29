@@ -186,7 +186,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie
 			// InFlight: a pending target of a non-terminal Download;
 			// import_blocked counts (EVL-061).
 			target.Incumbents = append(target.Incumbents,
-				evaluate.NewIncumbent(evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
+				evaluate.NewIncumbent("movie", evaluate.InFlight, d.ID, d.ReleaseTitle, time.Time{}, facts.Item{}))
 		}
 	}
 	files, err := store.MovieFilesOf(ctx, client, movie.ID)
@@ -198,7 +198,7 @@ func movieEvalTarget(ctx context.Context, client *ent.Client, movie *store.Movie
 		if !ok {
 			name = strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path))
 		}
-		incumbent := evaluate.NewIncumbent(evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
+		incumbent := evaluate.NewIncumbent("movie", evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
 		if f.Quality != "" {
 			// A rescan re-derived the quality of the changed file (IMP-079).
 			incumbent.Quality.Quality = f.Quality

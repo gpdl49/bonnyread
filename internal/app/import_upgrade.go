@@ -15,6 +15,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
+	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
@@ -194,16 +195,39 @@ func slotFiles(ctx context.Context, catalog *ent.Client, itemSlotID int64) ([]*e
 		catalogfile.HasLinksWith(catalogfilelink.ItemSlotIDEQ(itemSlotID))).Order(ent.Asc(catalogfile.FieldID)).All(ctx)
 }
 
-// fileHolder is a library file as an evaluation holder: its stored quality,
-// or the quality parsed from its name, and its cached probe facts.
-func fileHolder(ctx context.Context, client *ent.Client, f *ent.CatalogFile) evaluate.Incumbent {
+// fileHolder reads a present file's name and available probe facts.
+func fileHolder(ctx context.Context, client *ent.Client, f *ent.CatalogFile, mediaKind string) evaluate.Incumbent {
 	name := strings.TrimSuffix(path.Base(filepath.ToSlash(f.Path)), path.Ext(f.Path))
-	holder := evaluate.NewIncumbent(evaluate.File, strconv.FormatInt(f.ID, 10), name, time.Time{}, facts.Item{})
-	if f.Quality != "" {
+	return fileHolderFromName(ctx, client, f, mediaKind, name, time.Time{})
+}
+
+func fileHolderFromName(ctx context.Context, client *ent.Client, f *ent.CatalogFile, mediaKind, name string, addedAt time.Time) evaluate.Incumbent {
+	holder := evaluate.NewIncumbent(mediaKind, evaluate.File, strconv.FormatInt(f.ID, 10), name, addedAt, facts.Item{})
+	// Older TV scans could persist a movie-derived quality. Prefer the
+	// Sonarr result when the name supplies enough evidence, while retaining
+	// a stored quality for files whose names carry no quality information.
+	if f.Quality != "" && (mediaKind != "tv" || holder.Quality.Quality == quality.Unknown) {
 		holder.Quality.Quality = f.Quality
 		holder.Facts.Quality = cond.Is(f.Quality)
 	}
-	withProbe(ctx, client, f, &holder)
+	info := withProbe(ctx, client, f, &holder)
+	if mediaKind == "tv" && info != nil && info.Resolution() > 0 {
+		// The source and modifier come from the shared TV parse; an actual
+		// media probe supplies the file's resolution (IMP-028).
+		resolution := info.Resolution()
+		holder.Facts.Resolution = cond.Is(strconv.Itoa(resolution) + "p")
+		source := holder.Facts.Source.Value
+		switch source {
+		case "television":
+			source = "hdtv"
+		case "web_dl":
+			source = "webdl"
+		}
+		if observed := quality.Derive(source, resolution, holder.Facts.QualityModifier.Value); observed != quality.Unknown {
+			holder.Quality.Quality = observed
+			holder.Facts.Quality = cond.Is(observed)
+		}
+	}
 	return holder
 }
 
@@ -227,7 +251,8 @@ func upgradeRejection(ctx context.Context, client *ent.Client, itemSlotID int64,
 	if err != nil {
 		return "", err
 	}
-	compiled, err := compileProfileForDomain(ctx, client, profile, string(ts.Edges.Title.MediaKind))
+	mediaKind := string(ts.Edges.Title.MediaKind)
+	compiled, err := compileProfileForDomain(ctx, client, profile, mediaKind)
 	if err != nil || compiled == nil {
 		return importpipeline.AlreadyImported, err
 	}
@@ -236,9 +261,9 @@ func upgradeRejection(ctx context.Context, client *ent.Client, itemSlotID int64,
 		return importpipeline.FileQuality{Quality: holder.Quality.Quality, QualityRank: compiled.QualityIndex(holder.Quality.Quality),
 			RevisionVersion: holder.Quality.Revision.Version, RevisionReal: holder.Quality.Revision.Real, Score: score}
 	}
-	candidate := quality(evaluate.NewIncumbent(evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
+	candidate := quality(evaluate.NewIncumbent(mediaKind, evaluate.InFlight, "", releaseTitle, time.Time{}, facts.Item{}))
 	for _, f := range files {
-		if r, rejected := importpipeline.UpgradeRejection(quality(fileHolder(ctx, client, f)), candidate); rejected {
+		if r, rejected := importpipeline.UpgradeRejection(quality(fileHolder(ctx, client, f, mediaKind)), candidate); rejected {
 			return r.Code, nil
 		}
 	}

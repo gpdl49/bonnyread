@@ -23,6 +23,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/libraryscan"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/placement"
+	"github.com/gpdl49/bonnyread/internal/releaseparser"
 	releasemovie "github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
@@ -1143,7 +1144,7 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 				info = &probed
 			}
 		}
-		qualities[update.ID] = fileQuality(name, info)
+		qualities[update.ID] = fileQuality(root.MediaKind, name, info)
 	}
 	return qualities
 }
@@ -1151,9 +1152,16 @@ func (app *App) examineChanged(ctx context.Context, root *ent.RootFolder, result
 // fileQuality derives a quality id from a release or file name and an
 // optional probe: names decide the source and modifier, the probe the
 // resolution (IMP-028). It returns "" when neither tells anything.
-func fileQuality(name string, info *libraryscan.MediaInfo) string {
-	parsed, err := releasemovie.Parse(name)
-	attrs := parsed.Attributes
+func fileQuality(kind rootfolder.MediaKind, name string, info *libraryscan.MediaInfo) string {
+	var attrs releasemovie.Attributes
+	var err error
+	if kind == rootfolder.MediaKindTv {
+		parsed, parseErr := releaseparser.ParseTVRelease(name)
+		attrs, err = parsed.Attributes, parseErr
+	} else {
+		parsed, parseErr := releasemovie.Parse(name)
+		attrs, err = parsed.Attributes, parseErr
+	}
 	resolution := attrs.Resolution
 	if info != nil {
 		if probed := info.Resolution(); probed > 0 {

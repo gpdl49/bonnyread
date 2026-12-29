@@ -31,3 +31,11 @@ The comparison found two Bonnyread faults. Movie group detection missed groups a
 The pinned Profilarr route evaluated all 57 releases with an empty `movieTitles` array. The checked list's `missingMovieTitle` object records those release IDs. A value of `true` means Bonnyread also did not parse the movie title. Bonnyread read one, ID 285. The lane checks both parsers' title status for all 57, and fails on any addition or removal. It compares the reported condition facts for these cases in the same pass as all other releases.
 
 The driver fails on missing parse results, failing parser requests, invalid regexes, timeouts and missing release or format results. It checks exceptions from the original matching handlers because a false result from those handlers can also mean a timeout or invalid pattern.
+
+## TV runtime parity
+
+The TV comparison exercises the production incumbent parser for all 443 series samples. It checks the facts against the format tester, supplies the sample's declared languages and empty flags, and uses the production facts for the Profilarr comparison. Episode and season candidates use the same Sonarr attributes as the incumbent parser. Synthetic tests exercise both candidate entry points, files and in-flight grabs, including a daily title and a standard-numbered release with a leading anime subgroup.
+
+Compared with the previous full-name movie parse for TV incumbents, 16 of the 443 names changed quality and five changed group, for 21 distinct names. Among the 406 samples that could be placed by the old strict candidate matcher using their parsed identity, 15 changed quality and four changed group relative to the old movie parse from the coordinate onward. The other 37 still participate in the incumbent and format comparison.
+
+On those 406 names, Sonarr gave identical quality from the full name and from the coordinate onward. The full-name rule nevertheless matters when a series-name token also names a resolution. The synthetic “first Sonarr resolution” case verifies that Sonarr reads the first resolution token. The “source word in series name” case verifies that a later WEB-DL source token wins. The ported Sonarr and Radarr corpus results are unchanged.

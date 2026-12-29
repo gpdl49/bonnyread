@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -23,6 +24,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/evaluation/cond"
 	"github.com/gpdl49/bonnyread/internal/evaluation/customformat"
+	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
 	"github.com/gpdl49/bonnyread/internal/evaluation/facts"
 	"github.com/gpdl49/bonnyread/internal/releaseparser/movie"
 )
@@ -394,7 +396,7 @@ func TestDictionarry(t *testing.T) {
 	}
 
 	var matrix [2][2]int
-	var incompleteMovies, parsedByBonnyread, noLanguages int
+	var incompleteMovies, parsedByBonnyread, noLanguages, seriesReleases int
 	causes := map[string]int{}
 	for i, release := range data.releases {
 		row := oracle[i]
@@ -402,6 +404,9 @@ func TestDictionarry(t *testing.T) {
 			t.Fatalf("oracle result missing for release %d", release.ID)
 		}
 		f, kind, hasMovieTitle := releaseFacts(t, release, row.OriginalLanguage)
+		if kind == "tv" {
+			seriesReleases++
+		}
 		bonnyreadMissing, recorded := listed.MissingMovieTitle[release.ID]
 		if recorded != row.MissingMovieTitle || (recorded && bonnyreadMissing == hasMovieTitle) {
 			t.Errorf("movie-title parse list changed for release %d", release.ID)
@@ -468,6 +473,10 @@ func TestDictionarry(t *testing.T) {
 	for _, cause := range slices.Sorted(maps.Keys(causes)) {
 		t.Logf("%s: %d", cause, causes[cause])
 	}
+	if seriesReleases != 443 {
+		t.Fatalf("expected 443 series releases at the pin, got %d", seriesReleases)
+	}
+	t.Logf("TV runtime and format tester agree on facts for %d releases", seriesReleases)
 	t.Logf("Profilarr missing movie title: %d, Bonnyread parsed %d of them; no declared languages: %d",
 		incompleteMovies, parsedByBonnyread, noLanguages)
 
@@ -505,6 +514,20 @@ func releaseFacts(t *testing.T, release pcdRelease, original string) (cond.Facts
 	} else {
 		kind = "tv"
 		f, err = facts.TV(release.Title, base, item)
+		// Exercise the real incumbent entry point on every sample, including
+		// titles whose numbering a search target would reject. Use its
+		// attributes for the oracle comparison after supplying the declared
+		// language and flag facts of this release.
+		incumbent := evaluate.NewIncumbent("tv", evaluate.InFlight, strconv.Itoa(release.ID), release.Title, time.Time{}, item)
+		current := incumbent.Facts
+		current.IndexerFlags = base.IndexerFlags
+		if len(languages) > 0 {
+			current.Languages = base.Languages
+		}
+		if !reflect.DeepEqual(current, f) || incumbent.Quality.Quality != f.Quality.Value || incumbent.Group != f.ReleaseGroup.Value {
+			t.Fatalf("TV runtime and format tester disagree for release %d", release.ID)
+		}
+		f = current
 	}
 	if err != nil {
 		t.Fatalf("Bonnyread parser failed on release %d", release.ID)
