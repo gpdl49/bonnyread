@@ -10,10 +10,10 @@ import (
 	dto "github.com/prometheus/client_model/go"
 	"github.com/riverqueue/river"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/backup"
 	"github.com/gpdl49/bonnyread/internal/health"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"

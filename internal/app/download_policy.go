@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	dlclient "github.com/gpdl49/bonnyread/internal/downloads/client"
 	"github.com/gpdl49/bonnyread/internal/downloads/metainfo"
 	"github.com/gpdl49/bonnyread/internal/downloads/policy"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/importpipeline"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"

@@ -14,10 +14,10 @@ import (
 
 	"github.com/riverqueue/river"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/downloads/extract"
 	"github.com/gpdl49/bonnyread/internal/downloads/processing"
 	"github.com/gpdl49/bonnyread/internal/fileclass"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/metrics/series"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"

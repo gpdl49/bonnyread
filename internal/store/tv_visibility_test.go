@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/placement"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/rootfolder"
@@ -45,7 +45,7 @@ var liveTVOpenAPIRoutes = map[string][]string{
 	"/api/v1/tv/library-import":                 {"POST"},
 	"/api/v1/tv-delay-slots":                    {"GET"},
 	"/api/v1/tv-delay-slots/{slotDefinitionId}": {"PUT"},
-	// Requester TV discovery (MET-100, IAM-062), served by internal/requestapi.
+	// Requester TV discovery (MET-100, IAM-062), served by internal/api/requestadapter.
 	"/api/v1/discover/tv":                             {"GET"},
 	"/api/v1/discover/tv/search":                      {"GET"},
 	"/api/v1/discover/tv/{tmdbId}/request-target":     {"GET"},
@@ -121,7 +121,7 @@ var tvEnumValueLocations = map[string]bool{
 	// Rename plans list TV episode files beside movie files (IMP-068).
 	"#/components/schemas/RenamePlanEntry/properties/kind/enum": true,
 	// TV requests, their quotas and notifications, and issues on TV Titles
-	// (DOM-065 to DOM-070, DOM-112), served by internal/requestapi.
+	// (DOM-065 to DOM-070, DOM-112), served by internal/api/requestadapter.
 	"#/components/parameters/QuotaPolicyKind/schema/enum":                    true,
 	"#/components/schemas/RequestQuotas/propertyNames/enum":                  true,
 	"#/components/schemas/UserRequest/properties/mediaKind/enum":             true,

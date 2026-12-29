@@ -7,8 +7,8 @@ import (
 
 	"github.com/gpdl49/bonnyread/internal/acquisition"
 	"github.com/gpdl49/bonnyread/internal/acquisition/irc"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 	"github.com/gpdl49/bonnyread/internal/evaluation/evaluate"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/pcd/pcdtest"
 	"github.com/gpdl49/bonnyread/internal/store/ent/pcdpull"
 	"github.com/gpdl49/bonnyread/internal/store/ent/qualityprofile"

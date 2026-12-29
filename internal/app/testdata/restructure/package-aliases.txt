@@ -54,8 +54,6 @@ internal/fileclass internal/domain/importing/fileclass
 internal/fixture internal/platform/fixture
 internal/health internal/platform/health
 internal/housekeeping internal/platform/housekeeping
-internal/httpapi internal/api
-internal/httpapi/gen internal/api/gen
 internal/httpx internal/platform/httpx
 internal/httpx/settings internal/platform/httpx/settings
 internal/identity/breached internal/domain/identity/breached
@@ -113,7 +111,6 @@ internal/releaseparser/eval internal/domain/releaseparser/eval
 internal/releaseparser/movie internal/domain/releaseparser/arr/movie
 internal/releaseparser/tv internal/domain/releaseparser/arr/tv
 internal/request internal/domain/request
-internal/requestapi internal/api/requestadapter
 internal/schedule internal/platform/schedule
 internal/service internal/platform/service
 internal/settingspreview internal/domain/settingspreview

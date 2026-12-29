@@ -25,11 +25,11 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/health"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/requestapi"
 	"github.com/gpdl49/bonnyread/internal/storage"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent/entity"
@@ -445,7 +445,7 @@ func (s *requestServer) exec(query string, args ...any) {
 	s.must(err)
 }
 
-// The server serves the request operations through internal/requestapi.
+// The server serves the request operations through internal/api/requestadapter.
 func TestServerContainsTheRequestAPI(t *testing.T) {
 	const module = "github.com/gpdl49/bonnyread/"
 	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", module+"cmd/bonnyread").Output()
@@ -453,7 +453,7 @@ func TestServerContainsTheRequestAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	deps := strings.Fields(string(out))
-	for _, pkg := range []string{"internal/httpapi", "internal/requestapi"} {
+	for _, pkg := range []string{"internal/api", "internal/api/requestadapter"} {
 		if !slices.Contains(deps, module+pkg) {
 			t.Errorf("cmd/bonnyread does not import %s", pkg)
 		}

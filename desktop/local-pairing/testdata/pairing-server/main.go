@@ -17,10 +17,10 @@ import (
 	"strconv"
 	"time"
 
+	httpapi "github.com/gpdl49/bonnyread/internal/api"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/localpeer"
-	"github.com/gpdl49/bonnyread/internal/requestapi"
 )
 
 func main() {

@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
 )
 
 // TestProfileRegexTestHTTP exercises POST /api/v1/profiles/test/regex

@@ -3,8 +3,8 @@ package app
 import (
 	"context"
 
-	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
-	"github.com/gpdl49/bonnyread/internal/requestapi"
+	"github.com/gpdl49/bonnyread/internal/api/gen"
+	requestapi "github.com/gpdl49/bonnyread/internal/api/requestadapter"
 )
 
 // RequestAPI adapts the application's request results for HTTP.

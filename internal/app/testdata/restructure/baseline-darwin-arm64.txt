@@ -15,24 +15,6 @@
   TestStateDirectoryFromDataDir
   TestWaitForSchemaSQLite
 [cmd/fixture]
-[internal/acquisition]
-  TestIndexerClassifiesErrorsWithoutCredentials
-  TestIndexerProtocols
-  TestReleaseLinkGroupsResolveAtGrabTimeOnly
-  TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB
-  TestTVEpisodeQueries
-[internal/acquisition/cardigann]
-  TestCompileErrors
-  TestConditionalErrors
-  TestConditionalLimits
-  TestDownloadURI
-  TestExpressionNestingLimit
-  TestLimits
-  TestRangeLimits
-  TestRenderFixtures
-  TestReplacement
-  TestReplacementErrors
-  TestUnmatchedConditionParenthesis
 [internal/acquisition/cardigann/cmd/cardigannrecord]
 [internal/acquisition/cardigann/cmd/v11inventory]
 [internal/acquisition/cardigann/definitions]
@@ -204,6 +186,20 @@
   TestResolveRefAndPathTree
   TestSourceValidate
   TestValidate
+[internal/acquisition/cardigann]
+  TestCompileErrors
+  TestConditionalErrors
+  TestConditionalLimits
+  TestDownloadURI
+  TestExpressionNestingLimit
+  TestLimits
+  TestRangeLimits
+  TestRenderFixtures
+  TestReplacement
+  TestReplacementErrors
+  TestUnmatchedConditionParenthesis
+[internal/acquisition/irc/cmd/aliasids]
+[internal/acquisition/irc/ircfake]
 [internal/acquisition/irc]
   TestBaselineDefinitionsValidate
   TestBaselineSamplesBecomeReleases
@@ -221,13 +217,6 @@
   TestSupervisorDeliversAnnouncesUnderLease
   TestTrackerAliasExtractors
   TestTrackerAliasFile
-[internal/acquisition/irc/cmd/aliasids]
-[internal/acquisition/irc/ircfake]
-[internal/acquisition/native]
-  TestAllowedHost
-  TestParseCriteria
-  TestResolutionCategory
-  TestRetryAfter
 [internal/acquisition/native/animebytes]
   TestAuthFailures
   TestFetchRejectsOtherHostsAndLoginPages
@@ -270,6 +259,11 @@
   TestQueryMapsMovies
   TestQueryOnlyReadsFirstPageAndSkipsTV
   TestRateLimit
+[internal/acquisition/native]
+  TestAllowedHost
+  TestParseCriteria
+  TestResolutionCategory
+  TestRetryAfter
 [internal/acquisition/rssfeed]
   TestAtomFeed
   TestErrorsAndRedaction
@@ -279,6 +273,82 @@
   TestTorrentFeedHeuristics
   TestUsenetFeed
   TestValidate
+[internal/acquisition]
+  TestIndexerClassifiesErrorsWithoutCredentials
+  TestIndexerProtocols
+  TestReleaseLinkGroupsResolveAtGrabTimeOnly
+  TestTVEpisodePlansQueriesMatchesAndFetchesSyntheticNZB
+  TestTVEpisodeQueries
+[internal/api/gen]
+  TestDiscoveryOperations
+  TestRequestDenialAndPageSchemas
+  TestRequestOperations
+  TestRequestWireValidation
+  TestTVAcquisitionBindingRejectsInvalidSearchID
+  TestTVAcquisitionContract
+[internal/api/requestadapter]
+[internal/api]
+  TestAddTVSeriesManualSelectionProblem
+  TestAdoptionAndPreviewRoutes
+  TestAllowsAndCap
+  TestAuthenticationAndOrigin
+  TestAuthorizeAppliesCredentialCapAndOwnership
+  TestAuthorizeDeniesVisibleTargetsAndHidesOthers
+  TestAuthorizeDiscover
+  TestAuthorizeScopeResolution
+  TestBackupExportJSONKeepsSharedBodyLimit
+  TestCanWithin
+  TestClientIPHonoursForwardedForOnlyFromTrustedProxies
+  TestContractCarriesTheRequestOperations
+  TestEventStream
+  TestEventStreamDeliversEphemeralChangesWithoutIDs
+  TestEventStreamDeliversHealthEvents
+  TestEventStreamDeliversNamingEvents
+  TestEventStreamDeliversPluginChanged
+  TestEventStreamRejectsMalformedCursor
+  TestEventStreamScopesPrincipalChanged
+  TestEventStreamUsesOpaqueCursorsAndWakes
+  TestFirstLiveAuthenticationContract
+  TestForwardAuthAmbiguousCredentials
+  TestForwardAuthHonouredOnlyFromTrustedProxies
+  TestForwardAuthStillRejectsQueryCredentialsAndCrossOrigin
+  TestGeneratedOperations
+  TestImportAuthorisationPrecedesReadingUpload
+  TestKeyedRequestHash
+  TestListHealth
+  TestLoginAndThrottle
+  TestLogout
+  TestLogoutClosesSessionStreams
+  TestLogoutCookieScopeAndFailure
+  TestMediaServerSignInHasNoUnauthenticatedMode
+  TestMediaServerSignInRejectsQueryCredentials
+  TestMediaServerSignInRequiresSameOrigin
+  TestMediaServerSignInUnavailableWithoutBackend
+  TestMetricsAndHealthRequirePermission
+  TestMetricsUseRouteTemplatesAndHideSecrets
+  TestNamingHandlerBindingAndAuthentication
+  TestNamingOutboxReplay
+  TestNamingProblemExtensions
+  TestNamingStubsAnswerNotImplemented
+  TestNewEntryPointsRejectQueryCredentials
+  TestNewEntryPointsRequireSameOrigin
+  TestOIDCCallbackCookies
+  TestOIDCEntryPointsRejectQueryCredentials
+  TestOIDCProvidersHaveNoUnauthenticatedMode
+  TestOIDCUnavailableWithoutBackend
+  TestPairingSecretsHaveNoUnauthenticatedMode
+  TestPreviewRejectsUnconfiguredSourceNamesAndQueryCredentials
+  TestProbeRequestCreate
+  TestQueryCredentialsRejectedAcrossHTTPEntryPoints
+  TestRequestProblemCodes
+  TestRequestValidation
+  TestScopeFilterLibraryGroups
+  TestServerTrace
+  TestSetupFlowCookies
+  TestSetupUnavailableWithoutBackend
+  TestTVImportRetryContract
+  TestTVMonitoringContractDispatch
+  TestTVMonitoringContractValidation
 [internal/app]
   TestAPIKeyPermissionsAreASubsetOfTheCreator
   TestAPIKeysAreHashedShownOnceScopedAndRevocable
@@ -823,6 +893,7 @@
   TestTorrentAdapterAdd
   TestTorrentAdapterListsMarkersFromSavePath
   TestTorrentStateTable
+[internal/downloads/deluge/delugetest]
 [internal/downloads/deluge]
   TestAddFailures
   TestAddListAndDuplicate
@@ -845,7 +916,6 @@
   TestResumeGuard
   TestSkipFiles
   TestTrackerStatus
-[internal/downloads/deluge/delugetest]
 [internal/downloads/extract]
   TestFindSkipsMediaContainers
   TestNeededFollowsModeAndClientUnpacking
@@ -920,12 +990,13 @@
   TestMatchPicksTheHighestPriorityEnabledRuleInScope
   TestPopulateCopiesWithoutSharingTheSource
   TestValidate
+[internal/downloads/qbittorrent/qbtest]
 [internal/downloads/qbittorrent]
   TestAuthenticationFailureDoesNotEchoCredentials
   TestCapabilityOperations
   TestSeedingFieldsAndDataRemoval
   TestWebAPI
-[internal/downloads/qbittorrent/qbtest]
+[internal/downloads/rtorrent/rtorrenttest]
 [internal/downloads/rtorrent]
   TestCanceled
   TestComplete
@@ -943,7 +1014,6 @@
   TestObservations
   TestPausedLoad
   TestStopStartAndRates
-[internal/downloads/rtorrent/rtorrenttest]
 [internal/downloads/seeding]
   TestAdvanceClock
   TestCaptureUsesIndexerValuesThenDefaults
@@ -954,6 +1024,7 @@
 [internal/downloads/tracker]
   TestClassifyRecordedMessages
   TestSummarise
+[internal/downloads/transmission/transmissiontest]
 [internal/downloads/transmission]
   TestConcurrentSessionChallenges
   TestConfigValidation
@@ -964,7 +1035,6 @@
   TestRejectsUnscopedWrites
   TestSessionChallengeAndRotation
   TestVersionCompatibility
-[internal/downloads/transmission/transmissiontest]
 [internal/evaluation/cftest]
   TestRun
   TestTVFacts
@@ -1087,75 +1157,10 @@
   TestResolvedHealthHousekeeper
   TestScratchCleanupRemovesOnlyStaleImportScratch
   TestTMDbTermsSweep
-[internal/httpapi]
-  TestAddTVSeriesManualSelectionProblem
-  TestAdoptionAndPreviewRoutes
-  TestAllowsAndCap
-  TestAuthenticationAndOrigin
-  TestAuthorizeAppliesCredentialCapAndOwnership
-  TestAuthorizeDeniesVisibleTargetsAndHidesOthers
-  TestAuthorizeDiscover
-  TestAuthorizeScopeResolution
-  TestBackupExportJSONKeepsSharedBodyLimit
-  TestCanWithin
-  TestClientIPHonoursForwardedForOnlyFromTrustedProxies
-  TestContractCarriesTheRequestOperations
-  TestEventStream
-  TestEventStreamDeliversEphemeralChangesWithoutIDs
-  TestEventStreamDeliversHealthEvents
-  TestEventStreamDeliversNamingEvents
-  TestEventStreamDeliversPluginChanged
-  TestEventStreamRejectsMalformedCursor
-  TestEventStreamScopesPrincipalChanged
-  TestEventStreamUsesOpaqueCursorsAndWakes
-  TestFirstLiveAuthenticationContract
-  TestForwardAuthAmbiguousCredentials
-  TestForwardAuthHonouredOnlyFromTrustedProxies
-  TestForwardAuthStillRejectsQueryCredentialsAndCrossOrigin
-  TestGeneratedOperations
-  TestImportAuthorisationPrecedesReadingUpload
-  TestKeyedRequestHash
-  TestListHealth
-  TestLoginAndThrottle
-  TestLogout
-  TestLogoutClosesSessionStreams
-  TestLogoutCookieScopeAndFailure
-  TestMediaServerSignInHasNoUnauthenticatedMode
-  TestMediaServerSignInRejectsQueryCredentials
-  TestMediaServerSignInRequiresSameOrigin
-  TestMediaServerSignInUnavailableWithoutBackend
-  TestMetricsAndHealthRequirePermission
-  TestMetricsUseRouteTemplatesAndHideSecrets
-  TestNamingHandlerBindingAndAuthentication
-  TestNamingOutboxReplay
-  TestNamingProblemExtensions
-  TestNamingStubsAnswerNotImplemented
-  TestNewEntryPointsRejectQueryCredentials
-  TestNewEntryPointsRequireSameOrigin
-  TestOIDCCallbackCookies
-  TestOIDCEntryPointsRejectQueryCredentials
-  TestOIDCProvidersHaveNoUnauthenticatedMode
-  TestOIDCUnavailableWithoutBackend
-  TestPairingSecretsHaveNoUnauthenticatedMode
-  TestPreviewRejectsUnconfiguredSourceNamesAndQueryCredentials
-  TestProbeRequestCreate
-  TestQueryCredentialsRejectedAcrossHTTPEntryPoints
-  TestRequestProblemCodes
-  TestRequestValidation
-  TestScopeFilterLibraryGroups
-  TestServerTrace
-  TestSetupFlowCookies
-  TestSetupUnavailableWithoutBackend
-  TestTVImportRetryContract
-  TestTVMonitoringContractDispatch
-  TestTVMonitoringContractValidation
-[internal/httpapi/gen]
-  TestDiscoveryOperations
-  TestRequestDenialAndPageSchemas
-  TestRequestOperations
-  TestRequestWireValidation
-  TestTVAcquisitionBindingRejectsInvalidSearchID
-  TestTVAcquisitionContract
+[internal/httpx/settings]
+  TestClearanceClaimSerializesHostAndRespectsSolverCapacity
+  TestIndexerSolverReplayAndPersistedReuse
+  TestPostgresClearanceClaimAcrossNodes
 [internal/httpx]
   TestHTTPConnectProxy
   TestIsChallengeKeepsBody
@@ -1167,22 +1172,19 @@
   TestSafeDiagnosticsAndOutboundMetrics
   TestTLSVerificationAndPin
   TestUntrustedLoopbackAndRequestTimeout
-[internal/httpx/settings]
-  TestClearanceClaimSerializesHostAndRespectsSolverCapacity
-  TestIndexerSolverReplayAndPersistedReuse
-  TestPostgresClearanceClaimAcrossNodes
+[internal/identity/breached/gen]
 [internal/identity/breached]
   TestBundledHitAndMiss
   TestBundledTableIsPinnedAndSorted
   TestHIBPFailures
   TestHIBPHitMissAndPrefixOnly
-[internal/identity/breached/gen]
+[internal/identity/mediaserver/mediaservertest]
 [internal/identity/mediaserver]
   TestAuthenticateByName
   TestNoRedirectsAndTLSVerification
   TestValidateURL
   TestVerifyPlexAccess
-[internal/identity/mediaserver/mediaservertest]
+[internal/identity/oidc/oidctest]
 [internal/identity/oidc]
   TestClaimPaths
   TestCodeFlowWithPKCE
@@ -1190,7 +1192,6 @@
   TestIDTokenValidation
   TestIssuerMustBeHTTPS
   TestJWKSRefresh
-[internal/identity/oidc/oidctest]
 [internal/importpipeline]
   TestDecideFollowsDLD086
   TestDefaultClassesFollowDLD084
@@ -1273,9 +1274,6 @@
   TestKernelPeerAndSocketPermissions
   TestListenRefusesUnsafeEndpointDirectories
   TestPeerIdentificationFailsClosed
-[internal/metadata]
-  TestCachedDiscovererLifetimes
-  TestCachedDiscovererSharesConcurrentMisses
 [internal/metadata/cooldown]
   TestGateHonoursLane
   TestGateSharesCooldown
@@ -1364,11 +1362,16 @@
   TestEpisodeMappingsErrors
   TestEpisodeMappingsRejectsInvalidID
   TestNewRejectsInvalidOrigins
+[internal/metadata]
+  TestCachedDiscovererLifetimes
+  TestCachedDiscovererSharesConcurrentMisses
 [internal/metadatawriter]
   TestGoldenContent
   TestNoDescriptionsRatingsOrImages
   TestNoFolderSidecarWithoutOwnFolder
   TestWrite
+[internal/metrics/series/seriestest]
+[internal/metrics/series]
 [internal/metrics]
   TestCardigannTimeoutMetric
   TestClusterAreaGauges
@@ -1383,8 +1386,6 @@
   TestProfileSnapshotGauges
   TestRedactor
   TestRegexMetricsExposition
-[internal/metrics/series]
-[internal/metrics/series/seriestest]
 [internal/naming]
   FuzzRender
   TestBuiltInMovieImportRefusesUnsafePaths
@@ -1423,6 +1424,7 @@
   TestParseRoles
   TestPlatformCapabilityRouting
   TestPlatformNodeRegistry
+[internal/notify/contract]
 [internal/notify]
   TestDefaultTemplatesRenderForEveryEventType
   TestEmailAuthenticationFailureNeverEchoesCredentials
@@ -1452,7 +1454,6 @@
   TestTemplateValidationErrors
   TestTruncate
   TestValidateMessage
-[internal/notify/contract]
 [internal/nzbfast]
   TestAddLostReplyThenObserve
   TestIncompleteQueueDoesNotAuthorizeObservation
@@ -1462,6 +1463,10 @@
   TestRemoveDeletesOnlyTheMarkersItems
   TestUnsupportedCategoryRejectedLocally
   TestVerifyForCategory
+[internal/pcd/bundled]
+  TestRead
+  TestReleaseTreeCarriesNoSnapshot
+[internal/pcd/pcdtest]
 [internal/pcd]
   TestAddExtensionDependency
   TestCheckRemoteURL
@@ -1493,10 +1498,6 @@
   TestPushTipLookupFailureIsUnknown
   TestReplayRequiresNoNetworkAndReleases
   TestResolveTag
-[internal/pcd/bundled]
-  TestRead
-  TestReleaseTreeCarriesNoSnapshot
-[internal/pcd/pcdtest]
 [internal/placement]
   TestAttemptStageOwnership
   TestCloseNilOrZeroRoots
@@ -1519,17 +1520,6 @@
   TestRegistrarBindsFrozenDefinitions
   TestRegistrarRejectsInvalidRegistration
   TestRegistrarRejectsLateRegistration
-[internal/plugins]
-  TestArchiveFormats
-  TestArchiveLyingSize
-  TestArchiveRefusals
-  TestGuestContextPassesOnlyCallKeys
-  TestHost
-  TestHostFunctionGrants
-  TestHostFunctions
-  TestImportValidation
-  TestPluginCallMetricsAndSpans
-  TestPluginHTTPClientSSRF
 [internal/plugins/approval]
   TestApprovalEvidence
   TestApprovalExpansions
@@ -1570,6 +1560,17 @@
   TestDecide
   TestMinisignVector
   TestParsePolicy
+[internal/plugins]
+  TestArchiveFormats
+  TestArchiveLyingSize
+  TestArchiveRefusals
+  TestGuestContextPassesOnlyCallKeys
+  TestHost
+  TestHostFunctionGrants
+  TestHostFunctions
+  TestImportValidation
+  TestPluginCallMetricsAndSpans
+  TestPluginHTTPClientSSRF
 [internal/profiles/merge]
   FuzzParsePath
   FuzzPathText
@@ -1665,28 +1666,6 @@
   TestRetireDoesNotFollowLinkedDirectories
   TestRetireKeepsRelativePathAndSuffixesCollisions
   TestRetireRefusesUnsafePaths
-[internal/releaseparser]
-  TestEvaluate
-  TestEvaluateComparesLanguageContains
-  TestEvaluateComparesPartialRevision
-  TestEvaluateComparesRejected
-  TestEvaluateComparesSets
-  TestFixtureCollections
-  TestGoldenCorpus
-  TestLanguageContainsExpectedDifference
-  TestLoadCorpusRejectsMalformedFixtures
-  TestLoadCorpusValidatesProvenance
-  TestMovieFactsFolderEntry
-  TestMovieFactsPathEntry
-  TestNearestRank
-  TestRejectedObservation
-  TestRejectedTitlesKeepObservations
-  TestSyntheticTVCorpus
-  TestTVFactsPathEntry
-  TestTVFactsReversedNameAttributes
-  TestTVFactsWithoutNumbering
-  TestUpstreamIssueReferences
-  TestUpstreamProvenanceRequiresPinnedAttribution
 [internal/releaseparser/eval]
   TestAdapterDoesNotInventUnsupportedStructure
   TestAdapterUsesNullForAbsentTitle
@@ -1748,6 +1727,28 @@
   TestParseRejects
   TestParseRejectsAmbiguousAndFutureDates
   TestPossibleSpecial
+[internal/releaseparser]
+  TestEvaluate
+  TestEvaluateComparesLanguageContains
+  TestEvaluateComparesPartialRevision
+  TestEvaluateComparesRejected
+  TestEvaluateComparesSets
+  TestFixtureCollections
+  TestGoldenCorpus
+  TestLanguageContainsExpectedDifference
+  TestLoadCorpusRejectsMalformedFixtures
+  TestLoadCorpusValidatesProvenance
+  TestMovieFactsFolderEntry
+  TestMovieFactsPathEntry
+  TestNearestRank
+  TestRejectedObservation
+  TestRejectedTitlesKeepObservations
+  TestSyntheticTVCorpus
+  TestTVFactsPathEntry
+  TestTVFactsReversedNameAttributes
+  TestTVFactsWithoutNumbering
+  TestUpstreamIssueReferences
+  TestUpstreamProvenanceRequiresPinnedAttribution
 [internal/request]
   TestBuiltInQuota
   TestLifecycle
@@ -1755,7 +1756,6 @@
   TestQuotaMeasure
   TestSeasonSets
   TestValidation
-[internal/requestapi]
 [internal/schedule]
   TestPlatformScheduler
   TestPlatformSchedulerConcurrentNodes
@@ -1797,6 +1797,158 @@
   TestPublishAndSyncDir
   TestSQLiteConformanceWriterLockAndBusy
   TestSQLiteWriterLockAndRestore
+[internal/store/ent/alttitle]
+[internal/store/ent/animeidmap]
+[internal/store/ent/apikey]
+[internal/store/ent/auditevent]
+[internal/store/ent/backlogrule]
+[internal/store/ent/backupsettings]
+[internal/store/ent/blackholestate]
+[internal/store/ent/blocklist]
+[internal/store/ent/blocklistexpiry]
+[internal/store/ent/catalogextrafile]
+[internal/store/ent/catalogfile]
+[internal/store/ent/catalogfileextra]
+[internal/store/ent/catalogfilelink]
+[internal/store/ent/concurrencyslot]
+[internal/store/ent/credential]
+[internal/store/ent/customformat]
+[internal/store/ent/customformatcondition]
+[internal/store/ent/definition]
+[internal/store/ent/definitionfeed]
+[internal/store/ent/definitionset]
+[internal/store/ent/delayprofile]
+[internal/store/ent/delayslot]
+[internal/store/ent/devicecredential]
+[internal/store/ent/download]
+[internal/store/ent/downloadevent]
+[internal/store/ent/downloadfile]
+[internal/store/ent/downloadpathmapping]
+[internal/store/ent/downloadpolicy]
+[internal/store/ent/downloadpolicysettings]
+[internal/store/ent/downloadtarget]
+[internal/store/ent/edition]
+[internal/store/ent/egressproxy]
+[internal/store/ent/entity]
+[internal/store/ent/enttest]
+[internal/store/ent/episodeinfo]
+[internal/store/ent/evaluationsettings]
+[internal/store/ent/event]
+[internal/store/ent/exclusion]
+[internal/store/ent/externalid]
+[internal/store/ent/filecontentpolicy]
+[internal/store/ent/follow]
+[internal/store/ent/forwardauthsettings]
+[internal/store/ent/grabdecision]
+[internal/store/ent/grabslot]
+[internal/store/ent/groupmappingrule]
+[internal/store/ent/healthissue]
+[internal/store/ent/hook]
+[internal/store/ent/identity]
+[internal/store/ent/identitysettings]
+[internal/store/ent/importlist]
+[internal/store/ent/importreasonpolicy]
+[internal/store/ent/indexer]
+[internal/store/ent/indexerdiscoveredrelease]
+[internal/store/ent/indexersearch]
+[internal/store/ent/indexersession]
+[internal/store/ent/indexerstate]
+[internal/store/ent/intent]
+[internal/store/ent/intentscope]
+[internal/store/ent/ircchannel]
+[internal/store/ent/ircnetwork]
+[internal/store/ent/issue]
+[internal/store/ent/issuecomment]
+[internal/store/ent/item]
+[internal/store/ent/itemslot]
+[internal/store/ent/lease]
+[internal/store/ent/leasemember]
+[internal/store/ent/librarygroup]
+[internal/store/ent/librarygroupmember]
+[internal/store/ent/libraryscan]
+[internal/store/ent/localosidentity]
+[internal/store/ent/loginchallenge]
+[internal/store/ent/loginthrottle]
+[internal/store/ent/mappingdataset]
+[internal/store/ent/mediaserver]
+[internal/store/ent/mediasettings]
+[internal/store/ent/mediasettingspreset]
+[internal/store/ent/metadatadoc]
+[internal/store/ent/metadatarefresh]
+[internal/store/ent/metadatasourcestate]
+[internal/store/ent/metadatawritersettings]
+[internal/store/ent/migrate]
+[internal/store/ent/namingpreset]
+[internal/store/ent/namingscheme]
+[internal/store/ent/node]
+[internal/store/ent/notificationdelivery]
+[internal/store/ent/notificationjobfailure]
+[internal/store/ent/notificationsubscription]
+[internal/store/ent/notificationtarget]
+[internal/store/ent/oidcprovider]
+[internal/store/ent/operation]
+[internal/store/ent/pairingsecret]
+[internal/store/ent/pcdblob]
+[internal/store/ent/pcddatabase]
+[internal/store/ent/pcdentity]
+[internal/store/ent/pcdevent]
+[internal/store/ent/pcdpatch]
+[internal/store/ent/pcdpull]
+[internal/store/ent/pcdtreefile]
+[internal/store/ent/pendinggrab]
+[internal/store/ent/plugin]
+[internal/store/ent/pluginkv]
+[internal/store/ent/plugintrustkey]
+[internal/store/ent/predicate]
+[internal/store/ent/proberesult]
+[internal/store/ent/processingrule]
+[internal/store/ent/profilescore]
+[internal/store/ent/qualityprofile]
+[internal/store/ent/qualitysize]
+[internal/store/ent/qualitysizepreset]
+[internal/store/ent/ratelimitkey]
+[internal/store/ent/ratelimitusage]
+[internal/store/ent/recyclebinsettings]
+[internal/store/ent/recycleentry]
+[internal/store/ent/releasedecision]
+[internal/store/ent/requestquota]
+[internal/store/ent/roleassignment]
+[internal/store/ent/rootfolder]
+[internal/store/ent/rootfolderbootstrap]
+[internal/store/ent/runtime]
+[internal/store/ent/scenemapping]
+[internal/store/ent/schedule]
+[internal/store/ent/schema]
+[internal/store/ent/search]
+[internal/store/ent/searchintent]
+[internal/store/ent/searchledger]
+[internal/store/ent/seedingrule]
+[internal/store/ent/seriesinfo]
+[internal/store/ent/server]
+[internal/store/ent/session]
+[internal/store/ent/slotdefinition]
+[internal/store/ent/slotprofile]
+[internal/store/ent/solver]
+[internal/store/ent/solverclearance]
+[internal/store/ent/subject]
+[internal/store/ent/subtitle]
+[internal/store/ent/title]
+[internal/store/ent/titleslot]
+[internal/store/ent/torrentclient]
+[internal/store/ent/totprecoverycode]
+[internal/store/ent/totpsecret]
+[internal/store/ent/track]
+[internal/store/ent/tvpackdownload]
+[internal/store/ent/tvpackplacement]
+[internal/store/ent/tvsearch]
+[internal/store/ent/unmappedfile]
+[internal/store/ent/user]
+[internal/store/ent/watchernode]
+[internal/store/ent]
+[internal/store/migrationgen]
+  TestMigrationDrift
+[internal/store/model]
+[internal/store/storetest]
 [internal/store]
   TestApplyImportListEntries
   TestApplyXEMMappings
@@ -1987,158 +2139,6 @@
   TestXEMPreservesPriorMappings
   TestXEMRejectsMappingAcrossRenumber
   TestXEMRejectsMappingAcrossSceneUpdate
-[internal/store/ent]
-[internal/store/ent/alttitle]
-[internal/store/ent/animeidmap]
-[internal/store/ent/apikey]
-[internal/store/ent/auditevent]
-[internal/store/ent/backlogrule]
-[internal/store/ent/backupsettings]
-[internal/store/ent/blackholestate]
-[internal/store/ent/blocklist]
-[internal/store/ent/blocklistexpiry]
-[internal/store/ent/catalogextrafile]
-[internal/store/ent/catalogfile]
-[internal/store/ent/catalogfileextra]
-[internal/store/ent/catalogfilelink]
-[internal/store/ent/concurrencyslot]
-[internal/store/ent/credential]
-[internal/store/ent/customformat]
-[internal/store/ent/customformatcondition]
-[internal/store/ent/definition]
-[internal/store/ent/definitionfeed]
-[internal/store/ent/definitionset]
-[internal/store/ent/delayprofile]
-[internal/store/ent/delayslot]
-[internal/store/ent/devicecredential]
-[internal/store/ent/download]
-[internal/store/ent/downloadevent]
-[internal/store/ent/downloadfile]
-[internal/store/ent/downloadpathmapping]
-[internal/store/ent/downloadpolicy]
-[internal/store/ent/downloadpolicysettings]
-[internal/store/ent/downloadtarget]
-[internal/store/ent/edition]
-[internal/store/ent/egressproxy]
-[internal/store/ent/entity]
-[internal/store/ent/enttest]
-[internal/store/ent/episodeinfo]
-[internal/store/ent/evaluationsettings]
-[internal/store/ent/event]
-[internal/store/ent/exclusion]
-[internal/store/ent/externalid]
-[internal/store/ent/filecontentpolicy]
-[internal/store/ent/follow]
-[internal/store/ent/forwardauthsettings]
-[internal/store/ent/grabdecision]
-[internal/store/ent/grabslot]
-[internal/store/ent/groupmappingrule]
-[internal/store/ent/healthissue]
-[internal/store/ent/hook]
-[internal/store/ent/identity]
-[internal/store/ent/identitysettings]
-[internal/store/ent/importlist]
-[internal/store/ent/importreasonpolicy]
-[internal/store/ent/indexer]
-[internal/store/ent/indexerdiscoveredrelease]
-[internal/store/ent/indexersearch]
-[internal/store/ent/indexersession]
-[internal/store/ent/indexerstate]
-[internal/store/ent/intent]
-[internal/store/ent/intentscope]
-[internal/store/ent/ircchannel]
-[internal/store/ent/ircnetwork]
-[internal/store/ent/issue]
-[internal/store/ent/issuecomment]
-[internal/store/ent/item]
-[internal/store/ent/itemslot]
-[internal/store/ent/lease]
-[internal/store/ent/leasemember]
-[internal/store/ent/librarygroup]
-[internal/store/ent/librarygroupmember]
-[internal/store/ent/libraryscan]
-[internal/store/ent/localosidentity]
-[internal/store/ent/loginchallenge]
-[internal/store/ent/loginthrottle]
-[internal/store/ent/mappingdataset]
-[internal/store/ent/mediaserver]
-[internal/store/ent/mediasettings]
-[internal/store/ent/mediasettingspreset]
-[internal/store/ent/metadatadoc]
-[internal/store/ent/metadatarefresh]
-[internal/store/ent/metadatasourcestate]
-[internal/store/ent/metadatawritersettings]
-[internal/store/ent/migrate]
-[internal/store/ent/namingpreset]
-[internal/store/ent/namingscheme]
-[internal/store/ent/node]
-[internal/store/ent/notificationdelivery]
-[internal/store/ent/notificationjobfailure]
-[internal/store/ent/notificationsubscription]
-[internal/store/ent/notificationtarget]
-[internal/store/ent/oidcprovider]
-[internal/store/ent/operation]
-[internal/store/ent/pairingsecret]
-[internal/store/ent/pcdblob]
-[internal/store/ent/pcddatabase]
-[internal/store/ent/pcdentity]
-[internal/store/ent/pcdevent]
-[internal/store/ent/pcdpatch]
-[internal/store/ent/pcdpull]
-[internal/store/ent/pcdtreefile]
-[internal/store/ent/pendinggrab]
-[internal/store/ent/plugin]
-[internal/store/ent/pluginkv]
-[internal/store/ent/plugintrustkey]
-[internal/store/ent/predicate]
-[internal/store/ent/proberesult]
-[internal/store/ent/processingrule]
-[internal/store/ent/profilescore]
-[internal/store/ent/qualityprofile]
-[internal/store/ent/qualitysize]
-[internal/store/ent/qualitysizepreset]
-[internal/store/ent/ratelimitkey]
-[internal/store/ent/ratelimitusage]
-[internal/store/ent/recyclebinsettings]
-[internal/store/ent/recycleentry]
-[internal/store/ent/releasedecision]
-[internal/store/ent/requestquota]
-[internal/store/ent/roleassignment]
-[internal/store/ent/rootfolder]
-[internal/store/ent/rootfolderbootstrap]
-[internal/store/ent/runtime]
-[internal/store/ent/scenemapping]
-[internal/store/ent/schedule]
-[internal/store/ent/schema]
-[internal/store/ent/search]
-[internal/store/ent/searchintent]
-[internal/store/ent/searchledger]
-[internal/store/ent/seedingrule]
-[internal/store/ent/seriesinfo]
-[internal/store/ent/server]
-[internal/store/ent/session]
-[internal/store/ent/slotdefinition]
-[internal/store/ent/slotprofile]
-[internal/store/ent/solver]
-[internal/store/ent/solverclearance]
-[internal/store/ent/subject]
-[internal/store/ent/subtitle]
-[internal/store/ent/title]
-[internal/store/ent/titleslot]
-[internal/store/ent/torrentclient]
-[internal/store/ent/totprecoverycode]
-[internal/store/ent/totpsecret]
-[internal/store/ent/track]
-[internal/store/ent/tvpackdownload]
-[internal/store/ent/tvpackplacement]
-[internal/store/ent/tvsearch]
-[internal/store/ent/unmappedfile]
-[internal/store/ent/user]
-[internal/store/ent/watchernode]
-[internal/store/migrationgen]
-  TestMigrationDrift
-[internal/store/model]
-[internal/store/storetest]
 [internal/telemetry]
   TestConfigureOTLP
   TestDatabaseTraces

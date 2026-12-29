@@ -14,7 +14,7 @@ function splitOnce(value: string) {
 }
 
 /**
- * Mirrors the server's `Allows` (internal/httpapi/auth_principal.go): `*` grants
+ * Mirrors the server's `Allows` (internal/api/auth_principal.go): `*` grants
  * everything, a grant `resource:*` covers every action of the resource, and a
  * grant without a facet covers every facet. A requested `resource:*` is covered
  * only by a grant of the whole resource. The UI only hides controls; the server
