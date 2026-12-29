@@ -8,18 +8,6 @@ import (
 	"github.com/gpdl49/bonnyread/internal/platform/store/model"
 )
 
-// QualitySize stores local overrides of the built-in video allowances.
-type QualitySize struct{ ent.Schema }
-
-func (QualitySize) Fields() []ent.Field {
-	return []ent.Field{
-		field.String("id").NotEmpty().Immutable(),
-		field.Float("min_mb_per_minute").Min(0),
-		field.Float("preferred_mb_per_minute").Min(0),
-		field.Float("max_mb_per_minute").Positive().Optional().Nillable(),
-	}
-}
-
 // EvaluationSettings holds the minimum free bytes for the movie workflow.
 type EvaluationSettings struct{ ent.Schema }
 
