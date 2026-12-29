@@ -61,16 +61,15 @@ func TestDependencyGraphPackageMetadata(t *testing.T) {
 		{ImportPath: path("unknown"), Name: "unknown"},
 		{ImportPath: path("metrics/settings"), Name: "settings"},
 		{ImportPath: path("metrics_testable"), Name: "metrics_testable"},
-		{ImportPath: path("health"), Name: "health", XTestImports: []string{domain}},
+		{ImportPath: path("platform/health"), Name: "health", XTestImports: []string{domain}},
 	}
 	graph := make(map[string]listedPackage)
 	for _, pkg := range packages {
 		graph[pkg.ImportPath] = pkg
 	}
 	aliases := map[string]string{
-		"internal/metrics":         "internal/platform/metrics",
-		"internal/library":         "internal/domain/library",
-		"internal/platform/health": "internal/platform/health",
+		"internal/metrics": "internal/platform/metrics",
+		"internal/library": "internal/domain/library",
 	}
 	violations := make(map[dependencyEdge]bool)
 	problems := make(map[string]bool)
