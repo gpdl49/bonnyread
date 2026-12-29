@@ -5,12 +5,17 @@ on:
     paths:
       - .github/workflows/chart.yaml
       - charts/**
+      - internal/nzbfast/qualification.json
       - scripts/check-chart
+      - scripts/qualify-nzbfast.py
   pull_request:
     paths:
       - .github/workflows/chart.yaml
       - charts/**
+      - internal/nzbfast/qualification.json
+      - renovate.json
       - scripts/check-chart
+      - scripts/qualify-nzbfast.py
   workflow_dispatch:
 concurrency:
   # Pull requests cancel superseded runs. Main shares one group without

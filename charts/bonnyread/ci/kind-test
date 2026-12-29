@@ -98,7 +98,7 @@ YAML
 
 bundled_values="$chart/ci/bundled-values.yaml"
 nzbfast_image=$(helm template bonnyread "$chart" -f "$bundled_values" |
-  awk -F'"' '/image: "ghcr.io\/nzbfast\/nzbfast:/ {print $2}')
+  awk -F'"' '/image: "nzbfast\/nzbfast:/ {print $2}')
 test -n "$nzbfast_image"
 cat <<YAML | kubectl apply -f -
 apiVersion: batch/v1
