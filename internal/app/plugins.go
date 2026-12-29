@@ -31,7 +31,7 @@ type pluginService struct {
 	done     chan struct{}
 }
 
-func (app *App) setupPlugins(config Config, newHost func(string) (*plugins.Host, error)) error {
+func (app *App) setupPlugins(config Config) error {
 	policy, err := trust.ParsePolicy(config.PluginsAllow)
 	if err != nil {
 		return err
@@ -39,7 +39,7 @@ func (app *App) setupPlugins(config Config, newHost func(string) (*plugins.Host,
 	if config.PluginMaxMemoryMiB > 256 {
 		return errors.New("plug-in memory cap must be at most 256 MiB")
 	}
-	host, err := newHost(app.stateDir)
+	host, err := plugins.NewHost(app.stateDir)
 	if err != nil {
 		return err
 	}

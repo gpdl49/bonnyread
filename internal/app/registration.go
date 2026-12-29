@@ -4,14 +4,12 @@ import (
 	"errors"
 	"time"
 
-	"github.com/riverqueue/river"
-
 	"github.com/gpdl49/bonnyread/internal/health"
 	"github.com/gpdl49/bonnyread/internal/housekeeping"
+	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/notify/contract"
 	"github.com/gpdl49/bonnyread/internal/platform/registry"
-	"github.com/gpdl49/bonnyread/internal/schedule"
 )
 
 type appModule struct {
@@ -22,7 +20,7 @@ type appModule struct {
 func (m appModule) Name() string                         { return m.name }
 func (m appModule) Register(r *registry.Registrar) error { return m.register(r) }
 
-func (app *App) modules(config Config, providers providerFactories) []registry.Module {
+func (app *App) modules(config Config, cluster *metrics.Cluster) []registry.Module {
 	unscheduled := registry.JobOptions{}
 	return []registry.Module{
 		appModule{"workflow", func(r *registry.Registrar) error {
@@ -48,25 +46,31 @@ func (app *App) modules(config Config, providers providerFactories) []registry.M
 			if err := registerNotificationEvents(r); err != nil {
 				return err
 			}
-			return r.LegacyJobGroup([]string{"event:notify.route", "notify.deliver", notify.AlertsKind},
-				[]schedule.Kind{{Name: notify.AlertsKind, Queue: notify.Queue, UniqueOpts: notify.AlertsUnique()}},
-				[]string{notify.ScriptQueue}, app.notifications.RegisterWorkers)
+			routeOptions := registry.JobOptions{Queues: []string{notify.ScriptQueue}}
+			return errors.Join(
+				registry.Job(r, app.notifications.RouteWorker(), routeOptions),
+				registry.Job(r, app.notifications.DeliverWorker(), unscheduled),
+				registry.Job(r, app.notifications.AlertsWorker(), scheduledOptions(notify.AlertsKind)),
+			)
 		}},
 		appModule{"health", func(r *registry.Registrar) error {
 			if err := app.registerHealth(config, r); err != nil {
 				return err
 			}
-			return r.LegacyJobGroup([]string{health.RunKind, health.PruneKind},
-				[]schedule.Kind{{Name: health.RunKind, UniqueOpts: health.RunUnique()}}, nil,
-				func(workers *river.Workers) { app.observability.health.RegisterWorkers(workers) })
+			service := func() *health.Service { return app.observability.health }
+			return errors.Join(
+				registry.Job(r, health.RunWorker(service), scheduledOptions(health.RunKind)),
+				registry.Job(r, health.PruneWorker(service), unscheduled),
+			)
 		}},
 		appModule{"housekeeping", func(r *registry.Registrar) error {
 			if err := app.registerHousekeepers(r, housekeeping.Retention{}); err != nil {
 				return err
 			}
-			return r.LegacyJobGroup([]string{housekeeping.ParentKind, "housekeeping.task"},
-				[]schedule.Kind{{Name: housekeeping.ParentKind, Priority: schedule.PriorityBackground}}, nil,
-				func(workers *river.Workers) { app.housekeeping.RegisterWorkers(workers) })
+			return errors.Join(
+				registry.Job(r, app.housekeeping.ParentWorker(), scheduledOptions(housekeeping.ParentKind)),
+				registry.Job(r, app.housekeeping.TaskWorker(), unscheduled),
+			)
 		}},
 		appModule{"identity", func(r *registry.Registrar) error {
 			return errors.Join(
@@ -143,8 +147,12 @@ func (app *App) modules(config Config, providers providerFactories) []registry.M
 				r.ScheduleFamily("rss:indexer:", (indexerRSSArgs{}).Kind(), app.reconcileRSSSchedules),
 			)
 		}},
-		appModule{"settings", app.registerSettings},
-		appModule{"providers", providers.register},
+		appModule{"metrics", func(r *registry.Registrar) error {
+			return errors.Join(
+				r.Metrics(registry.ProcessMetrics, "process collectors", metrics.Default.Collector()),
+				r.Metrics(registry.ClusterMetrics, "cluster gauges", cluster.Collector()),
+			)
+		}},
 	}
 }
 
@@ -157,18 +165,4 @@ func registerNotificationEvents(r *registry.Registrar) error {
 		}
 	}
 	return nil
-}
-
-func (app *App) registerSettings(r *registry.Registrar) error {
-	// The read and update paths remain the existing typed app/API methods.
-	return errors.Join(
-		r.Settings("backup_settings", registry.SettingsDescriptor{Reader: app.GetBackupSettings, Endpoint: app.ReplaceBackupSettings}),
-		r.Settings("download_policy_settings", registry.SettingsDescriptor{Reader: app.GetDownloadPolicies, Endpoint: app.ReplaceDownloadPolicies}),
-		r.Settings("evaluation_settings", registry.SettingsDescriptor{Reader: app.GetFreeSpaceSettings, Endpoint: app.ReplaceFreeSpaceSettings}),
-		r.Settings("forward_auth_settings", registry.SettingsDescriptor{Reader: app.GetForwardAuthSettings, Endpoint: app.ReplaceForwardAuthSettings}),
-		r.Settings("identity_settings", registry.SettingsDescriptor{Reader: app.GetIdentitySettings, Endpoint: app.ReplaceIdentitySettings}),
-		r.Settings("media_settings", registry.SettingsDescriptor{Reader: app.ListMediaSettings, Endpoint: app.ReplaceMediaSettings}),
-		r.Settings("metadata_writer_settings", registry.SettingsDescriptor{Reader: app.GetMetadataWriterSettings, Endpoint: app.ReplaceMetadataWriterSettings}),
-		r.Settings("recycle_bin_settings", registry.SettingsDescriptor{Reader: app.GetRecycleBinSettings, Endpoint: app.ReplaceRecycleBinSettings}),
-	)
 }

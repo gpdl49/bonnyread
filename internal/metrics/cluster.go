@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -77,6 +78,8 @@ type Cluster struct {
 	TTL    time.Duration
 	Now    func() time.Time
 
+	gatherer prometheus.Gatherer
+	scrape   atomic.Pointer[prometheus.Registry]
 	mu       sync.Mutex
 	families []*dto.MetricFamily
 	expires  time.Time
@@ -110,7 +113,34 @@ func (c *Cluster) Gather(ctx context.Context) ([]*dto.MetricFamily, error) {
 	return families, nil
 }
 
+// Collector exposes the existing cluster gauge set for explicit composition.
+func (c *Cluster) Collector() prometheus.Collector { return clusterCollector{cluster: c} }
+
+// SetGatherer is called before serving scrapes.
+func (c *Cluster) SetGatherer(gatherer prometheus.Gatherer) { c.gatherer = gatherer }
+
+type clusterCollector struct{ cluster *Cluster }
+
+func (c clusterCollector) Describe(ch chan<- *prometheus.Desc) {
+	c.cluster.collectors(Snapshot{}).Describe(ch)
+}
+
+func (c clusterCollector) Collect(ch chan<- prometheus.Metric) {
+	if scrape := c.cluster.scrape.Load(); scrape != nil {
+		scrape.Collect(ch)
+	}
+}
+
 func (c *Cluster) render(s Snapshot) ([]*dto.MetricFamily, error) {
+	source := c.collectors(s)
+	if c.gatherer == nil {
+		return source.Gather()
+	}
+	c.scrape.Store(source)
+	return c.gatherer.Gather()
+}
+
+func (c *Cluster) collectors(s Snapshot) *prometheus.Registry {
 	registry := prometheus.NewRegistry()
 	gauge := func(name, help string, labels ...string) *prometheus.GaugeVec {
 		vec := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: name, Help: help}, labels)
@@ -178,7 +208,7 @@ func (c *Cluster) render(s Snapshot) ([]*dto.MetricFamily, error) {
 	for key, remaining := range s.Budgets {
 		budget.WithLabelValues(key.Indexer, key.Class).Set(float64(remaining))
 	}
-	return registry.Gather()
+	return registry
 }
 
 // LoadSnapshot reads the gauges from the catalog and River's job table.

@@ -31,6 +31,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvassemble"
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
+	"github.com/gpdl49/bonnyread/internal/metrics"
 	"github.com/gpdl49/bonnyread/internal/node"
 	"github.com/gpdl49/bonnyread/internal/notify"
 	"github.com/gpdl49/bonnyread/internal/nzbfast"
@@ -274,7 +275,6 @@ func Open(ctx context.Context, config Config) (*App, error) {
 }
 
 func (app *App) setup(ctx context.Context, config Config) error {
-	providers := builtInProviderFactories()
 	if err := app.setupSettingsPreview(config); err != nil {
 		return err
 	}
@@ -306,10 +306,10 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupRootFolders(ctx, config); err != nil {
 		return err
 	}
-	if err := app.setupUpstreams(config, providers); err != nil {
+	if err := app.setupUpstreams(config); err != nil {
 		return err
 	}
-	if err := app.setupMetadata(ctx, config, providers); err != nil {
+	if err := app.setupMetadata(ctx, config); err != nil {
 		return err
 	}
 	if err := app.setupIdentity(config); err != nil {
@@ -339,23 +339,34 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.importIRCBaseline(ctx); err != nil {
 		return err
 	}
-	app.setupNotifications(config, providers.notifications)
-	if err := app.setupPlugins(config, providers.pluginHost); err != nil {
+	app.setupNotifications(config)
+	if err := app.setupPlugins(config); err != nil {
 		return err
 	}
-	reg, err := registry.Collect(app.modules(config, providers)...)
+	tasks := housekeeping.NewRegistry()
+	app.housekeeping = housekeeping.NewService(app.store, tasks)
+	cluster := app.clusterMetrics()
+	reg, err := registry.Collect(app.modules(config, cluster)...)
 	if err != nil {
 		return err
 	}
 	app.registrar = reg
-	if err := app.setupHealth(config, reg); err != nil {
+	if err := app.setupHealth(config, reg, cluster); err != nil {
 		return err
 	}
-	tasks := housekeeping.NewRegistry()
 	if err := reg.BindHousekeepers(tasks); err != nil {
 		return err
 	}
-	app.housekeeping = housekeeping.NewService(app.store, tasks)
+	processGatherer, err := reg.Gatherer(registry.ProcessMetrics)
+	if err != nil {
+		return err
+	}
+	clusterGatherer, err := reg.Gatherer(registry.ClusterMetrics)
+	if err != nil {
+		return err
+	}
+	metrics.Default.SetGatherer(processGatherer)
+	cluster.SetGatherer(clusterGatherer)
 	app.setupScans(config.NodeID)
 	app.addIRC(config.NodeID)
 	workers, err := reg.Workers()

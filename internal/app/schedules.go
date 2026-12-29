@@ -85,8 +85,12 @@ func scheduledJobKinds() []schedule.Kind {
 }
 
 func scheduledJob(args river.JobArgs) registry.JobOptions {
+	return scheduledOptions(args.Kind())
+}
+
+func scheduledOptions(name string) registry.JobOptions {
 	for _, kind := range scheduledJobKinds() {
-		if kind.Name == args.Kind() {
+		if kind.Name == name {
 			return registry.JobOptions{Schedule: &kind}
 		}
 	}

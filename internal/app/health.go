@@ -107,7 +107,7 @@ func (app *App) registerHealth(config Config, reg *registry.Registrar) error {
 	return nil
 }
 
-func (app *App) setupHealth(config Config, reg *registry.Registrar) error {
+func (app *App) setupHealth(config Config, reg *registry.Registrar, cluster *metrics.Cluster) error {
 	nodeID := config.NodeID
 	if nodeID == "" {
 		nodeID = "local"
@@ -116,21 +116,23 @@ func (app *App) setupHealth(config Config, reg *registry.Registrar) error {
 	if err != nil {
 		return err
 	}
-	app.observability = &observability{
-		health: service,
-		cluster: &metrics.Cluster{
-			Checks: service.CheckIDs(), Queues: []string{river.QueueDefault, tvQueue, ioQueue},
-			Load: func(ctx context.Context) (metrics.Snapshot, error) {
-				snapshot, err := metrics.LoadSnapshot(ctx, app.store.Catalog, app.store.State.DB, time.Now())
-				if err != nil {
-					return snapshot, err
-				}
-				snapshot.Budgets, err = app.indexerBudgets(ctx)
+	cluster.Checks = service.CheckIDs()
+	app.observability = &observability{health: service, cluster: cluster}
+	return nil
+}
+
+func (app *App) clusterMetrics() *metrics.Cluster {
+	return &metrics.Cluster{
+		Queues: []string{river.QueueDefault, tvQueue, ioQueue},
+		Load: func(ctx context.Context) (metrics.Snapshot, error) {
+			snapshot, err := metrics.LoadSnapshot(ctx, app.store.Catalog, app.store.State.DB, time.Now())
+			if err != nil {
 				return snapshot, err
-			},
+			}
+			snapshot.Budgets, err = app.indexerBudgets(ctx)
+			return snapshot, err
 		},
 	}
-	return nil
 }
 
 // nzbfastDownloadHealthCheck adds the instance-wide version warning to the
