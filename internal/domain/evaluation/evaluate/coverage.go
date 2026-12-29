@@ -91,12 +91,12 @@ func validSeason(target SeasonTarget) bool {
 
 // matchSeason maps the release to an exact set of the target's episodes.
 // Anything it cannot map exactly is a match-stage rejection.
-func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.TVRelease, covered) {
+func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.LegacyTVRelease, covered) {
 	params := map[string]any{"seriesTitle": target.SeriesTitle, "season": target.Season}
-	fail := func(reason string) (releaseparser.TVRelease, covered) {
+	fail := func(reason string) (releaseparser.LegacyTVRelease, covered) {
 		params["reason"] = reason
 		r.add(StageMatch, r.matchCode(), Fail, params)
-		return releaseparser.TVRelease{}, covered{}
+		return releaseparser.LegacyTVRelease{}, covered{}
 	}
 	if !validSeason(target) {
 		return fail("season_snapshot")
@@ -135,11 +135,11 @@ func (r *run) matchSeason(title string, target SeasonTarget) (releaseparser.TVRe
 	parsed, err := timedTVParse(title)
 	if err != nil {
 		r.unparseable("tv")
-		return releaseparser.TVRelease{}, covered{}
+		return releaseparser.LegacyTVRelease{}, covered{}
 	}
 	r.intake(parsed.Attributes)
 	if r.rejected {
-		return releaseparser.TVRelease{}, covered{}
+		return releaseparser.LegacyTVRelease{}, covered{}
 	}
 	r.add(StageMatch, r.matchCode(), Pass, params)
 	return parsed, result

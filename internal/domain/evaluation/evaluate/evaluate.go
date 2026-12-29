@@ -278,7 +278,7 @@ func (c *Compiled) Evaluate(ctx context.Context, release Release, target Target,
 	d := Decision{ReleaseID: release.ID, Quality: QualityModel{Quality: quality.Unknown}}
 
 	var parsed movie.Release
-	var parsedTV releaseparser.TVRelease
+	var parsedTV releaseparser.LegacyTVRelease
 	var season covered
 	runtime := target.RuntimeMinutes
 	switch {
@@ -603,7 +603,7 @@ func timedParse(title string) (movie.Release, error) {
 	return parsed, err
 }
 
-func timedTVParse(title string) (releaseparser.TVRelease, error) {
+func timedTVParse(title string) (releaseparser.LegacyTVRelease, error) {
 	started := time.Now()
 	parsed, err := releaseparser.ParseTVRelease(title)
 	series.EvaluationStage(series.StageParse, time.Since(started))
