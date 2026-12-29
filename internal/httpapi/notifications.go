@@ -26,6 +26,9 @@ type NotificationBackend interface {
 }
 
 func (s *server) notificationBackend() (NotificationBackend, error) {
+	if s.notifications != nil {
+		return s.notifications, nil
+	}
 	backend, ok := s.backend.(NotificationBackend)
 	if !ok {
 		return nil, &Problem{Status: http.StatusNotImplemented, Code: "not_implemented", Detail: "This backend does not manage notifications."}

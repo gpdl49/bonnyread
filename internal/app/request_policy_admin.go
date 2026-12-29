@@ -11,23 +11,17 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/request"
+	"github.com/gpdl49/bonnyread/internal/requestapi"
 	"github.com/gpdl49/bonnyread/internal/store"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/auditevent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/requestquota"
-	"github.com/gpdl49/bonnyread/internal/store/ent/slotdefinition"
 	"github.com/gpdl49/bonnyread/internal/store/ent/user"
 )
 
-// RequestQuotaTarget identifies one setting. The subject is a user ID when
-// ForUser is set, and a built-in role ID or "global" otherwise.
-type RequestQuotaTarget struct {
-	Subject string
-	Kind    slotdefinition.MediaKind
-	ForUser bool
-}
+type requestQuotaTarget requestapi.RequestQuotaTarget
 
-func (t RequestQuotaTarget) query(c *ent.Client) *ent.RequestQuotaQuery {
+func (t requestQuotaTarget) query(c *ent.Client) *ent.RequestQuotaQuery {
 	subject := requestquota.DefaultSubjectEQ(t.Subject)
 	if t.ForUser {
 		subject = requestquota.UserIDEQ(t.Subject)
@@ -35,7 +29,7 @@ func (t RequestQuotaTarget) query(c *ent.Client) *ent.RequestQuotaQuery {
 	return c.RequestQuota.Query().Where(requestquota.MediaKindEQ(requestquota.MediaKind(t.Kind)), subject)
 }
 
-func (t RequestQuotaTarget) user(ctx context.Context, c *ent.Client) (*ent.User, error) {
+func (t requestQuotaTarget) user(ctx context.Context, c *ent.Client) (*ent.User, error) {
 	if !t.ForUser {
 		return nil, nil
 	}
@@ -46,7 +40,8 @@ func (t RequestQuotaTarget) user(ctx context.Context, c *ent.Client) (*ent.User,
 	return u, err
 }
 
-func (app *App) ReadRequestQuotaSetting(ctx context.Context, t RequestQuotaTarget) (gen.ConfiguredRequestQuota, error) {
+func (app *App) ReadRequestQuotaSetting(ctx context.Context, target requestapi.RequestQuotaTarget) (gen.ConfiguredRequestQuota, error) {
+	t := requestQuotaTarget(target)
 	var body gen.ConfiguredRequestQuota
 	err := app.store.Transact(ctx, func(tx *store.Tx) error {
 		if err := authorizeQuotaSetting(ctx, "user:read", t); err != nil {
@@ -68,7 +63,8 @@ func (app *App) ReadRequestQuotaSetting(ctx context.Context, t RequestQuotaTarge
 // WriteRequestQuotaSetting replaces the configuration, or restores inheritance
 // when setting is nil. The shared store writer lock covers validation, mutation
 // and audit, including when two administrators edit different role defaults.
-func (app *App) WriteRequestQuotaSetting(ctx context.Context, t RequestQuotaTarget, setting *gen.RequestQuotaSetting) (gen.ConfiguredRequestQuota, error) {
+func (app *App) WriteRequestQuotaSetting(ctx context.Context, target requestapi.RequestQuotaTarget, setting *gen.RequestQuotaSetting) (gen.ConfiguredRequestQuota, error) {
+	t := requestQuotaTarget(target)
 	var body gen.ConfiguredRequestQuota
 	const permission = "user:update"
 	err := app.userChange(ctx, permission, func(tx *store.Tx, log *auditLog, actor *ent.User) error {
@@ -125,7 +121,7 @@ func (app *App) WriteRequestQuotaSetting(ctx context.Context, t RequestQuotaTarg
 	return body, app.recordScopeDenied(ctx, err)
 }
 
-func authorizeQuotaSetting(ctx context.Context, permission string, t RequestQuotaTarget) error {
+func authorizeQuotaSetting(ctx context.Context, permission string, t requestQuotaTarget) error {
 	subject := ""
 	if t.ForUser {
 		subject = t.Subject
@@ -144,7 +140,7 @@ func quotaSettingBody(row *ent.RequestQuota) gen.ConfiguredRequestQuota {
 	return gen.ConfiguredRequestQuota{Configured: quotaNullable(q)}
 }
 
-func saveQuotaSetting(ctx context.Context, c *ent.Client, t RequestQuotaTarget, before *ent.RequestQuota, q *request.Quota) (*ent.RequestQuota, error) {
+func saveQuotaSetting(ctx context.Context, c *ent.Client, t requestQuotaTarget, before *ent.RequestQuota, q *request.Quota) (*ent.RequestQuota, error) {
 	switch {
 	case q == nil && before == nil:
 		return nil, nil
@@ -171,7 +167,7 @@ func roleCanCreateRequests(role user.Role) bool {
 	return role == user.RoleService || httpapi.Allows(roleGrants[role], "request:create")
 }
 
-func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t RequestQuotaTarget, q *request.Quota) error {
+func validateRoleQuotaChange(ctx context.Context, c *ent.Client, t requestQuotaTarget, q *request.Quota) error {
 	rows, err := c.RequestQuota.Query().Where(requestquota.MediaKindEQ(requestquota.MediaKind(t.Kind)),
 		requestquota.DefaultSubjectNotNil()).All(ctx)
 	if err != nil {

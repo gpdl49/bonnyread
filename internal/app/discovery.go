@@ -10,6 +10,7 @@ import (
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
 	"github.com/gpdl49/bonnyread/internal/metadata/tmdb"
+	"github.com/gpdl49/bonnyread/internal/requestapi"
 	"github.com/gpdl49/bonnyread/internal/store/ent"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"
@@ -20,23 +21,12 @@ import (
 // discoveryCacheEntries bounds the per-node discovery LRU (MET-101).
 const discoveryCacheEntries = 1024
 
-// DiscoveryQuery is one TMDb discovery read: a list, a filtered discover
-// query, or titles related to Related. Kind is movie or series.
-type DiscoveryQuery struct {
-	Kind     metadata.EntityKind
-	List     metadata.DiscoverList
-	Filter   *metadata.DiscoverFilter
-	Related  string // TMDb ID
-	Relation metadata.Relation
-	Page     int
-}
-
 // Discover runs a discovery read for a principal with discover:read for the
 // kind (MET-100) and joins the results' TMDb IDs against the catalog for
 // library status (MET-102). Status is given only when the principal's
 // library:read covers every library group of the kind; otherwise it is
 // withheld for every result, so the answer does not depend on scope (IAM-064).
-func (app *App) Discover(ctx context.Context, operation string, query DiscoveryQuery) (gen.DiscoveryPage, error) {
+func (app *App) Discover(ctx context.Context, operation string, query requestapi.DiscoveryQuery) (gen.DiscoveryPage, error) {
 	kind := httpapi.KindMovie
 	if query.Kind == metadata.Series {
 		kind = httpapi.KindTV

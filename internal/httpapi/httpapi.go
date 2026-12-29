@@ -26,12 +26,13 @@ import (
 const maxBody = 16 << 10
 
 type server struct {
-	backend   Backend
-	origin    string
-	secure    bool
-	streams   streamLimiter
-	poll      time.Duration
-	heartbeat time.Duration
+	backend       Backend
+	notifications NotificationBackend
+	origin        string
+	secure        bool
+	streams       streamLimiter
+	poll          time.Duration
+	heartbeat     time.Duration
 }
 
 type contextKey uint8
@@ -83,7 +84,7 @@ func New(backend Backend, publicOrigin string) (http.Handler, error) {
 
 // newHandler serves the contract. The routes of the operations that the server
 // does not implement are registered only with ops, which serves them.
-func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Duration, ops gen.StrictServerInterface) (http.Handler, error) {
+func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Duration, ops *operationOverrides) (http.Handler, error) {
 	// The published bundle, unlike the generated embedded spec, keeps component
 	// aliases ($ref) as written.
 	spec, err := openapi3.NewLoader().LoadFromData(api.OpenAPI)
@@ -106,7 +107,12 @@ func newHandler(backend Backend, publicOrigin string, poll, heartbeat time.Durat
 	}
 	s := &server{backend: backend, origin: origin, secure: strings.HasPrefix(origin, "https://"), poll: poll, heartbeat: heartbeat}
 	mux := &contractMux{ServeMux: http.NewServeMux(), server: s, spec: spec, others: ops != nil}
-	strict := gen.NewStrictHandlerWithOptions(operations{s, others{ops}}, nil, gen.StrictHTTPServerOptions{
+	var operations gen.StrictServerInterface = firstLiveOperations{server: s}
+	if ops != nil {
+		s.notifications = ops.notifications
+		operations = ops.compose(LiveOperations{s})
+	}
+	strict := gen.NewStrictHandlerWithOptions(operations, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: bindingError,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			writeError(w, r.Context(), err)

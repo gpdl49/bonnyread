@@ -4,11 +4,8 @@ package requestapi
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"reflect"
 
-	"github.com/gpdl49/bonnyread/internal/app"
 	"github.com/gpdl49/bonnyread/internal/httpapi"
 	"github.com/gpdl49/bonnyread/internal/httpapi/gen"
 	"github.com/gpdl49/bonnyread/internal/metadata"
@@ -17,53 +14,36 @@ import (
 // New is httpapi.New with the request operations: request lifecycle, quota
 // reads, quota and slot-right policy, discovery, issues, and the request and
 // issue events in the notification catalogs.
-func New(core *app.App, publicOrigin string) (http.Handler, error) {
-	ops := server{requests{core}, quotas{core}, policies{core}, discovery{core}, issues{core}, httpapi.Served{}}
-	if missing := unserved(); len(missing) > 0 {
-		return nil, fmt.Errorf("requestapi: operations served by neither httpapi nor requestapi: %v", missing)
-	}
-	return httpapi.NewWithOperations(app.StagedNotificationBackend{App: core}, publicOrigin, ops)
+func New(core httpapi.Backend, publicOrigin string, requestBackend RequestsBackend, quotaBackend QuotasBackend,
+	policyBackend PoliciesBackend, discoveryBackend DiscoveryBackend, issueBackend IssuesBackend, notificationBackend StagedNotificationsBackend,
+) (http.Handler, error) {
+	return httpapi.NewWithOperations(core, publicOrigin, stagedNotifications{notificationBackend}, func(live httpapi.LiveOperations) gen.StrictServerInterface {
+		return server{
+			requests:       requests{requestBackend},
+			quotas:         quotas{quotaBackend},
+			policies:       policies{policyBackend},
+			discovery:      discovery{discoveryBackend},
+			issues:         issues{issueBackend},
+			LiveOperations: live,
+		}
+	})
 }
 
-// server is every request operation. httpapi serves the others.
+// server combines the two sets of operations. The generated interface checks
+// at compile time that every operation has exactly one implementation.
 type server struct {
 	requests
 	quotas
 	policies
 	discovery
 	issues
-	httpapi.Served
+	httpapi.LiveOperations
 }
 
 var _ gen.StrictServerInterface = server{}
 
-// unserved lists the generated operations that neither httpapi nor this
-// package implements; httpapi.Served would panic on them.
-func unserved() []string {
-	var missing []string
-	contract := reflect.TypeFor[gen.StrictServerInterface]()
-	for i := range contract.NumMethod() {
-		name := contract.Method(i).Name
-		if httpapi.ServesOperation(name) {
-			continue
-		}
-		found := false
-		for _, part := range []reflect.Type{reflect.TypeFor[requests](), reflect.TypeFor[quotas](), reflect.TypeFor[policies](),
-			reflect.TypeFor[discovery](), reflect.TypeFor[issues]()} {
-			if _, ok := part.MethodByName(name); ok {
-				found = true
-				break
-			}
-		}
-		if !found {
-			missing = append(missing, name)
-		}
-	}
-	return missing
-}
-
 // requests adapts the application operations to the request bindings.
-type requests struct{ core *app.App }
+type requests struct{ core RequestsBackend }
 
 // versioned reports an error with the current version, which 412 carries.
 type versioned struct {
@@ -82,7 +62,7 @@ func (v versioned) VisitDeclineUserRequestResponse(w http.ResponseWriter) error 
 func (v versioned) VisitRetryUserRequestResponse(w http.ResponseWriter) error    { return v.write(w) }
 func (v versioned) VisitWithdrawUserRequestResponse(w http.ResponseWriter) error { return v.write(w) }
 
-func written(r app.RequestResult) gen.WrittenJSONResponse {
+func written(r RequestResult) gen.WrittenJSONResponse {
 	return gen.WrittenJSONResponse{Body: *r.Body, Headers: gen.WrittenResponseHeaders{ETag: r.ETag, IdempotentReplayed: &r.Replayed}}
 }
 
@@ -157,7 +137,7 @@ func (api requests) WithdrawUserRequest(ctx context.Context, req gen.WithdrawUse
 }
 
 // quotas adapts the quota reads.
-type quotas struct{ core *app.App }
+type quotas struct{ core QuotasBackend }
 
 func (api quotas) GetMyRequestQuota(ctx context.Context, _ gen.GetMyRequestQuotaRequestObject) (gen.GetMyRequestQuotaResponseObject, error) {
 	body, err := api.core.GetMyRequestQuota(ctx)
@@ -184,7 +164,7 @@ func (api quotas) GetUserRequestQuota(ctx context.Context, req gen.GetUserReques
 }
 
 // discovery adapts the requester TV discovery reads.
-type discovery struct{ core *app.App }
+type discovery struct{ core DiscoveryBackend }
 
 func (api discovery) SearchRequestableTV(ctx context.Context, req gen.SearchRequestableTVRequestObject) (gen.SearchRequestableTVResponseObject, error) {
 	body, err := api.core.SearchRequestableTV(ctx, req.Params.Q)
@@ -228,7 +208,7 @@ func year(value *int) int {
 }
 
 func (api discovery) ListMovieDiscovery(ctx context.Context, req gen.ListMovieDiscoveryRequestObject) (gen.ListMovieDiscoveryResponseObject, error) {
-	body, err := api.core.Discover(ctx, "listMovieDiscovery", app.DiscoveryQuery{Kind: metadata.Movie,
+	body, err := api.core.Discover(ctx, "listMovieDiscovery", DiscoveryQuery{Kind: metadata.Movie,
 		List: metadata.DiscoverList(req.List), Page: page(req.Params.Page)})
 	if err != nil {
 		return nil, err
@@ -237,7 +217,7 @@ func (api discovery) ListMovieDiscovery(ctx context.Context, req gen.ListMovieDi
 }
 
 func (api discovery) ListTVDiscovery(ctx context.Context, req gen.ListTVDiscoveryRequestObject) (gen.ListTVDiscoveryResponseObject, error) {
-	body, err := api.core.Discover(ctx, "listTVDiscovery", app.DiscoveryQuery{Kind: metadata.Series,
+	body, err := api.core.Discover(ctx, "listTVDiscovery", DiscoveryQuery{Kind: metadata.Series,
 		List: metadata.DiscoverList(req.List), Page: page(req.Params.Page)})
 	if err != nil {
 		return nil, err
@@ -251,7 +231,7 @@ func (api discovery) DiscoverMovies(ctx context.Context, req gen.DiscoverMoviesR
 	if req.Params.SortBy != nil {
 		filter.SortBy = string(*req.Params.SortBy)
 	}
-	body, err := api.core.Discover(ctx, "discoverMovies", app.DiscoveryQuery{Kind: metadata.Movie, Filter: &filter, Page: page(req.Params.Page)})
+	body, err := api.core.Discover(ctx, "discoverMovies", DiscoveryQuery{Kind: metadata.Movie, Filter: &filter, Page: page(req.Params.Page)})
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +244,7 @@ func (api discovery) DiscoverTV(ctx context.Context, req gen.DiscoverTVRequestOb
 	if req.Params.SortBy != nil {
 		filter.SortBy = string(*req.Params.SortBy)
 	}
-	body, err := api.core.Discover(ctx, "discoverTV", app.DiscoveryQuery{Kind: metadata.Series, Filter: &filter, Page: page(req.Params.Page)})
+	body, err := api.core.Discover(ctx, "discoverTV", DiscoveryQuery{Kind: metadata.Series, Filter: &filter, Page: page(req.Params.Page)})
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +252,7 @@ func (api discovery) DiscoverTV(ctx context.Context, req gen.DiscoverTVRequestOb
 }
 
 func (api discovery) ListRelatedMovies(ctx context.Context, req gen.ListRelatedMoviesRequestObject) (gen.ListRelatedMoviesResponseObject, error) {
-	body, err := api.core.Discover(ctx, "listRelatedMovies", app.DiscoveryQuery{Kind: metadata.Movie, Related: req.TmdbId,
+	body, err := api.core.Discover(ctx, "listRelatedMovies", DiscoveryQuery{Kind: metadata.Movie, Related: req.TmdbId,
 		Relation: metadata.Relation(req.Relation), Page: page(req.Params.Page)})
 	if err != nil {
 		return nil, err
@@ -281,7 +261,7 @@ func (api discovery) ListRelatedMovies(ctx context.Context, req gen.ListRelatedM
 }
 
 func (api discovery) ListRelatedTV(ctx context.Context, req gen.ListRelatedTVRequestObject) (gen.ListRelatedTVResponseObject, error) {
-	body, err := api.core.Discover(ctx, "listRelatedTV", app.DiscoveryQuery{Kind: metadata.Series, Related: req.TmdbId,
+	body, err := api.core.Discover(ctx, "listRelatedTV", DiscoveryQuery{Kind: metadata.Series, Related: req.TmdbId,
 		Relation: metadata.Relation(req.Relation), Page: page(req.Params.Page)})
 	if err != nil {
 		return nil, err
