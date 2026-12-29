@@ -17,7 +17,7 @@ import (
 
 // Headless first-Owner setup (API-100, F2). While no Owner exists and no
 // bootstrap owner is configured, a single-use bootstrap pairing secret is
-// kept available. With SETUP_URL_LOG its URL is printed as one line to
+// kept available. With BONNYREAD_SETUP_URL_LOG its URL is printed as one line to
 // standard output; `bonnyread setup-url` (API-094) prints a fresh one.
 const (
 	bootstrapSecretLifetime = time.Hour
@@ -95,7 +95,7 @@ func (app *App) SetupURL(ctx context.Context) (string, error) {
 	return app.setupURL(secret), nil
 }
 
-// printSetupURL creates a secret and prints its URL when SETUP_URL_LOG is set.
+// printSetupURL creates a secret and prints its URL when BONNYREAD_SETUP_URL_LOG is set.
 func (app *App) printSetupURL(ctx context.Context) error {
 	secret, err := app.newBootstrapSecret(ctx)
 	if err != nil {
@@ -262,7 +262,7 @@ func (app *App) CompleteSetup(ctx context.Context, token, username, password str
 	case <-ctx.Done():
 		return httpapi.LoginSession{}, ctx.Err()
 	}
-	phc, err := newPasswordHash(password)
+	phc, err := app.passwordHash.newHash(password)
 	<-hashSlots
 	if err != nil {
 		return httpapi.LoginSession{}, err

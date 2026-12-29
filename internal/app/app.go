@@ -76,6 +76,7 @@ type Config struct {
 	NZBFastKeepCompleted, NZBFastKeepFailed bool
 	OwnerName                               string
 	OwnerPasswordFile                       string
+	PasswordHash                            PasswordHashConfig
 	LocalPairing                            bool
 	// SetupURLLog prints the first-Owner setup URL to standard output while
 	// no Owner exists and no bootstrap owner is configured (API-100).
@@ -86,7 +87,7 @@ type Config struct {
 	// OIDCSeed providers are created at start when their slug is absent
 	// (DEP-064).
 	OIDCSeed []OIDCSeed
-	// TrustedProxies are the TRUSTED_PROXIES CIDRs whose X-Forwarded-For
+	// TrustedProxies are the BONNYREAD_TRUSTED_PROXIES CIDRs whose X-Forwarded-For
 	// and forward-auth headers are honoured (DEP-061, IAM-046).
 	TrustedProxies []netip.Prefix
 	// OIDCHTTPClient replaces the providers' HTTP client. Test-only.
@@ -117,7 +118,7 @@ type Config struct {
 	PublicOrigin   string
 	MountPath      string
 	DisableScripts bool
-	// PluginsAllow is PLUGINS_ALLOW: none, signed (default) or any (PLT-145).
+	// PluginsAllow is BONNYREAD_PLUGINS_ALLOW: none, signed (default) or any (PLT-145).
 	PluginsAllow string
 	// PluginMaxMemoryMiB caps plug-in memory requests; zero is 256 (PLT-149).
 	PluginMaxMemoryMiB uint32
@@ -139,6 +140,7 @@ type Config struct {
 }
 
 type App struct {
+	passwordHash    passwordHasher
 	releaseParser   releaseparser.Engine
 	backups         *backupservice.Service
 	nodeID          string // Config.NodeID, or "local"
@@ -257,7 +259,7 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := &App{releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
+	app := &App{passwordHash: newPasswordHasher(config.PasswordHash), releaseParser: arr.Engine{}, store: db, nodeID: cmp.Or(config.NodeID, "local")}
 	app.outbound = settings.New(db, app.nodeID)
 	app.backups = backupservice.New(backupConfig, db, func() string { return app.stateDir }, func(ctx context.Context, path string) error {
 		app.rootMu.RLock()
@@ -325,10 +327,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err := app.setupIdentity(config); err != nil {
 		return err
 	}
-	if err := identity.RecoverSanitisedOwner(ctx, app.store, config.OwnerName, config.OwnerPasswordFile, foldUsername, checkOfflinePasswordPolicy, func(password string, salt []byte) ([]byte, string) {
-		hash := hashPassword(password, salt)
-		return hash, encodePHC(salt, hash, argonMemory, argonTime, argonThreads)
-	}); err != nil {
+	if err := identity.RecoverSanitisedOwner(ctx, app.store, config.OwnerName, config.OwnerPasswordFile, foldUsername, checkOfflinePasswordPolicy, app.passwordHash.hash); err != nil {
 		return err
 	}
 	if err := app.setupOwner(ctx, config.OwnerName, config.OwnerPasswordFile); err != nil {

@@ -57,7 +57,7 @@ func forwardRequest(peer, user string, session bool) *http.Request {
 
 // TestForwardAuthHonouredOnlyFromTrustedProxies: trusted headers
 // authenticate only when forward-auth is on and the TCP peer is inside
-// TRUSTED_PROXIES; from anywhere else they are ignored (IAM-001, IAM-046).
+// BONNYREAD_TRUSTED_PROXIES; from anywhere else they are ignored (IAM-001, IAM-046).
 func TestForwardAuthHonouredOnlyFromTrustedProxies(t *testing.T) {
 	off := newForwardBackend(false)
 	checkProblem(t, serve(handlerFor(t, off), forwardRequest("10.0.0.5", "alice", false)), 401, "unauthenticated")

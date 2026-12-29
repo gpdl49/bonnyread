@@ -28,7 +28,7 @@ This file specifies who can use a bonnyread server and what they may do. It cove
 | Role | A named set of permissions. Seven built-in roles; custom roles are after P1 (D41). |
 | Role assignment | `(user, role, scope, source)`. Source is `manual`, `oidc_group`, `forward_auth_group` or `media_server_default`. |
 | Request | An **Intent** with `origin = user_request` (`02-domain-model.md`). "Request" is used for the user-facing concept and API resource. |
-| Loopback-only | The server's HTTP listeners bind only loopback addresses, `TRUSTED_PROXIES` is empty and forward-auth is disabled. A local reverse proxy therefore makes a server *not* loopback-only. |
+| Loopback-only | The server's HTTP listeners bind only loopback addresses, `BONNYREAD_TRUSTED_PROXIES` is empty and forward-auth is disabled. A local reverse proxy therefore makes a server *not* loopback-only. |
 | Owner, Admin, Manager, Member, Requester, Viewer, Service | The built-in roles (§Default roles). |
 
 ## Requirements
@@ -123,7 +123,7 @@ _Status (2026-12-27), IAM-038:_ implemented. An OIDC session records the identit
 
 **IAM-045** (MUST) Forward-auth sign-in (Authelia, Authentik and similar reverse-proxy authentication) is **opt-in and off by default** (D20). It is enabled only by the Owner (`auth_settings:manage`).
 
-**IAM-046** (MUST) Trusted headers are honoured only when the TCP peer is inside `TRUSTED_PROXIES` (`13-deployment.md` DEP-061). From any other peer these headers are ignored and the request is authenticated as if they were absent. Enabling forward-auth with an empty `TRUSTED_PROXIES` **MUST** be rejected with 422 `validation_failed`.
+**IAM-046** (MUST) Trusted headers are honoured only when the TCP peer is inside `BONNYREAD_TRUSTED_PROXIES` (`13-deployment.md` DEP-061). From any other peer these headers are ignored and the request is authenticated as if they were absent. Enabling forward-auth with an empty `BONNYREAD_TRUSTED_PROXIES` **MUST** be rejected with 422 `validation_failed`.
 
 **IAM-047** (MUST) Header names are configurable, with defaults `Remote-User`, `Remote-Groups` (comma-separated), `Remote-Email`, `Remote-Name`. The user header maps to an existing user holding a `forward_auth` identity with that subject, or, if the admin enables "match by username", to a human user with that username. Group headers map through the same group mapping rules as OIDC (IAM-034), with source `forward_auth_group`. JIT provisioning is a toggle, default **off**. [OPN-119]
 
@@ -293,7 +293,7 @@ _Status (2026-12-29):_ The off-by-default behaviour is decided, not built yet. T
 
 ### Audit log
 
-**IAM-090** (MUST) The audit log is append-only. Each event records: time, actor (user id and credential id and kind, or `system` with job id), action (the operation's `x-permission` plus operation id, or a named auth event), target (type, id, display name), a before/after JSON diff with every `writeOnly` field redacted, IP (resolved through `TRUSTED_PROXIES`), user agent, request id, outcome (`ok`, `denied`, `error`).
+**IAM-090** (MUST) The audit log is append-only. Each event records: time, actor (user id and credential id and kind, or `system` with job id), action (the operation's `x-permission` plus operation id, or a named auth event), target (type, id, display name), a before/after JSON diff with every `writeOnly` field redacted, IP (resolved through `BONNYREAD_TRUSTED_PROXIES`), user agent, request id, outcome (`ok`, `denied`, `error`).
 
 **IAM-091** (MUST) Recorded: all writes; all denied requests; logins (success and failure, with method); logouts; pairing claims and completions; credential creation, use of a new IP by a device, revocation and expiry; role and scope changes including group sync; quota bypasses; reads of secret-bearing resources' secret state. Not recorded: other reads and SSE traffic.
 

@@ -317,7 +317,7 @@ The detailed rules live in `10-identity-and-access.md`, `11-api-and-clients.md`,
 
 **ARC-071** (MUST) Outbound requests on behalf of plug-ins or non-admin input **MUST** pass an SSRF guard that blocks loopback, link-local and private ranges unless explicitly granted, re-checked after DNS resolution (`12-platform.md` §17). _Source: design/runtime.md §3.12._
 
-**ARC-072** (MUST) Custom scripts **MUST** be disableable deployment-wide by bootstrap configuration (`ALLOW_SCRIPTS=false`). _Source: design/runtime.md §3.7._
+**ARC-072** (MUST) Custom scripts **MUST** be disableable deployment-wide by bootstrap configuration (`BONNYREAD_ALLOW_SCRIPTS=false`). _Source: design/runtime.md §3.7._
 
 **ARC-073** (MUST) Container images **MUST** run as a non-root user with a read-only root filesystem and no root entrypoint that rewrites UIDs. _Source: design/identity-api-deployment.md §3.11._
 

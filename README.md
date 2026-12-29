@@ -109,46 +109,10 @@ listeners, credentials, SQLite file, downloader state and media directories.
 
 ### Configuration
 
-Set the following environment variables. Only the state directory is needed to start: a fresh install without an indexer, download client or library still serves setup and first run, and health reports `indexer_not_configured`, `download_client_not_configured` and `library_not_configured` until they are added.
-
-| Variable | Role |
-| --- | --- |
-| `BONNYREAD_DATA_DIR` | Optional data directory; the installed service sets it |
-| `BONNYREAD_STATE_DIR` | Local state directory, default `<data>/state`, or `./state` without a data directory |
-| `BONNYREAD_DOWNLOAD_DIR` | Dedicated NZBFast output root, mounted at the same absolute path in both processes. Default `<state>/downloads` |
-| `BONNYREAD_LIBRARY_DIR` | Optional. Dedicated movie library root, separate from the download root; without it, add the library in first run |
-| `BONNYREAD_BLACKHOLE_NODE_ID`, `BONNYREAD_BLACKHOLE_NAMESPACE_ID` | Optional overrides. Two different UUIDs that identify this node and its local filesystem for the torrent blackhole. By default the node UUID derives from the node ID and the namespace UUID is kept in `STATE_DIR/blackhole-namespace`. Never copy either to another node or a cloned volume. |
-| `BONNYREAD_INDEXER_URL` | Optional. Origin of the bootstrap Newznab indexer, such as the fixture; set it together with the key file. Add other indexers in the UI |
-| `BONNYREAD_INDEXER_KEY_FILE` | Optional. File containing that indexer's API key |
-| `BONNYREAD_NZBFAST_URL` | Optional. Dedicated NZBFast HTTP origin; set it together with the key file |
-| `BONNYREAD_NZBFAST_KEY_FILE` | Optional. File containing the dedicated downloader API key |
-| `BONNYREAD_NZBFAST_REMOVE_COMPLETED` | Optional, default `true`. Remove the NZBFast history item and its downloaded data after the import |
-| `BONNYREAD_NZBFAST_REMOVE_FAILED` | Optional, default `true`. Remove the NZBFast history item and its data after a failed download |
-| `BOOTSTRAP_OWNER_USERNAME` | Initial Owner name, used on the first open |
-| `BOOTSTRAP_OWNER_PASSWORD_FILE` | File containing the initial Owner password, used on the first open |
-| `BONNYREAD_LISTEN` | Listen address, default `127.0.0.1:7979` |
-| `BONNYREAD_PUBLIC_ORIGIN` | Browser origin used for cookie and same-origin checks, default `http://127.0.0.1:7979` |
-| `BASE_URL` | Optional mount path under the browser origin |
-| `TRUSTED_PROXIES` | CIDRs allowed to set forwarding and forward-auth headers, default none |
-| `TLS_MODE`, `TLS_CERT_FILE`, `TLS_KEY_FILE` | TLS on the main listener, default off (DEP-061) |
-| `LOCAL_ENDPOINT`, `LOCAL_PAIRING_PRINCIPALS` | Local endpoint for desktop pairing: `default` or a path, and the OS accounts that may pair. See the [HTTP API notes](internal/api/README.md#local-first-owner-pairing) |
-| `SETUP_URL_LOG` | `true` logs the one-time setup URL while no Owner exists, default `false` |
-| `BOOTSTRAP_OWNER_OIDC_GROUP`, `OIDC_SEED` | Unattended first Owner by OIDC group, and providers seeded at first start (DEP-061) |
-| `BONNYREAD_ROLES` | Node roles, default `api,worker` |
-| `BONNYREAD_PROFILE_DEFAULTS` | `false` skips linking the default profile database, default `true` |
-| `BONNYREAD_AUDIT_RETENTION_DAYS` | Whole days that audit events are kept |
-| `ALLOW_SCRIPTS`, `PLUGINS_ALLOW`, `PLUGINS_MAX_MEMORY_MIB` | Custom-script and plug-in limits (`docs/spec/12-platform.md`) |
-| `BONNYREAD_NODE_ID` | Node name on node-scoped health issues, default the host name |
-| `BONNYREAD_BACKUP_MAX_AGE` | Optional Go duration such as `192h`; enables a health warning when the newest `bonnyread-*.tar.zst` archive is older |
-| `BONNYREAD_BACKUP_DIR` | Backup directory, default `<state>/backups` |
-| `BONNYREAD_BACKUP_INTERVAL` | Interval between scheduled SQLite backups |
-| `BONNYREAD_BACKUP_PASSPHRASE_FILE` | File with the passphrase that encrypts and opens `.tar.zst.age` archives |
-| `BONNYREAD_BACKUP_IMPORT_MAX_BYTES` | Size limit for an uploaded backup archive |
-| `BONNYREAD_ADMIN_ADDR` | Optional admin listener (DEP-011), for example `:9979`: `/metrics`, `/metrics/cluster` (both need `metrics:read`), `/livez`, `/readyz` |
-| `BONNYREAD_PPROF` | `true` adds `/debug/pprof` to the admin listener; it requires a `system:manage` credential |
-| `BONNYREAD_MIGRATE` | `auto` (default) migrates at startup; `off` never migrates and keeps the node live but not ready while migrations it needs are pending (DEP-092) |
-| `BONNYREAD_READINESS_DRAIN` | Go duration `/readyz` fails after SIGTERM before shutdown, default `0s` (the Helm chart sets `5s`) |
-| `BONNYREAD_DB_LISTEN_DSN` / `_FILE` | PostgreSQL connection for LISTEN sessions, default the main DSN; must be direct or session-pooled (DEP-018) |
+Set bootstrap configuration through environment variables. See the
+[operator guide environment reference](docs/operations.md#bootstrap-environment)
+for the keys, defaults and file-backed secrets. A fresh install can serve setup
+before you configure an indexer, download client or library.
 
 `bonnyread migrate up` applies pending migrations without starting the core
 (PostgreSQL under the advisory lock; SQLite behind the writer lock and a

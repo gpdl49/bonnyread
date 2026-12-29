@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -17,28 +18,28 @@ import (
 
 func TestDeployConfig(t *testing.T) {
 	t.Setenv("BONNYREAD_MIGRATE", "off")
-	database, err := deployConfig(store.DatabaseConfig{})
+	database, err := adminDatabaseConfig()
 	if err != nil || !database.MigrationsOff() {
-		t.Fatalf("MIGRATE=off: %v", err)
+		t.Fatalf("BONNYREAD_MIGRATE=off: %v", err)
 	}
-	t.Setenv("BONNYREAD_MIGRATE", "")
-	t.Setenv("MIGRATE", "sometimes")
-	if _, err := deployConfig(store.DatabaseConfig{}); err == nil {
-		t.Fatal("accepted MIGRATE=sometimes")
+	t.Setenv("BONNYREAD_MIGRATE", "sometimes")
+	if _, err := adminDatabaseConfig(); err == nil {
+		t.Fatal("accepted BONNYREAD_MIGRATE=sometimes")
 	}
-	t.Setenv("MIGRATE", "auto")
+	t.Setenv("BONNYREAD_MIGRATE", "auto")
 	t.Setenv("BONNYREAD_DB_LISTEN_DSN", "postgres://listener@127.0.0.1/x")
-	if _, err := deployConfig(store.DatabaseConfig{}); err == nil {
-		t.Fatal("accepted DB_LISTEN_DSN with SQLite")
+	if _, err := adminDatabaseConfig(); err == nil {
+		t.Fatal("accepted BONNYREAD_DB_LISTEN_DSN with SQLite")
 	}
+	t.Setenv("BONNYREAD_DB_DSN", "postgres://db@127.0.0.1/x")
 	file := filepath.Join(t.TempDir(), "listen")
 	t.Setenv("BONNYREAD_DB_LISTEN_DSN_FILE", file)
-	if _, err := deployConfig(store.PostgreSQL("postgres://db@127.0.0.1/x")); err == nil {
-		t.Fatal("accepted both DB_LISTEN_DSN and DB_LISTEN_DSN_FILE")
+	if _, err := adminDatabaseConfig(); err == nil {
+		t.Fatal("accepted both BONNYREAD_DB_LISTEN_DSN and BONNYREAD_DB_LISTEN_DSN_FILE")
 	}
 	t.Setenv("BONNYREAD_PPROF", "maybe")
-	if _, err := pprofEnabled(); err == nil {
-		t.Fatal("accepted PPROF=maybe")
+	if _, err := readBootstrap("BONNYREAD_PPROF", os.LookupEnv); err == nil {
+		t.Fatal("accepted BONNYREAD_PPROF=maybe")
 	}
 }
 
@@ -77,7 +78,7 @@ func TestAdminHandler(t *testing.T) {
 	}
 }
 
-// A MIGRATE=off node is live and not ready until another process migrates.
+// A BONNYREAD_MIGRATE=off node is live and not ready until another process migrates.
 func TestWaitForSchemaSQLite(t *testing.T) {
 	previous := schemaPoll
 	schemaPoll = 50 * time.Millisecond

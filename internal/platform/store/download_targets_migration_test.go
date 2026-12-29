@@ -25,7 +25,7 @@ func openBeforeVersion(t *testing.T, config DatabaseConfig, state, version strin
 	var closeDB func() error
 	if config.IsPostgres() {
 		engine = dialect.Postgres
-		pool, pg, err := openPostgres(ctx, config.dsn)
+		pool, pg, err := config.openPostgres(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

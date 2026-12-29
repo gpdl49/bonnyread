@@ -13,7 +13,7 @@ guide() {
   ' "$guide_path" >"$work/guide.fish"
   test -s "$work/guide.fish"
   echo "Running guide section: $section (release $release)"
-  chart=$chart namespace=$namespace fish --no-config "$work/guide.fish"
+  chart=${2:-$chart} namespace=$namespace fish --no-config "$work/guide.fish"
 }
 
 check_guide_commands() {
@@ -197,7 +197,7 @@ expect_baseline_migration_refusal() {
   local baseline_values=$1 revision=$2
   # Run the old migration hook against the upgraded database without
   # deploying an old application replica or changing the Helm release.
-  helm template "$release" "$chart" --namespace "$namespace" -f "$baseline_values" \
+  helm template "$release" "$work/legacy/charts/bonnyread" --namespace "$namespace" -f "$baseline_values" \
     --show-only templates/migrate-job.yaml |
     kubectl create --dry-run=client -f - -o json |
     jq '.metadata.name = "baseline-schema-check" |
@@ -213,9 +213,7 @@ expect_baseline_migration_refusal() {
 run_operations_rehearsal() {
   local origin=http://127.0.0.1:17979
   local deployment=ops-bonnyread recovery_index=0
-  # Published main image after #393. The D34 migration drops a column and
-  # records an incompatible revision, so restoring the old schema matters.
-  local migration_upgrade=956c00c2c3b0c56eb1cc1f32d7cdb7bfccec7a76
+  # The D34 migration from #393 records an incompatible revision.
   local migration_version=20261229440000
   local migration_sql="SELECT count(*) FROM bonnyread_atlas_revisions WHERE version = '$migration_version'"
   local baseline_values="$work/ops.yaml"
@@ -264,6 +262,7 @@ publicOrigin: $origin
 image:
   tag: sha-$baseline
 database:
+  driver: postgres
   existingSecret: bonnyread-database
 indexer:
   url: http://fixture:8080
@@ -286,7 +285,7 @@ YAML
   # Use the exact recovery environment from the guide.
   awk '/^extraEnv:$/ { inside = 1 } inside && /^```$/ { exit } inside { print }' \
     "$chart/../../docs/operations.md" >>"$values_file"
-  guide install
+  guide install "$work/legacy/charts/bonnyread"
   open_app
   sign_in
   ops_pod=$(check_client_pod "$release")
@@ -348,13 +347,14 @@ YAML
   backup_setting true
   guide stop
 
-  sed "s/tag: sha-$baseline/tag: sha-$migration_upgrade/" "$baseline_values" >"$work/upgraded-values.yaml"
+  sed '/^image:$/,+1d' "$baseline_values" >"$work/upgraded-values.yaml"
+  cat "$head_values" >>"$work/upgraded-values.yaml"
   values_file="$work/upgraded-values.yaml"
   guide upgrade
   open_app
   sign_in
   test "$(kubectl get deployment "$deployment" -o jsonpath='{.spec.template.spec.containers[?(@.name=="bonnyread")].image}')" = \
-    "ghcr.io/gpdl49/bonnyread:sha-$migration_upgrade"
+    "$head_image:$head_tag"
   test "$(postgres -d operations -Atc "$migration_sql")" = 1
   backup_setting true
   library_record
@@ -384,7 +384,7 @@ YAML
   sed 's/existingSecret: bonnyread-database/existingSecret: restored-database/' "$baseline_values" \
     >"$work/restored-values.yaml"
   values_file="$work/restored-values.yaml"
-  guide upgrade
+  guide upgrade "$work/legacy/charts/bonnyread"
   open_app
   sign_in
   test "$(kubectl get deployment "$deployment" -o jsonpath='{.spec.template.spec.containers[?(@.name=="bonnyread")].image}')" = \

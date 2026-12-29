@@ -103,7 +103,7 @@ class KubernetesRehearsalTest(unittest.TestCase):
         ):
             self.assertEqual(env[variable], mounts[volume])
         self.assertEqual(len(set(mounts.values())), len(mounts))
-        self.assertEqual(env["BOOTSTRAP_OWNER_PASSWORD_FILE"], mounts["bootstrap"] + "/owner-password")
+        self.assertEqual(env["BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE"], mounts["bootstrap"] + "/owner-password")
         bootstrap = next(volume["secret"] for volume in pod["volumes"] if volume["name"] == "bootstrap")
         self.assertEqual(bootstrap["secretName"], "bonnyread-bootstrap")
         self.assertIn({"key": "owner-password", "path": "owner-password"}, bootstrap["items"])

@@ -41,11 +41,8 @@ func runAdminCommand(ctx context.Context, args []string, stdout, stderr io.Write
 		}
 		supplied = strings.TrimRight(string(raw), "\r\n")
 	}
-	database, err := databaseConfig()
+	database, err := adminDatabaseConfig()
 	if err != nil {
-		return err
-	}
-	if database, err = deployConfig(database); err != nil {
 		return err
 	}
 	db, err := store.OpenConfigured(ctx, stateDirectory(), database, store.BackupOptions{})

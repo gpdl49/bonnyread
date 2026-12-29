@@ -26,7 +26,7 @@ func RecoverSanitisedOwner(ctx context.Context, db *store.Store, name, passwordF
 		return nil
 	}
 	if name == "" || passwordFile == "" {
-		return errors.New("sanitised import requires the username of an enabled Owner and BOOTSTRAP_OWNER_PASSWORD_FILE")
+		return errors.New("sanitised import requires the username of an enabled Owner and BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE")
 	}
 	data, err := os.ReadFile(passwordFile)
 	if err != nil {

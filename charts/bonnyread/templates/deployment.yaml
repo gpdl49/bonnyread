@@ -63,7 +63,7 @@ spec:
               protocol: TCP
             {{- end }}
           env:
-            - name: BONNYREAD_LISTEN
+            - name: BONNYREAD_HTTP_ADDR
               value: "0.0.0.0:7979"
             {{- if .Values.adminListener.enabled }}
             - name: BONNYREAD_ADMIN_ADDR
@@ -90,7 +90,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             {{- with .Values.publicOrigin }}
-            - name: BONNYREAD_PUBLIC_ORIGIN
+            - name: BONNYREAD_BASE_URL
               value: {{ . | quote }}
             {{- end }}
             {{- include "bonnyread.databaseEnv" . | nindent 12 }}
@@ -115,17 +115,17 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- with .Values.auth.bootstrapOwner.oidcGroup }}
-            - name: BOOTSTRAP_OWNER_OIDC_GROUP
+            - name: BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP
               value: {{ . | quote }}
             {{- end }}
             {{- with .Values.auth.oidc.providers }}
-            - name: OIDC_SEED
+            - name: BONNYREAD_OIDC_SEED
               value: {{ include "bonnyread.oidcSeed" $ | quote }}
             {{- end }}
             {{- with .Values.auth.bootstrapOwner.username }}
-            - name: BOOTSTRAP_OWNER_USERNAME
+            - name: BONNYREAD_BOOTSTRAP_OWNER_USERNAME
               value: {{ . | quote }}
-            - name: BOOTSTRAP_OWNER_PASSWORD_FILE
+            - name: BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE
               value: /run/secrets/bonnyread/owner-password
             {{- end }}
             {{- with .Values.extraEnv }}

@@ -39,7 +39,7 @@ func TestHealthcheckCommand(t *testing.T) {
 		w.WriteHeader(status)
 	}))
 	defer server.Close()
-	t.Setenv("BONNYREAD_LISTEN", server.Listener.Addr().String())
+	t.Setenv("BONNYREAD_HTTP_ADDR", server.Listener.Addr().String())
 	ctx := context.Background()
 	if err := run(ctx, []string{"healthcheck"}); err != nil {
 		t.Fatalf("healthy server: %v", err)
@@ -57,7 +57,7 @@ func TestHealthcheckCommand(t *testing.T) {
 	}
 	closed := listener.Addr().String()
 	listener.Close()
-	t.Setenv("BONNYREAD_LISTEN", closed)
+	t.Setenv("BONNYREAD_HTTP_ADDR", closed)
 	if err := run(ctx, []string{"healthcheck"}); err == nil {
 		t.Fatal("closed port reported healthy")
 	}

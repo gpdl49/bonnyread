@@ -10,7 +10,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 - API-067: the stream cap is fixed at 4 per session and 64 per process (`internal/api/events.go`), not a setting.
 - API-061: the current stream needs `library:read`. Requester access is decided for P2 and not built yet (D41).
 - API-073: each browser tab opens its own stream.
-- API-091: the default socket is `<data>/state/run/bonnyread.sock`, and the endpoint is off unless `LOCAL_ENDPOINT` is set (`bonnyread service install` sets it for system services).
+- API-091: the default socket is `<data>/state/run/bonnyread.sock`, and the endpoint is off unless `BONNYREAD_LOCAL_ENDPOINT` is set (`bonnyread service install` sets it for system services).
 - API-094: of the `admin` commands only `create-service-account` exists. It opens the database directly, so a SQLite core must be stopped first.
 - API-106: `POST /items/{id}/search`, `POST /download-clients/{id}/notify`, `…/clone` and `POST /system/shutdown` do not exist.
 
@@ -33,7 +33,7 @@ This file specifies the public REST API (`/api/v1`) and its conventions, the Ope
 
 ### Base and versioning
 
-**API-001** (MUST) All API operations live under `/api/v1`, relative to the configured base path (`13-deployment.md` DEP-061 `BASE_URL`).
+**API-001** (MUST) All API operations live under `/api/v1`, relative to the configured base path (`13-deployment.md` DEP-061 `BONNYREAD_BASE_URL`).
 
 **API-002** (MUST) Within v1 only additive changes are allowed: new operations, new optional request fields, new response fields, new enum values. Clients **MUST** tolerate unknown fields and unknown enum values. _Source: A7._
 
@@ -225,11 +225,11 @@ The advertisement's SRV target is `bonnyread-<host>.local`, distinct from the OS
 
 ### Local endpoint and desktop pairing
 
-**API-091** (MUST) [After P1, D35] The core serves a local endpoint: a Unix domain socket at `<data>/run/bonnyread.sock` (mode `0660`, owned by the service account and group `bonnyread`), or on Windows a named pipe `\\.\pipe\bonnyread` created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and a DACL granting only the principals of API-093. The path is configurable (`LOCAL_ENDPOINT`, DEP-061). It speaks HTTP/1.1 and serves only `GET /api/v1/meta`, `/api/v1/local/*` and nothing else. _Source: D20; A15._
+**API-091** (MUST) [After P1, D35] The core serves a local endpoint: a Unix domain socket at `<data>/run/bonnyread.sock` (mode `0660`, owned by the service account and group `bonnyread`), or on Windows a named pipe `\\.\pipe\bonnyread` created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and a DACL granting only the principals of API-093. The path is configurable (`BONNYREAD_LOCAL_ENDPOINT`, DEP-061). It speaks HTTP/1.1 and serves only `GET /api/v1/meta`, `/api/v1/local/*` and nothing else. _Source: D20; A15._
 
 **API-092** (MUST) [After P1, D35] The server identifies the caller solely by peer credentials obtained from the kernel for the connection: `SO_PEERCRED` (Linux), `getpeereid`/`LOCAL_PEERCRED` (macOS), the client token of the named pipe (`ImpersonateNamedPipeClient`, Windows). Nothing in the request body or headers identifies the local caller. No pairing secret is written to any file.
 
-**API-093** (MUST) [After P1, D35] Allowed local peers: the service account; `root` (Unix) or an elevated member of `BUILTIN\Administrators` (Windows); OS principals granted at install (`bonnyread service install --grant-pairing <user>`, stored as `LOCAL_PAIRING_PRINCIPALS`); and, on Unix, members of the OS group `bonnyread`. Other peers receive 403 `local_peer_not_allowed` and are audited.
+**API-093** (MUST) [After P1, D35] Allowed local peers: the service account; `root` (Unix) or an elevated member of `BUILTIN\Administrators` (Windows); OS principals granted at install (`bonnyread service install --grant-pairing <user>`, stored as `BONNYREAD_LOCAL_PAIRING_PRINCIPALS`); and, on Unix, members of the OS group `bonnyread`. Other peers receive 403 `local_peer_not_allowed` and are audited.
 
 **API-094** (MUST) [P1, D41] An operator with shell access inside the container **MUST** be able to reset the Owner password with `bonnyread admin reset-password`. The action **MUST** revoke the Owner's sessions and be audited. The existing `bonnyread admin create-service-account` command remains available. Desktop break-glass transport follows the desktop phase (D35).
 
@@ -247,9 +247,9 @@ The advertisement's SRV target is `bonnyread-<host>.local`, distinct from the OS
 `bonnyread://pair?s=<serverId>&u=<url1>,<url2>&fp=<sha256 SPKI, if self-signed>&c=<secret>`.
 The device verifies `serverId` and fingerprint and calls `POST /api/v1/pairing/claim {secret | code, device}`; the server returns a device credential with the user's permissions or the cap, and emits `pairing.claimed` to the user's streams. Claims are throttled by IAM-058. QR scanning applies to mobile apps (later); code entry works for a second desktop in P1.
 
-**API-100** (MUST) Headless first Owner (container, headless package): when no Owner exists and no bootstrap owner is configured, the core creates a `bootstrap` pairing secret and, if `SETUP_URL_LOG` is true (default in the container image and headless packages, false for desktop installs), prints one line `https://<host>/setup#t=<secret>` to stdout. The secret travels in the URL fragment; the SPA posts it to `POST /api/v1/setup/claim` and then `POST /api/v1/setup/complete {username, password, totp?}`. An expired secret is replaced and the line printed again while no Owner exists. `bonnyread setup-url` (API-094) prints a fresh one on demand. Once an Owner exists, both endpoints return 404.
+**API-100** (MUST) Headless first Owner (container, headless package): when no Owner exists and no bootstrap owner is configured, the core creates a `bootstrap` pairing secret and, if `BONNYREAD_SETUP_URL_LOG` is true (default in the container image and headless packages, false for desktop installs), prints one line `https://<host>/setup#t=<secret>` to stdout. The secret travels in the URL fragment; the SPA posts it to `POST /api/v1/setup/claim` and then `POST /api/v1/setup/complete {username, password, totp?}`. An expired secret is replaced and the line printed again while no Owner exists. `bonnyread setup-url` (API-094) prints a fresh one on demand. Once an Owner exists, both endpoints return 404.
 
-**API-101** (MUST) Unattended first Owner: `BOOTSTRAP_OWNER_OIDC_GROUP` (members of that group at the first OIDC login of the configured provider become Owner) or `BOOTSTRAP_OWNER_USERNAME` with `BOOTSTRAP_OWNER_PASSWORD_FILE` (DEP-061). When set, no setup URL is printed.
+**API-101** (MUST) Unattended first Owner: `BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP` (members of that group at the first OIDC login of the configured provider become Owner) or `BONNYREAD_BOOTSTRAP_OWNER_USERNAME` with `BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE` (DEP-061). When set, no setup URL is printed.
 
 ### Native sign-in
 
@@ -329,7 +329,7 @@ ServerProfile { serverId uuid; name; urls []string (ordered); certFingerprint st
 1. The NSIS installer runs `bonnyread.exe service install --data "%ProgramData%\bonnyread" --grant-pairing <installing user SID>` and starts the service (DEP-030).
 2. The core writes default bootstrap config (loopback `127.0.0.1:7979`, SQLite, TLS off), migrates, opens `\\.\pipe\bonnyread`. No Owner exists.
 3. The installer launches the app. The app opens the pipe, verifies the server process runs as `NT SERVICE\bonnyread` (API-095), and calls `GET /api/v1/meta` (`setupComplete: false`, `local.httpUrls: ["http://127.0.0.1:7979"]`).
-4. `POST /api/v1/local/pair`. The server reads the client token SID; it is in `LOCAL_PAIRING_PRINCIPALS`. Response `create-owner`.
+4. `POST /api/v1/local/pair`. The server reads the client token SID; it is in `BONNYREAD_LOCAL_PAIRING_PRINCIPALS`. Response `create-owner`.
 5. The user enters username and password (TOTP optional). `POST /local/pair/complete` creates the Owner, links `local_os` for the SID, audits `pairing.claimed` and `user.created`, returns `brd_…`.
 6. The app stores the credential in Credential Manager, saves the server profile, and connects over `http://127.0.0.1:7979` with the bearer token, then opens SSE.
 7. Failure paths: another Windows user on the same PC runs the app → 403 `local_peer_not_allowed`, and the app offers normal sign-in (after the owner has created an account for them). The pipe server is not the service account → abort with a warning.

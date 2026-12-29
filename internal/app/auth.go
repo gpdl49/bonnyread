@@ -12,7 +12,6 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -50,12 +49,12 @@ func pendingLocalServer(server *ent.Server) bool {
 	return server.OwnerName == localBootstrapName && len(server.OwnerSalt) == 1 && len(server.OwnerHash) == argonKeyLen
 }
 
-// setupOwner creates the first Owner from BOOTSTRAP_OWNER_USERNAME and
-// BOOTSTRAP_OWNER_PASSWORD_FILE, or, when neither is set, leaves Owner setup
+// setupOwner creates the first Owner from BONNYREAD_BOOTSTRAP_OWNER_USERNAME and
+// BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE, or, when neither is set, leaves Owner setup
 // to the local endpoint (API-096) and the setup URL (API-100). No other path
 // creates the first Owner (IAM-002).
 func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error {
-	// BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
+	// BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP replaces the setup URL (API-101).
 	app.setupURLs.enabled = name == "" && passwordFile == "" && app.oidc.bootstrapGroup == ""
 	return app.transact(ctx, func(tx *store.Tx, log *auditLog) error {
 		server, err := tx.Catalog.Server.Query().Only(ctx)
@@ -91,7 +90,7 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error
 			return nil
 		}
 		if name == "" || passwordFile == "" {
-			return errors.New("initial Owner requires BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD_FILE")
+			return errors.New("initial Owner requires BONNYREAD_BOOTSTRAP_OWNER_USERNAME and BONNYREAD_BOOTSTRAP_OWNER_PASSWORD_FILE")
 		}
 		data, err := os.ReadFile(passwordFile)
 		if err != nil {
@@ -108,7 +107,7 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error
 		if _, err := rand.Read(salt); err != nil {
 			return err
 		}
-		hash := hashPassword(password, salt)
+		hash, phc := app.passwordHash.hash(password, salt)
 		if server == nil {
 			app.server, err = createServer(ctx, tx, name, salt, hash)
 			if err != nil {
@@ -120,7 +119,7 @@ func (app *App) setupOwner(ctx context.Context, name, passwordFile string) error
 		if hasUsers {
 			return nil
 		}
-		_, err = createBootstrapOwner(ctx, tx, log, name, encodePHC(salt, hash, argonMemory, argonTime, argonThreads))
+		_, err = createBootstrapOwner(ctx, tx, log, name, phc)
 		return err
 	})
 }
@@ -153,10 +152,6 @@ func createBootstrapOwner(ctx context.Context, tx *store.Tx, log *auditLog, name
 	return owner, log.record(record)
 }
 
-func hashPassword(password string, salt []byte) []byte {
-	return argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
-}
-
 func encodePHC(salt, key []byte, memory uint32, iterations uint32, threads uint8) string {
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, memory, iterations, threads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key))
@@ -165,17 +160,9 @@ func encodePHC(salt, key []byte, memory uint32, iterations uint32, threads uint8
 // hashSlots bounds concurrent argon2id work to GOMAXPROCS (IAM-021).
 var hashSlots = make(chan struct{}, runtime.GOMAXPROCS(0))
 
-func newPasswordHash(password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	return encodePHC(salt, hashPassword(password, salt), argonMemory, argonTime, argonThreads), nil
-}
-
-// verifyPassword checks password against an argon2id PHC string. rehash
-// reports stored parameters weaker than the defaults (IAM-020).
-func verifyPassword(ctx context.Context, phc, password string) (ok, rehash bool, err error) {
+// verify checks an argon2id PHC string and reports whether the stored
+// parameters are weaker than this process's settings (IAM-020).
+func (h passwordHasher) verify(ctx context.Context, phc, password string) (ok, rehash bool, err error) {
 	var version int
 	var memory, iterations uint32
 	var threads uint8
@@ -205,18 +192,8 @@ func verifyPassword(ctx context.Context, phc, password string) (ok, rehash bool,
 	}
 	actual := argon2.IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(key)))
 	ok = subtle.ConstantTimeCompare(actual, key) == 1
-	return ok, memory < argonMemory || iterations < argonTime || threads < argonThreads, nil
+	return ok, memory < h.MemoryKiB || iterations < h.Iterations || threads < h.Parallelism, nil
 }
-
-// dummyHash is verified for unknown users so their timing matches a wrong
-// password (IAM-059).
-var dummyHash = sync.OnceValue(func() string {
-	phc, err := newPasswordHash(rand.Text())
-	if err != nil {
-		panic(err)
-	}
-	return phc
-})
 
 func tokenHash(token string) string {
 	hash := sha256.Sum256([]byte(token))
@@ -252,11 +229,13 @@ func (app *App) Login(ctx context.Context, name, password string) (httpapi.Login
 	if err != nil && !ent.IsNotFound(err) {
 		return httpapi.LoginSession{}, err
 	}
-	phc := dummyHash()
+	var phc string
 	if candidate != nil && candidate.PasswordHash != "" {
 		phc = candidate.PasswordHash
+	} else {
+		phc = app.passwordHash.dummy()
 	}
-	ok, rehash, err := verifyPassword(ctx, phc, password)
+	ok, rehash, err := app.passwordHash.verify(ctx, phc, password)
 	if err != nil {
 		return httpapi.LoginSession{}, err
 	}
@@ -274,7 +253,7 @@ func (app *App) Login(ctx context.Context, name, password string) (httpapi.Login
 			return err
 		}
 		if rehash {
-			replacement, err := newPasswordHash(password)
+			replacement, err := app.passwordHash.newHash(password)
 			if err != nil {
 				return err
 			}

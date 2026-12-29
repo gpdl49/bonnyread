@@ -219,7 +219,7 @@ func (h *identityHarness) audit(action string) []*ent.AuditEvent {
 
 func (h *identityHarness) addUser(name string, role user.Role) *ent.User {
 	h.t.Helper()
-	phc, err := newPasswordHash(identityPassword)
+	phc, err := newPasswordHasher(PasswordHashConfig{}).newHash(identityPassword)
 	if err != nil {
 		h.t.Fatal(err)
 	}

@@ -210,7 +210,7 @@ func (app *App) CompleteLocalPair(ctx context.Context, input httpapi.LocalPairCo
 	case <-ctx.Done():
 		return httpapi.LocalPairResult{}, ctx.Err()
 	}
-	phc, err := newPasswordHash(input.Password)
+	phc, err := app.passwordHash.newHash(input.Password)
 	<-hashSlots
 	if err != nil {
 		return httpapi.LocalPairResult{}, err

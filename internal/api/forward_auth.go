@@ -14,7 +14,7 @@ import (
 // reverse-proxy headers (IAM-049). Nothing is stored.
 const CredentialForwardAuth CredentialKind = "forward_auth"
 
-// ForwardAuthPolicy is the deployment's trusted proxies (TRUSTED_PROXIES,
+// ForwardAuthPolicy is the deployment's trusted proxies (BONNYREAD_TRUSTED_PROXIES,
 // DEP-061) and the Owner's forward-auth settings (IAM-045–IAM-047).
 type ForwardAuthPolicy struct {
 	TrustedProxies []netip.Prefix

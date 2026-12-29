@@ -339,7 +339,7 @@ func mustJSON(t *testing.T, v any) []byte {
 }
 
 // TestOIDCBootstrapOwner covers API-101 and DEP-064: with
-// BOOTSTRAP_OWNER_OIDC_GROUP and a seeded provider, the first member of the
+// BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP and a seeded provider, the first member of the
 // group to sign in becomes Owner; nobody else gets in before that, and no
 // setup URL is offered.
 func TestOIDCBootstrapOwner(t *testing.T) {
@@ -365,7 +365,7 @@ func TestOIDCBootstrapOwner(t *testing.T) {
 	})
 	idp.Now = h.core.now
 	if h.core.setupURLs.enabled {
-		t.Fatal("the setup URL is enabled with BOOTSTRAP_OWNER_OIDC_GROUP")
+		t.Fatal("the setup URL is enabled with BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP")
 	}
 	h.expect(h.send("POST", "/api/v1/setup/claim", `{"secret":"x"}`, credential{}), 404, "not_found")
 

@@ -51,7 +51,7 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`)
 type oidcRegistry struct {
 	mu        sync.Mutex
 	providers map[string]oidcEntry
-	// bootstrapGroup is BOOTSTRAP_OWNER_OIDC_GROUP (API-101).
+	// bootstrapGroup is BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP (API-101).
 	bootstrapGroup string
 	// client replaces the HTTP client of every provider (tests).
 	client *http.Client
@@ -407,7 +407,7 @@ func (app *App) oidcSignIn(ctx context.Context, tx *store.Tx, log *auditLog, row
 		}
 	case !hasOwner:
 		// Before the first Owner exists, only a member of
-		// BOOTSTRAP_OWNER_OIDC_GROUP may sign in, and becomes Owner (API-101).
+		// BONNYREAD_BOOTSTRAP_OWNER_OIDC_GROUP may sign in, and becomes Owner (API-101).
 		if app.oidc.bootstrapGroup == "" || !slices.Contains(groups, app.oidc.bootstrapGroup) {
 			return oidcOutcome{}, &oidcDenial{code: "not_provisioned"}
 		}
@@ -1152,7 +1152,7 @@ func (app *App) DeleteOIDCProvider(ctx context.Context, id string) error {
 	})
 }
 
-// OIDCSeed is one provider of OIDC_SEED (DEP-061). The secret is read from
+// OIDCSeed is one provider of BONNYREAD_OIDC_SEED (DEP-061). The secret is read from
 // ClientSecretFile; inline secrets are refused.
 type OIDCSeed struct {
 	gen.OidcProviderInput
@@ -1160,22 +1160,25 @@ type OIDCSeed struct {
 	clientSecret     string
 }
 
-// ParseOIDCSeed parses the OIDC_SEED JSON array and reads secret files.
+// ParseOIDCSeed parses the BONNYREAD_OIDC_SEED JSON array and reads secret files.
 func ParseOIDCSeed(value string, readFile func(string) ([]byte, error)) ([]OIDCSeed, error) {
 	var seeds []OIDCSeed
-	if err := json.Unmarshal([]byte(value), &seeds); err != nil {
-		return nil, errors.New("OIDC_SEED must be a JSON array of providers")
+	if err := json.Unmarshal([]byte(value), &seeds); err != nil || seeds == nil {
+		return nil, errors.New("BONNYREAD_OIDC_SEED must be a JSON array of providers")
 	}
 	for i := range seeds {
 		if seeds[i].ClientSecret.IsSpecified() {
-			return nil, fmt.Errorf("OIDC_SEED provider %q: put the client secret in clientSecretFile", seeds[i].Slug)
+			return nil, errors.New("BONNYREAD_OIDC_SEED: put client secrets in clientSecretFile")
 		}
 		if seeds[i].ClientSecretFile != "" {
 			data, err := readFile(seeds[i].ClientSecretFile)
 			if err != nil {
-				return nil, fmt.Errorf("OIDC_SEED provider %q: could not read clientSecretFile", seeds[i].Slug)
+				return nil, fmt.Errorf("cannot read BONNYREAD_OIDC_SEED clientSecretFile at %q", seeds[i].ClientSecretFile)
 			}
 			seeds[i].clientSecret = strings.TrimRight(string(data), "\r\n")
+			if seeds[i].clientSecret == "" {
+				return nil, fmt.Errorf("BONNYREAD_OIDC_SEED clientSecretFile at %q is empty", seeds[i].ClientSecretFile)
+			}
 		}
 	}
 	return seeds, nil
@@ -1204,7 +1207,7 @@ func (app *App) seedOIDC(ctx context.Context, seeds []OIDCSeed) error {
 		})
 		var p *httpapi.Problem
 		if errors.As(err, &p) {
-			return fmt.Errorf("OIDC_SEED provider %q: %s", seed.Slug, p.Detail)
+			return fmt.Errorf("BONNYREAD_OIDC_SEED provider %q: %s", seed.Slug, p.Detail)
 		}
 		if err != nil {
 			return err

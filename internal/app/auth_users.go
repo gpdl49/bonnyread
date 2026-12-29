@@ -323,7 +323,7 @@ func (app *App) CreateUser(ctx context.Context, input gen.UserInput) (gen.User, 
 		return gen.User{}, err
 	}
 	// Hash before the transaction, so the slow hash does not hold the writer.
-	hash, err := newPasswordHash(password)
+	hash, err := app.passwordHash.newHash(password)
 	if err != nil {
 		return gen.User{}, err
 	}
@@ -480,7 +480,7 @@ func (app *App) SetUserPassword(ctx context.Context, userID, password string) er
 	if err := app.checkPasswordPolicy(ctx, password); err != nil {
 		return err
 	}
-	hash, err := newPasswordHash(password)
+	hash, err := app.passwordHash.newHash(password)
 	if err != nil {
 		return err
 	}
@@ -546,7 +546,7 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 	if err := app.checkPasswordPolicy(ctx, replacement); err != nil {
 		return err
 	}
-	ok, _, err := verifyPassword(ctx, u.PasswordHash, current)
+	ok, _, err := app.passwordHash.verify(ctx, u.PasswordHash, current)
 	if err != nil {
 		return err
 	}
@@ -564,7 +564,7 @@ func (app *App) ChangePassword(ctx context.Context, current, replacement string)
 		}
 		return problem(422, "validation_failed", "The current password is incorrect.")
 	}
-	hash, err := newPasswordHash(replacement)
+	hash, err := app.passwordHash.newHash(replacement)
 	if err != nil {
 		return err
 	}
