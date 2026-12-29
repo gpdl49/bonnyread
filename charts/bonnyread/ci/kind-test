@@ -114,7 +114,12 @@ spec:
       containers:
         - name: media-setup
           image: $nzbfast_image
-          command: [/bin/sh, -ec, "mkdir -p /media/downloads /media/movies /media/tv"]
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mkdir -p /media/downloads /media/movies /media/tv
+              mkdir -p /media/external/movies /media/external/tv /media/legacy/movies /media/legacy/tv
           volumeMounts:
             - {name: shared, mountPath: /media}
       volumes:
@@ -231,7 +236,8 @@ check_client_pod bonnyread >/dev/null
 echo 'Upgraded both bundled workloads and verified persisted database and NZBFast state'
 
 # The second release brings neither dependency. Give it an independent database
-# on the PostgreSQL service and point it at the separately deployed NZBFast.
+# on the PostgreSQL service, its own marked library directories, and the
+# separately deployed NZBFast.
 postgres -d postgres -c 'CREATE DATABASE external_bonnyread OWNER bonnyread'
 kubectl get secret bonnyread-db-app -o json |
   jq -r '.data.uri | @base64d | sub("/bonnyread(?=[?]|$)"; "/external_bonnyread")' >"$work/dsn"
@@ -253,8 +259,8 @@ secrets:
   existingSecret: bonnyread-secrets
 paths:
   downloads: /media/downloads
-  library: /media/movies
-  tvLibrary: /media/tv
+  library: /media/external/movies
+  tvLibrary: /media/external/tv
 media:
   volumes:
     - name: shared
@@ -279,6 +285,9 @@ nzbfast:
 database:
   cnpg:
     enabled: false
+paths:
+  library: /media/legacy/movies
+  tvLibrary: /media/legacy/tv
 YAML
 helm install legacy "$work/legacy/charts/bonnyread" -f "$bundled_values" -f "$legacy_values" \
   --wait=legacy --timeout=5m
