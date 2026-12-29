@@ -14,6 +14,25 @@
       "depNameTemplate": "nzbfast/nzbfast",
       "versioningTemplate": "semver",
       "autoReplaceStringTemplate": "\"images\": [\n    \"nzbfast/nzbfast:{{{newValue}}}@{{{newDigest}}}\"{{#unless (equals currentValue newValue)}},\n    \"nzbfast/nzbfast:{{{currentValue}}}@{{{currentDigest}}}\"{{/unless}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the bundled NZBFast Helm image",
+      "managerFilePatterns": ["/^charts/bonnyread/values[.]yaml$/"],
+      "matchStrings": [
+        "\n    image: nzbfast/nzbfast:(?<currentValue>\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[0-9a-f]{64})\n"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "nzbfast/nzbfast",
+      "versioningTemplate": "semver",
+      "autoReplaceStringTemplate": "\n    image: nzbfast/nzbfast:{{{newValue}}}@{{{newDigest}}}\n"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["nzbfast/nzbfast"],
+      "groupName": "NZBFast"
     }
   ]
 }
