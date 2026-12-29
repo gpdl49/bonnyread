@@ -1,4 +1,4 @@
-package app
+package node
 
 import (
 	"os"
@@ -16,23 +16,23 @@ func TestDefaultNodeIDPersists(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := filepath.Join(t.TempDir(), "state")
-	first, err := defaultNodeID(state)
+	first, err := DefaultID(state)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(first, host+"-") || len(first) != len(host)+9 {
 		t.Fatalf("node ID %q, want %s-<8 hex>", first, host)
 	}
-	if again, err := defaultNodeID(state); err != nil || again != first {
+	if again, err := DefaultID(state); err != nil || again != first {
 		t.Fatalf("restart got %q (%v), want %q", again, err, first)
 	}
-	if other, _ := defaultNodeID(t.TempDir()); other == first {
+	if other, _ := DefaultID(t.TempDir()); other == first {
 		t.Fatal("another state directory reused the suffix")
 	}
 	if err := os.WriteFile(filepath.Join(state, nodeSuffixFile), []byte("not hex"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if repaired, err := defaultNodeID(state); err != nil || repaired == first || !strings.HasPrefix(repaired, host+"-") {
+	if repaired, err := DefaultID(state); err != nil || repaired == first || !strings.HasPrefix(repaired, host+"-") {
 		t.Fatalf("damaged suffix gave %q (%v)", repaired, err)
 	}
 }

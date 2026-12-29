@@ -250,28 +250,7 @@ func TestBlackholeSettings(t *testing.T) {
 	})
 }
 
-func TestRegistryBlackholeOwner(t *testing.T) {
-	state := t.TempDir()
-	first, err := registryBlackholeOwner(state, "node-a")
-	if err != nil || !first.Valid() {
-		t.Fatalf("owner = %+v, %v", first, err)
-	}
-	if again, err := registryBlackholeOwner(state, "node-a"); err != nil || again != first {
-		t.Fatalf("not stable across restarts: %+v, %v", again, err)
-	}
-	if other, err := registryBlackholeOwner(state, "node-b"); err != nil || other.Node == first.Node || other.Namespace != first.Namespace {
-		t.Fatalf("another node ID = %+v, %v", other, err)
-	}
-	if fresh, err := registryBlackholeOwner(t.TempDir(), "node-a"); err != nil || fresh.Node != first.Node || fresh.Namespace == first.Namespace {
-		t.Fatalf("a new state directory = %+v, %v", fresh, err)
-	}
-	broken := t.TempDir()
-	if err := os.WriteFile(filepath.Join(broken, blackholeNamespaceFile), []byte("not a uuid\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := registryBlackholeOwner(broken, "node-a"); err == nil {
-		t.Fatal("accepted a corrupt namespace file")
-	}
+func TestRegistryBlackholeOwnerOverride(t *testing.T) {
 	// The variables still override the registry.
 	config := indexerTestConfig(t)
 	override := store.BlackholeOwner{Node: uuid.New(), Namespace: uuid.New()}

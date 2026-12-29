@@ -172,7 +172,7 @@ func (app *App) platformChecks(config Config, listRoots func(context.Context) ([
 	}
 	return append(checks,
 		health.ScheduledBackupCheck{DB: app.store.State.DB, Kind: (backupArgs{}).Kind()},
-		health.IntegrityCheck{Failed: app.integrityFailed, Database: storage.DatabaseName},
+		health.IntegrityCheck{Failed: app.integrity.Failed(), Database: storage.DatabaseName},
 	)
 }
 

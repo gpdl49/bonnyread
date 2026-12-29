@@ -125,7 +125,7 @@ type Config struct {
 	// BlackholeOwner overrides this node's torrent blackhole identity
 	// (BONNYREAD_BLACKHOLE_NODE_ID, BONNYREAD_BLACKHOLE_NAMESPACE_ID). When it
 	// is unset, the identity derives from the node registry ID and a
-	// namespace kept in the state directory (registryBlackholeOwner).
+	// namespace kept in the state directory (node.BlackholeOwner).
 	BlackholeOwner store.BlackholeOwner
 	// ProfileDatabaseDefaults creates the Local profile database and links
 	// Dictionarry on first boot (07-profiles PRF-014 to PRF-016). The
@@ -153,9 +153,7 @@ type App struct {
 	server          *ent.Server
 	settingsPreview map[gen.SettingsSource]*settingspreview.Client
 	observability   *observability
-	// SQLite unclean-shutdown detection (integrity.go).
-	marker          string
-	integrityFailed bool
+	integrity       *store.Integrity
 	housekeeping    *housekeeping.Service
 	notifications   *notify.Service
 	plugins         *pluginService
@@ -186,14 +184,8 @@ type App struct {
 	discoverer         metadata.Discoverer // TMDb behind a per-node cache (MET-101)
 	tvAssembler        *tvassemble.Assembler
 	metadataValidators map[projectkeys.Source]metadataValidator
-	// Change-log tailer (changelog.go).
-	tailer     *store.ChangeTailer
-	tailerStop context.CancelFunc
-	tailerDone chan struct{}
-	// Node registry (nodes.go).
-	node     *node.Registry
-	nodeStop context.CancelFunc
-	nodeDone chan struct{}
+	tailer             *store.ChangeTailer
+	node               *node.Service
 
 	draining atomic.Bool
 	started  atomic.Bool
@@ -227,7 +219,7 @@ type mediaRoots interface {
 
 func Open(ctx context.Context, config Config) (*App, error) {
 	if config.Database.IsPostgres() && config.NodeID == "" {
-		id, err := defaultNodeID(config.StateDir)
+		id, err := node.DefaultID(config.StateDir)
 		if err != nil {
 			return nil, err
 		}
@@ -263,7 +255,11 @@ func Open(ctx context.Context, config Config) (*App, error) {
 	}
 	app := &App{releaseParser: arr.Engine{}, store: db, backups: backupConfig, nodeID: cmp.Or(config.NodeID, "local")}
 	db.PcdFormatFacts = app.profileFormatFacts
-	if err := app.checkUncleanShutdown(ctx, config.StateDir); err != nil {
+	var quickCheck func(context.Context) error
+	if !db.IsPostgres() {
+		quickCheck = func(ctx context.Context) error { return backup.QuickCheck(ctx, db.State.DB) }
+	}
+	if app.integrity, err = store.NewIntegrity(ctx, config.StateDir, quickCheck); err != nil {
 		_ = app.Close()
 		return nil, fmt.Errorf("check state after unclean shutdown: %w", err)
 	}
@@ -291,7 +287,7 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	app.files = files
 	app.blackholeOwner = config.BlackholeOwner
 	if !app.blackholeOwner.Valid() {
-		if app.blackholeOwner, err = registryBlackholeOwner(config.StateDir, app.nodeID); err != nil {
+		if app.blackholeOwner, err = node.BlackholeOwner(config.StateDir, app.nodeID); err != nil {
 			return err
 		}
 	}
@@ -377,11 +373,12 @@ func (app *App) setup(ctx context.Context, config Config) error {
 	if err != nil {
 		return err
 	}
-	nodeQueues, err := app.setupNode(ctx, config)
+	nodeService, nodeQueues, err := node.NewService(ctx, app.store.State.DB, app.nodeID, BuildVersion, config.Roles, config.Tools)
 	if err != nil {
 		return err
 	}
-	app.scheduler = &schedule.Scheduler{Store: app.store, Node: app.node.ID, NodeQueue: node.NodeQueue}
+	app.node = nodeService
+	app.scheduler = &schedule.Scheduler{Store: app.store, Node: app.nodeID, NodeQueue: node.NodeQueue}
 	if err := reg.BindScheduler(app.scheduler); err != nil {
 		return err
 	}
@@ -407,17 +404,17 @@ func (app *App) Start(ctx context.Context) error {
 		}
 	}
 	defer app.started.Store(true)
-	if err := app.markRunning(); err != nil {
+	if err := app.integrity.MarkRunning(app.stateDir); err != nil {
 		return fmt.Errorf("write unclean-shutdown marker: %w", err)
 	}
-	app.startNode(ctx)
+	app.node.Start(ctx)
 	// An api-only node does not claim jobs or hold leases (ARC-029).
 	if app.isWorker() {
 		if err := app.store.Queue.Start(ctx); err != nil {
 			return err
 		}
 	}
-	app.startChangeTailer(ctx)
+	app.tailer.Start(ctx)
 	app.startHealth(ctx)
 	app.startPlugins(ctx)
 	if app.isWorker() {
@@ -431,11 +428,11 @@ func (app *App) Start(ctx context.Context) error {
 func (app *App) Stop(ctx context.Context) error {
 	app.stopSetupURL()
 	app.stopHealth()
-	app.stopChangeTailer()
+	app.tailer.Stop()
 	app.stopScans()
 	app.stopIRC()
 	app.stopScheduler(ctx, true)
-	defer app.stopNode()
+	defer app.node.Stop()
 	app.stopPlugins()
 	if !app.isWorker() {
 		return nil
@@ -448,8 +445,8 @@ func (app *App) Close() error {
 	app.stopIRC()
 	app.stopScheduler(context.Background(), false)
 	app.closePlugins()
-	app.stopChangeTailer()
-	app.stopNode()
+	app.tailer.Stop()
+	app.node.Stop()
 	app.closeOutboundHTTP()
 	app.closeTorrentClient()
 	if app.notifications != nil {
@@ -460,7 +457,7 @@ func (app *App) Close() error {
 		err = app.files.Close()
 	}
 	// Still under the state-directory lock, which store.Close releases.
-	app.markStopped()
+	app.integrity.MarkStopped()
 	return errors.Join(err, app.store.Close())
 }
 
@@ -524,3 +521,6 @@ func problem(status int, code, detail string) error {
 func callContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, 20*time.Second)
 }
+
+// isWorker reports whether this node claims jobs and holds leases.
+func (app *App) isWorker() bool { return app.node.IsWorker() }

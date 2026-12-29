@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -115,7 +116,7 @@ func TestExternalBackupAcknowledgement(t *testing.T) {
 
 func TestUncleanShutdownMarker(t *testing.T) {
 	h := openIdentityApp(t, nil)
-	marker := filepath.Join(h.config.StateDir, uncleanMarker)
+	marker := filepath.Join(h.config.StateDir, ".unclean-shutdown")
 	exists := func() bool {
 		_, err := os.Stat(marker)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -155,7 +156,7 @@ func TestUncleanShutdownMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.open()
-	if h.core.integrityFailed {
+	if h.core.integrity.Failed() {
 		t.Fatal("quick_check failed on an intact database")
 	}
 	// A start that never became ready keeps the earlier marker.
@@ -165,7 +166,14 @@ func TestUncleanShutdownMarker(t *testing.T) {
 	}
 	start()
 	// After a failed quick_check the marker stays for the next start.
-	h.core.integrityFailed = true
+	var err error
+	h.core.integrity, err = store.NewIntegrity(t.Context(), h.config.StateDir, func(context.Context) error { return errors.New("failed quick_check") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.core.integrity.MarkRunning(h.config.StateDir); err != nil {
+		t.Fatal(err)
+	}
 	stop()
 	if !exists() {
 		t.Fatal("marker removed after a failed quick_check")

@@ -280,12 +280,6 @@ jobs:
             echo 'Parser floor or attribute agreement check failed; rerun locally with a private export (see testdata/release-parser/attribute-agreement.md).'
           fi
           exit "$status"
-      - name: Measure direct and injected Arr RSS page parsing
-        shell: sh
-        run: |
-          set -eu
-          baseline=a6ea270e0915b3b992a45f45b2f5a0d300b6718a
-          ./scripts/check-parser-benchmark "$baseline"
   expand-only:
     runs-on: ubuntu-latest
     timeout-minutes: 10

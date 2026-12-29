@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/gpdl49/bonnyread/internal/platform/plugins/registry"
-	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -145,33 +144,10 @@ func (app *App) EventsChanged() <-chan struct{} {
 	return app.tailer.Changed()
 }
 
-// startChangeTailer runs the node's change-log tailer (PLT-069).
-func (app *App) startChangeTailer(ctx context.Context) {
-	if app.tailer == nil || app.tailerStop != nil {
-		return
-	}
-	ctx, app.tailerStop = context.WithCancel(ctx)
-	app.tailerDone = make(chan struct{})
-	go func() {
-		defer close(app.tailerDone)
-		if err := app.tailer.Run(ctx); err != nil && ctx.Err() == nil {
-			slog.Warn("Change-log tailer stopped; event streams poll", "error", err)
-		}
-	}()
-}
-
-func (app *App) stopChangeTailer() {
-	if app.tailerStop != nil {
-		app.tailerStop()
-		<-app.tailerDone
-		app.tailerStop, app.tailerDone = nil, nil
-	}
-}
-
 func (app *App) setupChangeLog(config Config) {
 	app.store.NodeID = config.NodeID
 	app.store.Audience = changeAudience
-	app.tailer = &store.ChangeTailer{Store: app.store, OnLag: metrics.ObserveEventLogLag, OnChanges: app.pluginChanges}
+	app.tailer = store.NewChangeTailer(app.store, metrics.ObserveEventLogLag, app.pluginChanges)
 }
 
 // eventLogLagCheck raises platform.event_log_lag while committed changes
