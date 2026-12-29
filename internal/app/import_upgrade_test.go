@@ -75,7 +75,8 @@ func TestTVFileHolderQualityEvidence(t *testing.T) {
 				row := catalog.Download.Create().SetID(id).SetReleaseID("fixture:" + id).SetReleaseTitle(tc.imported).
 					SetLibraryPath("Season 01/name before rename.mkv").SetNzbURL("https://indexer.invalid/fixture").
 					SetPhase(download.PhaseImported).SaveX(ctx)
-				catalog.DownloadTarget.Create().SetDownloadID(row.ID).SetItemSlotID(f.slot.ID).SetSlotDefinitionID(f.slot.SlotDefinitionID).
+				catalog.DownloadTarget.Create().SetDownloadID(row.ID).SetItemID(f.slot.ItemID).
+					SetItemSlotID(f.slot.ID).SetSlotDefinitionID(f.slot.SlotDefinitionID).
 					SetOutcome(downloadtarget.OutcomeImported).SetMediaFileID(file.ID).ExecX(ctx)
 			}
 			var info *libraryscan.MediaInfo
