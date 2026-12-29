@@ -10,7 +10,7 @@ import (
 	"ariga.io/atlas/sql/migrate"
 	"entgo.io/ent/dialect"
 
-	"github.com/gpdl49/bonnyread/internal/storage"
+	"github.com/gpdl49/bonnyread/internal/platform/storage"
 	"github.com/gpdl49/bonnyread/internal/store/ent/catalogfile"
 	"github.com/gpdl49/bonnyread/internal/store/ent/externalid"
 	"github.com/gpdl49/bonnyread/internal/store/ent/itemslot"

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/dlclark/regexp2"
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 // matchTimeout bounds each match of the Sonarr cascade.

@@ -5,7 +5,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
-	"github.com/gpdl49/bonnyread/internal/metrics/series"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series"
 )
 
 // Value returns the counter or gauge value, or the histogram sample count,

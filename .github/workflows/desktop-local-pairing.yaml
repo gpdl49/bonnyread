@@ -5,8 +5,8 @@ on:
     paths:
       - .github/workflows/desktop-local-pairing.yaml
       - desktop/**
-      - internal/localpeer/**
-      - internal/service/**
+      - internal/platform/localpeer/**
+      - internal/platform/service/**
       - cmd/bonnyread/**
       - web/**
   # Pull-request runs are paused while PRs merge without waiting for CI;

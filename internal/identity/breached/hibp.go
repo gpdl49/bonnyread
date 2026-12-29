@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/httpx"
+	"github.com/gpdl49/bonnyread/internal/platform/httpx"
 )
 
 // HIBPBaseURL is the Pwned Passwords range API.

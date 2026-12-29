@@ -21,11 +21,11 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/app"
-	"github.com/gpdl49/bonnyread/internal/lan"
-	"github.com/gpdl49/bonnyread/internal/localpeer"
 	"github.com/gpdl49/bonnyread/internal/node"
+	"github.com/gpdl49/bonnyread/internal/platform/lan"
+	"github.com/gpdl49/bonnyread/internal/platform/localpeer"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 	"github.com/gpdl49/bonnyread/internal/store"
-	"github.com/gpdl49/bonnyread/internal/telemetry"
 	"github.com/gpdl49/bonnyread/web"
 )
 

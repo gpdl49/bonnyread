@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/telemetry"
+	"github.com/gpdl49/bonnyread/internal/platform/telemetry"
 )
 
 const DefaultUserAgent = "bonnyread/0.2.0 (+https://github.com/gpdl49/bonnyread)"

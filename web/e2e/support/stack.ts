@@ -12,7 +12,7 @@ import { FakeTMDb } from './fake-tmdb';
 import { FakeTVDB } from './fake-tvdb';
 
 export const repo = fileURLToPath(new URL('../../../', import.meta.url));
-export const fixtureMedia = join(repo, 'internal/fixture/lantern-harbor.mp4');
+export const fixtureMedia = join(repo, 'internal/platform/fixture/lantern-harbor.mp4');
 const adoptionFixture = join(repo, 'testdata/library-adoption/Lantern Harbor (2024)');
 const previewFixtures = join(repo, 'testdata/settings-preview');
 

@@ -2,8 +2,8 @@
 # Prints the `go build -ldflags` value that injects the project's metadata
 # API keys (MET-086) from the environment:
 #
-#   BONNYREAD_TVDB_API_KEY  -> internal/projectkeys.tvdb
-#   BONNYREAD_TMDB_API_KEY  -> internal/projectkeys.tmdb
+#   BONNYREAD_TVDB_API_KEY  -> internal/platform/projectkeys.tvdb
+#   BONNYREAD_TMDB_API_KEY  -> internal/platform/projectkeys.tmdb
 #
 # An unset or empty variable adds no flag, so the build has no project key
 # for that source. Use the output only inside command substitution, for
@@ -13,7 +13,7 @@
 # Set BONNYREAD_REQUIRE_PROJECT_KEYS=1 for a release that needs both keys.
 set -eu
 
-package=github.com/gpdl49/bonnyread/internal/projectkeys
+package=github.com/gpdl49/bonnyread/internal/platform/projectkeys
 flags=''
 
 add() {

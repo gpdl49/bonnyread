@@ -14,7 +14,7 @@ import (
 
 	httpapi "github.com/gpdl49/bonnyread/internal/api"
 	"github.com/gpdl49/bonnyread/internal/api/gen"
-	"github.com/gpdl49/bonnyread/internal/fixture"
+	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 )
 
 // Adopting a real copy of a movie beside the monitored metadata fixture

@@ -549,7 +549,7 @@ _Implementation note (IMP-095):_ the notification contract (`internal/notify/con
 - `extra.written` is emitted by the metadata writers when an extra is created or its content changes.
 - `extra.deleted` is emitted only by the library scan when it removes extras.
 
-`file.moved`, `file.retagged`, `recycle.purged`, `library.scan_completed` and `library.unmapped_found` are not emitted yet. Season pack imports emit none of the import or file events (2026-12-27). The `import.rejected` payload carries the target subject, not the candidate list. Metrics in `internal/metrics/series`:
+`file.moved`, `file.retagged`, `recycle.purged`, `library.scan_completed` and `library.unmapped_found` are not emitted yet. Season pack imports emit none of the import or file events (2026-12-27). The `import.rejected` payload carries the target subject, not the candidate list. Metrics in `internal/platform/metrics/series`:
 - `bonnyread_import_outcomes_total{kind,status}`
 - `bonnyread_import_rejections_total{code,next}`
 - `bonnyread_import_retired_files_total{destination}`

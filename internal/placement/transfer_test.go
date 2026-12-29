@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gpdl49/bonnyread/internal/metrics/series/seriestest"
+	"github.com/gpdl49/bonnyread/internal/platform/metrics/series/seriestest"
 )
 
 // forceMethod makes Commit try only method.

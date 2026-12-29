@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/gpdl49/bonnyread/internal/metadata/tvdb"
-	"github.com/gpdl49/bonnyread/internal/projectkeys"
+	"github.com/gpdl49/bonnyread/internal/platform/projectkeys"
 	"github.com/gpdl49/bonnyread/internal/store"
 )
 

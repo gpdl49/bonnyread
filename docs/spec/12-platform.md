@@ -4,7 +4,7 @@ This file specifies the runtime kernel under `internal/platform/`: the database 
 
 **Status (2026-12-27).** The kernel packages sit directly under `internal/` (`01-architecture.md` §4), and the ent schema is in `internal/store/ent/schema`. The implementation notes below include deferred features.
 
-- PLT-005 (outside P1, D35): SQLite uses one connection for reads and writes, with `synchronous=FULL` (`internal/storage/sqlite.go`).
+- PLT-005 (outside P1, D35): SQLite uses one connection for reads and writes, with `synchronous=FULL` (`internal/platform/storage/sqlite.go`).
 - PLT-008: `internal/app/metadata_writers.go` also takes a transaction advisory lock, for sidecar rows.
 - PLT-014 to PLT-016, PLT-021: bootstrap keys come only from environment variables: no `config.toml`, flags or `BONNYREAD_SET__` pinning, and `_FILE` for a few keys only. `13-deployment.md` DEP-061 lists the differences.
 - PLT-018 to PLT-020, PLT-023: no Registrar and no typed settings namespaces. Each area stores its own settings.

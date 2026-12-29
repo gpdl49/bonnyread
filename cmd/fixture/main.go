@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gpdl49/bonnyread/internal/fixture"
+	"github.com/gpdl49/bonnyread/internal/platform/fixture"
 )
 
 func main() {

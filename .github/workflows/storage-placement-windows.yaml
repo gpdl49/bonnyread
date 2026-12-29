@@ -6,7 +6,7 @@ on:
       - .github/workflows/storage-placement-windows.yaml
       - internal/libraryadoption/**
       - internal/placement/**
-      - internal/storage/**
+      - internal/platform/storage/**
       - go.mod
       - go.sum
   # Pull-request runs are paused while PRs merge without waiting for CI;
@@ -35,4 +35,4 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Test storage, placement and library adoption on Windows
-        run: go test -mod=readonly -count=1 -timeout=5m -v ./internal/libraryadoption ./internal/placement ./internal/storage
+        run: go test -mod=readonly -count=1 -timeout=5m -v ./internal/libraryadoption ./internal/placement ./internal/platform/storage

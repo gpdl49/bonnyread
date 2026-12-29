@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gpdl49/bonnyread/internal/dotnetregex"
 	"github.com/gpdl49/bonnyread/internal/evaluation/customformat"
 	"github.com/gpdl49/bonnyread/internal/evaluation/quality"
+	"github.com/gpdl49/bonnyread/internal/platform/dotnetregex"
 )
 
 // Item is one profile item: a single quality, or a named group whose

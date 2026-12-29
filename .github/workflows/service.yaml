@@ -5,9 +5,9 @@ on:
     paths:
       - .github/workflows/service.yaml
       - cmd/bonnyread/**
-      - internal/service/**
-      - internal/localpeer/**
-      - internal/storage/**
+      - internal/platform/service/**
+      - internal/platform/localpeer/**
+      - internal/platform/storage/**
       - internal/backup/**
       - go.mod
       - go.sum
@@ -42,7 +42,7 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Unit tests
-        run: go test -count=1 ./internal/service
+        run: go test -count=1 ./internal/platform/service
       - name: Build the core and the lifecycle test
         shell: bash
         run: |
